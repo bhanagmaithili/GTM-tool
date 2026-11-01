@@ -82,7 +82,7 @@ export function DealCard({ deal, options, now, selected, active = false, onSelec
 
       <div className="flex flex-wrap items-center gap-1.5 text-xs">
         <span className="font-semibold text-fg tabular-nums">{money(deal.value, deal.currency)}</span>
-        <Tooltip content={deal.stall_threshold_days ? `${deal.days_in_stage} days in this stage; stalls after ${deal.stall_threshold_days} business days` : `${deal.days_in_stage} days in this stage`}>
+        <Tooltip content={deal.stall_threshold_days ? `${deal.days_in_stage} days in this stage; the limit is ${deal.stall_threshold_days} business days` : `${deal.days_in_stage} days in this stage`}>
           <span className={cn("inline-flex items-center gap-0.5 tabular-nums", deal.stalled ? "font-medium text-warning" : "text-fg-muted")}>
             <Clock aria-hidden className="size-3" /> {deal.days_in_stage}d
           </span>

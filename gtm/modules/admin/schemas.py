@@ -59,7 +59,7 @@ class StageWrite(BaseModel):
     group: Literal["active", "closed"] = Field(description="Open stages are the live pipeline; closed ones end a deal.")
     color: Color
     funnel: Literal["tofu", "mofu", "bofu"] | None = Field(default=None, description="The funnel step the pipeline summary counts it under.")
-    stall_days: int | None = Field(default=None, ge=1, le=365, description="Business days before a deal here counts as stalled; blank never flags it. Open stages only.")
+    stall_days: int | None = Field(default=None, ge=1, le=365, description="Business days before a deal here is over its stage limit; blank never flags it. Open stages only.")
     probability: float = Field(default=0, ge=0, le=1, description="The chance a deal here closes won: weights the forecast.")
     rules: dict[str, bool] = Field(default_factory=dict, description="Stage-rule flags: what a deal needs at this stage.")
 

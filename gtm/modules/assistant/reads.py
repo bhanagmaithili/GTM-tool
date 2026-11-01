@@ -79,7 +79,7 @@ def _deal_row(ctx: ToolContext, d: Any, settings: Any) -> dict[str, Any]:
     return {
         "name": d.name, "url": ctx.ref("deal", d.id, d.name), "account": d.account.name if d.account else None, "stage": settings.label(d.stage),
         "value": d.value, "currency": d.currency, "ae": _name(d.owner), "sdr": _name(d.sdr), "close": d.close_date_est,
-        "days_in_stage": d.days_in_stage, "stalled": d.stalled or None, "next_step": _clip(d.next_step, 160), "next_step_due": d.next_step_due_at,
+        "days_in_stage": d.days_in_stage, "over_stage_limit": d.stalled or None, "next_step": _clip(d.next_step, 160), "next_step_due": d.next_step_due_at,
         "last_touch": d.engagement.last_touch_at if d.engagement else None, "forecast": d.forecast_category, "meddpicc": d.meddpicc_score,
         "engagement": f"{d.engagement.label}: {d.engagement.reason}" if d.engagement else None,
     }  # fmt: skip
@@ -90,7 +90,7 @@ class DealListParams(BaseModel):
     stages: list[str] = Field(default_factory=list, description="Stage names or ids; empty means every open stage.")
     include_closed: bool = Field(False, description="Include won, lost and other closed deals.")
     needs_attention: bool = Field(False, description="No next step, an overdue one, no contact, or no touch in 14 days.")
-    stalled: bool = Field(False, description="Past the stage's stall limit.")
+    over_stage_limit: bool = Field(False, description="Longer in its stage than the limit set for it.")
     closing: Literal["overdue", "this_week", "next_30", "missing"] | None = Field(None, description="Filter by expected close date.")
     quiet_for: Literal["7d", "14d", "30d", "none"] | None = Field(None, description="No touch for 7+, 14+, 30+ days, or never touched.")
     query: str | None = Field(None, description="Deal or account name.")
@@ -103,7 +103,7 @@ async def list_deals(ctx: ToolContext, p: DealListParams) -> dict[str, Any]:
     settings = await deal_stages.load(ctx.session)
     wanted = await lookup.stages(ctx.session, p.stages)
     filters = DealFilters(q=p.query, stages=wanted, close=(p.closing,) if p.closing else (), activity=(p.quiet_for,) if p.quiet_for else (),
-                          needs_attention=p.needs_attention, stalled=p.stalled)  # fmt: skip
+                          needs_attention=p.needs_attention, stalled=p.over_stage_limit)  # fmt: skip
     items = (await board.board(ctx.session, filters, ctx.tz)).items
     if who is not None:
         items = [d for d in items if (d.owner and d.owner.id == who) or (d.sdr and d.sdr.id == who)]
@@ -278,7 +278,7 @@ TOOLS = [
     Tool("find_records", "Find accounts, prospects, deals and meetings by name, domain, email or title. Call this first whenever the "
          "user names a company, person, deal or meeting you don't have a link for.", FindParams, find_records, "Searching the CRM",
          lambda p: f"Searched for “{p.query}”"),
-    Tool("list_deals", "List deals with the pipeline's own filters (owner, stage, stalled, needing attention, closing window, quiet). Use for "
+    Tool("list_deals", "List deals with the pipeline's own filters (owner, stage, over its stage limit, needing attention, closing window, quiet). Use for "
          "pipeline questions about many deals.", DealListParams, list_deals, "Looking at deals", lambda p: "Looked at deals"),
     Tool("get_deal", "Everything about one deal: stage, value, close date, next step, MEDDPICC with evidence, stakeholders, recent "
          "activity, email threads and documents. Use before advising on, summarising or changing a deal.", DealParams, get_deal,

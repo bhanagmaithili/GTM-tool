@@ -11,7 +11,7 @@ export function SopCheck({ missing, onAdd }: { missing: SopStage[]; onAdd: () =>
     <SettingsCard
       title="Your sales process"
       icon={<ListChecks aria-hidden className="size-4 text-fg-muted" />}
-      description="The Sales Lifecycle SOP in the Data room has stages the pipeline doesn't. Until it does, a deal waiting on them sits in Commercial negotiation and its stall time is invisible."
+      description="The Sales Lifecycle SOP in the Data room has stages the pipeline doesn't. Until it does, a deal waiting on them sits in Commercial negotiation and its time there is invisible."
     >
       <div className="flex flex-col gap-3 px-4 py-3">
         <ul className="flex flex-col gap-2">
@@ -22,7 +22,7 @@ export function SopCheck({ missing, onAdd }: { missing: SopStage[]; onAdd: () =>
                 <span className="font-medium text-fg">{sop.label}</span>
                 <span className="text-fg-muted">
                   {" "}
-                  · {sop.why}. Stalls after {sop.stage.stall_days} business days, {Math.round((sop.stage.probability ?? 0) * 100)}% win odds.
+                  · {sop.why}. Stage limit {sop.stage.stall_days} business days, {Math.round((sop.stage.probability ?? 0) * 100)}% win odds.
                 </span>
               </span>
             </li>

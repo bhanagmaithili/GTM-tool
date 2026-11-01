@@ -35084,7 +35084,7 @@
                 "type": "null"
               }
             ],
-            "description": "Business days before a deal here counts as stalled; blank never flags it. Open stages only.",
+            "description": "Business days before a deal here is over its stage limit; blank never flags it. Open stages only.",
             "title": "Stall Days"
           },
           "trashed": {
@@ -35274,7 +35274,7 @@
                 "type": "null"
               }
             ],
-            "description": "Business days before a deal here counts as stalled; blank never flags it. Open stages only.",
+            "description": "Business days before a deal here is over its stage limit; blank never flags it. Open stages only.",
             "title": "Stall Days"
           }
         },

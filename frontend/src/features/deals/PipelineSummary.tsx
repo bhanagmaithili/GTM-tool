@@ -53,8 +53,8 @@ const TOGGLES: Toggle[] = [
   },
   {
     key: "stalled",
-    label: "Stalled",
-    hint: "Longer in their stage than the workspace's threshold (business days)",
+    label: "Over stage limit",
+    hint: "Longer in their stage than the limit set for it (business days)",
     dot: "bg-tag-amber-fg",
     isActive: (s) => s.stalled,
     apply: () => ({ stalled: true }),

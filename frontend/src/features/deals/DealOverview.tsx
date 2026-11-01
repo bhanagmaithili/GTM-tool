@@ -67,7 +67,7 @@ export function DealOverview({ deal, options, canEdit, now, save }: Props) {
         <Highlight label="Value" hint={deal.currency}>
           {money(deal.value, deal.currency)}
         </Highlight>
-        <Highlight label="In this stage" hint={deal.stall_threshold_days ? `Stalls after ${deal.stall_threshold_days} business days` : "No stall limit"} tone={deal.stalled ? "warning" : undefined}>
+        <Highlight label="In this stage" hint={deal.stall_threshold_days ? `Limit: ${deal.stall_threshold_days} business days` : "No stage limit"} tone={deal.stalled ? "warning" : undefined}>
           {deal.days_in_stage}d
         </Highlight>
         <Highlight label="Date of meeting" hint={deal.close_date ? `Close date ${formatDay(deal.close_date)}` : "No close date yet"}>
