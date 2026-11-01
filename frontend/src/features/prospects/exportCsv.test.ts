@@ -40,6 +40,15 @@ const row = (overrides: Partial<ProspectListItem>): ProspectListItem => ({
   last_touch_at: null,
   next_followup_at: null,
   created_at: "2026-10-01T10:00:00Z",
+  buying_role: "champion",
+  prospect_status: "ready",
+  email_grade: null,
+  email_status: "unknown",
+  email_sendable: true,
+  do_not_contact: false,
+  phone_type: null,
+  phone_status: "unknown",
+  cooldown_until: null,
   ...overrides,
 });
 
@@ -50,6 +59,13 @@ describe("prospects CSV", () => {
     expect(line).toContain("Champion");
     expect(line).toContain("SaaStr; HR Tech");
     expect(line).toContain("Sam Sdr");
+  });
+
+  it("says what a campaign would do with the email", () => {
+    const [header, open, held] = prospectsCsv([row({}), row({ email_grade: "C", email_sendable: false })], OPTIONS).split("\r\n");
+    expect(header).toContain("Email grade,Campaigns can email,Do not contact");
+    expect(open).toContain("Grade B,Yes");
+    expect(held).toContain("Grade C,No");
   });
 
   it("keeps formulas from running in spreadsheets", () => {

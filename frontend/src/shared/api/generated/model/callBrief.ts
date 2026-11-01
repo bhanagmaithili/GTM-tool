@@ -4,25 +4,37 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { CallBriefBuyingRole } from './callBriefBuyingRole';
+import type { BriefCampaign } from './briefCampaign';
 import type { CallBriefEmployees } from './callBriefEmployees';
+import type { CallBriefEvidenceUrl } from './callBriefEvidenceUrl';
 import type { CallBriefFirstEmailSnippet } from './callBriefFirstEmailSnippet';
 import type { CallBriefFirstEmailSubject } from './callBriefFirstEmailSubject';
 import type { CallBriefIndustry } from './callBriefIndustry';
+import type { CallBriefLastCallSummary } from './callBriefLastCallSummary';
 import type { CallBriefLastEmail } from './callBriefLastEmail';
+import type { CallBriefLastReply } from './callBriefLastReply';
 import type { CallBriefLinkedinMessage } from './callBriefLinkedinMessage';
 import type { Objection } from './objection';
 import type { CallBriefOutreachLane } from './callBriefOutreachLane';
 import type { BriefSignal } from './briefSignal';
+import type { CallBriefWhyThisPerson } from './callBriefWhyThisPerson';
 
 /**
  * What to know before dialling, assembled from the CRM alone so it's instant.
  */
 export interface CallBrief {
+  buying_role: CallBriefBuyingRole;
+  campaign: BriefCampaign;
   employees: CallBriefEmployees;
+  evidence_url: CallBriefEvidenceUrl;
   first_email_snippet: CallBriefFirstEmailSnippet;
   first_email_subject: CallBriefFirstEmailSubject;
   industry: CallBriefIndustry;
+  /** The AI summary of their latest recorded call. */
+  last_call_summary: CallBriefLastCallSummary;
   last_email: CallBriefLastEmail;
+  last_reply: CallBriefLastReply;
   /** The AI LinkedIn message drafted for this prospect, to copy. */
   linkedin_message: CallBriefLinkedinMessage;
   objections: Objection[];
@@ -31,4 +43,5 @@ export interface CallBrief {
   talking_points: string[];
   /** The prospect has no talking points of their own; these are the persona's. */
   talking_points_generic: boolean;
+  why_this_person: CallBriefWhyThisPerson;
 }

@@ -1,27 +1,21 @@
-import { Copy, ExternalLink } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { useGetCallBrief, useListCalls } from "@/shared/api/generated/calls/calls";
 import type { CallOptions, ProspectDetail } from "@/shared/api/generated/model";
 import { formatRelative, humanize } from "@/shared/lib/format";
 import { colorOf, labelOf } from "@/shared/lib/picklists";
-import { Skeleton, Tag, toast } from "@/shared/ui";
+import { Skeleton, Tag } from "@/shared/ui";
+import { BuyingRoleTag } from "@/features/prospects/ProspectFlags";
 import { CallPrep } from "./CallPrep";
 
-function Section({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) {
+function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-1.5">
-      <h3 className="flex items-center justify-between text-xs font-medium text-fg-muted">
-        {title}
-        {action}
-      </h3>
+      <h3 className="text-xs font-medium text-fg-muted">{title}</h3>
       {children}
     </section>
   );
-}
-
-function copy(text: string, what: string) {
-  void navigator.clipboard.writeText(text).then(() => toast.success(`${what} copied`));
 }
 
 interface Props {
@@ -30,8 +24,8 @@ interface Props {
   now: Date;
 }
 
-/** What to know before dialling: the researched prep (what to say, and where the last conversation left off), then what
- * they've had from us and what's happening at the account. */
+/** What to know before dialling: who they are to us, the researched prep (what to say, and where the last conversation
+ * left off), then what they've had from us and what's happening at the account. */
 export function CallBrief({ prospect, options, now }: Props) {
   const brief = useGetCallBrief(prospect.id, { query: { staleTime: 60_000 } });
   const calls = useListCalls({ prospect_id: prospect.id, limit: 3 }, { query: { staleTime: 30_000 } });
@@ -47,7 +41,59 @@ export function CallBrief({ prospect, options, now }: Props) {
   }
   return (
     <div className="flex flex-col gap-5 text-sm">
+      {prospect.do_not_contact ? (
+        <p className="rounded-md border border-danger bg-danger-soft px-2.5 py-2 text-fg">
+          <span className="font-medium">Do not contact.</span> {prospect.do_not_contact_reason ?? "Don't call or email them."}
+        </p>
+      ) : null}
+
+      {b?.buying_role || b?.why_this_person ? (
+        <Section title="Why this person">
+          <div className="flex flex-col gap-1">
+            <BuyingRoleTag value={b.buying_role} />
+            {b.why_this_person ? <p className="text-fg">{b.why_this_person}</p> : null}
+            {b.evidence_url ? (
+              <a href={b.evidence_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline">
+                See the evidence <ExternalLink aria-hidden className="size-3" />
+              </a>
+            ) : null}
+          </div>
+        </Section>
+      ) : null}
+
       <CallPrep prospectId={prospect.id} now={now} />
+
+      {b?.last_reply ? (
+        <Section title="Their last reply">
+          <div className="rounded-md border border-line p-2.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {b.last_reply.category ? <Tag color="blue">{humanize(b.last_reply.category)}</Tag> : null}
+              {b.last_reply.at ? <span className="text-xs text-fg-subtle">{formatRelative(b.last_reply.at, now)}</span> : null}
+            </div>
+            {b.last_reply.summary ? <p className="mt-1 line-clamp-3 text-fg-muted">{b.last_reply.summary}</p> : null}
+          </div>
+        </Section>
+      ) : null}
+
+      {b?.campaign && (b.campaign.emails_sent || b.campaign.step !== null || b.campaign.linkedin_status) ? (
+        <Section title="Their outreach">
+          <p className="text-fg-muted">
+            {[
+              b.campaign.step !== null ? `Campaign step ${b.campaign.step + 1}` : null,
+              `${b.campaign.emails_sent} ${b.campaign.emails_sent === 1 ? "email" : "emails"} sent`,
+              b.campaign.linkedin_status ? `LinkedIn: ${humanize(b.campaign.linkedin_status).toLowerCase()}` : null,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+        </Section>
+      ) : null}
+
+      {b?.last_call_summary ? (
+        <Section title="Last call">
+          <p className="line-clamp-3 text-fg-muted">{b.last_call_summary}</p>
+        </Section>
+      ) : null}
 
       {b?.last_email ? (
         <Section title="Last email they got">
@@ -55,7 +101,6 @@ export function CallBrief({ prospect, options, now }: Props) {
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="font-medium text-fg">{b.last_email.subject}</span>
               <span className="text-xs text-fg-subtle">{formatRelative(b.last_email.sent_at, now)}</span>
-              {b.last_email.clicked ? <Tag color="green">Clicked</Tag> : b.last_email.opened ? <Tag color="blue">Opened</Tag> : <Tag>Not opened</Tag>}
             </div>
             {b.last_email.snippet ? <p className="mt-1 line-clamp-3 text-fg-muted">{b.last_email.snippet}</p> : null}
           </div>
@@ -107,24 +152,7 @@ export function CallBrief({ prospect, options, now }: Props) {
         </Section>
       ) : null}
 
-      {b?.linkedin_message ? (
-        <Section
-          title="Drafted LinkedIn message"
-          action={
-            <button type="button" onClick={() => copy(b.linkedin_message ?? "", "Message")} className="inline-flex items-center gap-1 hover:text-fg">
-              <Copy className="size-3" /> Copy
-            </button>
-          }
-        >
-          <p className="whitespace-pre-wrap text-fg-muted">{b.linkedin_message}</p>
-        </Section>
-      ) : null}
-
-      {b?.industry || b?.outreach_lane ? (
-        <p className="text-xs text-fg-subtle">
-          {[b.industry, b.employees ? `${b.employees.toLocaleString()} people` : null, b.outreach_lane ? humanize(b.outreach_lane) : null].filter(Boolean).join(" · ")}
-        </p>
-      ) : null}
+      {b?.industry ? <p className="text-xs text-fg-subtle">{[b.industry, b.employees ? `${b.employees.toLocaleString()} people` : null].filter(Boolean).join(" · ")}</p> : null}
     </div>
   );
 }

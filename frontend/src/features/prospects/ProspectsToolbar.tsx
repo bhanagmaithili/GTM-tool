@@ -7,6 +7,7 @@ import { filterOptions } from "@/shared/lib/picklists";
 import { useSearchDraft } from "@/shared/lib/useSearchDraft";
 import { Button, MultiSelect, SearchInput, Segmented, SelectChip, Toolbar } from "@/shared/ui";
 import { useMarketingChannels } from "@/features/marketing/useChannels";
+import { BUYING_ROLES, PROSPECT_STATES } from "./agentFields";
 import { secondaryCount, type ProspectListState } from "./useProspectListState";
 
 const FOLLOWUPS = [
@@ -31,9 +32,12 @@ const SOURCES = [
 const EMAIL_STATES = [
   { value: "has_email", label: "Has email" },
   { value: "missing_email", label: "Missing email" },
-  { value: "verified", label: "Verified" },
-  { value: "unverified", label: "Not verified" },
+  { value: "sendable", label: "Campaigns can email" },
+  { value: "do_not_send", label: "Do not send" },
 ];
+
+const ROLES = [...BUYING_ROLES.map(({ value, label }) => ({ value, label })), { value: "none", label: "No role yet" }];
+const PROSPECTING = [...PROSPECT_STATES, { value: "do_not_contact", label: "Do not contact" }, { value: "none", label: "Not prospected yet" }];
 
 interface Props {
   state: ProspectListState;
@@ -65,7 +69,7 @@ export function ProspectsToolbar({ state, update, reset, hasFilters, options, te
       />
       <SearchInput value={search} onChange={onSearch} placeholder="Search name, email, title, account…" className="w-full sm:w-64" aria-label="Search prospects" />
       <MultiSelect label="Status" options={[...filterOptions(options?.statuses), { value: "unset", label: "No status" }]} value={state.status} onChange={(status) => update({ status })} />
-      <MultiSelect label="Persona" options={filterOptions(options?.personas)} value={state.persona} onChange={(persona) => update({ persona })} />
+      <MultiSelect label="Buying role" options={ROLES} value={state.role} onChange={(role) => update({ role })} />
       <MultiSelect
         label="Last call"
         options={[{ value: "unreviewed", label: "Not called yet" }, ...filterOptions(options?.call_outcomes)]}
@@ -83,6 +87,7 @@ export function ProspectsToolbar({ state, update, reset, hasFilters, options, te
             value={state.account_status}
             onChange={(account_status) => update({ account_status })}
           />
+          <MultiSelect label="Prospecting" options={PROSPECTING} value={state.prospect_status} onChange={(prospect_status) => update({ prospect_status })} />
           <MultiSelect label="Sequence" options={filterOptions(options?.sequence_statuses)} value={state.sequence} onChange={(sequence) => update({ sequence })} />
           <MultiSelect
             label="LinkedIn"

@@ -58,7 +58,7 @@ export function UploadProspectsDialog({ onClose, isAdmin, origin }: Props) {
     } catch (error) {
       const message = error instanceof Error ? error.message : "The upload failed";
       toast.error(message, {
-        description: /no rows/i.test(message) ? "Check the header names match the template, and re-save Apollo or Excel exports as CSV (UTF-8)." : undefined,
+        description: /no rows/i.test(message) ? "Check the header names match the template, and re-save Excel exports as CSV (UTF-8)." : undefined,
       });
     } finally {
       setUploading(false);
@@ -118,7 +118,7 @@ export function UploadProspectsDialog({ onClose, isAdmin, origin }: Props) {
             <List title={`Added without an account: their company isn't in the CRM (${result.missing_company_count})`}>
               <p className="text-fg-muted">{result.missing_companies.map((a) => a.company_name ?? a.name ?? a.domain).filter(Boolean).slice(0, 20).join(", ")}</p>
               {isAdmin ? (
-                <Link to="/accounts/find" className="text-accent hover:underline">
+                <Link to="/accounts" className="text-accent hover:underline">
                   Add these accounts, then map the prospects to them
                 </Link>
               ) : (

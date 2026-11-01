@@ -1,12 +1,13 @@
-import { BadgeCheck, Pencil } from "lucide-react";
+import { Pencil } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { useChannelLabel } from "@/features/marketing/useChannels";
 import type { ProspectDetail, ProspectOptions, TeamMember } from "@/shared/api/generated/model";
 import { formatDate, humanize } from "@/shared/lib/format";
-import { Button, InlineEdit, SourceNote } from "@/shared/ui";
+import { Button, InlineEdit, SourceNote, Tag, Tooltip } from "@/shared/ui";
+import { emailState, historyOutcomeLabel, prospectStateLabel } from "./agentFields";
 import { LocalTime, OptionTag, ProspectOwnerCell } from "./ProspectCells";
-import { ProspectEnrichment } from "./ProspectEnrichment";
+import { BuyingRoleTag } from "./ProspectFlags";
 import { PhonesDialog } from "./PhonesDialog";
 import { safeLinkedIn, telHref } from "./links";
 import type { SaveProspect } from "./useProspectPatch";
@@ -49,11 +50,13 @@ interface Props {
   save: SaveProspect;
 }
 
-/** Owners, how to reach them (editable in place, with sources), profile and enrichment. */
+/** Owners, how to reach them (editable in place, with sources), what prospecting found, past outreach and profile. */
 export function ProspectDetailsPanel({ prospect: p, options, team, canEdit, canAssign, now, save }: Props) {
   const [editingPhones, setEditingPhones] = useState(false);
   const linkedin = safeLinkedIn(p.linkedin_url);
   const channelName = useChannelLabel(p.lead_origin === "marketing");
+  const email = emailState(p);
+  const outcome = historyOutcomeLabel(p.history_outcome);
   const text = (field: "first_name" | "last_name" | "title" | "seniority", label: string) => (
     <Row label={label}>
       <InlineEdit label={label} value={p[field]} readOnly={!canEdit} onSave={(value) => save(field, value)} />
@@ -81,21 +84,36 @@ export function ProspectDetailsPanel({ prospect: p, options, team, canEdit, canA
           <InlineEdit
             label="Email"
             value={p.email}
+            readOnly={!canEdit}
+            onSave={(value) => save("email", value)}
+          />
+          <div className="flex flex-wrap items-center gap-1.5">
+            {p.email ? (
+              <Tooltip content={email.hint}>
+                <span className="shrink-0">
+                  <Tag color={email.sendable ? undefined : "red"}>{email.label}</Tag>
+                </span>
+              </Tooltip>
+            ) : null}
+            <SourceNote mark={p.provenance.email} />
+          </div>
+        </Row>
+        <Row label="Phone">
+          <InlineEdit
+            label="Phone"
+            value={p.phone}
             display={
-              p.email ? (
+              p.phone ? (
                 <span className="flex min-w-0 items-center gap-1.5">
-                  <span className="truncate">{p.email}</span>
-                  {p.email_verified ? <BadgeCheck aria-label="Verified" className="size-3.5 shrink-0 text-success" /> : null}
+                  <span className="truncate">{p.phone}</span>
+                  {p.phone_type ? <Tag>{humanize(p.phone_type)}</Tag> : null}
+                  {p.phone_status === "invalid" ? <Tag color="red">Invalid</Tag> : null}
                 </span>
               ) : undefined
             }
             readOnly={!canEdit}
-            onSave={(value) => save("email", value)}
+            onSave={(value) => save("phone", value)}
           />
-          <SourceNote mark={p.provenance.email} />
-        </Row>
-        <Row label="Phone">
-          <InlineEdit label="Phone" value={p.phone} readOnly={!canEdit} onSave={(value) => save("phone", value)} />
           <SourceNote mark={p.provenance.phone} />
         </Row>
         <Row label="Other phones">
@@ -132,6 +150,11 @@ export function ProspectDetailsPanel({ prospect: p, options, team, canEdit, canA
           />
           <SourceNote mark={p.provenance.linkedin_url} />
         </Row>
+        {p.location ? (
+          <Row label="Location">
+            <Static>{p.location}</Static>
+          </Row>
+        ) : null}
         <Row label="Time zone">
           <InlineEdit
             kind="select"
@@ -146,33 +169,71 @@ export function ProspectDetailsPanel({ prospect: p, options, team, canEdit, canA
         </Row>
       </Section>
 
+      {p.conflicts.length ? (
+        <Section title="To check">
+          {p.conflicts.map((conflict, index) => (
+            <Row key={`${conflict.field}-${index}`} label={humanize(conflict.field)}>
+              <div className="min-h-7 py-1 text-sm break-words text-fg">
+                {conflict.value}
+                <span className="block text-xs text-fg-subtle">From {conflict.source}. What's on the record stays until someone changes it.</span>
+              </div>
+            </Row>
+          ))}
+        </Section>
+      ) : null}
+
+      <Section title="Prospecting">
+        <Row label="Status">
+          <Static>{prospectStateLabel(p.prospect_status)}</Static>
+        </Row>
+        <Row label="Buying role">
+          <Static>{p.buying_role ? <BuyingRoleTag value={p.buying_role} /> : null}</Static>
+        </Row>
+        {p.prospected_at ? (
+          <Row label="Last looked at">
+            <Static>{formatDate(p.prospected_at)}</Static>
+          </Row>
+        ) : null}
+      </Section>
+
+      {outcome || p.touch_count ? (
+        <Section title="Past outreach">
+          {outcome ? (
+            <Row label="Came to">
+              <Static>{outcome}</Static>
+            </Row>
+          ) : null}
+          {p.touch_count ? (
+            <Row label="Touches">
+              <Static>
+                {p.touch_count}
+                {p.last_channel ? ` · last by ${humanize(p.last_channel).toLowerCase()}` : ""}
+                {p.last_touched_at ? ` on ${formatDate(p.last_touched_at)}` : ""}
+              </Static>
+            </Row>
+          ) : null}
+        </Section>
+      ) : null}
+
       <Section title="Profile">
         {text("first_name", "First name")}
         {text("last_name", "Last name")}
         {text("title", "Title")}
         {text("seniority", "Seniority")}
-        <Row label="Persona">
-          <Static>{p.persona ? <OptionTag options={options?.personas} value={p.persona} /> : null}</Static>
-        </Row>
-        <Row label="Sequence">
-          <Static>{p.sequence_status ? <OptionTag options={options?.sequence_statuses} value={p.sequence_status} /> : null}</Static>
-        </Row>
         <Row label="LinkedIn status">
           <Static>{p.linkedin_status ? <OptionTag options={options?.linkedin_statuses} value={p.linkedin_status} /> : null}</Static>
         </Row>
-        <Row label="Outreach lane">
-          <Static>{p.outreach_lane ? humanize(p.outreach_lane) : null}</Static>
-        </Row>
+        {p.past_companies.length ? (
+          <Row label="Past companies">
+            <Static>{p.past_companies.join(", ")}</Static>
+          </Row>
+        ) : null}
         <Row label="Source">
-          <Static>{p.lead_origin === "marketing" ? `Marketing${p.marketing_channel ? ` · ${channelName(p.marketing_channel)}` : ""}` : "Sales"}</Static>
+          <Static>{p.lead_origin === "marketing" ? `Marketing${p.marketing_channel ? ` · ${channelName(p.marketing_channel)}` : ""}` : p.source_detail || "Sales"}</Static>
         </Row>
         <Row label="Added">
           <Static>{formatDate(p.created_at)}</Static>
         </Row>
-      </Section>
-
-      <Section title="Enrichment">
-        <ProspectEnrichment prospectId={p.id} canEdit={canEdit} />
       </Section>
 
       {canEdit ? (

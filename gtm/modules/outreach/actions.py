@@ -59,7 +59,7 @@ def _approvable(draft: OutreachDraftRecord, contact: ProspectRecord | None) -> s
         return "There's nothing to send yet. Regenerate it, or write your own."
     if draft.channel in EMAIL_CHANNELS:
         if contact is None or not rules.can_be_emailed(contact):
-            return "Their email can't be sent to: it isn't graded A or B, or it bounced."
+            return "Their email can't be sent to: it isn't graded A or B, it bounced, or it's at another company."
         if draft.thread == "new" and not (draft.subject or "").strip():
             return "A new thread needs a subject."
         if link_count(words) > MAX_LINKS:

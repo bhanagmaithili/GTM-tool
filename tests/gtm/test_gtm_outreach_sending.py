@@ -18,7 +18,7 @@ from gtm.modules.outreach import actions, capacity, inbox_health, inbox_limits, 
 from gtm.modules.outreach.inboxes_api import gmail_dependency
 from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord
 from gtm.modules.outreach.schemas import InboxChange
-from gtm.modules.outreach.vocabulary import BOUNCE_HOLD
+from gtm.modules.outreach.vocabulary import BOUNCE_HOLD, ELSEWHERE_HOLD
 from gtm.modules.prospect_runs import queueing
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences import engine
@@ -481,6 +481,15 @@ async def test_stop_rules_are_checked_at_the_last_moment(db_session, gmail):
     row.do_not_contact = True
     await tick(db_session, gmail, moment())
     assert gmail.sent == [] and (await fresh(db_session, enrollment)).status == "stopped" and enrollment.stop_reason == "do_not_contact" and (await fresh(db_session, draft)).status == "discarded"
+
+
+async def test_an_address_at_another_company_holds_it_and_says_why(db_session, gmail):
+    rep, contact, _ = await scene(db_session)
+    draft = await approved(db_session, rep, contact, moment())
+    await sender.plan(db_session, moment())
+    (await db_session.get(ProspectRecord, contact)).email_status = "elsewhere"
+    await tick(db_session, gmail, moment())
+    assert gmail.sent == [] and (await fresh(db_session, draft)).status == "held" and draft.hold_reason == ELSEWHERE_HOLD
 
 
 async def test_a_bad_address_found_just_before_it_goes_holds_it(db_session, gmail):

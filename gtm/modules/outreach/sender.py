@@ -20,7 +20,7 @@ from gtm.integrations.gmail import Gmail, GmailError, build_raw
 from gtm.modules.outreach import inbox_health, inbox_limits as limits
 from gtm.modules.outreach import touches
 from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord
-from gtm.modules.outreach.vocabulary import BOUNCE_HOLD, CLAIM_STALE_MINUTES, EMAIL_CHANNELS, INBOX_ACTIVE, INBOX_WARMING, MAX_LINKS, MAX_SEND_ATTEMPTS, REPLY_EMAIL, SEND_GAP_MINUTES, link_count
+from gtm.modules.outreach.vocabulary import BOUNCE_HOLD, CLAIM_STALE_MINUTES, ELSEWHERE_HOLD, EMAIL_CHANNELS, INBOX_ACTIVE, INBOX_WARMING, MAX_LINKS, MAX_SEND_ATTEMPTS, REPLY_EMAIL, SEND_GAP_MINUTES, link_count
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences import engine, rules, sending, timing
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, SequenceRecord
@@ -190,7 +190,8 @@ async def _prepare(session: AsyncSession, inbox: OutreachInboxRecord, draft: Out
         return None
     contact = await session.get(ProspectRecord, draft.contact_id)
     if contact is None or not rules.can_be_emailed(contact):
-        _hold(draft, BOUNCE_HOLD if contact is not None and contact.email_status == "bounced" else "Their email can't be sent to: it isn't graded A or B.", now)
+        status = contact.email_status if contact is not None else None
+        _hold(draft, BOUNCE_HOLD if status == "bounced" else ELSEWHERE_HOLD if status == rules.EMAIL_ELSEWHERE else "Their email can't be sent to: it isn't graded A or B.", now)
         return None
     if not may_reach(contact.email):
         _hold(draft, BLOCKED_NOTE, now)

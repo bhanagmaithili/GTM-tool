@@ -5,6 +5,7 @@ import type { ProspectListItem, ProspectOptions } from "@/shared/api/generated/m
 import { formatRelative } from "@/shared/lib/format";
 import { colorOf, labelOf } from "@/shared/lib/picklists";
 import { Avatar, Skeleton, Tag } from "@/shared/ui";
+import { ProspectFlags } from "./ProspectFlags";
 
 const NONE = "__none__";
 
@@ -50,13 +51,14 @@ export function ProspectBoard({ rows, options, now, linkState, onCall }: Props) 
                     <span className="block truncate font-medium text-fg hover:underline">{p.name || "Unnamed"}</span>
                     <span className="block truncate text-xs text-fg-muted">{[p.title, p.account?.name].filter(Boolean).join(" · ") || "No title"}</span>
                   </Link>
-                  {p.phone && onCall ? (
+                  {p.phone && onCall && !p.do_not_contact ? (
                     <button type="button" aria-label={`Call ${p.name}`} onClick={() => onCall(p)} className="grid size-6 shrink-0 place-items-center rounded text-success hover:bg-surface-overlay">
                       <Phone className="size-3.5" />
                     </button>
                   ) : null}
                 </div>
                 <div className="mt-1 flex flex-wrap items-center gap-1 text-xs text-fg-subtle">
+                  <ProspectFlags prospect={p} now={now} />
                   {p.call_disposition ? <Tag color={colorOf(options?.call_outcomes, p.call_disposition)}>{labelOf(options?.call_outcomes, p.call_disposition)}</Tag> : null}
                   <span>{p.last_touch_at ? `Touched ${formatRelative(p.last_touch_at, now)}` : "Never touched"}</span>
                 </div>

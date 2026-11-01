@@ -14,6 +14,14 @@ sdr?: string[];
 status?: string[];
 account_status?: string[];
 persona?: string[];
+/**
+ * Buying role, or none.
+ */
+role?: string[];
+/**
+ * ready, pending_review, rejected, suppressed, none, or do_not_contact.
+ */
+prospect_status?: string[];
 sequence?: string[];
 call?: string[];
 linkedin?: string[];
