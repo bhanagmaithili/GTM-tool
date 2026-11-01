@@ -40,7 +40,7 @@ function ContactRow({ contact, busy, onReview }: { contact: BacklogContact; busy
       <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-muted">
         {contact.email ? <span className="break-all">{contact.email}</span> : <span>No email</span>}
         {contact.email_grade ? <Tag>Grade {contact.email_grade}</Tag> : null}
-        {contact.email && !contact.email_sendable ? <Tag color="red">{contact.email_status === "bounced" ? "Bounced" : "Do not send"}</Tag> : null}
+        {contact.email && !contact.email_sendable ? <Tag color="red">{contact.email_status === "bounced" ? "Bounced" : contact.email_status === "elsewhere" ? "Email at another company" : "Do not send"}</Tag> : null}
         {contact.phone ? <span>{contact.phone}</span> : null}
         {contact.linkedin_url ? (
           <a href={contact.linkedin_url} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-0.5 text-accent hover:underline">

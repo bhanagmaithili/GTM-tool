@@ -42,6 +42,7 @@ INBOX_WARMING = "warming"
 INBOX_PAUSED = "paused"
 INBOX_DISCONNECTED = "disconnected"
 BOUNCE_HOLD = "Their email bounced. Prospecting is looking for a new one."
+ELSEWHERE_HOLD = "Their email is at another company, so they may have left. Check before you reach out."
 
 # A reply, and what the rep does about it (spec 24).
 REPLY_SLOT = "reply_agent"

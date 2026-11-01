@@ -22,6 +22,7 @@ from gtm.modules.prospect_runs.vocabulary import ACCOUNT_MODES, BUYING_ROLES, CO
 from gtm.modules.prospects.commands import ENRICHMENT_SOURCES, email_taken, is_email, mark_provenance, normalize_linkedin, refresh_derived
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.prospects.service import provenance_of
+from gtm.modules.sequences.rules import EMAIL_ELSEWHERE
 from gtm.modules.sourcing.models import StudioRunRecord
 from gtm.modules.sourcing.names import normalize_name
 from gtm.modules.watchtower.matching import person_key
@@ -39,6 +40,7 @@ class Tally:
     to_review: int = 0
     suppressed: int = 0
     elsewhere: int = 0
+    left_company: int = 0
     conflicts: int = 0
     skipped: list[dict[str, Any]] = field(default_factory=list)
 
@@ -73,6 +75,29 @@ def _uuid(value: Any) -> uuid.UUID | None:
 
 def _name_of(first: str | None, last: str | None) -> str:
     return normalize_name(f"{first or ''} {last or ''}")
+
+
+def _at_another_company(item: dict[str, Any]) -> bool:
+    return _text(item.get("email_status")) == "other_company" or item.get("left_company_suspected") is True
+
+
+def _note_prospecting(contact: ProspectRecord, **values: Any) -> None:
+    """What prospecting found that has no column of its own. None takes a value away."""
+    data = dict(contact.enrichment_data or {})
+    block = data.get(PROSPECTING_KEY) if isinstance(data.get(PROSPECTING_KEY), dict) else {}
+    data[PROSPECTING_KEY] = {name: value for name, value in {**block, **values}.items() if value is not None}
+    contact.enrichment_data = data
+
+
+def _hold_elsewhere(contact: ProspectRecord, item: dict[str, Any], *, keep_ready: bool) -> None:
+    """Their email is at another company, so they may have left: nothing goes to it, and a person looks. Studio says
+    other_company, stored in a word that fits the column. Calls and LinkedIn can still reach them."""
+    if contact.email_status != "bounced":
+        contact.email_status = EMAIL_ELSEWHERE
+    contact.email_verified = False
+    _note_prospecting(contact, left_company_suspected=True, email_other_company=_text(item.get("email_other_company")) or _text(item.get("email")))
+    if contact.prospect_status in (None, "pending_review", "ready") and not keep_ready:
+        contact.prospect_status = "pending_review"
 
 
 async def _find(session: AsyncSession, item: dict[str, Any], company_people: list[ProspectRecord], target: uuid.UUID | None) -> ProspectRecord | None:
@@ -167,7 +192,8 @@ async def _write_person(session: AsyncSession, fields: _Fields, item: dict[str, 
         fields.take("timezone", timezone_name)
 
     email, grade = _text(item.get("email")), _one_of(item.get("email_grade"), EMAIL_GRADES)
-    if email and is_email(email):
+    # An address at another company never becomes theirs. It's kept beside the record for whoever reviews them.
+    if email and is_email(email) and not _at_another_company(item):
         if contact.email != email and await email_taken(session, email, except_id=contact.id):
             fields.disagree("email", contact.email, email)
         elif fields.take("email", email):
@@ -184,7 +210,13 @@ async def _write_person(session: AsyncSession, fields: _Fields, item: dict[str, 
             contact.phone_status = "unknown"
     location = _text(item.get("location"))
     if location:
-        contact.enrichment_data = {**(contact.enrichment_data or {}), PROSPECTING_KEY: {"location": location}}
+        _note_prospecting(contact, location=location)
+
+
+def _flagged(contact: ProspectRecord) -> bool:
+    data = contact.enrichment_data if isinstance(contact.enrichment_data, dict) else {}
+    block = data.get(PROSPECTING_KEY)
+    return isinstance(block, dict) and "left_company_suspected" in block
 
 
 def _write_findings(fields: _Fields, item: dict[str, Any], run_id: uuid.UUID, now: datetime) -> None:
@@ -198,11 +230,17 @@ def _write_findings(fields: _Fields, item: dict[str, Any], run_id: uuid.UUID, no
     contact.evidence_url = _text(item.get("evidence_url")) or contact.evidence_url
     contact.role_verified_at = _when(item.get("role_verified_at")) or contact.role_verified_at
     contact.prospected_at, contact.prospect_run_id, contact.updated_at = now, run_id, now
+    # Someone who approved them after this was flagged has decided.
+    approved_anyway = contact.prospect_status == "ready" and contact.email_status == EMAIL_ELSEWHERE
     # What someone decided stands. Core is ready; anything else waits for a person.
     if contact.prospect_status in (None, "pending_review"):
         contact.prospect_status = "ready" if contact.persona_match == "core" else "pending_review"
     elif contact.prospect_status == "rejected" and not is_suppressed(contact, now.date()):
         contact.prospect_status, contact.prospect_suppressed_until = "pending_review", None
+    if _at_another_company(item):
+        _hold_elsewhere(contact, item, keep_ready=approved_anyway)
+    elif contact.email_status != EMAIL_ELSEWHERE and _flagged(contact):
+        _note_prospecting(contact, left_company_suspected=None, email_other_company=None)
 
 
 async def apply(session: AsyncSession, run: StudioRunRecord, company: AccountRecord, output: dict[str, Any], now: datetime) -> Tally:
@@ -245,6 +283,7 @@ async def apply(session: AsyncSession, run: StudioRunRecord, company: AccountRec
         else:
             tally.kept += 1
         tally.to_review += contact.prospect_status == "pending_review"
+        tally.left_company += _at_another_company(item)
         tally.conflicts += len(fields.conflicts)
         await session.flush()
     return tally
@@ -272,7 +311,7 @@ async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, ou
     if tally is not None:
         run.counts = {
             **(run.counts or {}), "mode": request.get("mode"), "created": tally.created, "updated": tally.updated, "kept": tally.kept, "to_review": tally.to_review, "suppressed": tally.suppressed,
-            "elsewhere": tally.elsewhere, "conflicts": tally.conflicts, "partial": partial, "duration_sec": int((now - run.started_at).total_seconds()) if run.started_at else None,
+            "elsewhere": tally.elsewhere, "left_company": tally.left_company, "conflicts": tally.conflicts, "partial": partial, "duration_sec": int((now - run.started_at).total_seconds()) if run.started_at else None,
         }  # fmt: skip
     run.status, run.ended_at, run.error = status, now, error
     if company is None or request.get("mode") not in ACCOUNT_MODES:

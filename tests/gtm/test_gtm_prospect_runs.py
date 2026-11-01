@@ -17,6 +17,7 @@ from gtm.modules.notifications import render, schedule
 from gtm.modules.notifications import settings as notification_settings
 from gtm.modules.notifications.models import NotificationRuleRecord, NotificationSendRecord
 from gtm.modules.notifications.vocabulary import EVENTS
+from gtm.modules.prospect_runs import payload as prospect_payload
 from gtm.modules.prospect_runs import planning, queueing, readiness, review
 from gtm.modules.prospect_runs.schemas import ContactReview
 from gtm.modules.prospects.commands import mark_provenance
@@ -529,3 +530,93 @@ async def test_the_review_api_opens_only_to_its_section_and_the_backfill_only_to
     assert preview["connected"] is True and preview["accounts"] >= 1
     started = await api.post("/api/v2/sourcing/prospecting/backfill", headers=boss)
     assert started.status_code == 202
+
+
+def elsewhere(first: str = "Dana", last: str = "Lee", **fields: Any) -> dict[str, Any]:
+    """How Prospecting 1 reports someone whose email is at another company."""
+    return person(first, last, email="dana@globex.com", email_status="other_company", email_other_company="dana@globex.com", left_company_suspected=True, **fields)
+
+
+async def test_an_email_at_another_company_holds_them_for_review_and_is_never_theirs(db_session, studio):
+    await set_slot(db_session)
+    company = await make_account(db_session, name="Acme", domain="acme.com")
+
+    run = await run_mode(db_session, studio, company, result(elsewhere()))
+
+    dana = (await contacts_at(db_session, company))["Dana Lee"]
+    assert dana.email is None and dana.email_grade is None
+    assert dana.email_status == "elsewhere" and dana.email_verified is False and dana.prospect_status == "pending_review"
+    assert dana.enrichment_data["prospecting"] == {"location": "Austin, TX", "left_company_suspected": True, "email_other_company": "dana@globex.com"}
+    assert not sequence_rules.can_be_emailed(dana) and not review.sendable(dana)
+    assert run.status == "succeeded" and run.counts["left_company"] == 1 and run.counts["to_review"] == 1
+
+
+async def test_someone_ready_with_a_good_email_stops_being_sendable_when_this_comes_back(db_session, studio):
+    await set_slot(db_session)
+    company = await make_account(db_session, name="Acme", domain="acme.com")
+    person_id = await make_prospect(db_session, company, first_name="Dana", last_name="Lee", email="dana@acme.com", email_grade="A", email_status="valid", email_verified=True, prospect_status="ready", persona_match="core")
+
+    # "keep" means Studio changes none of their fields, and this still has to land.
+    await run_mode(db_session, studio, company, result(elsewhere(action="keep", contact_id=str(person_id))))
+
+    dana = (await contacts_at(db_session, company))["Dana Lee"]
+    assert dana.email == "dana@acme.com" and dana.email_status == "elsewhere" and dana.prospect_status == "pending_review"
+    assert not sequence_rules.can_be_emailed(dana)
+    assert dana.enrichment_data["prospecting"]["email_other_company"] == "dana@globex.com"
+
+
+async def test_being_flagged_twice_doesnt_slip_them_through_and_an_approval_stands(db_session, studio):
+    await set_slot(db_session)
+    company = await make_account(db_session, name="Acme", domain="acme.com")
+    await run_mode(db_session, studio, company, result(elsewhere()))
+    # Waiting for review, and a core match: without the hold, the second run would make them ready.
+    await run_mode(db_session, studio, company, result(elsewhere()), now=NOW + timedelta(hours=1))
+    assert (await contacts_at(db_session, company))["Dana Lee"].prospect_status == "pending_review"
+
+    (await contacts_at(db_session, company))["Dana Lee"].prospect_status = "ready"
+    await db_session.flush()
+    await run_mode(db_session, studio, company, result(elsewhere()), now=NOW + timedelta(hours=2))
+
+    dana = (await contacts_at(db_session, company))["Dana Lee"]
+    assert dana.prospect_status == "ready" and not sequence_rules.can_be_emailed(dana)
+
+
+async def test_someone_who_said_no_stays_out_and_a_bounce_stays_a_bounce(db_session, studio):
+    await set_slot(db_session)
+    company = await make_account(db_session, name="Acme", domain="acme.com")
+    await make_prospect(db_session, company, first_name="Rae", last_name="Kim", email="rae@acme.com", email_status="bounced", prospect_status="ready", persona_match="core", linkedin_url="https://www.linkedin.com/in/rae-kim/")
+    await make_prospect(db_session, company, first_name="Dana", last_name="Lee", do_not_contact=True, prospect_status="ready", linkedin_url="https://www.linkedin.com/in/dana-lee/")
+
+    run = await run_mode(db_session, studio, company, result(elsewhere(), elsewhere("Rae", "Kim")))
+
+    people = await contacts_at(db_session, company)
+    assert people["Dana Lee"].email_status != "elsewhere" and run.counts["suppressed"] == 1
+    assert people["Rae Kim"].email_status == "bounced" and people["Rae Kim"].prospect_status == "pending_review"
+    assert people["Rae Kim"].enrichment_data["prospecting"]["left_company_suspected"] is True
+
+
+async def test_a_good_email_later_clears_it_and_they_go_back_to_ready(db_session, studio):
+    await set_slot(db_session)
+    company = await make_account(db_session, name="Acme", domain="acme.com")
+    await run_mode(db_session, studio, company, result(elsewhere()))
+
+    await run_mode(db_session, studio, company, result(person()), now=NOW + timedelta(hours=1))
+
+    dana = (await contacts_at(db_session, company))["Dana Lee"]
+    assert dana.email == "dana-lee@acme.com" and dana.email_status == "valid" and dana.prospect_status == "ready" and sequence_rules.can_be_emailed(dana)
+    assert "left_company_suspected" not in dana.enrichment_data["prospecting"] and "email_other_company" not in dana.enrichment_data["prospecting"]
+    assert dana.enrichment_data["prospecting"]["location"] == "Austin, TX"
+
+
+async def test_a_flag_on_only_one_field_still_counts_and_studio_hears_its_own_word_back(db_session, studio):
+    await set_slot(db_session)
+    company = await make_account(db_session, name="Acme", domain="acme.com")
+    await run_mode(db_session, studio, company, result(person(email_status="other_company"), person("Rae", "Kim", email="rae@globex.com", left_company_suspected=True)))
+    people = await contacts_at(db_session, company)
+    assert people["Dana Lee"].email is None and people["Dana Lee"].email_status == "elsewhere"
+    # With no separate field, the address they sent is the one kept aside.
+    assert people["Rae Kim"].email is None and people["Rae Kim"].enrichment_data["prospecting"]["email_other_company"] == "rae@globex.com"
+
+    built = await prospect_payload.account_payload(db_session, await db_session.get(AccountRecord, company), "new", None, NOW)
+
+    assert {row["email_status"] for row in built["existing_contacts"]} == {"other_company"}

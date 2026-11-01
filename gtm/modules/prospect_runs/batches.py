@@ -75,7 +75,7 @@ async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, ou
     done: list[str] = []
     failed: dict[str, str] = {}
     usage: dict[str, Any] = {}
-    totals = {"created": 0, "updated": 0, "kept": 0, "to_review": 0, "suppressed": 0, "elsewhere": 0, "conflicts": 0, "thin": 0}
+    totals = {"created": 0, "updated": 0, "kept": 0, "to_review": 0, "suppressed": 0, "elsewhere": 0, "left_company": 0, "conflicts": 0, "thin": 0}
     if output and run.ingested_at is None:
         raw = output.get("accounts")
         for item in raw if isinstance(raw, list) else []:
