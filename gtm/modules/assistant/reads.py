@@ -78,7 +78,7 @@ async def find_records(ctx: ToolContext, p: FindParams) -> dict[str, Any]:
 def _deal_row(ctx: ToolContext, d: Any, settings: Any) -> dict[str, Any]:
     return {
         "name": d.name, "url": ctx.ref("deal", d.id, d.name), "account": d.account.name if d.account else None, "stage": settings.label(d.stage),
-        "value": d.value, "currency": d.currency, "ae": _name(d.owner), "sdr": _name(d.sdr), "close": d.close_date_est,
+        "value": d.value, "currency": d.currency, "ae": _name(d.owner), "sdr": _name(d.sdr), "date_of_meeting": d.close_date_est, "close_date": d.close_date,
         "days_in_stage": d.days_in_stage, "over_stage_limit": d.stalled or None, "next_step": _clip(d.next_step, 160), "next_step_due": d.next_step_due_at,
         "last_touch": d.engagement.last_touch_at if d.engagement else None, "forecast": d.forecast_category, "meddpicc": d.meddpicc_score,
         "engagement": f"{d.engagement.label}: {d.engagement.reason}" if d.engagement else None,
@@ -91,7 +91,7 @@ class DealListParams(BaseModel):
     include_closed: bool = Field(False, description="Include won, lost and other closed deals.")
     needs_attention: bool = Field(False, description="No next step, an overdue one, no contact, or no touch in 14 days.")
     over_stage_limit: bool = Field(False, description="Longer in its stage than the limit set for it.")
-    closing: Literal["overdue", "this_week", "next_30", "missing"] | None = Field(None, description="Filter by expected close date.")
+    closing: Literal["overdue", "this_week", "next_30", "missing"] | None = Field(None, description="Filter by date of meeting.")
     quiet_for: Literal["7d", "14d", "30d", "none"] | None = Field(None, description="No touch for 7+, 14+, 30+ days, or never touched.")
     query: str | None = Field(None, description="Deal or account name.")
     sort: Literal["value", "close", "stage_age", "quiet"] = "value"
@@ -111,7 +111,7 @@ async def list_deals(ctx: ToolContext, p: DealListParams) -> dict[str, Any]:
         items = [d for d in items if d.stage not in settings.closed_ids]
     keys = {
         "value": lambda d: -(d.value or 0),
-        "close": lambda d: str(d.close_date_est or "9999"),
+        "close": lambda d: str(d.close_date or "9999"),
         "stage_age": lambda d: -(d.days_in_stage or 0),
         "quiet": lambda d: str((d.engagement.last_touch_at if d.engagement else None) or ""),
     }
