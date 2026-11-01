@@ -113,7 +113,7 @@ async def live(session: AsyncSession, now: datetime, deals: list[DealRecord] | N
         touches = [at for at in (deal.last_activity_at, summary.last_rep.at if summary.last_rep else None, summary.last_client.at if summary.last_client else None) if at]
         state = states.get(deal.id)
         flags, status = rules(
-            last_activity=max(touches, default=None), created_at=deal.created_at, stage=deal.stage, stage_since=deal.stage_entered_at, close_date=deal.close_date_est, next_step_due=deal.next_step_due_at, next_meeting=summary.next_meeting is not None,
+            last_activity=max(touches, default=None), created_at=deal.created_at, stage=deal.stage, stage_since=deal.stage_entered_at, close_date=deal.close_date, next_step_due=deal.next_step_due_at, next_meeting=summary.next_meeting is not None,
             first_meeting=firsts.get(deal.id), has_buyer=deal.id in buyers, overdue_commitments=overdue.get(deal.id, 0), competitor=bool(((state.assessment if state else None) or {}).get("competitors")), now=now,
         )  # fmt: skip
         agent_said = state is not None and state.momentum_reason and state.momentum_at and now - state.momentum_at < timedelta(hours=AGENT_READ_HOURS)

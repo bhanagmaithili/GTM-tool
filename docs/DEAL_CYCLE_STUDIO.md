@@ -39,7 +39,9 @@ A deal where nothing has changed since its last finished run is skipped. A faile
 
 ## The payload
 
-`event`, `crm_run_id`, `deal` (with `owner`, `sdr`, `motion`, `package`, `industry`), `account`, `contacts`, `meetings` (with `start`, `end`, `time_zone`, `notes`, `transcript`, `notes_url`, `attachments`), `emails`, `activities`, `commitments`, `stage_notes`, `previous_assessment`, `prompts`, `sales_library`, `beacon_facts`, `fx`, `proof_points`, `beacon_team`, `prospect_timezone`.
+`event`, `crm_run_id`, `deal` (with `owner`, `sdr`, `motion`, `package`, `industry`, `close_date`, `date_of_meeting`), `account`, `contacts`, `meetings` (with `start`, `end`, `time_zone`, `notes`, `transcript`, `notes_url`, `attachments`), `emails`, `activities`, `commitments`, `stage_notes`, `previous_assessment`, `prompts`, `sales_library`, `beacon_facts`, `fx`, `proof_points`, `beacon_team`, `prospect_timezone`.
+
+`deal.close_date` is the real close date, set by hand or by accepting a suggested `close_date`, and it's empty on many deals. `deal.date_of_meeting` is the field every screen calls Date of meeting.
 
 The CRM also sends `previous_note`, `pauses`, `meeting_id` and, on a watch run, `watch_reasons`. A `deal_cycle.single` run also has `mode: "single"`, `prompt_key`, and any of `instruction`, `slots`, `to` and `cc`.
 

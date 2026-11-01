@@ -259,10 +259,12 @@ async def test_the_payload_carries_what_studios_connectors_cant_read(db_session)
     state = await db_session.get(MeetingStateRecord, meeting_id)
     state.notes_text, state.notes_source = "They walked us through inbound data.", "gemini"
     await add_activity(db_session, deal_id=deal.id, type="email", email_from="dana@acme.example", email_to=ae.email, content="Thanks!", email_subject="Hi", metadata={"gmail_thread_id": "t1"} if False else None)
+    deal.close_date, deal.close_date_est = (NOW + timedelta(days=60)).date(), (NOW - timedelta(days=3)).date()
     run = await run_of(db_session, BOOKED)
     built = await payload.build(db_session, run, NOW)
     data = json.loads(built["data"])
     assert data["event"] == BOOKED and data["deal"]["owner"]["email"] == ae.email and data["deal"]["sdr"]["email"] == sdr.email
+    assert data["deal"]["close_date"] == (NOW + timedelta(days=60)).date().isoformat() and data["deal"]["date_of_meeting"] == (NOW - timedelta(days=3)).date().isoformat()
     assert data["meetings"][0]["notes"] == "They walked us through inbound data." and data["emails"][0]["text"] == "Thanks!"
     assert set(data["prompts"]) == {"deal.deal_note", "deal.brief", "deal.brief_highlights", "deal.intro_email"} and data["prompts"]["deal.brief"]["version"] == 1
     assert data["fx"]["GBP_USD"] == 1.34 and "SOC 2 Type II" in {fact["claim"] for fact in data["beacon_facts"]} and data["proof_points"][0]["client"] == "Darwinbox"
@@ -858,7 +860,7 @@ async def test_accepting_a_suggestion_changes_the_deal(db_session):
     await stages.apply_update(deal, {"field": "close_date", "value": "2027-01-15"}, NOW)
     await stages.apply_update(deal, {"field": "amount", "value": "$48,000"}, NOW)
     await stages.apply_update(deal, {"field": "next_step", "value": "Send the ROI"}, NOW)
-    assert deal.close_date_est.isoformat() == "2027-01-15" and float(deal.value) == 48000 and deal.next_step == "Send the ROI"
+    assert deal.close_date.isoformat() == "2027-01-15" and deal.close_date_est is None and float(deal.value) == 48000 and deal.next_step == "Send the ROI"
     with pytest.raises(Unprocessable):
         await stages.apply_update(deal, {"field": "amount", "value": "lots"}, NOW)
 
@@ -923,6 +925,16 @@ async def test_the_marker_changes_the_moment_something_happens_with_no_job_in_be
     await db_session.flush()
     assert deal.last_activity_at is None and await _marker(db_session, deal) != STALLED
     assert not any("No activity" in flag for flag in (await momentum.live(db_session, NOW, [deal]))[deal.id].flags)
+
+
+async def test_a_meeting_having_happened_isnt_a_close_date_that_passed(db_session):
+    _, _, _, deal = await scene(db_session, stage="demo_done")
+    deal.last_activity_at, deal.close_date_est, deal.close_date = NOW, (NOW - timedelta(days=5)).date(), None
+    await db_session.flush()
+    assert "The close date has passed" not in (await momentum.live(db_session, NOW, [deal]))[deal.id].flags
+    deal.close_date = (NOW - timedelta(days=1)).date()
+    await db_session.flush()
+    assert "The close date has passed" in (await momentum.live(db_session, NOW, [deal]))[deal.id].flags
 
 
 async def test_a_booked_meeting_counts_whether_or_not_the_deal_cycle_tracked_it(db_session):

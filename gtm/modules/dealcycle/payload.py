@@ -111,7 +111,7 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
         "meeting_id": request.get("meeting_id"),
         "deal": {
             "id": str(deal.id), "stage": deal.stage, "owner": {"id": str(owner.id), "name": owner.name, "email": owner.email} if owner else None, "sdr": {"id": str(sdr.id), "name": sdr.name, "email": sdr.email} if sdr else None,
-            "amount": str(deal.value) if deal.value is not None else None, "close_date": _iso(deal.close_date_est), "motion": motion, "package": sourcing.lead_package if sourcing is not None else None, "created_at": _iso(deal.created_at), "industry": account.industry if account else None,
+            "amount": str(deal.value) if deal.value is not None else None, "close_date": _iso(deal.close_date), "date_of_meeting": _iso(deal.close_date_est), "motion": motion, "package": sourcing.lead_package if sourcing is not None else None, "created_at": _iso(deal.created_at), "industry": account.industry if account else None,
         },
         "account": {**(context.get("account") or {}), "signals": context.get("signals") or []},
         "contacts": await _contacts(session, deal),

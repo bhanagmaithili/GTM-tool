@@ -74,7 +74,7 @@ async def apply_update(deal: DealRecord, update: dict[str, Any], now: datetime) 
     field, value = update.get("field"), update.get("value")
     if field == "close_date":
         try:
-            deal.close_date_est = date.fromisoformat(str(value)[:10])
+            deal.close_date = date.fromisoformat(str(value)[:10])
         except ValueError:
             raise Unprocessable("That close date doesn't read as a date.") from None
     elif field == "amount":
