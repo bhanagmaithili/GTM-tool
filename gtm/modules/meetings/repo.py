@@ -43,8 +43,8 @@ _prepared = table("research_briefs", column("meeting_id", UUID), column("kind", 
 _settings = table("workspace_settings", column("id", Integer), column("internal_domains", JSONB))
 _company_cache = table("companies", column("id", UUID), column("enrichment_cache", JSONB))
 
-# The account-level research the meeting page shows, as the enrichment pipeline caches it.
-ACCOUNT_RESEARCH = ("icp_analysis", "ai_summary", "intent_signals", "hunter_contacts", "hunter_company", "competitive_landscape_v2", "google_news")
+# The older account research the meeting page folds away, as the enrichment pipeline caches it. Hunter's contacts aren't shown.
+ACCOUNT_RESEARCH = ("icp_analysis", "ai_summary", "intent_signals", "competitive_landscape_v2", "google_news")
 
 # A meeting is "in progress" for an hour after it starts; then it needs an outcome
 # for two weeks, after which it simply sits in the past.

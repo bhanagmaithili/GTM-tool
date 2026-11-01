@@ -8,8 +8,10 @@ import pytest
 from sqlalchemy import text
 
 from gtm.modules.dealcycle.models import DealStateRecord
+from gtm.modules.intent.models import IntentSignalRecord
 from gtm.modules.meetings.levels import seniority, suggest_level
 from gtm.modules.research.models import ResearchBrief
+from gtm.modules.sourcing.models import SourcingAccountRecord
 from gtm.platform.types import utc_now_naive
 from tests.gtm.factories import bearer, insert_row, make_account, make_deal, make_prospect, make_user, token_for
 
@@ -145,6 +147,26 @@ async def test_a_meeting_shows_who_is_in_the_room_its_prep_its_outcome_and_the_e
     assert d["account_research"] == {"icp_analysis": {"beacon_angle": "Capacity"}}
     missing = await api.get(f"/api/v2/meetings/{account}", headers=bearer(token_for(me, "ae")))
     assert missing.status_code == 404
+
+
+async def test_the_research_tab_reads_what_the_agents_found_and_nothing_older(api, db_session):
+    me = await make_user(db_session, role="ae")
+    account = await make_account(db_session, name="Agent Co", domain="agentco.example")
+    now = utc_now_naive()
+    meeting = await _meeting(db_session, "Agent demo", scheduled_at=now + timedelta(days=1), company_id=account, research_data={"executive_briefing": "Old intel."})
+    unlinked = await _meeting(db_session, "No account", scheduled_at=now + timedelta(days=1))
+    db_session.add(SourcingAccountRecord(company_name="Agent Co", domain="agentco.example", section="sales", company_id=account, motion="M1", lead_package="Implementation", is_test=False, status="backlog", research={"verdict": "Target", "icp_why": "Services heavy.", "personas": ["VP PS"], "internal_note": "not for agents"}))
+    db_session.add(IntentSignalRecord(company_id=account, domain="agentco.example", source="exa", type="hiring", polarity="positive", detail="Hiring a VP of Delivery", created_at=now - timedelta(days=1)))
+    db_session.add(IntentSignalRecord(company_id=account, domain="agentco.example", source="exa", type="news", polarity="positive", detail="Too long ago", created_at=now - timedelta(days=200)))
+    await db_session.flush()
+    headers = bearer(token_for(me, "ae"))
+
+    body = (await api.get(f"/api/v2/meetings/{meeting}/agent-research", headers=headers)).json()
+
+    assert body["research"] == {"verdict": "Target", "icp_why": "Services heavy."} and body["motion"] == "M1" and body["package"] == "Implementation" and body["personas"] == ["VP PS"]
+    assert [signal["detail"] for signal in body["signals"]] == ["Hiring a VP of Delivery"] and body["events"] == []
+    assert (await api.get(f"/api/v2/meetings/{unlinked}/agent-research", headers=headers)).json() == {"research": {}, "motion": None, "package": None, "personas": [], "signals": [], "events": []}
+    assert (await api.get(f"/api/v2/meetings/{account}/agent-research", headers=headers)).status_code == 404
 
 
 async def test_options_carry_the_outcome_flags_and_the_sop_guidance(api, db_session):

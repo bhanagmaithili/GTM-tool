@@ -22,7 +22,6 @@ import { MeetingPrep } from "./MeetingPrep";
 import { MeetingResearch } from "./MeetingResearch";
 import { phaseOf } from "./meetingTime";
 import { errorText, useMeetingActions, useRefreshMeetings } from "./useMeetingActions";
-import { useMeetingAi } from "./useMeetingAi";
 
 const TABS = ["prep", "attendees", "research", "outcome", "activity"] as const;
 type Tab = (typeof TABS)[number];
@@ -45,12 +44,11 @@ function MeetingRecord({ meeting: m }: { meeting: MeetingDetail }) {
   const { data: dealOptions } = useGetDealOptions({ query: { staleTime: FIVE_MINUTES } });
   const { data: team } = useListTeamMembers({ query: { staleTime: FIVE_MINUTES } });
   const actions = useMeetingActions();
-  const ai = useMeetingAi(m.id);
   const refresh = useRefreshMeetings();
   const [linking, setLinking] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [outcomeFocus, setOutcomeFocus] = useState(0);
-  // The whole team works every meeting; view-as is read-only. The AI prep needs its own permission.
+  // The whole team works every meeting; view-as is read-only. The fallback prep needs its own permission.
   const canEdit = Boolean(me && !me.impersonated_by);
   const canIntel = useCan("run_pre_meeting_intel") && canEdit;
   const back = backFrom(location.state);
@@ -116,7 +114,7 @@ function MeetingRecord({ meeting: m }: { meeting: MeetingDetail }) {
               <MeetingAttendees meeting={m} actions={actions} canEdit={canEdit} />
             </TabsContent>
             <TabsContent value="research">
-              <MeetingResearch meeting={m} ai={ai} canIntel={canIntel} />
+              <MeetingResearch meeting={m} />
             </TabsContent>
             <TabsContent value="outcome">
               <MeetingOutcome meeting={m} options={options} actions={actions} canEdit={canEdit} now={now} team={team} meId={me?.id} focusSignal={outcomeFocus} />
