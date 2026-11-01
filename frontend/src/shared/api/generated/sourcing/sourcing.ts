@@ -3034,6 +3034,77 @@ export const useSaveStudioAgentAccess = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * A small agent call there and back. The answer arrives on its own, so ask for the connection again to see it.
+ * @summary Test Studio Connection
+ */
+export const getTestStudioConnectionUrl = () => {
+
+
+  
+
+  return `/api/v2/studio-connection/test`
+}
+
+export const testStudioConnection = async ( options?: RequestInit): Promise<ConnectionView> => {
+  
+  return apiFetch<ConnectionView>(getTestStudioConnectionUrl(),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getTestStudioConnectionMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof testStudioConnection>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof testStudioConnection>>, TError,void, TContext> => {
+
+const mutationKey = ['testStudioConnection'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof testStudioConnection>>, void> = () => {
+          
+
+          return  testStudioConnection(requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type TestStudioConnectionMutationResult = NonNullable<Awaited<ReturnType<typeof testStudioConnection>>>
+    
+    export type TestStudioConnectionMutationError = unknown
+
+    /**
+ * @summary Test Studio Connection
+ */
+export const useTestStudioConnection = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof testStudioConnection>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof testStudioConnection>>,
+        TError,
+        void,
+        TContext
+      > => {
+
+      const mutationOptions = getTestStudioConnectionMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary Revoke Studio Token
  */
 export const getRevokeStudioTokenUrl = () => {

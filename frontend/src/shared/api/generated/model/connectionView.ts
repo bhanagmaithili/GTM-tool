@@ -5,6 +5,8 @@
  * OpenAPI spec version: 2
  */
 import type { ConnectionViewAgentUserId } from './connectionViewAgentUserId';
+import type { ConnectionViewLastResultAt } from './connectionViewLastResultAt';
+import type { ConnectionViewLastTest } from './connectionViewLastTest';
 import type { ConnectionViewTokenCreatedAt } from './connectionViewTokenCreatedAt';
 import type { ConnectionViewTokenCreatedBy } from './connectionViewTokenCreatedBy';
 import type { ConnectionViewTokenLast4 } from './connectionViewTokenLast4';
@@ -16,6 +18,9 @@ export interface ConnectionView {
   agent_key_set: boolean;
   agent_secret_set: boolean;
   agent_user_id: ConnectionViewAgentUserId;
+  /** When Studio's latest result was accepted, from any workflow or agent. */
+  last_result_at?: ConnectionViewLastResultAt;
+  last_test?: ConnectionViewLastTest;
   results_url: string;
   token_created_at: ConnectionViewTokenCreatedAt;
   token_created_by: ConnectionViewTokenCreatedBy;

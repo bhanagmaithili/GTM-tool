@@ -354,6 +354,88 @@ async def test_the_endpoint_takes_a_result_with_the_token(v1_api, db_session, st
         assert refused.status_code == 422 and "no crm_run_id" in refused.text
 
 
+async def test_the_ping_says_only_whether_the_token_is_current(v1_api, db_session, caplog):
+    made = await connection.generate_token(db_session, await admin_of(db_session), NOW)
+    good = await v1_api.post("/api/v1/studio/ping", headers={"Authorization": f"Bearer {made.token}"})
+    assert good.status_code == 200 and good.json() == {"ok": True}
+    # What the connector held: a pasted sentence, not a token.
+    pasted = "On production, please set the secret, then restart the app."
+    with caplog.at_level(logging.WARNING):
+        assert (await v1_api.post("/api/v1/studio/ping", headers={"Authorization": f"Bearer {pasted}"})).status_code == 401
+    assert (await v1_api.post("/api/v1/studio/ping")).status_code == 401
+    assert (await v1_api.post("/api/v1/studio/results", json={"crm_run_id": str(uuid.uuid4())}, headers={"Authorization": f"Bearer {pasted}"})).status_code == 401
+    assert pasted not in caplog.text and f"a {len(pasted)}-character token" in caplog.text
+
+
+async def _ready_for_a_test(session) -> Actor:
+    admin = await admin_of(session)
+    await wire_agents(session, "outreach_drafter")
+    await connection.generate_token(session, admin, NOW)
+    return admin
+
+
+async def test_the_connection_test_goes_there_and_back_and_changes_nothing(v1_api, db_session):
+    admin = await _ready_for_a_test(db_session)
+    studio = FakeStudio()
+    started = await connection.start_test(db_session, admin, studio, NOW)
+    assert started.last_test.state == "waiting" and started.last_result_at is None
+    sent = studio.started[0][1]
+    assert studio.agent_calls[0]["agent_id"] == "agent-outreach_drafter" and sent["mode"] == "connection_test"
+    run_id = studio.agent_calls[0]["metadata"]["crm_run_id"]
+    assert sent["crm_run_id"] == run_id
+    with pytest.raises(Conflict, match="already waiting"):
+        await connection.start_test(db_session, admin, studio, NOW + timedelta(minutes=1))
+    token = (await connection.agent_access(db_session)).callback_token
+    # As an agent's callback brings it back.
+    answer = await v1_api.post("/api/v1/studio/results", json={"output": '{"ok": true}', "requestMetadata": {"metadata": {"crm_run_id": run_id, "job": "outreach_drafter"}}}, headers={"Authorization": f"Bearer {token}"})
+    assert answer.status_code == 200
+    db_session.expire_all()
+    done = await connection.view(db_session)
+    assert done.last_test.state == "connected" and "came back" in done.last_test.message and done.last_result_at is not None
+    assert await db_session.scalar(select(OutreachDraftRecord.id).limit(1)) is None
+
+
+async def test_the_connection_test_says_where_it_broke(db_session):
+    admin = await _ready_for_a_test(db_session)
+    studio = FakeStudio()
+    studio.fail_start = StudioError("Studio answered 401 when starting an agent")
+    refused = await connection.start_test(db_session, admin, studio, NOW)
+    assert refused.last_test.state == "refused" and "401" in refused.last_test.message and "runAgent key" in refused.last_test.message
+    studio.fail_start = None
+    # A failure doesn't hold up the next try, and one that never answers says so.
+    await connection.start_test(db_session, admin, studio, NOW + timedelta(minutes=1))
+    run = await db_session.scalar(select(StudioRunRecord).where(StudioRunRecord.status == "running", StudioRunRecord.is_test.is_(True)))
+    await runs.finish(db_session, run, status="failed", output=None, error="No result within 30 minutes.", now=NOW + timedelta(minutes=40))
+    run.status = "no_result"
+    await db_session.flush()
+    assert (await connection.view(db_session)).last_test.state == "no_answer"
+
+
+async def test_the_connection_test_can_tell_an_answer_it_couldnt_read(v1_api, db_session):
+    admin = await _ready_for_a_test(db_session)
+    studio = FakeStudio()
+    await connection.start_test(db_session, admin, studio, NOW)
+    run_id = studio.agent_calls[0]["metadata"]["crm_run_id"]
+    token = (await connection.agent_access(db_session)).callback_token
+    answer = await v1_api.post("/api/v1/studio/results", json={"output": "Sure, happy to help", "requestMetadata": {"metadata": {"crm_run_id": run_id}}}, headers={"Authorization": f"Bearer {token}"})
+    assert answer.status_code == 200
+    db_session.expire_all()
+    found = (await connection.view(db_session)).last_test
+    assert found.state == "unreadable" and "couldn't be read" in found.message and "requestMetadata" in found.message and "happy to help" not in found.message
+
+
+async def test_only_an_admin_tests_the_connection_and_it_needs_an_agent(api, db_session):
+    rep = await make_user(db_session, role="sdr")
+    await db_session.commit()
+    assert (await api.post("/api/v2/studio-connection/test", headers=bearer(token_for(rep, "sdr")))).status_code == 403
+    admin = await admin_of(db_session)
+    slot = await db_session.get(StudioJobSlotRecord, "outreach_drafter")
+    slot.studio_id = None
+    await db_session.flush()
+    with pytest.raises(Conflict, match="no agent ID"):
+        await connection.start_test(db_session, admin, FakeStudio(), NOW)
+
+
 # Telling people
 
 

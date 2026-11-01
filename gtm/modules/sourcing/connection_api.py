@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
+from gtm.integrations.studio import studio_client
 from gtm.modules.sourcing import connection
 from gtm.modules.sourcing.schemas import AgentAccessChange, ConnectionView, NewServiceToken
 from gtm.platform.auth import CurrentActor
@@ -18,6 +19,12 @@ async def get_studio_connection(session: DbSession, actor: CurrentActor) -> Conn
     if not actor.is_admin:
         raise Forbidden("Only an admin can see the Agent Studio connection.")
     return await connection.view(session)
+
+
+@router.post("/test", response_model=ConnectionView)
+async def test_studio_connection(session: DbSession, actor: CurrentActor) -> ConnectionView:
+    """A small agent call there and back. The answer arrives on its own, so ask for the connection again to see it."""
+    return await connection.start_test(session, actor, studio_client(), utc_now_naive())
 
 
 @router.post("/token", response_model=NewServiceToken)

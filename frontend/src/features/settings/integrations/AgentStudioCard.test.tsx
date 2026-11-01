@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ConnectionView } from "@/shared/api/generated/model";
 import { AgentStudioCard } from "./AgentStudioCard";
 
-const api = vi.hoisted(() => ({ data: null as unknown, generate: vi.fn(), revoke: vi.fn(), save: vi.fn(), setQueryData: vi.fn() }));
+const api = vi.hoisted(() => ({ data: null as unknown, generate: vi.fn(), revoke: vi.fn(), save: vi.fn(), test: vi.fn(), setQueryData: vi.fn() }));
 
 vi.mock("@tanstack/react-query", async (load) => ({ ...(await load<object>()), useQueryClient: () => ({ setQueryData: api.setQueryData }) }));
 vi.mock("@/shared/api/generated/sourcing/sourcing", () => ({
@@ -13,6 +13,7 @@ vi.mock("@/shared/api/generated/sourcing/sourcing", () => ({
   generateStudioToken: api.generate,
   revokeStudioToken: api.revoke,
   saveStudioAgentAccess: api.save,
+  testStudioConnection: api.test,
 }));
 
 const view = (fields: Partial<ConnectionView> = {}): ConnectionView => ({
@@ -21,7 +22,7 @@ const view = (fields: Partial<ConnectionView> = {}): ConnectionView => ({
 
 describe("Settings: Agent Studio", () => {
   beforeEach(() => {
-    for (const mock of [api.generate, api.revoke, api.save, api.setQueryData]) mock.mockReset();
+    for (const mock of [api.generate, api.revoke, api.save, api.test, api.setQueryData]) mock.mockReset();
     api.data = view();
   });
 
@@ -55,5 +56,25 @@ describe("Settings: Agent Studio", () => {
     fireEvent.change(key, { target: { value: " new-key " } });
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(api.save).toHaveBeenCalledWith({ api_key: "new-key" }));
+  });
+
+  it("tests the connection, and says how far it got", async () => {
+    const waiting = { state: "waiting" as const, message: "Waiting for the agent's answer.", started_at: "2026-11-01T08:00:00Z", ended_at: null };
+    api.test.mockResolvedValue(view({ last_test: waiting }));
+    render(<AgentStudioCard />);
+    expect(screen.getByText("No result has come back from Studio yet.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Test the connection" }));
+    await waitFor(() => expect(api.setQueryData).toHaveBeenCalledWith(["connection"], view({ last_test: waiting })));
+  });
+
+  it("won't start a second test while one's waiting, and shows a failure in words", () => {
+    api.data = view({ last_test: { state: "waiting", message: "Waiting for the agent's answer.", started_at: "2026-11-01T08:00:00Z", ended_at: null } });
+    const { unmount } = render(<AgentStudioCard />);
+    expect((screen.getByRole("button", { name: "Waiting for the answer" }) as HTMLButtonElement).disabled).toBe(true);
+    unmount();
+    api.data = view({ last_test: { state: "refused", message: "Studio didn't start the agent.", started_at: "2026-11-01T08:00:00Z", ended_at: "2026-11-01T08:00:01Z" } });
+    render(<AgentStudioCard />);
+    expect(screen.getByText("Studio didn't start the agent.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Test the connection" })).toBeTruthy();
   });
 });

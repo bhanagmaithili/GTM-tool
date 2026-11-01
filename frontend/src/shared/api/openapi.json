@@ -7301,6 +7301,51 @@
         "title": "ConnectLink",
         "type": "object"
       },
+      "ConnectionTest": {
+        "description": "How far a test call got, there and back.",
+        "properties": {
+          "ended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "waiting",
+              "connected",
+              "refused",
+              "no_answer",
+              "unreadable"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "message",
+          "started_at",
+          "ended_at"
+        ],
+        "title": "ConnectionTest",
+        "type": "object"
+      },
       "ConnectionView": {
         "description": "Whether each secret is set, never what it is.",
         "properties": {
@@ -7322,6 +7367,29 @@
               }
             ],
             "title": "Agent User Id"
+          },
+          "last_result_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When Studio's latest result was accepted, from any workflow or agent.",
+            "title": "Last Result At"
+          },
+          "last_test": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConnectionTest"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "results_url": {
             "title": "Results Url",
@@ -57449,6 +57517,28 @@
           }
         },
         "summary": "Save Studio Agent Access",
+        "tags": [
+          "sourcing"
+        ]
+      }
+    },
+    "/api/v2/studio-connection/test": {
+      "post": {
+        "description": "A small agent call there and back. The answer arrives on its own, so ask for the connection again to see it.",
+        "operationId": "test_studio_connection",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Test Studio Connection",
         "tags": [
           "sourcing"
         ]

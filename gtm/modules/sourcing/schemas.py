@@ -325,6 +325,15 @@ class SlotCheck(BaseModel):
     message: str
 
 
+class ConnectionTest(BaseModel):
+    """How far a test call got, there and back."""
+
+    state: Literal["waiting", "connected", "refused", "no_answer", "unreadable"]
+    message: str
+    started_at: UtcDatetime
+    ended_at: UtcDatetime | None
+
+
 class ConnectionView(BaseModel):
     """Whether each secret is set, never what it is."""
 
@@ -336,6 +345,8 @@ class ConnectionView(BaseModel):
     agent_secret_set: bool
     agent_user_id: str | None
     results_url: str
+    last_test: ConnectionTest | None = None
+    last_result_at: UtcDatetime | None = Field(None, description="When Studio's latest result was accepted, from any workflow or agent.")
 
 
 class NewServiceToken(BaseModel):

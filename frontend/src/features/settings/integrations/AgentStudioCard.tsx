@@ -3,16 +3,16 @@ import { Copy, KeyRound, Plug } from "lucide-react";
 import { useState } from "react";
 
 import type { ConnectionView } from "@/shared/api/generated/model";
-import { generateStudioToken, getGetStudioConnectionQueryKey, revokeStudioToken, saveStudioAgentAccess, useGetStudioConnection } from "@/shared/api/generated/sourcing/sourcing";
+import { generateStudioToken, getGetStudioConnectionQueryKey, revokeStudioToken, saveStudioAgentAccess, testStudioConnection, useGetStudioConnection } from "@/shared/api/generated/sourcing/sourcing";
 import { isApiError } from "@/shared/api/http";
-import { formatDate } from "@/shared/lib/format";
+import { formatDate, formatDateTime } from "@/shared/lib/format";
 import { Badge, Button, Dialog, ErrorState, Input, Skeleton, toast } from "@/shared/ui";
 import { SettingRow, SettingsCard } from "../ui/SettingsCard";
 
 /** What Studio answers with, and what the CRM's agent calls use. Secrets go in and never come back, except the token, once, when it's made. */
 export function AgentStudioCard() {
   const queryClient = useQueryClient();
-  const query = useGetStudioConnection();
+  const query = useGetStudioConnection({ query: { refetchInterval: (current) => (current.state.data?.last_test?.state === "waiting" ? 5_000 : false) } });
   const [fresh, setFresh] = useState<string | null>(null);
   const [asking, setAsking] = useState<"new" | "revoke" | null>(null);
   const [busy, setBusy] = useState(false);
@@ -53,7 +53,12 @@ export function AgentStudioCard() {
       setUserId(null);
       toast.success("Saved");
     }, "That didn't save");
+  const test = () =>
+    act(async () => {
+      saved(await testStudioConnection());
+    }, "The test didn't start");
   const dirty = Boolean(apiKey.trim() || apiSecret.trim() || userId !== null);
+  const waiting = view.last_test?.state === "waiting";
   return (
     <SettingsCard
       title="Agent Studio"
@@ -79,6 +84,15 @@ export function AgentStudioCard() {
       </SettingRow>
       <SettingRow label="Results address" description="Where workflows and agents post back." stacked>
         <p className="text-sm break-all text-fg">{view.results_url}</p>
+      </SettingRow>
+      <SettingRow label="Connection test" description="Starts one small agent in Studio and waits for its answer to come back here. No contact or draft is involved." stacked>
+        <div className="flex flex-col gap-1.5">
+          <Button size="sm" className="self-start" disabled={busy || waiting} onClick={() => void test()}>
+            {waiting ? "Waiting for the answer" : "Test the connection"}
+          </Button>
+          {view.last_test ? <p className={view.last_test.state === "connected" ? "text-sm break-words text-success" : view.last_test.state === "waiting" ? "text-sm break-words text-fg-muted" : "text-sm break-words text-danger"}>{view.last_test.message}</p> : null}
+          <p className="text-xs text-fg-muted">{view.last_result_at ? `Last result from Studio: ${formatDateTime(view.last_result_at)}` : "No result has come back from Studio yet."}</p>
+        </div>
       </SettingRow>
       <SettingRow label="runAgent API key" description={view.agent_key_set ? "Set. Paste a new one to replace it." : "From Agent Studio's Settings → API keys."} stacked>
         <Input type="password" aria-label="runAgent API key" autoComplete="off" value={apiKey} onChange={(event) => setApiKey(event.target.value)} placeholder={view.agent_key_set ? "••••••••" : ""} />

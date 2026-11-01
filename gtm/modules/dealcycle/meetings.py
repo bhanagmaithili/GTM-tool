@@ -6,7 +6,7 @@ import uuid
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import String, Text, column, func, select, table, update
+from sqlalchemy import String, Text, column, func, or_, select, table, update
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -22,7 +22,7 @@ from gtm.platform.identity import UserRecord
 _s = MeetingStateRecord
 _m = table(
     "meetings", column("id", UUID(as_uuid=True)), column("title", String), column("company_id", UUID(as_uuid=True)), column("deal_id", UUID(as_uuid=True)), column("scheduled_at"), column("ends_at"), column("time_zone", String), column("status", String), column("attendees", JSONB),
-    column("owner_user_id", UUID(as_uuid=True)), column("is_internal"), column("external_source", String), column("created_at"),
+    column("owner_user_id", UUID(as_uuid=True)), column("is_internal"), column("external_source", String), column("external_source_id", String), column("created_at"),
 )  # fmt: skip
 _activities = table("activities", column("deal_id", UUID(as_uuid=True)), column("type", String), column("email_from", Text), column("created_at"))
 BATCH = 40
@@ -30,6 +30,9 @@ DEFAULT_LENGTH = timedelta(hours=1)
 EVENING_HOUR = 17
 MORNING_HOUR = 8
 CLOSED = (WON_STAGE, LOST_STAGE, "closed", "churned", "not_a_fit", *NOT_QUALIFIED_STAGES, "on_hold", "backlog")
+# Google names each meeting of a repeating invite after its series: abc123_20261209T150000Z.
+_REPEATS = re.compile(r"^(.+)_\d{8}(?:T\d{6}Z)?$")
+_NOT_TRACKED = "skipped"
 
 
 def _words(text: str) -> str:
@@ -48,9 +51,35 @@ async def _title_match(session: AsyncSession, title: str) -> AccountRecord | Non
     return await session.get(AccountRecord, best[0].id) if len(best) == 1 else None
 
 
+def _series_of(source_id: str | None) -> str | None:
+    found = _REPEATS.match(source_id or "")
+    return found.group(1) if found else None
+
+
+async def _series_already_tracked(session: AsyncSession) -> set[str]:
+    rows = await session.scalars(select(_m.c.external_source_id).select_from(_m).join(_s, _s.meeting_id == _m.c.id).where(_s.notes_state != _NOT_TRACKED))
+    return {series for series in map(_series_of, rows.all()) if series}
+
+
+async def _series_already_asked(session: AsyncSession, meeting_id: uuid.UUID) -> bool:
+    series = _series_of(await session.scalar(select(_m.c.external_source_id).where(_m.c.id == meeting_id)))
+    if series is None:
+        return False
+    return bool(await session.scalar(select(_s.meeting_id).join(_m, _m.c.id == _s.meeting_id).where(_m.c.external_source_id.startswith(f"{series}_", autoescape=True), _s.brief_requested_at.is_not(None)).limit(1)))
+
+
+def _customers_only() -> Any:
+    """Won, with nothing open: their meetings are delivery, not a new sale. An open deal beside a won one is a real upsell, and counts."""
+    live = (DealRecord.deleted_at.is_(None), DealRecord.company_id.is_not(None))
+    return select(DealRecord.company_id).where(DealRecord.stage == WON_STAGE, *live).except_(select(DealRecord.company_id).where(DealRecord.stage.not_in(CLOSED), *live))
+
+
 async def _deal_for(session: AsyncSession, row: Any, now: datetime) -> DealRecord | None:
     if row.deal_id:
-        return await session.get(DealRecord, row.deal_id)
+        linked = await session.get(DealRecord, row.deal_id)
+        # A meeting on a closed deal isn't for that deal: it's a new conversation, or a customer's.
+        if linked is None or linked.stage not in CLOSED:
+            return linked
     account = await session.get(AccountRecord, row.company_id) if row.company_id else await _title_match(session, row.title or "")
     if account is None:
         return None
@@ -59,6 +88,8 @@ async def _deal_for(session: AsyncSession, row: Any, now: datetime) -> DealRecor
         return None
     deal = existing[0] if existing else None
     if deal is None:
+        if await session.scalar(select(DealRecord.id).where(DealRecord.company_id == account.id, DealRecord.stage == WON_STAGE, DealRecord.deleted_at.is_(None)).limit(1)):
+            return None
         owner = await session.get(UserRecord, account.assigned_to_id) if account.assigned_to_id else None
         if owner is None or owner.role not in ("ae", "sales_head"):
             return None
@@ -73,20 +104,30 @@ async def _deal_for(session: AsyncSession, row: Any, now: datetime) -> DealRecor
 
 
 async def scan_booked(session: AsyncSession, now: datetime) -> int:
-    """New meetings with someone outside: link the deal, and ask for the brief and the intro. If Studio can't take it yet, it's tried again."""
+    """New meetings with someone outside: link the deal, and ask for the brief and the intro. If Studio can't take it yet, it's tried again.
+
+    A repeating invite is one booking: its first meeting counts, and the rest are noted so they aren't looked at again. A customer's meetings aren't a booking at all.
+    """
     known = select(_s.meeting_id)
     rows = (await session.execute(
-        select(_m.c.id, _m.c.title, _m.c.company_id, _m.c.deal_id, _m.c.scheduled_at, _m.c.ends_at, _m.c.attendees).where(_m.c.id.not_in(known), _m.c.external_source == "google_calendar", _m.c.status == "scheduled", _m.c.scheduled_at > now, func.coalesce(_m.c.is_internal, False).is_(False)).order_by(_m.c.created_at.desc()).limit(BATCH)
+        select(_m.c.id, _m.c.title, _m.c.company_id, _m.c.deal_id, _m.c.scheduled_at, _m.c.ends_at, _m.c.attendees, _m.c.external_source_id).where(_m.c.id.not_in(known), _m.c.external_source == "google_calendar", _m.c.status == "scheduled", _m.c.scheduled_at > now, func.coalesce(_m.c.is_internal, False).is_(False), or_(_m.c.company_id.is_(None), _m.c.company_id.not_in(_customers_only()))).order_by(_m.c.created_at.desc()).limit(BATCH)
     )).all()  # fmt: skip
+    tracked = await _series_already_tracked(session)
     seen = 0
-    for row in rows:
+    for row in sorted(rows, key=lambda item: item.scheduled_at):
         deal = await _deal_for(session, row, now)
         if deal is None or deal.deleted_at is not None:
             continue
         earlier = await session.scalar(select(func.count()).select_from(_m).where(_m.c.deal_id == deal.id, _m.c.id != row.id, _m.c.scheduled_at < row.scheduled_at, _m.c.status != "cancelled")) or 0
-        state = _s(meeting_id=row.id, deal_id=deal.id, scheduled_at=row.scheduled_at, ends_at=row.ends_at or row.scheduled_at + DEFAULT_LENGTH, is_first=earlier == 0, notes_state=WAITING, created_at=now)
+        series = _series_of(row.external_source_id)
+        repeat = series in tracked
+        state = _s(meeting_id=row.id, deal_id=deal.id, scheduled_at=row.scheduled_at, ends_at=row.ends_at or row.scheduled_at + DEFAULT_LENGTH, is_first=earlier == 0, notes_state=_NOT_TRACKED if repeat else WAITING, created_at=now)
         session.add(state)
         await session.flush()
+        if repeat:
+            continue
+        if series:
+            tracked.add(series)
         seen += 1
         if await store.queue_run(session, deal, BOOKED, now, meeting_id=row.id) is not None:
             state.brief_requested_at = now
@@ -145,9 +186,12 @@ async def before_meetings(session: AsyncSession, now: datetime) -> dict[str, int
     done = {"briefs": 0, "refreshes": 0, "followups": 0}
     for state in rows:
         deal = await session.get(DealRecord, state.deal_id)
-        if deal is None or deal.deleted_at is not None:
+        if deal is None or deal.deleted_at is not None or deal.stage in CLOSED:
             continue
         if state.brief_requested_at is None:
+            if await _series_already_asked(session, state.meeting_id):
+                state.notes_state = _NOT_TRACKED
+                continue
             if await store.queue_run(session, deal, BOOKED, now, meeting_id=state.meeting_id) is not None:
                 state.brief_requested_at = now
                 done["briefs"] += 1

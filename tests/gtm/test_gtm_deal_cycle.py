@@ -136,6 +136,92 @@ async def test_the_events_title_can_name_the_account_but_a_short_or_tied_name_do
     assert await db_session.get(MeetingStateRecord, second) is None
 
 
+async def _repeating(session, deal, title: str, series: str, days: tuple[int, ...]) -> list[uuid.UUID]:
+    """As Google hands them over: one row per meeting, named after the series."""
+    found = []
+    for day in days:
+        when = NOW + timedelta(days=day)
+        found.append(await _meeting_row(session, title=title, company_id=deal.company_id, deal_id=deal.id, scheduled_at=when, status="scheduled", external_source="google_calendar", external_source_id=f"gcal:{series}_{when:%Y%m%dT%H%M%S}Z"))
+    return found
+
+
+async def test_a_repeating_invite_is_one_booking_however_many_meetings_it_has(db_session):
+    _, _, _, deal = await scene(db_session)
+    ids = await _repeating(db_session, deal, "Daily standup", "abc123", (3, 1, 2, 4))
+    assert await meetings.scan_booked(db_session, NOW) == 1
+    # The earliest is the one that counts.
+    first = await db_session.get(MeetingStateRecord, ids[1])
+    assert first.brief_requested_at == NOW and first.notes_state == "waiting" and (await run_of(db_session, BOOKED)).request["meeting_id"] == str(ids[1])
+    for other in (ids[0], ids[2], ids[3]):
+        state = await db_session.get(MeetingStateRecord, other)
+        assert state.notes_state == "skipped" and state.brief_requested_at is None
+    # Later meetings of the same invite, turning up in a later sync, don't start it again. Nor does the first run ending.
+    (await run_of(db_session, BOOKED)).status = "no_result"
+    await db_session.flush()
+    await _repeating(db_session, deal, "Daily standup", "abc123", (5,))
+    assert await meetings.scan_booked(db_session, NOW + timedelta(minutes=1)) == 0
+    assert (await meetings.before_meetings(db_session, NOW + timedelta(minutes=2)))["briefs"] == 0
+    # A different invite is its own booking.
+    await _repeating(db_session, deal, "Weekly sync", "def456", (6, 13))
+    assert await meetings.scan_booked(db_session, NOW + timedelta(minutes=3)) == 1
+
+
+async def test_meetings_already_waiting_for_a_brief_stop_once_their_series_has_one(db_session):
+    """What was already in the table on production: every meeting of a series with its own row, each retried as the last run timed out."""
+    _, _, _, deal = await scene(db_session)
+    ids = await _repeating(db_session, deal, "Daily standup", "abc123", (1, 2))
+    for number, meeting_id in enumerate(ids):
+        when = NOW + timedelta(days=number + 1)
+        db_session.add(MeetingStateRecord(meeting_id=meeting_id, deal_id=deal.id, scheduled_at=when, ends_at=when + timedelta(hours=1), is_first=False, brief_requested_at=NOW if number == 0 else None, notes_state="waiting", created_at=NOW))
+    await db_session.flush()
+    assert (await meetings.before_meetings(db_session, NOW + timedelta(minutes=2)))["briefs"] == 0
+    assert (await db_session.get(MeetingStateRecord, ids[1])).notes_state == "skipped" and await run_of(db_session, BOOKED) is None
+
+
+async def test_a_customers_meetings_open_no_deal_and_ask_for_no_brief(db_session):
+    ae = await person(db_session)
+    company = await make_account(db_session, name="Globex Payroll", domain="globexpay.example", assigned_to_id=ae.user_id)
+    await wired(db_session)
+    won = await make_deal(db_session, company, name="Globex", stage="closed_won", assigned_to_id=ae.user_id)
+    await _meeting_row(db_session, title="Delivery standup", company_id=company, scheduled_at=NOW + timedelta(days=1), status="scheduled", external_source="google_calendar", external_source_id="gcal:cust1")
+    await _meeting_row(db_session, title="Delivery check", company_id=company, deal_id=won, scheduled_at=NOW + timedelta(days=2), status="scheduled", external_source="google_calendar", external_source_id="gcal:cust2")
+    assert await meetings.scan_booked(db_session, NOW) == 0
+    assert await run_of(db_session) is None
+    assert (await db_session.scalars(select(DealRecord.id).where(DealRecord.company_id == company))).all() == [won]
+
+
+async def test_a_real_upsell_beside_a_won_deal_still_gets_its_brief(db_session):
+    ae = await person(db_session)
+    company = await make_account(db_session, name="Globex Payroll", domain="globexpay.example", assigned_to_id=ae.user_id)
+    await wired(db_session)
+    await make_deal(db_session, company, name="Globex", stage="closed_won", assigned_to_id=ae.user_id)
+    upsell = await make_deal(db_session, company, name="Globex upsell", stage="demo_scheduled", assigned_to_id=ae.user_id)
+    meeting_id = await _meeting_row(db_session, title="Upsell demo", company_id=company, scheduled_at=NOW + timedelta(days=1), status="scheduled", external_source="google_calendar", external_source_id="gcal:up1")
+    assert await meetings.scan_booked(db_session, NOW) == 1
+    assert (await db_session.get(MeetingStateRecord, meeting_id)).deal_id == upsell
+
+
+async def test_a_meeting_after_a_lost_deal_is_a_new_conversation(db_session):
+    ae = await person(db_session)
+    company = await make_account(db_session, name="Globex Payroll", domain="globexpay.example", assigned_to_id=ae.user_id)
+    await wired(db_session)
+    lost = await make_deal(db_session, company, name="Globex", stage="closed_lost", assigned_to_id=ae.user_id)
+    meeting_id = await _meeting_row(db_session, title="Back in touch", company_id=company, deal_id=lost, scheduled_at=NOW + timedelta(days=1), status="scheduled", external_source="google_calendar", external_source_id="gcal:back1")
+    assert await meetings.scan_booked(db_session, NOW) == 1
+    state = await db_session.get(MeetingStateRecord, meeting_id)
+    assert state.deal_id != lost and (await db_session.get(DealRecord, state.deal_id)).stage == "demo_scheduled"
+
+
+async def test_nothing_more_is_asked_for_a_meeting_on_a_deal_thats_closed_since(db_session):
+    _, _, _, deal = await scene(db_session, wire=False)
+    await meeting(db_session, deal)
+    await meetings.scan_booked(db_session, NOW)
+    await wired(db_session)
+    (await db_session.get(DealRecord, deal.id)).stage = "closed_won"
+    await db_session.flush()
+    assert (await meetings.before_meetings(db_session, NOW + timedelta(minutes=5)))["briefs"] == 0 and await run_of(db_session) is None
+
+
 async def test_internal_tldv_and_past_meetings_are_left_alone(db_session):
     _, _, _, deal = await scene(db_session)
     await meeting(db_session, deal, is_internal=True)
