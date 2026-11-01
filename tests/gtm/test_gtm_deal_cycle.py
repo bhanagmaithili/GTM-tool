@@ -458,6 +458,8 @@ async def test_highlights_go_to_the_ae_and_the_briefing_space_and_the_brief_stay
     sends = (await db_session.scalars(select(NotificationSendRecord).where(NotificationSendRecord.event == "deal.highlights"))).all()
     assert {row.channel for row in sends} == {"chat", "email"}
     assert all("Long brief" not in row.body and "VP and CEO" in row.body for row in sends)
+    # Both go straight to the meeting's page, where the full brief is, not the deal.
+    assert all(f"/meetings/{meeting_id}" in row.body and f"/deals/{deal.id}" not in row.body for row in sends)
     email = next(row for row in sends if row.channel == "email")
     assert email.recipients == [ae.email.lower()]
 
