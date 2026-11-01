@@ -14,6 +14,7 @@ import type { MeetingDetailCallLevel } from './meetingDetailCallLevel';
 import type { MeetingDetailDeal } from './meetingDetailDeal';
 import type { MeetingDetailDurationMinutes } from './meetingDetailDurationMinutes';
 import type { MeetingDetailHeldFrom } from './meetingDetailHeldFrom';
+import type { MeetingDetailHidden } from './meetingDetailHidden';
 import type { MeetingDetailJoinUrl } from './meetingDetailJoinUrl';
 import type { MeetingLevel } from './meetingLevel';
 import type { MeetingDetailNotes } from './meetingDetailNotes';
@@ -53,6 +54,8 @@ export interface MeetingDetail {
   has_recording: boolean;
   /** Set when Beacon marked it held itself, from a tl;dv recording, the deal moving on or a follow-up email; None when a rep logged it. */
   held_from?: MeetingDetailHeldFrom;
+  /** Set when it isn't work: lists leave these out unless asked. */
+  hidden?: MeetingDetailHidden;
   id: string;
   internal: boolean;
   join_url: MeetingDetailJoinUrl;

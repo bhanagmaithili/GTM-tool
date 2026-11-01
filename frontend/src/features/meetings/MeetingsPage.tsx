@@ -90,7 +90,7 @@ export function MeetingsPage() {
             </Button>
           </div>
         ) : null}
-        {state.view === "needs_outcome" && d?.items.length ? (
+        {state.view === "needs_outcome" && state.hidden === "exclude" && d?.items.length ? (
           <p className="text-sm text-fg-muted">Meetings from the last two weeks with nothing logged. Mark each one, so the reports count what really happened.</p>
         ) : null}
         {meetings.isLoading ? (

@@ -26,8 +26,10 @@ import type {
 import type {
   AgentResearch,
   HTTPValidationError,
+  IgnoreMeetingIn,
   ListMeetingsParams,
   MeetingDetail,
+  MeetingHidden,
   MeetingList,
   MeetingOptions,
   MeetingPrepView,
@@ -462,6 +464,150 @@ export function useGetMeetingAgentResearch<TData = Awaited<ReturnType<typeof get
 
 
 /**
+ * Back on everyone's lists. A customer's call stays off them, as nobody chose that.
+ * @summary Stop Ignoring Meeting
+ */
+export const getStopIgnoringMeetingUrl = (meetingId: string,) => {
+
+
+  
+
+  return `/api/v2/meetings/${meetingId}/ignore`
+}
+
+export const stopIgnoringMeeting = async (meetingId: string, options?: RequestInit): Promise<void> => {
+  
+  return apiFetch<void>(getStopIgnoringMeetingUrl(meetingId),
+  {      
+    ...options,
+    method: 'DELETE'
+    
+    
+  }
+);}
+
+
+
+
+export const getStopIgnoringMeetingMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof stopIgnoringMeeting>>, TError,{meetingId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof stopIgnoringMeeting>>, TError,{meetingId: string}, TContext> => {
+
+const mutationKey = ['stopIgnoringMeeting'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof stopIgnoringMeeting>>, {meetingId: string}> = (props) => {
+          const {meetingId} = props ?? {};
+
+          return  stopIgnoringMeeting(meetingId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type StopIgnoringMeetingMutationResult = NonNullable<Awaited<ReturnType<typeof stopIgnoringMeeting>>>
+    
+    export type StopIgnoringMeetingMutationError = HTTPValidationError
+
+    /**
+ * @summary Stop Ignoring Meeting
+ */
+export const useStopIgnoringMeeting = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof stopIgnoringMeeting>>, TError,{meetingId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof stopIgnoringMeeting>>,
+        TError,
+        {meetingId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getStopIgnoringMeetingMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * It stops asking anything of anyone, for everyone, and stays in the account's history. Later meetings of a series come back when the time's up.
+ * @summary Ignore Meeting
+ */
+export const getIgnoreMeetingUrl = (meetingId: string,) => {
+
+
+  
+
+  return `/api/v2/meetings/${meetingId}/ignore`
+}
+
+export const ignoreMeeting = async (meetingId: string,
+    ignoreMeetingIn: IgnoreMeetingIn, options?: RequestInit): Promise<MeetingHidden> => {
+  
+  return apiFetch<MeetingHidden>(getIgnoreMeetingUrl(meetingId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      ignoreMeetingIn,)
+  }
+);}
+
+
+
+
+export const getIgnoreMeetingMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof ignoreMeeting>>, TError,{meetingId: string;data: IgnoreMeetingIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof ignoreMeeting>>, TError,{meetingId: string;data: IgnoreMeetingIn}, TContext> => {
+
+const mutationKey = ['ignoreMeeting'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof ignoreMeeting>>, {meetingId: string;data: IgnoreMeetingIn}> = (props) => {
+          const {meetingId,data} = props ?? {};
+
+          return  ignoreMeeting(meetingId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type IgnoreMeetingMutationResult = NonNullable<Awaited<ReturnType<typeof ignoreMeeting>>>
+    export type IgnoreMeetingMutationBody = IgnoreMeetingIn
+    export type IgnoreMeetingMutationError = HTTPValidationError
+
+    /**
+ * @summary Ignore Meeting
+ */
+export const useIgnoreMeeting = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof ignoreMeeting>>, TError,{meetingId: string;data: IgnoreMeetingIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof ignoreMeeting>>,
+        TError,
+        {meetingId: string;data: IgnoreMeetingIn},
+        TContext
+      > => {
+
+      const mutationOptions = getIgnoreMeetingMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * The researched prep: why they came, the goal and risk, who's in the room, their situation, pains to test, the agenda,
 discovery mapped to MEDDPICC, the talk track and demo, objections, competition, proof and success; every fact sourced.
  * @summary Get Meeting Prep

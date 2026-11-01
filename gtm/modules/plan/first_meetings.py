@@ -20,6 +20,7 @@ from sqlalchemy import Boolean, DateTime, String, column, func, or_, select, tab
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.meetings.work import hidden_ids
 from gtm.modules.plan.calendar import add_business_days, add_months
 from gtm.modules.plan.models import QualificationRecord
 from gtm.modules.plan.schemas import FirstMeeting, PlanRecord, PlanSettings, QualificationRead
@@ -66,7 +67,7 @@ async def _rows(session: AsyncSession, since: datetime, until: datetime, account
                d.c.name.label("deal_name"), d.c.stage.label("deal_stage"), d.c.assigned_to_id.label("deal_ae"), d.c.sdr_id.label("deal_sdr"),
                d.c.is_marketing_lead)
         .select_from(m.outerjoin(d, (d.c.id == m.c.deal_id) & d.c.deleted_at.is_(None)).outerjoin(c, c.c.id == account))
-        .where(m.c.status.in_((HELD, NO_SHOW)), func.coalesce(m.c.is_internal, False).is_(False), account.is_not(None), c.c.deleted_at.is_(None),
+        .where(m.c.status.in_((HELD, NO_SHOW)), func.coalesce(m.c.is_internal, False).is_(False), m.c.id.not_in(hidden_ids()), account.is_not(None), c.c.deleted_at.is_(None),
                or_(m.c.meeting_type.is_(None), m.c.meeting_type.not_in(LATER_TYPES)), m.c.scheduled_at >= since, m.c.scheduled_at < until)
         .order_by(m.c.scheduled_at)
     )  # fmt: skip

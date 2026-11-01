@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.vocabulary import INACTIVE_STATUSES
 from gtm.modules.dealcycle.vocabulary import MISSING, WAITING
+from gtm.modules.meetings.work import hidden_ids
 from gtm.modules.deals import stages as pipeline_settings
 from gtm.modules.inbox.schemas import InboxItem
 from gtm.modules.myday.schemas import Callable, FollowUp, Meeting, NewLead, Ref, Reply, Suggestion
@@ -150,7 +151,7 @@ def _meeting_rows(*where):
         .outerjoin(companies, companies.c.id == m.c.company_id)
         .outerjoin(_deals, _deals.c.id == m.c.deal_id)
         .outerjoin(_deal_state, _deal_state.c.deal_id == m.c.deal_id)
-        .where(m.c.is_internal.is_not(True), *where)
+        .where(m.c.is_internal.is_not(True), m.c.id.not_in(hidden_ids()), *where)
     )
 
 

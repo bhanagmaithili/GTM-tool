@@ -15023,6 +15023,26 @@
         "title": "IgnoreAccounts",
         "type": "object"
       },
+      "IgnoreMeetingIn": {
+        "properties": {
+          "span": {
+            "description": "one: only this meeting. The others cover all its repeats.",
+            "enum": [
+              "one",
+              "days_30",
+              "days_60",
+              "forever"
+            ],
+            "title": "Span",
+            "type": "string"
+          }
+        },
+        "required": [
+          "span"
+        ],
+        "title": "IgnoreMeetingIn",
+        "type": "object"
+      },
       "ImplementationCycle": {
         "properties": {
           "drivers": {
@@ -20445,6 +20465,17 @@
             "description": "Set when Beacon marked it held itself, from a tl;dv recording, the deal moving on or a follow-up email; None when a rep logged it.",
             "title": "Held From"
           },
+          "hidden": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MeetingHidden"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when it isn't work: lists leave these out unless asked."
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -20731,6 +20762,64 @@
         "title": "MeetingDetail",
         "type": "object"
       },
+      "MeetingHidden": {
+        "description": "Why a meeting isn't anyone's work: a customer's call, or someone ignored it.",
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "just_this_one": {
+            "default": false,
+            "title": "Just This One",
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "customer",
+              "ignored"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When its repeats come back. None with kind ignored means for good.",
+            "title": "Until"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "MeetingHidden",
+        "type": "object"
+      },
       "MeetingLevel": {
         "properties": {
           "set_at": {
@@ -20888,6 +20977,17 @@
             ],
             "description": "Set when Beacon marked it held itself, from a tl;dv recording, the deal moving on or a follow-up email; None when a rep logged it.",
             "title": "Held From"
+          },
+          "hidden": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MeetingHidden"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when it isn't work: lists leave these out unless asked."
           },
           "id": {
             "format": "uuid",
@@ -48038,6 +48138,22 @@
             }
           },
           {
+            "description": "only: customers' calls and what someone ignored, which the list otherwise leaves out.",
+            "in": "query",
+            "name": "hidden",
+            "required": false,
+            "schema": {
+              "default": "exclude",
+              "description": "only: customers' calls and what someone ignored, which the list otherwise leaves out.",
+              "enum": [
+                "exclude",
+                "only"
+              ],
+              "title": "Hidden",
+              "type": "string"
+            }
+          },
+          {
             "in": "query",
             "name": "limit",
             "required": false,
@@ -48193,6 +48309,95 @@
           }
         },
         "summary": "Get Meeting Agent Research",
+        "tags": [
+          "meetings"
+        ]
+      }
+    },
+    "/api/v2/meetings/{meeting_id}/ignore": {
+      "delete": {
+        "description": "Back on everyone's lists. A customer's call stays off them, as nobody chose that.",
+        "operationId": "stop_ignoring_meeting",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "meeting_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Meeting Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stop Ignoring Meeting",
+        "tags": [
+          "meetings"
+        ]
+      },
+      "post": {
+        "description": "It stops asking anything of anyone, for everyone, and stays in the account's history. Later meetings of a series come back when the time's up.",
+        "operationId": "ignore_meeting",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "meeting_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Meeting Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IgnoreMeetingIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeetingHidden"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ignore Meeting",
         "tags": [
           "meetings"
         ]

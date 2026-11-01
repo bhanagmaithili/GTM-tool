@@ -3,6 +3,7 @@ import { BriefcaseBusiness, FileText, Video } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
+import { IgnoreMeeting } from "@/features/meetings/IgnoreMeeting";
 import { getGetMyDayQueryKey } from "@/shared/api/generated/my-day/my-day";
 import type { CatchUp, Meeting, Suggestion } from "@/shared/api/generated/model";
 import { notifications } from "@/shared/api/legacy";
@@ -40,7 +41,7 @@ const time = (at: string) =>
   });
 
 /** Today's meetings in order, with the Deal Assistant's brief, which lives on the deal, and the link to join. */
-export function MeetingsToday({ meetings, now }: { meetings: Meeting[]; now: Date }) {
+export function MeetingsToday({ meetings, now, canAct = false }: { meetings: Meeting[]; now: Date; canAct?: boolean }) {
   if (!meetings.length) return <p className="text-sm text-fg-muted">No meetings today.</p>;
   return (
     <ol className="flex flex-col gap-2">
@@ -81,6 +82,7 @@ export function MeetingsToday({ meetings, now }: { meetings: Meeting[]; now: Dat
                   <FileText /> {past ? "Log the outcome" : m.has_brief ? "Read the brief" : "Prep"}
                 </Link>
               </Button>
+              {canAct ? <IgnoreMeeting meetingId={m.id} /> : null}
             </div>
           </li>
         );

@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import type { MeetingDetail, MeetingOptions } from "@/shared/api/generated/model";
 import { colorOf, labelOf } from "@/shared/lib/picklists";
 import { Button, InlineEdit, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger, Tag, toast } from "@/shared/ui";
+import { HiddenTag, IgnoreMeeting, StopIgnoring } from "./IgnoreMeeting";
 import { JoinButton, OutcomeTag, SeniorityTag } from "./MeetingBits";
 import { countdown, dayLabel, phaseOf, timeOf } from "./meetingTime";
 import { MeetingZippyMenu } from "./MeetingZippyMenu";
@@ -75,7 +76,8 @@ export function MeetingHeader({ meeting: m, options, actions, canEdit, now, back
             ) : null}
           </p>
           <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-            {m.status === "scheduled" ? <Tag color={started ? "amber" : "blue"}>{started ? "Outcome not logged" : "Scheduled"}</Tag> : <OutcomeTag status={m.status} outcomes={options?.outcomes} />}
+            {m.hidden ? <HiddenTag hidden={m.hidden} /> : null}
+            {m.status === "scheduled" ? <Tag color={started && !m.hidden ? "amber" : "blue"}>{started && !m.hidden ? "Outcome not logged" : "Scheduled"}</Tag> : <OutcomeTag status={m.status} outcomes={options?.outcomes} />}
             {m.held_from ? (
               <span className="text-xs text-fg-muted" title="Beacon marked it held. Log a different outcome if that's wrong.">
                 {HELD_FROM[m.held_from]}
@@ -95,12 +97,14 @@ export function MeetingHeader({ meeting: m, options, actions, canEdit, now, back
               <Link2 /> Link account and deal
             </Button>
           ) : null}
-          {canEdit && started && m.status === "scheduled" ? (
+          {canEdit && started && m.status === "scheduled" && !m.hidden ? (
             <Button size="sm" variant="primary" onClick={onOutcome}>
               <ClipboardCheck /> Log what happened
             </Button>
           ) : null}
           <JoinButton meeting={m} now={now} />
+          {canEdit && !m.hidden ? <IgnoreMeeting meetingId={m.id} /> : null}
+          {canEdit && m.hidden?.kind === "ignored" ? <StopIgnoring meetingId={m.id} /> : null}
           <Menu>
             <MenuTrigger asChild>
               <Button size="icon" variant="secondary" aria-label="More actions">

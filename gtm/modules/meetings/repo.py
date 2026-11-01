@@ -11,7 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.dealcycle.meetings import CLOSED
 from gtm.modules.meetings.levels import seniority
-from gtm.modules.meetings.schemas import MeetingAccount, MeetingAttendee, MeetingDeal, MeetingListItem, MeetingPrep
+from gtm.modules.meetings import work
+from gtm.modules.meetings.schemas import MeetingAccount, MeetingAttendee, MeetingDeal, MeetingHidden, MeetingListItem, MeetingPrep
 from gtm.platform.domains import is_internal_address
 from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import PersonRef
@@ -200,7 +201,13 @@ def present(text: str | None) -> bool:
     return bool((text or "").strip())
 
 
-def to_item(row: Any, attendees: list[MeetingAttendee], names: dict[uuid.UUID, str]) -> MeetingListItem:
+def hidden_of(reason: work.Reason | None, names: dict[uuid.UUID, str]) -> MeetingHidden | None:
+    if reason is None:
+        return None
+    return MeetingHidden(kind=reason.kind, until=reason.until, by=person(names, reason.by_id), at=reason.at, just_this_one=reason.just_this_one)
+
+
+def to_item(row: Any, attendees: list[MeetingAttendee], names: dict[uuid.UUID, str], reason: work.Reason | None = None) -> MeetingListItem:
     theirs = [a for a in attendees if not a.internal]
     ranked = sorted((a.seniority for a in theirs if a.seniority), key=RANK.__getitem__)
     source = row.external_source or "manual"
@@ -215,7 +222,7 @@ def to_item(row: Any, attendees: list[MeetingAttendee], names: dict[uuid.UUID, s
         needs_review=not row.is_internal and not (row.company_id and row.account_name and row.deal_id and row.deal_name),
         # tl;dv stores its recording page in meeting_url, not a link to join.
         join_url=None if source == "tldv" else (row.meeting_url or "").strip() or None, source=source, score=row.meeting_score,
-        has_recording=source == "tldv" or present(row.recording_url),
+        has_recording=source == "tldv" or present(row.recording_url), hidden=hidden_of(reason, names),
         held_from=row.outcome_source if row.outcome_source in ("recording", "stage_move", "email") else None,
     )  # fmt: skip
 
@@ -223,9 +230,10 @@ def to_item(row: Any, attendees: list[MeetingAttendee], names: dict[uuid.UUID, s
 async def to_items(session: AsyncSession, rows: list[Any]) -> list[MeetingListItem]:
     internal = await internal_domains(session)
     lookup = await prospect_lookup(session, rows)
-    ids = {i for row in rows for i in (row.deal_ae_id, row.account_ae_id, row.owner_user_id, row.deal_sdr_id, row.account_sdr_id)}
+    reasons = await work.reasons(session, [row.id for row in rows])
+    ids = {i for row in rows for i in (row.deal_ae_id, row.account_ae_id, row.owner_user_id, row.deal_sdr_id, row.account_sdr_id)} | {reason.by_id for reason in reasons.values()}
     names = await people_names(session, ids)
-    return [to_item(row, attendees_of(row, internal, lookup), names) for row in rows]
+    return [to_item(row, attendees_of(row, internal, lookup), names, reasons.get(row.id)) for row in rows]
 
 
 async def account_research(session: AsyncSession, company_id: uuid.UUID | None) -> dict[str, Any] | None:

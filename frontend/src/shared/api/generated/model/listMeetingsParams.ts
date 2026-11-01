@@ -7,6 +7,7 @@
 import type { ListMeetingsView } from './listMeetingsView';
 import type { ListMeetingsScope } from './listMeetingsScope';
 import type { ListMeetingsInternal } from './listMeetingsInternal';
+import type { ListMeetingsHidden } from './listMeetingsHidden';
 
 export type ListMeetingsParams = {
 view?: ListMeetingsView;
@@ -33,6 +34,10 @@ prep?: 'ready' | 'missing' | 'review' | null;
  */
 source?: string[];
 internal?: ListMeetingsInternal;
+/**
+ * only: customers' calls and what someone ignored, which the list otherwise leaves out.
+ */
+hidden?: ListMeetingsHidden;
 /**
  * @minimum 1
  * @maximum 100

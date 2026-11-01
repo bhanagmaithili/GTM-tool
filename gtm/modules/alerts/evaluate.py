@@ -16,6 +16,7 @@ from gtm.modules.intake.models import InboundLeadRecord
 from gtm.modules.plan import rules as plan_rules
 from gtm.modules.plan import service as plan_service
 from gtm.modules.plan.calendar import month_of
+from gtm.modules.meetings.work import hidden_ids
 from gtm.modules.plan.first_meetings import Context
 from gtm.modules.plan.first_meetings import load as load_first_meetings
 from gtm.modules.plan.schemas import FirstMeeting, Scorecard
@@ -137,7 +138,7 @@ async def meeting_follow_up_missing(run: Run, s: dict[str, Any]) -> list[Alert]:
         select(m.c.id, m.c.scheduled_at, d.c.id.label("deal_id"), d.c.name, func.coalesce(d.c.assigned_to_id, c.c.assigned_to_id).label("ae"),
                d.c.next_step_updated_at, moved.label("moved"))
         .select_from(m.join(d, d.c.id == m.c.deal_id).outerjoin(c, c.c.id == d.c.company_id))
-        .where(m.c.status == "completed", func.coalesce(m.c.is_internal, False).is_(False), d.c.deleted_at.is_(None),
+        .where(m.c.status == "completed", func.coalesce(m.c.is_internal, False).is_(False), m.c.id.not_in(hidden_ids()), d.c.deleted_at.is_(None),
                m.c.scheduled_at <= latest, m.c.scheduled_at >= run.naive_now - timedelta(days=7))
     )).all()  # fmt: skip
     out = []

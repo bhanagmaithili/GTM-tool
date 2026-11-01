@@ -10,9 +10,11 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from sqlalchemy import Boolean, DateTime, String, column, func, select, table
+from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.analytics.window import midnight
+from gtm.modules.meetings.work import hidden_ids
 from gtm.modules.reports.calls import CONNECTED_OUTCOMES
 
 WINDOW = timedelta(days=28)
@@ -20,7 +22,7 @@ MINIMUM = 10
 NOT_HELD = ("cancelled", "canceled", "rescheduled")
 METRICS = (("meetings", "Client meetings"), ("calls", "Calls"), ("connected", "Connected calls"))
 
-_meetings = table("meetings", column("scheduled_at", DateTime), column("status", String), column("is_internal", Boolean), column("external_source", String))
+_meetings = table("meetings", column("id", UUID), column("scheduled_at", DateTime), column("status", String), column("is_internal", Boolean), column("external_source", String))
 _calls = table("activities", column("type", String), column("created_at", DateTime), column("call_outcome", String))
 
 
@@ -28,7 +30,7 @@ async def counts(session: AsyncSession, start: datetime, end: datetime) -> dict[
     """Client meetings (a tl;dv copy of a call isn't another meeting, and a cancelled one didn't happen), calls and connected calls."""
     m, a = _meetings, _calls
     meetings = await session.scalar(
-        select(func.count()).where(m.c.scheduled_at >= start, m.c.scheduled_at < end, m.c.is_internal.is_not(True),
+        select(func.count()).where(m.c.scheduled_at >= start, m.c.scheduled_at < end, m.c.is_internal.is_not(True), m.c.id.not_in(hidden_ids()),
                                    m.c.external_source.is_distinct_from("tldv"), func.lower(func.coalesce(m.c.status, "scheduled")).not_in(NOT_HELD))
     )  # fmt: skip
     calls, connected = (

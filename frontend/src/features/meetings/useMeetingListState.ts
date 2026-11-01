@@ -6,6 +6,7 @@ export type View = "upcoming" | "needs_outcome" | "past";
 export type Scope = "mine" | "team";
 export type PrepFilter = "" | "ready" | "missing" | "review";
 export type InternalFilter = "exclude" | "only" | "include";
+export type HiddenFilter = "exclude" | "only";
 
 export interface MeetingListState {
   view: View;
@@ -17,6 +18,7 @@ export interface MeetingListState {
   prep: PrepFilter;
   source: string[];
   internal: InternalFilter;
+  hidden: HiddenFilter;
   page: number;
 }
 
@@ -37,6 +39,7 @@ export function useMeetingListState() {
     prep: oneOf(params.get("prep"), ["", "ready", "missing", "review"] as const, ""),
     source: params.getAll("source"),
     internal: oneOf(params.get("internal"), ["exclude", "only", "include"] as const, "exclude"),
+    hidden: oneOf(params.get("hidden"), ["exclude", "only"] as const, "exclude"),
     page: Math.max(0, Number(params.get("page") ?? 0) || 0),
   };
   const update = (patch: Partial<MeetingListState>) =>
@@ -46,7 +49,7 @@ export function useMeetingListState() {
         for (const [key, value] of Object.entries(patch)) {
           next.delete(key);
           if (Array.isArray(value)) value.forEach((item) => next.append(key, item));
-          else if (value && !(key === "internal" && value === "exclude") && !(key === "page" && value === 0)) next.set(key, String(value));
+          else if (value && !((key === "internal" || key === "hidden") && value === "exclude") && !(key === "page" && value === 0)) next.set(key, String(value));
         }
         // Any filter change starts again at the first page.
         if (!("page" in patch)) next.delete("page");
@@ -55,14 +58,15 @@ export function useMeetingListState() {
       },
       { replace: true },
     );
-  const hasFilters = Boolean(state.rep || state.q || state.prep || state.internal !== "exclude" || LISTS.some((key) => state[key].length));
-  const reset = () => update({ rep: "", q: "", type: [], level: [], prep: "", source: [], internal: "exclude" });
+  const hasFilters = Boolean(state.rep || state.q || state.prep || state.internal !== "exclude" || state.hidden !== "exclude" || LISTS.some((key) => state[key].length));
+  const reset = () => update({ rep: "", q: "", type: [], level: [], prep: "", source: [], internal: "exclude", hidden: "exclude" });
   const query: ListMeetingsParams = {
     view: state.view,
     scope: state.scope,
     limit: PAGE_SIZE,
     offset: state.page * PAGE_SIZE,
     internal: state.internal,
+    hidden: state.hidden,
     ...(state.rep && state.scope === "team" ? { rep: state.rep } : {}),
     ...(state.q.trim() ? { q: state.q.trim() } : {}),
     ...(state.type.length ? { type: state.type } : {}),

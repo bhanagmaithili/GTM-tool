@@ -18,6 +18,7 @@ from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.types import DateTime
 
+from gtm.modules.meetings.work import hidden_ids
 from gtm.modules.reports import calls as call_rules
 from gtm.modules.reports import settings as report_settings
 from gtm.modules.reports.calls import Call
@@ -108,7 +109,7 @@ async def booked_list(session: AsyncSession, bookings: list[Call], names: dict[u
     company_ids = {row.company_id for row in contacts.values() if row.company_id}
     m = _meetings
     meetings = (await session.execute(
-        select(m).where(m.c.scheduled_at >= min(c.at for c in bookings), m.c.status.notin_(SKIPPED_MEETINGS), m.c.is_internal.is_not(True),
+        select(m).where(m.c.scheduled_at >= min(c.at for c in bookings), m.c.status.notin_(SKIPPED_MEETINGS), m.c.is_internal.is_not(True), m.c.id.not_in(hidden_ids()),
                         or_(m.c.deal_id.in_(deal_ids), m.c.company_id.in_(company_ids)))
         .order_by(m.c.scheduled_at)
     )).all() if deal_ids or company_ids else []  # fmt: skip

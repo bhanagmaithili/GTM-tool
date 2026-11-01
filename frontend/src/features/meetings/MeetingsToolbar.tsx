@@ -5,7 +5,7 @@ import type { MeetingOptions, TeamMember } from "@/shared/api/generated/model";
 import { filterOptions } from "@/shared/lib/picklists";
 import { useSearchDraft } from "@/shared/lib/useSearchDraft";
 import { Button, MultiSelect, SearchInput, Segmented, SelectChip, Toolbar } from "@/shared/ui";
-import type { InternalFilter, MeetingListState, PrepFilter } from "./useMeetingListState";
+import type { HiddenFilter, InternalFilter, MeetingListState, PrepFilter } from "./useMeetingListState";
 
 const PREP = [
   { value: "", label: "Any prep" },
@@ -17,6 +17,11 @@ const INTERNAL = [
   { value: "exclude", label: "Client meetings" },
   { value: "include", label: "Client and internal" },
   { value: "only", label: "Internal only" },
+];
+// A customer's calls and what someone ignored are left out of the work, and can still be found here.
+const HIDDEN = [
+  { value: "exclude", label: "Sales meetings" },
+  { value: "only", label: "Customer calls and ignored" },
 ];
 // Where meetings come from. Nothing creates Fireflies meetings (its webhook logs transcripts as activities), so it
 // isn't offered; the meeting page still labels a row that says Fireflies.
@@ -59,6 +64,7 @@ export function MeetingsToolbar({ state, update, reset, hasFilters, options, tea
       <MultiSelect label="Type" options={filterOptions(options?.types)} value={state.type} onChange={(type) => update({ type })} />
       <MultiSelect label="Call level" options={levels} value={state.level} onChange={(level) => update({ level })} />
       <SelectChip label="Prep" options={PREP} value={state.prep} onChange={(prep) => update({ prep: prep as PrepFilter })} />
+      <SelectChip label="Showing" options={HIDDEN} value={state.hidden} onChange={(hidden) => update({ hidden: hidden as HiddenFilter })} />
       {more ? (
         <>
           <SelectChip label="Meetings" options={INTERNAL} value={state.internal} onChange={(internal) => update({ internal: internal as InternalFilter })} />

@@ -211,7 +211,8 @@ async def _should_generate_intel(
     Intel is for live, buyer-facing sales meetings on open accounts. We skip:
       • internal-only meetings (no external attendee),
       • recurring cadences / 1:1s / all-hands / recruiting interviews (by title),
-      • meetings on closed/customer accounts (existing open-pipeline gate).
+      • meetings on closed/customer accounts (existing open-pipeline gate),
+      • a customer's repeating calls and anything a rep ignored (gtm.modules.meetings.work).
     """
     if meeting.is_internal:
         return False, "internal"
@@ -226,6 +227,10 @@ async def _should_generate_intel(
         pass
     if not await _is_open_pipeline_meeting(session, meeting, closed_stage_ids):
         return False, "closed_pipeline"
+    from gtm.modules.meetings.work import is_hidden
+
+    if await is_hidden(session, meeting.id):
+        return False, "ignored"
     return True, "ok"
 
 

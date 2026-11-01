@@ -20,6 +20,7 @@ from gtm.modules.deals.models import DealRecord
 from gtm.modules.meetings.notetaker import notes_table
 from gtm.modules.meetings.recordings import notes as recording_notes
 from gtm.modules.meetings.repo import meetings
+from gtm.modules.meetings.work import hidden_ids
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Conflict, Forbidden, NotFound, Unprocessable
 from gtm.platform.identity import UserRecord
@@ -112,7 +113,7 @@ async def check(session: AsyncSession, google: Workspace, now: datetime) -> dict
     last_look = now - timedelta(minutes=NOTES_CHECK_MINUTES)
     # The ladder keeps asking about missing notes after the day of looking, so what the rep then records on the meeting page still counts.
     recorded = select(meetings.c.id).where(or_(meetings.c.status.in_(("cancelled", NO_SHOW, _RESCHEDULED)), meetings.c.raw_notes.is_not(None)))
-    query = select(_s).where(_s.notes_state.in_((WAITING, MISSING)), _s.ends_at <= now, or_(_s.ends_at >= since, and_(_s.notes_state == MISSING, _s.meeting_id.in_(recorded))), (_s.notes_checked_at.is_(None)) | (_s.notes_checked_at <= last_look)).order_by(_s.ends_at).limit(BATCH)
+    query = select(_s).where(_s.notes_state.in_((WAITING, MISSING)), _s.meeting_id.not_in(hidden_ids()), _s.ends_at <= now, or_(_s.ends_at >= since, and_(_s.notes_state == MISSING, _s.meeting_id.in_(recorded))), (_s.notes_checked_at.is_(None)) | (_s.notes_checked_at <= last_look)).order_by(_s.ends_at).limit(BATCH)
     found = told = no_shows = 0
     for state in (await session.scalars(query)).all():
         state.notes_checked_at = now
