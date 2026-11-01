@@ -1604,7 +1604,7 @@ async def add_deal_contact(deal_id: UUID, body: DealContactCreate, session: DBSe
     # Verify contact exists
     contact = await get_visible_contact(session, _user, body.contact_id)
 
-    dc = await repo.add_contact(deal_id, body.contact_id, body.role)
+    dc = await repo.add_contact(deal_id, body.contact_id, body.role, _user.id)
 
     # Auto-log
     name = f"{contact.first_name} {contact.last_name}"

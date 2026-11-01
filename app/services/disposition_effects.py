@@ -232,11 +232,10 @@ async def link_contact_as_meeting_booked(session: AsyncSession, contact: Contact
         )
     )).scalar_one_or_none()
     if existing_link is None:
-        session.add(DealContact(deal_id=deal_id, contact_id=contact.id, role="primary", by_person=True))
+        session.add(DealContact(deal_id=deal_id, contact_id=contact.id, role="primary"))
         return True
     if existing_link.role not in ("primary", "champion"):
         existing_link.role = "primary"
-        existing_link.by_person = True
         session.add(existing_link)
         return True
     return False
@@ -285,11 +284,10 @@ async def backfill_meeting_booked_contacts_for_new_deal(
             )
         )).scalar_one_or_none()
         if existing_link is None:
-            session.add(DealContact(deal_id=deal_id, contact_id=contact_id, role="primary", by_person=True))
+            session.add(DealContact(deal_id=deal_id, contact_id=contact_id, role="primary"))
             changed = True
         elif existing_link.role not in ("primary", "champion"):
             existing_link.role = "primary"
-            existing_link.by_person = True
             session.add(existing_link)
             changed = True
     return changed

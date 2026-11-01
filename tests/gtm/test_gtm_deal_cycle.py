@@ -23,6 +23,7 @@ from gtm.modules.prompts import versions
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sales_library import sync as library_sync
 from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
+from gtm.platform import account_check
 from gtm.platform.auth import Actor
 from gtm.platform.config import get_settings
 from gtm.platform.errors import Conflict, Forbidden, Unprocessable
@@ -61,6 +62,7 @@ async def scene(session, *, stage="demo_scheduled", with_sdr=True, wire=True):
     ae = await person(session, "ae", "Ada")
     sdr = await person(session, "sdr", "Sam") if with_sdr else None
     company = await make_account(session, name=f"Acme {uuid.uuid4().hex[:5]}", domain=f"{uuid.uuid4().hex[:6]}.example", assigned_to_id=ae.user_id)
+    await session.execute(text("UPDATE companies SET additional_domains = CAST(:d AS jsonb) WHERE id = :id"), {"d": '["acme.example"]', "id": company})  # the invites and mail in these tests are Acme's
     deal_id = await make_deal(session, company, name="Acme - Beacon", stage=stage, assigned_to_id=ae.user_id, sdr_id=sdr.user_id if sdr else None)
     await (wired if wire else unwired)(session)
     await session.commit()
@@ -507,7 +509,7 @@ async def test_the_agent_gets_meeting_times_on_the_invites_clock(db_session):
     _, _, _, deal = await scene(db_session)
     await _meeting_row(db_session, title="Acme", deal_id=deal.id, scheduled_at=datetime(2026, 11, 2, 10, 30), ends_at=datetime(2026, 11, 2, 11, 15), time_zone="Asia/Kolkata", status="scheduled", attendees=[], created_at=NOW)
     await _meeting_row(db_session, title="No zone", deal_id=deal.id, scheduled_at=datetime(2026, 11, 1, 10, 30), ends_at=None, status="scheduled", attendees=[], created_at=NOW)
-    india, no_zone = await payload._meetings(db_session, deal)
+    india, no_zone = await payload._meetings(db_session, deal, (await account_check.load(db_session, [deal.id]))[deal.id])
     assert india["start"] == "2026-11-02T10:30:00Z" and india["end"] == "2026-11-02T11:15:00Z" and india["time_zone"] == "Asia/Kolkata"
     assert india["start_local"] == "2026-11-02T16:00:00+05:30" and india["end_local"] == "2026-11-02T16:45:00+05:30"
     assert no_zone["start"] == "2026-11-01T10:30:00Z" and no_zone["end"] is None and no_zone["start_local"] is None and no_zone["end_local"] is None

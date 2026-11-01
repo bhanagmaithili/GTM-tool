@@ -8,7 +8,7 @@ from sqlalchemy import text
 
 from gtm.platform import account_check
 from gtm.platform.account_check import Account
-from tests.gtm.factories import link_stakeholder, make_account, make_deal, make_prospect
+from tests.gtm.factories import link_stakeholder, make_account, make_deal, make_prospect, make_user
 
 @pytest.fixture(autouse=True)
 def settings(monkeypatch):
@@ -22,33 +22,36 @@ def settings(monkeypatch):
 
 
 ACME, OTHER = uuid.uuid4(), uuid.uuid4()
-acme = Account(company_id=ACME, domains=frozenset({"acme.example", "acme-group.example"}), learned=frozenset({"oldname.example"}))
+acme = Account(company_id=ACME, domains=frozenset({"acme.example", "acme-group.example"}), learned=frozenset({"oldname.example"}),
+               owners={"acme.example": ACME, "acme-group.example": ACME, "partner.example": OTHER, "elsewhere.example": OTHER})  # fmt: skip
 
 
 class TestPeople:
-    def test_the_address_decides_not_where_the_contact_is_filed(self):
+    def test_the_account_s_domains_aliases_and_learned_aliases_belong_wherever_the_contact_is_filed(self):
         assert acme.person_belongs("ana@acme.example", OTHER)  # the right person filed under the wrong account
         assert acme.person_belongs("lee@eu.acme-group.example", None)  # another of its domains, and a subdomain
         assert acme.person_belongs("old@oldname.example", OTHER)  # a domain its own contacts use
-        assert not acme.person_belongs("tess@elsewhere.example", OTHER)  # another account's contact
-        assert not acme.person_belongs("tess@elsewhere.example", ACME)  # even filed under this one: a mistake in the data
+
+    def test_another_accounts_domain_or_a_contact_filed_under_another_account_does_not(self):
+        assert not acme.person_belongs("tess@partner.example", ACME)  # a partner that is an account itself, though filed here
+        assert not acme.person_belongs("tess@elsewhere.example", None)
+        assert not acme.person_belongs("sam@stranger.example", OTHER)  # nothing known of the domain, filed under another account
+
+    def test_anyone_else_belongs_a_lone_address_filed_under_the_account_or_nothing_to_judge_them_by(self):
+        assert acme.person_belongs("sam@subsidiary.example", ACME) and acme.person_belongs("sam@subsidiary.example", None)
+        assert acme.person_belongs("ana@gmail.com", ACME) and acme.person_belongs(None, ACME) and acme.person_belongs("ana@gmail.com", None)
+        assert not acme.person_belongs("ana@gmail.com", OTHER) and not acme.person_belongs(None, OTHER)
 
     def test_a_teammate_never_belongs_though_a_person_added_anyone_else_by_hand(self):
         advisor, teammate = uuid.uuid4(), uuid.uuid4()
-        added = Account(ACME, acme.domains, acme.learned, by_person=frozenset({advisor, teammate}))
-        assert added.person_belongs("adviser@consulting.example", None, advisor)
+        added = Account(ACME, acme.domains, acme.learned, by_person=frozenset({advisor, teammate}), owners=acme.owners)
+        assert added.person_belongs("adviser@partner.example", OTHER, advisor)  # even another account's, because a person said so
         assert not added.person_belongs("tom@beacon.li", None, teammate)
         assert not added.person_belongs("rae@beaconli.com", None)
         assert added.person_belongs("rae+tp1@beacon.li", None, advisor)  # someone playing a buyer is an outside address added by hand
 
-    def test_without_a_work_address_the_account_it_is_filed_under_decides(self):
-        assert acme.person_belongs("ana@gmail.com", ACME) and acme.person_belongs(None, ACME) and acme.person_belongs("ana@gmail.com", None)
-        assert not acme.person_belongs("ana@gmail.com", OTHER) and not acme.person_belongs(None, OTHER)
-
-    def test_what_cannot_be_compared_stays(self):
-        nothing = Account(company_id=ACME)
-        assert nothing.person_belongs("ana@anywhere.example", ACME) and not nothing.person_belongs("ana@anywhere.example", OTHER)
-        assert Account().person_belongs("ana@anywhere.example", OTHER)  # a deal with no account
+    def test_a_deal_with_no_account_judges_nobody_but_teammates(self):
+        assert Account().person_belongs("ana@anywhere.example", OTHER) and not Account().person_belongs("tom@beacon.li", None)
 
 
 class TestMeetings:
@@ -79,22 +82,28 @@ class TestMail:
         assert not acme.mail_belongs(uuid.uuid4(), "rae@beacon.li", "tess@elsewhere.example")
 
 
-async def test_load_learns_aliases_from_contacts_filed_under_the_account_and_reads_who_was_added_by_hand(db_session):
+async def test_load_learns_aliases_reads_who_was_added_by_hand_and_knows_every_accounts_domain(db_session):
     acct = await make_account(db_session, name="Acme Co", domain="acme.example")
     await db_session.execute(text("UPDATE companies SET additional_domains = '[\"acme-group.example\"]'::jsonb WHERE id = :id"), {"id": acct})
+    partner = await make_account(db_session, name="Partner Co", domain="partner.example")
     deal, empty = await make_deal(db_session, acct, name="Acme - Beacon"), await make_deal(db_session, None, name="No account")
+    user = await make_user(db_session, name="Rae Rep", email="rae@beacon.li")
     own = await make_prospect(db_session, acct, email="ana@acme.example")
     renamed = [await make_prospect(db_session, acct, email=f"p{n}@oldname.example") for n in (1, 2)]
-    lone = await make_prospect(db_session, acct, email="sam@once.example")
+    lone = await make_prospect(db_session, acct, email="sam@once.example")  # filed under the account, on a domain nobody else uses
+    partners = [await make_prospect(db_session, acct, email=f"q{n}@partner.example") for n in (1, 2)]  # two of them, but it is another account's domain
     advisor = await make_prospect(db_session, None, email="adviser@consulting.example")
+    chosen = await make_prospect(db_session, None, email="kim@chosen.example")
     teammate = await make_prospect(db_session, None, email="tom@beacon.li")
-    for person in (own, *renamed, lone, advisor, teammate):
+    for person in (own, *renamed, lone, *partners, teammate):
         await link_stakeholder(db_session, deal, person)
-    await db_session.execute(text("UPDATE deal_contacts SET by_person = true WHERE contact_id IN (:a, :t)"), {"a": advisor, "t": teammate})
+    await link_stakeholder(db_session, deal, advisor, added_by=user)  # a person said so
+    await link_stakeholder(db_session, deal, chosen, role="champion")  # a role only a person chooses
 
     accounts = await account_check.load(db_session, [deal, empty])
 
     mine = accounts[deal]
-    assert mine.domains == {"acme.example", "acme-group.example"} and mine.learned == {"oldname.example"}
-    assert set(mine.stakeholders) == {own, *renamed, advisor}  # the lone off-domain address and the teammate don't belong
-    assert accounts[empty] == Account() and await account_check.load(db_session, []) == {}
+    assert mine.domains == {"acme.example", "acme-group.example"} and mine.learned == {"oldname.example"}  # not partner.example
+    assert mine.owners["partner.example"] == partner and mine.by_person == {advisor, chosen}
+    assert set(mine.stakeholders) == {own, *renamed, lone, advisor, chosen}  # not the teammate, not another account's people
+    assert accounts[empty].company_id is None and await account_check.load(db_session, []) == {}
