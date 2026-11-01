@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import uuid
 from collections import Counter
-from typing import Any, get_args
+from typing import Any
 
 from sqlalchemy import Boolean, Integer, Select, String, Text, and_, case, column, func, or_, select, table, true
 from sqlalchemy.dialects.postgresql import UUID
@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from gtm.modules.outreach.vocabulary import TASK_SOURCE
-from gtm.modules.tasks.schemas import EntityType, TaskComment, TaskItem, TaskProspect, TaskRecord, TaskStep
+from gtm.modules.tasks.schemas import TaskComment, TaskItem, TaskProspect, TaskRecord, TaskStep
 from gtm.platform.auth import Actor
 from gtm.platform.config import get_settings
 from gtm.platform.identity import UserRecord
@@ -50,7 +50,7 @@ FOR_A_PERSON = ("deal_commitment", "follow_up_personally", "revisit_agency_accou
 
 
 def for_a_person():
-    return and_(tasks.c.task_type == "system", tasks.c.source == TASK_SOURCE, tasks.c.recommended_action.in_(FOR_A_PERSON), tasks.c.entity_type.in_(get_args(EntityType)))
+    return and_(tasks.c.task_type == "system", tasks.c.source == TASK_SOURCE, tasks.c.recommended_action.in_(FOR_A_PERSON))
 
 
 def listed():

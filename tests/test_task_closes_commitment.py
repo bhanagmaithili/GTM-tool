@@ -40,3 +40,7 @@ async def test_changing_something_else_on_it_leaves_the_commitment_alone(monkeyp
     row, session = _env(monkeypatch, recommended_action="deal_commitment")
     await tasks_endpoint.update_task(row.id, TaskUpdate(title="Send the ROI by Friday"), session, SimpleNamespace(id=uuid4()))
     session.execute.assert_not_awaited()
+
+
+async def test_a_task_on_an_agency_row_with_no_account_yet_can_be_closed():
+    assert await tasks_endpoint._visible_entity_or_raise(SimpleNamespace(), SimpleNamespace(id=uuid4()), "sourcing_account", uuid4()) is None

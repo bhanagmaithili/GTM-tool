@@ -194,6 +194,9 @@ async def _visible_entity_or_raise(
         stmt = await ContactRepository.visible_to(session, current_user)
     elif entity_type == "deal":
         stmt = DealRepository.visible_to(current_user)
+    elif entity_type == "sourcing_account":
+        # An agency row with no account yet: only its revisit task is about one, and it has no page to hide.
+        return None
     else:  # Defensive: callers validate before reaching this helper.
         raise ValidationError(f"entity_type must be one of: {sorted(TASK_ENTITY_TYPES)}")
     entity = (
