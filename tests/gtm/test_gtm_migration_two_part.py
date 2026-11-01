@@ -24,6 +24,14 @@ from tests.gtm.test_gtm_migration_existing import XLSX, Folder, read_and_import,
 from tests.gtm.test_gtm_migration_jobs import workbook
 from tests.gtm.test_gtm_migration_studio import NOW, end_with, job, person_out, plan_of, queued_runs, slots_wired, start, tick  # noqa: F401
 
+@pytest.fixture(autouse=True)
+def _batches_of_ten(monkeypatch, request):
+    """Production sends one account per run. What these tests check is how a run of several behaves, which the code still handles."""
+    if "one_account" not in request.node.name:
+        monkeypatch.setattr("gtm.modules.migration.studio_jobs.PROSPECT_BATCH", 10)
+        monkeypatch.setattr("gtm.modules.migration.older_review.PROSPECT_BATCH", 10)
+
+
 
 async def _ready_to_start(session) -> Actor:
     """The snapshot's confirmed and the folder's in, and nobody's clicked anything."""

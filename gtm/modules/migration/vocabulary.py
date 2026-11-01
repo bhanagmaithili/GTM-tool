@@ -14,7 +14,8 @@ DONE = "done"
 
 M0, M1, M2, M2B, M3, M4, M5, M6, M7, M8, M9, M10 = "M0", "M1", "M2", "M2b", "M3", "M4", "M5", "M6", "M7", "M8", "M9", "M10"
 INTENT, RESOURCING, PROSPECTING = "intent", "resourcing", "prospecting"
-PROSPECT_BATCH = 10
+# One account per run: a Studio run only posts its result at the very end, so a crash partway through a batch lost every account already finished (spec 31.9 asked for 10).
+PROSPECT_BATCH = 1
 MAX_RUNS_AT_ONCE = 3
 
 

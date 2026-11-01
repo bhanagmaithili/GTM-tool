@@ -245,7 +245,7 @@ async def apply(session: AsyncSession, run: StudioRunRecord, deal: DealRecord, o
         title = deal.name
         dedupe = f"highlights:{request.get('meeting_id') or deal.id}:{request.get('event')}"
         await tell.bell(session, deal.assigned_to_id, BELL_BRIEF, f"Brief ready: {title}", highlights, deal.id, now, dedupe=dedupe)
-        await tell.highlights(session, deal, title, highlights, now, dedupe=dedupe)
+        await tell.highlights(session, deal, title, highlights, now, dedupe=dedupe, meeting_id=request.get("meeting_id"))
         if meeting_state is not None:
             meeting_state.highlights_sent_at = now
     if reading.reply is not None:

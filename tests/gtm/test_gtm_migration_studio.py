@@ -28,6 +28,14 @@ from tests.gtm.sourcing_helpers import FakeStudio
 NOW = datetime(2026, 11, 1, 22, 0)
 PROSPECTING = "prospecting"
 
+@pytest.fixture(autouse=True)
+def _batches_of_ten(monkeypatch, request):
+    """Production sends one account per run. What these tests check is how a run of several behaves, which the code still handles."""
+    if "one_account" not in request.node.name:
+        monkeypatch.setattr("gtm.modules.migration.studio_jobs.PROSPECT_BATCH", 10)
+        monkeypatch.setattr("gtm.modules.migration.older_review.PROSPECT_BATCH", 10)
+
+
 
 @pytest.fixture(autouse=True)
 async def slots_wired(db_session):
@@ -128,6 +136,16 @@ async def test_only_rakesh_can_click_it(db_session):
 
 
 # M7
+
+
+async def test_production_sends_one_account_per_run_three_at_a_time(db_session):
+    await start(db_session)
+    for number in range(5):
+        await rep_account(db_session, f"Single {number}")
+    await db_session.commit()
+    await tick(db_session)
+    assert [len(run.request["accounts"]) for run in await queued_runs(db_session)] == [1, 1, 1]
+    assert (await job(db_session, "M7")).counts["accounts_queued"] == 3
 
 
 async def test_ten_accounts_to_a_run_three_runs_at_a_time(db_session):

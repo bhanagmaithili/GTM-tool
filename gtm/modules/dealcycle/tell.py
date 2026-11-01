@@ -9,6 +9,7 @@ from sqlalchemy import DateTime, String, Text, column, select, table, update
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.dealcycle import chat_card
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.notifications import events, service
 from gtm.modules.notifications.vocabulary import DEAL_ESCALATION, DEAL_HIGHLIGHTS, DEAL_NUDGE
@@ -22,6 +23,10 @@ _bell = table(
 
 def deal_url(deal_id: uuid.UUID) -> str:
     return events.crm_url(f"/deals/{deal_id}")
+
+
+def meeting_url(meeting_id: uuid.UUID | str) -> str:
+    return events.crm_url(f"/meetings/{meeting_id}")
 
 
 async def bell(session: AsyncSession, user_id: uuid.UUID | None, kind: str, title: str, body: str, deal_id: uuid.UUID | None, now: datetime, *, dedupe: str | None = None) -> bool:
@@ -59,6 +64,7 @@ async def escalate(session: AsyncSession, email: str | None, deal: DealRecord, b
     return await service.emit(session, DEAL_ESCALATION, {"owner": {"email": email, "name": person.name if person else email, "role": "ae"}, "deal_id": str(deal.id), "dedupe": dedupe, "tokens": {"deal": deal.name, "body": body, "url": deal_url(deal.id)}}, now)
 
 
-async def highlights(session: AsyncSession, deal: DealRecord, meeting_title: str, text: str, now: datetime, *, dedupe: str) -> int:
-    """The short card, to the AE and the AE daily briefing space (spec 33.2). The full brief stays on the deal."""
-    return await service.emit(session, DEAL_HIGHLIGHTS, {"owner": await events.person_of(session, deal.assigned_to_id), "deal_id": str(deal.id), "dedupe": dedupe, "tokens": {"highlights": text, "meeting": meeting_title, "url": deal_url(deal.id)}}, now)
+async def highlights(session: AsyncSession, deal: DealRecord, meeting_title: str, text: str, now: datetime, *, dedupe: str, meeting_id: uuid.UUID | str | None = None) -> int:
+    """The short card, to the AE and the AE daily briefing space (spec 33.2), linking to the meeting's page with the full brief. A deal moved to Demo scheduled before any invite has only the deal to link to."""
+    url = meeting_url(meeting_id) if meeting_id else deal_url(deal.id)
+    return await service.emit(session, DEAL_HIGHLIGHTS, {"owner": await events.person_of(session, deal.assigned_to_id), "deal_id": str(deal.id), "dedupe": dedupe, "tokens": {"highlights": text, "meeting": meeting_title, "url": url}, "chat_tokens": {"highlights": chat_card.for_chat(text)}}, now)

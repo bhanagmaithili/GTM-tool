@@ -458,6 +458,8 @@ async def test_highlights_go_to_the_ae_and_the_briefing_space_and_the_brief_stay
     sends = (await db_session.scalars(select(NotificationSendRecord).where(NotificationSendRecord.event == "deal.highlights"))).all()
     assert {row.channel for row in sends} == {"chat", "email"}
     assert all("Long brief" not in row.body and "VP and CEO" in row.body for row in sends)
+    # Both go straight to the meeting's page, where the full brief is, not the deal.
+    assert all(f"/meetings/{meeting_id}" in row.body and f"/deals/{deal.id}" not in row.body for row in sends)
     email = next(row for row in sends if row.channel == "email")
     assert email.recipients == [ae.email.lower()]
 
@@ -865,7 +867,7 @@ async def test_a_no_show_logged_on_the_meeting_page_is_the_same_as_saying_so_on_
     assert draft.status == DRAFT and gmail.sent == []
 
 
-@pytest.mark.parametrize("record, then", [({"status": "no_show"}, NO_SHOW), ({"raw_notes": TYPED}, PASTED), ({"status": "cancelled"}, "skipped")], ids=["no-show", "notes", "cancelled"])
+@pytest.mark.parametrize("record, then", [({"status": "no_show"}, NO_SHOW), ({"raw_notes": TYPED}, PASTED), ({"status": "cancelled"}, "skipped"), ({"status": "rescheduled"}, "waiting")], ids=["no-show", "notes", "cancelled", "rescheduled"])
 async def test_what_a_rep_records_after_the_first_day_ends_the_chasing(db_session, record, then):
     _, _, _, deal = await scene(db_session)
     meeting_id, state = await held_meeting(db_session, deal)
@@ -878,6 +880,45 @@ async def test_what_a_rep_records_after_the_first_day_ends_the_chasing(db_sessio
     await notes.check(db_session, FakeWorkspace(), NOW)
     await ladder.sync(db_session, NOW)
     assert state.notes_state == then and reminder.resolved_at == NOW
+
+
+async def test_a_logged_reschedule_stops_the_asking_and_whats_typed_isnt_the_meeting(db_session):
+    ae, _, _, deal = await scene(db_session)
+    meeting_id, state = await held_meeting(db_session, deal)
+    await logged(db_session, meeting_id, status="rescheduled", raw_notes="They asked to move it to next Tuesday.")
+    found = await notes.check(db_session, FakeWorkspace(), NOW)
+    assert found["notes_found"] == 0 and found["notes_asked"] == 0
+    assert state.notes_state == "waiting" and deal.stage == "demo_scheduled" and await asked_for_a_transcript(db_session, ae) == []
+
+
+async def test_a_transcript_on_a_rescheduled_meeting_means_it_happened(db_session):
+    ae, _, _, deal = await scene(db_session)
+    meeting_id, state = await held_meeting(db_session, deal)
+    await logged(db_session, meeting_id, status="rescheduled")
+    await insert_row(db_session, "meeting_notes", meeting_id=meeting_id, user_id=ae.user_id, provider="gemini", message_id="m1", subject="Notes", sender="gemini-notes@google.com", received_at=NOW, text="The whole call, as Gemini heard it.", matched_by="title", created_at=NOW)
+    assert (await notes.check(db_session, FakeWorkspace(), NOW))["notes_found"] == 1
+    assert state.notes_state == FOUND and state.notes_source == "gemini"
+
+
+@pytest.mark.parametrize("chased_first", [False, True], ids=["logged as rescheduled", "chased for notes"])
+async def test_a_meeting_whose_invite_moves_starts_over_at_the_new_time_however_late(db_session, chased_first):
+    ae, _, _, deal = await scene(db_session)
+    meeting_id, state = await held_meeting(db_session, deal)
+    if not chased_first:
+        await logged(db_session, meeting_id, status="rescheduled")
+    assert (await notes.check(db_session, FakeWorkspace(), NOW))["notes_asked"] == (1 if chased_first else 0)
+    await ladder.sync(db_session, NOW)
+    # Three days on the invite moves, which leaves the row like this: see calendar_sync.reopen_if_moved_ahead.
+    later = NOW + timedelta(days=3)
+    new_time = later + timedelta(days=2)
+    await logged(db_session, meeting_id, at=later, status="scheduled", scheduled_at=new_time, ends_at=new_time + timedelta(minutes=30))
+    assert await meetings.keep_in_step(db_session, later) == 1
+    await ladder.sync(db_session, later)
+    assert state.notes_state == "waiting" and state.scheduled_at == new_time and state.missing_told_at is None
+    assert await db_session.scalar(select(ReminderRecord).where(ReminderRecord.item_id == str(meeting_id), ReminderRecord.resolved_at.is_(None))) is None
+    # Nothing's come in from the new time, so that's what the rep's asked about.
+    assert (await notes.check(db_session, FakeWorkspace(), new_time + timedelta(hours=3)))["notes_asked"] == 1
+    assert state.notes_state == MISSING and len(await asked_for_a_transcript(db_session, ae)) == (2 if chased_first else 1)
 
 
 # Replies.
@@ -1005,13 +1046,18 @@ async def _monday_meeting(session):
     return state
 
 
-async def test_a_monday_meeting_that_missed_its_friday_catches_up_on_sunday_evening(db_session):
+async def test_a_monday_meeting_that_missed_its_friday_catches_up_at_once_and_only_once(db_session):
     state = await _monday_meeting(db_session)
-    assert (await meetings.before_meetings(db_session, datetime(2026, 11, 1, 10, 0)))["refreshes"] == 0  # 15:30 on Sunday there.
-    done = await meetings.before_meetings(db_session, datetime(2026, 11, 1, 11, 45))  # 17:15 on Sunday there.
+    done = await meetings.before_meetings(db_session, datetime(2026, 11, 1, 10, 0))  # 15:30 on Sunday there.
     assert done["refreshes"] == 1 and state.evening_refresh_at is not None
     await db_session.execute(text("UPDATE studio_run_log SET status = 'succeeded'"))
     assert (await meetings.before_meetings(db_session, datetime(2026, 11, 1, 13, 0)))["refreshes"] == 0
+
+
+async def test_a_meeting_that_missed_every_evening_still_catches_up_on_its_own_morning(db_session):
+    state = await _monday_meeting(db_session)
+    done = await meetings.before_meetings(db_session, datetime(2026, 11, 1, 18, 43))  # 00:13 on Monday there, with no evening left before it starts.
+    assert done["refreshes"] == 1 and state.evening_refresh_at is not None
 
 
 async def test_a_monday_meeting_refreshed_on_friday_isnt_refreshed_again(db_session):
