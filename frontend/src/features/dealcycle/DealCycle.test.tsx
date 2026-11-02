@@ -68,6 +68,13 @@ describe("a card on the Deal cycle tab", () => {
     expect(screen.getByText(/\[bad\]\(javascript:alert\(1\)\)/)).toBeInTheDocument();
   });
 
+  it("shows a draft's bold as bold, without the stars", () => {
+    show(<DealCycleCard card={card({ body: "**1)** Team size\n**a)** under 20" })} onChanged={vi.fn()} />);
+    expect(screen.getByText("1)").tagName).toBe("STRONG");
+    expect(screen.getByText("a)").tagName).toBe("STRONG");
+    expect(screen.queryByText(/\*\*/)).not.toBeInTheDocument();
+  });
+
   it("approves, edits and skips", async () => {
     const changed = vi.fn();
     show(<DealCycleCard card={card()} onChanged={changed} />);

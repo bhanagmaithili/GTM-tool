@@ -119,11 +119,13 @@ interface Props {
   empty: { title: string; description: string };
   /** On a prospect's own timeline their name on every event is noise. */
   showProspect?: boolean;
+  /** Start filtered, for a link to one kind. */
+  initialKinds?: TimelineKind[];
 }
 
 /** Calls, emails, LinkedIn touches, comments, stage changes and meetings, newest first. */
-export function Timeline({ queryKey, fetchPage, empty, showProspect = true }: Props) {
-  const [kinds, setKinds] = useState<TimelineKind[]>([]);
+export function Timeline({ queryKey, fetchPage, empty, showProspect = true, initialKinds = [] }: Props) {
+  const [kinds, setKinds] = useState<TimelineKind[]>(initialKinds);
   const timeline = useInfiniteQuery({
     queryKey: [...queryKey, "infinite", kinds],
     queryFn: ({ pageParam, signal }) => fetchPage(pageParam || undefined, kinds, signal),

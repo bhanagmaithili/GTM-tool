@@ -79,6 +79,8 @@ export interface AccountDetail {
   intent: AccountDetailIntent;
   /** Recotap's intent score, 1-100: one input to Intent 1, not its answer. None until Recotap scores the account. */
   intent_score: AccountDetailIntentScore;
+  /** A live deal is at Closed Won. Worked out from the deals, not a status. */
+  is_customer?: boolean;
   /** Recotap journey stage (a live deal's stage first). */
   journey_stage: AccountDetailJourneyStage;
   /** The team's latest call, email, LinkedIn or WhatsApp touch or meeting. */

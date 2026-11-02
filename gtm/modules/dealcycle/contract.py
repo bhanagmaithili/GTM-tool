@@ -3,7 +3,7 @@
 meeting_booked, brief_refresh: {brief: {brief_markdown, highlights_text, attendees[]}, intro: {drafts[]}}
 meeting_ended: {assessment: {suggested_updates: {next_meeting: {agreed, when, who}}}, pack: {invite}, documents: {documents[], roi_model}, prep}
 deal_watch: {prep}
-reply_received: {reply: {classification, answers[], proposed_slots[], return_date, new_attendees[], drafts[]}}
+reply_received: {reply: {classification, answers[], proposed_slots[], return_date, new_attendees[], ae_alert, drafts[]}}
 closed_lost: {loss_review: {reason_category, reason, evidence[], lessons[], reengage_date, nurture}}
 
 Spec 33.11's own fields (drafts, deal_note, momentum, commitments, alerts) are read from the top level, the assessment or the pack, wherever they come.

@@ -72,12 +72,12 @@ def _intent(meta: dict[str, Any]) -> str | None:
 
 
 async def email_threads(session: AsyncSession, deal_id: uuid.UUID) -> list[EmailThread]:
-    """Messages from reps' connected inboxes, grouped by Gmail thread, newest thread first. Mail a sync filed here for another
+    """Messages from reps' connected inboxes and what the deal cycle sent, grouped by Gmail thread, newest thread first. Mail a sync filed here for another
     account's people stays in the data and doesn't show (``gtm.platform.account_check``)."""
     account = (await account_check.load(session, [deal_id]))[deal_id]
     query = (
         select(_activities)
-        .where(_activities.c.deal_id == deal_id, _activities.c.source == "personal_email_sync", _activities.c.type == "email")
+        .where(_activities.c.deal_id == deal_id, _activities.c.source.in_(("personal_email_sync", "deal_cycle")), _activities.c.type == "email")
         .order_by(_activities.c.created_at.desc())
     )
     rows = await account_check.first_kept(session, query, THREAD_MESSAGES, lambda r: account.mail_belongs(r.contact_id, r.email_from, r.email_to, r.email_cc))

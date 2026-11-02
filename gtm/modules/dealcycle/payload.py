@@ -30,7 +30,7 @@ from gtm.platform.identity import UserRecord
 
 _activities = table(
     "activities", column("id", UUID(as_uuid=True)), column("deal_id", UUID(as_uuid=True)), column("type", String), column("source", String), column("content", Text), column("ai_summary", Text),
-    column("email_subject", String), column("email_from", String), column("email_to", Text), column("email_cc", Text), column("contact_id", UUID(as_uuid=True)), column("external_source_id", String),
+    column("email_subject", String), column("email_message_id", String), column("email_from", String), column("email_to", Text), column("email_cc", Text), column("contact_id", UUID(as_uuid=True)), column("external_source_id", String),
     column("created_at", DateTime), column("metadata", JSONB),
 )  # fmt: skip
 AUTOMATIC_MAIL = frozenset({"gmail_sync", "personal_email_sync"})  # mail a sync filed, which can be filed on the wrong deal

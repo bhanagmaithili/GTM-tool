@@ -26,18 +26,44 @@ from gtm.platform.types import utc_now_naive
 _FENCE = re.compile(r"^\s*```[a-zA-Z]*\s*|\s*```\s*$")
 
 
-def parse_output(value: Any) -> dict[str, Any] | None:
-    """A step's output as an object. It may be a JSON string holding a JSON string, in code fences, or a list of just that object."""
+def parse_output(value: Any, *, many: bool = False) -> dict[str, Any] | None:
+    """A step's output as an object. It may be a JSON string holding a JSON string, in code fences, or a list of just that object.
+
+    With ``many``, the answer is meant to be a list of objects, which comes back under ``accounts``, with what they used added up.
+    """
     for _ in range(5):
         if not isinstance(value, str):
             break
         try:
             value = json.loads(_FENCE.sub("", value))
         except ValueError:
-            return _object_inside(value)
+            return _list_inside(value) if many and _list_inside(value) else _object_inside(value)
+    if many and isinstance(value, list) and value and all(isinstance(item, dict) for item in value):
+        return _as_accounts(value)
     if isinstance(value, list) and len(value) == 1:
         value = value[0]
     return value if isinstance(value, dict) else None
+
+
+def _as_accounts(items: list[dict[str, Any]]) -> dict[str, Any]:
+    usage: dict[str, Any] = {}
+    for item in items:
+        for key, used in (item.get("usage") or {}).items() if isinstance(item.get("usage"), dict) else ():
+            if isinstance(used, (int, float)) and not isinstance(used, bool):
+                usage[key] = usage.get(key, 0) + used
+    return {"accounts": items, "usage": usage}
+
+
+def _list_inside(text: str) -> dict[str, Any] | None:
+    """An agent that put words around its list."""
+    start, end = text.find("["), text.rfind("]")
+    if start < 0 or end <= start:
+        return None
+    try:
+        found = json.loads(text[start : end + 1])
+    except ValueError:
+        return None
+    return _as_accounts(found) if isinstance(found, list) and found and all(isinstance(item, dict) for item in found) else None
 
 
 def _object_inside(text: str) -> dict[str, Any] | None:

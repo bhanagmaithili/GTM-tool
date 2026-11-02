@@ -1,7 +1,7 @@
 import { keepPreviousData } from "@tanstack/react-query";
 import type { SortingState } from "@tanstack/react-table";
 import { BarChart3, Building2, Download } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import { useChannelLabel } from "@/features/marketing/useChannels";
@@ -12,19 +12,25 @@ import { columnsFor, pickColumns, resolveColumns, type ColumnLayout } from "@/sh
 import { formatNumber } from "@/shared/lib/format";
 import { usePageInRange } from "@/shared/lib/usePageInRange";
 import { adminHere } from "@/shared/session/marketing";
-import { useMe } from "@/shared/session/me";
+import { useCan, useMe } from "@/shared/session/me";
 import { usePreference } from "@/shared/session/preferences";
 import { Button, ColumnChooser, DataTable, EmptyState, IconMark, Page, PageHeader, Pagination, SortMenu, toast } from "@/shared/ui";
 import { canEditAccount } from "./access";
 import { AccountBulkBar } from "./AccountBulkBar";
 import { AccountsActions } from "./AccountsActions";
-import { ACCOUNT_COLUMNS, accountColumns } from "./accountColumns";
+import { accountColumns, columnsForPersona } from "./accountColumns";
 import { AccountStats } from "./AccountStats";
 import { AccountsToolbar } from "./AccountsToolbar";
 import { downloadAccountsCsv } from "./exportAccounts";
 import { StatusDialog } from "./StatusDialog";
+import { accountsPersona, usesReviewerViews } from "./persona";
 import { ACCOUNT_SORTS, PAGE_SIZE, useAccountListState } from "./useAccountListState";
 import { useAccountSelection } from "./useAccountSelection";
+import { ListKeysHelp } from "./ListKeysHelp";
+import { useListKeys } from "./useListKeys";
+import { useViewCounts } from "./useViewCounts";
+import { ViewTabs } from "./ViewTabs";
+import { applyView, isEdited, viewsFor, type View } from "./views";
 
 const SORT_FOR_COLUMN: Record<string, (desc: boolean) => ListAccountsSort> = {
   name_asc: (desc) => (desc ? "name_desc" : "name_asc"),
@@ -51,7 +57,27 @@ export function AccountsPage() {
   const location = useLocation();
   const { data: me } = useMe();
   const isRep = me?.role === "ae" || me?.role === "sdr";
-  const { state, update, reset, query, filters, hasFilters } = useAccountListState({ defaultMine: isRep });
+  const { state, update, query, filters, hasFilters } = useAccountListState({ defaultMine: isRep });
+  const persona = accountsPersona(me?.role);
+  const canSales = useCan("review_sales_sourcing");
+  const canPartner = useCan("review_partner_sourcing");
+  const views = useMemo(() => viewsFor(persona, usesReviewerViews(persona, canSales, canPartner)), [canPartner, canSales, persona]);
+  const [savedView, saveView] = usePreference<string | null>("accounts.view", null);
+  const counts = useViewCounts(views, Boolean(me));
+  const currentView = views.find((view) => view.id === state.view);
+  const pickView = useCallback(
+    (view: View) => {
+      saveView(view.id);
+      update(applyView(state, view));
+    },
+    [saveView, state, update],
+  );
+  // Opening /accounts with nothing in the URL starts on the person's view. A link with filters keeps exactly those.
+  useEffect(() => {
+    if (!me || state.view || location.search) return;
+    const start = views.find((view) => view.id === savedView) ?? views[0];
+    if (start) update(applyView(state, start));
+  }, [location.search, me, savedView, state, update, views]);
   const { data: options } = useGetAccountOptions({ query: { staleTime: FIVE_MINUTES } });
   const { data: team } = useListTeamMembers({ query: { staleTime: FIVE_MINUTES } });
   // Wait for /me so reps don't load everyone's accounts before switching to theirs.
@@ -62,13 +88,15 @@ export function AccountsPage() {
   const selection = useAccountSelection(accounts.data?.items, total, filters);
   const [statusFor, setStatusFor] = useState<AccountListItem | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [showKeys, setShowKeys] = useState(false);
   const isAdmin = Boolean(me?.is_admin && !me.impersonated_by);
   const marketing = state.origin === "marketing";
   // The marketing role works Marketing Inbound's list with an admin's tools, and only there.
   const manages = adminHere(me, marketing);
   // Each person's own columns and order; new columns show up by their default.
   const [layout, setLayout] = usePreference<ColumnLayout | null>("accounts.columns", null);
-  const resolved = useMemo(() => resolveColumns(columnsFor(ACCOUNT_COLUMNS, state.origin), layout), [layout, state.origin]);
+  const offered = useMemo(() => columnsFor(columnsForPersona(persona), state.origin), [persona, state.origin]);
+  const resolved = useMemo(() => resolveColumns(offered, layout), [layout, offered]);
   const channelLabel = useChannelLabel(Boolean(state.origin));
 
   const columns = useMemo(
@@ -89,6 +117,22 @@ export function AccountsPage() {
       ),
     [channelLabel, location.search, manages, marketing, me, options, resolved, team],
   );
+  const openRow = useCallback((account: AccountListItem) => navigate(`/accounts/${account.id}`, { state: { from: location.search } }), [location.search, navigate]);
+  const focused = useListKeys({
+    rows: accounts.data?.items,
+    onOpen: openRow,
+    onToggle: (account) => {
+      const next = new Set(selection.tableSelection.selected);
+      if (next.has(account.id)) next.delete(account.id);
+      else next.add(account.id);
+      selection.tableSelection.onChange(next);
+    },
+    onView: (index) => {
+      const view = views[index];
+      if (view) pickView(view);
+    },
+    onHelp: () => setShowKeys(true),
+  });
   const sortedBy = COLUMN_FOR_SORT[state.sort];
   const sorting: SortingState = sortedBy ? [sortedBy] : [];
 
@@ -103,14 +147,20 @@ export function AccountsPage() {
     }
   };
 
-  const empty = hasFilters ? (
-    <EmptyState title="No accounts match these filters" description="Try removing a filter." action={<Button onClick={reset}>Clear filters</Button>} />
-  ) : state.mine ? (
+  const everyone = views.find((view) => view.id === "everyone" || view.id === "all");
+  const resetView = () => {
+    if (currentView) update(applyView({ ...state, status: [], tier: [], fit: [], disposition: [], event: [], intent: [], journey: [], hq: [], channel: [], q: "", batch: "" }, currentView));
+  };
+  const empty = state.view === "no_owner" ? (
+    <EmptyState title="Every account has an AE." />
+  ) : state.mine && state.view === "mine" ? (
     <EmptyState
       title="No accounts are assigned to you yet"
       description="When you're an account's AE or SDR, it shows up here."
-      action={<Button onClick={() => update({ mine: false })}>Show all accounts</Button>}
+      action={everyone ? <Button onClick={() => pickView(everyone)}>See everyone's</Button> : undefined}
     />
+  ) : hasFilters ? (
+    <EmptyState title="No accounts match." action={<Button onClick={resetView}>Clear filters</Button>} />
   ) : (
     <EmptyState title="No accounts yet" description="Add one by hand or import a file. Accounts Annie approves in Sales Sourcing land here once assigned." />
   );
@@ -134,7 +184,7 @@ export function AccountsPage() {
                 </Link>
               </Button>
             ) : null}
-            <Button size="sm" loading={exporting} disabled={!total} onClick={() => void exportAll()}>
+            <Button size="sm" variant="secondary" loading={exporting} disabled={!total} onClick={() => void exportAll()}>
               <Download /> Export
             </Button>
             {manages ? (
@@ -148,7 +198,8 @@ export function AccountsPage() {
           </>
         }
       />
-      <AccountsToolbar state={state} update={update} reset={reset} hasFilters={hasFilters} options={options} team={team} />
+      <ViewTabs views={views} counts={counts} active={state.view} edited={isEdited(state, currentView)} onPick={pickView} onReset={resetView} dataIssues={isAdmin && usesReviewerViews(persona, canSales, canPartner)} />
+      <AccountsToolbar state={state} update={update} reset={resetView} hasFilters={isEdited(state, currentView)} options={options} summary={summary.data} team={team} marketing={persona === "marketing"} />
       <AccountStats
         summary={summary.data}
         state={state}
@@ -180,7 +231,8 @@ export function AccountsPage() {
         onSortingChange={([first]) => {
           if (first && SORT_FOR_COLUMN[first.id]) update({ sort: SORT_FOR_COLUMN[first.id](first.desc) });
         }}
-        onRowClick={(account) => navigate(`/accounts/${account.id}`, { state: { from: location.search } })}
+        onRowClick={openRow}
+        rowClassName={(account) => (accounts.data?.items[focused]?.id === account.id ? "bg-selected" : undefined)}
         selection={selection.tableSelection}
         empty={empty}
       />
@@ -194,6 +246,7 @@ export function AccountsPage() {
         exportParams={{ ...filters, sort: state.sort }}
       />
       {statusFor ? <StatusDialog account={statusFor} options={options} open onOpenChange={(open) => !open && setStatusFor(null)} /> : null}
+      {showKeys ? <ListKeysHelp onClose={() => setShowKeys(false)} /> : null}
     </Page>
   );
 }

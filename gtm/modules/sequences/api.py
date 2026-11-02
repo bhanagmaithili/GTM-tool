@@ -185,7 +185,7 @@ async def preview_sequence(sequence_id: uuid.UUID, body: PreviewIn, session: DbS
 
 @router.post("/{sequence_id}/enroll/check", response_model=list[EnrollCheck])
 async def check_enrollment(sequence_id: uuid.UUID, body: EnrollCheckIn, session: DbSession, actor: CurrentActor) -> list[EnrollCheck]:
-    return await enroll.check(session, actor, sequence_id, body.prospect_ids, body.send_as)
+    return await enroll.check(session, actor, sequence_id, body.prospect_ids, body.send_as, body.everyone)
 
 
 @router.post("/{sequence_id}/enroll", response_model=enroll.EnrollResult)

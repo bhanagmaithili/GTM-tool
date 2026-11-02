@@ -47,6 +47,12 @@ async def test_the_go_live_release_is_seeded_with_its_thirteen_simulations(db_se
     assert set(release.notes_by_persona) == {"annie", "ae", "sdr", "admin"}
 
 
+async def test_the_accounts_release_says_what_changed_for_each_persona_and_isnt_required(db_session):
+    release = await db_session.scalar(select(ReleaseRecord).where(ReleaseRecord.version == "v3.7-accounts"))
+    assert release.required is False and set(release.notes_by_persona) == {"ae", "sdr", "admin", "annie"}
+    assert release.simulation_personas == {"accounts-home": ["ae", "sdr", "admin", "annie"], "accounts-review": ["admin", "annie"]}
+
+
 async def test_the_deal_cycle_release_has_its_six_simulations_and_isnt_required(db_session):
     release = await db_session.scalar(select(ReleaseRecord).where(ReleaseRecord.version == "v2.6"))
     assert set(release.simulation_ids) == {"deal-brief-and-intro", "deal-replies-reschedule", "deal-after-meeting", "deal-keep-moving", "deal-missing-notes", "admin-prompts"}

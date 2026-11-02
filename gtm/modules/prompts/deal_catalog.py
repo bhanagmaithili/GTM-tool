@@ -50,12 +50,13 @@ DEAL_PROMPTS: dict[str, DealPrompt] = {
     ),
     "deal.intro_email": DealPrompt(
         "SDR intro email", "Confirms the meeting and introduces the AE, with three pre-call questions.", "Pre-meeting: SDR intro", "email", "SDR, AE in copy",
-        "Write it in this order, each part its own short paragraph, and nothing else. 1. Confirm the meeting and its day, in one line. 2. Say who joins from Beacon, in one line: the AE by name, as the solution expert. If the AE is also the sender, say you'll join. "
-        "3. Ask 3 pre-call questions: one line saying a reply like 1c, 2b, 3a is all that's needed, then the questions, numbered, one to a line, each with lettered options. "
-        "4. Link the explainer video and the package one-pager from sales_library, in one line, each written as [words](url) so the words are the link, never a bare address. 5. Say to reply with a better time if this one no longer works, in one line. "
-        f"Sign off with the sender's first name. Leave out research about their company, signals and why they might fit: those belong in the brief. Under 120 words. {_RULES}",
-        "Hi Dana,\n\nLooking forward to our introduction on Tuesday, November 10.\n\nAda leads our work with teams like yours and will join as your solution expert.\n\nThree quick questions so we use the time well. A reply like 1c, 2b, 3a is all we need:\n\n1) ...\n2) ...\n3) ...\n\n"
-        "Before we meet, here's a short [explainer video](https://example.com/video) and our [implementation overview](https://example.com/overview).\n\nIf the time no longer works, reply with a better one.\n\nSam",
+        "Write a warm, natural email in this order, and nothing else. 1. Open with one warm line that names the meeting and its day and leads into the questions, such as: Ahead of our scheduled introduction on Wed, Nov 11, three quick questions to help us prepare. "
+        "2. Ask the 3 questions. Put each question on its own line, starting with its number in bold, like **1)**. Put its options on the next line, each starting with its letter in bold, like **a)**. Leave a blank line between questions. After them, say in one line that a reply like 1c, 2b, 3a is all that's needed. "
+        "3. In one short paragraph, say who joins from Beacon and what you've attached. First the AE by name, as the solution expert: if the AE is also the sender, say you're looking forward to joining as their solution expert. Then say what you've attached and why, linking the explainer video and the package one-pager from sales_library, such as: I've also attached a short [explainer video](url) and our [implementation overview](url) for your reference, to give you more context for our call. Each is written as [words](url) so the words are the link, never a bare address. "
+        f"Sign off with the sender's first name. Don't mention moving the time: the day-before follow-up covers that. Leave out research about their company, signals and why they might fit: those belong in the brief. Under 150 words. {_RULES}",
+        "Hi Dana,\n\nAhead of our scheduled introduction on Tue, Nov 10, three quick questions to help us prepare.\n\n**1)** Typical kickoff-to-go-live length\n**a)** under 2 months  **b)** 2-4  **c)** 4-6  **d)** 6+\n\n"
+        "**2)** Most manual phase\n**a)** configuration  **b)** testing  **c)** data migration\n\n**3)** Projects per year\n**a)** under 20  **b)** 20-50  **c)** 50+\n\nA reply like 1c, 2b, 3a is all we need.\n\n"
+        "Ada leads our work with teams like yours and is looking forward to joining as your solution expert. I've also attached a short [explainer video](https://example.com/video) and our [implementation overview](https://example.com/overview) for your reference, to give you more context for our call.\n\nBest,\nSam",
     ),
     "deal.thanks_answers": DealPrompt(
         "Thanks for answering", "They answered the pre-call questions.", "Pre-meeting: replies", "email", "SDR, AE in copy",
@@ -63,11 +64,11 @@ DEAL_PROMPTS: dict[str, DealPrompt] = {
     ),
     "deal.followup_not_accepted": DealPrompt(
         "Day before, invite not accepted", "The morning before the meeting, the invite isn't accepted and the questions aren't answered.", "Pre-meeting: day-before follow-up", "email", "SDR",
-        f"Same thread. Ask them to confirm tomorrow still works, and repeat the questions in one line. Under 50 words. {_RULES}", "Hi Dana, does tomorrow at 10 still work? If you have a minute: team size, current tools, and timing.",
+        f"Same thread. Ask them to confirm tomorrow still works, and repeat the questions in one line. Say that if the time no longer works, they can just reply with a better slot. Under 60 words. {_RULES}", "Hi Dana, does tomorrow at 10 still work? If not, just reply with a better slot. If you have a minute: team size, current tools, and timing.",
     ),
     "deal.followup_accepted": DealPrompt(
         "Day before, invite accepted", "The morning before the meeting, they've accepted and the questions aren't answered.", "Pre-meeting: day-before follow-up", "email", "SDR",
-        f"Same thread. Say you're looking forward to it, and repeat the questions in one line so the AE can prepare. Under 50 words. {_RULES}", "Looking forward to tomorrow, Dana. If you have a minute: team size, current tools, and timing.",
+        f"Same thread. Say you're looking forward to it, and repeat the questions in one line so the AE can prepare. Say that if the time no longer works, they can just reply with a better slot. Under 60 words. {_RULES}", "Looking forward to tomorrow, Dana. If the time no longer works, just reply with a better slot. If you have a minute: team size, current tools, and timing.",
     ),
     "deal.reschedule_confirm": DealPrompt(
         "Reschedule, confirmed", "They proposed a time and every Beacon attendee is free.", "Pre-meeting: replies", "email", "SDR",

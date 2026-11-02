@@ -53,4 +53,8 @@ prospects_max?: number | null;
 verdict?: GetAccountSummaryVerdictItem[];
 researched?: boolean | null;
 domain_unresolved?: boolean | null;
+/**
+ * True: a live deal someone is working now; Reprospect doesn't count.
+ */
+open_deal?: boolean | null;
 };

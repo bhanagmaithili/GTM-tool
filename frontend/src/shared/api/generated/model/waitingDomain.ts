@@ -4,11 +4,15 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { WaitingDomainEvidenceUrl } from './waitingDomainEvidenceUrl';
+import type { WaitingDomainNote } from './waitingDomainNote';
 import type { WaitingDomainReason } from './waitingDomainReason';
 
 export interface WaitingDomain {
   company: string;
   company_id: string;
   domain: string;
+  evidence_url?: WaitingDomainEvidenceUrl;
+  note?: WaitingDomainNote;
   reason: WaitingDomainReason;
 }

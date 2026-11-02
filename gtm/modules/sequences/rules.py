@@ -12,6 +12,7 @@ from sqlalchemy import Boolean, String, column, func, select, table
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.accounts.customers import customers_among
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.accounts.vocabulary import INACTIVE_STATUSES
 from gtm.modules.deals import stages
@@ -97,6 +98,8 @@ class Check:
     reason: str | None = None
     # Something to know that doesn't stop them joining.
     note: str | None = None
+    # Their account has already bought: a rep can pick them, but nothing starts on its own or comes ticked.
+    customer: bool = False
 
 
 SENDABLE_GRADES = frozenset({"A", "B"})
@@ -134,9 +137,10 @@ def may_enroll(actor_id: uuid.UUID, is_admin: bool, contact: ProspectRecord, acc
 
 
 async def checks(session: AsyncSession, *, actor_id: uuid.UUID, is_admin: bool, prospect_ids: list[uuid.UUID], emails: bool,
-                 settings: dict, send_as: str | None = None, reviewed: bool = False) -> list[Check]:  # fmt: skip
+                 settings: dict, send_as: str | None = None, reviewed: bool = False, everyone: bool = False, automatic: bool = False) -> list[Check]:  # fmt: skip
     """Whether each person can join a sequence now, and if not, why, in plain words. A teammate's recent touch blocks
-    them; the touches of whoever would send (the actor, or the SDR or AE an admin sends as) don't."""
+    them; the touches of whoever would send (the actor, or the SDR or AE an admin sends as) don't. Adding everyone at
+    an account leaves out people on its open deals, and nothing automatic takes a customer's people."""
     contacts = {c.id: c for c in (await session.scalars(select(ProspectRecord).where(ProspectRecord.id.in_(prospect_ids)))).all()}
     account_ids = {c.company_id for c in contacts.values() if c.company_id}
     accounts = {a.id: a for a in (await session.scalars(select(AccountRecord).where(AccountRecord.id.in_(account_ids)))).all()} if account_ids else {}
@@ -152,6 +156,11 @@ async def checks(session: AsyncSession, *, actor_id: uuid.UUID, is_admin: bool, 
     deals_by_account: dict[uuid.UUID, list[Any]] = {}
     for row in open_deals:
         deals_by_account.setdefault(row.company_id, []).append(row)
+    customers = await customers_among(session, account_ids)
+    on_open_deal = dict((await session.execute(
+        select(_deal_contacts.c.contact_id, _deals.c.name).select_from(_deal_contacts.join(_deals, _deals.c.id == _deal_contacts.c.deal_id))
+        .where(_deal_contacts.c.contact_id.in_(prospect_ids), _deals.c.deleted_at.is_(None), _deals.c.stage.not_in(pipeline.closed_ids))
+    )).all()) if everyone else {}  # fmt: skip
     late_stages = set(outreach_settings(settings)["late_stages"])
     days = int(settings.get("recent_contact_days") or 0)
     recent: dict[uuid.UUID, list[Any]] = {}
@@ -203,13 +212,19 @@ async def checks(session: AsyncSession, *, actor_id: uuid.UUID, is_admin: bool, 
             reason = "In an Instantly campaign."
         elif account is not None and (account.account_status or "").lower() in INACTIVE_STATUSES:
             reason = "Their account is set aside."
+        elif prospect_id in on_open_deal:
+            reason = f"On an open deal ({on_open_deal[prospect_id]})."
+        elif automatic and contact.company_id in customers:
+            reason = "Their account is a customer."
         elif late is not None:
             reason = f"Their account has a deal in a late stage ({late.name})."
         elif deals and not any(d.assigned_to_id == actor_id for d in deals):
             reason = f"Their account has an open deal ({deals[0].name})."
         elif touched:
             reason = f"{names.get(touched[0].created_by_id, 'A teammate')} contacted them on {touched[0].at:%d %b}."
-        out.append(Check(prospect_id, name, reason is None, reason, note if reason is None else None))
+        customer = contact.company_id in customers
+        note = note or ("Their account is a customer." if customer else None)
+        out.append(Check(prospect_id, name, reason is None, reason, note if reason is None else None, customer))
     return out
 
 

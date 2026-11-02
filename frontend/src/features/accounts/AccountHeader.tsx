@@ -1,17 +1,21 @@
-import { Radar, ArrowLeft, ChevronRight, Combine, Copy, ExternalLink, Flag, ListPlus, MoreHorizontal, Pause, Pencil, Trash2 } from "lucide-react";
+import { Radar, ArrowLeft, ChevronRight, Combine, Copy, ExternalLink, Flag, Handshake, History, ListPlus, MoreHorizontal, Pause, Pencil, Trash2, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import type { AccountDetail, AccountOptions } from "@/shared/api/generated/model";
-import { formatDate } from "@/shared/lib/format";
-import { Avatar, Button, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger, Tag, Tooltip, toast } from "@/shared/ui";
+import { useGetDealOptions } from "@/shared/api/generated/deals/deals";
+import { useListTeamMembers } from "@/shared/api/generated/team/team";
+import { formatNumber } from "@/shared/lib/format";
+import { useMe } from "@/shared/session/me";
+import { NewDealDialog } from "@/features/deals/NewDealDialog";
+import { ZippyMark } from "@/features/zippy/ZippyMark";
+import { Avatar, Button, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger, Person, Tag, Tooltip, toast } from "@/shared/ui";
 import { useCheckIntent } from "@/features/intent/useCheckIntent";
 import { useChannelLabel } from "@/features/marketing/useChannels";
 import { AskZippy } from "@/features/zippy/AskZippy";
 import { PauseCampaignDialog } from "@/features/outreach/PauseDialogs";
-import { FitTag } from "./AccountCells";
 import type { AccountDialog } from "./AccountDialogs";
-import { dispositionColor, labelFor, statusColor } from "./labels";
+import { labelFor, statusColor } from "./labels";
 
 interface Props {
   account: AccountDetail;
@@ -22,14 +26,20 @@ interface Props {
   backTo: string;
   onChangeStatus: () => void;
   onEditAll: () => void;
+  onHistory: () => void;
   onDialog: (dialog: AccountDialog) => void;
 }
 
 /** Who the account is, how well it fits, where it stands, and what you can do with it. */
-export function AccountHeader({ account, options, canEdit, canMerge, canDelete, backTo, onChangeStatus, onEditAll, onDialog }: Props) {
+export function AccountHeader({ account, options, canEdit, canMerge, canDelete, backTo, onChangeStatus, onEditAll, onHistory, onDialog }: Props) {
   const [pausingAll, setPausingAll] = useState(false);
   const checking = useCheckIntent();
   const status = labelFor(options?.statuses, account.account_status);
+  const facts = [account.industry, account.employee_count !== null ? `${formatNumber(account.employee_count)} employees` : null, account.headquarters, account.sourcing_tier ? `Tier ${account.sourcing_tier} (Sourcing 1)` : null].filter(Boolean).join(" · ");
+  const [dealOpen, setDealOpen] = useState(false);
+  const { data: me } = useMe();
+  const { data: dealOptions } = useGetDealOptions({ query: { staleTime: 5 * 60_000, enabled: dealOpen } });
+  const { data: team } = useListTeamMembers({ query: { staleTime: 5 * 60_000, enabled: dealOpen } });
   const channelName = useChannelLabel(account.lead_origin === "marketing");
 
   return (
@@ -46,30 +56,18 @@ export function AccountHeader({ account, options, canEdit, canMerge, canDelete, 
         <Avatar name={account.name} shape="square" size="xl" />
         {/* The basis makes the actions wrap below the name on phones instead of squeezing it. */}
         <div className="min-w-0 flex-1 basis-56">
-          <h1 className="text-xl font-semibold tracking-tight text-fg">{account.name}</h1>
-          <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-sm text-fg-muted">
+          <h1 className="flex flex-wrap items-baseline gap-x-2 text-xl font-semibold tracking-tight text-fg">
+            {account.name}
             {account.domain_unresolved ? (
-              <span className="text-warning">No real domain yet</span>
+              <span className="text-sm font-normal text-warning">No real domain yet</span>
             ) : (
-              <a href={`https://${account.domain}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:text-fg hover:underline">
+              <a href={`https://${account.domain}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm font-normal text-fg-muted hover:text-fg hover:underline">
                 {account.domain} <ExternalLink className="size-3" />
               </a>
             )}
-            <span aria-hidden>·</span>
-            <span>
-              Added {formatDate(account.created_at)}
-              {account.created_by_name ? ` by ${account.created_by_name}` : ""}
-            </span>
-          </p>
-          <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-            <FitTag account={account} />
-            {account.high_intent_title ? (
-              <Tooltip content={account.high_intent_title}>
-                <span>
-                  <Tag color="red">High intent</Tag>
-                </span>
-              </Tooltip>
-            ) : null}
+          </h1>
+          {facts ? <p className="mt-0.5 truncate text-sm text-fg-muted">{facts}</p> : null}
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
             {canEdit ? (
               <button type="button" onClick={onChangeStatus} className="rounded-[5px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label="Change status">
                 <Tag color={account.account_status ? statusColor(account.account_status) : "gray"} dot className="cursor-pointer hover:opacity-80">
@@ -81,13 +79,38 @@ export function AccountHeader({ account, options, canEdit, canMerge, canDelete, 
                 {status}
               </Tag>
             ) : null}
-            {account.disposition ? <Tag color={dispositionColor(account.disposition)}>{labelFor(options?.dispositions, account.disposition)}</Tag> : null}
-            {account.priority_tag ? <Tag color="purple">{account.priority_tag}</Tag> : null}
-            {account.lead_origin === "marketing" ? (
+            {account.is_customer ? (
+              <Tooltip content="A deal here is at Closed Won. Nothing starts prospecting or a campaign here on its own.">
+                <span>
+                  <Tag color="green">Customer</Tag>
+                </span>
+              </Tooltip>
+            ) : null}
+            {account.agent_intent_score !== null ? (
+              <Tooltip content={`Intent 1: ${account.agent_intent_score}/10${account.agent_intent_trend ? ` · ${account.agent_intent_trend}` : ""}${account.high_intent_title ? ` · ${account.high_intent_title}` : ""}`}>
+                <span>
+                  <Tag color={account.agent_intent_score >= 6 ? "blue" : "gray"}>
+                    <span className="inline-flex items-center gap-1">
+                      {account.high_intent_title ? <ZippyMark className="size-3" /> : null}
+                      {account.agent_intent_score >= 6 ? "High intent" : "Low intent"}
+                    </span>
+                  </Tag>
+                </span>
+              </Tooltip>
+            ) : null}
+            {account.is_customer ? null : account.lead_origin === "marketing" ? (
               <Tag color="green">Marketing{account.marketing_channel ? ` · ${channelName(account.marketing_channel)}` : ""}</Tag>
             ) : account.shared ? (
               <Tag color="green">Also in Marketing Inbound</Tag>
             ) : null}
+            <span className="ml-1 inline-flex items-center gap-2 text-xs text-fg-muted">
+              <span className="inline-flex items-center gap-1">
+                AE <Person name={account.owner?.name} />
+              </span>
+              <span className="inline-flex items-center gap-1">
+                SDR <Person name={account.sdr?.name} />
+              </span>
+            </span>
           </div>
         </div>
 
@@ -113,15 +136,24 @@ export function AccountHeader({ account, options, canEdit, canMerge, canDelete, 
                   <MenuItem onSelect={onEditAll}>
                     <Pencil /> Edit all fields
                   </MenuItem>
+                  <MenuItem onSelect={() => onDialog("sequence")}>
+                    <ListPlus /> Add everyone to a sequence
+                  </MenuItem>
                   <MenuItem onSelect={() => setPausingAll(true)}>
                     <Pause /> Pause all campaigns
                   </MenuItem>
-                  <MenuItem onSelect={() => onDialog("sequence")}>
-                    <ListPlus /> Add everyone to a sequence
+                  <MenuItem onSelect={() => onDialog("more_contacts")}>
+                    <UserPlus /> Find more contacts (uses credits)
+                  </MenuItem>
+                  <MenuItem onSelect={() => setDealOpen(true)}>
+                    <Handshake /> Create deal
                   </MenuItem>
                   <MenuSeparator />
                 </>
               ) : null}
+              <MenuItem onSelect={onHistory}>
+                <History /> Change history
+              </MenuItem>
               <MenuItem
                 onSelect={() =>
                   void navigator.clipboard.writeText(window.location.href.split("?")[0]).then(() => toast.success("Link copied"))
@@ -144,6 +176,7 @@ export function AccountHeader({ account, options, canEdit, canMerge, canDelete, 
           </Menu>
         </div>
       </div>
+      {dealOpen ? <NewDealDialog open onOpenChange={setDealOpen} options={dealOptions} team={team} me={me} account={{ id: account.id, name: account.name }} /> : null}
       {pausingAll ? <PauseCampaignDialog target={{ companyId: account.id, name: account.name }} onClose={() => setPausingAll(false)} onDone={() => setPausingAll(false)} /> : null}
     </header>
   );

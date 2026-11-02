@@ -94,7 +94,7 @@ async def run_drafts(session: AsyncSession, state: MigrationSettingsRecord, now:
     touched = await _recently_touched(session, [person.id for people in found.values() for person in people], now)
     for rep, people in found.items():
         room = max(0, state.drafts_per_rep_per_day - started.get(str(rep), 0))
-        checks = await rules.checks(session, actor_id=rep, is_admin=False, prospect_ids=[person.id for person in people], emails=False, settings=conf, reviewed=True)
+        checks = await rules.checks(session, actor_id=rep, is_admin=False, prospect_ids=[person.id for person in people], emails=False, settings=conf, reviewed=True, automatic=True)
         verdicts = {check.prospect_id: check for check in checks}
         taken = 0
         for person in people:

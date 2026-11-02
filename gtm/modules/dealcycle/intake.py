@@ -13,6 +13,7 @@ from gtm.modules.dealcycle import commitments, contract, guards, replies, store,
 from gtm.modules.dealcycle.models import DealDocumentRecord, DealDraftRecord, DealStateRecord, MeetingStateRecord
 from gtm.modules.dealcycle.payload import _activities as a
 from gtm.modules.dealcycle.vocabulary import (
+    UNLISTED_PROMPTS,
     BELL_BRIEF, BELL_NUDGE, BELL_PRICING, BOOKED, BRIEF_REFRESH, DOC, DOC_PENDING, DRAFT, EMAIL, INVITE, MOMENTUM, NEEDS_PRICING, OPEN_DRAFTS, ROI, ROI_KEY, SINGLE_SLOT, WATCH,
 )  # fmt: skip
 from gtm.modules.deals.models import DealRecord
@@ -49,7 +50,7 @@ def _list_of_text(value: Any) -> list[str]:
 
 def why_of(key: str) -> str | None:
     prompt = DEAL_PROMPTS.get(key)
-    return f"{prompt.step}: {prompt.purpose}" if prompt else None
+    return f"{prompt.step}: {prompt.purpose}" if prompt else UNLISTED_PROMPTS[key][1] if key in UNLISTED_PROMPTS else None
 
 
 def sender_for(deal: DealRecord, key: str) -> uuid.UUID | None:
@@ -67,10 +68,18 @@ async def _thread_of(session: AsyncSession, deal_id: uuid.UUID, sender_id: uuid.
         select(a.c.metadata).where(a.c.deal_id == deal_id, a.c.type == "email", a.c.metadata["synced_by_email"].astext == (email or "")).order_by(a.c.created_at.desc()).limit(1)
     )).first()  # fmt: skip
     meta = row.metadata if row is not None and isinstance(row.metadata, dict) else {}
-    last = await session.execute(select(a.c.metadata).where(a.c.deal_id == deal_id, a.c.type == "email").order_by(a.c.created_at.desc()).limit(1))
+    last = await session.execute(select(a.c.metadata, a.c.email_message_id).where(a.c.deal_id == deal_id, a.c.type == "email").order_by(a.c.created_at.desc()).limit(1))
     latest = last.first()
     latest_meta = latest.metadata if latest is not None and isinstance(latest.metadata, dict) else {}
-    return meta.get("gmail_thread_id"), latest_meta.get("rfc_message_id") or latest_meta.get("message_id")
+    return meta.get("gmail_thread_id"), latest_meta.get("rfc_message_id") or latest_meta.get("message_id") or (latest.email_message_id if latest is not None else None)
+
+
+async def _subject_of_thread(session: AsyncSession, deal_id: uuid.UUID) -> str | None:
+    """An answer the agent gave no subject: the thread's own, as Gmail needs it to stay in the thread."""
+    last = await session.scalar(select(a.c.email_subject).where(a.c.deal_id == deal_id, a.c.type == "email", a.c.email_subject.is_not(None), a.c.email_subject != "").order_by(a.c.created_at.desc()).limit(1))
+    if not last:
+        return None
+    return last if last.lower().startswith("re:") else f"Re: {last}"
 
 
 async def _blocked_recipients(session: AsyncSession, emails: list[str]) -> set[str]:
@@ -105,6 +114,8 @@ async def save_draft(session: AsyncSession, run: StudioRunRecord | None, deal: D
     attachments, flags = await guards.clean_attachments(session, item.get("attachments"), made_here=made_here)
     items, proof = await library.known_links(session)
     subject, body = _text(item.get("subject")), _text(item.get("body"))
+    if subject is None and channel == EMAIL:
+        subject = await _subject_of_thread(session, deal.id)
     flags += guards.stray_links(body, attachments, {*items, *proof, *made_here})
     flags += guards.unclaimed_flags(subject, body)
     sender = sender_for(deal, key)
@@ -138,6 +149,8 @@ async def save_draft(session: AsyncSession, run: StudioRunRecord | None, deal: D
     row.pricing_first_by_id, row.pricing_first_at, row.pricing_approved_by_id, row.pricing_approved_at = None, None, None, None
     if not to and channel == EMAIL:
         row.flags = [*row.flags, "It has nobody to go to yet. Add someone before approving."]
+    if not subject and channel == EMAIL:
+        row.flags = [*row.flags, "It has no subject yet. Add one before approving."]
     await session.flush()
     if pricing:
         await _pricing_needed(session, deal, f'"{subject or key}"', now, f"pricing:{row.id}")

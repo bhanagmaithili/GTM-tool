@@ -7,6 +7,8 @@
 import type { EnrollCheckInSendAs } from './enrollCheckInSendAs';
 
 export interface EnrollCheckIn {
+  /** Everyone at an account at once: people on its open deals stay out, so a campaign never cuts across a live conversation. */
+  everyone?: boolean;
   /**
    * @minItems 1
    * @maxItems 500

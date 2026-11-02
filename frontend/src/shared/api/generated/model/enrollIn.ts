@@ -10,6 +10,8 @@ import type { EnrollInStartAt } from './enrollInStartAt';
 export interface EnrollIn {
   /** Enrolled together: a reply from one pauses the others. */
   as_account?: boolean;
+  /** Everyone at an account at once: people on its open deals stay out, so a campaign never cuts across a live conversation. */
+  everyone?: boolean;
   /**
    * @minItems 1
    * @maxItems 500

@@ -33,13 +33,13 @@ async def closed_to_new_people(session: AsyncSession, sequence: SequenceRecord) 
 
 
 async def check(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, prospect_ids: list[uuid.UUID],
-                send_as: str | None = None) -> list[EnrollCheck]:  # fmt: skip
+                send_as: str | None = None, everyone: bool = False) -> list[EnrollCheck]:  # fmt: skip
     sequence = await get(session, actor, sequence_id)
     conf = await engine.settings(session)
     # A reviewed campaign skips the email steps of someone with no good address, and works them on the other channels.
     emails = not sequence.reviewed and await _sends_email(session, sequence.current_version_id)
     found = await rules.checks(session, actor_id=actor.user_id, is_admin=actor.is_admin, prospect_ids=list(dict.fromkeys(prospect_ids)),
-                               emails=emails, settings=conf, send_as=send_as, reviewed=sequence.reviewed)  # fmt: skip
+                               emails=emails, settings=conf, send_as=send_as, reviewed=sequence.reviewed, everyone=everyone)  # fmt: skip
     return [EnrollCheck(prospect_id=c.prospect_id, name=c.name, ok=c.ok, reason=c.reason, note=c.note) for c in found]
 
 
@@ -52,7 +52,7 @@ async def enroll(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, bo
     if await closed_to_new_people(session, sequence):
         raise Unprocessable("This sequence sends on its own, so nobody new can join it. Copy it to make a reviewed one.")
     conf = await engine.settings(session)
-    results = await check(session, actor, sequence_id, body.prospect_ids, body.send_as)
+    results = await check(session, actor, sequence_id, body.prospect_ids, body.send_as, body.everyone)
     ready = [r for r in results if r.ok]
     group = uuid.uuid4() if body.as_account and len(ready) > 1 else None
     start = (body.start_at.replace(tzinfo=None) if body.start_at and body.start_at.tzinfo is None

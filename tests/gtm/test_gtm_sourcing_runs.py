@@ -37,6 +37,15 @@ def test_output_parses_however_it_is_wrapped(value):
     assert ingest.parse_output(value) == {"accounts": []}
 
 
+def test_a_list_of_objects_is_read_only_when_a_list_is_what_was_asked_for():
+    answer = '[{"company_id": "a", "usage": {"exa_searches": 2, "note": "x"}}, {"company_id": "b", "usage": {"exa_searches": 1}}, {"company_id": "c"}]'
+    assert ingest.parse_output(answer) is None
+    output = ingest.parse_output(answer, many=True)
+    assert [item["company_id"] for item in output["accounts"]] == ["a", "b", "c"] and output["usage"] == {"exa_searches": 3}
+    assert ingest.parse_output(f"Here it is:\n{answer}\nDone.", many=True)["usage"] == {"exa_searches": 3}
+    assert ingest.parse_output("Something went wrong", many=True) is None
+
+
 @pytest.mark.parametrize("value", ["not json", "[1, 2]", '[{"a": 1}, {"b": 2}]', "[1]", None, 7])
 def test_unreadable_output_is_none(value):
     assert ingest.parse_output(value) is None

@@ -81,6 +81,7 @@ def _list_item(row: ListRow) -> AccountListItem:
         journey_stage=row.journey_stage,
         last_touch_at=row.last_touch_at,
         held_for_rep_data=row.held,
+        is_customer=row.customer,
     )
 
 
