@@ -94,6 +94,7 @@ def account_filters(
     domain_unresolved: bool | None = None,
     open_deal: Annotated[bool | None, Query(description="True: a live deal someone is working now; Reprospect doesn't count.")] = None,
     outreach: Annotated[OutreachStatus | None, Query(description="How its campaigns are going. on_time takes in those not started yet, as nothing's overdue on them either.")] = None,
+    set_aside: Annotated[Literal["do_not_target", "review_later"] | None, Query(description="Someone's said to leave it alone: marked do not target, or ignored until a later date.")] = None,
 ) -> AccountFilters:
     return AccountFilters(
         q=q,
@@ -122,6 +123,7 @@ def account_filters(
         domain_unresolved=domain_unresolved,
         open_deal=open_deal,
         outreach=outreach,
+        set_aside=set_aside,
     )
 
 
@@ -152,7 +154,7 @@ async def get_account_options(session: DbSession, _actor: CurrentActor) -> Accou
     return AccountOptions(
         statuses=[Option(value=v, label=label) for v, label in STATUS_LABELS.items()],
         tiers=[Option(value=v, label=label) for v, label in TIER_LABELS.items()],
-        dispositions=[Option(value=v, label=label) for v, label in DISPOSITION_LABELS.items()],
+        dispositions=[Option(value="do_not_target", label=DISPOSITION_LABELS["do_not_target"])],
         lanes=[Option(value=v, label=label) for v, label in LANE_LABELS.items()],
         events=sorted(events, key=str.lower),
         journey_stages=list(JOURNEY_STAGES),

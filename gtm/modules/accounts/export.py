@@ -86,7 +86,7 @@ def _line(row: ListRow, deal_stages: list[str], is_mql: bool, marketing_view: bo
         a.id, a.name, "" if a.domain.endswith(UNRESOLVED_DOMAIN_SUFFIX) else a.domain, "; ".join(a.additional_domains or []),
         a.industry or facts["industry"], a.headquarters or facts["headquarters"], a.employee_count if a.employee_count is not None else facts["employee_count"],
         a.funding_stage or facts["funding_stage"], a.arr_estimate, row.agents.tier, row.agents.fit, a.icp_score, TIER_LABELS.get(a.icp_tier or "", a.icp_tier),
-        row.agents.intent_score, row.agents.intent_trend, row.intent_score, intent.title() if intent else "", row.journey_stage, STATUS_LABELS.get(a.account_status or "", a.account_status),
+        row.agents.intent_score, row.agents.intent_trend, row.intent_score, intent.title() if intent else "", row.journey_stage, STATUS_LABELS.get(row.status or "", row.status),
         DISPOSITION_LABELS.get(a.disposition or "", a.disposition), LANE_LABELS.get(a.recommended_outreach_lane or "", a.recommended_outreach_lane),
         a.priority_tag, "; ".join(a.events or []), "; ".join(deal_stages), "Yes" if is_mql else "No",
         row.owner.name if row.owner else stored_ae[0], row.owner.email if row.owner else stored_ae[1],

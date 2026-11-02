@@ -61,4 +61,8 @@ open_deal?: boolean | null;
  * How its campaigns are going. on_time takes in those not started yet, as nothing's overdue on them either.
  */
 outreach?: 'late' | 'on_time' | 'not_started' | 'finished' | 'none' | null;
+/**
+ * Someone's said to leave it alone: marked do not target, or ignored until a later date.
+ */
+set_aside?: 'do_not_target' | 'review_later' | null;
 };

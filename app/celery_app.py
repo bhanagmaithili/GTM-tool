@@ -14,6 +14,7 @@ celery_app = Celery(
         "app.tasks.personal_email_sync",
         "app.tasks.alert_rules",
         "app.tasks.meeting_outcomes",
+        "app.tasks.account_upkeep",
         "app.tasks.knowledge_sources",
         "app.tasks.sequence_runner",
         "app.tasks.outreach_sending",
@@ -159,6 +160,12 @@ celery_app.conf.update(
         "mark-meetings-held-hourly": {
             "task": "app.tasks.meeting_outcomes.mark_meetings_held",
             "schedule": crontab(minute=17),
+        },
+        # When something happens on an account a person has decided about, ask them
+        # (gtm.modules.accounts.upkeep). Never changes their decision.
+        "account-upkeep-hourly": {
+            "task": "app.tasks.account_upkeep.run_account_upkeep",
+            "schedule": crontab(minute=27),
         },
         "sync-all-personal-inboxes": {
             "task": "app.tasks.personal_email_sync.sync_all_personal_inboxes",

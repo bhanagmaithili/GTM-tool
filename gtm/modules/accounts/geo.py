@@ -271,11 +271,23 @@ COUNTRY_TO_CONTINENT: dict[str, str] = {
 }
 
 
+# "New York, NY". Left out where the letters more often mean a country here: IN, ID, AR, DE. Georgia stays the country it's listed as.
+US_STATES: dict[str, str] = dict.fromkeys((
+    "al", "ak", "az", "ca", "co", "ct", "dc", "fl", "ga", "hi", "il", "ia", "ks", "ky", "la", "me", "md", "ma", "mi", "mn", "ms", "mo", "mt", "ne", "nv", "nh", "nj", "nm", "ny", "nc", "nd",
+    "oh", "ok", "or", "pa", "ri", "sc", "sd", "tn", "tx", "ut", "vt", "va", "wa", "wv", "wi", "wy", "alabama", "alaska", "arizona", "arkansas", "california", "colorado", "connecticut",
+    "delaware", "florida", "hawaii", "idaho", "illinois", "indiana", "iowa", "kansas", "kentucky", "louisiana", "maine", "maryland", "massachusetts", "michigan", "minnesota", "mississippi",
+    "missouri", "montana", "nebraska", "nevada", "new hampshire", "new jersey", "new mexico", "new york", "north carolina", "north dakota", "ohio", "oklahoma", "oregon", "pennsylvania",
+    "rhode island", "south carolina", "south dakota", "tennessee", "texas", "utah", "vermont", "virginia", "washington", "west virginia", "wisconsin", "wyoming", "united states of america", "u.s.", "u.s.a.",
+), NORTH_AMERICA)
+
+
 def continent_expr(headquarters: ColumnElement) -> ColumnElement:
     """The continent key for a headquarters column, as SQL: a continent, "other", or NULL when there's no headquarters."""
-    country = func.lower(func.trim(func.regexp_replace(headquarters, r"^.*,\s*", "")))
+    # Research adds notes in brackets, as in "Chicago, USA (inferred from...)".
+    without_notes = func.regexp_replace(headquarters, r"\s*\(.*$", "")
+    country = func.lower(func.trim(func.regexp_replace(without_notes, r"^.*,\s*", "")))
     return case(
-        *[(country == name, continent) for name, continent in COUNTRY_TO_CONTINENT.items()],
+        *[(country == name, continent) for name, continent in {**COUNTRY_TO_CONTINENT, **US_STATES}.items()],
         (or_(headquarters.is_(None), headquarters == ""), null()),
         else_=OTHER,
     )

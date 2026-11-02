@@ -8,7 +8,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Iterable
 
-from sqlalchemy import String, column, exists, select, table
+from sqlalchemy import Select, String, column, exists, select, table
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.elements import ColumnElement
@@ -17,6 +17,11 @@ from gtm.modules.dealcycle.vocabulary import WON_STAGE
 
 _deals = table("deals", column("company_id", UUID(as_uuid=True)), column("stage", String), column("deleted_at"))
 _won = (_deals.c.stage == WON_STAGE, _deals.c.deleted_at.is_(None))
+
+
+def customer_accounts() -> Select:
+    """Every customer's account, as one uncorrelated IN list."""
+    return select(_deals.c.company_id).where(*_won)
 
 
 def is_customer(account_id: object) -> ColumnElement[bool]:

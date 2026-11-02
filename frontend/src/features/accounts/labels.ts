@@ -12,6 +12,7 @@ const STATUS: Record<string, TagColor> = {
   not_a_fit: "red",
   dnd: "red",
   reach_out_later: "amber",
+  customer: "green",
 };
 
 const DISPOSITION: Record<string, TagColor> = {
@@ -51,6 +52,8 @@ export const intentColor = pick(INTENT);
 export const verdictColor = pick(VERDICT);
 
 export const PARKED_STATUSES = new Set(["not_a_fit", "dnd"]);
+/** What a person decides. Every other status is worked out from deals, meetings and touches, so nobody picks it. */
+export const DECISION_STATUSES = new Set(["cold", "not_a_fit", "dnd", "reach_out_later"]);
 export const REASON_REQUIRED_STATUSES = new Set(["not_a_fit", "reach_out_later", "dnd"]);
 export const REASON_MIN_LENGTH = 5;
 

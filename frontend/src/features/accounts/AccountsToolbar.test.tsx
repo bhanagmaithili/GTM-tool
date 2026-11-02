@@ -21,7 +21,7 @@ describe("AccountsToolbar", () => {
     expect(screen.getByRole("button", { name: "More (2)" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Clear Disposition: 1" }));
     expect(update).toHaveBeenCalledWith({ disposition: [] });
-    expect(screen.getByRole("button", { name: "Clear Recotap journey: 1" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Clear Journey: 1" })).toBeInTheDocument();
   });
 
   it("gives Channel, Source and the prospect range chips too", () => {

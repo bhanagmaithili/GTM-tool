@@ -5,4 +5,7 @@
  * OpenAPI spec version: 2
  */
 
+/**
+ * A person's decision (not_a_fit, dnd, reach_out_later, cold) if there is one. Otherwise worked out each time: customer, meeting_booked, in_pipeline, meeting_done or in_progress. None with nothing to go on.
+ */
 export type AccountListItemAccountStatus = string | null;

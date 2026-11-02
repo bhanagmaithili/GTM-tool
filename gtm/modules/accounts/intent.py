@@ -10,9 +10,12 @@ from __future__ import annotations
 
 import uuid
 
-from sqlalchemy import Integer, String, column, func, select, table
+from sqlalchemy import Integer, String, case, column, func, select, table
 from sqlalchemy.dialects.postgresql import UUID, array
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.modules.accounts.customers import is_customer
+from gtm.modules.accounts.lifecycle import has_open_deal
 
 from gtm.modules.accounts.agents import account_intent
 from gtm.modules.accounts.schemas import AccountSignals, RecotapIntent, WarmIntro, WarmIntroPerson
@@ -45,9 +48,10 @@ def intent_score_subquery(account_column):
 
 
 def journey_subquery(account_column):
-    """An account's furthest journey stage across its Recotap rows (a deal's stage before Recotap's)."""
+    """An account's journey stage. A live deal says where it really is; failing that, its furthest stage across its Recotap rows (a deal's stage before Recotap's)."""
     furthest = func.max(func.array_position(_STAGES, _effective_stage()))
-    return select(_STAGES[furthest]).where(_recotap.c.company_id == account_column).scalar_subquery()
+    recotap = select(_STAGES[furthest]).where(_recotap.c.company_id == account_column).scalar_subquery()
+    return case((is_customer(account_column), "Customer"), (has_open_deal(account_column), "Opportunity"), else_=recotap)
 
 
 async def _recotap_intent(session: AsyncSession, account_id: uuid.UUID) -> RecotapIntent | None:

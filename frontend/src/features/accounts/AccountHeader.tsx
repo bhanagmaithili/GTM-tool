@@ -94,7 +94,7 @@ export function AccountHeader({ account, options, canEdit, canMerge, canDelete, 
                 {status}
               </Tag>
             ) : null}
-            {account.is_customer ? (
+            {account.is_customer && account.account_status !== "customer" ? (
               <Tooltip content="A deal here is at Closed Won. Nothing starts prospecting or a campaign here on its own.">
                 <span>
                   <Tag color="green">Customer</Tag>

@@ -31,6 +31,7 @@ import type { AccountListItemSourcingFit } from './accountListItemSourcingFit';
 import type { AccountListItemSourcingTier } from './accountListItemSourcingTier';
 
 export interface AccountListItem {
+  /** A person's decision (not_a_fit, dnd, reach_out_later, cold) if there is one. Otherwise worked out each time: customer, meeting_booked, in_pipeline, meeting_done or in_progress. None with nothing to go on. */
   account_status: AccountListItemAccountStatus;
   /** Intent 1's latest score, 0-10; 6 or more is high intent. None until it has checked the account. */
   agent_intent_score: AccountListItemAgentIntentScore;

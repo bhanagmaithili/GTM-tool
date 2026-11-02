@@ -6,9 +6,9 @@ import type { AccountOptions, AccountSummary, TeamMember } from "@/shared/api/ge
 import { channelFilterOptions } from "@/shared/lib/channels";
 import { useSearchDraft } from "@/shared/lib/useSearchDraft";
 import { Button, Dialog, MultiSelect, Popover, PopoverContent, PopoverTrigger, SearchInput, SelectChip, Toolbar } from "@/shared/ui";
-import { INTENT_LABELS, coloured, dispositionColor, intentColor, statusColor, tierColor } from "./labels";
+import { INTENT_LABELS, coloured, intentColor, statusColor } from "./labels";
 import { ProspectCountFilter } from "./ProspectCountFilter";
-import { OUTREACH_FILTERS } from "./outreach";
+import { OUTREACH_FILTERS, SET_ASIDE_FILTERS } from "./outreach";
 import type { AccountListState } from "./useAccountListState";
 
 const SOURCES = [
@@ -42,7 +42,7 @@ interface Props {
 }
 
 const MORE_KEYS = ["disposition", "event", "hq", "intent", "journey", "tier"] as const;
-const MORE_LABELS: Record<(typeof MORE_KEYS)[number], string> = { disposition: "Disposition", event: "Event", hq: "HQ", intent: "Recotap", journey: "Recotap journey", tier: "Old fit" };
+const MORE_LABELS: Record<(typeof MORE_KEYS)[number], string> = { disposition: "Disposition", event: "Event", hq: "HQ", intent: "Recotap", journey: "Journey", tier: "Old fit" };
 
 /** Search and the filters people use every day stay in sight; every applied filter stays visible as a chip. */
 export function AccountsToolbar({ state, update, reset, hasFilters, options, summary, team, marketing }: Props) {
@@ -97,10 +97,9 @@ export function AccountsToolbar({ state, update, reset, hasFilters, options, sum
       <SelectChip label="Outreach" options={[{ value: "", label: "Any" }, ...OUTREACH_FILTERS]} value={state.outreach} onChange={(outreach) => update({ outreach: outreach as AccountListState["outreach"] })} />
       <MultiSelect label="HQ" options={[...(options?.continents ?? []), { value: "__empty__", label: "No headquarters" }]} value={state.hq} onChange={(hq) => update({ hq })} />
       <MultiSelect label="Event" options={(options?.events ?? []).map((event) => ({ value: event, label: event }))} value={state.event} onChange={(event) => update({ event })} />
-      <MultiSelect label="Disposition" options={[{ value: "__empty__", label: "Unreviewed" }, ...coloured(options?.dispositions, dispositionColor)]} value={state.disposition} onChange={(disposition) => update({ disposition })} />
-      <MultiSelect label="Old fit" options={coloured(options?.tiers, tierColor)} value={state.tier} onChange={(tier) => update({ tier })} />
+      <SelectChip label="Set aside" options={[{ value: "", label: "Any" }, ...SET_ASIDE_FILTERS]} value={state.set_aside} onChange={(set_aside) => update({ set_aside: set_aside as AccountListState["set_aside"] })} />
       <MultiSelect label="Recotap" options={RECOTAP} value={state.intent} onChange={(intent) => update({ intent })} />
-      <MultiSelect label="Recotap journey" options={(options?.journey_stages ?? []).map((stage) => ({ value: stage, label: stage }))} value={state.journey} onChange={(journey) => update({ journey })} />
+      <MultiSelect label="Journey" options={(options?.journey_stages ?? []).map((stage) => ({ value: stage, label: stage }))} value={state.journey} onChange={(journey) => update({ journey })} />
     </>
   );
   // Whatever is on under More shows in the row too, so nothing applied is ever out of sight. Thin's range is the view's own.
@@ -109,6 +108,7 @@ export function AccountsToolbar({ state, update, reset, hasFilters, options, sum
     ...(!marketing && state.channel.length ? [{ key: "channel", label: `Channel: ${state.channel.length}`, clear: { channel: [] } }] : []),
     ...(!marketing && state.origin ? [{ key: "origin", label: `Source: ${SOURCES.find((option) => option.value === state.origin)?.label ?? state.origin}`, clear: { origin: "" as const } }] : []),
     ...(state.outreach && state.view !== "late" ? [{ key: "outreach", label: `Outreach: ${OUTREACH_FILTERS.find((option) => option.value === state.outreach)?.label}`, clear: { outreach: "" as const } }] : []),
+    ...(state.set_aside ? [{ key: "set_aside", label: `Set aside: ${SET_ASIDE_FILTERS.find((option) => option.value === state.set_aside)?.label}`, clear: { set_aside: "" as const } }] : []),
     ...((state.pmin || state.pmax) && state.view !== "thin" ? [{ key: "people", label: `Prospects: ${state.pmin || 0} to ${state.pmax || "any"}`, clear: { pmin: "", pmax: "" } }] : []),
   ];
 

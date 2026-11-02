@@ -15,7 +15,14 @@ STATUS_LABELS: dict[str, str] = {
     "not_a_fit": "Not a Fit",
     "dnd": "DND",
     "reach_out_later": "Reach Out Later",
+    "customer": "Customer",
 }
+# What a person decides about an account. These are stored, and nothing overwrites them. Every other status is worked out
+# each time it's read (accounts/lifecycle.py), so anything else still stored is ignored.
+DECISION_STATUSES = frozenset({"not_a_fit", "dnd", "reach_out_later", "cold"})
+CUSTOMER_STATUS = "customer"
+# The task that asks someone when an event contradicts their decision.
+REVIEW_STATUS_ACTION = "review_account_status"
 # Parked accounts: hidden from the default list, still reachable by search,
 # filter or link. reach_out_later is deliberately not parked.
 INACTIVE_STATUSES = frozenset({"not_a_fit", "dnd"})
@@ -63,6 +70,7 @@ STATUSES = register("account", "status", [
     O(value="not_a_fit", label="Not a Fit", color="red", flags={"parks": True, "requires_reason": True}),
     O(value="dnd", label="DND", color="red", flags={"parks": True, "requires_reason": True}),
     O(value="reach_out_later", label="Reach Out Later", color="amber", flags={"requires_reason": True}),
+    O(value="customer", label="Customer", color="green"),
 ], FieldMeta(title="Account statuses", description="Where an account stands. The CRM's rules still check these values, and which ones park an account or need a reason, so those stay as they are.", fixed=True))  # fmt: skip
 
 # Recotap's account journey, earliest first (its own stages; a live deal's stage maps onto them).
