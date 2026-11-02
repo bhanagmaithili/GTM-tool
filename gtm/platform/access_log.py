@@ -31,6 +31,7 @@ ACTIONS = {
     "extension_connected": "Connected the Chrome extension",
     "intent_silent_mode": "Changed intent silent mode",
     "feedback_access": "Changed who can use the Feedback board",
+    "sequence_override": "Overrode a sequence blocker",
 }
 
 

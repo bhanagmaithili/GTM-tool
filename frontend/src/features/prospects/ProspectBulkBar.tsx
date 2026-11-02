@@ -1,4 +1,4 @@
-import { Check, Download, Hand, UserRoundPlus, Wrench, X } from "lucide-react";
+import { Check, Download, Hand, ListPlus, UserRoundPlus, Wrench, X } from "lucide-react";
 import { useState } from "react";
 
 import type { MeRead, ProspectListItem, ProspectOptions, TeamMember } from "@/shared/api/generated/model";
@@ -9,6 +9,7 @@ import { formatNumber } from "@/shared/lib/format";
 import type { Selection } from "@/shared/lib/useRowSelection";
 import { adminHere } from "@/shared/session/marketing";
 import { Button, PersonPicker, Popover, PopoverContent, PopoverTrigger, toast } from "@/shared/ui";
+import { EnrollDialog } from "@/features/sequences/EnrollDialog";
 import { prospectsCsv } from "./exportCsv";
 import { ProspectBulkMore } from "./ProspectBulkMore";
 import { FixContactDialog } from "./FixContactDialog";
@@ -42,6 +43,7 @@ export function ProspectBulkBar({ selection, options, team, me, marketing = fals
   const [busy, setBusy] = useState<Busy>(null);
   const [picking, setPicking] = useState<"ae" | "sdr" | null>(null);
   const [fixPeople, setFixPeople] = useState<ProspectListItem[] | null>(null);
+  const [enrolling, setEnrolling] = useState(false);
   if (selection.count === 0) return null;
 
   const isAdmin = Boolean(me?.is_admin && !me.impersonated_by);
@@ -109,6 +111,21 @@ export function ProspectBulkBar({ selection, options, team, me, marketing = fals
       className="fixed bottom-5 left-1/2 z-[250] flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-1 overflow-x-auto rounded-xl border border-line bg-surface p-1.5 pl-3 font-ui text-sm text-fg shadow-pop"
     >
       <span className="mr-1.5 font-medium whitespace-nowrap tabular-nums">{label} selected</span>
+      {me?.impersonated_by ? null : (
+        <Button size="sm" onClick={() => setEnrolling(true)}>
+          <ListPlus /> Add to a sequence
+        </Button>
+      )}
+      {enrolling ? (
+        <EnrollDialog
+          resolve={async () => (await selection.resolve()).map((row) => row.id)}
+          onClose={() => setEnrolling(false)}
+          onDone={() => {
+            selection.clear();
+            refresh();
+          }}
+        />
+      ) : null}
       {reviewing ? (
         <>
           <Button size="sm" variant="primary" loading={busy === "approve"} onClick={() => void decide("approve")}>

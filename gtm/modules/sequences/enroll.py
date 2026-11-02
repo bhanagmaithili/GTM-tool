@@ -6,7 +6,10 @@ few business days after the one before. Enrolled as an account, they share a gro
 from __future__ import annotations
 
 import uuid
-from sqlalchemy import select
+from collections.abc import Collection
+
+from sqlalchemy import String, Text, column, select, table
+from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -17,8 +20,11 @@ from gtm.modules.sequences import engine, rules, timing
 from gtm.modules.sequences.models import EnrollmentRecord, SequenceRecord, StepRecord
 from gtm.modules.sequences.schemas import EnrollCheck, EnrollIn, EnrollResult
 from gtm.modules.sequences.service import closed_to_new, get
+from gtm.platform import access_log
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Unprocessable
+
+_activities = table("activities", column("id", UUID), column("type", String), column("source", String), column("content", Text), column("created_at"), column("created_by_id", UUID), column("contact_id", UUID))
 
 
 async def _sends_email(session: AsyncSession, version_id: uuid.UUID | None) -> bool:
@@ -33,14 +39,26 @@ async def closed_to_new_people(session: AsyncSession, sequence: SequenceRecord) 
 
 
 async def check(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, prospect_ids: list[uuid.UUID],
-                send_as: str | None = None, everyone: bool = False) -> list[EnrollCheck]:  # fmt: skip
+                send_as: str | None = None, everyone: bool = False, overriding: Collection[uuid.UUID] = ()) -> list[EnrollCheck]:  # fmt: skip
     sequence = await get(session, actor, sequence_id)
     conf = await engine.settings(session)
     # A reviewed campaign skips the email steps of someone with no good address, and works them on the other channels.
     emails = not sequence.reviewed and await _sends_email(session, sequence.current_version_id)
     found = await rules.checks(session, actor_id=actor.user_id, is_admin=actor.is_admin, prospect_ids=list(dict.fromkeys(prospect_ids)),
-                               emails=emails, settings=conf, send_as=send_as, reviewed=sequence.reviewed, everyone=everyone)  # fmt: skip
-    return [EnrollCheck(prospect_id=c.prospect_id, name=c.name, ok=c.ok, reason=c.reason, note=c.note) for c in found]
+                               emails=emails, settings=conf, send_as=send_as, reviewed=sequence.reviewed, everyone=everyone, role=actor.role, overriding=overriding)  # fmt: skip
+    return [EnrollCheck(prospect_id=c.prospect_id, name=c.name, ok=c.ok, reason=c.reason, note=c.note, blockers=c.blockers, also=c.also,
+                        can_override=c.can_override and not actor.impersonated_by, overridden=c.overridden) for c in found]  # fmt: skip
+
+
+async def _record_override(session: AsyncSession, actor: Actor, sequence: SequenceRecord, enrollment: EnrollmentRecord, item: EnrollCheck, why: str) -> None:
+    """Who let them past which blocker, and why: on their timeline, and in the access log."""
+    await session.execute(_activities.insert().values(
+        id=uuid.uuid4(), type=rules.OVERRIDE, source="manual", content=f"Added to “{sequence.name}”. Held back because: {item.overridden} Why: {why}",
+        created_at=engine.now_utc(), created_by_id=actor.user_id, contact_id=enrollment.contact_id,
+    ))  # fmt: skip
+    await access_log.record(session, actor_id=actor.user_id, action=rules.OVERRIDE, summary=f"Added {item.name} to {sequence.name} past a blocker: {item.overridden} Why: {why}",
+                            target_type="enrollment", target_id=enrollment.id,
+                            detail={"prospect_id": str(item.prospect_id), "sequence_id": str(sequence.id), "blockers": item.blockers, "held_back_by": item.overridden, "reason": why})  # fmt: skip
 
 
 async def enroll(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, body: EnrollIn) -> EnrollResult:
@@ -52,7 +70,8 @@ async def enroll(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, bo
     if await closed_to_new_people(session, sequence):
         raise Unprocessable("This sequence sends on its own, so nobody new can join it. Copy it to make a reviewed one.")
     conf = await engine.settings(session)
-    results = await check(session, actor, sequence_id, body.prospect_ids, body.send_as, body.everyone)
+    why = {override.prospect_id: override.reason for override in body.overrides}
+    results = await check(session, actor, sequence_id, body.prospect_ids, body.send_as, body.everyone, why)
     ready = [r for r in results if r.ok]
     group = uuid.uuid4() if body.as_account and len(ready) > 1 else None
     start = (body.start_at.replace(tzinfo=None) if body.start_at and body.start_at.tzinfo is None
@@ -76,6 +95,8 @@ async def enroll(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, bo
         except IntegrityError:
             skipped.append(EnrollCheck(prospect_id=item.prospect_id, name=item.name, ok=False, reason="Already in a sequence."))
             continue
+        if item.overridden:
+            await _record_override(session, actor, sequence, enrollment, item, why[item.prospect_id])
         if waits:
             queued += 1
             continue
