@@ -174,7 +174,7 @@ export function MyDayPage() {
             </aside>
             {config.team && isMe ? (
               <div className="min-w-0 xl:col-start-1">
-                <TeamBlock attainment={data.attainment} review={data.dayReview} team={team} inboundWaiting={config.inbound === "line" ? waitingInbound : null} now={now} />
+                <TeamBlock attainment={data.attainment} review={data.dayReview} team={team} canAct={canAct} inboundWaiting={config.inbound === "line" ? waitingInbound : null} now={now} />
               </div>
             ) : null}
             {config.inbound === "own" && isMe ? (
@@ -198,7 +198,7 @@ export function MyDayPage() {
                 <details className="mt-6 min-w-0">
                   <summary className="cursor-pointer text-xs font-medium tracking-wide text-fg-subtle uppercase">The team</summary>
                   <div className="mt-3">
-                    <TeamBlock attainment={data.attainment} review={data.dayReview} team={team} now={now} />
+                    <TeamBlock attainment={data.attainment} review={data.dayReview} team={team} canAct={canAct} now={now} />
                   </div>
                 </details>
               ) : null}

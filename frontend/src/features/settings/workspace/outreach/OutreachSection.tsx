@@ -68,6 +68,9 @@ export function OutreachSection({ canEdit }: SectionProps) {
         <SettingRow label="New people a day, per rep" description="Empty: whatever their inboxes can carry after follow-ups.">
           <Input type="number" min={0} max={500} aria-label="New people a day, per rep" value={draft.new_per_day ?? ""} disabled={!editable} onChange={(event) => patch({ new_per_day: event.target.value === "" ? null : Number(event.target.value) })} className="w-24" />
         </SettingRow>
+        <SettingRow label="Email checks a day, per rep" description="Validate email on a card. Each one is a MoltSets lookup.">
+          <Input type="number" min={0} max={500} aria-label="Email checks a day, per rep" value={draft.email_checks_per_day ?? 40} disabled={!editable} onChange={(event) => patch({ email_checks_per_day: Number(event.target.value) })} className="w-24" />
+        </SettingRow>
       </SettingsCard>
       <SettingsCard title="Outreach inboxes" icon={<Inbox aria-hidden className="size-4 text-fg-muted" />} description="The domains reps' outreach inboxes live on, and how hard each one works." save={saveBar}>
         <SettingRow label="Outreach domains" description="Never beacon.li." stacked>

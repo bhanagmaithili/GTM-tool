@@ -10,7 +10,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.studio import StudioError
 from gtm.modules.accounts.models import AccountRecord
-from gtm.modules.prospect_runs.vocabulary import MIN_READY, TARGET_COUNT
+from gtm.modules.prospect_runs import email_check
+from gtm.modules.prospect_runs.vocabulary import MIN_READY, TARGET_COUNT, VERIFY_EMAIL
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences.rules import EMAIL_ELSEWHERE, contact_stop
 from gtm.modules.sourcing.models import SourcingAccountRecord, StudioRunRecord
@@ -32,6 +33,8 @@ async def latest_research(session: AsyncSession, company_id: uuid.UUID) -> Sourc
 
 async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> dict[str, Any]:
     request = run.request or {}
+    if request.get("mode") == VERIFY_EMAIL:
+        return await email_check.payload(session, run, now)
     company = await session.get(AccountRecord, uuid.UUID(str(request.get("company_id"))))
     if company is None or company.deleted_at is not None:
         raise StudioError("That company was deleted before prospecting started.")

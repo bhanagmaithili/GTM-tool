@@ -24,6 +24,7 @@ from gtm.modules.accounts.schemas import (
     PersonRef,
 )
 from gtm.modules.accounts.vocabulary import DISPOSITION_LABELS, LANE_LABELS, UNRESOLVED_DOMAIN_SUFFIX, engagement_of
+from gtm.modules.timeline import account_outreach
 from gtm.platform.audit import bind_actor, history as audit_history
 from gtm.platform.schemas import FieldSource, HistoryEntry
 from gtm.platform.auth import Actor
@@ -43,7 +44,7 @@ def _person(user: UserRecord | None) -> PersonRef | None:
     return PersonRef(id=user.id, name=user.name) if user else None
 
 
-def _list_item(row: ListRow) -> AccountListItem:
+def _list_item(row: ListRow, outreach: dict[str, Any] | None = None) -> AccountListItem:
     account = row.account
     facts = sourcing_facts(row.agents)
     return AccountListItem(
@@ -82,6 +83,7 @@ def _list_item(row: ListRow) -> AccountListItem:
         last_touch_at=row.last_touch_at,
         held_for_rep_data=row.held,
         is_customer=row.customer,
+        outreach=outreach,
     )
 
 
@@ -137,8 +139,9 @@ async def list_accounts(
     session: AsyncSession, filters: AccountFilters, sort: AccountSort, paging: PageParams
 ) -> Page[AccountListItem]:
     rows, total = await repo.list_page(session, filters, sort, paging.limit, paging.offset)
+    outreach = await account_outreach.for_accounts(session, [row.account.id for row in rows], utc_now_naive())
     return Page(
-        items=[_list_item(row) for row in rows], total=total, limit=paging.limit, offset=paging.offset
+        items=[_list_item(row, outreach.get(row.account.id)) for row in rows], total=total, limit=paging.limit, offset=paging.offset
     )
 
 

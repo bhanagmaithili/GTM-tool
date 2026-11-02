@@ -62,6 +62,7 @@ STOP_REASONS: dict[str, str] = {
     "meeting_booked": "Meeting booked",
     "deal_opened": "Deal opened on the account",
     "bounced": "Email bounced",
+    "moved": "Moved to another company",
     "unsubscribed": "Opted out",
     "do_not_contact": "Do not contact",
     "not_interested": "Not interested",
@@ -109,6 +110,7 @@ DEFAULT_OUTREACH: dict = {
     "ramp_week_2": 25,
     "bounce_pause_rate": 0.02,
     "new_per_day": None,
+    "email_checks_per_day": 40,
     "late_stages": ["poc_agreed", "poc_wip", "poc_done", "commercial_negotiation", "msa_review"],
 }
 REPLY_SCOPES: dict[str, str] = {"person": "Only that person stops", "company": "Everyone at their company stops"}

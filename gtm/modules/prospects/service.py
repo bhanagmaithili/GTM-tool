@@ -11,6 +11,7 @@ from sqlalchemy.orm import aliased
 
 from gtm.modules.accounts.marketing import MARKETING, is_marketing_role
 from gtm.modules.accounts.models import AccountRecord
+from gtm.modules.prospect_runs import email_views
 from gtm.modules.prospect_runs.vocabulary import CONFLICTS_KEY, PROSPECTING_KEY
 from gtm.modules.prospects import followups, repo
 from gtm.modules.prospects.models import ProspectRecord
@@ -29,6 +30,7 @@ from gtm.modules.prospects.schemas import (
 from gtm.modules.prospects.vocabulary import ENTITY
 from gtm.modules.sequences.rules import can_be_emailed
 from gtm.platform import picklists
+from gtm.platform.account_check import host, real_domains, same_company
 from gtm.platform.auth import Actor
 from gtm.platform.domains import is_test_prospect
 from gtm.platform.errors import Forbidden, NotFound
@@ -45,17 +47,12 @@ def _person(user: UserRecord | None) -> PersonRef | None:
     return PersonRef(id=user.id, name=user.name) if user else None
 
 
-def _host(value: str | None) -> str:
-    return (value or "").strip().lower().removeprefix("www.")
-
-
 def domain_mismatch(email: str | None, domain: str | None, aliases: list[str] | None) -> bool:
-    """True when the prospect's email isn't on any of the account's domains."""
+    """True when the prospect's email isn't on one of the account's domains, or a parent or subdomain of one. An account with no real domain can't say."""
     if not email or "@" not in email or not domain or is_test_prospect(email):
         return False
-    host = _host(email.rsplit("@", 1)[1])
-    owned = {_host(domain), *(_host(alias) for alias in aliases or [])}
-    return host not in owned and not any(host.endswith(f".{d}") for d in owned if d)
+    owned = real_domains(domain, aliases)
+    return bool(owned) and not same_company(host(email), owned)
 
 
 def _when(value: object) -> datetime | None:
@@ -258,5 +255,6 @@ async def get_prospect(session: AsyncSession, prospect_id: uuid.UUID) -> Prospec
         last_touched_at=p.last_touched_at,
         past_companies=_past_companies(p),
         source_detail=p.source_detail,
+        email_check=await email_views.for_person(session, p, a if account else None, utc_now_naive()),
         conflicts=conflicts_of(p),
     )

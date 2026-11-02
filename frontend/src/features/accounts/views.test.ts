@@ -7,9 +7,9 @@ const ids = (persona: Parameters<typeof viewsFor>[0], reviewer = false) => views
 
 describe("viewsFor", () => {
   it("gives each role its own views, the default first", () => {
-    expect(ids("sdr")).toEqual(["mine", "high_intent", "never", "thin", "everyone"]);
-    expect(ids("ae")).toEqual(["mine", "high_intent", "quiet", "never", "everyone"]);
-    expect(ids("lead")).toEqual(["high_intent", "quiet", "no_owner", "all"]);
+    expect(ids("sdr")).toEqual(["mine", "late", "high_intent", "never", "thin", "everyone"]);
+    expect(ids("ae")).toEqual(["mine", "late", "high_intent", "quiet", "never", "everyone"]);
+    expect(ids("lead")).toEqual(["high_intent", "late", "quiet", "no_owner", "all"]);
     expect(ids("marketing")).toEqual(["marketing", "marketing_all"]);
   });
 
@@ -28,7 +28,7 @@ describe("applyView", () => {
   const start = (patch: Partial<AccountListState> = {}): AccountListState => ({ ...blankListState(), ...patch });
 
   it("keeps the search and a status picked by hand, and resets what the view owns", () => {
-    const high = viewsFor("sdr", false)[1];
+    const high = viewsFor("sdr", false).find((view) => view.id === "high_intent")!;
     const next = applyView(start({ q: "acme", status: ["cold"], touched: "never", page: 4, pmax: "2" }), high);
     expect(next).toMatchObject({ q: "acme", status: ["cold"], touched: "", pmax: "", page: 0, mine: true, agent_intent: ["high"], sort: "intent_desc", view: "high_intent" });
   });

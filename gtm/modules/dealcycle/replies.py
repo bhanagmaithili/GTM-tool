@@ -114,7 +114,7 @@ async def handle(session: AsyncSession, deal: DealRecord, state: DealStateRecord
     meeting_id = str(meeting.meeting_id) if meeting is not None else None
     if kind == contract.ANSWERED:
         answers = [item if isinstance(item, dict) else {"answer": str(item)} for item in reply.get("answers") or [] if item]
-        state.answers = [*(state.answers or []), *answers]
+        state.answers = contract.newest_answers([*(state.answers or []), *answers])
         if meeting is not None:
             meeting.answered_at = now
         # The run's own answer may be under either key, and they shouldn't get two thank-yous.

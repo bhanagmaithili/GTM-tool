@@ -51,7 +51,7 @@ function show(items: ReturnType<typeof buildQueue>, context = ctx(), nowHoldsInk
 }
 
 const tasks = (n: number) => Array.from({ length: n }, (_, i) => task(String(i)));
-const rows = () => within(screen.getByRole("list", { name: "Your queue" })).getAllByRole("listitem");
+const rows = () => within(screen.getByRole("list", { name: /queue$/ })).getAllByRole("listitem");
 
 describe("the queue", () => {
   it("shows the first 10, then the rest on a click", () => {
@@ -87,11 +87,21 @@ describe("the queue", () => {
     expect(show(items, ctx(), true).container.querySelectorAll("button.bg-ink")).toHaveLength(0);
   });
 
-  it("shows a teammate's day with no action on any row, and links to the record", () => {
+  it("shows a teammate's day with the buttons greyed and doing nothing, and links to the record", () => {
     const record = { type: "deal", id: "d1", name: "Globex" } as TaskItem["record"];
-    show(buildQueue({ day: day({ tasks: [task("1", { record })] }) }, "ae", NOW), ctx({ canAct: false }));
-    expect(within(rows()[0]).queryByRole("button")).toBeNull();
+    const { container } = show(buildQueue({ day: day({ tasks: [task("1", { record })] }) }, "ae", NOW), ctx({ canAct: false }));
+    expect(screen.getByRole("heading", { name: "Their queue" })).toBeInTheDocument();
     expect(within(rows()[0]).getByRole("link", { name: "Task 1" })).toHaveAttribute("href", "/deals/d1");
+    // It's on the page to be seen, and out of reach of a click, the keyboard or a screen reader.
+    expect(within(rows()[0]).getByText("Done").closest("[inert]")).not.toBeNull();
+    expect(within(rows()[0]).queryByRole("button")).toBeNull();
+    expect(container.querySelectorAll("button.bg-ink")).toHaveLength(0);
+  });
+
+  it("doesn't grey anything on your own day", () => {
+    const { container } = show(buildQueue({ day: day({ tasks: tasks(2) }) }, "ae", NOW));
+    expect(screen.getByRole("heading", { name: "Your queue" })).toBeInTheDocument();
+    expect(container.querySelector("[inert]")).toBeNull();
   });
 
   it("keeps a group's names on the row and opens it to everyone in it", () => {

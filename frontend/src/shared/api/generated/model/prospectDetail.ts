@@ -13,6 +13,7 @@ import type { ProspectDetailConversationStarter } from './prospectDetailConversa
 import type { ProspectDetailCooldownUntil } from './prospectDetailCooldownUntil';
 import type { ProspectDetailDoNotContactReason } from './prospectDetailDoNotContactReason';
 import type { ProspectDetailEmail } from './prospectDetailEmail';
+import type { ProspectDetailEmailCheck } from './prospectDetailEmailCheck';
 import type { ProspectDetailEmailGrade } from './prospectDetailEmailGrade';
 import type { ProspectDetailEmailOtherCompany } from './prospectDetailEmailOtherCompany';
 import type { ProspectDetailEmailSource } from './prospectDetailEmailSource';
@@ -72,6 +73,8 @@ export interface ProspectDetail {
   /** The email's domain isn't one of the account's: check the mapping. */
   domain_mismatch: boolean;
   email: ProspectDetailEmail;
+  /** Whether their address looks wrong, and what checking it found. */
+  email_check?: ProspectDetailEmailCheck;
   /** A to F as graded. No grade on an existing email counts as B; a found email with no grade is stored as C. */
   email_grade: ProspectDetailEmailGrade;
   email_opens: number;

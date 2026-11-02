@@ -1,0 +1,21 @@
+import type { AccountListItem, AccountOutreach, AccountOutreachStatus } from "@/shared/api/generated/model";
+
+export type OutreachStatus = AccountOutreachStatus;
+
+export const OUTREACH_FILTERS: { value: OutreachStatus; label: string }[] = [
+  { value: "late", label: "Late" },
+  { value: "on_time", label: "On time" },
+  { value: "not_started", label: "Not started" },
+  { value: "finished", label: "Finished" },
+  { value: "none", label: "No campaign" },
+];
+
+export function outreachOf(account: AccountListItem): AccountOutreach | null {
+  return account.outreach ?? null;
+}
+
+/** The word a row leads with. */
+export function outreachWord(outreach: AccountOutreach): string {
+  if (outreach.status === "late") return `${outreach.late} late`;
+  return OUTREACH_FILTERS.find((filter) => filter.value === outreach.status)?.label ?? "";
+}

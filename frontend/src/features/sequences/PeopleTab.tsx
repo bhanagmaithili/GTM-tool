@@ -19,6 +19,7 @@ import { useDebounced } from "@/shared/lib/useDebounced";
 import { useNow } from "@/shared/lib/useNow";
 import { Button, DataTable, EmptyState, Menu, MenuContent, MenuItem, MenuTrigger, Person, SearchInput, Segmented, Tag, toast } from "@/shared/ui";
 import { ENROLLMENT_COLOR, toneOf } from "./labels";
+import { ValidateFlagged } from "./ValidateFlagged";
 
 const FILTERS = [
   { value: "all", label: "All" },
@@ -148,6 +149,7 @@ export function PeopleTab({ detail, onEnroll }: { detail: SequenceDetail; onEnro
           />
         </div>
         <SearchInput value={query} onChange={setQuery} placeholder="Search people or companies" aria-label="Search people" className="w-full sm:w-64" />
+        <ValidateFlagged sequenceId={detail.id} />
       </div>
       <DataTable
         columns={columns}

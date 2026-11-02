@@ -26,12 +26,12 @@ const deal = (name: string, ownerId: string, extra: object = {}) => ({
   ...extra,
 });
 
-function show(review: object) {
+function show(review: object, canAct = true) {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter>
         <TooltipProvider>
-          <TeamBlock attainment={undefined} review={{ deals: [], escalations: [], commitments: [], decisions: [], drafts: [], ...review } as unknown as DayReview} team={team} now={NOW} />
+          <TeamBlock attainment={undefined} review={{ deals: [], escalations: [], commitments: [], decisions: [], drafts: [], ...review } as unknown as DayReview} team={team} now={NOW} canAct={canAct} />
         </TooltipProvider>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -50,5 +50,11 @@ describe("TeamBlock", () => {
     show({ deals: [deal("Initech", "ae", { update_asked_at: "2026-11-02T13:00:00Z" }), deal("Hooli", "ae")] });
     expect(screen.getByRole("button", { name: /^Asked/ })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Ask for update" })).toBeEnabled();
+  });
+
+  it("greys Ask for update for someone viewing as a leader", () => {
+    show({ deals: [deal("Initech", "ae")] }, false);
+    expect(screen.getByText("Ask for update").closest("[inert]")).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "Ask for update" })).toBeNull();
   });
 });

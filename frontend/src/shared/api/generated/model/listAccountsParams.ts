@@ -60,6 +60,10 @@ domain_unresolved?: boolean | null;
  */
 open_deal?: boolean | null;
 /**
+ * How its campaigns are going. on_time takes in those not started yet, as nothing's overdue on them either.
+ */
+outreach?: 'late' | 'on_time' | 'not_started' | 'finished' | 'none' | null;
+/**
  * @minimum 1
  * @maximum 200
  */

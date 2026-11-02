@@ -6,6 +6,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
+from gtm.modules.prospect_runs.email_schemas import EmailCheck
 from gtm.platform.schemas import PersonRef
 from gtm.platform.types import UtcDatetime
 
@@ -21,6 +22,7 @@ class DraftContact(BaseModel):
     timezone: str | None
     buying_role: str | None
     why_this_person: str | None
+    email_check: EmailCheck | None = Field(None, description="On an email step: whether their address looks wrong, and what checking it found.")
 
 
 class DraftAccount(BaseModel):
@@ -314,6 +316,7 @@ class OutreachSettings(BaseModel):
     ramp_week_2: int = Field(ge=1, le=200)
     bounce_pause_rate: float = Field(gt=0, le=1)
     new_per_day: int | None = Field(None, ge=0, le=500, description="The most new people a rep starts in a day. Empty: whatever their inboxes can carry.")
+    email_checks_per_day: int = Field(40, ge=0, le=500, description="How many emails a rep can check in a day. Each one is a MoltSets lookup.")
     late_stages: list[str] = Field(default_factory=list, description="Someone whose account has an open deal in one of these can't join a campaign.")
 
 

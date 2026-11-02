@@ -2,6 +2,7 @@ import { useCallback, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import type { ListAccountsParams, ListAccountsSort } from "@/shared/api/generated/model";
+import { OUTREACH_FILTERS, type OutreachStatus } from "./outreach";
 
 type Touched = NonNullable<ListAccountsParams["touched"]>;
 const TOUCHED: Touched[] = ["never", "quiet", "recent"];
@@ -19,6 +20,8 @@ export interface AccountListState extends Record<ListField, string[]> {
   unresolved: "" | "true";
   /** Has a live deal. */
   open_deal: "" | "true";
+  /** How its campaign is going. */
+  outreach: "" | OutreachStatus;
   /** The view this state started from (views.ts). */
   view: string;
   /** Prospect count bounds, as typed. */
@@ -35,6 +38,7 @@ export const DEFAULT_SORT: ListAccountsSort = "recent";
 export const ACCOUNT_SORTS: { value: ListAccountsSort; label: string }[] = [
   { value: "recent", label: "Newest first" },
   { value: "updated", label: "Recently updated" },
+  { value: "late_desc", label: "Most late first" },
   { value: "touched_asc", label: "Work next: least recently touched" },
   { value: "touched_desc", label: "Most recently touched" },
   { value: "intent_desc", label: "Highest intent first" },
@@ -66,6 +70,7 @@ function parse(params: URLSearchParams, defaultMine: boolean): AccountListState 
     touched: touched && TOUCHED.includes(touched) ? touched : "",
     unresolved: params.get("unresolved") === "true" ? "true" : "",
     open_deal: params.get("open_deal") === "true" ? "true" : "",
+    outreach: OUTREACH_FILTERS.find((filter) => filter.value === params.get("outreach"))?.value ?? "",
     view: params.get("view") ?? "",
     pmin: wholeNumber(params.get("pmin")),
     pmax: wholeNumber(params.get("pmax")),
@@ -83,6 +88,7 @@ function serialize(state: AccountListState, defaultMine: boolean): URLSearchPara
   if (state.touched) params.set("touched", state.touched);
   if (state.unresolved) params.set("unresolved", state.unresolved);
   if (state.open_deal) params.set("open_deal", state.open_deal);
+  if (state.outreach) params.set("outreach", state.outreach);
   if (state.view) params.set("view", state.view);
   if (state.pmin) params.set("pmin", state.pmin);
   if (state.pmax) params.set("pmax", state.pmax);
@@ -109,6 +115,7 @@ export function toQuery(state: AccountListState, withPaging = true): ListAccount
     ...(state.touched ? { touched: state.touched } : {}),
     ...(state.unresolved ? { domain_unresolved: true } : {}),
     ...(state.open_deal ? { open_deal: true } : {}),
+    ...(state.outreach ? { outreach: state.outreach } : {}),
     ...(state.pmin ? { prospects_min: Number(state.pmin) } : {}),
     ...(state.pmax ? { prospects_max: Number(state.pmax) } : {}),
     ...(state.batch ? { batch_id: state.batch } : {}),
@@ -141,7 +148,7 @@ export function useAccountListState({ defaultMine }: { defaultMine: boolean }) {
 
   const filterCount =
     LIST_FIELDS.reduce((count, field) => count + (state[field].length ? 1 : 0), 0) +
-    [state.origin, state.touched, state.unresolved, state.pmin || state.pmax, state.batch].filter(Boolean).length;
+    [state.origin, state.touched, state.unresolved, state.outreach, state.pmin || state.pmax, state.batch].filter(Boolean).length;
   const query = useMemo(() => toQuery(state), [state]);
   const filters = useMemo(() => toQuery(state, false), [state]);
 

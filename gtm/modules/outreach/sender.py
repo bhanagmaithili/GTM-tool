@@ -20,7 +20,7 @@ from gtm.integrations.gmail import Gmail, GmailError, build_raw
 from gtm.modules.outreach import inbox_health, inbox_limits as limits
 from gtm.modules.outreach import touches
 from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord
-from gtm.modules.outreach.vocabulary import BOUNCE_HOLD, CLAIM_STALE_MINUTES, ELSEWHERE_HOLD, EMAIL_CHANNELS, INBOX_ACTIVE, INBOX_WARMING, MAX_LINKS, MAX_SEND_ATTEMPTS, REPLY_EMAIL, SEND_GAP_MINUTES, link_count
+from gtm.modules.outreach.vocabulary import BOUNCE_HOLD, CLAIM_STALE_MINUTES, ELSEWHERE_HOLD, EMAIL_CHANNELS, GRADE_HOLD, INBOX_ACTIVE, INBOX_WARMING, MAX_LINKS, MAX_SEND_ATTEMPTS, REPLY_EMAIL, SEND_GAP_MINUTES, link_count
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences import engine, rules, sending, timing
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, SequenceRecord
@@ -98,8 +98,8 @@ async def _expire_claims(session: AsyncSession, now: datetime) -> int:
 
 
 async def _release_fixed(session: AsyncSession, now: datetime) -> None:
-    """Prospecting found a good address, so what was held back by the bounce can be read again."""
-    held = (await session.execute(select(_d, ProspectRecord).join(ProspectRecord, ProspectRecord.id == _d.contact_id).where(_d.status == "held", _d.hold_reason == BOUNCE_HOLD))).all()
+    """Prospecting found a good address, or a rep settled this one, so what was held back by it can be read again."""
+    held = (await session.execute(select(_d, ProspectRecord).join(ProspectRecord, ProspectRecord.id == _d.contact_id).where(_d.status == "held", _d.hold_reason.in_((BOUNCE_HOLD, ELSEWHERE_HOLD, GRADE_HOLD))))).all()
     for draft, contact in held:
         if rules.can_be_emailed(contact):
             draft.status, draft.hold_reason, draft.updated_at = "draft", None, now
@@ -191,7 +191,7 @@ async def _prepare(session: AsyncSession, inbox: OutreachInboxRecord, draft: Out
     contact = await session.get(ProspectRecord, draft.contact_id)
     if contact is None or not rules.can_be_emailed(contact):
         status = contact.email_status if contact is not None else None
-        _hold(draft, BOUNCE_HOLD if status == "bounced" else ELSEWHERE_HOLD if status == rules.EMAIL_ELSEWHERE else "Their email can't be sent to: it isn't graded A or B.", now)
+        _hold(draft, BOUNCE_HOLD if status == "bounced" else ELSEWHERE_HOLD if status == rules.EMAIL_ELSEWHERE else GRADE_HOLD, now)
         return None
     if not may_reach(contact.email):
         _hold(draft, BLOCKED_NOTE, now)

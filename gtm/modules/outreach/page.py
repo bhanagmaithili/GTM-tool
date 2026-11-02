@@ -14,7 +14,9 @@ from gtm.modules.linkedin_send import settings as linkedin_settings, views as li
 from gtm.modules.outreach import campaign, capacity, pauses, replies
 from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord
 from gtm.modules.outreach.schemas import DraftAccount, DraftCard, DraftContact, DraftDetail, ReviewPage
-from gtm.modules.outreach.vocabulary import CHANNEL_LABELS, OPEN_DRAFT, REPLY_CHANNELS, REPLY_KEY, SHOWN_UPCOMING
+from gtm.modules.outreach.vocabulary import CHANNEL_LABELS, EMAIL_CHANNELS, OPEN_DRAFT, REPLY_CHANNELS, REPLY_KEY, SHOWN_UPCOMING
+from gtm.modules.prospect_runs import email_views
+from gtm.modules.prospect_runs.email_schemas import EmailCheck
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences import engine, rules, timing
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, SequenceRecord, StepRecord
@@ -22,6 +24,7 @@ from gtm.platform.auth import Actor
 from gtm.platform.errors import Forbidden, NotFound
 from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import PersonRef
+from gtm.platform.types import utc_now_naive
 
 _d = OutreachDraftRecord
 _e = EnrollmentRecord
@@ -36,7 +39,12 @@ def _select():
     )  # fmt: skip
 
 
-def _card(row: Any, totals: dict[uuid.UUID, int], sends: dict[uuid.UUID, tuple[str, str | None]] | None = None) -> DraftCard:
+async def _email_checks(session: AsyncSession, rows: list[Any], rep: uuid.UUID | None, now: datetime) -> dict[uuid.UUID, EmailCheck]:
+    """The email flag and any check under way, for the people about to be emailed (spec 38)."""
+    return await email_views.for_people(session, [(row[2], row[3]) for row in rows if row[0].channel in EMAIL_CHANNELS], rep, now)
+
+
+def _card(row: Any, totals: dict[uuid.UUID, int], sends: dict[uuid.UUID, tuple[str, str | None]] | None = None, checks: dict[uuid.UUID, EmailCheck] | None = None) -> DraftCard:
     draft, enrollment, contact, account, run, step, sequence, inbox_email = row
     watchtower, why = (sends or {}).get(draft.id, (None, None))
     return DraftCard(
@@ -46,7 +54,7 @@ def _card(row: Any, totals: dict[uuid.UUID, int], sends: dict[uuid.UUID, tuple[s
         send_via=draft.send_via, inbox_email=inbox_email, capacity_wait=draft.capacity_wait, send_note=draft.send_note, bounced=draft.bounced_at is not None, watchtower=watchtower, watchtower_detail=why,
         contact=DraftContact(
             id=contact.id, name=contact.name, title=contact.title, email=contact.email, email_sendable=rules.can_be_emailed(contact), phone=contact.phone, linkedin_url=contact.linkedin_url, timezone=enrollment.timezone or contact.timezone, buying_role=contact.buying_role,
-            why_this_person=contact.why_this_person,
+            why_this_person=contact.why_this_person, email_check=(checks or {}).get(contact.id) if draft.channel in EMAIL_CHANNELS else None,
         ),
         account=DraftAccount(id=account.id, name=account.name, domain=account.domain) if account is not None else None,
     )  # fmt: skip
@@ -63,7 +71,7 @@ async def card_of(session: AsyncSession, draft_id: uuid.UUID) -> DraftCard:
     row = (await session.execute(_select().where(_d.id == draft_id))).first()
     if row is None:
         raise NotFound("That draft isn't there any more.")
-    return _card(row, await _totals(session, [row]), await linkedin_views.statuses_for(session, [draft_id]))
+    return _card(row, await _totals(session, [row]), await linkedin_views.statuses_for(session, [draft_id]), await _email_checks(session, [row], row[1].sender_id, utc_now_naive()))
 
 
 async def detail_of(session: AsyncSession, draft_id: uuid.UUID, now: datetime) -> DraftDetail:
@@ -96,9 +104,10 @@ async def build(session: AsyncSession, actor: Actor, rep_id: uuid.UUID | None, t
     sent = (await session.execute(_select().where(_e.sender_id == rep, SequenceRecord.reviewed.is_(True), or_(_d.status == "sent", _d.bounced_at.is_not(None)), _d.sent_at >= start).order_by(_d.sent_at.desc()))).all()
     totals = await _totals(session, [*rows, *sent])
     sends = await linkedin_views.statuses_for(session, [row[0].id for row in [*rows, *sent]])
+    checks = await _email_checks(session, rows, rep, now)
     groups: dict[str, list[DraftCard]] = {"replies": [], "due_today": [], "overdue": [], "approved": [], "upcoming": [], "watchtower": []}
     for row in rows:
-        card = _card(row, totals, sends)
+        card = _card(row, totals, sends, checks)
         due = row[4].due_at if row[4] is not None else row[0].created_at
         if card.status == "approved" and card.watchtower == "Waiting":
             groups["watchtower"].append(card)

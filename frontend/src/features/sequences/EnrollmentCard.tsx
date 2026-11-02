@@ -1,6 +1,6 @@
 import { Pause, Play, UserMinus } from "lucide-react";
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 
 import type { EnrollmentView } from "@/shared/api/generated/model";
 import { usePauseEnrollment, useRemoveEnrollment, useResumeEnrollment, useRetryStep, useSetReplyTone, useSkipStep } from "@/shared/api/generated/sequences/sequences";
@@ -25,7 +25,13 @@ interface Props {
 /** One sequence a person is (or was) in: whose mailbox, every step done and to come, and pause, resume or take out. */
 export function EnrollmentCard({ enrollment: e, prospectId, now, onCallStep, onTouchStep }: Props) {
   const refreshSequences = useRefreshSequences();
-  const [reviewing, setReviewing] = useState<string | null>(null);
+  const [params] = useSearchParams();
+  const focus = params.get("step");
+  // Arriving from a link to a late email, it's already open. The rep still reads it and sends it.
+  const [reviewing, setReviewing] = useState<string | null>(() => {
+    const run = e.runs.find((r) => r.id === focus);
+    return params.get("open") && run?.kind === "email" && (run.can_send || run.can_edit) ? run.id : null;
+  });
   const [pausing, setPausing] = useState(false);
   const [resuming, setResuming] = useState(false);
   const refresh = () => refreshSequences({ prospectId, sequenceId: e.sequence_id });
@@ -124,6 +130,7 @@ export function EnrollmentCard({ enrollment: e, prospectId, now, onCallStep, onT
             run={run}
             prospectId={prospectId}
             live={open}
+            focused={Boolean(run.id) && run.id === focus}
             onReview={setReviewing}
             onSkip={(runId) => skip.mutate({ runId }, { onSuccess: () => toast.success("Skipped; the next step carries on") })}
             onRetry={(runId) => retry.mutate({ runId }, { onSuccess: () => toast.success("Trying again in a minute") })}

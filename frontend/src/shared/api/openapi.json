@@ -595,6 +595,17 @@
             ],
             "title": "Outbound Summary"
           },
+          "outreach": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccountOutreach"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How its campaigns are going. On the list only, and None with nobody in a campaign."
+          },
           "owner": {
             "anyOf": [
               {
@@ -1293,6 +1304,17 @@
             "title": "Name",
             "type": "string"
           },
+          "outreach": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccountOutreach"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How its campaigns are going. On the list only, and None with nobody in a campaign."
+          },
           "owner": {
             "anyOf": [
               {
@@ -1500,6 +1522,68 @@
           "opportunity_fields"
         ],
         "title": "AccountOptions",
+        "type": "object"
+      },
+      "AccountOutreach": {
+        "properties": {
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "late": {
+            "description": "Past due by more than a working day, and not done.",
+            "title": "Late",
+            "type": "integer"
+          },
+          "late_detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "\"2 calls, 1 LinkedIn task \u00b7 oldest 4 days\"",
+            "title": "Late Detail"
+          },
+          "negative": {
+            "description": "People whose latest answer was negative, as on the People tab.",
+            "title": "Negative",
+            "type": "integer"
+          },
+          "positive": {
+            "description": "People whose latest answer was positive, as on the People tab.",
+            "title": "Positive",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "late",
+              "on_time",
+              "not_started",
+              "finished",
+              "none"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "total": {
+            "description": "Touches planned across everyone in a campaign here. Steps that can't run for someone aren't counted.",
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "status",
+          "total",
+          "done",
+          "late",
+          "positive",
+          "negative",
+          "late_detail"
+        ],
+        "title": "AccountOutreach",
         "type": "object"
       },
       "AccountPatch": {
@@ -2319,6 +2403,21 @@
             "title": "Never Touched",
             "type": "integer"
           },
+          "outreach_late": {
+            "description": "A campaign step is more than a working day past due and not done.",
+            "title": "Outreach Late",
+            "type": "integer"
+          },
+          "outreach_none": {
+            "description": "Nobody here is in a campaign.",
+            "title": "Outreach None",
+            "type": "integer"
+          },
+          "outreach_on_time": {
+            "description": "In a campaign, with nothing overdue.",
+            "title": "Outreach On Time",
+            "type": "integer"
+          },
           "prospects": {
             "title": "Prospects",
             "type": "integer"
@@ -2382,7 +2481,10 @@
           "watch",
           "tier_a",
           "tier_b",
-          "intent_high"
+          "intent_high",
+          "outreach_late",
+          "outreach_on_time",
+          "outreach_none"
         ],
         "title": "AccountSummary",
         "type": "object"
@@ -6790,6 +6892,89 @@
           "templates"
         ],
         "title": "CampaignStart",
+        "type": "object"
+      },
+      "CampaignState": {
+        "properties": {
+          "label": {
+            "description": "\"Step 2 of 10\", \"Paused\", \"Finished\", \"Stopped \u00b7 Opted out\".",
+            "title": "Label",
+            "type": "string"
+          },
+          "next_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next At"
+          },
+          "next_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Label"
+          },
+          "of": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Of"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step"
+          }
+        },
+        "required": [
+          "label",
+          "step",
+          "of",
+          "next_label",
+          "next_at"
+        ],
+        "title": "CampaignState",
+        "type": "object"
+      },
+      "CampaignTimeline": {
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/PersonTouches"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/TimelineSummary"
+          }
+        },
+        "required": [
+          "summary",
+          "rows"
+        ],
+        "title": "CampaignTimeline",
         "type": "object"
       },
       "Campaigns": {
@@ -11595,6 +11780,17 @@
             ],
             "title": "Email"
           },
+          "email_check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EmailCheck"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "On an email step: whether their address looks wrong, and what checking it found."
+          },
           "email_sendable": {
             "title": "Email Sendable",
             "type": "boolean"
@@ -11855,6 +12051,119 @@
           "due_now"
         ],
         "title": "DueCount",
+        "type": "object"
+      },
+      "EmailCheck": {
+        "properties": {
+          "can_check": {
+            "default": false,
+            "description": "A check can start: there's an address, and it hasn't been checked lately.",
+            "title": "Can Check",
+            "type": "boolean"
+          },
+          "can_send_anyway": {
+            "default": false,
+            "description": "The last check couldn't settle it, and the rep may still choose to send. Never for a bounce.",
+            "title": "Can Send Anyway",
+            "type": "boolean"
+          },
+          "checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "checks_left": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How many checks this person has left today.",
+            "title": "Checks Left"
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "enum": [
+                  "kept_old",
+                  "send_anyway"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision"
+          },
+          "doubts": {
+            "description": "Why the address looks wrong, in plain words. Empty: nothing does, so no flag.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Doubts",
+            "type": "array"
+          },
+          "grade": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grade"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "state": {
+            "default": "none",
+            "description": "none, checking, the last check's verdict, or failed when a check didn't finish.",
+            "enum": [
+              "none",
+              "checking",
+              "verified",
+              "different_email",
+              "moved",
+              "unverified",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "suggested_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested Email"
+          }
+        },
+        "title": "EmailCheck",
         "type": "object"
       },
       "EmailMessage": {
@@ -14756,6 +15065,86 @@
           "one_option"
         ],
         "title": "FlagGroupRead",
+        "type": "object"
+      },
+      "FlaggedPeople": {
+        "description": "Who in a campaign has an address that looks wrong and hasn't been checked lately.",
+        "properties": {
+          "checks_left": {
+            "title": "Checks Left",
+            "type": "integer"
+          },
+          "most_at_once": {
+            "title": "Most At Once",
+            "type": "integer"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/FlaggedPerson"
+            },
+            "title": "People",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "people",
+          "checks_left",
+          "most_at_once"
+        ],
+        "title": "FlaggedPeople",
+        "type": "object"
+      },
+      "FlaggedPerson": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "reason"
+        ],
+        "title": "FlaggedPerson",
+        "type": "object"
+      },
+      "FlaggedStarted": {
+        "properties": {
+          "checks_left": {
+            "title": "Checks Left",
+            "type": "integer"
+          },
+          "left_out": {
+            "description": "Flagged people not started this time: over the 50 at a time, or today's limit.",
+            "title": "Left Out",
+            "type": "integer"
+          },
+          "started": {
+            "title": "Started",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "started",
+          "left_out",
+          "checks_left"
+        ],
+        "title": "FlaggedStarted",
         "type": "object"
       },
       "FlowchartImage": {
@@ -24642,6 +25031,14 @@
             "title": "Domains",
             "type": "array"
           },
+          "email_checks_per_day": {
+            "default": 40,
+            "description": "How many emails a rep can check in a day. Each one is a MoltSets lookup.",
+            "maximum": 500.0,
+            "minimum": 0.0,
+            "title": "Email Checks Per Day",
+            "type": "integer"
+          },
           "inbox_cap": {
             "maximum": 200.0,
             "minimum": 1.0,
@@ -24740,6 +25137,14 @@
             "title": "Domains",
             "type": "array"
           },
+          "email_checks_per_day": {
+            "default": 40,
+            "description": "How many emails a rep can check in a day. Each one is a MoltSets lookup.",
+            "maximum": 500.0,
+            "minimum": 0.0,
+            "title": "Email Checks Per Day",
+            "type": "integer"
+          },
           "inbox_cap": {
             "maximum": 200.0,
             "minimum": 1.0,
@@ -24821,6 +25226,95 @@
           "stages"
         ],
         "title": "OutreachSettingsView",
+        "type": "object"
+      },
+      "PaceStep": {
+        "properties": {
+          "draft_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its draft on Review & send, for a reviewed campaign's email or LinkedIn message.",
+            "title": "Draft Id"
+          },
+          "due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due At"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "of": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Of"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "sender_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whose Review & send it's on.",
+            "title": "Sender Id"
+          }
+        },
+        "required": [
+          "run_id",
+          "kind",
+          "number",
+          "of",
+          "name",
+          "due_at",
+          "draft_id",
+          "sender_id"
+        ],
+        "title": "PaceStep",
         "type": "object"
       },
       "PageContext": {
@@ -25914,6 +26408,74 @@
         "title": "PersonMailboxes",
         "type": "object"
       },
+      "PersonPace": {
+        "properties": {
+          "act": {
+            "anyOf": [
+              {
+                "enum": [
+                  "step",
+                  "response"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What's waiting on the rep: that step, or a response to read.",
+            "title": "Act"
+          },
+          "late_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Working days past due, on the oldest step not done.",
+            "title": "Late Days"
+          },
+          "state": {
+            "enum": [
+              "late",
+              "on_time",
+              "not_started",
+              "positive",
+              "negative",
+              "replied",
+              "bounced",
+              "meeting",
+              "paused",
+              "finished",
+              "none"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaceStep"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The oldest step still to do."
+          }
+        },
+        "required": [
+          "state",
+          "late_days",
+          "step",
+          "act"
+        ],
+        "title": "PersonPace",
+        "type": "object"
+      },
       "PersonRef": {
         "description": "A teammate as shown next to a record: an id to link and a name to show.",
         "properties": {
@@ -26073,6 +26635,68 @@
           "enrolled_at"
         ],
         "title": "PersonRow",
+        "type": "object"
+      },
+      "PersonTouches": {
+        "properties": {
+          "current": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CampaignState"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Their latest campaign. None if they've never been in one."
+          },
+          "earlier": {
+            "description": "Older touches left off the row.",
+            "title": "Earlier",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "pace": {
+            "$ref": "#/components/schemas/PersonPace",
+            "description": "How it's going with them, and what's waiting on the rep."
+          },
+          "prospect_id": {
+            "format": "uuid",
+            "title": "Prospect Id",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "touches": {
+            "items": {
+              "$ref": "#/components/schemas/TouchOut"
+            },
+            "title": "Touches",
+            "type": "array"
+          }
+        },
+        "required": [
+          "prospect_id",
+          "name",
+          "title",
+          "touches",
+          "earlier",
+          "current",
+          "pace"
+        ],
+        "title": "PersonTouches",
         "type": "object"
       },
       "PersonUsage": {
@@ -28407,6 +29031,17 @@
               }
             ],
             "title": "Email"
+          },
+          "email_check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EmailCheck"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether their address looks wrong, and what checking it found."
           },
           "email_grade": {
             "anyOf": [
@@ -40609,6 +41244,48 @@
         "title": "TimelinePage",
         "type": "object"
       },
+      "TimelineSummary": {
+        "properties": {
+          "negative": {
+            "title": "Negative",
+            "type": "integer"
+          },
+          "no_reply": {
+            "title": "No Reply",
+            "type": "integer"
+          },
+          "people": {
+            "title": "People",
+            "type": "integer"
+          },
+          "positive": {
+            "title": "Positive",
+            "type": "integer"
+          },
+          "positive_touches": {
+            "description": "Which touch number each positive answer landed on.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Positive Touches",
+            "type": "array"
+          },
+          "reached": {
+            "title": "Reached",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "people",
+          "reached",
+          "positive",
+          "negative",
+          "no_reply",
+          "positive_touches"
+        ],
+        "title": "TimelineSummary",
+        "type": "object"
+      },
       "ToneChange": {
         "properties": {
           "tone": {
@@ -40705,6 +41382,133 @@
           "momentum"
         ],
         "title": "TopDeal",
+        "type": "object"
+      },
+      "TouchOut": {
+        "properties": {
+          "activity_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Activity Id"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it happened, or is due. None when it isn't known or isn't scheduled yet.",
+            "title": "At"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By"
+          },
+          "channel": {
+            "enum": [
+              "email",
+              "linkedin",
+              "call",
+              "meeting"
+            ],
+            "title": "Channel",
+            "type": "string"
+          },
+          "first_line": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The subject, or the first line.",
+            "title": "First Line"
+          },
+          "number": {
+            "description": "Its place in the row, counting any earlier ones left out.",
+            "title": "Number",
+            "type": "integer"
+          },
+          "reply_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reply Label"
+          },
+          "reply_summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The Reply Agent's summary.",
+            "title": "Reply Summary"
+          },
+          "state": {
+            "description": "planned: not sent yet. sent: sent or done, no response yet. A response colours the touch it answers.",
+            "enum": [
+              "planned",
+              "sent",
+              "positive",
+              "negative",
+              "meeting"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "step_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step Name"
+          }
+        },
+        "required": [
+          "number",
+          "channel",
+          "state",
+          "at",
+          "step_name",
+          "by",
+          "first_line",
+          "reply_label",
+          "reply_summary",
+          "activity_id"
+        ],
+        "title": "TouchOut",
         "type": "object"
       },
       "TrainingHome": {
@@ -42343,7 +43147,8 @@
                 "updated",
                 "intent_desc",
                 "touched_asc",
-                "touched_desc"
+                "touched_desc",
+                "late_desc"
               ],
               "title": "Sort",
               "type": "string"
@@ -42758,6 +43563,31 @@
               ],
               "description": "True: a live deal someone is working now; Reprospect doesn't count.",
               "title": "Open Deal"
+            }
+          },
+          {
+            "description": "How its campaigns are going. on_time takes in those not started yet, as nothing's overdue on them either.",
+            "in": "query",
+            "name": "outreach",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "late",
+                    "on_time",
+                    "not_started",
+                    "finished",
+                    "none"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How its campaigns are going. on_time takes in those not started yet, as nothing's overdue on them either.",
+              "title": "Outreach"
             }
           },
           {
@@ -42833,7 +43663,8 @@
                 "updated",
                 "intent_desc",
                 "touched_asc",
-                "touched_desc"
+                "touched_desc",
+                "late_desc"
               ],
               "title": "Sort",
               "type": "string"
@@ -43248,6 +44079,31 @@
               ],
               "description": "True: a live deal someone is working now; Reprospect doesn't count.",
               "title": "Open Deal"
+            }
+          },
+          {
+            "description": "How its campaigns are going. on_time takes in those not started yet, as nothing's overdue on them either.",
+            "in": "query",
+            "name": "outreach",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "late",
+                    "on_time",
+                    "not_started",
+                    "finished",
+                    "none"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How its campaigns are going. on_time takes in those not started yet, as nothing's overdue on them either.",
+              "title": "Outreach"
             }
           }
         ],
@@ -43723,6 +44579,31 @@
               ],
               "description": "True: a live deal someone is working now; Reprospect doesn't count.",
               "title": "Open Deal"
+            }
+          },
+          {
+            "description": "How its campaigns are going. on_time takes in those not started yet, as nothing's overdue on them either.",
+            "in": "query",
+            "name": "outreach",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "late",
+                    "on_time",
+                    "not_started",
+                    "finished",
+                    "none"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How its campaigns are going. on_time takes in those not started yet, as nothing's overdue on them either.",
+              "title": "Outreach"
             }
           }
         ],
@@ -46622,6 +47503,74 @@
         ]
       }
     },
+    "/api/v2/campaign-timeline": {
+      "get": {
+        "description": "Every touch per person, oldest first, for everyone at an account or for the people named.",
+        "operationId": "get_campaign_timeline",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "account_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Account Id"
+            }
+          },
+          {
+            "description": "These people, in place of an account. Up to a page of a list at once.",
+            "in": "query",
+            "name": "prospect_id",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "These people, in place of an account. Up to a page of a list at once.",
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "maxItems": 200,
+              "title": "Prospect Id",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignTimeline"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Campaign Timeline",
+        "tags": [
+          "timeline"
+        ]
+      }
+    },
     "/api/v2/deal-cycle/commitments/{commitment_id}": {
       "patch": {
         "operationId": "change_deal_commitment",
@@ -48435,6 +49384,349 @@
         "summary": "Save Deal Watching",
         "tags": [
           "deals"
+        ]
+      }
+    },
+    "/api/v2/email-check/contacts/{contact_id}": {
+      "get": {
+        "operationId": "get_email_check",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "contact_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Contact Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailCheck"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Email Check",
+        "tags": [
+          "email-check"
+        ]
+      },
+      "post": {
+        "description": "Look the address up now, in seconds rather than at the next tick. An address checked in the last 90 days gets that answer again, and costs nothing.",
+        "operationId": "start_email_check",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "contact_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Contact Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailCheck"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Email Check",
+        "tags": [
+          "email-check"
+        ]
+      }
+    },
+    "/api/v2/email-check/contacts/{contact_id}/keep-old": {
+      "post": {
+        "operationId": "keep_old_email",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "contact_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Contact Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailCheck"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Keep Old Email",
+        "tags": [
+          "email-check"
+        ]
+      }
+    },
+    "/api/v2/email-check/contacts/{contact_id}/send-anyway": {
+      "post": {
+        "operationId": "send_to_email_anyway",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "contact_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Contact Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailCheck"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send To Email Anyway",
+        "tags": [
+          "email-check"
+        ]
+      }
+    },
+    "/api/v2/email-check/contacts/{contact_id}/skip-person": {
+      "post": {
+        "description": "They've moved, so their campaign ends.",
+        "operationId": "skip_moved_person",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "contact_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Contact Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailCheck"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Skip Moved Person",
+        "tags": [
+          "email-check"
+        ]
+      }
+    },
+    "/api/v2/email-check/contacts/{contact_id}/use-suggested": {
+      "post": {
+        "operationId": "take_suggested_email",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "contact_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Contact Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailCheck"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Take Suggested Email",
+        "tags": [
+          "email-check"
+        ]
+      }
+    },
+    "/api/v2/email-check/sequences/{sequence_id}": {
+      "get": {
+        "operationId": "get_flagged_emails",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sequence_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sequence Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlaggedPeople"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Flagged Emails",
+        "tags": [
+          "email-check"
+        ]
+      },
+      "post": {
+        "description": "Validate flagged emails: the flagged people only, at most 50 at a time.",
+        "operationId": "check_flagged_emails",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sequence_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sequence Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlaggedStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Flagged Emails",
+        "tags": [
+          "email-check"
         ]
       }
     },
@@ -56668,6 +57960,25 @@
             }
           },
           {
+            "description": "late: a campaign step more than a working day past due and not done.",
+            "in": "query",
+            "name": "outreach",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "const": "late",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "late: a campaign step more than a working day past due and not done.",
+              "title": "Outreach"
+            }
+          },
+          {
             "in": "query",
             "name": "origin",
             "required": false,
@@ -57166,6 +58477,25 @@
                 }
               ],
               "title": "Account Id"
+            }
+          },
+          {
+            "description": "late: a campaign step more than a working day past due and not done.",
+            "in": "query",
+            "name": "outreach",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "const": "late",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "late: a campaign step more than a working day past due and not done.",
+              "title": "Outreach"
             }
           },
           {

@@ -7,6 +7,8 @@ import type { ColumnOption } from "@/shared/lib/columns";
 import { formatNumber, formatRelative } from "@/shared/lib/format";
 import { Avatar, Tag, Tooltip } from "@/shared/ui";
 import { FitTag, IntentCell, PeopleCell, StatusCell, TeamCell } from "./AccountCells";
+import { OutreachCell } from "./OutreachCell";
+import { outreachOf, outreachWord } from "./outreach";
 import { dispositionColor, labelFor } from "./labels";
 import type { AccountsPersona } from "./persona";
 
@@ -33,7 +35,8 @@ export const ACCOUNT_COLUMNS: ColumnOption[] = [
   { id: "status", label: "Status" },
   { id: "team", label: "Team" },
   { id: "prospects", label: "People" },
-  { id: "touched", label: "Last touch" },
+  { id: "outreach", label: "Outreach" },
+  { id: "touched", label: "Last touch", defaultHidden: true },
   { id: "recent", label: "Added", defaultHidden: true },
   { id: "icp_desc", label: "Fit", defaultHidden: true },
   { id: "signals", label: "Signals", defaultHidden: true },
@@ -52,6 +55,13 @@ export function columnsForPersona(persona: AccountsPersona): ColumnOption[] {
 }
 
 const DESK = { className: "max-md:hidden" };
+
+/** A phone row has room for the word and the count; with no campaign, when it was last touched. */
+function phoneOutreach(account: AccountListItem): string {
+  const outreach = outreachOf(account);
+  if (outreach && outreach.status !== "none") return `${outreachWord(outreach)}, ${formatNumber(outreach.done)} of ${formatNumber(outreach.total)}`;
+  return account.last_touch_at ? formatRelative(account.last_touch_at) : "Never touched";
+}
 const muted = (value: string | null | undefined) => (value ? <span className="block max-w-44 truncate text-fg-muted">{value}</span> : <span className="text-fg-subtle">—</span>);
 
 export function accountColumns(ctx: ColumnContext): ColumnDef<AccountListItem, unknown>[] {
@@ -79,7 +89,7 @@ export function accountColumns(ctx: ColumnContext): ColumnDef<AccountListItem, u
             <span className="block truncate text-xs text-fg-subtle max-md:hidden">{a.domain_unresolved ? <span className="text-warning">No real domain</span> : a.domain}</span>
             {/* On a phone the row is a two-line card, so nothing scrolls sideways. */}
             <span className="block truncate text-xs text-fg-muted md:hidden">
-              {[labelFor(ctx.options?.statuses, a.account_status), a.agent_intent_score === null ? null : a.agent_intent_score >= 6 ? "High intent" : "Low intent", `${formatNumber(a.prospect_count)} ${a.prospect_count === 1 ? "person" : "people"}`, a.last_touch_at ? formatRelative(a.last_touch_at) : "Never touched"].filter(Boolean).join(" · ")}
+              {[labelFor(ctx.options?.statuses, a.account_status), a.agent_intent_score === null ? null : a.agent_intent_score >= 6 ? "High intent" : "Low intent", phoneOutreach(a)].filter(Boolean).join(" · ")}
             </span>
           </span>
         </Link>
@@ -105,6 +115,7 @@ export function accountColumns(ctx: ColumnContext): ColumnDef<AccountListItem, u
     },
     { id: "team", header: "Team", meta: DESK, cell: ({ row: { original: a } }) => <TeamCell account={a} team={ctx.team} canAssign={ctx.canAssign} marketing={ctx.marketing && a.shared} /> },
     { id: "prospects", header: "People", meta: { className: "tabular-nums max-md:hidden" }, cell: ({ row: { original: a } }) => <PeopleCell account={a} from={ctx.from} /> },
+    { id: "outreach", header: "Outreach", meta: DESK, cell: ({ row: { original: a } }) => <OutreachCell account={a} from={ctx.from} /> },
     {
       id: "touched",
       header: "Last touch",
