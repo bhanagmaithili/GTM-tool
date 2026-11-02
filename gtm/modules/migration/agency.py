@@ -100,11 +100,15 @@ async def ignore(session: AsyncSession, actor: Actor, row_id: uuid.UUID, now: da
 
 
 async def revisit_task(session: AsyncSession, kind: str, entity: uuid.UUID, name: str, key: uuid.UUID, on: date, now: datetime) -> None:
-    """A task comes up for Annie on that day."""
+    """A task comes up for Annie on that day. Asked again, it's the same task on the new day."""
+    due = datetime(on.year, on.month, on.day)
+    moved = await session.execute(text("UPDATE tasks SET due_at = :due, updated_at = :now WHERE system_key = :key AND status = 'open'"), {"due": due, "now": now, "key": f"migration:revisit:{key}"})
+    if moved.rowcount:
+        return
     annie = await session.scalar(select(UserRecord.id).where(UserRecord.email == ANNIE))
     await session.execute(
         text("INSERT INTO tasks (id, entity_type, entity_id, task_type, title, status, priority, source, recommended_action, system_key, due_at, assigned_to_id, created_at, updated_at) VALUES (:id, :kind, :entity, 'system', :title, 'open', 'medium', :source, :action, :key, :due, :annie, :now, :now)"),
-        {"id": uuid.uuid4(), "kind": kind, "entity": entity, "title": f"Revisit {name}"[:500], "source": TASK_SOURCE, "action": REVISIT_ACTION, "key": f"migration:revisit:{key}", "due": datetime(on.year, on.month, on.day), "annie": annie, "now": now},
+        {"id": uuid.uuid4(), "kind": kind, "entity": entity, "title": f"Revisit {name}"[:500], "source": TASK_SOURCE, "action": REVISIT_ACTION, "key": f"migration:revisit:{key}", "due": due, "annie": annie, "now": now},
     )
 
 

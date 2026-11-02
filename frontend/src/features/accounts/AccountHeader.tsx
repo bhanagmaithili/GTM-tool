@@ -1,11 +1,13 @@
-import { Radar, ArrowLeft, ChevronRight, Combine, Copy, ExternalLink, Flag, Handshake, History, ListPlus, MoreHorizontal, Pause, Pencil, Trash2, UserPlus } from "lucide-react";
+import { CalendarClock, Radar, ArrowLeft, ChevronRight, Combine, Copy, ExternalLink, Flag, Handshake, History, ListPlus, MoreHorizontal, Pause, Pencil, Trash2, Undo2, UserPlus } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import type { AccountDetail, AccountOptions } from "@/shared/api/generated/model";
+import { getGetAccountReviewLaterQueryKey, useBringAccountBack, useGetAccountReviewLater } from "@/shared/api/generated/accounts/accounts";
 import { useGetDealOptions } from "@/shared/api/generated/deals/deals";
 import { useListTeamMembers } from "@/shared/api/generated/team/team";
-import { formatNumber } from "@/shared/lib/format";
+import { formatDay, formatNumber } from "@/shared/lib/format";
 import { useMe } from "@/shared/session/me";
 import { NewDealDialog } from "@/features/deals/NewDealDialog";
 import { ZippyMark } from "@/features/zippy/ZippyMark";
@@ -16,6 +18,7 @@ import { AskZippy } from "@/features/zippy/AskZippy";
 import { PauseCampaignDialog } from "@/features/outreach/PauseDialogs";
 import type { AccountDialog } from "./AccountDialogs";
 import { labelFor, statusColor } from "./labels";
+import { ReviewLaterDialog } from "./ReviewLaterDialog";
 
 interface Props {
   account: AccountDetail;
@@ -33,6 +36,18 @@ interface Props {
 /** Who the account is, how well it fits, where it stands, and what you can do with it. */
 export function AccountHeader({ account, options, canEdit, canMerge, canDelete, backTo, onChangeStatus, onEditAll, onHistory, onDialog }: Props) {
   const [pausingAll, setPausingAll] = useState(false);
+  const [settingAside, setSettingAside] = useState(false);
+  const queryClient = useQueryClient();
+  const later = useGetAccountReviewLater(account.id).data;
+  const bringBack = useBringAccountBack({
+    mutation: {
+      onSuccess: () => {
+        toast.success("It's no longer set aside");
+        void queryClient.invalidateQueries({ queryKey: getGetAccountReviewLaterQueryKey(account.id) });
+      },
+      onError: () => toast.error("It's still set aside"),
+    },
+  });
   const checking = useCheckIntent();
   const status = labelFor(options?.statuses, account.account_status);
   const facts = [account.industry, account.employee_count !== null ? `${formatNumber(account.employee_count)} employees` : null, account.headquarters, account.sourcing_tier ? `Tier ${account.sourcing_tier} (Sourcing 1)` : null].filter(Boolean).join(" · ");
@@ -83,6 +98,13 @@ export function AccountHeader({ account, options, canEdit, canMerge, canDelete, 
               <Tooltip content="A deal here is at Closed Won. Nothing starts prospecting or a campaign here on its own.">
                 <span>
                   <Tag color="green">Customer</Tag>
+                </span>
+              </Tooltip>
+            ) : null}
+            {later ? (
+              <Tooltip content={`Set aside${later.by ? ` by ${later.by.name}` : ""}: out of prospecting and sourcing until then${later.note ? `. "${later.note}"` : ""}`}>
+                <span>
+                  <Tag color="amber">Review later · {formatDay(later.on)}</Tag>
                 </span>
               </Tooltip>
             ) : null}
@@ -148,6 +170,14 @@ export function AccountHeader({ account, options, canEdit, canMerge, canDelete, 
                   <MenuItem onSelect={() => setDealOpen(true)}>
                     <Handshake /> Create deal
                   </MenuItem>
+                  <MenuItem onSelect={() => setSettingAside(true)}>
+                    <CalendarClock /> {later ? "Change review date" : "Review later"}
+                  </MenuItem>
+                  {later ? (
+                    <MenuItem disabled={bringBack.isPending} onSelect={() => bringBack.mutate({ accountId: account.id })}>
+                      <Undo2 /> Bring back now
+                    </MenuItem>
+                  ) : null}
                   <MenuSeparator />
                 </>
               ) : null}
@@ -177,6 +207,7 @@ export function AccountHeader({ account, options, canEdit, canMerge, canDelete, 
         </div>
       </div>
       {dealOpen ? <NewDealDialog open onOpenChange={setDealOpen} options={dealOptions} team={team} me={me} account={{ id: account.id, name: account.name }} /> : null}
+      {settingAside ? <ReviewLaterDialog account={account} current={later?.on} onClose={() => setSettingAside(false)} /> : null}
       {pausingAll ? <PauseCampaignDialog target={{ companyId: account.id, name: account.name }} onClose={() => setPausingAll(false)} onDone={() => setPausingAll(false)} /> : null}
     </header>
   );

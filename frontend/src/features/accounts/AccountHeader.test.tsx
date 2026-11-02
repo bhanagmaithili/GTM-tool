@@ -11,6 +11,13 @@ import { AccountHeader } from "./AccountHeader";
 vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: undefined }) }));
 vi.mock("@/features/zippy/AskZippy", () => ({ AskZippy: () => null }));
 vi.mock("@/features/marketing/useChannels", () => ({ useChannelLabel: () => (value: string) => value }));
+const later = vi.hoisted(() => ({ data: null as unknown, bringBack: vi.fn() }));
+vi.mock("@/shared/api/generated/accounts/accounts", async (load) => ({
+  ...(await load<object>()),
+  useGetAccountReviewLater: () => ({ data: later.data }),
+  useBringAccountBack: () => ({ mutate: later.bringBack, isPending: false }),
+  useSetAccountReviewLater: () => ({ mutate: vi.fn(), isPending: false }),
+}));
 
 const account = (patch: Partial<AccountDetail> = {}) =>
   ({ id: "a1", name: "Acme", domain: "acme.example", domain_unresolved: false, industry: "Procurement", employee_count: 3500, headquarters: "Austin", sourcing_tier: null, account_status: "in_progress", agent_intent_score: null, agent_intent_trend: null, high_intent_title: null, lead_origin: null, marketing_channel: null, shared: false, owner: null, sdr: null, icp_score: 0, is_customer: false, ...patch }) as AccountDetail;
@@ -26,6 +33,24 @@ const show = (a: AccountDetail, canEdit = false) =>
   );
 
 describe("AccountHeader", () => {
+  it("offers Review later to someone who can edit, and says when it's set aside", async () => {
+    later.data = null;
+    const { unmount } = show(account(), true);
+    await userEvent.click(screen.getByRole("button", { name: "More actions" }));
+    expect(screen.getByRole("menuitem", { name: "Review later" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Bring back now" })).not.toBeInTheDocument();
+    unmount();
+
+    later.data = { on: "2027-02-01", by: { id: "u1", name: "Test Rep" }, note: null };
+    show(account(), true);
+    expect(screen.getByText(/Review later · /)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "More actions" }));
+    expect(screen.getByRole("menuitem", { name: "Change review date" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("menuitem", { name: "Bring back now" }));
+    expect(later.bringBack).toHaveBeenCalledWith({ accountId: "a1" });
+    later.data = null;
+  });
+
   it("never shows the old score", () => {
     show(account({ icp_score: 0 }));
 

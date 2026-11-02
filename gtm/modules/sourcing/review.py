@@ -51,7 +51,7 @@ def _mark_reviewed(row: SourcingAccountRecord, actor_id: uuid.UUID, now: datetim
     row.reviewed_by_id, row.reviewed_at, row.updated_at = actor_id, now, now
 
 
-def _note(session: AsyncSession, row: SourcingAccountRecord, actor_id: uuid.UUID, text: str, purpose: str, now: datetime) -> None:
+def note_on(session: AsyncSession, row: SourcingAccountRecord, actor_id: uuid.UUID, text: str, purpose: str, now: datetime) -> None:
     session.add(ReviewCommentRecord(sourcing_account_id=row.id, author_id=actor_id, type="text", purpose=purpose, text=text, transcript_status="none", round=row.review_round, created_at=now))
 
 
@@ -94,7 +94,7 @@ async def ignore(
         row.status, row.ignore_reason, row.review_after = "ignored", reason, review_after
         _mark_reviewed(row, actor_id, now)
         if note and note.strip():
-            _note(session, row, actor_id, note.strip(), "note", now)
+            note_on(session, row, actor_id, note.strip(), "note", now)
         outcome.changed += 1
     await session.commit()
     return outcome
@@ -132,7 +132,7 @@ async def comment(session: AsyncSession, actor_id: uuid.UUID, allowed: set[str],
             row.routing_notes = [*(row.routing_notes or []), {RETURNS_TO: AGENCY_REVIEW, "at": now.isoformat()}]
         row.status = "rework_requested"
         _mark_reviewed(row, actor_id, now)
-        _note(session, row, actor_id, said, "comment", now)
+        note_on(session, row, actor_id, said, "comment", now)
         outcome.changed += 1
     await session.commit()
     return outcome

@@ -33,6 +33,7 @@ import type {
   AccountSignals,
   AccountSummary,
   ExportAccountsParams,
+  GetAccountReviewLater200,
   GetAccountSourcing200,
   GetAccountSummaryParams,
   HTTPValidationError,
@@ -40,6 +41,8 @@ import type {
   ListAccountsParams,
   PageAccountListItem,
   RecordMeetings,
+  ReviewLaterIn,
+  ReviewLaterView,
   UpdateAccountParams
 } from '.././model';
 
@@ -1056,6 +1059,249 @@ export function useGetAccountResearch<TData = Awaited<ReturnType<typeof getAccou
 
 
 /**
+ * @summary Bring Account Back
+ */
+export const getBringAccountBackUrl = (accountId: string,) => {
+
+
+  
+
+  return `/api/v2/accounts/${accountId}/review-later`
+}
+
+export const bringAccountBack = async (accountId: string, options?: RequestInit): Promise<void> => {
+  
+  return apiFetch<void>(getBringAccountBackUrl(accountId),
+  {      
+    ...options,
+    method: 'DELETE'
+    
+    
+  }
+);}
+
+
+
+
+export const getBringAccountBackMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof bringAccountBack>>, TError,{accountId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof bringAccountBack>>, TError,{accountId: string}, TContext> => {
+
+const mutationKey = ['bringAccountBack'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof bringAccountBack>>, {accountId: string}> = (props) => {
+          const {accountId} = props ?? {};
+
+          return  bringAccountBack(accountId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type BringAccountBackMutationResult = NonNullable<Awaited<ReturnType<typeof bringAccountBack>>>
+    
+    export type BringAccountBackMutationError = HTTPValidationError
+
+    /**
+ * @summary Bring Account Back
+ */
+export const useBringAccountBack = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof bringAccountBack>>, TError,{accountId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof bringAccountBack>>,
+        TError,
+        {accountId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getBringAccountBackMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Get Account Review Later
+ */
+export const getGetAccountReviewLaterUrl = (accountId: string,) => {
+
+
+  
+
+  return `/api/v2/accounts/${accountId}/review-later`
+}
+
+export const getAccountReviewLater = async (accountId: string, options?: RequestInit): Promise<GetAccountReviewLater200> => {
+  
+  return apiFetch<GetAccountReviewLater200>(getGetAccountReviewLaterUrl(accountId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetAccountReviewLaterQueryKey = (accountId?: string,) => {
+    return [
+    `/api/v2/accounts/${accountId}/review-later`
+    ] as const;
+    }
+
+    
+export const getGetAccountReviewLaterQueryOptions = <TData = Awaited<ReturnType<typeof getAccountReviewLater>>, TError = HTTPValidationError>(accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountReviewLater>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAccountReviewLaterQueryKey(accountId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAccountReviewLater>>> = ({ signal }) => getAccountReviewLater(accountId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(accountId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAccountReviewLater>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAccountReviewLaterQueryResult = NonNullable<Awaited<ReturnType<typeof getAccountReviewLater>>>
+export type GetAccountReviewLaterQueryError = HTTPValidationError
+
+
+export function useGetAccountReviewLater<TData = Awaited<ReturnType<typeof getAccountReviewLater>>, TError = HTTPValidationError>(
+ accountId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountReviewLater>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAccountReviewLater>>,
+          TError,
+          Awaited<ReturnType<typeof getAccountReviewLater>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAccountReviewLater<TData = Awaited<ReturnType<typeof getAccountReviewLater>>, TError = HTTPValidationError>(
+ accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountReviewLater>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAccountReviewLater>>,
+          TError,
+          Awaited<ReturnType<typeof getAccountReviewLater>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAccountReviewLater<TData = Awaited<ReturnType<typeof getAccountReviewLater>>, TError = HTTPValidationError>(
+ accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountReviewLater>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Account Review Later
+ */
+
+export function useGetAccountReviewLater<TData = Awaited<ReturnType<typeof getAccountReviewLater>>, TError = HTTPValidationError>(
+ accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountReviewLater>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAccountReviewLaterQueryOptions(accountId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Out of prospecting and sourcing until that day, when Annie gets a task. Anyone already in a campaign carries on.
+ * @summary Set Account Review Later
+ */
+export const getSetAccountReviewLaterUrl = (accountId: string,) => {
+
+
+  
+
+  return `/api/v2/accounts/${accountId}/review-later`
+}
+
+export const setAccountReviewLater = async (accountId: string,
+    reviewLaterIn: ReviewLaterIn, options?: RequestInit): Promise<ReviewLaterView> => {
+  
+  return apiFetch<ReviewLaterView>(getSetAccountReviewLaterUrl(accountId),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      reviewLaterIn,)
+  }
+);}
+
+
+
+
+export const getSetAccountReviewLaterMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setAccountReviewLater>>, TError,{accountId: string;data: ReviewLaterIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setAccountReviewLater>>, TError,{accountId: string;data: ReviewLaterIn}, TContext> => {
+
+const mutationKey = ['setAccountReviewLater'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setAccountReviewLater>>, {accountId: string;data: ReviewLaterIn}> = (props) => {
+          const {accountId,data} = props ?? {};
+
+          return  setAccountReviewLater(accountId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetAccountReviewLaterMutationResult = NonNullable<Awaited<ReturnType<typeof setAccountReviewLater>>>
+    export type SetAccountReviewLaterMutationBody = ReviewLaterIn
+    export type SetAccountReviewLaterMutationError = HTTPValidationError
+
+    /**
+ * @summary Set Account Review Later
+ */
+export const useSetAccountReviewLater = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setAccountReviewLater>>, TError,{accountId: string;data: ReviewLaterIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setAccountReviewLater>>,
+        TError,
+        {accountId: string;data: ReviewLaterIn},
+        TContext
+      > => {
+
+      const mutationOptions = getSetAccountReviewLaterMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * Intent 1's score, open alert and signals, the Recotap activity that feeds it, and warm intros.
  * @summary Get Account Signals
  */

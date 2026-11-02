@@ -11,7 +11,8 @@ from gtm.modules.migration import eligibility, older_review, set_aside
 from gtm.modules.sourcing import known
 from gtm.modules.sourcing.models import SourcingAccountRecord
 from gtm.platform.errors import NotFound, Unprocessable
-from tests.gtm.factories import make_deal, make_user
+from gtm.platform.types import utc_now_naive
+from tests.gtm.factories import bearer, make_account, make_deal, make_user, token_for
 from tests.gtm.test_gtm_migration_older_review import _older, _plan_again, _ready, _sent_to_m7, automatic  # noqa: F401
 from tests.gtm.test_gtm_migration_studio import NOW, job, plan_of, queued_runs, rep_account, slots_wired, start, tick  # noqa: F401
 
@@ -62,11 +63,18 @@ async def test_review_later_wants_a_future_date_and_leaves_a_row_someone_is_work
     assert await set_aside.review_later(db_session, rep, [company], LATER, NOW) == ([], ["Worked Co: already backlog"])
     assert row.status == "backlog"
 
+    # Asked again it's the same task, on the new day.
     row.status = "ignored"
     await db_session.flush()
-    # Done twice it's still one task.
-    assert (await set_aside.review_later(db_session, rep, [company], LATER, NOW))[1] == ["Worked Co: already ignored"]
-    assert await db_session.scalar(text("SELECT count(*) FROM tasks WHERE entity_id = :c"), {"c": company}) == 1
+    assert (await set_aside.review_later(db_session, rep, [company], date(2027, 5, 1), NOW))[0] == ["Worked Co"]
+    assert (await _row_of(db_session, company)).review_after == date(2027, 5, 1)
+    tasks = (await db_session.execute(text("SELECT due_at FROM tasks WHERE entity_id = :c"), {"c": company})).all()
+    assert [task.due_at for task in tasks] == [datetime(2027, 5, 1)]
+
+    # Ignored for another reason, it's left as someone decided.
+    row.ignore_reason = "duplicate"
+    await db_session.flush()
+    assert await set_aside.review_later(db_session, rep, [company], LATER, NOW) == ([], ["Worked Co: already ignored as duplicate"])
 
 
 async def test_do_not_target_marks_each_once_and_says_which(db_session):
@@ -145,3 +153,48 @@ async def test_annie_doesnt_see_or_approve_one_set_aside_and_whats_approved_does
     await tick(db_session, NOW + timedelta(minutes=1))
     assert await queued_runs(db_session) == []
     assert (await plan_of(db_session, other)).status == eligibility.OLDER
+
+
+async def test_the_account_page_sets_aside_changes_the_date_and_brings_back(api, db_session):
+    await make_user(db_session, role="admin", name="The Reviewer", email="annie@beacon.li")
+    rep = await make_user(db_session, role="ae", name="The Owner")
+    stranger = await make_user(db_session, role="ae", name="Someone Else")
+    company = await make_account(db_session, name="Page Co", domain="page-co.com", assigned_to_id=rep)
+    await db_session.commit()
+    url, mine, theirs = f"/api/v2/accounts/{company}/review-later", bearer(token_for(rep)), bearer(token_for(stranger))
+
+    assert (await api.get(url, headers=mine)).json() is None
+    assert (await api.put(url, json={"on": "2027-02-01"}, headers=theirs)).status_code == 403
+    assert (await api.put(url, json={"on": "2020-01-01"}, headers=mine)).status_code == 422
+
+    saved = await api.put(url, json={"on": "2027-02-01", "note": "Budget freeze until Q1"}, headers=mine)
+    assert saved.status_code == 200, saved.text
+    assert (saved.json()["on"], saved.json()["by"]["name"], saved.json()["note"]) == ("2027-02-01", "The Owner", "Budget freeze until Q1")
+    assert (await api.get(url, headers=theirs)).json()["on"] == "2027-02-01"
+
+    assert (await api.put(url, json={"on": "2027-05-01"}, headers=mine)).json()["on"] == "2027-05-01"
+    tasks = (await db_session.execute(text("SELECT status, due_at FROM tasks WHERE entity_id = :c"), {"c": company})).all()
+    assert [(task.status, task.due_at) for task in tasks] == [("open", datetime(2027, 5, 1))]
+
+    assert (await api.delete(url, headers=theirs)).status_code == 403
+    assert (await api.delete(url, headers=mine)).status_code == 204
+    assert (await api.get(url, headers=mine)).json() is None
+    db_session.expire_all()
+    assert await db_session.scalar(text("SELECT status FROM tasks WHERE entity_id = :c"), {"c": company}) == "dismissed"
+    assert company not in set((await db_session.scalars(eligibility.set_aside(utc_now_naive().date()))).all())
+
+    # It can be set aside again, with a new task.
+    assert (await api.put(url, json={"on": "2027-08-01"}, headers=mine)).status_code == 200
+    assert await db_session.scalar(text("SELECT count(*) FROM tasks WHERE entity_id = :c AND status = 'open'"), {"c": company}) == 1
+
+
+async def test_a_row_someone_is_working_refuses_it_with_the_reason(api, db_session):
+    rep = await make_user(db_session, role="ae", name="The Owner")
+    company = await make_account(db_session, name="Busy Co", domain="busy-co.com", assigned_to_id=rep)
+    await db_session.commit()
+    url = f"/api/v2/accounts/{company}/review-later"
+    assert (await api.put(url, json={"on": "2027-02-01"}, headers=bearer(token_for(rep)))).status_code == 200
+    (await _row_of(db_session, company)).status = "backlog"
+    await db_session.commit()
+    refused = await api.put(url, json={"on": "2027-05-01"}, headers=bearer(token_for(rep)))
+    assert refused.status_code == 409 and "already backlog" in refused.text
