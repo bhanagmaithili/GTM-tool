@@ -259,15 +259,12 @@ def _counts(run: StudioRunRecord, output: dict[str, Any] | None, tally: ingest.T
 
 
 async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, output: dict[str, Any] | None, error: str | None, now: datetime, partial: bool = False) -> None:
-    """End a run and take in its results, once."""
-    if unknown_domains.is_lookup(run):
-        # The migration's own tick takes its results in.
-        ending = None
-    elif run.job_slot in PROSPECT_SLOTS:
+    """End a run and take in its results, once. A domain look-up uses the re-research slot, but the migration's own tick takes in what it found."""
+    if run.job_slot in PROSPECT_SLOTS:
         ending = prospect_batches.finish if prospect_batches.is_batch(run) else prospect_results.finish
     else:
         ending = {INTENT_SLOT: intent_results.finish, event_sweeps.SLOT: event_sweeps.finish, DRAFTER_SLOT: outreach_drafter.finish, REPLY_SLOT: outreach_replies.finish, rework.SLOT: rework.finish, **dict.fromkeys(DEAL_CYCLE_SLOTS, deal_cycle_intake.finish)}.get(run.job_slot)
-    if ending is not None:
+    if ending is not None and not unknown_domains.is_lookup(run):
         await ending(session, run, status=status, output=output, error=error, now=now, partial=partial)
         return
     tally: ingest.Tally | None = None
