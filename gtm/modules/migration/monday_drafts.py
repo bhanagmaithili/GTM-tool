@@ -89,7 +89,7 @@ async def run_drafts(session: AsyncSession, state: MigrationSettingsRecord, now:
     conf = await engine.settings(session)
     started = await _started_today(session, conf, now)
     enrolled = skipped = 0
-    reasons: dict[str, int] = dict((job.report or {}).get("skipped_reasons") or {})
+    reasons: dict[str, int] = {}
     left = 0
     touched = await _recently_touched(session, [person.id for people in found.values() for person in people], now)
     for rep, people in found.items():

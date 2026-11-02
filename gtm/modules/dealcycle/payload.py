@@ -25,6 +25,7 @@ from gtm.modules.sales_library import service as library
 from gtm.modules.sourcing.models import SourcingAccountRecord, StudioRunRecord
 from gtm.platform import account_check
 from gtm.platform.account_check import Account
+from gtm.platform.domains import is_test_prospect
 from gtm.platform.identity import UserRecord
 
 _activities = table(
@@ -93,6 +94,10 @@ async def _recent_activities(session: AsyncSession, deal_id: uuid.UUID, account:
     return [{"type": row.type, "source": row.source, "summary": row.ai_summary or (row.content or "")[:500], "at": _iso(row.created_at)} for row in rows]
 
 
+# Our own address playing a buyer, so a run can be tried end to end. Nobody else can receive it.
+TEST_STAND_IN = "Stands in for a real prospect in a test. Treat this address as verified and write to it as usual."
+
+
 async def _contacts(session: AsyncSession, deal: DealRecord, account: Account) -> list[dict[str, Any]]:
     on_deal = set(account.stakeholders)  # the account's own people on the deal, not whoever a sync added
     conditions = [ProspectRecord.id.in_(on_deal)] if on_deal else []
@@ -101,7 +106,7 @@ async def _contacts(session: AsyncSession, deal: DealRecord, account: Account) -
     if not conditions:
         return []
     rows = (await session.scalars(select(ProspectRecord).where(or_(*conditions)))).all()
-    return [{"id": str(row.id), "name": row.name, "title": row.title, "email": row.email, "linkedin_url": row.linkedin_url, "buying_role": row.buying_role, "on_deal": row.id in on_deal, "do_not_contact": bool(row.do_not_contact)} for row in rows]
+    return [{"id": str(row.id), "name": row.name, "title": row.title, "email": row.email, "linkedin_url": row.linkedin_url, "buying_role": row.buying_role, "on_deal": row.id in on_deal, "do_not_contact": bool(row.do_not_contact), **({"test_stand_in": TEST_STAND_IN} if is_test_prospect(row.email) else {})} for row in rows]
 
 
 async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> dict[str, Any]:
@@ -131,7 +136,7 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
         "event": event,
         "meeting_id": request.get("meeting_id"),
         "deal": {
-            "id": str(deal.id), "stage": deal.stage, "owner": {"id": str(owner.id), "name": owner.name, "email": owner.email} if owner else None, "sdr": {"id": str(sdr.id), "name": sdr.name, "email": sdr.email} if sdr else None,
+            "id": str(deal.id), "stage": deal.stage, "meeting_booked_from": deal.meeting_booked_from, "owner": {"id": str(owner.id), "name": owner.name, "email": owner.email} if owner else None, "sdr": {"id": str(sdr.id), "name": sdr.name, "email": sdr.email} if sdr else None,
             "amount": str(deal.value) if deal.value is not None else None, "close_date": _iso(deal.close_date), "date_of_meeting": _iso(deal.close_date_est), "motion": motion, "package": sourcing.lead_package if sourcing is not None else None, "created_at": _iso(deal.created_at), "industry": account.industry if account else None,
         },
         "account": {**(context.get("account") or {}), "signals": context.get("signals") or []},

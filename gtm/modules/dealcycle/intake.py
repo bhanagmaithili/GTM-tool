@@ -238,7 +238,7 @@ async def apply(session: AsyncSession, run: StudioRunRecord, deal: DealRecord, o
     documents = await _save_documents(session, run, deal, reading.documents, now)
     if reading.intro_missing and not drafted:
         # The invite brings another run, which writes the intro. Until then whoever sends it should know why there isn't one.
-        await tell.bell(session, sender_for(deal, "deal.intro_email"), BELL_NUDGE, f"No intro yet: {deal.name}", f"The agent couldn't write the intro. It still needs: {reading.intro_missing}. It'll write one when the invite is on the deal.", deal.id, now, dedupe=f"intro_missing:{deal.id}")
+        await tell.bell(session, sender_for(deal, "deal.intro_email"), BELL_NUDGE, f"No intro yet: {deal.name}", f"The agent couldn't write the intro. It still needs: {reading.intro_missing}." + ("" if request.get("meeting_id") else " It'll write one when the invite is on the deal."), deal.id, now, dedupe=f"intro_missing:{deal.id}")
     brief, highlights = reading.brief, reading.highlights
     if brief or highlights:
         state.brief, state.highlights, state.brief_at = brief or state.brief, highlights or state.highlights, now

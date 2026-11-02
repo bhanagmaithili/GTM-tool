@@ -609,9 +609,20 @@ async def test_a_run_with_no_invite_tells_whoever_sends_the_intro_why_there_isnt
     await finish(db_session, await fake_run(db_session, deal, event=BOOKED), output)
     who = sdr.user_id if deal.sdr_id else ae.user_id
     told = (await db_session.execute(text("SELECT title, body FROM notifications WHERE user_id = :id AND title LIKE 'No intro yet%'"), {"id": who})).all()
-    assert len(told) == 1 and "meeting title, date, attendees" in told[0].body
+    assert len(told) == 1 and "meeting title; date; attendees." in told[0].body and "when the invite is on the deal" in told[0].body
 
 
 def test_a_written_intro_says_nothing_about_what_was_missing():
     reading = contract.read({"intro": {"drafts": [{"prompt_key": "deal.intro_email", "to": ["a@b.example"], "subject": "Hi", "body": "Hello"}], "missing_collateral": ["explainer video"]}})
     assert reading.intro_missing is None
+
+
+async def test_a_test_prospect_is_marked_as_a_stand_in_and_the_meeting_source_goes_to_the_agent(db_session):
+    _, _, company, deal = await scene(db_session)
+    deal.meeting_booked_from = "linkedin"
+    await make_prospect(db_session, company, email="rakesh+tp1@beacon.li", first_name="Alex", last_name="Morgan")
+    await make_prospect(db_session, company, email="dana@acme.example", first_name="Dana", last_name="Reed")
+    data = json.loads((await payload.build(db_session, await fake_run(db_session, deal, event=BOOKED), NOW))["data"])
+    people = {person["email"]: person for person in data["contacts"]}
+    assert people["rakesh+tp1@beacon.li"]["test_stand_in"] and "test_stand_in" not in people["dana@acme.example"]
+    assert data["deal"]["meeting_booked_from"] == "linkedin"

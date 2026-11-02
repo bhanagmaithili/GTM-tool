@@ -39,8 +39,8 @@ def _missing(value: Any) -> str | None:
     """What the agent says it still needs, in words."""
     if isinstance(value, dict):
         value = [*value.keys()] if all(isinstance(item, (bool, type(None))) for item in value.values()) else [*value.values()]
-    items = [str(item).strip() for item in _list(value) if str(item).strip()]
-    return ", ".join(items) or _text(value)
+    items = [str(item).strip().rstrip(".") for item in _list(value) if str(item).strip()]
+    return "; ".join(items) or (_text(value) or "").rstrip(".") or None
 
 
 def unwrap_prep(value: Any) -> Any:
