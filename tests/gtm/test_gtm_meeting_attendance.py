@@ -220,13 +220,22 @@ async def test_a_note_placed_by_time_that_names_another_meeting_doesnt_show_or_c
     monkeypatch.setattr(ai, "claude_client", lambda: client)
     meeting = await _meeting(db_session, account, now - timedelta(days=1), title="Vistex Daily Cadence")
     await _note(db_session, meeting, rep, subject="Notes: 'Westbridge x Beacon' 1 Sept 2026", matched_by="time")
+    await _note(db_session, meeting, rep, subject="Notes: 'BillTrust - Internal Daily Sync' 1 Sept 2026", matched_by="time", body="Another call, one word in common.")
     await _note(db_session, meeting, rep, subject="Meeting on 28 Aug 2026 at 5:12 PM IST", matched_by="time", body="Kim said yes.")
     await _note(db_session, meeting, rep, subject="Notes: 'Vistex Daily Cadence' 1 Sept 2026", matched_by="time", body="Ours, by name.")
 
     page = (await api.get(f"/api/v2/meetings/{meeting}", headers=bearer(token_for(rep, "ae")))).json()
     assert sorted(note["text"] for note in page["notetaker_notes"]) == ["Kim said yes.", "Ours, by name."]
     # Still on record.
-    assert (await db_session.execute(text("SELECT count(*) FROM meeting_notes WHERE meeting_id = :id"), {"id": meeting})).scalar() == 3
+    assert (await db_session.execute(text("SELECT count(*) FROM meeting_notes WHERE meeting_id = :id"), {"id": meeting})).scalar() == 4
+
+
+def test_a_note_needs_as_much_of_a_meetings_name_to_stay_as_it_needs_to_be_placed():
+    title = "Darwinbox Daily Cadence"
+    assert notetaker.names_another("Notes: 'BillTrust - Internal Daily Sync' 1 Sept 2026", "time", title)
+    assert not notetaker.names_another("Notes: 'Darwinbox Daily' 1 Sept 2026", "time", title)
+    assert not notetaker.names_another("Notes: 'BillTrust - Internal Daily Sync' 1 Sept 2026", "title", title)
+    assert not notetaker.names_another("Meeting on 28 Aug 2026 at 5:12 PM IST", "time", title)
 
 
 def test_a_note_naming_a_meeting_is_never_placed_by_when_it_arrived():

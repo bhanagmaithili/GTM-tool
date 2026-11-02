@@ -31,6 +31,7 @@ AFTER = timedelta(minutes=15)
 JUST_ENDED = timedelta(hours=3)
 TEAM_MEETINGS = 200
 MAX_TEXT = 40_000
+SAME_NAME = 0.5  # The share of the words in a note's subject a meeting's title needs to be the meeting it names.
 
 notes_table = table(
     "meeting_notes", column("id", UUID), column("meeting_id", UUID), column("user_id", UUID), column("provider", String),
@@ -95,6 +96,10 @@ def _words(text: str | None) -> set[str]:
     return {w for w in re.findall(r"[a-z0-9]{3,}", (text or "").lower()) if w not in COMMON}
 
 
+def _shared(wanted: set[str], title: str | None) -> float:
+    return len(wanted & _words(title)) / len(wanted)
+
+
 def _codes(text: str | None) -> set[str]:
     return {c.lower() for c in MEET_CODE.findall(text or "")} | set(ZOOM_ID.findall(text or ""))
 
@@ -118,8 +123,8 @@ def best_meeting(rows: list[Any], subject: str, text: str, at: datetime) -> tupl
         return linked[0].id, "link"
     wanted = _words(title_of(subject))
     if wanted:
-        scored = sorted(((len(wanted & _words(r.title)) / len(wanted), -abs((at - r.scheduled_at).total_seconds()), r.id) for r in rows), reverse=True)
-        if scored and scored[0][0] >= 0.5 and (len(scored) == 1 or scored[0][:2] != scored[1][:2]):
+        scored = sorted(((_shared(wanted, r.title), -abs((at - r.scheduled_at).total_seconds()), r.id) for r in rows), reverse=True)
+        if scored and scored[0][0] >= SAME_NAME and (len(scored) == 1 or scored[0][:2] != scored[1][:2]):
             return scored[0][2], "title"
         return None, None  # it names a meeting, and this isn't it, whenever it arrived
     ended = [r for r in rows if at - JUST_ENDED <= r.scheduled_at <= at]
@@ -129,9 +134,9 @@ def best_meeting(rows: list[Any], subject: str, text: str, at: datetime) -> tupl
 
 
 def names_another(subject: str | None, matched_by: str | None, title: str | None) -> bool:
-    """Notes placed by when they arrived, whose subject names a different meeting: these were never this meeting's."""
+    """Notes placed by when they arrived, whose subject names a different meeting: these were never this meeting's. One word in common, like "daily", doesn't make it the same meeting."""
     wanted = _words(title_of(subject or ""))
-    return matched_by == "time" and bool(wanted) and not wanted & _words(title)
+    return matched_by == "time" and bool(wanted) and _shared(wanted, title) < SAME_NAME
 
 
 async def candidates(session: AsyncSession, user_id: uuid.UUID, email: str, at: datetime) -> list[Any]:
