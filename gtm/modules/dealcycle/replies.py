@@ -1,6 +1,7 @@
 """Replies before a meeting (spec 33.2): what the agent read in them, and what happens next. Anything needing a calendar waits for the worker."""
 from __future__ import annotations
 
+import hashlib
 import uuid
 from datetime import date, datetime
 from email.utils import parseaddr
@@ -83,9 +84,18 @@ async def _sender_of_last_reply(session: AsyncSession, deal_id: uuid.UUID) -> st
     return parseaddr(sender)[1].lower() or None if sender else None
 
 
+async def _tell_the_ae(session: AsyncSession, deal: DealRecord, reply: dict[str, Any], now: datetime) -> None:
+    """What the agent read in a reply that someone should act on. The same words aren't told twice."""
+    alert = str(reply.get("ae_alert") or "").strip()
+    if alert:
+        digest = hashlib.sha256(alert.encode()).hexdigest()[:16]
+        await tell.nudge(session, deal.assigned_to_id or deal.sdr_id, BELL_NUDGE, f"From their reply: {deal.name}", alert, deal, now, dedupe=f"ae_alert:{deal.id}:{digest}")
+
+
 async def handle(session: AsyncSession, deal: DealRecord, state: DealStateRecord, meeting: MeetingStateRecord | None, reply: dict[str, Any], now: datetime) -> None:
     """What the run read in a reply (Studio's classification). Its own drafts are saved first, so a thank-you it wrote isn't asked for twice."""
     await _mark_replied(session, deal, reply, now)
+    await _tell_the_ae(session, deal, reply, now)
     kind = reply.get("classification")
     meeting_id = str(meeting.meeting_id) if meeting is not None else None
     if kind == contract.ANSWERED:

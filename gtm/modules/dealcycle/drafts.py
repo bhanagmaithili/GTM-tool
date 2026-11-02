@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from pydantic import BaseModel, Field
-from sqlalchemy import Boolean, String, Text, column, select, table
+from sqlalchemy import Boolean, String, Text, column, func, select, table
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -33,7 +33,7 @@ _AGENT_SAID_PRICING = re.compile(r"contains_pricing\W+true", re.I)
 _connections = table("user_email_connections", column("user_id", UUID(as_uuid=True)), column("email_address", String), column("is_active", Boolean))
 _activities = table(
     "activities", column("id", UUID(as_uuid=True)), column("deal_id", UUID(as_uuid=True)), column("type", String), column("source", String), column("medium", String), column("content", Text), column("email_message_id", String), column("email_subject", String),
-    column("email_from", String), column("email_to", Text), column("email_cc", Text), column("created_at"), column("metadata", JSONB), column("created_by_id", UUID(as_uuid=True)),
+    column("email_from", String), column("email_to", Text), column("email_cc", Text), column("created_at"), column("metadata", JSONB), column("created_by_id", UUID(as_uuid=True)), column("contact_id", UUID(as_uuid=True)),
 )  # fmt: skip
 SEND_BATCH = 20
 _STUCK = timedelta(minutes=15)
@@ -253,9 +253,19 @@ def _with_attachments(row: DealDraftRecord) -> str:
     return f"{row.body or ''}\n\n" + "\n".join(links) if links else (row.body or "")
 
 
+async def _first_contact(session: AsyncSession, row: DealDraftRecord) -> uuid.UUID | None:
+    """Who it went to, so it's on their record too. Their own account's person, if two share an address."""
+    addresses = [email.strip().lower() for email in row.to_emails or [] if email]
+    if not addresses:
+        return None
+    company = await session.scalar(select(DealRecord.company_id).where(DealRecord.id == row.deal_id))
+    rows = (await session.execute(select(ProspectRecord.id, ProspectRecord.company_id).where(func.lower(ProspectRecord.email).in_(addresses)))).all()
+    return next((found.id for found in rows if found.company_id == company), rows[0].id if rows else None)
+
+
 async def _record(session: AsyncSession, row: DealDraftRecord, sender: str, message_id: str | None, thread_id: str | None, now: datetime) -> None:
     await session.execute(_activities.insert().values(
-        id=uuid.uuid4(), deal_id=row.deal_id, type="email", source="deal_cycle", medium="email", content=plain_links(row.body or ""), email_message_id=message_id, email_subject=row.subject, email_from=sender, email_to=", ".join(row.to_emails or []), email_cc=", ".join(row.cc_emails or []),
+        id=uuid.uuid4(), deal_id=row.deal_id, contact_id=await _first_contact(session, row), type="email", source="deal_cycle", medium="email", content=plain_links(row.body or ""), email_message_id=message_id, email_subject=row.subject, email_from=sender, email_to=", ".join(row.to_emails or []), email_cc=", ".join(row.cc_emails or []),
         created_at=now, metadata={"gmail_thread_id": thread_id, "synced_by_email": sender, "prompt_key": row.prompt_key, "prompt_version": row.prompt_version}, created_by_id=row.sender_id,
     ))  # fmt: skip
     deal = await session.get(DealRecord, row.deal_id)

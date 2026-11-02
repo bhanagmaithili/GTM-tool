@@ -126,6 +126,33 @@ async def test_a_decline_waits_for_the_calendar_and_a_draft_that_promised_a_time
     assert (await db_session.get(DealStateRecord, deal.id)).pending_calendar[0]["kind"] == "cancelled"
 
 
+async def test_an_answer_with_no_subject_takes_the_threads_and_answers_the_last_message(db_session):
+    _, _, _, deal = await scene(db_session)
+    await db_session.execute(text("INSERT INTO activities (id, deal_id, type, source, email_from, email_subject, email_message_id, created_at) VALUES (:id, :deal, 'email', 'personal_email_sync', 'dana@acme.example', 'Your intro', '<dana-1@acme.example>', :at)"), {"id": uuid.uuid4(), "deal": deal.id, "at": NOW})
+    reply = {"classification": "other", "drafts": [{"prompt_key": "deal.reply", "to": ["dana@acme.example"], "subject": None, "thread_reply": True, "body": "Thanks Dana."}]}
+    await finish(db_session, await fake_run(db_session, deal, event=REPLY), {"reply": reply})
+    row = await db_session.scalar(select(_d).where(_d.deal_id == deal.id, _d.prompt_key == "deal.reply"))
+    assert row.subject == "Re: Your intro" and row.in_reply_to == "<dana-1@acme.example>" and row.why == "They wrote back, and this answers them."
+    assert not [flag for flag in row.flags or [] if "subject" in flag]
+
+
+async def test_an_email_with_no_subject_anywhere_says_so_before_anyone_approves_it(db_session):
+    _, _, _, deal = await scene(db_session)
+    reply = {"classification": "other", "drafts": [{"prompt_key": "deal.reply", "to": ["dana@acme.example"], "subject": "", "body": "Thanks Dana."}]}
+    await finish(db_session, await fake_run(db_session, deal, event=REPLY), {"reply": reply})
+    row = await db_session.scalar(select(_d).where(_d.deal_id == deal.id, _d.prompt_key == "deal.reply"))
+    assert row.subject is None and "It has no subject yet. Add one before approving." in row.flags
+
+
+async def test_what_the_agent_wants_the_ae_to_know_reaches_them_once(db_session):
+    ae, _, _, deal = await scene(db_session)
+    reply = {"classification": "other", "ae_alert": "The MSA is waiting on their GC's signature."}
+    for _ in range(2):
+        await finish(db_session, await fake_run(db_session, deal, event=REPLY), {"reply": reply})
+    bells = (await db_session.execute(text("SELECT title, body FROM notifications WHERE user_id = :id AND body = :body"), {"id": ae.user_id, "body": reply["ae_alert"]})).all()
+    assert [row.title for row in bells] == [f"From their reply: {deal.name}"]
+
+
 async def test_a_reply_saying_something_else_only_saves_its_draft(db_session):
     _, _, _, deal = await scene(db_session)
     reply = {"classification": "other", "drafts": [{"prompt_key": "deal.mom", "to": ["dana@acme.example"], "subject": "Hi", "body": "Hello"}]}
