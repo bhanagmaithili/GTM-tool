@@ -103,7 +103,7 @@ export function AccountHeader({ account, options, canEdit, canMerge, canDelete, 
             ) : account.shared ? (
               <Tag color="green">Also in Marketing Inbound</Tag>
             ) : null}
-            <span className="ml-1 inline-flex items-center gap-2 text-xs text-fg-muted">
+            <span className="ml-1 inline-flex max-w-full flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-muted">
               <span className="inline-flex items-center gap-1">
                 AE <Person name={account.owner?.name} />
               </span>

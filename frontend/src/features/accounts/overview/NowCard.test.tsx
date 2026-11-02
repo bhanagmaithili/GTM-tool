@@ -74,6 +74,14 @@ describe("NowCard", () => {
     expect(screen.queryByRole("button", { name: "Add people to a sequence" })).not.toBeInTheDocument();
   });
 
+  it("doesn't call a customer not started", () => {
+    engagement = { engagement: { state: "not_started", label: "Not started", reason: "", last_rep: null, last_client: null }, committee: [] };
+    show({ account: account({ is_customer: true }) });
+
+    expect(screen.getByText("A customer, with no open deal.")).toBeInTheDocument();
+    expect(screen.queryByText(/Not started/)).not.toBeInTheDocument();
+  });
+
   it("says when nobody has started, and a reader gets no button", () => {
     engagement = { engagement: { state: "not_started", label: "Not started", reason: "", last_rep: null, last_client: null }, committee: [] };
     show();

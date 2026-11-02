@@ -63,6 +63,23 @@ describe("Committee", () => {
     expect(screen.getByRole("button", { name: /See all 12 people/ })).toBeInTheDocument();
   });
 
+  it("shares the 8 across roles, so a big role leaves no other role empty", () => {
+    const openTab = vi.fn();
+    const buyers = Array.from({ length: 10 }, (_, index) => person(`b${index}`, `Buyer ${index}`, "VP"));
+    const champions = Array.from({ length: 3 }, (_, index) => person(`c${index}`, `Champion ${index}`, "Director"));
+    const adjacent = [person("a0", "Adjacent 0", "Manager")];
+    engagement = { ...base, prospects: 14, committee: [role("economic_buyer", "Economic Buyer", buyers), role("champion", "Champion", champions), role("adjacent", "Adjacent", adjacent)] };
+    show(openTab);
+
+    expect(screen.getAllByRole("link")).toHaveLength(8);
+    expect(screen.getByText("Buyer 3")).toBeInTheDocument();
+    expect(screen.queryByText("Buyer 4")).not.toBeInTheDocument();
+    expect(screen.getByText("Champion 2")).toBeInTheDocument();
+    expect(screen.getByText("Adjacent 0")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "+6 more" }));
+    expect(openTab).toHaveBeenCalledWith("prospects");
+  });
+
   it("folds untagged people into one row until asked", () => {
     engagement = { ...base, committee: [role("unknown", "Unknown", [person("p1", "Jordan Vale", "Manager")])] };
     show();

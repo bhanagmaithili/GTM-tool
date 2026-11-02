@@ -28,6 +28,21 @@ function PersonRow({ person, back }: { person: CommitteeMember; back: object }) 
   );
 }
 
+/** Who to show when there are more than fit: the roles take turns, so one big role can't push the others off. */
+function share(roles: CommitteeRole[]): Map<string, CommitteeMember[]> {
+  const shown = new Map(roles.map((role) => [role.persona, [] as CommitteeMember[]]));
+  let room = SHOWN;
+  for (let turn = 0; room > 0 && roles.some((role) => role.people.length > turn); turn += 1) {
+    for (const role of roles) {
+      if (room > 0 && role.people[turn]) {
+        shown.get(role.persona)?.push(role.people[turn]);
+        room -= 1;
+      }
+    }
+  }
+  return shown;
+}
+
 /** The buying committee as roles and gaps. A required role only reads as empty when nobody untagged could be filling it. */
 export function Committee({ account, openTab }: { account: { id: string; name: string }; openTab: (tab: string) => void }) {
   const engagement = useGetAccountEngagement(account.id);
@@ -42,7 +57,7 @@ export function Committee({ account, openTab }: { account: { id: string; name: s
   const ordered: CommitteeRole[] = [...named.filter((role) => REQUIRED.has(role.persona)), ...named.filter((role) => !REQUIRED.has(role.persona) && role.people.length)];
   const untagged = e.committee.find((role) => role.persona === "unknown")?.people ?? [];
   const senior = untagged.filter((person) => isSenior(person.title));
-  let room = SHOWN;
+  const shown = share(ordered);
   // Said once: the gap is the same for every empty required role.
   let explained = false;
 
@@ -56,8 +71,8 @@ export function Committee({ account, openTab }: { account: { id: string; name: s
       </div>
       <ul className="flex flex-col gap-1.5">
         {ordered.map((role) => {
-          const people = role.people.slice(0, Math.max(room, 0));
-          room -= people.length;
+          const people = shown.get(role.persona) ?? [];
+          const more = role.people.length - people.length;
           return (
             <li key={role.persona} className="grid grid-cols-[minmax(0,1fr)] gap-1 sm:grid-cols-[8.5rem_minmax(0,1fr)]">
               <Tooltip content={role.hint ?? role.label}>
@@ -68,6 +83,11 @@ export function Committee({ account, openTab }: { account: { id: string; name: s
                   {people.map((person) => (
                     <PersonRow key={person.id} person={person} back={back} />
                   ))}
+                  {more ? (
+                    <button type="button" className="self-start text-xs text-fg-muted hover:text-fg hover:underline" onClick={() => openTab("prospects")}>
+                      +{more} more
+                    </button>
+                  ) : null}
                 </div>
               ) : senior.length ? (
                 explained ? (
