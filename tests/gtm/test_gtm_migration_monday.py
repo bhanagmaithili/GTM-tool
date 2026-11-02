@@ -313,6 +313,18 @@ async def test_it_can_go_early_once_prospecting_and_linkedin_are_done(db_session
     assert await _enrolled(db_session, ids[0]) is not None
 
 
+async def test_drafts_can_be_held_until_someone_says_go(db_session):
+    actor = await started(db_session)
+    _, ids, _ = await _eligible(db_session)
+    await _ready_jobs(db_session)
+    await service.stop(db_session, actor, "M10", NOW)
+    await monday_drafts.run_drafts(db_session, await service.settings_of(db_session), NOW)
+    assert await _enrolled(db_session, ids[0]) is None and (await job(db_session, "M10")).status == "stopped"
+    await service.resume(db_session, actor, "M10", NOW)
+    await monday_drafts.run_drafts(db_session, await service.settings_of(db_session), NOW)
+    assert await _enrolled(db_session, ids[0]) is not None
+
+
 async def test_who_gets_a_draft_and_who_doesnt(db_session):
     await started(db_session)
     rep, ok, company = await _eligible(db_session, people=1)

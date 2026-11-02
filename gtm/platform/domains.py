@@ -18,6 +18,10 @@ from gtm.platform.config import get_settings
 
 OUR_DOMAINS = frozenset({"beacon.li", "beaconli.com", "beaconli.co", "beaconai.co"})
 TEST_PROSPECT_DOMAIN = "beacon.li"
+PERSONAL_MAIL = frozenset({
+    "gmail.com", "googlemail.com", "yahoo.com", "yahoo.co.in", "yahoo.co.uk", "outlook.com", "hotmail.com", "hotmail.co.uk", "live.com", "msn.com",
+    "icloud.com", "me.com", "aol.com", "proton.me", "protonmail.com", "yandex.com", "zoho.com", "gmx.com", "mail.com", "rediffmail.com", "ymail.com",
+})  # fmt: skip
 _TEST_TAGS = r"\+(?:testprospect[0-9]*|tp[0-9]+)"
 # The same rule for a database's regular expressions.
 TEST_PROSPECT_PATTERN = rf"^[^+@]+{_TEST_TAGS}@beacon\.li$"
@@ -45,6 +49,11 @@ def addresses(value: object) -> list[str]:
 def domain_of(value: object) -> str:
     found = addresses(value)
     return found[0].rsplit("@", 1)[1] if found else ""
+
+
+def is_personal_mail(value: object) -> bool:
+    """A personal mailbox, not a work address, so a campaign doesn't write to it."""
+    return domain_of(value) in PERSONAL_MAIL
 
 
 def is_test_prospect(value: object) -> bool:

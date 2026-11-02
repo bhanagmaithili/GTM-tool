@@ -34,8 +34,9 @@ async def test_the_page_and_the_sender_agree_on_who_can_be_emailed(api, db_sessi
         "elsewhere": await make_prospect(db_session, account, email_grade="A", email_status="elsewhere"),
         "opted_out": await make_prospect(db_session, account, do_not_contact=True, do_not_contact_reason="Opted out in the campaign history"),
         "no_address": await make_prospect(db_session, account, email=None),
+        "personal": await make_prospect(db_session, account, email="pat@gmail.com", email_grade="A", email_status="valid"),
     }
-    wanted = {"existing": True, "graded_a": True, "found_ungraded": False, "bounced": False, "elsewhere": False, "opted_out": False, "no_address": False}
+    wanted = {"personal": False, "existing": True, "graded_a": True, "found_ungraded": False, "bounced": False, "elsewhere": False, "opted_out": False, "no_address": False}
     rows = (await api.get(f"/api/v2/prospects?tz=UTC&account_id={account}&limit=50", headers=bearer(token))).json()["items"]
     shown = {row["id"]: row["email_sendable"] for row in rows}
     assert {name: shown[str(pid)] for name, pid in people.items()} == wanted
@@ -48,7 +49,7 @@ async def test_the_page_and_the_sender_agree_on_who_can_be_emailed(api, db_sessi
     sendable = await _ids(api, token, f"account_id={account}&email=sendable&limit=50")
     held = await _ids(api, token, f"account_id={account}&email=do_not_send&limit=50")
     assert sendable == {str(people["existing"]), str(people["graded_a"])}
-    assert held == {str(people[name]) for name in ("found_ungraded", "bounced", "elsewhere", "opted_out")}
+    assert held == {str(people[name]) for name in ("found_ungraded", "bounced", "elsewhere", "opted_out", "personal")}
 
 
 async def test_buying_role_and_prospecting_state_filter_the_list(api, db_session):

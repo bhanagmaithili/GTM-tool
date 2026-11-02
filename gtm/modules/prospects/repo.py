@@ -30,6 +30,7 @@ from gtm.modules.prospects.vocabulary import (
     UNREVIEWED,
 )
 from gtm.modules.sequences.rules import SENDABLE_GRADES, UNSENDABLE_EMAIL_STATUSES
+from gtm.platform.domains import PERSONAL_MAIL
 from gtm.platform.identity import UserRecord
 
 UNASSIGNED = "__unassigned__"
@@ -186,6 +187,7 @@ def sendable_email():
     return and_(
         P.email.is_not(None),
         P.email != "",
+        func.split_part(func.lower(P.email), "@", 2).not_in(tuple(PERSONAL_MAIL)),
         or_(P.email_grade.is_(None), P.email_grade.in_(tuple(SENDABLE_GRADES))),
         func.coalesce(P.email_status, "unknown").not_in(tuple(UNSENDABLE_EMAIL_STATUSES)),
         P.do_not_contact.is_not(True),
