@@ -99,20 +99,25 @@ async def ignore(session: AsyncSession, actor: Actor, row_id: uuid.UUID, now: da
     await session.commit()
 
 
+async def revisit_task(session: AsyncSession, kind: str, entity: uuid.UUID, name: str, key: uuid.UUID, on: date, now: datetime) -> None:
+    """A task comes up for Annie on that day."""
+    annie = await session.scalar(select(UserRecord.id).where(UserRecord.email == ANNIE))
+    await session.execute(
+        text("INSERT INTO tasks (id, entity_type, entity_id, task_type, title, status, priority, source, recommended_action, system_key, due_at, assigned_to_id, created_at, updated_at) VALUES (:id, :kind, :entity, 'system', :title, 'open', 'medium', :source, :action, :key, :due, :annie, :now, :now)"),
+        {"id": uuid.uuid4(), "kind": kind, "entity": entity, "title": f"Revisit {name}"[:500], "source": TASK_SOURCE, "action": REVISIT_ACTION, "key": f"migration:revisit:{key}", "due": datetime(on.year, on.month, on.day), "annie": annie, "now": now},
+    )
+
+
 async def revisit(session: AsyncSession, actor: Actor, row_id: uuid.UUID, on: date, now: datetime) -> None:
     """It goes quiet on the warm schedule, and a task comes up for Annie on that day."""
     if on <= now.date():
         raise Unprocessable("Choose a day in the future.")
     row = await _row(session, actor, row_id)
-    annie = await session.scalar(select(UserRecord.id).where(UserRecord.email == ANNIE))
     row.status, row.review_after = "ignored", on
     row.ignore_reason = "review_later"
     _reviewed(row, actor, now)
     company = await session.get(AccountRecord, row.company_id) if row.company_id else None
     if company is not None:
         company.priority_tag = AGENCY_TAG
-    await session.execute(
-        text("INSERT INTO tasks (id, entity_type, entity_id, task_type, title, status, priority, source, recommended_action, system_key, due_at, assigned_to_id, created_at, updated_at) VALUES (:id, :kind, :entity, 'system', :title, 'open', 'medium', :source, :action, :key, :due, :annie, :now, :now)"),
-        {"id": uuid.uuid4(), "kind": "company" if row.company_id else "sourcing_account", "entity": row.company_id or row.id, "title": f"Revisit {row.company_name}"[:500], "source": TASK_SOURCE, "action": REVISIT_ACTION, "key": f"migration:revisit:{row.id}", "due": datetime(on.year, on.month, on.day), "annie": annie, "now": now},
-    )
+    await revisit_task(session, "company" if row.company_id else "sourcing_account", row.company_id or row.id, row.company_name, row.id, on, now)
     await session.commit()

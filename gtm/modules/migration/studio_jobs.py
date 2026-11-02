@@ -215,9 +215,10 @@ async def run_prospecting(session: AsyncSession, state: MigrationSettingsRecord,
         logger.warning("M7: %s", easing)
     job.stop_reason = easing or (None if slot is not None else "Waiting: the prospecting slot has no webhook yet.")
     limit = PROSPECT_RUNS_AT_ONCE // 2 if easing else PROSPECT_RUNS_AT_ONCE
+    set_aside = eligibility.set_aside(now.date())
     while slot is not None and active < limit:
         rows = (await session.execute(
-            select(_p).join(AccountRecord, AccountRecord.id == _p.company_id).where(_p.status == eligibility.PLANNED, _p.mode.in_(eligibility.RUNS))
+            select(_p).join(AccountRecord, AccountRecord.id == _p.company_id).where(_p.status == eligibility.PLANNED, _p.mode.in_(eligibility.RUNS), _p.company_id.not_in(set_aside))
             .order_by(AccountRecord.updated_at.desc()).limit(PROSPECT_BATCH).with_for_update(skip_locked=True, of=_p)
         )).scalars().all()  # fmt: skip
         if not rows:
@@ -229,7 +230,7 @@ async def run_prospecting(session: AsyncSession, state: MigrationSettingsRecord,
             row.status, row.run_id, row.updated_at = eligibility.QUEUED, run.id, now
         active += 1
         _bump(job, accounts_queued=len(rows))
-    left = await session.scalar(select(func.count()).select_from(_p).where(_p.status.in_((eligibility.PLANNED, eligibility.QUEUED, eligibility.RUNNING)))) or 0
+    left = await session.scalar(select(func.count()).select_from(_p).where(_p.status.in_((eligibility.PLANNED, eligibility.QUEUED, eligibility.RUNNING)), _p.company_id.not_in(set_aside))) or 0
     if not left and not active and slot is not None:
         held = await session.scalar(select(func.count()).select_from(_p).where(_p.status == eligibility.HELD)) or 0
         if held:
