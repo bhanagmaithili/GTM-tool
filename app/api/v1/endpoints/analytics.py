@@ -1899,6 +1899,7 @@ async def _compute_sales_dashboard(
 
     def _meeting_columns():
         return (
+            Meeting.id,
             Meeting.deal_id,
             Meeting.company_id,
             Meeting.owner_user_id,

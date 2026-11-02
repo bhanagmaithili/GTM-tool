@@ -123,3 +123,20 @@ async def test_a_demo_on_a_deal_without_an_account_is_in_its_list(db_session):
 
     assert _row(board, w["sdr"]).demos_done == 1
     assert [row.deal_id for row in (await _drill(db_session, "demos_done", w["sdr"])).rows] == [str(deal)]
+
+
+async def test_the_dashboard_loads_with_meetings_and_leaves_out_an_ignored_one(db_session):
+    w = await _people(db_session)
+    account = await make_account(db_session, name="Meeting Co")
+    when = utc_now_naive() - timedelta(hours=2)
+    meeting = dict(
+        company_id=account, owner_user_id=w["ae"], status="completed", external_source="tldv", is_internal=False, meeting_type="demo",
+        manually_linked=False, created_at=when, updated_at=when,
+    )  # fmt: skip
+    await insert_row(db_session, "meetings", **meeting, title="Intro", scheduled_at=when)
+    ignored = await insert_row(db_session, "meetings", **meeting, title="Not a sale", scheduled_at=when - timedelta(hours=3))
+    await insert_row(db_session, "meeting_ignores", meeting_id=ignored, created_by_id=w["ae"], created_at=when)
+
+    board = await _dashboard(db_session)
+
+    assert _row(board, w["ae"]).meetings == 1
