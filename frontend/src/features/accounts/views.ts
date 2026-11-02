@@ -56,7 +56,7 @@ export function viewsFor(persona: AccountsPersona, reviewer: boolean): View[] {
 }
 
 /** The state a view means: its own filters and sort, keeping the search and anything else picked by hand. */
-export function applyView(state: AccountListState, view: View): AccountListState {
+export function applyView(state: AccountListState, view: Pick<View, "patch"> & { id: string }): AccountListState {
   return { ...state, ...OWNED, ...view.patch, view: view.id, page: 0 } as AccountListState;
 }
 

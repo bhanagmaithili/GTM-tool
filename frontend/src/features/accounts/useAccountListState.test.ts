@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_SORT, toQuery, type AccountListState } from "./useAccountListState";
+import { DEFAULT_SORT, blankListState, filtersOf, noFilters, toQuery, type AccountListState } from "./useAccountListState";
 
 const empty: AccountListState = {
   status: [],
@@ -50,5 +50,17 @@ describe("toQuery", () => {
 
   it("keeps a zero upper bound: accounts with no prospects yet", () => {
     expect(toQuery({ ...empty, pmax: "0" }, false)).toEqual({ prospects_max: 0 });
+  });
+});
+
+describe("what a saved view keeps", () => {
+  it("keeps the filters, Mine and the sort, not the search, view or page", () => {
+    const filters = filtersOf({ ...blankListState(), q: "acme", view: "mine", page: 3, mine: true, sort: "late_desc", outreach: "late", open_deal: "true", status: ["cold"] });
+    expect(filters).toMatchObject({ mine: true, sort: "late_desc", outreach: "late", open_deal: "true", status: ["cold"] });
+    for (const dropped of ["q", "view", "page"]) expect(filters).not.toHaveProperty(dropped);
+  });
+
+  it("starts from every filter off", () => {
+    expect(noFilters()).toMatchObject({ status: [], mine: false, outreach: "", open_deal: "" });
   });
 });

@@ -1,7 +1,7 @@
 import { keepPreviousData } from "@tanstack/react-query";
 import type { SortingState } from "@tanstack/react-table";
 import { BarChart3, Building2, Download } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import { useChannelLabel } from "@/features/marketing/useChannels";
@@ -19,6 +19,7 @@ import { canEditAccount } from "./access";
 import { AccountBulkBar } from "./AccountBulkBar";
 import { AccountsActions } from "./AccountsActions";
 import { accountColumns, columnsForPersona } from "./accountColumns";
+import { AccountSavedViews } from "./AccountSavedViews";
 import { AccountStats } from "./AccountStats";
 import { AccountsToolbar } from "./AccountsToolbar";
 import { downloadAccountsCsv } from "./exportAccounts";
@@ -28,9 +29,8 @@ import { ACCOUNT_SORTS, PAGE_SIZE, useAccountListState } from "./useAccountListS
 import { useAccountSelection } from "./useAccountSelection";
 import { ListKeysHelp } from "./ListKeysHelp";
 import { useListKeys } from "./useListKeys";
-import { useViewCounts } from "./useViewCounts";
+import { useAccountViews } from "./useAccountViews";
 import { ViewTabs } from "./ViewTabs";
-import { applyView, isEdited, viewsFor, type View } from "./views";
 
 const SORT_FOR_COLUMN: Record<string, (desc: boolean) => ListAccountsSort> = {
   name_asc: (desc) => (desc ? "name_desc" : "name_asc"),
@@ -61,23 +61,8 @@ export function AccountsPage() {
   const persona = accountsPersona(me?.role);
   const canSales = useCan("review_sales_sourcing");
   const canPartner = useCan("review_partner_sourcing");
-  const views = useMemo(() => viewsFor(persona, usesReviewerViews(persona, canSales, canPartner)), [canPartner, canSales, persona]);
-  const [savedView, saveView] = usePreference<string | null>("accounts.view", null);
-  const counts = useViewCounts(views, Boolean(me));
-  const currentView = views.find((view) => view.id === state.view);
-  const pickView = useCallback(
-    (view: View) => {
-      saveView(view.id);
-      update(applyView(state, view));
-    },
-    [saveView, state, update],
-  );
-  // Opening /accounts with nothing in the URL starts on the person's view. A link with filters keeps exactly those.
-  useEffect(() => {
-    if (!me || state.view || location.search) return;
-    const start = views.find((view) => view.id === savedView) ?? views[0];
-    if (start) update(applyView(state, start));
-  }, [location.search, me, savedView, state, update, views]);
+  const reviewer = usesReviewerViews(persona, canSales, canPartner);
+  const { views, counts, pickView, edited, offerSave, resetView, saved, openSaved, saveCurrent, savedActiveId } = useAccountViews({ me, persona, reviewer, state, update });
   const { data: options } = useGetAccountOptions({ query: { staleTime: FIVE_MINUTES } });
   const { data: team } = useListTeamMembers({ query: { staleTime: FIVE_MINUTES } });
   // Wait for /me so reps don't load everyone's accounts before switching to theirs.
@@ -148,9 +133,6 @@ export function AccountsPage() {
   };
 
   const everyone = views.find((view) => view.id === "everyone" || view.id === "all");
-  const resetView = () => {
-    if (currentView) update(applyView({ ...state, status: [], tier: [], fit: [], disposition: [], event: [], intent: [], journey: [], hq: [], channel: [], q: "", batch: "" }, currentView));
-  };
   const empty = state.view === "no_owner" ? (
     <EmptyState title="Every account has an AE." />
   ) : state.mine && state.view === "mine" ? (
@@ -198,8 +180,10 @@ export function AccountsPage() {
           </>
         }
       />
-      <ViewTabs views={views} counts={counts} active={state.view} edited={isEdited(state, currentView)} onPick={pickView} onReset={resetView} dataIssues={isAdmin && usesReviewerViews(persona, canSales, canPartner)} />
-      <AccountsToolbar state={state} update={update} reset={resetView} hasFilters={isEdited(state, currentView)} options={options} summary={summary.data} team={team} marketing={persona === "marketing"} />
+      <ViewTabs views={views} counts={counts} active={state.view} edited={edited} onPick={pickView} onReset={resetView} dataIssues={isAdmin && reviewer}>
+        <AccountSavedViews views={saved.views} activeId={savedActiveId} onOpen={openSaved} onSave={saveCurrent} onDelete={saved.remove} offerSave={offerSave} readOnly={Boolean(me?.impersonated_by)} />
+      </ViewTabs>
+      <AccountsToolbar state={state} update={update} reset={resetView} hasFilters={edited} options={options} summary={summary.data} team={team} marketing={persona === "marketing"} />
       <AccountStats
         summary={summary.data}
         state={state}

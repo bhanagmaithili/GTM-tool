@@ -108,6 +108,19 @@ export function blankListState(): AccountListState {
   return parse(new URLSearchParams(), false);
 }
 
+/** What a saved view keeps: everything but the search, which view it's on, and the page. */
+export type AccountFilters = Omit<AccountListState, "q" | "view" | "page">;
+
+export function filtersOf(state: AccountListState): AccountFilters {
+  const { q: _q, view: _view, page: _page, ...filters } = state;
+  return filters;
+}
+
+/** Every filter off, for applying a saved view on a clean slate. */
+export function noFilters(): AccountFilters {
+  return filtersOf(blankListState());
+}
+
 /** The query the list endpoint takes for a state: filters only, or with sort and paging. */
 export function toQuery(state: AccountListState, withPaging = true): ListAccountsParams {
   const lists = Object.fromEntries(LIST_FIELDS.filter((field) => state[field].length).map((field) => [field, state[field]]));
