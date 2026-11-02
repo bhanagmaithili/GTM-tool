@@ -6,6 +6,7 @@
  */
 import type { DraftContactBuyingRole } from './draftContactBuyingRole';
 import type { DraftContactEmail } from './draftContactEmail';
+import type { DraftContactEmailCheck } from './draftContactEmailCheck';
 import type { DraftContactLinkedinUrl } from './draftContactLinkedinUrl';
 import type { DraftContactPhone } from './draftContactPhone';
 import type { DraftContactTimezone } from './draftContactTimezone';
@@ -15,6 +16,8 @@ import type { DraftContactWhyThisPerson } from './draftContactWhyThisPerson';
 export interface DraftContact {
   buying_role: DraftContactBuyingRole;
   email: DraftContactEmail;
+  /** On an email step: whether their address looks wrong, and what checking it found. */
+  email_check?: DraftContactEmailCheck;
   email_sendable: boolean;
   id: string;
   linkedin_url: DraftContactLinkedinUrl;

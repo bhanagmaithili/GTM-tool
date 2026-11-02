@@ -6,6 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from gtm.modules.prospect_runs.email_schemas import EmailCheck
 from gtm.platform.picklists import PicklistOption
 from gtm.platform.schemas import FieldSource, HistoryEntry, PersonRef
 from gtm.platform.types import UtcDatetime
@@ -133,6 +134,7 @@ class ProspectDetail(ProspectListItem):
     last_touched_at: UtcDatetime | None
     past_companies: list[str]
     source_detail: str | None = Field(description="Where the record came from, such as whose sheet it was on.")
+    email_check: EmailCheck | None = Field(None, description="Whether their address looks wrong, and what checking it found.")
     conflicts: list[FieldConflict]
 
 

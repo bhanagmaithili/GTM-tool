@@ -193,7 +193,7 @@ export function DealCycleCard({ card, tour, onChanged }: { card: CycleCard; tour
                   Edit
                 </Button>
               )}
-              <Button size="sm" variant="primary" disabled={busy || waitingOnPricing || card.status === "pending"} data-tour="cycle-approve" onClick={() => void act(() => (isDoc ? approveDealDocument(card.id) : approveDealDraft(card.id)), isDoc ? "Approved" : "Approved. It goes within a minute.")}>
+              <Button size="sm" variant="primary" disabled={busy || waitingOnPricing || card.rewriting || card.status === "pending"} data-tour="cycle-approve" onClick={() => void act(() => (isDoc ? approveDealDocument(card.id) : approveDealDraft(card.id)), isDoc ? "Approved" : "Approved. It goes within a minute.")}>
                 {isDoc ? "Approve" : "Approve and send"}
               </Button>
             </>

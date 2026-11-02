@@ -1,4 +1,5 @@
 import { AlertTriangle, Pencil, RotateCcw, SkipForward, Sparkles } from "lucide-react";
+import { useEffect, useRef } from "react";
 
 import type { RunView } from "@/shared/api/generated/model";
 import { cn } from "@/shared/lib/cn";
@@ -10,12 +11,15 @@ import { StepActionButton } from "./StepActionButton";
 import { KIND_ICON, KIND_TINT } from "./stepCopy";
 
 const OPEN = ["scheduled", "waiting", "attention", "queued"];
+const BESIDE_THE_CAMPAIGN = ["manual_task", "waiting_accept"];
 
 interface Props {
   run: RunView;
   prospectId: string;
   /** Their sequence is still going, so steps can be acted on. */
   live: boolean;
+  /** The step a link was sent to: it's brought into view and marked. */
+  focused?: boolean;
   onReview: (runId: string) => void;
   onSkip: (runId: string) => void;
   onRetry: (runId: string) => void;
@@ -25,13 +29,17 @@ interface Props {
 }
 
 /** One step for one person: what it is, when it happened or will, the words, and what you can do about it. */
-export function RunRow({ run, prospectId, live, onReview, onSkip, onRetry, onCallStep, onTouchStep, onChanged }: Props) {
+export function RunRow({ run, prospectId, live, focused = false, onReview, onSkip, onRetry, onCallStep, onTouchStep, onChanged }: Props) {
   const Icon = KIND_ICON[run.kind];
   const when = run.done_at ? formatDateTime(run.done_at) : run.due_at ? `Due ${formatDateTime(run.due_at)}` : null;
   const id = run.id;
   const manual = run.kind !== "email" && run.kind !== "instantly";
+  const row = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (focused) row.current?.scrollIntoView?.({ block: "center" });
+  }, [focused]);
   return (
-    <li className={cn("flex gap-3 py-3", run.status === "planned" && "opacity-70")}>
+    <li ref={row} className={cn("flex gap-3 py-3", run.status === "planned" && "opacity-70", focused && "-mx-2 rounded-md bg-accent-soft px-2")}>
       <span aria-hidden className={cn("mt-0.5 grid size-7 shrink-0 place-items-center rounded-md [&_svg]:size-3.5", KIND_TINT[run.kind])}>
         {Icon ? <Icon /> : null}
       </span>
@@ -70,8 +78,8 @@ export function RunRow({ run, prospectId, live, onReview, onSkip, onRetry, onCal
                 <RotateCcw /> Try again
               </Button>
             ) : null}
-            {/* A manual LinkedIn step sits beside the campaign: it's finished or dismissed from its task, and skipping it mustn't move the campaign on. */}
-            {OPEN.includes(run.status) && run.outcome !== "manual_task" ? (
+            {/* These sit beside the campaign: a manual LinkedIn step ends with its task and a message comes back when they accept, so skipping one mustn't move the campaign on. */}
+            {OPEN.includes(run.status) && !BESIDE_THE_CAMPAIGN.includes(run.outcome ?? "") ? (
               <Button size="xs" variant="ghost" onClick={() => onSkip(id)}>
                 <SkipForward /> Skip
               </Button>

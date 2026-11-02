@@ -29,6 +29,7 @@ from gtm.modules.accounts.schemas import (
     AccountOptions,
     AccountPatch,
     AccountSort,
+    OutreachStatus,
     AccountSummary,
     Option,
 )
@@ -92,6 +93,7 @@ def account_filters(
     researched: bool | None = None,
     domain_unresolved: bool | None = None,
     open_deal: Annotated[bool | None, Query(description="True: a live deal someone is working now; Reprospect doesn't count.")] = None,
+    outreach: Annotated[OutreachStatus | None, Query(description="How its campaigns are going. on_time takes in those not started yet, as nothing's overdue on them either.")] = None,
 ) -> AccountFilters:
     return AccountFilters(
         q=q,
@@ -119,6 +121,7 @@ def account_filters(
         researched=researched,
         domain_unresolved=domain_unresolved,
         open_deal=open_deal,
+        outreach=outreach,
     )
 
 

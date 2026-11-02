@@ -40,12 +40,14 @@ export default function ReviewSendPage() {
   const tab = params.get("tab") === "cycle" ? "cycle" : "prospecting";
   const setTab = (next: "cycle" | "prospecting") => setParams(next === "cycle" ? { tab: "cycle" } : {}, { replace: true });
   const cycleCount = useGetDealCycleCount({ query: { refetchInterval: 60_000 } });
-  const [repId, setRepId] = useState<string | undefined>();
+  // A link to someone's draft opens it, ready to read. A rep still approves it.
+  const linked = params.get("draft");
+  const [repId, setRepId] = useState<string | undefined>(params.get("rep") ?? undefined);
   const query = useGetReviewPage({ tz: TZ, rep_id: repId }, { query: { refetchInterval: 20_000 } });
   const data = query.data;
   const { data: team } = useListTeamMembers({ query: { enabled: Boolean(data?.can_choose_rep), staleTime: 5 * 60_000 } });
   const work = useTaskWork();
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(linked);
   const [selected, setSelected] = useState<Set<string>>(new Set());
 
   const refresh = useCallback(() => {
@@ -97,6 +99,7 @@ export default function ReviewSendPage() {
       tour={tour}
       card={card}
       open={open === card.id}
+      focused={linked === card.id}
       selected={selected.has(card.id)}
       readOnly={readOnly}
       onToggle={() => setOpen((current) => (current === card.id ? null : card.id))}

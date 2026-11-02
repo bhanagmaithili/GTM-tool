@@ -15,6 +15,12 @@ export interface AccountSummary {
   intent_warm: number;
   journey: JourneyCount[];
   never_touched: number;
+  /** A campaign step is more than a working day past due and not done. */
+  outreach_late: number;
+  /** Nobody here is in a campaign. */
+  outreach_none: number;
+  /** In a campaign, with nothing overdue. */
+  outreach_on_time: number;
   prospects: number;
   /** The AI research has run on them. */
   researched: number;

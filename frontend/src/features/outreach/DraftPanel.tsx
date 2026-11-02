@@ -8,6 +8,7 @@ import {
 import { isApiError } from "@/shared/api/http";
 import { formatDateTime, formatRelative } from "@/shared/lib/format";
 import { Button, Field, Input, Kbd, Popover, PopoverContent, PopoverTrigger, Skeleton, Textarea, toast } from "@/shared/ui";
+import { EmailCheckBox } from "../prospects/EmailCheckBox";
 import { PauseCampaignButton } from "./PauseCampaignButton";
 import { roleLabel } from "./roleLabel";
 import { SendManually } from "./SendManually";
@@ -17,8 +18,9 @@ const TOUCH_LABEL: Record<string, string> = { email: "Email", call: "Call", link
 const isLinkedIn = (channel: string) => channel === "linkedin_connect" || channel === "linkedin_message" || channel === "reply_linkedin";
 const typing = (target: EventTarget | null) => target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
 
-function Context({ card, detail }: { card: DraftCard; detail: DraftDetail | null }) {
+function Context({ card, detail, readOnly, onChanged, onSkipped }: { card: DraftCard; detail: DraftDetail | null; readOnly: boolean; onChanged: () => void; onSkipped: () => void }) {
   const role = roleLabel(card.contact.buying_role);
+  const check = card.contact.email_check;
   return (
     <div className="flex min-w-0 flex-col gap-3 text-xs text-fg-muted md:w-64 md:shrink-0">
       <div data-tour="draft-why">
@@ -26,7 +28,8 @@ function Context({ card, detail }: { card: DraftCard; detail: DraftDetail | null
         {role ? <p>{role}</p> : null}
         {card.contact.why_this_person ? <p className="mt-0.5 break-words text-fg">{card.contact.why_this_person}</p> : null}
         {card.contact.email ? <p className="mt-0.5 break-all">{card.contact.email}</p> : null}
-        {card.contact.email && !card.contact.email_sendable ? <p className="text-danger">Do not send: not graded A or B, or it bounced.</p> : null}
+        {card.contact.email && !card.contact.email_sendable && !check?.doubts?.length ? <p className="text-danger">Do not send: not graded A or B, or it bounced.</p> : null}
+        {check ? <EmailCheckBox contactId={card.contact.id} check={check} sendable={card.contact.email_sendable} readOnly={readOnly} onChanged={onChanged} onSkipped={onSkipped} /> : null}
       </div>
       {card.goal ? (
         <div>
@@ -179,7 +182,7 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
 
   return (
     <div className="flex flex-col gap-4 border-t border-line-subtle bg-surface px-4 py-3 md:flex-row">
-      <Context card={card} detail={detail} />
+      <Context card={card} detail={detail} readOnly={readOnly} onChanged={onChanged} onSkipped={onDone} />
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         {card.error ? <p className="text-xs break-words text-danger">{card.error}</p> : null}
         {card.status === "held" && card.hold_reason ? <p className="text-xs break-words text-warning">{card.hold_reason}</p> : null}

@@ -6,7 +6,7 @@ import type { AccountsPersona } from "./persona";
 const shown = (persona: AccountsPersona) => columnsForPersona(persona).filter((column) => !column.defaultHidden).map((column) => column.label);
 
 describe("columnsForPersona", () => {
-  const core = ["Account", "Intent", "Status", "Team", "People", "Last touch"];
+  const core = ["Account", "Intent", "Status", "Team", "People", "Outreach"];
 
   it("keeps reps and leaders to the six that answer who to work", () => {
     expect(shown("sdr")).toEqual(core);
@@ -21,7 +21,7 @@ describe("columnsForPersona", () => {
 
   it("keeps the old and empty fields in the picker only", () => {
     for (const persona of ["sdr", "ae", "ops", "lead", "marketing"] as const) {
-      for (const label of ["Fit", "Signals", "Disposition", "Lane"]) expect(shown(persona)).not.toContain(label);
+      for (const label of ["Fit", "Signals", "Disposition", "Lane", "Last touch"]) expect(shown(persona)).not.toContain(label);
     }
     expect(columnsForPersona("sdr").map((column) => column.label)).toEqual(expect.arrayContaining(["Fit", "Signals", "Disposition", "Lane"]));
   });

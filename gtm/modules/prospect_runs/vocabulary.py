@@ -8,7 +8,8 @@ SLOT = "prospecting"
 # Finding or fixing one person is a single agent's job, not the workflow's (spec 29.3).
 FIX_SLOT = "prospecting.fix"
 SLOTS = (SLOT, FIX_SLOT)
-PERSON_MODES = frozenset({"fix_contact", "replace"})
+VERIFY_EMAIL = "verify_email"
+PERSON_MODES = frozenset({"fix_contact", "replace", VERIFY_EMAIL})
 Mode = Literal["new", "reverify", "fix_contact", "replace"]
 # These look at the whole account, so they set its state. The other two are about one person.
 ACCOUNT_MODES = frozenset({"new", "reverify"})

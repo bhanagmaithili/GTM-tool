@@ -1,11 +1,14 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { Pencil } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { useChannelLabel } from "@/features/marketing/useChannels";
 import type { ProspectDetail, ProspectOptions, TeamMember } from "@/shared/api/generated/model";
+import { getGetProspectQueryKey } from "@/shared/api/generated/prospects/prospects";
 import { formatDate, humanize } from "@/shared/lib/format";
 import { Button, InlineEdit, SourceNote, Tag, Tooltip } from "@/shared/ui";
 import { emailState, historyOutcomeLabel, prospectStateLabel } from "./agentFields";
+import { EmailCheckBox } from "./EmailCheckBox";
 import { LocalTime, OptionTag, ProspectOwnerCell } from "./ProspectCells";
 import { BuyingRoleTag } from "./ProspectFlags";
 import { PhonesDialog } from "./PhonesDialog";
@@ -53,6 +56,7 @@ interface Props {
 
 /** Owners, how to reach them (editable in place, with sources), what prospecting found, past outreach and profile. */
 export function ProspectDetailsPanel({ prospect: p, options, team, canEdit, canAssign, now, save }: Props) {
+  const queryClient = useQueryClient();
   const [editingPhones, setEditingPhones] = useState(false);
   const linkedin = safeLinkedIn(p.linkedin_url);
   const channelName = useChannelLabel(p.lead_origin === "marketing");
@@ -98,6 +102,7 @@ export function ProspectDetailsPanel({ prospect: p, options, team, canEdit, canA
             ) : null}
             <SourceNote mark={p.provenance.email} />
           </div>
+          {p.email_check ? <EmailCheckBox contactId={p.id} check={p.email_check} sendable={p.email_sendable} readOnly={!canEdit} onChanged={() => void queryClient.invalidateQueries({ queryKey: getGetProspectQueryKey(p.id) })} /> : null}
         </Row>
         <Row label="Phone">
           <InlineEdit

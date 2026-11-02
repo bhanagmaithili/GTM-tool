@@ -30,8 +30,11 @@ from gtm.modules.prospects.vocabulary import (
     UNREVIEWED,
 )
 from gtm.modules.sequences.rules import SENDABLE_GRADES, UNSENDABLE_EMAIL_STATUSES
+from gtm.modules.timeline.pace import late_before
+from gtm.modules.timeline.rollup import late_people
 from gtm.platform.domains import PERSONAL_MAIL
 from gtm.platform.identity import UserRecord
+from gtm.platform.types import utc_now_naive
 
 UNASSIGNED = "__unassigned__"
 EMPTY = "__empty__"
@@ -65,6 +68,8 @@ class ProspectFilters:
     events: tuple[str, ...] = ()
     channels: tuple[str, ...] = ()
     account_id: uuid.UUID | None = None
+    # late: a campaign step more than a working day past due and not done.
+    outreach: str | None = None
     origin: str | None = None  # None: sales only; "marketing"; "all"
     followup: str | None = None  # "today" | "overdue" | "week"
     calls: str | None = None  # "never" | "3plus"
@@ -217,6 +222,8 @@ def apply_filters(stmt: Select, f: ProspectFilters) -> Select:
         stmt = stmt.where(P.id.in_(f.ids))
     if f.account_id:
         stmt = stmt.where(P.company_id == f.account_id)
+    if f.outreach == "late":
+        stmt = stmt.where(P.id.in_(late_people(late_before(utc_now_naive()))))
     account_statuses = tuple(s.lower() for s in f.account_statuses)
     if account_statuses:
         named = [s for s in account_statuses if s != NO_ACCOUNT_STATUS]

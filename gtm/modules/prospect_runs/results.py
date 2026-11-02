@@ -16,9 +16,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.notifications import events as notification_events
-from gtm.modules.prospect_runs import readiness
+from gtm.modules.prospect_runs import email_check, readiness
 from gtm.modules.prospect_runs.payload import is_suppressed
-from gtm.modules.prospect_runs.vocabulary import ACCOUNT_MODES, BUYING_ROLES, CONFLICTS_KEY, EMAIL_GRADES, PERSONA_MATCHES, PHONE_TYPES, PROSPECTING_KEY, SENDABLE_GRADES, STUDIO_SOURCE, WRITTEN_KEY
+from gtm.modules.prospect_runs.vocabulary import ACCOUNT_MODES, BUYING_ROLES, CONFLICTS_KEY, EMAIL_GRADES, PERSONA_MATCHES, PHONE_TYPES, PROSPECTING_KEY, SENDABLE_GRADES, STUDIO_SOURCE, VERIFY_EMAIL, WRITTEN_KEY
 from gtm.modules.prospects.commands import ENRICHMENT_SOURCES, email_taken, is_email, mark_provenance, normalize_linkedin, refresh_derived
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.prospects.service import provenance_of
@@ -309,6 +309,9 @@ async def settle(session: AsyncSession, run: StudioRunRecord, company: AccountRe
 async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, output: dict[str, Any] | None, error: str | None, now: datetime, partial: bool = False) -> None:
     """End a run and take in its results, once."""
     request = run.request or {}
+    if request.get("mode") == VERIFY_EMAIL:
+        await email_check.finish(session, run, status=status, output=output, error=error, now=now)
+        return
     company = await session.get(AccountRecord, _uuid(request.get("company_id")))
     tally: Tally | None = None
     if output and company is not None and run.ingested_at is None:

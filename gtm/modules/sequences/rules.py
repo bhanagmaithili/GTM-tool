@@ -16,6 +16,7 @@ from gtm.modules.accounts.customers import customers_among
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.accounts.vocabulary import INACTIVE_STATUSES
 from gtm.modules.deals import stages
+from gtm.modules.prospect_runs import email_doubts
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences.models import EnrollmentRecord, SequenceRecord
 from gtm.modules.sequences.vocabulary import OPEN_ENROLLMENT, outreach_settings
@@ -110,9 +111,12 @@ UNSENDABLE_EMAIL_STATUSES = frozenset({"bounced", EMAIL_ELSEWHERE})
 
 
 def can_be_emailed(contact: Any) -> bool:
-    """A campaign only emails a work address graded A or B that hasn't bounced (spec 20.5). An email from before grades has none, and counts as B."""
+    """A campaign only emails a work address graded A or B that hasn't bounced (spec 20.5). An email from before grades has none, and counts as B.
+    A check that confirmed this address, or a rep choosing to send to it anyway, settles the rest (spec 38). Nothing settles a bounce or do not contact."""
+    if not (contact.email or "").strip() or contact.do_not_contact or contact.email_status == "bounced":
+        return False
     good = contact.email_grade is None or contact.email_grade in SENDABLE_GRADES
-    return bool((contact.email or "").strip()) and not is_personal_mail(contact.email) and good and contact.email_status not in UNSENDABLE_EMAIL_STATUSES and not contact.do_not_contact
+    return email_doubts.settled(contact) or (not is_personal_mail(contact.email) and good and contact.email_status not in UNSENDABLE_EMAIL_STATUSES)
 
 
 def recent_touches(people: list[uuid.UUID], since: datetime) -> Any:

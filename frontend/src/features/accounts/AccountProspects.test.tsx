@@ -7,6 +7,7 @@ import { AccountProspects } from "./AccountProspects";
 
 const list = vi.fn();
 let total = 3;
+let timelineData: { summary: Record<string, unknown>; rows: unknown[] } | undefined;
 vi.mock("@/shared/api/generated/prospects/prospects", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/shared/api/generated/prospects/prospects")>()),
   useGetProspectOptions: () => ({ data: undefined }),
@@ -16,6 +17,7 @@ vi.mock("@/shared/api/generated/prospects/prospects", async (importOriginal) => 
   },
 }));
 vi.mock("@/shared/api/generated/team/team", () => ({ useListTeamMembers: () => ({ data: [] }) }));
+vi.mock("@/shared/api/generated/timeline/timeline", () => ({ useGetCampaignTimeline: () => ({ data: timelineData }) }));
 vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: undefined }) }));
 vi.mock("@/features/prospects/ProspectBulkBar", () => ({ ProspectBulkBar: () => null }));
 vi.mock("@/features/prospects/prospectColumns", () => ({ prospectColumns: () => [] }));
@@ -34,6 +36,22 @@ describe("AccountProspects", () => {
   beforeEach(() => {
     list.mockClear();
     total = 3;
+    timelineData = undefined;
+  });
+
+  it("says how the account has gone, above the people", () => {
+    timelineData = { summary: { people: 6, reached: 6, positive: 2, negative: 1, no_reply: 3, positive_touches: [3, 4] }, rows: [] };
+    show();
+
+    expect(screen.getByText("6 people, 6 reached, 2 positive (touches 3 and 4), 1 not interested, 3 no reply yet")).toBeInTheDocument();
+    expect(screen.getByText("Meeting booked")).toBeInTheDocument();
+  });
+
+  it("leaves that line out until someone's been reached", () => {
+    timelineData = { summary: { people: 2, reached: 0, positive: 0, negative: 0, no_reply: 0, positive_touches: [] }, rows: [] };
+    show();
+
+    expect(screen.queryByText(/reached/)).not.toBeInTheDocument();
   });
 
   it("searches this account's people, however it's worded", async () => {

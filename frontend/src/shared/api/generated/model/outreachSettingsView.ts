@@ -19,6 +19,12 @@ export interface OutreachSettingsView {
   /** @maxItems 50 */
   domains?: string[];
   /**
+   * How many emails a rep can check in a day. Each one is a MoltSets lookup.
+   * @minimum 0
+   * @maximum 500
+   */
+  email_checks_per_day?: number;
+  /**
    * @minimum 1
    * @maximum 200
    */

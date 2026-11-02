@@ -7,15 +7,23 @@ import { Skeleton, Tooltip } from "@/shared/ui";
 import type { AccountListState } from "./useAccountListState";
 
 interface Stat {
-  key: "intent_high" | "never_touched" | "unresolved_domains";
+  key: "outreach_late" | "outreach_on_time" | "outreach_none" | "intent_high" | "never_touched" | "unresolved_domains";
   label: string;
   hint: string;
+  warn?: boolean;
   isActive: (state: AccountListState) => boolean;
   apply: Partial<AccountListState>;
   clear: Partial<AccountListState>;
 }
 
+const OUTREACH_STATS: Stat[] = [
+  { key: "outreach_late", label: "late", warn: true, hint: "A campaign step more than a working day past due and not done", isActive: (s) => s.outreach === "late", apply: { outreach: "late" }, clear: { outreach: "" } },
+  { key: "outreach_on_time", label: "on time", hint: "In a campaign, with nothing overdue", isActive: (s) => s.outreach === "on_time", apply: { outreach: "on_time" }, clear: { outreach: "" } },
+  { key: "outreach_none", label: "no campaign", hint: "Nobody here is in a campaign", isActive: (s) => s.outreach === "none", apply: { outreach: "none" }, clear: { outreach: "" } },
+];
+
 const STATS: Stat[] = [
+  ...OUTREACH_STATS,
   {
     key: "intent_high",
     label: "high intent",
@@ -74,7 +82,7 @@ export function AccountStats({ summary, state, update, actions }: Props) {
               className={cn("inline-flex h-6 items-center gap-1 rounded-md px-1.5 tabular-nums transition-colors", active ? "bg-ink text-ink-fg" : "text-fg-muted hover:bg-surface-overlay hover:text-fg")}
             >
               <span aria-hidden>·</span>
-              <span className={cn("font-medium", !active && "text-fg")}>{value === undefined ? "–" : formatNumber(value)}</span> {stat.label}
+              <span className={cn("font-medium", !active && (stat.warn ? "text-warning" : "text-fg"))}>{value === undefined ? "–" : formatNumber(value)}</span> {stat.label}
             </button>
           </Tooltip>
         );
