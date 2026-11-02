@@ -1,7 +1,7 @@
 """The What's new note for Analytics from sourcing to won.
 
-Revision ID: 220
-Revises: 219
+Revision ID: 222
+Revises: 221
 """
 from __future__ import annotations
 
@@ -12,8 +12,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "220"
-down_revision = "219"
+revision = "222"
+down_revision = "221"
 branch_labels = None
 depends_on = None
 
