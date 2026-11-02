@@ -53,6 +53,8 @@ RUN_STATUSES: dict[str, str] = {
     "cancelled": "Not reached",
 }
 OPEN_RUN = ("scheduled", "waiting", "queued", "sending", "attention")
+# A LinkedIn step done by hand, as a task beside the campaign. Its run is stored as skipped so later steps carry on; its task says where it really stands.
+MANUAL_TASK = "manual_task"
 
 STOP_REASONS: dict[str, str] = {
     "replied": "Replied",

@@ -18,4 +18,6 @@ export interface StepResult {
   summary: string;
   /** {"A": {"sent": …, "replies": …}, "B": …} when the step tests two versions. */
   variants: StepResultVariants;
+  /** Still to do: scheduled, waiting for a person, or a manual LinkedIn task that's open. */
+  waiting?: number;
 }

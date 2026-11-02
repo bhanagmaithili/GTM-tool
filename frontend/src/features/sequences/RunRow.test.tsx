@@ -1,0 +1,27 @@
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+
+import type { RunView } from "@/shared/api/generated/model";
+import { RunRow } from "./RunRow";
+
+vi.mock("./StepActionButton", () => ({ StepActionButton: () => <button type="button">Do it</button> }));
+
+const run = (patch: Partial<RunView>): RunView =>
+  ({ id: "r1", number: 1, kind: "linkedin", kind_label: "LinkedIn", status: "waiting", status_label: "Waiting", summary: "Connect on LinkedIn", due_at: null, done_at: null, subject: null, body: null, attention: null, outcome: null, task_id: "t1", can_edit: false, can_send: false, can_draft: false, ...patch }) as RunView;
+const show = (r: RunView) => render(<ul><RunRow run={r} prospectId="p1" live onReview={vi.fn()} onSkip={vi.fn()} onRetry={vi.fn()} onCallStep={vi.fn()} onTouchStep={vi.fn()} onChanged={vi.fn()} /></ul>);
+
+describe("RunRow", () => {
+  it("offers a manual LinkedIn step's task, without a Skip that would move the campaign on", () => {
+    show(run({ outcome: "manual_task" }));
+
+    expect(screen.getByText("Waiting")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Do it" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Skip/ })).not.toBeInTheDocument();
+  });
+
+  it("keeps Skip on a step the campaign is waiting for", () => {
+    show(run({}));
+
+    expect(screen.getByRole("button", { name: /Skip/ })).toBeInTheDocument();
+  });
+});

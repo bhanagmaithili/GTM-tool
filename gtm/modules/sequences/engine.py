@@ -25,7 +25,7 @@ from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences import rules, timing
 from gtm.modules.sequences.merge import render, values_for
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, SequenceRecord, SettingsRecord, StepRecord
-from gtm.modules.sequences.vocabulary import DEFAULT_SETTINGS, KINDS, LINKEDIN_CONNECTED, MANUAL_KINDS, OPEN_ENROLLMENT, OPEN_RUN, outreach_settings
+from gtm.modules.sequences.vocabulary import DEFAULT_SETTINGS, KINDS, LINKEDIN_CONNECTED, MANUAL_KINDS, MANUAL_TASK, OPEN_ENROLLMENT, OPEN_RUN, outreach_settings
 from gtm.platform.identity import UserRecord
 
 tasks = table(
@@ -146,10 +146,10 @@ async def schedule_next(session: AsyncSession, enrollment: EnrollmentRecord, *, 
         if by_hand:
             # A task on the side, so it doesn't hold up the emails after it: a rep with no HeyReach sender would otherwise have no drafts at all (spec 31.13).
             # It comes due in working hours like any step, so nobody starts the week overdue.
-            side = RunRecord(id=uuid.uuid4(), enrollment_id=enrollment.id, step_id=step.id, step_number=number, kind=step.kind, status="skipped", outcome="manual_task", due_at=timing.due_after(base, step.wait_amount, step.wait_unit, tz, window), done_at=base, created_at=now, updated_at=now)
+            side = RunRecord(id=uuid.uuid4(), enrollment_id=enrollment.id, step_id=step.id, step_number=number, kind=step.kind, status="skipped", outcome=MANUAL_TASK, due_at=timing.due_after(base, step.wait_amount, step.wait_unit, tz, window), done_at=base, created_at=now, updated_at=now)
             session.add(side)
             await session.flush()
-            await task_for(session, enrollment, step, side, now, manual_linkedin=True)
+            side.task_id = await task_for(session, enrollment, step, side, now, manual_linkedin=True)
             continue
         jitter = random.randint(0, 25) if step.kind in ("email", "instantly") and not reviewed else 0
         due = timing.due_after(base, step.wait_amount, step.wait_unit, tz, window, jitter)
