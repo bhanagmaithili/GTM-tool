@@ -103,6 +103,7 @@ export default function ReviewSendPage() {
       onTick={(on) => tick(card, on)}
       onDone={() => next(card.id)}
       onChanged={refresh}
+      watchtowerOn={data?.watchtower_on}
       onCall={() => work.setCall({ prospectId: card.contact.id, phone: card.contact.phone, cadenceTaskId: card.task_id ?? undefined, dialOnOpen: true })}
     />
   );
@@ -165,6 +166,9 @@ export default function ReviewSendPage() {
             <FinishedCampaigns finished={data.finished} onChanged={refresh} />
             <Section title="Approved" count={data.approved.length} hint="They can be cancelled until they go." tour="review-approved">
               {data.approved.map((card) => row(card))}
+            </Section>
+            <Section title="Waiting for Watchtower" count={data.waiting_for_watchtower?.length ?? 0} hint="They go from your LinkedIn while your tab is open." tour="review-watchtower">
+              {data.waiting_for_watchtower?.map((card) => row(card))}
             </Section>
             <Section title="Upcoming" count={data.upcoming.length}>
               {data.upcoming.map((card) => row(card, true))}

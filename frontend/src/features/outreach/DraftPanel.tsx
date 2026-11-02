@@ -102,10 +102,11 @@ interface Props {
   onDone: () => void;
   onChanged: () => void;
   onCall: () => void;
+  watchtowerOn?: boolean;
 }
 
 /** A step opened: what it's for and who it's to on one side, the words on the other, and everything a rep can do with them. */
-export function DraftPanel({ card, readOnly, onDone, onChanged, onCall }: Props) {
+export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtowerOn }: Props) {
   const [detail, setDetail] = useState<DraftDetail | null>(null);
   const [subject, setSubject] = useState(card.subject ?? "");
   const [body, setBody] = useState(card.body ?? "");
@@ -204,6 +205,7 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall }: Props)
               <Textarea data-tour="draft-body" rows={8} value={body} readOnly={!editable} onChange={(event) => setBody(event.target.value)} onBlur={() => void act(save, "Your changes didn't save")} />
             </Field>
             {card.ps_line ? <p className="text-sm break-words text-fg-muted">{card.ps_line}</p> : null}
+            {card.status === "draft" && card.send_note ? <p className="rounded-md border border-line bg-surface-overlay px-3 py-2 text-sm text-fg">{card.send_note}</p> : null}
           </>
         )}
         {readOnly ? null : (
@@ -211,14 +213,16 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall }: Props)
             {editable ? (
               <>
                 <Button size="sm" variant="primary" data-tour="draft-approve" disabled={busy || !approvable} onClick={() => void approve()}>
-                  Approve & next <Kbd>A</Kbd>
+                  {watchtowerOn && isLinkedIn(card.channel) ? "Approve: Watchtower sends it from your LinkedIn" : "Approve & next"} <Kbd>A</Kbd>
                 </Button>
                 <Regenerate busy={busy} onGo={(instruction) => void act(() => regenerateOutreachDraft(card.id, { instruction: instruction || null }), "It couldn't be rewritten")} />
               </>
             ) : null}
             {card.status === "approved" || card.status === "scheduled" ? (
               <>
-                {isLinkedIn(card.channel) ? (
+                {card.watchtower === "Waiting" ? (
+                  <span className="text-xs text-fg-muted">{card.send_note ?? "Waiting for Watchtower to send it from your LinkedIn."}</span>
+                ) : isLinkedIn(card.channel) ? (
                   <>
                     <Button size="sm" onClick={() => void copyAndOpen()}>
                       <Copy aria-hidden className="size-3.5" /> Copy and open <ExternalLink aria-hidden className="size-3" />

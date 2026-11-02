@@ -8,9 +8,12 @@ import { Badge, Tag, Tooltip } from "@/shared/ui";
 import { DraftPanel } from "./DraftPanel";
 
 const ICON: Record<string, typeof Mail> = { email: Mail, reply_email: Mail, linkedin_connect: Linkedin, linkedin_message: Linkedin, reply_linkedin: Linkedin, call_task: Phone };
+const WATCHTOWER_TONE: Record<string, "neutral" | "info" | "success" | "danger"> = { Waiting: "neutral", Sent: "info", Accepted: "success", Failed: "danger" };
+
 function whenText(card: DraftCard, now: Date): string | null {
   if (card.sent_at) return `Sent ${formatRelative(card.sent_at, now)}`;
   if (card.capacity_wait) return "Tomorrow (capacity)";
+  if (card.watchtower === "Waiting") return null;
   if (card.status === "approved" || card.status === "scheduled") return card.status === "scheduled" && card.scheduled_for ? `Goes ${formatDateTime(card.scheduled_for)}` : "Approved";
   return card.due_at ? `Due ${formatDateTime(card.due_at)}` : null;
 }
@@ -26,10 +29,11 @@ interface Props {
   onChanged: () => void;
   onCall: () => void;
   tour?: string;
+  watchtowerOn?: boolean;
 }
 
 /** One step for one person, in a line, opening to everything you need to approve it. */
-export function DraftRow({ card, open, selected, readOnly, onToggle, onTick, onDone, onChanged, onCall, tour }: Props) {
+export function DraftRow({ card, open, selected, readOnly, onToggle, onTick, onDone, onChanged, onCall, tour, watchtowerOn }: Props) {
   const now = useNow();
   const Icon = ICON[card.channel] ?? Mail;
   const canTick = !readOnly && card.status === "draft" && card.channel !== "call_task" && card.opened && !card.drafting && card.body !== null;
@@ -56,12 +60,19 @@ export function DraftRow({ card, open, selected, readOnly, onToggle, onTick, onD
             {card.status === "draft" && card.channel !== "call_task" && card.body === null && !card.drafting ? <Badge tone="neutral">No draft yet</Badge> : null}
             {card.bounced ? <Badge tone="danger">Bounced</Badge> : card.error ? <Badge tone="warning">Needs you</Badge> : null}
             {card.status === "held" ? <Badge tone="warning">Held</Badge> : null}
+            {card.watchtower ? (
+              <Tooltip content={card.watchtower_detail ?? `Watchtower: ${card.watchtower}`}>
+                <span>
+                  <Badge tone={WATCHTOWER_TONE[card.watchtower] ?? "neutral"}>{card.watchtower}</Badge>
+                </span>
+              </Tooltip>
+            ) : null}
             <span>{whenText(card, now)}</span>
           </span>
         </button>
         <ChevronDown aria-hidden className={cn("size-4 shrink-0 text-fg-muted transition-transform", open && "rotate-180")} />
       </div>
-      {open ? <DraftPanel card={card} readOnly={readOnly} onDone={onDone} onChanged={onChanged} onCall={onCall} /> : null}
+      {open ? <DraftPanel card={card} readOnly={readOnly} onDone={onDone} onChanged={onChanged} onCall={onCall} watchtowerOn={watchtowerOn} /> : null}
     </li>
   );
 }

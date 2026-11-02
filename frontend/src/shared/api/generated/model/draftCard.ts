@@ -22,6 +22,8 @@ import type { DraftCardStepIndex } from './draftCardStepIndex';
 import type { DraftCardSubject } from './draftCardSubject';
 import type { DraftCardTaskId } from './draftCardTaskId';
 import type { DraftCardThread } from './draftCardThread';
+import type { DraftCardWatchtower } from './draftCardWatchtower';
+import type { DraftCardWatchtowerDetail } from './draftCardWatchtowerDetail';
 
 export interface DraftCard {
   account: DraftCardAccount;
@@ -63,4 +65,8 @@ export interface DraftCard {
   /** new or reply, for an email. */
   thread: DraftCardThread;
   updated_with_signal: boolean;
+  /** Where Watchtower has got with a LinkedIn step: Waiting, Sent, Accepted or Failed. */
+  watchtower?: DraftCardWatchtower;
+  /** Why it failed. */
+  watchtower_detail?: DraftCardWatchtowerDetail;
 }

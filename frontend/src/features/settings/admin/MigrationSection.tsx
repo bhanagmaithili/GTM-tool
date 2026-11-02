@@ -12,7 +12,7 @@ import { Badge, Button, Dialog, ErrorState, Field, Input, Skeleton, Switch, toas
 import type { SectionProps } from "@/features/settings/sectionProps";
 import { SettingRow, SettingsCard } from "@/features/settings/ui/SettingsCard";
 import { CreditGuards } from "./CreditGuards";
-import { DoneMeans, MigrationLinkedIn } from "./MigrationLinkedIn";
+import { DoneMeans } from "./MigrationLinkedIn";
 import { MigrationExisting } from "./MigrationExisting";
 import { JobReport } from "./MigrationReport";
 import { MigrationStarts } from "./MigrationStarts";
@@ -182,7 +182,6 @@ export function MigrationSection(_props: SectionProps) {
       <MigrationStarts view={view} busy={busy} onAct={act} />
       <MigrationStudio view={view} busy={busy} onAct={(work) => void act(work)} />
       <CreditGuards />
-      <MigrationLinkedIn view={view} busy={busy} onAct={(work) => void act(work, "Saved")} />
       <DoneMeans view={view} />
       <StopLines key={`${view.merge_stop_percent}-${view.merge_stop_group}-${view.merge_stop_cross_domain}-${view.drafts_per_rep_per_day}`} view={view} busy={busy} onSave={(work) => void act(work, "Saved")} />
       <SettingsCard title="Batches" icon={<Undo2 aria-hidden className="size-4 text-fg-muted" />} description="Everything one go of a job changed. Undoing puts it all back, including contacts it merged.">

@@ -1,7 +1,7 @@
 """A reply to a campaign email (spec 22.5 and 24): the reply agent reads it, and the rep decides what happens. Only an opt-out acts by itself.
 
 Until the rep decides, the campaign waits and its drafts are held, so nothing goes while they think. With no agent to read it, the caller ends
-the campaign as it did before the agent existed. Email only for now: LinkedIn replies join when HeyReach goes live.
+the campaign as it did before the agent existed. A LinkedIn reply comes through Watchtower (spec 36.1) and is handled the same way.
 """
 from __future__ import annotations
 
@@ -122,6 +122,23 @@ async def received(session: AsyncSession, contact: ProspectRecord, matched: Outr
     return True
 
 
+async def received_on_linkedin(session: AsyncSession, contact: ProspectRecord, matched: OutreachDraftRecord | None, *, activity_id: uuid.UUID, now: datetime) -> bool:
+    """A reply Watchtower read. False when nothing can read it, and the caller ends the campaign."""
+    slot = await session.get(StudioJobSlotRecord, REPLY_SLOT)
+    if not queueing.automatic_allowed() or slot is None or not slot.ready:
+        return False
+    enrollment_id = await _enrollment_for(session, contact.id, matched)
+    if enrollment_id is None:
+        return False
+    await _wait_for_the_rep(session, contact, now)
+    session.add(StudioRunRecord(
+        id=uuid.uuid4(), job_slot=REPLY_SLOT, workflow_id=slot.studio_id, status="queued", is_test=False, started_by_id=None, queued_at=now, counts={}, skipped=[],
+        request={"channel": "linkedin", "contact_id": str(contact.id), "company_id": str(contact.company_id) if contact.company_id else None, "enrollment_id": str(enrollment_id), "activity_id": str(activity_id), "received_at": now.isoformat()},
+    ))  # fmt: skip
+    await session.flush()
+    return True
+
+
 async def _text_of(session: AsyncSession, activity_id: uuid.UUID) -> str | None:
     return await session.scalar(text("SELECT content FROM activities WHERE id = :id"), {"id": activity_id})
 
@@ -133,11 +150,12 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
     if words is None:
         raise StudioError("That reply has gone since this was queued.")
     sent = (await session.scalars(select(_d).where(_d.contact_id == contact_id, _d.sent_at.is_not(None)).order_by(_d.sent_at.desc()).limit(_THREAD_SHOWN))).all()
+    channel = request.get("channel") or "email"
     data = {
-        "channel": "email", "reply_text": words, "subject": request.get("subject"), "from": request.get("from"), "received_at": f"{request.get('received_at')}Z" if request.get("received_at") else None,
+        "channel": channel, "reply_text": words, "subject": request.get("subject"), "from": request.get("from"), "received_at": f"{request.get('received_at')}Z" if request.get("received_at") else None,
         "thread": [{"subject": draft.subject, "body": draft.body, "sent_at": f"{draft.sent_at.isoformat()}Z"} for draft in reversed(sent)], "context": await context_service.for_contact(session, contact_id, now),
     }  # fmt: skip
-    return {"mode": "reply", "channel": "email", "data": json.dumps(data, default=str)}
+    return {"mode": "reply", "channel": channel, "data": json.dumps(data, default=str)}
 
 
 def _words(value: Any) -> str | None:
@@ -208,9 +226,10 @@ async def _for_the_rep(session: AsyncSession, contact: ProspectRecord, enrollmen
     await _drop_earlier(session, contact.id, now)
     await _task(session, contact, enrollment, request, action=reading["suggested_action"], title=f"{contact.name} replied: {REPLY_CATEGORIES[reading['category']]}", description=reading["reason"] or reading["summary"], reading=reading, now=now)
     if answer and enrollment is not None:
+        on_linkedin = request.get("channel") == "linkedin"
         answers = {"rfc": request.get("rfc"), "thread_id": request.get("thread_id"), "subject": request.get("subject"), "inbox_id": request.get("inbox_id")}
         session.add(_d(
-            id=uuid.uuid4(), enrollment_id=enrollment.id, contact_id=contact.id, account_company_id=contact.company_id, channel=REPLY_EMAIL, thread="reply", body=answer, generated_body=answer, generated_at=now, inputs={"answers": answers}, status="draft", created_at=now, updated_at=now,
+            id=uuid.uuid4(), enrollment_id=enrollment.id, contact_id=contact.id, account_company_id=contact.company_id, channel="reply_linkedin" if on_linkedin else REPLY_EMAIL, thread=None if on_linkedin else "reply", body=answer, generated_body=answer, generated_at=now, inputs={"answers": answers}, status="draft", created_at=now, updated_at=now,
         ))  # fmt: skip
 
 

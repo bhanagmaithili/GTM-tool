@@ -29,4 +29,8 @@ export interface ReviewPage {
   upcoming: DraftCard[];
   /** People waiting for room in this rep's day. */
   waiting_for_room: number;
+  /** Approved LinkedIn steps Watchtower hasn't sent yet. */
+  waiting_for_watchtower?: DraftCard[];
+  /** Watchtower sends this rep's LinkedIn steps once they're approved. */
+  watchtower_on?: boolean;
 }

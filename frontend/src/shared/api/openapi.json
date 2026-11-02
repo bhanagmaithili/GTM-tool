@@ -10963,6 +10963,30 @@
           "updated_with_signal": {
             "title": "Updated With Signal",
             "type": "boolean"
+          },
+          "watchtower": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where Watchtower has got with a LinkedIn step: Waiting, Sent, Accepted or Failed.",
+            "title": "Watchtower"
+          },
+          "watchtower_detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it failed.",
+            "title": "Watchtower Detail"
           }
         },
         "required": [
@@ -31621,6 +31645,20 @@
             "description": "People waiting for room in this rep's day.",
             "title": "Waiting For Room",
             "type": "integer"
+          },
+          "waiting_for_watchtower": {
+            "description": "Approved LinkedIn steps Watchtower hasn't sent yet.",
+            "items": {
+              "$ref": "#/components/schemas/DraftCard"
+            },
+            "title": "Waiting For Watchtower",
+            "type": "array"
+          },
+          "watchtower_on": {
+            "default": false,
+            "description": "Watchtower sends this rep's LinkedIn steps once they're approved.",
+            "title": "Watchtower On",
+            "type": "boolean"
           }
         },
         "required": [
@@ -33694,6 +33732,150 @@
         "title": "SectionOverview",
         "type": "object"
       },
+      "SendForContact": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "not_sent",
+              "request_sent",
+              "accepted",
+              "replied"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/SentStep"
+            },
+            "title": "Steps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "status",
+          "label",
+          "steps"
+        ],
+        "title": "SendForContact",
+        "type": "object"
+      },
+      "SendForMe": {
+        "description": "What My day needs.",
+        "properties": {
+          "approved": {
+            "title": "Approved",
+            "type": "integer"
+          },
+          "mode": {
+            "enum": [
+              "auto",
+              "assisted",
+              "off"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          },
+          "open_linkedin": {
+            "description": "Approved steps are waiting, it's working hours, and Watchtower hasn't checked in during the last hour.",
+            "title": "Open Linkedin",
+            "type": "boolean"
+          },
+          "paused_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paused Until"
+          }
+        },
+        "required": [
+          "on",
+          "mode",
+          "approved",
+          "open_linkedin",
+          "paused_until"
+        ],
+        "title": "SendForMe",
+        "type": "object"
+      },
+      "SendLimits": {
+        "properties": {
+          "daily_connect_cap": {
+            "maximum": 25.0,
+            "minimum": 0.0,
+            "title": "Daily Connect Cap",
+            "type": "integer"
+          },
+          "daily_message_cap": {
+            "maximum": 40.0,
+            "minimum": 0.0,
+            "title": "Daily Message Cap",
+            "type": "integer"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "hours_end": {
+            "pattern": "^\\d{2}:\\d{2}$",
+            "title": "Hours End",
+            "type": "string"
+          },
+          "hours_start": {
+            "pattern": "^\\d{2}:\\d{2}$",
+            "title": "Hours Start",
+            "type": "string"
+          },
+          "max_delay_s": {
+            "minimum": 30.0,
+            "title": "Max Delay S",
+            "type": "integer"
+          },
+          "min_delay_s": {
+            "minimum": 30.0,
+            "title": "Min Delay S",
+            "type": "integer"
+          },
+          "pending_invite_cap": {
+            "minimum": 0.0,
+            "title": "Pending Invite Cap",
+            "type": "integer"
+          },
+          "weekly_connect_cap": {
+            "maximum": 90.0,
+            "minimum": 0.0,
+            "title": "Weekly Connect Cap",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "enabled",
+          "daily_connect_cap",
+          "weekly_connect_cap",
+          "daily_message_cap",
+          "min_delay_s",
+          "max_delay_s",
+          "hours_start",
+          "hours_end",
+          "pending_invite_cap"
+        ],
+        "title": "SendLimits",
+        "type": "object"
+      },
       "SendMessage": {
         "properties": {
           "context": {
@@ -33735,6 +33917,39 @@
         "title": "SendMessage",
         "type": "object"
       },
+      "SendOverview": {
+        "properties": {
+          "can_edit": {
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "hard_max": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Hard Max",
+            "type": "object"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/SendLimits"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/SendRepView"
+            },
+            "title": "People",
+            "type": "array"
+          }
+        },
+        "required": [
+          "can_edit",
+          "limits",
+          "hard_max",
+          "people"
+        ],
+        "title": "SendOverview",
+        "type": "object"
+      },
       "SendPage": {
         "properties": {
           "items": {
@@ -33764,6 +33979,137 @@
           "offset"
         ],
         "title": "SendPage",
+        "type": "object"
+      },
+      "SendRepChange": {
+        "properties": {
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "auto",
+                  "assisted",
+                  "off"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mode"
+          }
+        },
+        "title": "SendRepChange",
+        "type": "object"
+      },
+      "SendRepView": {
+        "properties": {
+          "accepted_week": {
+            "title": "Accepted Week",
+            "type": "integer"
+          },
+          "connects_today": {
+            "title": "Connects Today",
+            "type": "integer"
+          },
+          "connects_week": {
+            "title": "Connects Week",
+            "type": "integer"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "last_poll_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Poll At"
+          },
+          "messages_today": {
+            "title": "Messages Today",
+            "type": "integer"
+          },
+          "mode": {
+            "enum": [
+              "auto",
+              "assisted",
+              "off"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "pause_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pause Reason"
+          },
+          "paused_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paused Until"
+          },
+          "user": {
+            "$ref": "#/components/schemas/PersonRef"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/SendWarning"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "user",
+          "enabled",
+          "mode",
+          "connects_today",
+          "connects_week",
+          "messages_today",
+          "accepted_week",
+          "waiting",
+          "last_poll_at",
+          "paused_until",
+          "pause_reason",
+          "warnings"
+        ],
+        "title": "SendRepView",
         "type": "object"
       },
       "SendView": {
@@ -33896,6 +34242,37 @@
         "title": "SendView",
         "type": "object"
       },
+      "SendWarning": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "detail",
+          "at"
+        ],
+        "title": "SendWarning",
+        "type": "object"
+      },
       "SenderOption": {
         "properties": {
           "email": {
@@ -34026,6 +34403,60 @@
           "can_edit"
         ],
         "title": "SendingView",
+        "type": "object"
+      },
+      "SentStep": {
+        "properties": {
+          "approved_at": {
+            "format": "date-time",
+            "title": "Approved At",
+            "type": "string"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "sent_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent At"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "text",
+          "status",
+          "detail",
+          "approved_at",
+          "sent_at"
+        ],
+        "title": "SentStep",
         "type": "object"
       },
       "SequenceCreate": {
@@ -47478,6 +47909,228 @@
         "summary": "Inspect Library Link",
         "tags": [
           "library"
+        ]
+      }
+    },
+    "/api/v2/linkedin-send/contacts/{contact_id}": {
+      "get": {
+        "operationId": "get_contact_linkedin_send",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "contact_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Contact Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SendForContact"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Contact Linkedin Send",
+        "tags": [
+          "linkedin-send"
+        ]
+      }
+    },
+    "/api/v2/linkedin-send/me": {
+      "get": {
+        "operationId": "get_my_linkedin_send",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SendForMe"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get My Linkedin Send",
+        "tags": [
+          "linkedin-send"
+        ]
+      }
+    },
+    "/api/v2/linkedin-send/people/{user_id}": {
+      "patch": {
+        "operationId": "save_linkedin_send_person",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendRepChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SendOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Linkedin Send Person",
+        "tags": [
+          "linkedin-send"
+        ]
+      }
+    },
+    "/api/v2/linkedin-send/people/{user_id}/resume": {
+      "post": {
+        "description": "End a pause early, once someone has looked at what LinkedIn said.",
+        "operationId": "resume_linkedin_send_person",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SendOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Resume Linkedin Send Person",
+        "tags": [
+          "linkedin-send"
+        ]
+      }
+    },
+    "/api/v2/linkedin-send/settings": {
+      "get": {
+        "operationId": "get_linkedin_send_settings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SendOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Linkedin Send Settings",
+        "tags": [
+          "linkedin-send"
+        ]
+      },
+      "put": {
+        "description": "The kill switch and the limits. Turning it off stops every rep at their next poll.",
+        "operationId": "save_linkedin_send_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendLimits"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SendOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Linkedin Send Settings",
+        "tags": [
+          "linkedin-send"
         ]
       }
     },

@@ -59,6 +59,8 @@ class DraftCard(BaseModel):
     capacity_wait: bool = Field(False, description="Every inbox is full today, so it waits for tomorrow unless it's sent by hand.")
     send_note: str | None = Field(None, description="Why an approved email isn't on its way yet.")
     bounced: bool = False
+    watchtower: str | None = Field(None, description="Where Watchtower has got with a LinkedIn step: Waiting, Sent, Accepted or Failed.")
+    watchtower_detail: str | None = Field(None, description="Why it failed.")
     contact: DraftContact
     account: DraftAccount | None
 
@@ -207,6 +209,8 @@ class ReviewPage(BaseModel):
     approved: list[DraftCard]
     upcoming: list[DraftCard]
     sent_today: list[DraftCard]
+    waiting_for_watchtower: list[DraftCard] = Field(default_factory=list, description="Approved LinkedIn steps Watchtower hasn't sent yet.")
+    watchtower_on: bool = Field(False, description="Watchtower sends this rep's LinkedIn steps once they're approved.")
     waiting_for_room: int = Field(description="People waiting for room in this rep's day.")
     inbox_note: str | None = Field(None, description="Why this rep's campaign email can't go, when none of their inboxes can send.")
 

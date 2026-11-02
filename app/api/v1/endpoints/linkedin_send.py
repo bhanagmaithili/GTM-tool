@@ -1,0 +1,72 @@
+"""The routes Watchtower sends LinkedIn steps through (spec 36.5), under /api/v1 because those are the named contract. The work lives in gtm.modules.linkedin_send.
+
+Each one takes Watchtower's own token, not a CRM session, and that token opens nothing else. A rep gets it from a signed-in CRM tab, through /linkedin/token.
+"""
+import uuid
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Header, Query, status
+
+from app.core.dependencies import DBSession, DirectUser
+from app.core.exceptions import UnauthorizedError
+from gtm.modules.linkedin_send import events, health, queue, tokens, views
+from gtm.modules.linkedin_send.schemas import SendAck, SendConfig, SendEvents, SendEventsResult, SendHealth, SendQueue, SendToken
+from gtm.modules.watchtower.matching import when
+from gtm.platform.identity import UserRecord
+from gtm.platform import access_log
+from gtm.platform.types import utc_now_naive
+
+router = APIRouter(tags=["linkedin-send"])
+_MOST = 50
+
+
+async def _rep(session: DBSession, authorization: str | None = Header(default=None)) -> uuid.UUID:
+    token = authorization.removeprefix("Bearer ").strip() if authorization and authorization.startswith("Bearer ") else None
+    rep_id = tokens.read(token) if token else None
+    person = await session.get(UserRecord, rep_id) if rep_id else None
+    if person is None or not person.is_active or person.role == "agency":
+        raise UnauthorizedError("This needs Watchtower's own token. Get one from a signed-in CRM tab.")
+    return person.id
+
+
+RepId = Annotated[uuid.UUID, Depends(_rep)]
+
+
+@router.post("/linkedin/token", response_model=SendToken)
+async def issue_linkedin_token(session: DBSession, user: DirectUser) -> SendToken:
+    """From the rep's own signed-in session. A view-as session can't get one."""
+    token, expires = tokens.issue(user.id, utc_now_naive())
+    await access_log.record(session, actor_id=user.id, action="watchtower_send_connected", summary="Connected Watchtower for LinkedIn sending", target_type="user", target_id=user.id, detail={})
+    await session.commit()
+    return SendToken(token=token, expires_at=expires)
+
+
+@router.get("/linkedin/config", response_model=SendConfig)
+async def linkedin_config(session: DBSession, rep_id: RepId, tz: str | None = Query(default=None, max_length=64), x_beacon_client: str | None = Header(default=None)) -> SendConfig:
+    """What this rep's Watchtower may do. It checks every 5 minutes, so the kill switch reaches it within that."""
+    return await views.config_for(session, rep_id, tz, x_beacon_client, utc_now_naive())
+
+
+@router.get("/linkedin/send-queue", response_model=SendQueue)
+async def linkedin_send_queue(session: DBSession, rep_id: RepId, limit: int = Query(default=10, ge=1, le=_MOST)) -> SendQueue:
+    """Approved items for the caller, oldest first, never more than today's remaining caps."""
+    return SendQueue(items=await queue.next_items(session, rep_id, limit, utc_now_naive()))
+
+
+@router.post("/linkedin/send-queue/ack", status_code=status.HTTP_204_NO_CONTENT)
+async def linkedin_send_queue_ack(body: SendAck, session: DBSession, rep_id: RepId) -> None:
+    sent_at = body.sent_at.replace(tzinfo=None) if body.sent_at else None
+    await queue.acknowledge(session, rep_id, body.item_id, body.status, body.detail, sent_at, body.resolved_profile_url, utc_now_naive())
+
+
+@router.post("/linkedin/events", response_model=SendEventsResult)
+async def linkedin_events(body: SendEvents, session: DBSession, rep_id: RepId) -> SendEventsResult:
+    return SendEventsResult(**await events.take_in(session, rep_id, body.events, utc_now_naive()))
+
+
+@router.post("/linkedin/health", status_code=status.HTTP_204_NO_CONTENT)
+async def linkedin_health(body: SendHealth, session: DBSession, rep_id: RepId) -> None:
+    """LinkedIn showed a warning: this rep stops for 24 hours."""
+    now = utc_now_naive()
+    await health.report(session, rep_id, body.type, body.detail, when(body.at, now), now)
+    await session.commit()

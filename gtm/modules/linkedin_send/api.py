@@ -1,0 +1,68 @@
+"""Settings → Watchtower, My day's nudge and the prospect page. Watchtower's own routes are under /api/v1."""
+from __future__ import annotations
+
+import uuid
+
+from fastapi import APIRouter
+
+from gtm.modules.linkedin_send import health, settings as send_settings, views
+from gtm.modules.linkedin_send.schemas import SendForContact, SendForMe, SendLimits, SendOverview, SendRepChange
+from gtm.platform.auth import Actor, CurrentActor
+from gtm.platform.db import DbSession
+from gtm.platform.errors import Forbidden
+from gtm.platform.types import utc_now_naive
+
+router = APIRouter(prefix="/linkedin-send", tags=["linkedin-send"])
+
+
+def _require_set_up(actor: Actor) -> None:
+    if not actor.can("manage_sourcing"):
+        raise Forbidden("Setting up LinkedIn sending isn't part of your role.")
+
+
+async def _overview(session: DbSession, actor: Actor) -> SendOverview:
+    return await views.overview(session, can_edit=actor.can("manage_sourcing"), now=utc_now_naive())
+
+
+@router.get("/settings", response_model=SendOverview)
+async def get_linkedin_send_settings(session: DbSession, actor: CurrentActor) -> SendOverview:
+    _require_set_up(actor)
+    return await _overview(session, actor)
+
+
+@router.put("/settings", response_model=SendOverview)
+async def save_linkedin_send_settings(body: SendLimits, session: DbSession, actor: CurrentActor) -> SendOverview:
+    """The kill switch and the limits. Turning it off stops every rep at their next poll."""
+    _require_set_up(actor)
+    now = utc_now_naive()
+    row = await send_settings.row_of(session)
+    row.settings = {**(row.settings or {}), **send_settings.checked(body.model_dump())}
+    row.updated_by_id, row.updated_at = actor.user_id, now
+    await session.commit()
+    return await _overview(session, actor)
+
+
+@router.patch("/people/{user_id}", response_model=SendOverview)
+async def save_linkedin_send_person(user_id: uuid.UUID, body: SendRepChange, session: DbSession, actor: CurrentActor) -> SendOverview:
+    _require_set_up(actor)
+    await views.save_rep(session, user_id, body.enabled, body.mode, utc_now_naive())
+    return await _overview(session, actor)
+
+
+@router.post("/people/{user_id}/resume", response_model=SendOverview)
+async def resume_linkedin_send_person(user_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> SendOverview:
+    """End a pause early, once someone has looked at what LinkedIn said."""
+    _require_set_up(actor)
+    await health.resume(session, user_id, utc_now_naive())
+    await session.commit()
+    return await _overview(session, actor)
+
+
+@router.get("/me", response_model=SendForMe)
+async def get_my_linkedin_send(session: DbSession, actor: CurrentActor) -> SendForMe:
+    return await views.for_me(session, actor.user_id, utc_now_naive())
+
+
+@router.get("/contacts/{contact_id}", response_model=SendForContact)
+async def get_contact_linkedin_send(contact_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> SendForContact:
+    return await views.for_contact(session, contact_id)

@@ -5,6 +5,7 @@ from datetime import datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.linkedin_send import queue as linkedin_queue
 from gtm.modules.outreach import campaign, drafter, signals
 
 
@@ -12,4 +13,5 @@ async def run(session: AsyncSession, now: datetime, *, allowed: bool) -> dict[st
     released = await campaign.release_queued(session, now)
     handled = await signals.scan(session, now) if allowed else 0
     planned = await drafter.plan(session, now, allowed=allowed)
-    return {"campaigns_released": released, "signals_handled": handled, "draft_runs_planned": planned}
+    returned = await linkedin_queue.sweep(session, now)
+    return {"campaigns_released": released, "signals_handled": handled, "draft_runs_planned": planned, "linkedin_returned": returned}

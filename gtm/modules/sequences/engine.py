@@ -144,7 +144,7 @@ async def schedule_next(session: AsyncSession, enrollment: EnrollmentRecord, *, 
                                   status="skipped", outcome=linkedin if skip_linkedin else "no_usable_email" if no_email else "condition", due_at=base, done_at=base, created_at=now, updated_at=now))  # fmt: skip
             continue
         if by_hand:
-            # A task on the side, so it doesn't hold up the emails after it: a rep with no HeyReach sender would otherwise have no drafts at all (spec 31.13).
+            # A task on the side, so it doesn't hold up the emails after it: a rep Watchtower doesn't send for would otherwise have no drafts at all (spec 31.13).
             # It comes due in working hours like any step, so nobody starts the week overdue.
             side = RunRecord(id=uuid.uuid4(), enrollment_id=enrollment.id, step_id=step.id, step_number=number, kind=step.kind, status="skipped", outcome="manual_task", due_at=timing.due_after(base, step.wait_amount, step.wait_unit, tz, window), done_at=base, created_at=now, updated_at=now)
             session.add(side)
@@ -256,6 +256,9 @@ async def advance(session: AsyncSession, run: RunRecord, *, status: str, outcome
     await outreach_making.close_for_run(session, run.id, status, at)
     enrollment = (await session.scalars(select(EnrollmentRecord).where(EnrollmentRecord.id == run.enrollment_id).with_for_update())).first()
     if enrollment is None or enrollment.status != "active":
+        return
+    # A step brought back on the side, like a LinkedIn message after an acceptance, ends by itself: the campaign has already moved past it.
+    if run.step_number < (enrollment.current_step or 0):
         return
     conf = await settings(session)
     if (reason := await rules.stop_now(session, enrollment, conf)) is not None:

@@ -1,0 +1,92 @@
+"""What Watchtower sends from a rep's LinkedIn (spec 36.6). The foreign keys are in the database (migration 215), and left out here so this model needs nothing else loaded."""
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy import Boolean, DateTime, Integer, String, Text, func
+from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.orm import Mapped, mapped_column
+
+from gtm.platform.db import Base
+
+
+class LinkedInSendItemRecord(Base):
+    """One approved connection request or message. The text is frozen at approval: changing it means approving it again."""
+
+    __tablename__ = "linkedin_send_queue"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    rep_user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    contact_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    draft_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    campaign_step_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    kind: Mapped[str] = mapped_column(String(10))
+    text: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(20), default="approved")
+    approved_at: Mapped[datetime] = mapped_column(DateTime)
+    approved_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    picked_at: Mapped[datetime | None] = mapped_column(DateTime)
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime)
+    detail: Mapped[str | None] = mapped_column(Text)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    # A failed send waits for the next working day.
+    not_before: Mapped[datetime | None] = mapped_column(DateTime)
+    resolved_profile_url: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class LinkedInSendRepRecord(Base):
+    """One rep's switch, mode and pause. A rep stays off until someone turns them on, so nobody without the extension has a step waiting on it."""
+
+    __tablename__ = "linkedin_send_rep"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    mode: Mapped[str] = mapped_column(String(10), default="auto")
+    # From their browser, so the working hours are theirs.
+    timezone: Mapped[str | None] = mapped_column(String(64))
+    paused_until: Mapped[datetime | None] = mapped_column(DateTime)
+    pause_reason: Mapped[str | None] = mapped_column(Text)
+    failures_in_row: Mapped[int] = mapped_column(Integer, default=0)
+    last_poll_at: Mapped[datetime | None] = mapped_column(DateTime)
+    last_client: Mapped[str | None] = mapped_column(String(100))
+    updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class LinkedInSendSettingsRecord(Base):
+    __tablename__ = "linkedin_send_settings"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, default=1)
+    settings: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    updated_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class LinkedInSendEventRecord(Base):
+    """An acceptance, reply or withdrawal Watchtower read, kept so the same one is never handled twice."""
+
+    __tablename__ = "linkedin_send_event"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    rep_user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    external_id: Mapped[str] = mapped_column(String(255))
+    type: Mapped[str] = mapped_column(String(12))
+    contact_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    linkedin_url: Mapped[str | None] = mapped_column(Text)
+    at: Mapped[datetime] = mapped_column(DateTime)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class LinkedInSendHealthRecord(Base):
+    """A warning LinkedIn showed a rep, and what stopped their sending."""
+
+    __tablename__ = "linkedin_send_health"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    rep_user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    type: Mapped[str] = mapped_column(String(12))
+    detail: Mapped[str | None] = mapped_column(Text)
+    at: Mapped[datetime] = mapped_column(DateTime)

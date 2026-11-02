@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.context import service as context_service
+from gtm.modules.linkedin_send import settings as linkedin_settings, views as linkedin_views
 from gtm.modules.outreach import campaign, capacity, pauses, replies
 from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord
 from gtm.modules.outreach.schemas import DraftAccount, DraftCard, DraftContact, DraftDetail, ReviewPage
@@ -35,13 +36,14 @@ def _select():
     )  # fmt: skip
 
 
-def _card(row: Any, totals: dict[uuid.UUID, int]) -> DraftCard:
+def _card(row: Any, totals: dict[uuid.UUID, int], sends: dict[uuid.UUID, tuple[str, str | None]] | None = None) -> DraftCard:
     draft, enrollment, contact, account, run, step, sequence, inbox_email = row
+    watchtower, why = (sends or {}).get(draft.id, (None, None))
     return DraftCard(
         id=draft.id, enrollment_id=draft.enrollment_id, channel=draft.channel, channel_label=CHANNEL_LABELS.get(draft.channel, draft.channel), step_index=draft.step_index, step_total=totals.get(enrollment.version_id, 0), goal=step.goal if step is not None else None, sequence_name=sequence.name, status=draft.status,
         thread=draft.thread, subject=draft.subject, body=draft.body, ps_line=draft.ps_line, edited=draft.edited, updated_with_signal=draft.updated_with_signal, drafting=draft.drafting_run_id is not None, error=draft.error, opened=draft.opened_at is not None,
         due_at=run.due_at if run is not None else draft.created_at, approved_at=draft.approved_at, scheduled_for=draft.scheduled_for, sent_at=draft.sent_at, hold_reason=draft.hold_reason, task_id=run.task_id if run is not None else None,
-        send_via=draft.send_via, inbox_email=inbox_email, capacity_wait=draft.capacity_wait, send_note=draft.send_note, bounced=draft.bounced_at is not None,
+        send_via=draft.send_via, inbox_email=inbox_email, capacity_wait=draft.capacity_wait, send_note=draft.send_note, bounced=draft.bounced_at is not None, watchtower=watchtower, watchtower_detail=why,
         contact=DraftContact(
             id=contact.id, name=contact.name, title=contact.title, email=contact.email, email_sendable=rules.can_be_emailed(contact), phone=contact.phone, linkedin_url=contact.linkedin_url, timezone=enrollment.timezone or contact.timezone, buying_role=contact.buying_role,
             why_this_person=contact.why_this_person,
@@ -61,7 +63,7 @@ async def card_of(session: AsyncSession, draft_id: uuid.UUID) -> DraftCard:
     row = (await session.execute(_select().where(_d.id == draft_id))).first()
     if row is None:
         raise NotFound("That draft isn't there any more.")
-    return _card(row, await _totals(session, [row]))
+    return _card(row, await _totals(session, [row]), await linkedin_views.statuses_for(session, [draft_id]))
 
 
 async def detail_of(session: AsyncSession, draft_id: uuid.UUID, now: datetime) -> DraftDetail:
@@ -93,11 +95,14 @@ async def build(session: AsyncSession, actor: Actor, rep_id: uuid.UUID | None, t
     rows = (await session.execute(_select().where(_e.sender_id == rep, or_(_e.status == "active", _d.channel.in_(REPLY_CHANNELS)), SequenceRecord.reviewed.is_(True), needs_someone).order_by(func.coalesce(RunRecord.due_at, _d.created_at)))).all()
     sent = (await session.execute(_select().where(_e.sender_id == rep, SequenceRecord.reviewed.is_(True), or_(_d.status == "sent", _d.bounced_at.is_not(None)), _d.sent_at >= start).order_by(_d.sent_at.desc()))).all()
     totals = await _totals(session, [*rows, *sent])
-    groups: dict[str, list[DraftCard]] = {"replies": [], "due_today": [], "overdue": [], "approved": [], "upcoming": []}
+    sends = await linkedin_views.statuses_for(session, [row[0].id for row in [*rows, *sent]])
+    groups: dict[str, list[DraftCard]] = {"replies": [], "due_today": [], "overdue": [], "approved": [], "upcoming": [], "watchtower": []}
     for row in rows:
-        card = _card(row, totals)
+        card = _card(row, totals, sends)
         due = row[4].due_at if row[4] is not None else row[0].created_at
-        if card.status in ("approved", "scheduled"):
+        if card.status == "approved" and card.watchtower == "Waiting":
+            groups["watchtower"].append(card)
+        elif card.status in ("approved", "scheduled"):
             groups["approved"].append(card)
         elif card.channel in REPLY_CHANNELS:
             groups["replies"].append(card)
@@ -113,7 +118,7 @@ async def build(session: AsyncSession, actor: Actor, rep_id: uuid.UUID | None, t
     return ReviewPage(
         paused=await pauses.open_for_rep(session, rep), reply_decisions=await replies.for_rep(session, rep),
         rep=PersonRef(id=person.id, name=person.name), can_choose_rep=actor.is_admin, starts=await campaign.starts_for(session, actor, rep), finished=await campaign.finished_for(session, rep), replies=groups["replies"], due_today=groups["due_today"], overdue=groups["overdue"],
-        approved=groups["approved"], upcoming=groups["upcoming"][:SHOWN_UPCOMING], sent_today=[_card(row, totals) for row in sent], waiting_for_room=waiting, inbox_note=None if able else "None of these inboxes can send today, so emails and new campaigns wait. Connect one or check its warm-up in Settings → My outreach inboxes.",
+        approved=groups["approved"], upcoming=groups["upcoming"][:SHOWN_UPCOMING], sent_today=[_card(row, totals, sends) for row in sent], waiting_for_watchtower=groups["watchtower"], watchtower_on=await linkedin_settings.sending_on(session, rep), waiting_for_room=waiting, inbox_note=None if able else "None of these inboxes can send today, so emails and new campaigns wait. Connect one or check its warm-up in Settings → My outreach inboxes.",
     )  # fmt: skip
 
 

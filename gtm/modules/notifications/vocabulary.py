@@ -16,6 +16,7 @@ CONTACTS_THIN = "contacts.thin"
 CONTACTS_REVIEW = "contacts.to_review"
 INBOX_PAUSED = "outreach.inbox_paused"
 CAPACITY_SHORT = "outreach.capacity_short"
+LINKEDIN_PAUSED = "linkedin.paused"
 MIGRATION_SUMMARY = "migration.summary"
 MIGRATION_STOPPED = "migration.stopped"
 TRAINING_OUTSTANDING = "training.outstanding"
@@ -61,6 +62,7 @@ EVENTS: dict[str, EventInfo] = {
     CONTACTS_THIN: EventInfo("An account came up thin", "Prospecting finished, and the account doesn't have 3 ready contacts with a buyer and a champion.", ("company", "ready", "pending", "missing", "notes", "url"), sample={"company": "Acme Example", "ready": "2", "pending": "1", "missing": "a champion, 1 more ready contact", "notes": "Small services team.", "url": ""}),
     CONTACTS_REVIEW: EventInfo("Contacts are waiting for review", "Checked daily: adjacent contacts on backlog accounts, waiting for someone to approve or reject them.", ("section", "total", "accounts", "url"), scheduled="daily", sample={"section": "Sales Account Sourcing", "total": "3", "accounts": "Acme Example: 2\nGlobex: 1", "url": ""}),
     INBOX_PAUSED: EventInfo("An outreach inbox paused", "An inbox's bounces passed the line, or Gmail returned a limit or abuse error.", ("inbox", "reason", "rep", "url"), sample={"inbox": "ada@trybeacon.example", "reason": "3 bounces in 40 sends this week.", "rep": "Ada Rep", "url": ""}),
+    LINKEDIN_PAUSED: EventInfo("LinkedIn sending paused for a rep", "LinkedIn showed a warning, or too many sends failed, so Watchtower stops for that rep for 24 hours.", ("rep", "reason", "until", "url"), sample={"rep": "Ada", "reason": "LinkedIn asked for a CAPTCHA.", "until": "Tue 14:00 UTC", "url": "https://gtm.beacon.li/settings/agents"}),
     CAPACITY_SHORT: EventInfo("A rep's campaigns are waiting for room", "Checked daily: people waiting to start a campaign because their rep's outreach inboxes are full.", ("waiting", "active", "capacity", "url"), scheduled="daily", sample={"waiting": "6", "active": "1", "capacity": "15", "url": ""}),
     TRAINING_OUTSTANDING: EventInfo("Training still to do", "Mondays: who hasn't completed their required simulations.", ("people", "url"), scheduled="daily", sample={"people": "Ada: rep-review-send, rep-replies", "url": ""}),
     DEAL_HIGHLIGHTS: EventInfo("Meeting highlights", "A meeting was booked, or it's the evening before: the short card for the AE and the briefing space.", ("highlights", "meeting", "url"), sample={"highlights": "Acme Payroll, Tue 10:00 PT. VP and CEO joining: lead with business outcomes.", "meeting": "Acme Payroll and Beacon", "url": "https://example.com"}),

@@ -215,7 +215,7 @@ describe("Settings: Migration", () => {
     expect(screen.getByText(/Shared addresses, not merged: info@b.co/)).toBeTruthy();
     expect(screen.getByText(/Left out: 4 has a deal/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Most contacts merged away (%)"), { target: { value: "45" } });
-    fireEvent.click(screen.getAllByRole("button", { name: "Save" })[1]);
+    fireEvent.click(screen.getAllByRole("button", { name: "Save" })[0]);
     await waitFor(() => expect(api.settings).toHaveBeenCalledWith({ merge_stop_percent: 45, merge_stop_group: 5, drafts_per_rep_per_day: 30, merge_stop_cross_domain: true }));
   });
 
@@ -225,7 +225,7 @@ describe("Settings: Migration", () => {
     page();
     expect(screen.getByText(/2 records: Ada Lee \(acme.com, other.com\)/)).toBeTruthy();
     fireEvent.click(screen.getByRole("switch", { name: "Stop on a merge across company domains" }));
-    fireEvent.click(screen.getAllByRole("button", { name: "Save" })[1]);
+    fireEvent.click(screen.getAllByRole("button", { name: "Save" })[0]);
     await waitFor(() => expect(api.settings).toHaveBeenCalledWith(expect.objectContaining({ merge_stop_cross_domain: false })));
   });
 
@@ -248,22 +248,6 @@ describe("Settings: Migration", () => {
     fireEvent.change(screen.getByLabelText("Exa searches per day"), { target: { value: "3000" } });
     fireEvent.click(save);
     await waitFor(() => expect(api.settings).toHaveBeenCalledWith({ budgets: { exa_per_day: 3000 } }));
-  });
-
-  it("saves HeyReach senders, and clears the key field as it never comes back", async () => {
-    api.linkedin.mockResolvedValue(overview({ heyreach_key_set: true }));
-    page();
-    const save = screen.getAllByRole("button", { name: "Save" })[0] as HTMLButtonElement;
-    expect(save.disabled).toBe(true);
-    const key = screen.getByLabelText("HeyReach API key") as HTMLInputElement;
-    expect(key.type).toBe("password");
-    fireEvent.change(key, { target: { value: "secret" } });
-    fireEvent.change(screen.getByLabelText("Sam's sender ID"), { target: { value: "not a number" } });
-    expect(save.disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText("Sam's sender ID"), { target: { value: "4242" } });
-    fireEvent.click(save);
-    await waitFor(() => expect(api.linkedin).toHaveBeenCalledWith({ api_key: "secret", senders: { r1: "4242" } }));
-    expect(key.value).toBe("");
   });
 
   it("reads out each thing done means, true or not", () => {

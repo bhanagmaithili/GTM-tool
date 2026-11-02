@@ -28,7 +28,7 @@ from gtm.platform.errors import Unprocessable
 from gtm.platform.identity import UserRecord
 from tests.gtm.migration_helpers import everything_started
 from tests.gtm.factories import insert_row, make_account, make_prospect, make_user
-from tests.gtm.test_gtm_outreach import make_inbox, rep_actor
+from tests.gtm.test_gtm_outreach import make_inbox, rep_actor, sends_through_watchtower
 
 NOW = DRAFTS_AT + timedelta(minutes=1)
 _d = OutreachDraftRecord
@@ -109,6 +109,7 @@ async def link_of(session, contact: uuid.UUID, user: uuid.UUID) -> ContactLinked
 
 async def with_sender(session, user: uuid.UUID, sender_id: str = "101") -> None:
     await session.execute(text("UPDATE users SET heyreach_sender_id = :sender WHERE id = :id"), {"sender": sender_id, "id": user})
+    await sends_through_watchtower(session, user)
 
 
 # Reading HeyReach
@@ -235,11 +236,11 @@ class Step:
 
 @pytest.mark.parametrize(("category", "status", "expected"), [
     ("connection", None, "draft"), ("connection", "unknown", "draft"), ("connection", "none", "draft"), ("connection", "pending", "already_asked"), ("connection", "connected", "already_asked"),
-    ("dm", None, "not_connected"), ("dm", "none", "not_connected"), ("dm", "pending", "manual"), ("dm", "connected", "draft"), ("dm", "messaged", "draft"), ("dm", "replied", "draft"),
+    ("dm", None, "not_connected"), ("dm", "none", "not_connected"), ("dm", "pending", "waiting_accept"), ("dm", "connected", "draft"), ("dm", "messaged", "draft"), ("dm", "replied", "draft"),
 ])  # fmt: skip
 async def test_what_a_step_does_for_someone_whose_owner_has_a_sender(db_session, category, status, expected):
     rep = await make_user(db_session, role="sdr")
-    await with_sender(db_session, rep)
+    await sends_through_watchtower(db_session, rep)
     company = await make_account(db_session, name="Acme", domain=f"{uuid.uuid4().hex[:6]}.com")
     person = await make_prospect(db_session, company)
     if status:

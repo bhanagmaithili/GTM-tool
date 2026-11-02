@@ -7,12 +7,12 @@ from difflib import SequenceMatcher
 
 from urllib.parse import quote, urlencode
 
-from sqlalchemy import String, Text, column, select, table
-from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
-from gtm.modules.outreach import drafter, inbox_limits, making, page, sender, system_tasks, touches
+from gtm.modules.linkedin_send import queue as linkedin_queue
+from gtm.modules.outreach import drafter, inbox_limits, linkedin_touch, making, page, sender, system_tasks, touches
 from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord
 from gtm.modules.outreach.schemas import BulkApprove, BulkResult, BulkSkipped, DraftCard, DraftDetail, DraftEdit, ManualSend, RegenerateDraft
 from gtm.modules.outreach.vocabulary import CONNECT_NOTE_LIMIT, EMAIL_CHANNELS, LINKEDIN_CHANNELS, MAX_LINKS, REPLY_EMAIL, WRITTEN_CHANNELS, link_count
@@ -26,9 +26,6 @@ from gtm.platform.errors import NotFound, Unprocessable
 from gtm.platform.outbound import BLOCKED_NOTE, may_reach
 
 _d = OutreachDraftRecord
-_activities = table(
-    "activities", column("id", UUID(as_uuid=True)), column("type", String), column("medium", String), column("source", String), column("content", Text), column("created_at"), column("created_by_id", UUID(as_uuid=True)), column("contact_id", UUID(as_uuid=True)), column("metadata", JSONB),
-)  # fmt: skip
 
 
 async def _draft(session: AsyncSession, actor: Actor, draft_id: uuid.UUID) -> tuple[OutreachDraftRecord, EnrollmentRecord]:
@@ -72,6 +69,14 @@ async def _approve(session: AsyncSession, actor: Actor, draft: OutreachDraftReco
     draft.opened_at = draft.opened_at or now
     if draft.signal_id:
         await system_tasks.close(session, now=now, status="completed", system_key=f"signal_touch:{draft.id}")
+    await linkedin_queue.on_approved(session, draft, actor.user_id, now)
+
+
+async def _not_with_watchtower(session: AsyncSession, draft_id: uuid.UUID, now: datetime) -> None:
+    """Watchtower may be sending it this minute, so a rep can't take it back or send it twice."""
+    if await linkedin_queue.taken_now(session, draft_id, now):
+        raise Unprocessable("Watchtower has this one right now, so it's too late to change.")
+    await linkedin_queue.cancel_for_draft(session, draft_id, now)
 
 
 async def _card(session: AsyncSession, draft: OutreachDraftRecord) -> DraftCard:
@@ -136,6 +141,7 @@ async def unapprove(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, no
         raise Unprocessable("It isn't waiting to go.")
     if draft.claimed_at is not None:
         raise Unprocessable("It's going now, so it's too late to cancel.")
+    await _not_with_watchtower(session, draft_id, now)
     draft.status, draft.approved_by, draft.approved_at, draft.scheduled_for, draft.updated_at = "draft", None, None, None, now
     draft.capacity_wait, draft.send_note, draft.manual_opened_at = False, None, None
     if draft.sent_at is None:
@@ -164,6 +170,7 @@ async def skip(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, now: da
     run = await session.get(RunRecord, draft.run_id)
     if run is None or run.status not in ("scheduled", "waiting", "attention", "queued"):
         raise Unprocessable("This step is already over.")
+    await _not_with_watchtower(session, draft.id, now)
     await engine.skip(session, run)
     await session.commit()
 
@@ -173,6 +180,7 @@ async def discard(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, now:
     draft, enrollment = await _draft(session, actor, draft_id)
     if draft.status not in ("draft", "approved", "held"):
         raise Unprocessable("It can't be thrown away now.")
+    await _not_with_watchtower(session, draft.id, now)
     draft.status, draft.drafting_run_id, draft.updated_at = "discarded", None, now
     await session.flush()
     if draft.run_id is None:
@@ -197,19 +205,14 @@ async def mark_sent(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, no
         raise Unprocessable("Only a step sent by hand is marked sent.")
     if draft.status != "approved":
         raise Unprocessable("Approve it first.")
+    if not personal_email:
+        await _not_with_watchtower(session, draft.id, now)
+        await linkedin_touch.record_sent(session, draft, actor.user_id, now)
+        await session.commit()
+        return
     draft.status, draft.sent_at, draft.updated_at = "sent", now, now
     contact = await session.get(ProspectRecord, draft.contact_id)
-    if personal_email:
-        activity_id = await touches.log_email(session, contact_id=draft.contact_id, by=actor.user_id, source="campaign", content=draft.body, subject=draft.subject, sender=actor.email, to=contact.email if contact else None, message_id=None, metadata={"event": "email_sent_manually", "step_index": draft.step_index, "draft_id": str(draft.id)}, now=now)
-    else:
-        activity_id = uuid.uuid4()
-        await session.execute(_activities.insert().values(
-            id=activity_id, type="linkedin", medium="linkedin", source="campaign", content=draft.body, created_at=now, created_by_id=actor.user_id, contact_id=draft.contact_id, metadata={"event": draft.channel, "step_index": draft.step_index, "draft_id": str(draft.id)},
-        ))  # fmt: skip
-    if contact is not None and not personal_email:
-        contact.linkedin_last_at = now
-        if draft.channel == "linkedin_connect" and (contact.linkedin_status or "none") == "none":
-            contact.linkedin_status = "sent"
+    activity_id = await touches.log_email(session, contact_id=draft.contact_id, by=actor.user_id, source="campaign", content=draft.body, subject=draft.subject, sender=actor.email, to=contact.email if contact else None, message_id=None, metadata={"event": "email_sent_manually", "step_index": draft.step_index, "draft_id": str(draft.id)}, now=now)
     if draft.signal_id:
         await system_tasks.close(session, now=now, status="completed", system_key=f"signal_touch:{draft.id}")
     run = await session.get(RunRecord, draft.run_id) if draft.run_id else None

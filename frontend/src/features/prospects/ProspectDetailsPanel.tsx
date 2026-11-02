@@ -9,6 +9,7 @@ import { emailState, historyOutcomeLabel, prospectStateLabel } from "./agentFiel
 import { LocalTime, OptionTag, ProspectOwnerCell } from "./ProspectCells";
 import { BuyingRoleTag } from "./ProspectFlags";
 import { PhonesDialog } from "./PhonesDialog";
+import { LinkedInSent } from "./LinkedInSent";
 import { safeLinkedIn, telHref } from "./links";
 import type { SaveProspect } from "./useProspectPatch";
 
@@ -223,6 +224,7 @@ export function ProspectDetailsPanel({ prospect: p, options, team, canEdit, canA
         <Row label="LinkedIn status">
           <Static>{p.linkedin_status ? <OptionTag options={options?.linkedin_statuses} value={p.linkedin_status} /> : null}</Static>
         </Row>
+        <LinkedInSent prospectId={p.id} row={(words) => <Row label="Sent on LinkedIn">{words}</Row>} />
         {p.past_companies.length ? (
           <Row label="Past companies">
             <Static>{p.past_companies.join(", ")}</Static>

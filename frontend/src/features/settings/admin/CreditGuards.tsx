@@ -23,7 +23,6 @@ const USED: { key: string; label: string }[] = [
   { key: "moltsets_phone_tokens", label: "Phone tokens" },
   { key: "exa_searches", label: "Exa searches" },
   { key: "fullenrich_credits", label: "FullEnrich credits" },
-  { key: "heyreach_actions", label: "HeyReach actions" },
 ];
 
 /** What the migration's Studio runs have used and how far they can go (spec 31.10). HeyReach stays at zero, so it isn't a field. */

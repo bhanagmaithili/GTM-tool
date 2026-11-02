@@ -10,6 +10,7 @@ import pytest
 from sqlalchemy import select, text
 
 from gtm.modules.context import service as context_service
+from gtm.modules.linkedin_send import settings as linkedin_settings
 from gtm.modules.outreach import actions, campaign, capacity, drafter, page, signals
 from gtm.modules.outreach import settings as outreach_settings
 from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord
@@ -53,11 +54,18 @@ async def make_inbox(session, rep: Actor, email: str, *, status: str = "active",
     return inbox
 
 
+async def sends_through_watchtower(session, user: uuid.UUID) -> None:
+    row = await linkedin_settings.row_of(session)
+    row.settings = {**(row.settings or {}), "enabled": True}
+    (await linkedin_settings.rep_of(session, user)).enabled = True
+    await session.flush()
+
+
 async def rep_actor(session, role: str = "ae", *, inboxes: int = 2) -> Actor:
     """A rep whose campaigns can start, because they've inboxes that can send."""
     user = await make_user(session, role=role, name="Ada Rep", email=f"ada.{uuid.uuid4().hex[:6]}@beacon.li")
-    # Someone with no HeyReach sender does LinkedIn by hand. That has its own tests.
-    await session.execute(text("UPDATE users SET heyreach_sender_id = '1' WHERE id = :id"), {"id": user})
+    # Someone Watchtower doesn't send for does LinkedIn by hand. That has its own tests.
+    await sends_through_watchtower(session, user)
     actor = Actor(user_id=user, email="ada@beacon.li", name="Ada Rep", role=role)
     for number in range(inboxes):
         await make_inbox(session, actor, f"ada{number}.{uuid.uuid4().hex[:6]}@trybeacon.co")
@@ -422,9 +430,9 @@ async def test_nothing_is_written_for_someone_in_cool_down_until_it_ends(db_sess
     assert await drafter.plan(db_session, soon() + timedelta(days=11), allowed=True) == 1
 
 
-async def test_with_no_heyreach_sender_a_linkedin_step_is_a_manual_task_beside_the_campaign(db_session):
+async def test_with_watchtower_off_a_linkedin_step_is_a_manual_task_beside_the_campaign(db_session):
     rep = await rep_actor(db_session)
-    await db_session.execute(text("UPDATE users SET heyreach_sender_id = NULL WHERE id = :id"), {"id": rep.user_id})
+    await db_session.execute(text("UPDATE linkedin_send_rep SET enabled = false WHERE user_id = :id"), {"id": rep.user_id})
     company = await company_for(db_session, rep)
     contact = await person(db_session, rep, company, "Dana")
     sequence = await sequence_with(db_session, rep, [connect_step(), message_step(1), email_step(1)])

@@ -1,14 +1,14 @@
 {
   "id": "rep-linkedin-setup",
-  "title": "LinkedIn: drafts or manual tasks",
+  "title": "LinkedIn: by hand, or through Watchtower",
   "personas": [
     "ae",
     "sdr"
   ],
   "feature": "linkedin",
   "spec_sections": [
-    "23",
-    "31.12"
+    "31.12",
+    "36"
   ],
   "release": "v2.4",
   "version": "v2.4",
@@ -17,26 +17,26 @@
   "routes": [
     "/review-send"
   ],
-  "summary": "Connecting LinkedIn in HeyReach decides whether your LinkedIn steps are drafts or tasks you do by hand.",
+  "summary": "Until you're turned on for Watchtower, your LinkedIn steps are tasks you do by hand.",
   "learned": [
-    "What connecting does",
-    "Drafts versus manual tasks"
+    "What manual LinkedIn tasks are",
+    "When Watchtower takes over"
   ],
   "steps": [
     {
       "id": "s1",
       "route": "/review-send",
-      "text": "On Sunday you get an invite to connect your LinkedIn account in HeyReach. Rakesh sends it.",
+      "text": "There's no HeyReach. Your LinkedIn steps either stay tasks you do by hand, or go through Watchtower from your own LinkedIn once your admin turns you on.",
       "action": "next"
     },
     {
       "id": "s2",
-      "text": "The CRM reads who you're already connected to and who you've talked to. It sends nothing through HeyReach before go-live.",
+      "text": "The CRM already knows who you've talked to on LinkedIn from what you've logged, so it won't ask you to connect with them twice.",
       "action": "next"
     },
     {
       "id": "s3",
-      "text": "Is your LinkedIn connected?",
+      "text": "Has your admin turned you on for Watchtower?",
       "action": "choose",
       "choices": {
         "yes": {
@@ -51,13 +51,13 @@
     },
     {
       "id": "s4-yes",
-      "text": "Connection and message steps come as drafts here. A connection step only appears if you aren't connected yet, and a message step only once you are.",
+      "text": "Connection and message steps come as drafts here. You approve each one, and Watchtower sends those exact words while your LinkedIn tab is open.",
       "action": "next",
       "next": "end"
     },
     {
       "id": "s4-no",
-      "text": "Every LinkedIn step becomes a task called LinkedIn (manual) on My day, beside the campaign. Your email drafts still come here as usual.",
+      "text": "Every LinkedIn step becomes a task called LinkedIn (manual) on My day. Do it on LinkedIn, then mark it done. It doesn't hold up your emails.",
       "action": "next",
       "next": "end"
     }

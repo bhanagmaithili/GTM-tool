@@ -16,6 +16,7 @@ import { IntentCard } from "./IntentCard";
 import { MotionCard } from "./MotionCard";
 import { RatesCard } from "./RatesCard";
 import { ProspectingCard } from "./ProspectingCard";
+import { LinkedInSendCard } from "./LinkedInSendCard";
 import { SalesNavCard } from "./SalesNavCard";
 import { SlotsCard } from "./SlotsCard";
 import { CreditGuards } from "@/features/settings/admin/CreditGuards";
@@ -86,6 +87,7 @@ export function AgentsSection(_props: SectionProps) {
       ))}
       <IntentCard />
       <SalesNavCard />
+      <LinkedInSendCard />
       <CreditGuards />
       <WindowsCard view={view} onSaved={onSaved} />
       <RatesCard view={view} onSaved={onSaved} />

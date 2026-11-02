@@ -45,6 +45,7 @@ from app.api.v1.endpoints import (
     sales_resources,
     settings,
     signals,
+    linkedin_send,
     salesnav,
     sourcing,
     studio_results,
@@ -86,6 +87,7 @@ router.include_router(sourcing.router)
 router.include_router(context.router)
 router.include_router(studio_results.router)
 router.include_router(salesnav.router)
+router.include_router(linkedin_send.router)
 router.include_router(settings.router)
 router.include_router(personal_email_sync.router)
 router.include_router(drive.router)

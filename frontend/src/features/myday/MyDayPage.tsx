@@ -25,6 +25,7 @@ import { MyHighIntent } from "@/features/intent/HighIntent";
 import { CatchUpNote, MeetingsToday, Panel, Suggestions } from "./DayPanels";
 import { DoNow } from "./DoNow";
 import { FirstMeetingsToMark } from "./FirstMeetingsToMark";
+import { LinkedInNudge } from "./LinkedInNudge";
 import { MailboxNudge } from "./MailboxNudge";
 import { MeetingsToClose } from "./MeetingsToClose";
 import { MeetingsToLink } from "./MeetingsToLink";
@@ -166,6 +167,7 @@ export function MyDayPage() {
         <div className="flex flex-col gap-6 px-4 py-5 md:px-6 xl:grid xl:grid-cols-[minmax(0,1fr)_21rem] xl:items-start">
           <div className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-6">
             {isMe ? <MailboxNudge /> : null}
+            {isMe ? <LinkedInNudge /> : null}
             {/* Leaders see the team (or inbound, or the company) here instead of a rep's weekly targets. */}
             {isMe && home !== "rep" ? <LeaderHome kind={home} /> : <MyNumbers personId={d.person.id} isMe={isMe} />}
             <Panel title="Do now" count={items.length} tone={d.counts.overdue ? "danger" : undefined}>
