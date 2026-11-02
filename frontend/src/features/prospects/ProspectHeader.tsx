@@ -1,15 +1,15 @@
-import { ArrowLeft, ChevronRight, Copy, Flag, Handshake, Linkedin, Mail, MessageCircle, MoreHorizontal, Phone, Trash2, UserPlus } from "lucide-react";
+import { ArrowLeft, ChevronRight, Copy, Flag, Handshake, History, Linkedin, ListPlus, Mail, MessageCircle, MoreHorizontal, Phone, Trash2, UserPlus } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import type { ProspectDetail, ProspectOptions } from "@/shared/api/generated/model";
 import { colorOf, labelOf } from "@/shared/lib/picklists";
-import { Avatar, Button, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger, Tag, toast, Tooltip } from "@/shared/ui";
+import { Avatar, Button, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger, Tag, toast } from "@/shared/ui";
 import type { TouchChannel } from "@/features/sequences/LogTouchDialog";
 import { useChannelLabel } from "@/features/marketing/useChannels";
 import { AskZippy } from "@/features/zippy/AskZippy";
 import { LocalTime, OptionTag } from "./ProspectCells";
-import { gmailCompose, safeLinkedIn, telHref } from "./links";
-import { BuyingRoleTag, ProspectFlags } from "./ProspectFlags";
+import { gmailCompose, safeLinkedIn } from "./links";
+import { BuyingRoleTag, TopFlag } from "./ProspectFlags";
 
 interface Props {
   prospect: ProspectDetail;
@@ -27,10 +27,14 @@ interface Props {
   /** AEs, SDRs and admins: convert to a deal, and delete. */
   onConvert?: () => void;
   onDelete?: () => void;
+  /** Reviewers and admins also see a domain to confirm as the flag. */
+  reviewer: boolean;
+  onSequence?: () => void;
+  onHistory: () => void;
 }
 
 /** Who they are, where they stand, and one click to call, email or message them. */
-export function ProspectHeader({ prospect: p, options, canEdit, canCall, canAskForContacts, back, accountHref, now, onChangeStatus, onAskForContacts, onCall, onTouch, onConvert, onDelete }: Props) {
+export function ProspectHeader({ prospect: p, options, canEdit, canCall, canAskForContacts, back, accountHref, now, onChangeStatus, onAskForContacts, onCall, onTouch, onConvert, onDelete, reviewer, onSequence, onHistory }: Props) {
   const linkedin = safeLinkedIn(p.linkedin_url);
   const status = labelOf(options?.statuses, p.status);
   const channelName = useChannelLabel(p.lead_origin === "marketing");
@@ -66,7 +70,9 @@ export function ProspectHeader({ prospect: p, options, canEdit, canCall, canAskF
             {p.timezone ? (
               <>
                 <span aria-hidden>·</span>
-                <LocalTime timezone={p.timezone} now={now} />
+                <span className="inline-flex items-center gap-1">
+                  <LocalTime timezone={p.timezone} now={now} /> their time
+                </span>
               </>
             ) : null}
           </p>
@@ -81,33 +87,15 @@ export function ProspectHeader({ prospect: p, options, canEdit, canCall, canAskF
               <OptionTag options={options?.statuses} value={p.status} dot />
             ) : null}
             <BuyingRoleTag value={p.buying_role} />
-            <ProspectFlags prospect={p} now={now} />
+            <TopFlag prospect={p} now={now} reviewer={reviewer} />
             {p.lead_origin === "marketing" ? <Tag color="green">Marketing{p.marketing_channel ? ` · ${channelName(p.marketing_channel)}` : ""}</Tag> : null}
-            {p.events.slice(0, 3).map((event) => (
-              <Tag key={event} color="purple">
-                {event}
-              </Tag>
-            ))}
-            {p.domain_mismatch ? (
-              <Tooltip content="The email's domain isn't one of the account's domains. Check the prospect is on the right account.">
-                <span>
-                  <Tag color="amber">Check mapping</Tag>
-                </span>
-              </Tooltip>
-            ) : null}
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {p.do_not_contact ? null : p.phone && canCall ? (
+          {!p.do_not_contact && p.phone && canCall ? (
             <Button variant="primary" size="sm" onClick={onCall}>
               <Phone /> Call
-            </Button>
-          ) : p.phone ? (
-            <Button asChild variant="primary" size="sm">
-              <a href={telHref(p.phone)}>
-                <Phone /> Call
-              </a>
             </Button>
           ) : null}
           {p.email && !p.do_not_contact ? (
@@ -125,11 +113,6 @@ export function ProspectHeader({ prospect: p, options, canEdit, canCall, canAskF
             </Button>
           ) : null}
           <AskZippy page={{ type: "prospect", id: p.id, label: p.name }} />
-          {canEdit ? (
-            <Button size="sm" onClick={onChangeStatus}>
-              <Flag /> Status
-            </Button>
-          ) : null}
           <Menu>
             <MenuTrigger asChild>
               <Button size="icon" variant="secondary" aria-label="More actions">
@@ -151,6 +134,16 @@ export function ProspectHeader({ prospect: p, options, canEdit, canCall, canAskF
                   <MenuSeparator />
                 </>
               ) : null}
+              {canEdit ? (
+                <MenuItem onSelect={onChangeStatus}>
+                  <Flag /> Change status
+                </MenuItem>
+              ) : null}
+              {onSequence ? (
+                <MenuItem onSelect={onSequence}>
+                  <ListPlus /> Add to a sequence
+                </MenuItem>
+              ) : null}
               {canAskForContacts && p.account ? (
                 <>
                   <MenuItem onSelect={onAskForContacts}>
@@ -164,6 +157,9 @@ export function ProspectHeader({ prospect: p, options, canEdit, canCall, canAskF
                   <Handshake /> Convert to deal
                 </MenuItem>
               ) : null}
+              <MenuItem onSelect={onHistory}>
+                <History /> Change history
+              </MenuItem>
               <MenuItem onSelect={() => void navigator.clipboard.writeText(window.location.href.split("?")[0]).then(() => toast.success("Link copied"))}>
                 <Copy /> Copy link
               </MenuItem>

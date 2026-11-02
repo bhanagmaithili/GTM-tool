@@ -31,7 +31,7 @@ RECENT_TOUCH_REASON = "Contacted in the last 30 days."
 
 
 async def _candidates(session: AsyncSession) -> dict[uuid.UUID, list[ProspectRecord]]:
-    """Ready, with a good address, on an account prospecting has finished or that had enough already (spec 31.16), and not in a campaign. Each rep's, best first.
+    """Ready, senior enough, with a good address, on an account prospecting has finished or that had enough already (spec 31.16), and not in a campaign. Each rep's, best first.
 
     A held account waits for Part 2. An account with an open deal gets no cold campaign: 31.17 lets prospecting fill it in, and 31.13 still means the accounts with no deal (handoff log, 2026-10-31).
     """
@@ -43,7 +43,7 @@ async def _candidates(session: AsyncSession) -> dict[uuid.UUID, list[ProspectRec
     )).all()  # fmt: skip
     found: dict[uuid.UUID, list[ProspectRecord]] = {}
     for contact, owner in rows:
-        if rules.can_be_emailed(contact):
+        if rules.can_be_emailed(contact) and rules.senior_enough(contact):
             found.setdefault(owner, []).append(contact)
     return found
 

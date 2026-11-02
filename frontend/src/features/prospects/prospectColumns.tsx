@@ -6,12 +6,16 @@ import type { ProspectListItem, ProspectOptions, TeamMember } from "@/shared/api
 import type { ColumnOption } from "@/shared/lib/columns";
 import { formatDateTime, formatRelative, humanize } from "@/shared/lib/format";
 import { Avatar, Tag, Tooltip } from "@/shared/ui";
+import type { AccountsPersona } from "@/features/accounts/persona";
 import { ChannelCell } from "@/features/marketing/ChannelCell";
+import { CampaignCell } from "./CampaignCell";
 import { AccountCell, Dash, LocalTime, OptionTag, ProspectOwnerCell, ProspectStatusCell } from "./ProspectCells";
 import { emailState } from "./agentFields";
 import { FindEmail } from "./FindEmail";
 import { gmailCompose, telHref } from "./links";
-import { BuyingRoleTag, ProspectFlags } from "./ProspectFlags";
+import { BuyingRoleTag, TopFlag } from "./ProspectFlags";
+import { ReachCell } from "./ReachCell";
+import { ProspectTeamCell } from "./TeamCell";
 
 export interface ColumnContext {
   options: ProspectOptions | undefined;
@@ -27,6 +31,8 @@ export interface ColumnContext {
   onCall?: (prospect: ProspectListItem) => void;
   /** "LinkedIn Ads · Big Book Campaign" for a stored channel; lists without the Channel column leave it out. */
   channelLabel?: (value: string | null | undefined) => string;
+  /** Reviewers and admins also see a domain to confirm as the row's flag. */
+  reviewer?: boolean;
 }
 
 /** Every column a person can show, in the default order. Ids that sort match the sort keys. */
@@ -34,22 +40,34 @@ export const PROSPECT_COLUMNS: ColumnOption[] = [
   { id: "name_asc", label: "Prospect", locked: true },
   { id: "company_asc", label: "Account" },
   { id: "channel", label: "Channel" },
-  { id: "status", label: "Status" },
   { id: "persona", label: "Buying role" },
+  { id: "reach", label: "Reach" },
+  { id: "campaign", label: "Campaign" },
   { id: "call", label: "Last call" },
-  { id: "followup", label: "Follow-up" },
-  { id: "phone", label: "Phone" },
-  { id: "email", label: "Email" },
-  { id: "local_time", label: "Local time" },
-  { id: "sdr", label: "SDR" },
-  { id: "ae", label: "AE" },
+  { id: "team", label: "Team", defaultHidden: true },
   { id: "touched", label: "Last touch" },
-  { id: "sequence", label: "Sequence", defaultHidden: true },
-  { id: "linkedin", label: "LinkedIn", defaultHidden: true },
+  { id: "recent", label: "Added", defaultHidden: true },
+  { id: "status", label: "Status", defaultHidden: true },
+  { id: "followup", label: "Follow-up", defaultHidden: true },
+  { id: "email", label: "Email address", defaultHidden: true },
+  { id: "phone", label: "Phone number", defaultHidden: true },
+  { id: "local_time", label: "Local time", defaultHidden: true },
+  { id: "sdr", label: "SDR", defaultHidden: true },
+  { id: "ae", label: "AE", defaultHidden: true },
+  { id: "linkedin", label: "LinkedIn status", defaultHidden: true },
+  { id: "sequence", label: "Old sequence status", defaultHidden: true },
   { id: "events", label: "Events", defaultHidden: true },
   { id: "source", label: "Source", defaultHidden: true },
-  { id: "recent", label: "Added", defaultHidden: true },
 ];
+
+/** The same columns, with what this persona sees before choosing anything. */
+export function columnsForPersona(persona: AccountsPersona): ColumnOption[] {
+  const on = persona === "ops" ? ["team", "recent"] : persona === "lead" ? ["team"] : persona === "marketing" ? ["team", "recent"] : [];
+  const off = persona === "ops" || persona === "marketing" ? ["campaign", "call"] : persona === "lead" ? ["call"] : [];
+  return PROSPECT_COLUMNS.map((column) => (on.includes(column.id) ? { ...column, defaultHidden: false } : off.includes(column.id) ? { ...column, defaultHidden: true } : column));
+}
+
+const DESK = { className: "max-md:hidden" };
 
 const muted = (value: string | null | undefined) => (value ? <span className="block max-w-56 truncate text-fg-muted">{value}</span> : <Dash />);
 
@@ -61,51 +79,57 @@ export function prospectColumns(ctx: ColumnContext): ColumnDef<ProspectListItem,
       header: "Prospect",
       enableSorting: true,
       meta: { sticky: true, className: "min-w-60" },
-      cell: ({ row: { original: p } }) => (
-        <Link to={`/prospects/${p.id}`} state={ctx.linkState} className="flex min-w-0 items-center gap-2.5 py-1">
-          <Avatar name={p.name} />
-          <span className="min-w-0">
-            <span className="flex min-w-0 items-center gap-1.5">
-              <span className="truncate font-medium text-fg hover:underline">{p.name || "Unnamed"}</span>
-              <ProspectFlags prospect={p} now={ctx.now} />
+      cell: ({ row: { original: p, index } }) => (
+        <div className="min-w-0">
+          <Link to={`/prospects/${p.id}`} state={ctx.linkState} data-tour={`prospects-row-${index}`} className="flex min-w-0 items-center gap-2.5">
+            <Avatar name={p.name} />
+            <span className="min-w-0">
+              <span className="flex min-w-0 items-center gap-1.5">
+                <span className="truncate font-medium text-fg hover:underline">{p.name || "Unnamed"}</span>
+                <TopFlag prospect={p} now={ctx.now} reviewer={ctx.reviewer} />
+              </span>
+              <span className="block max-w-56 truncate text-xs text-fg-subtle max-md:hidden">{p.title ?? "No title"}</span>
             </span>
-            <span className="block max-w-56 truncate text-xs text-fg-subtle">{p.title ?? "No title"}</span>
-          </span>
-        </Link>
+          </Link>
+          <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-fg-muted md:hidden">
+            <span className="min-w-0 truncate">{[p.account?.name, p.last_touch_at ? formatRelative(p.last_touch_at, ctx.now) : "Never touched"].filter(Boolean).join(" · ")}</span>
+            <ReachCell p={p} now={ctx.now} onCall={ctx.onCall} />
+          </div>
+        </div>
       ),
     },
     {
       id: "company_asc",
       header: "Account",
       enableSorting: true,
-      meta: { className: "min-w-44 max-w-72" },
-      cell: ({ row: { original: p } }) => <AccountCell account={p.account} mismatch={p.domain_mismatch} options={o} href={ctx.accountHref} />,
+      meta: { className: "min-w-36 max-w-52 max-md:hidden" },
+      cell: ({ row: { original: p } }) => <AccountCell account={p.account} mismatch={false} options={o} href={ctx.accountHref} />,
     },
     {
       id: "channel",
       header: "Channel",
-      meta: { className: "max-w-56" },
+      meta: { className: "max-w-56 max-md:hidden" },
       cell: ({ row: { original: p } }) => <ChannelCell label={ctx.channelLabel?.(p.marketing_channel) ?? ""} />,
     },
+    { id: "reach", header: "Reach", meta: DESK, cell: ({ row: { original: p, index } }) => <ReachCell p={p} now={ctx.now} onCall={ctx.onCall} tour={`prospects-reach-${index}`} /> },
+    { id: "campaign", header: "Campaign", meta: DESK, cell: ({ row: { original: p } }) => <CampaignCell p={p} /> },
+    { id: "team", header: "Team", meta: DESK, cell: ({ row: { original: p } }) => <ProspectTeamCell prospect={p} team={ctx.team} canAssign={ctx.canAssign(p)} /> },
     {
       id: "status",
       header: "Status",
+      meta: DESK,
       cell: ({ row: { original: p } }) => <ProspectStatusCell status={p.status} options={o?.statuses} onEdit={ctx.canEdit(p) ? () => ctx.onStatus(p) : undefined} />,
     },
     // The id stays "persona" so saved column layouts and the account's prospect list keep this column.
-    { id: "persona", header: "Buying role", cell: ({ row: { original: p } }) => (p.buying_role ? <BuyingRoleTag value={p.buying_role} /> : <Dash />) },
+    { id: "persona", header: "Buying role", meta: DESK, cell: ({ row: { original: p } }) => (p.buying_role ? <BuyingRoleTag value={p.buying_role} /> : <Dash />) },
     {
       id: "call",
       header: "Last call",
-      meta: { className: "min-w-40" },
+      meta: DESK,
       cell: ({ row: { original: p } }) => (
-        <span className="flex min-w-0 flex-col items-start gap-0.5">
-          {p.call_disposition ? (
-            <OptionTag options={o?.call_outcomes} value={p.call_disposition} />
-          ) : (
-            <span className="text-fg-subtle">{p.calls ? "No outcome logged" : "Not called"}</span>
-          )}
-          {p.calls ? <span className="text-xs text-fg-subtle tabular-nums">{p.calls === 1 ? "1 call" : `${p.calls} calls`}</span> : null}
+        <span className="flex items-center gap-1.5 whitespace-nowrap">
+          {p.call_disposition ? <OptionTag options={o?.call_outcomes} value={p.call_disposition} /> : <span className="text-fg-subtle">{p.calls ? "No outcome" : "Not called"}</span>}
+          {p.calls ? <span className="text-xs text-fg-subtle tabular-nums">· {p.calls}</span> : null}
         </span>
       ),
     },
@@ -113,6 +137,7 @@ export function prospectColumns(ctx: ColumnContext): ColumnDef<ProspectListItem,
       id: "followup",
       header: "Follow-up",
       enableSorting: true,
+      meta: DESK,
       cell: ({ row: { original: p } }) => {
         if (!p.next_followup_at) return <Dash />;
         const overdue = new Date(p.next_followup_at) < ctx.now;
@@ -126,6 +151,7 @@ export function prospectColumns(ctx: ColumnContext): ColumnDef<ProspectListItem,
     {
       id: "phone",
       header: "Phone",
+      meta: DESK,
       cell: ({ row: { original: p } }) =>
         p.phone && p.do_not_contact ? (
           <span className="whitespace-nowrap text-fg-subtle">{p.phone}</span>
@@ -150,7 +176,7 @@ export function prospectColumns(ctx: ColumnContext): ColumnDef<ProspectListItem,
     {
       id: "email",
       header: "Email",
-      meta: { className: "max-w-64" },
+      meta: { className: "max-w-64 max-md:hidden" },
       cell: ({ row: { original: p } }) => {
         if (!p.email) return <FindEmail prospectId={p.id} status={p.email_status} />;
         const state = emailState(p);
@@ -173,30 +199,32 @@ export function prospectColumns(ctx: ColumnContext): ColumnDef<ProspectListItem,
         );
       },
     },
-    { id: "local_time", header: "Local time", cell: ({ row: { original: p } }) => <LocalTime timezone={p.timezone} now={ctx.now} /> },
+    { id: "local_time", header: "Local time", meta: DESK, cell: ({ row: { original: p } }) => <LocalTime timezone={p.timezone} now={ctx.now} /> },
     {
       id: "sdr",
       header: "SDR",
-      meta: { className: "min-w-36" },
+      meta: { className: "min-w-36 max-md:hidden" },
       cell: ({ row: { original: p } }) => <ProspectOwnerCell prospectId={p.id} role="sdr" person={p.sdr} team={ctx.team} canAssign={ctx.canAssign(p)} compact />,
     },
     {
       id: "ae",
       header: "AE",
-      meta: { className: "min-w-36" },
+      meta: { className: "min-w-36 max-md:hidden" },
       cell: ({ row: { original: p } }) => <ProspectOwnerCell prospectId={p.id} role="ae" person={p.owner} team={ctx.team} canAssign={ctx.canAssign(p)} compact />,
     },
     {
       id: "touched",
       header: "Last touch",
       enableSorting: true,
-      cell: ({ row: { original: p } }) => (p.last_touch_at ? <span className="whitespace-nowrap text-fg-muted">{formatRelative(p.last_touch_at, ctx.now)}</span> : <Dash />),
+      meta: DESK,
+      cell: ({ row: { original: p } }) => <span className="whitespace-nowrap text-fg-muted">{p.last_touch_at ? formatRelative(p.last_touch_at, ctx.now) : "Never"}</span>,
     },
-    { id: "sequence", header: "Sequence", cell: ({ row: { original: p } }) => <OptionTag options={o?.sequence_statuses} value={p.sequence_status} /> },
-    { id: "linkedin", header: "LinkedIn", cell: ({ row: { original: p } }) => <OptionTag options={o?.linkedin_statuses} value={p.linkedin_status} /> },
+    { id: "sequence", header: "Old sequence status", meta: DESK, cell: ({ row: { original: p } }) => <OptionTag options={o?.sequence_statuses} value={p.sequence_status} /> },
+    { id: "linkedin", header: "LinkedIn status", meta: DESK, cell: ({ row: { original: p } }) => <OptionTag options={o?.linkedin_statuses} value={p.linkedin_status} /> },
     {
       id: "events",
       header: "Events",
+      meta: DESK,
       cell: ({ row: { original: p } }) =>
         p.events.length ? (
           <Tooltip content={p.events.join(" · ")}>
@@ -209,11 +237,12 @@ export function prospectColumns(ctx: ColumnContext): ColumnDef<ProspectListItem,
           <Dash />
         ),
     },
-    { id: "source", header: "Source", cell: ({ row: { original: p } }) => muted(p.lead_origin === "marketing" ? "Marketing" : p.lead_origin ? humanize(p.lead_origin) : "Sales") },
+    { id: "source", header: "Source", meta: DESK, cell: ({ row: { original: p } }) => muted(p.lead_origin === "marketing" ? "Marketing" : p.lead_origin ? humanize(p.lead_origin) : "Sales") },
     {
       id: "recent",
       header: "Added",
       enableSorting: true,
+      meta: DESK,
       cell: ({ row: { original: p } }) => <span className="whitespace-nowrap text-fg-muted">{formatRelative(p.created_at, ctx.now)}</span>,
     },
   ];

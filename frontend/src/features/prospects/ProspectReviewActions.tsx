@@ -5,7 +5,7 @@ import type { ProspectReviewDecision } from "@/shared/api/generated/model";
 import { reviewProspect } from "@/shared/api/generated/prospects/prospects";
 import { isApiError } from "@/shared/api/http";
 import { useMe } from "@/shared/session/me";
-import { Button, toast, Tooltip } from "@/shared/ui";
+import { Button, Dialog, toast, Tooltip } from "@/shared/ui";
 
 interface Props {
   prospectId: string;
@@ -18,6 +18,7 @@ export function ProspectReviewActions({ prospectId, sdrId, ownerId }: Props) {
   const queryClient = useQueryClient();
   const { data: me } = useMe();
   const [busy, setBusy] = useState<ProspectReviewDecision | null>(null);
+  const [replacing, setReplacing] = useState(false);
   if (!me || me.impersonated_by) return null;
   const reviewer = me.is_admin || me.capabilities.includes("review_sales_sourcing") || me.capabilities.includes("review_partner_sourcing");
   if (!reviewer && me.id !== (sdrId ?? ownerId)) return null;
@@ -48,10 +49,34 @@ export function ProspectReviewActions({ prospectId, sdrId, ownerId }: Props) {
         Reject
       </Button>
       <Tooltip content="Rejects them and looks for someone else at the account. Uses MoltSets credits.">
-        <Button size="xs" variant="ghost" loading={busy === "replace"} disabled={Boolean(busy)} onClick={() => void decide("replace")}>
+        <Button size="xs" variant="ghost" loading={busy === "replace"} disabled={Boolean(busy)} onClick={() => setReplacing(true)}>
           Replace
         </Button>
       </Tooltip>
+      {replacing ? (
+        <Dialog
+          open
+          onOpenChange={setReplacing}
+          title="Look for someone else?"
+          description="This rejects them and looks for someone else at the account. It uses MoltSets credits."
+          footer={
+            <>
+              <Button onClick={() => setReplacing(false)}>Cancel</Button>
+              <Button
+                variant="primary"
+                onClick={() => {
+                  setReplacing(false);
+                  void decide("replace");
+                }}
+              >
+                Replace them
+              </Button>
+            </>
+          }
+        >
+          {null}
+        </Dialog>
+      ) : null}
     </span>
   );
 }

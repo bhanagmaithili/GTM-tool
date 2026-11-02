@@ -28,7 +28,7 @@ async function everyoneAt(accountId: string): Promise<string[]> {
 
 interface Props {
   /** Already chosen, e.g. from the sequence's own page. */
-  sequence?: { id: string; name: string };
+  sequence?: { id: string; name: string; reviewed?: boolean };
   /** Who's being added; without it (and without an account or a selection), pick people here. */
   prospectIds?: string[];
   /** A list selection that has to be read first, e.g. "all 240 matching". */
@@ -65,7 +65,8 @@ export function EnrollDialog({ sequence, prospectIds, resolve, account, onClose,
   const ids = prospectIds ?? (picking ? picked.map((p) => p.id) : loaded.data);
   const sequences = useListSequences(undefined, { query: { enabled: !sequence, staleTime: 60_000 } });
   const live = (sequences.data ?? []).filter((s) => s.status === "active" && s.version);
-  const name = sequence?.name ?? live.find((s) => s.id === sequenceId)?.name ?? "the sequence";
+  const chosenSequence = sequence ?? live.find((s) => s.id === sequenceId);
+  const name = chosenSequence?.name ?? "the sequence";
 
   // Everyone at an account leaves out people on its open deals; picking them by hand is the rep's call.
   const everyone = Boolean(account);
@@ -132,6 +133,7 @@ export function EnrollDialog({ sequence, prospectIds, resolve, account, onClose,
             </Select>
           </Field>
         )}
+        {chosenSequence && "reviewed" in chosenSequence ? <p className="text-xs text-fg-muted">{chosenSequence.reviewed ? "Its drafts wait on Review & send: nothing goes without a rep's click." : "Its steps send by themselves, without a click."}</p> : null}
         {picking ? (
           <div className="flex flex-col gap-2">
             <ProspectSearch placeholder="Find people to add" exclude={picked.map((p) => p.id)} onPick={(person) => setPicked((current) => [...current, person])} />

@@ -45,3 +45,10 @@ export function canAskForContacts(me: MeRead | undefined): boolean {
 export function canLogCall(me: MeRead | undefined, prospect: Owned): boolean {
   return Boolean(me && !me.impersonated_by && (me.is_admin || isRep(me))) || canEditProspect(me, prospect);
 }
+
+/** Fixes list item 8: whoever prospected the account (its SDR, or the AE acting as SDR), and admins or anyone reviewing sourcing. */
+export function canReview(me: MeRead | undefined, prospect: Owned): boolean {
+  if (!me || me.impersonated_by) return false;
+  if (me.is_admin || me.capabilities.includes("review_sales_sourcing") || me.capabilities.includes("review_partner_sourcing")) return true;
+  return prospect.sdr?.id === me.id || (!prospect.sdr && prospect.owner?.id === me.id);
+}

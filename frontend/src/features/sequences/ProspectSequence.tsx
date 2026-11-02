@@ -11,16 +11,6 @@ import { EnrollDialog } from "./EnrollDialog";
 import { EnrollmentCard } from "./EnrollmentCard";
 import type { TouchChannel } from "./LogTouchDialog";
 
-function Stat({ label, value, sub }: { label: string; value: ReactNode; sub?: string | null }) {
-  return (
-    <div className="rounded-lg border border-line px-3 py-2">
-      <div className="text-xs text-fg-muted">{label}</div>
-      <div className={typeof value === "number" ? "text-lg font-semibold text-fg tabular-nums" : "truncate py-1 text-sm font-medium text-fg"}>{value}</div>
-      {sub ? <div className="truncate text-xs text-fg-subtle">{sub}</div> : null}
-    </div>
-  );
-}
-
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-3">
@@ -63,17 +53,11 @@ export function ProspectSequence({ prospect, now, onCallStep, onTouchStep }: Pro
           <TouchKey />
         </section>
       ) : null}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
-        <Stat
-          label="Emails"
-          value={e.emails_sent}
-          sub={[e.automatic_emails ? `${formatNumber(e.automatic_emails)} by sequences, ${formatNumber(manual)} by hand` : null, e.replies ? `${formatNumber(e.replies)} replies` : null].filter(Boolean).join(" · ") || null}
-        />
-        <Stat label="Calls" value={e.calls} sub={`${formatNumber(e.connected_calls)} connected`} />
-        <Stat label="LinkedIn" value={e.linkedin_touches} />
-        <Stat label="WhatsApp" value={e.whatsapp_touches} />
-        <Stat label="Last touch" value={e.last_touch_at ? formatRelative(e.last_touch_at, now) : "Never"} />
-      </div>
+      <p className="text-sm text-fg-muted tabular-nums">
+        Emails {formatNumber(e.emails_sent)}
+        {e.automatic_emails ? ` (${formatNumber(e.automatic_emails)} by sequences, ${formatNumber(manual)} by hand)` : ""}
+        {e.replies ? ` · ${formatNumber(e.replies)} replies` : ""} · Calls {formatNumber(e.calls)} ({formatNumber(e.connected_calls)} connected) · LinkedIn {formatNumber(e.linkedin_touches)} · WhatsApp {formatNumber(e.whatsapp_touches)} · last touch {e.last_touch_at ? formatRelative(e.last_touch_at, now) : "never"}
+      </p>
       <Section title="Sequence">
         {o.current ? (
           <EnrollmentCard enrollment={o.current} prospectId={prospect.id} now={now} onCallStep={onCallStep} onTouchStep={onTouchStep} />

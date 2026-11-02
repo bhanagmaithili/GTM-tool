@@ -1,4 +1,4 @@
-import { Download, Hand, UserRoundPlus, X } from "lucide-react";
+import { Check, Download, Hand, UserRoundPlus, Wrench, X } from "lucide-react";
 import { useState } from "react";
 
 import type { MeRead, ProspectListItem, ProspectOptions, TeamMember } from "@/shared/api/generated/model";
@@ -11,9 +11,11 @@ import { adminHere } from "@/shared/session/marketing";
 import { Button, PersonPicker, Popover, PopoverContent, PopoverTrigger, toast } from "@/shared/ui";
 import { prospectsCsv } from "./exportCsv";
 import { ProspectBulkMore } from "./ProspectBulkMore";
+import { FixContactDialog } from "./FixContactDialog";
+import { reviewProspects } from "@/shared/api/generated/prospects/prospects";
 import { useRefreshProspects } from "./useRefreshProspects";
 
-type Busy = null | "ae" | "sdr" | "claim" | "export";
+type Busy = null | "ae" | "sdr" | "claim" | "export" | "approve" | "reject" | "fix";
 
 function chunks<T>(items: T[], size: number): T[][] {
   return Array.from({ length: Math.ceil(items.length / size) }, (_, index) => items.slice(index * size, index * size + size));
@@ -28,13 +30,18 @@ interface Props {
   me: MeRead | undefined;
   /** The Marketing Inbound list, where the marketing role assigns and deletes its leads as an admin would. */
   marketing?: boolean;
+  /** On the Waiting for review view: approve or reject the lot. */
+  reviewing?: boolean;
+  /** On the Needs data view: the Contact Fixer, with its cost shown first. */
+  fixing?: boolean;
 }
 
 /** Actions on the selected prospects, or on every prospect matching the filters. */
-export function ProspectBulkBar({ selection, options, team, me, marketing = false }: Props) {
+export function ProspectBulkBar({ selection, options, team, me, marketing = false, reviewing = false, fixing = false }: Props) {
   const refresh = useRefreshProspects();
   const [busy, setBusy] = useState<Busy>(null);
   const [picking, setPicking] = useState<"ae" | "sdr" | null>(null);
+  const [fixPeople, setFixPeople] = useState<ProspectListItem[] | null>(null);
   if (selection.count === 0) return null;
 
   const isAdmin = Boolean(me?.is_admin && !me.impersonated_by);
@@ -78,6 +85,21 @@ export function ProspectBulkBar({ selection, options, team, me, marketing = fals
       downloadCsv(datedFilename("prospects-selected"), prospectsCsv(rows, options));
     });
 
+  const decide = (decision: "approve" | "reject") =>
+    run(decision, async () => {
+      const rows = await selection.resolve();
+      let updated = 0;
+      let skipped = 0;
+      for (const ids of chunks(rows.map((row) => row.id), 200)) {
+        const result = await reviewProspects({ ids, decision });
+        updated += result.updated;
+        skipped += result.skipped;
+      }
+      toast.success(`${decision === "approve" ? "Approved" : "Rejected"} ${formatNumber(updated)} ${updated === 1 ? "person" : "people"}`, { description: skipped ? `${formatNumber(skipped)} skipped: you can't review them.` : undefined });
+      selection.clear();
+      refresh();
+    });
+
   const label = selection.isAll ? `All ${formatNumber(selection.count)}` : formatNumber(selection.count);
 
   return (
@@ -87,6 +109,32 @@ export function ProspectBulkBar({ selection, options, team, me, marketing = fals
       className="fixed bottom-5 left-1/2 z-[250] flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-1 overflow-x-auto rounded-xl border border-line bg-surface p-1.5 pl-3 font-ui text-sm text-fg shadow-pop"
     >
       <span className="mr-1.5 font-medium whitespace-nowrap tabular-nums">{label} selected</span>
+      {reviewing ? (
+        <>
+          <Button size="sm" variant="primary" loading={busy === "approve"} onClick={() => void decide("approve")}>
+            <Check /> Approve
+          </Button>
+          <Button size="sm" loading={busy === "reject"} onClick={() => void decide("reject")}>
+            <X /> Reject
+          </Button>
+        </>
+      ) : null}
+      {fixing ? (
+        <Button size="sm" loading={busy === "fix"} onClick={() => void run("fix", async () => setFixPeople(await selection.resolve()))}>
+          <Wrench /> Fix contact
+        </Button>
+      ) : null}
+      {fixPeople ? (
+        <FixContactDialog
+          people={fixPeople}
+          onClose={() => setFixPeople(null)}
+          onDone={() => {
+            setFixPeople(null);
+            selection.clear();
+            refresh();
+          }}
+        />
+      ) : null}
       {claimRole ? (
         <Button size="sm" loading={busy === "claim"} onClick={() => void assign(claimRole, me?.id ?? null, "claim")}>
           <Hand /> Claim as {claimRole.toUpperCase()}
