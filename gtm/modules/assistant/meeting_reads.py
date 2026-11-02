@@ -228,8 +228,8 @@ async def _earlier(ctx: ToolContext, meeting: Any) -> list[dict[str, Any]]:
     if anchor is None or meeting.scheduled_at is None:
         return []
     at = meeting.scheduled_at.replace(tzinfo=None)
-    query = select(m.c.id, m.c.title, m.c.scheduled_at, m.c.status, m.c.ai_summary).where(anchor, m.c.scheduled_at < at, m.c.id != meeting.id, m.c.external_source.is_distinct_from("tldv")).order_by(m.c.scheduled_at.desc()).limit(EARLIER)
-    return [{"title": row.title, "url": ctx.ref("meeting", row.id, row.title), "at": lookup.local_time(row.scheduled_at, ctx.tz), "status": row.status, "summary": row.ai_summary} for row in (await ctx.session.execute(query)).all()]
+    query = select(m.c.id, m.c.title, m.c.scheduled_at, m.c.status, m.c.ai_summary, _has_notes().label("has_notes"), _has_transcript().label("has_transcript")).where(anchor, m.c.scheduled_at < at, m.c.id != meeting.id).order_by(m.c.scheduled_at.desc()).limit(EARLIER)
+    return [{"id": row.id, "title": row.title, "url": ctx.ref("meeting", row.id, row.title), "at": lookup.local_time(row.scheduled_at, ctx.tz), "status": row.status, "summary": row.ai_summary, "has_notes": bool(row.has_notes), "has_transcript": bool(row.has_transcript)} for row in (await ctx.session.execute(query)).all()]
 
 
 async def get_meeting(ctx: ToolContext, p: MeetingParams) -> dict[str, Any]:
