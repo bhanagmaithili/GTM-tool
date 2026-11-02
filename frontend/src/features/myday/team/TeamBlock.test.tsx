@@ -23,6 +23,8 @@ const deal = (name: string, ownerId: string, extra: object = {}) => ({
   flags: [],
   note: null,
   update_asked_at: null,
+  update_answered_at: null,
+  update_answer: null,
   ...extra,
 });
 
@@ -50,6 +52,19 @@ describe("TeamBlock", () => {
     show({ deals: [deal("Initech", "ae", { update_asked_at: "2026-11-02T13:00:00Z" }), deal("Hooli", "ae")] });
     expect(screen.getByRole("button", { name: /^Asked/ })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Ask for update" })).toBeEnabled();
+  });
+
+  it("offers to ask again a day after an ask nobody answered", () => {
+    show({ deals: [deal("Initech", "ae", { update_asked_at: "2026-11-01T13:00:00Z" })] });
+    expect(screen.getByRole("button", { name: "Ask again" })).toBeEnabled();
+  });
+
+  it("shows what the owner answered in place of waiting, and it can go again", () => {
+    show({ deals: [deal("Initech", "ae", { update_asked_at: "2026-11-02T12:00:00Z", update_answered_at: "2026-11-02T13:00:00Z", update_answer: "Send the pricing breakdown", note: { next_action: "Old advice" } })] });
+    expect(screen.getByText("ae · Send the pricing breakdown · 2 hours ago")).toBeInTheDocument();
+    expect(screen.queryByText(/Old advice/)).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Asked/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Ask again" })).toBeEnabled();
   });
 
   it("greys Ask for update for someone viewing as a leader", () => {

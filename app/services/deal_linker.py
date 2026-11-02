@@ -18,7 +18,7 @@ import logging
 import re
 from uuid import UUID
 
-from sqlalchemy import func
+from sqlalchemy import func, or_, update
 from sqlmodel import select
 
 from app.repositories.visibility import unscoped_for_background_job
@@ -30,6 +30,7 @@ from app.models.meeting import Meeting
 from app.repositories.deal import _is_noise_email_from
 from app.services.internal_domains import get_internal_domains
 from gtm.modules.deals.stakeholders import add_stakeholder
+from gtm.modules.prospects.models import ProspectRecord
 from gtm.platform import account_check
 from gtm.platform.domains import is_internal_address
 
@@ -44,6 +45,8 @@ FREE_EMAIL_PROVIDERS = {
 
 # Per-deal cap on newly-minted stakeholders, so one chatty thread can't flood a deal.
 _MAX_NEW_PER_DEAL = 12
+# Where these people came from, so they can be told apart from anyone prospecting or a rep added.
+DEAL_PARTICIPANT = "deal_participant"
 
 
 def _clean_email(addr: str | None) -> str:
@@ -163,16 +166,23 @@ async def reconcile_deal_stakeholders(
 
     # Gather stakeholder emails from the deal's own meetings + emails (domain-matched).
     candidates: dict[str, dict] = {}  # email -> {name, title}
-    meeting_attendees = (
-        await session.execute(select(Meeting.attendees).where(Meeting.deal_id == deal.id))
-    ).scalars().all()
-    for attendees in meeting_attendees:
+    meeting_rows = (
+        await session.execute(select(Meeting.deal_id, Meeting.attendees).where(or_(Meeting.deal_id == deal.id, Meeting.company_id == deal.company_id)))
+    ).all()
+    # The calendar has their real name, on any of the account's meetings. Email rows only hold the address.
+    known: dict[str, dict] = {}
+    for meeting_deal, attendees in meeting_rows:
         for attendee in attendees if isinstance(attendees, list) else []:
             if not isinstance(attendee, dict):
                 continue
             email = _clean_email(attendee.get("email"))
-            if _is_company_stakeholder(email):
-                candidates.setdefault(email, {"name": (attendee.get("name") or "").strip(), "title": (attendee.get("title") or "").strip()})
+            if not _is_company_stakeholder(email):
+                continue
+            seen = known.setdefault(email, {"name": "", "title": ""})
+            seen["name"] = seen["name"] or (attendee.get("name") or "").strip()
+            seen["title"] = seen["title"] or (attendee.get("title") or "").strip()
+            if meeting_deal == deal.id:
+                candidates[email] = seen
 
     email_acts = (
         await session.execute(
@@ -185,7 +195,7 @@ async def reconcile_deal_stakeholders(
         for raw in [email_from, *(_split_addrs(email_to))]:
             email = _clean_email(raw)
             if _is_company_stakeholder(email):
-                candidates.setdefault(email, {"name": "", "title": ""})
+                candidates.setdefault(email, known.get(email) or {"name": "", "title": ""})
 
     for email, meta in candidates.items():
         if created >= _MAX_NEW_PER_DEAL:
@@ -207,9 +217,13 @@ async def reconcile_deal_stakeholders(
             email=email,
             title=meta["title"] or None,
             company_id=deal.company_id,
+            # They belong to whoever works the account, so they show up on someone's list.
+            assigned_to_id=getattr(company, "assigned_to_id", None),
+            sdr_id=getattr(company, "sdr_id", None),
         )
         session.add(contact)
         await session.flush()
+        await session.execute(update(ProspectRecord).where(ProspectRecord.id == contact.id).values(source=DEAL_PARTICIPANT))
         by_email[email] = contact.id
         await _link(contact.id)
         created += 1

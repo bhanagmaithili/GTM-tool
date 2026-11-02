@@ -102,6 +102,7 @@ SLOT_MINUTES = 30
 
 # Bell notifications (gtm/modules/inbox/kinds.py).
 BELL_BRIEF, BELL_NUDGE, BELL_NOTES, BELL_PRICING, BELL_UPDATE = "deal_brief_ready", "deal_cycle_reminder", "deal_notes_missing", "deal_pricing_approval", "deal_update_asked"
+BELL_ANSWERED = "deal_update_answered"
 
 # Answers the deal assistant writes under its own key, with no prompt of their own in the catalog: what to call one, and why it exists.
 UNLISTED_PROMPTS = {"deal.reply": ("Reply to their email", "They wrote back, and this answers them.")}

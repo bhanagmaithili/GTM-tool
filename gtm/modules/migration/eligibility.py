@@ -6,10 +6,11 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Any
 
-from sqlalchemy import select, text
+from sqlalchemy import Select, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.accounts.vocabulary import UNRESOLVED_DOMAIN_SUFFIX
 from gtm.modules.intent.vocabulary import MQL_STAGE
 from gtm.modules.migration import journal, titles
@@ -17,13 +18,14 @@ from gtm.modules.migration.models import MigrationAccountPlanRecord, MigrationBa
 from gtm.modules.prospect_runs.payload import is_suppressed
 from gtm.modules.prospect_runs.vocabulary import MIN_READY
 from gtm.modules.prospects.models import ProspectRecord
+from gtm.modules.sourcing.models import SourcingAccountRecord
 
 SKIP, FILL, NEW, ENRICH = "skip", "fill", "new", "enrich"
 MODES = (NEW, FILL, ENRICH, SKIP)
 RUNS = (NEW, FILL, ENRICH)
 PLANNED, SKIPPED, QUEUED, RUNNING, DONE, FAILED, HELD = "planned", "skipped", "queued", "running", "done", "failed", "held"
 HELD_LABEL = "held - waiting for rep data"
-SKIP_LATE, SKIP_PAST, SKIP_UNASSIGNED = "skip_late_stage", "skip_past", "skip_unassigned"
+SKIP_LATE, SKIP_PAST, SKIP_UNASSIGNED, REVIEW_LATER = "skip_late_stage", "skip_past", "skip_unassigned", "review_later"
 # Waiting for Annie, or her call on it (spec 31.18). Approved goes to Studio as soon as the guards allow. The other three never do.
 OLDER, NOT_NOW, DROPPED, APPROVED = "older_review", "not_now", "dropped", "approved"
 OLDER_WAITING = (OLDER, NOT_NOW)
@@ -80,6 +82,17 @@ def _deal_rank(deal: Any) -> int:
 def _deciding_deal(deals: list[Any]) -> Any | None:
     """With more than one deal, the most advanced open one decides. A customer or a POC outranks a new demo, so nothing's spent on them. A Marketing lead counts as no deal (spec 31.17), so a past deal beside it still makes the account past."""
     return max((deal for deal in deals if deal.live), key=_deal_rank, default=None)
+
+
+def _ignored_until_later(today: date) -> Select:
+    """Accounts ignored in Account Research until a date that hasn't come. Past it, they're free again."""
+    s = SourcingAccountRecord
+    return select(s.company_id).where(s.status == "ignored", s.review_after > today, s.company_id.is_not(None), s.is_test.is_(False))
+
+
+def set_aside(today: date) -> Select:
+    """Accounts someone's said to leave alone. That outranks a plan made before they said so, so prospecting checks it as it picks too."""
+    return select(AccountRecord.id).where(AccountRecord.disposition == "do_not_target").union(_ignored_until_later(today))
 
 
 def _left_out(company: Any, roles: dict[uuid.UUID, str], deals: list[Any]) -> str | None:
@@ -194,8 +207,9 @@ async def build(session: AsyncSession, now: datetime) -> Plan:
         deals.setdefault(deal.company_id, []).append(deal)
     ae_assigned = {row.row_id: row.at for row in (await session.execute(_AE_ASSIGNED)).all()}
     candidates = []
+    later = set((await session.scalars(_ignored_until_later(now.date()))).all())
     for company in (await session.execute(_COMPANIES)).all():
-        reason = _left_out(company, roles, deals.get(company.id, []))
+        reason = _left_out(company, roles, deals.get(company.id, [])) or (REVIEW_LATER if company.id in later else None)
         if reason:
             plan.left_out[reason] = plan.left_out.get(reason, 0) + 1
         else:

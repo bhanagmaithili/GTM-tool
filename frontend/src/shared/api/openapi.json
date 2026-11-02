@@ -28918,6 +28918,88 @@
         "title": "ProofRow",
         "type": "object"
       },
+      "ProspectBulkReview": {
+        "properties": {
+          "decision": {
+            "enum": [
+              "approve",
+              "reject"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids",
+          "decision"
+        ],
+        "title": "ProspectBulkReview",
+        "type": "object"
+      },
+      "ProspectCampaign": {
+        "description": "The sequence someone is in now. Section 37 fills in how the latest touch landed.",
+        "properties": {
+          "latest_state": {
+            "anyOf": [
+              {
+                "enum": [
+                  "planned",
+                  "sent",
+                  "positive",
+                  "negative",
+                  "meeting"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest State"
+          },
+          "of": {
+            "title": "Of",
+            "type": "integer"
+          },
+          "reviewed": {
+            "description": "Its drafts wait on Review & send, rather than sending by themselves.",
+            "title": "Reviewed",
+            "type": "boolean"
+          },
+          "sequence_id": {
+            "format": "uuid",
+            "title": "Sequence Id",
+            "type": "string"
+          },
+          "sequence_name": {
+            "title": "Sequence Name",
+            "type": "string"
+          },
+          "step": {
+            "title": "Step",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sequence_id",
+          "sequence_name",
+          "step",
+          "of",
+          "reviewed"
+        ],
+        "title": "ProspectCampaign",
+        "type": "object"
+      },
       "ProspectDetail": {
         "properties": {
           "account": {
@@ -28964,6 +29046,16 @@
             "description": "Calls since the current SDR took the prospect.",
             "title": "Calls",
             "type": "integer"
+          },
+          "campaign": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProspectCampaign"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "conflicts": {
             "items": {
@@ -29731,6 +29823,25 @@
         "title": "ProspectHistoryEntry",
         "type": "object"
       },
+      "ProspectIds": {
+        "properties": {
+          "ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "title": "ProspectIds",
+        "type": "object"
+      },
       "ProspectIntel": {
         "description": "What the agents and captured signals say about a prospect and their account.",
         "properties": {
@@ -29825,6 +29936,16 @@
             "description": "Calls since the current SDR took the prospect.",
             "title": "Calls",
             "type": "integer"
+          },
+          "campaign": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProspectCampaign"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "cooldown_until": {
             "anyOf": [
@@ -30478,6 +30599,10 @@
             "title": "Followups Today",
             "type": "integer"
           },
+          "in_campaign": {
+            "title": "In Campaign",
+            "type": "integer"
+          },
           "meetings_booked": {
             "title": "Meetings Booked",
             "type": "integer"
@@ -30497,6 +30622,10 @@
           "total": {
             "title": "Total",
             "type": "integer"
+          },
+          "waiting_review": {
+            "title": "Waiting Review",
+            "type": "integer"
           }
         },
         "required": [
@@ -30507,7 +30636,9 @@
           "called_3_plus",
           "meetings_booked",
           "emails_opened",
-          "missing_email"
+          "missing_email",
+          "in_campaign",
+          "waiting_review"
         ],
         "title": "ProspectSummary",
         "type": "object"
@@ -33548,6 +33679,29 @@
             "title": "Stage Label",
             "type": "string"
           },
+          "update_answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Update Answer"
+          },
+          "update_answered_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Update Answered At"
+          },
           "update_asked_at": {
             "anyOf": [
               {
@@ -33570,7 +33724,9 @@
           "flags",
           "note",
           "last_activity_at",
-          "update_asked_at"
+          "update_asked_at",
+          "update_answered_at",
+          "update_answer"
         ],
         "title": "ReviewDeal",
         "type": "object"
@@ -33776,6 +33932,24 @@
           "skipped"
         ],
         "title": "ReviewResult",
+        "type": "object"
+      },
+      "Reviewed": {
+        "properties": {
+          "skipped": {
+            "title": "Skipped",
+            "type": "integer"
+          },
+          "updated": {
+            "title": "Updated",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "updated",
+          "skipped"
+        ],
+        "title": "Reviewed",
         "type": "object"
       },
       "RevisitAgencyAccount": {
@@ -57722,6 +57896,7 @@
                 "company_asc",
                 "company_desc",
                 "touched",
+                "touched_asc",
                 "followup"
               ],
               "title": "Sort",
@@ -58073,6 +58248,59 @@
             }
           },
           {
+            "description": "Has a phone number, or doesn't.",
+            "in": "query",
+            "name": "phone",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "has",
+                    "missing"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Has a phone number, or doesn't.",
+              "title": "Phone"
+            }
+          },
+          {
+            "description": "Missing an email, LinkedIn or title, and not marked do not contact.",
+            "in": "query",
+            "name": "needs_data",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Missing an email, LinkedIn or title, and not marked do not contact.",
+              "title": "Needs Data",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "In a sequence right now.",
+            "in": "query",
+            "name": "campaign",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "const": "in",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "In a sequence right now.",
+              "title": "Campaign"
+            }
+          },
+          {
             "in": "query",
             "name": "limit",
             "required": false,
@@ -58223,6 +58451,48 @@
         ]
       }
     },
+    "/api/v2/prospects/fix-contacts": {
+      "post": {
+        "description": "Look up the missing email and LinkedIn for these people, leaving phone numbers out. Spends MoltSets credits, so reviewers start it, 50 at a time.",
+        "operationId": "fix_prospect_contacts",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProspectIds"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FindStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Fix Prospect Contacts",
+        "tags": [
+          "prospects"
+        ]
+      }
+    },
     "/api/v2/prospects/options": {
       "get": {
         "operationId": "get_prospect_options",
@@ -58239,6 +58509,48 @@
           }
         },
         "summary": "Get Prospect Options",
+        "tags": [
+          "prospects"
+        ]
+      }
+    },
+    "/api/v2/prospects/review": {
+      "post": {
+        "description": "Approve or reject several people at once. Anyone you can't review is counted as skipped. Replace spends credits, so it's one person at a time.",
+        "operationId": "review_prospects",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProspectBulkReview"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reviewed"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Review Prospects",
         "tags": [
           "prospects"
         ]
@@ -58590,6 +58902,59 @@
               "maxLength": 64,
               "title": "Tz",
               "type": "string"
+            }
+          },
+          {
+            "description": "Has a phone number, or doesn't.",
+            "in": "query",
+            "name": "phone",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "has",
+                    "missing"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Has a phone number, or doesn't.",
+              "title": "Phone"
+            }
+          },
+          {
+            "description": "Missing an email, LinkedIn or title, and not marked do not contact.",
+            "in": "query",
+            "name": "needs_data",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Missing an email, LinkedIn or title, and not marked do not contact.",
+              "title": "Needs Data",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "In a sequence right now.",
+            "in": "query",
+            "name": "campaign",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "const": "in",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "In a sequence right now.",
+              "title": "Campaign"
             }
           }
         ],

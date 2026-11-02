@@ -29,6 +29,7 @@ const REASONS: Record<string, string> = {
   skip_past: "Past stage or status, a later run",
   skip_unassigned: "No AE, SDR or deal",
   do_not_target: "Do not target",
+  review_later: "Ignored until a review date",
   unknown_domain: "Unknown domain",
   agency: "Agency",
   owner_not_ae_or_sdr: "Owner isn't an AE or SDR",

@@ -13,7 +13,7 @@ from gtm.modules.accounts.marketing import MARKETING, is_marketing_role
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.prospect_runs import email_views
 from gtm.modules.prospect_runs.vocabulary import CONFLICTS_KEY, PROSPECTING_KEY
-from gtm.modules.prospects import followups, repo
+from gtm.modules.prospects import campaigns, followups, repo
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.prospects.repo import ProspectFilters
 from gtm.modules.prospects.schemas import (
@@ -146,10 +146,11 @@ def _item_fields(p: ProspectRecord, account: AccountRef | None, owner, sdr, call
 async def list_prospects(session: AsyncSession, filters: ProspectFilters, sort: ProspectSort, paging: PageParams):
     rows, total = await repo.list_page(session, filters, sort, paging.limit, paging.offset)
     items = []
+    enrolled = await campaigns.current_for(session, [row[0].id for row in rows])
     for p, name, domain, aliases, status, owner, sdr, calls, touched in rows:
         account = AccountRef(id=p.company_id, name=name, domain=domain, status=status) if p.company_id and name else None
         mismatch = domain_mismatch(p.email, domain, aliases) if account else False
-        items.append(ProspectListItem(**_item_fields(p, account, owner, sdr, calls, touched, mismatch)))
+        items.append(ProspectListItem(**_item_fields(p, account, owner, sdr, calls, touched, mismatch), campaign=enrolled.get(p.id)))
     return Page(items=items, total=total, limit=paging.limit, offset=paging.offset)
 
 
@@ -215,6 +216,7 @@ async def get_prospect(session: AsyncSession, prospect_id: uuid.UUID) -> Prospec
         if isinstance(item, dict) and item.get("number")
     ]
     fields = _item_fields(p, account, owner_user, sdr_user, calls, touched, mismatch)
+    fields["campaign"] = (await campaigns.current_for(session, [p.id])).get(p.id)
     prospecting = _data(p).get(PROSPECTING_KEY)
     prospecting = prospecting if isinstance(prospecting, dict) else {}
     if p.next_followup_at is not None:

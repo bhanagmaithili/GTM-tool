@@ -694,11 +694,11 @@ async def test_drafts_only_for_accounts_prospecting_has_finished_or_that_had_eno
     people = {}
     for status in ("planned", "held", "queued", "failed", "done", "skipped"):
         company = await make_account(db_session, name=f"{status} Co", domain=f"{status}-drafts.com", assigned_to_id=rep)
-        people[status] = await make_prospect(db_session, company, first_name=status.title(), last_name="Lee", email=f"a@{status}-drafts.com", prospect_status="ready", email_grade="B")
+        people[status] = await make_prospect(db_session, company, first_name=status.title(), last_name="Lee", email=f"a@{status}-drafts.com", prospect_status="ready", email_grade="B", title="VP Services")
         db_session.add(MigrationAccountPlanRecord(company_id=company, owner_id=rep, mode="new", detail={}, status=status, tries=0, updated_at=NOW))
     # Prospecting fills in an account with an open deal, but that doesn't make it a cold campaign's (spec 31.13).
     in_a_deal = await make_account(db_session, name="Deal Co", domain="deal-drafts.com", assigned_to_id=rep)
-    await make_prospect(db_session, in_a_deal, first_name="Dee", last_name="Lee", email="a@deal-drafts.com", prospect_status="ready", email_grade="B")
+    await make_prospect(db_session, in_a_deal, first_name="Dee", last_name="Lee", email="a@deal-drafts.com", prospect_status="ready", email_grade="B", title="VP Services")
     db_session.add(MigrationAccountPlanRecord(company_id=in_a_deal, owner_id=rep, mode="enrich", detail={"deal_stage": "demo_done"}, status="done", tries=0, updated_at=NOW))
     await db_session.flush()
     found = await monday_drafts._candidates(db_session)

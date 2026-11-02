@@ -7,6 +7,7 @@
 import type { ProspectListItemAccount } from './prospectListItemAccount';
 import type { ProspectListItemBuyingRole } from './prospectListItemBuyingRole';
 import type { ProspectListItemCallDisposition } from './prospectListItemCallDisposition';
+import type { ProspectListItemCampaign } from './prospectListItemCampaign';
 import type { ProspectListItemCooldownUntil } from './prospectListItemCooldownUntil';
 import type { ProspectListItemEmail } from './prospectListItemEmail';
 import type { ProspectListItemEmailGrade } from './prospectListItemEmailGrade';
@@ -35,6 +36,7 @@ export interface ProspectListItem {
   call_disposition: ProspectListItemCallDisposition;
   /** Calls since the current SDR took the prospect. */
   calls: number;
+  campaign?: ProspectListItemCampaign;
   /** Emailed recently: no new campaign before this date. */
   cooldown_until: ProspectListItemCooldownUntil;
   created_at: string;

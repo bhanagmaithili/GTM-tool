@@ -9,6 +9,7 @@ import { isApiError } from "@/shared/api/http";
 import { formatRelative } from "@/shared/lib/format";
 import { useNow } from "@/shared/lib/useNow";
 import { Button, EmptyState, ErrorState, IconMark, Page, PageHeader, Skeleton, toast } from "@/shared/ui";
+import { waitingOnAnswer } from "./waitingOnAnswer";
 
 function Items({ title, items }: { title: string; items: ReviewItem[] }) {
   if (!items.length) return null;
@@ -79,13 +80,18 @@ export default function DayReviewPage() {
                         {row.owner ? `, ${row.owner.name}` : ", no AE"}
                       </span>
                     </span>
+                    {row.update_answer ? (
+                      <p className="break-words text-xs text-fg">
+                        {row.owner?.name ?? "The AE"} answered {formatRelative(row.update_answered_at)}: {row.update_answer}
+                      </p>
+                    ) : null}
                     {row.note?.stands ? <p className="break-words text-xs text-fg-muted">{String(row.note.stands)}</p> : null}
                     {row.note?.next_action ? <p className="break-words text-xs text-fg-muted">Next: {String(row.note.next_action)}</p> : null}
                     {row.flags.length ? <p className="break-words text-xs text-fg-muted">{row.flags.join("; ")}</p> : null}
                     <p className="text-xs text-fg-subtle">{row.last_activity_at ? `Last activity ${formatRelative(row.last_activity_at)}` : "No activity on record"}</p>
                   </div>
-                  <Button size="sm" disabled={!row.owner} data-tour={`review-ask-${index}`} onClick={() => void ask(row.deal_id)}>
-                    {row.update_asked_at ? "Ask again" : "Ask AE for update"}
+                  <Button size="sm" disabled={!row.owner || waitingOnAnswer(row.update_asked_at, row.update_answered_at, now)} data-tour={`review-ask-${index}`} onClick={() => void ask(row.deal_id)}>
+                    {waitingOnAnswer(row.update_asked_at, row.update_answered_at, now) ? `Asked ${formatRelative(row.update_asked_at, now)}` : row.update_asked_at ? "Ask again" : "Ask AE for update"}
                   </Button>
                 </li>
               ))}

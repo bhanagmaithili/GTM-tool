@@ -251,6 +251,19 @@ describe("the day review", () => {
     await waitFor(() => expect(api.ask).toHaveBeenCalledWith("d1"));
   });
 
+  it("waits a day for an answer, shows one when it comes, and it can go again after either", () => {
+    const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
+    const row = (deal_id: string, deal_name: string, over: object) => ({ deal_id, deal_name, stage_label: "Demo done", owner: { id: "u1", name: "Ada" }, engagement: { state: "gone_quiet", label: "Gone quiet", reason: "" }, flags: [], note: null, last_activity_at: null, update_asked_at: null, update_answered_at: null, update_answer: null, ...over });
+    api.review = {
+      deals: [row("d1", "Acme", { update_asked_at: ago(2) }), row("d2", "Globex", { update_asked_at: ago(50) }), row("d3", "Initech", { update_asked_at: ago(3), update_answered_at: ago(2), update_answer: "Send the pricing breakdown" })],
+      escalations: [], commitments: [], decisions: [], drafts: [],
+    }; // prettier-ignore
+    show(<DayReviewPage />);
+    expect(screen.getByRole("button", { name: /^Asked/ })).toBeDisabled();
+    expect(screen.getAllByRole("button", { name: "Ask again" })).toHaveLength(2);
+    expect(screen.getByText(/Ada answered .*: Send the pricing breakdown/)).toBeInTheDocument();
+  });
+
   it("says when nothing needs a push", () => {
     api.review = { deals: [], escalations: [], commitments: [], decisions: [], drafts: [] };
     show(<DayReviewPage />);

@@ -19,14 +19,14 @@ LARGE_TARGET = 12
 LARGE_ACCOUNT = 1000
 
 
-def _missing(contact: dict[str, Any]) -> list[str]:
+def _missing(contact: dict[str, Any], phones: bool = True) -> list[str]:
     """What may be looked up for someone: an email for anyone, a mobile only for Director and above. A field that's filled never is (spec 31.17)."""
     from gtm.modules.meetings.levels import seniority
 
     found = []
     if not (contact.get("email") or "").strip() or contact.get("email_status") == "bounced":
         found.append("email")
-    if not (contact.get("phone") or "").strip() and seniority(contact.get("title")):
+    if phones and not (contact.get("phone") or "").strip() and seniority(contact.get("title")):
         found.append("phone")
     if not (contact.get("linkedin_url") or "").strip():
         found.append("linkedin_url")
@@ -37,9 +37,14 @@ def is_batch(run: StudioRunRecord) -> bool:
     return (run.request or {}).get("mode") == BATCH
 
 
-def queue(session: AsyncSession, slot: StudioJobSlotRecord, accounts: list[tuple[uuid.UUID, str]], now: datetime, *, job: str, limits: dict[str, Any] | None = None) -> StudioRunRecord:
-    request = {"mode": BATCH, "migration_job": job, "accounts": [{"company_id": str(company_id), "mode": mode} for company_id, mode in accounts], "company_ids": [str(company_id) for company_id, _ in accounts], "limits": limits or {}}
-    run = StudioRunRecord(id=uuid.uuid4(), job_slot=SLOT, workflow_id=slot.studio_id, status="queued", section="sales", is_test=False, queued_at=now, counts={}, skipped=[], request=request)
+def lookups_without_phones(contact: Any) -> list[str]:
+    """What a bulk fix would look up for this person. Phone tokens are too few to spend in bulk."""
+    return _missing({"email": contact.email, "email_status": contact.email_status, "linkedin_url": contact.linkedin_url}, phones=False)
+
+
+def queue(session: AsyncSession, slot: StudioJobSlotRecord, accounts: list[tuple[uuid.UUID, str]], now: datetime, *, job: str, limits: dict[str, Any] | None = None, only_contacts: list[str] | None = None, started_by: uuid.UUID | None = None) -> StudioRunRecord:
+    request = {"mode": BATCH, "migration_job": job, "accounts": [{"company_id": str(company_id), "mode": mode} for company_id, mode in accounts], "company_ids": [str(company_id) for company_id, _ in accounts], "limits": limits or {}, **({"only_contacts": only_contacts} if only_contacts else {})}
+    run = StudioRunRecord(id=uuid.uuid4(), job_slot=SLOT, workflow_id=slot.studio_id, status="queued", section="sales", is_test=False, started_by_id=started_by, queued_at=now, counts={}, skipped=[], request=request)
     session.add(run)
     return run
 
@@ -49,7 +54,9 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
 
     request = run.request or {}
     accounts = []
+    kept = []
     directors = 0
+    only = request.get("only_contacts")
     for item in request.get("accounts", []):
         company = await session.get(AccountRecord, uuid.UUID(str(item["company_id"])))
         if company is None or company.deleted_at is not None:
@@ -58,13 +65,19 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
         found["target_count"] = LARGE_TARGET if (company.employee_count or 0) >= LARGE_ACCOUNT else TARGET_COUNT
         if item["mode"] == ENRICH:
             # With contacts listed, Studio skips the search and only looks up what's missing (spec 29.1, 31.17). A fill searches, skipping existing_contacts.
-            found["contacts"] = [{**contact, "missing": missing} for contact in found["existing_contacts"] if (missing := _missing(contact))]
+            found["contacts"] = [{**contact, "missing": missing} for contact in found["existing_contacts"] if (only is None or contact["contact_id"] in only) and (missing := _missing(contact, phones=only is None))]
+            if only is not None and not found["contacts"]:
+                # Nobody left to look up here, and an empty list would have Studio search the account instead.
+                continue
         directors += sum(1 for contact in found["existing_contacts"] if seniority(contact.get("title")))
         accounts.append(found)
+        kept.append(item)
         company.prospect_state, company.prospect_error = "finding", None
     if not accounts:
         raise StudioError("Every account in that batch was deleted before prospecting started.")
     run.counts = {**(run.counts or {}), "directors_sent": directors}
+    if only is not None:
+        run.request = {**request, "accounts": kept, "company_ids": [item["company_id"] for item in kept]}
     return {"mode": BATCH, "accounts": accounts, "target_count": TARGET_COUNT, "min_count": MIN_READY, "limits": request.get("limits") or {}}
 
 

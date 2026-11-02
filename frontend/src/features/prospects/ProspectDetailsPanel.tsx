@@ -1,16 +1,17 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Pencil } from "lucide-react";
+import { Check, ChevronRight, Pencil } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { useChannelLabel } from "@/features/marketing/useChannels";
 import type { ProspectDetail, ProspectOptions, TeamMember } from "@/shared/api/generated/model";
 import { getGetProspectQueryKey } from "@/shared/api/generated/prospects/prospects";
 import { formatDate, humanize } from "@/shared/lib/format";
+import { usePreference } from "@/shared/session/preferences";
 import { Button, InlineEdit, SourceNote, Tag, Tooltip } from "@/shared/ui";
 import { emailState, historyOutcomeLabel, prospectStateLabel } from "./agentFields";
 import { EmailCheckBox } from "./EmailCheckBox";
+import { FindEmail } from "./FindEmail";
 import { LocalTime, OptionTag, ProspectOwnerCell } from "./ProspectCells";
-import { BuyingRoleTag } from "./ProspectFlags";
 import { PhonesDialog } from "./PhonesDialog";
 import { LinkedInSent } from "./LinkedInSent";
 import { safeLinkedIn, telHref } from "./links";
@@ -58,6 +59,7 @@ interface Props {
 export function ProspectDetailsPanel({ prospect: p, options, team, canEdit, canAssign, now, save }: Props) {
   const queryClient = useQueryClient();
   const [editingPhones, setEditingPhones] = useState(false);
+  const [more, setMore] = usePreference<boolean>("prospect.more_details", false);
   const linkedin = safeLinkedIn(p.linkedin_url);
   const channelName = useChannelLabel(p.lead_origin === "marketing");
   const email = emailState(p);
@@ -96,11 +98,18 @@ export function ProspectDetailsPanel({ prospect: p, options, team, canEdit, canA
             {p.email ? (
               <Tooltip content={email.hint}>
                 <span className="shrink-0">
-                  <Tag color={email.sendable ? undefined : "red"}>{email.label}</Tag>
+                  {email.sendable ? (
+                    <span className="inline-flex items-center gap-1 text-xs text-success">
+                      <Check aria-hidden className="size-3" /> {email.label}
+                    </span>
+                  ) : (
+                    <Tag color="red">{email.label}</Tag>
+                  )}
                 </span>
               </Tooltip>
             ) : null}
             <SourceNote mark={p.provenance.email} />
+            {p.email ? null : <FindEmail prospectId={p.id} status={p.email_status} />}
           </div>
           {p.email_check ? <EmailCheckBox contactId={p.id} check={p.email_check} sendable={p.email_sendable} readOnly={!canEdit} onChanged={() => void queryClient.invalidateQueries({ queryKey: getGetProspectQueryKey(p.id) })} /> : null}
         </Row>
@@ -188,12 +197,16 @@ export function ProspectDetailsPanel({ prospect: p, options, team, canEdit, canA
         </Section>
       ) : null}
 
+      <div className="px-4 py-3 md:px-5">
+        <button type="button" aria-expanded={more} onClick={() => setMore(!more)} className="flex items-center gap-1 text-xs font-medium text-fg-muted hover:text-fg">
+          <ChevronRight aria-hidden className={more ? "size-3.5 rotate-90" : "size-3.5"} /> More details
+        </button>
+      </div>
+      {more ? (
+        <>
       <Section title="Prospecting">
         <Row label="Status">
           <Static>{prospectStateLabel(p.prospect_status)}</Static>
-        </Row>
-        <Row label="Buying role">
-          <Static>{p.buying_role ? <BuyingRoleTag value={p.buying_role} /> : null}</Static>
         </Row>
         {p.prospected_at ? (
           <Row label="Last looked at">
@@ -235,6 +248,11 @@ export function ProspectDetailsPanel({ prospect: p, options, team, canEdit, canA
             <Static>{p.past_companies.join(", ")}</Static>
           </Row>
         ) : null}
+        {p.events.length ? (
+          <Row label="Events">
+            <Static>{p.events.join(", ")}</Static>
+          </Row>
+        ) : null}
         <Row label="Source">
           <Static>{p.lead_origin === "marketing" ? `Marketing${p.marketing_channel ? ` · ${channelName(p.marketing_channel)}` : ""}` : p.source_detail || "Sales"}</Static>
         </Row>
@@ -242,6 +260,9 @@ export function ProspectDetailsPanel({ prospect: p, options, team, canEdit, canA
           <Static>{formatDate(p.created_at)}</Static>
         </Row>
       </Section>
+
+        </>
+      ) : null}
 
       {canEdit ? (
         <PhonesDialog phones={p.additional_phones} open={editingPhones} onOpenChange={setEditingPhones} onSave={(phones) => save("additional_phones", phones)} />

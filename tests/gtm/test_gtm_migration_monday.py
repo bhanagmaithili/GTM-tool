@@ -350,14 +350,14 @@ async def test_who_gets_a_draft_and_who_doesnt(db_session):
     await started(db_session)
     rep, ok, company = await _eligible(db_session, people=1)
     extras = {
-        "dnc": {"do_not_contact": True}, "bounced": {"email_status": "bounced"}, "elsewhere": {"email_status": "elsewhere"}, "grade_c": {"email_grade": "C"}, "not_ready": {"prospect_status": "pending_review"}, "no_email": {"email": None},
+        "dnc": {"do_not_contact": True}, "bounced": {"email_status": "bounced"}, "elsewhere": {"email_status": "elsewhere"}, "grade_c": {"email_grade": "C"}, "junior": {"title": "Consultant"}, "not_ready": {"prospect_status": "pending_review"}, "no_email": {"email": None},
         "cooling": {"cooldown_until": (NOW + timedelta(days=9)).date()}, "warm": {"history_outcome": "replied_positive", "last_touched_at": NOW - timedelta(days=10)},
     }  # fmt: skip
     others = {}
     for name, fields in extras.items():
-        others[name] = await make_prospect(db_session, company, first_name=name, last_name="X", **{"email": f"{name}@x-m10.example", "email_grade": "A", "email_status": "valid", "prospect_status": "ready", **fields})
+        others[name] = await make_prospect(db_session, company, first_name=name, last_name="X", **{"email": f"{name}@x-m10.example", "email_grade": "A", "email_status": "valid", "prospect_status": "ready", "title": "VP Services", **fields})
     # An email from before grades has none, and counts as B.
-    ungraded = await make_prospect(db_session, company, first_name="Ungraded", last_name="X", email="ungraded@x-m10.example", email_status="valid", prospect_status="ready")
+    ungraded = await make_prospect(db_session, company, first_name="Ungraded", last_name="X", email="ungraded@x-m10.example", email_status="valid", prospect_status="ready", title="VP Services")
     no_plan = await make_account(db_session, name="Unplanned", domain="unplanned.com", sdr_id=rep)
     outside = await make_prospect(db_session, no_plan, first_name="Out", email="out@x-m10.example", email_grade="A", email_status="valid", prospect_status="ready")
     await _ready_jobs(db_session)

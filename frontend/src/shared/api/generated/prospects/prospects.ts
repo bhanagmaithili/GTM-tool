@@ -32,14 +32,17 @@ import type {
   ListDeletedProspectsParams,
   ListProspectsParams,
   PageProspectListItem,
+  ProspectBulkReview,
   ProspectDetail,
   ProspectHistoryEntry,
+  ProspectIds,
   ProspectIntel,
   ProspectOptions,
   ProspectPatch,
   ProspectReview,
   ProspectSummary,
-  RecordMeetings
+  RecordMeetings,
+  Reviewed
 } from '.././model';
 
 import { apiFetch } from '../../http';
@@ -346,6 +349,78 @@ export function useListDeletedProspects<TData = Awaited<ReturnType<typeof listDe
 
 
 /**
+ * Look up the missing email and LinkedIn for these people, leaving phone numbers out. Spends MoltSets credits, so reviewers start it, 50 at a time.
+ * @summary Fix Prospect Contacts
+ */
+export const getFixProspectContactsUrl = () => {
+
+
+  
+
+  return `/api/v2/prospects/fix-contacts`
+}
+
+export const fixProspectContacts = async (prospectIds: ProspectIds, options?: RequestInit): Promise<FindStarted> => {
+  
+  return apiFetch<FindStarted>(getFixProspectContactsUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      prospectIds,)
+  }
+);}
+
+
+
+
+export const getFixProspectContactsMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof fixProspectContacts>>, TError,{data: ProspectIds}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof fixProspectContacts>>, TError,{data: ProspectIds}, TContext> => {
+
+const mutationKey = ['fixProspectContacts'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof fixProspectContacts>>, {data: ProspectIds}> = (props) => {
+          const {data} = props ?? {};
+
+          return  fixProspectContacts(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type FixProspectContactsMutationResult = NonNullable<Awaited<ReturnType<typeof fixProspectContacts>>>
+    export type FixProspectContactsMutationBody = ProspectIds
+    export type FixProspectContactsMutationError = HTTPValidationError
+
+    /**
+ * @summary Fix Prospect Contacts
+ */
+export const useFixProspectContacts = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof fixProspectContacts>>, TError,{data: ProspectIds}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof fixProspectContacts>>,
+        TError,
+        {data: ProspectIds},
+        TContext
+      > => {
+
+      const mutationOptions = getFixProspectContactsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary Get Prospect Options
  */
 export const getGetProspectOptionsUrl = () => {
@@ -446,6 +521,78 @@ export function useGetProspectOptions<TData = Awaited<ReturnType<typeof getProsp
 
 
 /**
+ * Approve or reject several people at once. Anyone you can't review is counted as skipped. Replace spends credits, so it's one person at a time.
+ * @summary Review Prospects
+ */
+export const getReviewProspectsUrl = () => {
+
+
+  
+
+  return `/api/v2/prospects/review`
+}
+
+export const reviewProspects = async (prospectBulkReview: ProspectBulkReview, options?: RequestInit): Promise<Reviewed> => {
+  
+  return apiFetch<Reviewed>(getReviewProspectsUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      prospectBulkReview,)
+  }
+);}
+
+
+
+
+export const getReviewProspectsMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reviewProspects>>, TError,{data: ProspectBulkReview}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reviewProspects>>, TError,{data: ProspectBulkReview}, TContext> => {
+
+const mutationKey = ['reviewProspects'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reviewProspects>>, {data: ProspectBulkReview}> = (props) => {
+          const {data} = props ?? {};
+
+          return  reviewProspects(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReviewProspectsMutationResult = NonNullable<Awaited<ReturnType<typeof reviewProspects>>>
+    export type ReviewProspectsMutationBody = ProspectBulkReview
+    export type ReviewProspectsMutationError = HTTPValidationError
+
+    /**
+ * @summary Review Prospects
+ */
+export const useReviewProspects = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reviewProspects>>, TError,{data: ProspectBulkReview}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof reviewProspects>>,
+        TError,
+        {data: ProspectBulkReview},
+        TContext
+      > => {
+
+      const mutationOptions = getReviewProspectsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary Get Prospect Summary
  */
 export const getGetProspectSummaryUrl = (params?: GetProspectSummaryParams,) => {

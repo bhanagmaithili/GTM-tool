@@ -24,6 +24,7 @@ from gtm.platform.audit import bind_actor
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Forbidden, NotFound, Unprocessable
 from gtm.platform.identity import UserRecord
+from gtm.platform.types import utc_now_naive
 
 SIGNALS_SHOWN = 3
 _p = MigrationAccountPlanRecord
@@ -41,7 +42,7 @@ def _require(actor: Actor) -> None:
 
 async def waiting_accounts(session: AsyncSession) -> list[Any]:
     """What M6 checks for Annie, as intent is never held."""
-    query = select(AccountRecord.id, AccountRecord.name, AccountRecord.domain).join(_p, _p.company_id == AccountRecord.id).where(_p.status.in_(eligibility.OLDER_WAITING)).order_by(AccountRecord.name)
+    query = select(AccountRecord.id, AccountRecord.name, AccountRecord.domain).join(_p, _p.company_id == AccountRecord.id).where(_p.status.in_(eligibility.OLDER_WAITING), _p.company_id.not_in(eligibility.set_aside(utc_now_naive().date()))).order_by(AccountRecord.name)
     return list((await session.execute(query)).all())
 
 
@@ -64,7 +65,7 @@ async def listing(session: AsyncSession, actor: Actor, today: date) -> OlderAcco
     _require(actor)
     rows = (await session.execute(
         select(_p, AccountRecord.name, AccountRecord.domain, AccountRecord.assigned_to_id, AccountRecord.sdr_id, last_touch_subquery(AccountRecord.id))
-        .join(AccountRecord, AccountRecord.id == _p.company_id).where(_p.status.in_(eligibility.OLDER_WAITING), AccountRecord.deleted_at.is_(None))
+        .join(AccountRecord, AccountRecord.id == _p.company_id).where(_p.status.in_(eligibility.OLDER_WAITING), AccountRecord.deleted_at.is_(None), _p.company_id.not_in(eligibility.set_aside(today)))
     )).all()  # fmt: skip
     names = {row.id: row.name for row in (await session.execute(select(UserRecord.id, UserRecord.name))).all()}
     deals: dict[uuid.UUID, list[OlderDeal]] = {}
@@ -93,7 +94,7 @@ def _reviewed(row: MigrationAccountPlanRecord, actor: Actor, now: datetime) -> N
 async def approve(session: AsyncSession, actor: Actor, company_ids: list[uuid.UUID], now: datetime) -> OlderAccountsApproved:
     """Into the normal flow: its mode, all the enrichment rules and the credit guards, with no start button. One with nothing to look up has nothing to run."""
     _require(actor)
-    rows = (await session.scalars(select(_p).where(_p.company_id.in_(company_ids), _p.status.in_(eligibility.OLDER_WAITING)).with_for_update())).all()
+    rows = (await session.scalars(select(_p).where(_p.company_id.in_(company_ids), _p.status.in_(eligibility.OLDER_WAITING), _p.company_id.not_in(eligibility.set_aside(now.date()))).with_for_update())).all()
     if not rows:
         raise NotFound("Those accounts aren't waiting for review any more.")
     going = 0
@@ -147,13 +148,14 @@ async def drop(session: AsyncSession, actor: Actor, company_id: uuid.UUID, now: 
 async def run_approved(session: AsyncSession, state: MigrationSettingsRecord, now: datetime) -> None:
     """What Annie approved goes in batches beside M7, with no start button. Stopping M7 stops these too, and they wait out a budget like everything else (spec 31.10, 31.18)."""
     job = await session.get(MigrationJobRecord, M7, populate_existing=True)
-    waiting = await session.scalar(select(func.count()).select_from(_p).where(_p.status == eligibility.APPROVED)) or 0
+    set_aside = eligibility.set_aside(now.date())
+    waiting = await session.scalar(select(func.count()).select_from(_p).where(_p.status == eligibility.APPROVED, _p.company_id.not_in(set_aside))) or 0
     if waiting and job.status != STOPPED and not pacing.in_deal_watch_window(now) and queueing.automatic_allowed() and not await starts.prospecting_held(session) and not await guards.out_of_room(session, state, now):
         slot = await queueing.usable_slot(session)
         active = await session.scalar(select(func.count()).select_from(_r).where(_r.status.in_(ACTIVE_RUN_STATES), _r.request["migration_job"].astext == M7)) or 0
         budgets = guards.budgets_of(state)
         while slot is not None and active < PROSPECT_RUNS_AT_ONCE:
-            rows = (await session.scalars(select(_p).where(_p.status == eligibility.APPROVED).order_by(_p.reviewed_at, _p.company_id).limit(PROSPECT_BATCH).with_for_update(skip_locked=True))).all()
+            rows = (await session.scalars(select(_p).where(_p.status == eligibility.APPROVED, _p.company_id.not_in(set_aside)).order_by(_p.reviewed_at, _p.company_id).limit(PROSPECT_BATCH).with_for_update(skip_locked=True))).all()
             if not rows:
                 break
             run = batches.queue(session, slot, [(row.company_id, row.mode) for row in rows], now, job=M7, limits={"exa_per_account": budgets["exa_per_account"], "moltsets_records_per_account": budgets["moltsets_records_per_account_stop"]})

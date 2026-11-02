@@ -45,6 +45,19 @@ describe("ProspectReviewActions", () => {
     expect(screen.getByTestId("where")).not.toHaveTextContent("/prospects/p-1");
   });
 
+  it("asks before Replace spends credits, and nothing happens if they cancel", async () => {
+    renderInRow();
+    fireEvent.click(screen.getByRole("button", { name: "Replace" }));
+    expect(reviewProspect).not.toHaveBeenCalled();
+    expect(screen.getByText(/uses MoltSets credits/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(reviewProspect).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Replace" }));
+    fireEvent.click(screen.getByRole("button", { name: "Replace them" }));
+    await waitFor(() => expect(reviewProspect).toHaveBeenCalledWith("p-1", { decision: "replace" }));
+  });
+
   it("is for their SDR, their AE when there's no SDR, and reviewers", () => {
     renderInRow({ sdrId: "someone-else", ownerId: "u-sdr" });
     expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();

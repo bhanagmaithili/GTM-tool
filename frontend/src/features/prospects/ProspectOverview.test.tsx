@@ -4,17 +4,21 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { ProspectDetail } from "@/shared/api/generated/model";
 import { TooltipProvider } from "@/shared/ui";
-import { ProspectFlags } from "./ProspectFlags";
 import { ProspectOverview } from "./ProspectOverview";
 
-vi.mock("@/features/engagement/EngagementPanel", () => ({ EngagementPanel: () => null }));
 vi.mock("@/shared/api/generated/accounts/accounts", () => ({
   useGetAccount: () => ({ data: { account_thesis: "Old thesis", why_now: null, beacon_angle: null } }),
 }));
 vi.mock("@/shared/api/generated/prospects/prospects", () => ({
   useGetProspectEngagement: () => ({ data: undefined, isLoading: false }),
   useGetProspectIntel: () => ({ isLoading: false, data: { research: null, intent: null, signals: [], events: [], deals: [] } }),
+  reviewProspect: vi.fn(),
 }));
+vi.mock("@/shared/api/generated/sequences/sequences", () => ({
+  useGetProspectSequences: () => ({ isLoading: false, data: { current: null, past: [], can_enroll: true, blocked: null } }),
+}));
+vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: { id: "u1", role: "sdr", is_admin: false, capabilities: [], impersonated_by: null } }) }));
+vi.mock("@tanstack/react-query", async (importOriginal) => ({ ...(await importOriginal<typeof import("@tanstack/react-query")>()), useQueryClient: () => ({ invalidateQueries: vi.fn() }) }));
 
 const now = new Date("2026-11-01T12:00:00Z");
 
@@ -27,86 +31,78 @@ function prospect(overrides: Partial<ProspectDetail>): ProspectDetail {
   } as ProspectDetail;
 }
 
-function show(overrides: Partial<ProspectDetail>) {
+function show(overrides: Partial<ProspectDetail>, { reviewer = false } = {}) {
   render(
-    <MemoryRouter>
-      <ProspectOverview prospect={prospect(overrides)} options={undefined} accountHref="/accounts/a1" now={now} />
-    </MemoryRouter>,
+    <TooltipProvider>
+      <MemoryRouter>
+        <ProspectOverview
+          prospect={prospect(overrides)}
+          options={undefined}
+          accountHref="/accounts/a1"
+          now={now}
+          reviewer={reviewer}
+          canReview={reviewer}
+          canCall
+          canEdit
+          isOwner
+          onCall={vi.fn()}
+          onCallStep={vi.fn()}
+          onTouchStep={vi.fn()}
+          onSequence={vi.fn()}
+          onComment={vi.fn()}
+        />
+      </MemoryRouter>
+    </TooltipProvider>,
   );
 }
 
 describe("the prospect's overview", () => {
-  it("says what the grade rule says, not whether an old flag was set", () => {
+  it("says plainly when nobody has reached them", () => {
     show({});
-    expect(screen.getByText("Grade B")).toBeTruthy();
-    expect(screen.getByText(/counts as B/)).toBeTruthy();
-    expect(screen.queryByText(/may bounce/)).toBeNull();
-  });
-
-  it("warns on a low grade", () => {
-    show({ email_grade: "C", email_sendable: false });
-    expect(screen.getByText("Grade C")).toBeTruthy();
-    expect(screen.getByText(/do not send/i)).toBeTruthy();
+    expect(screen.getByText(/Not started/)).toBeTruthy();
   });
 
   it("leads with why prospecting picked them, and evidence", () => {
     show({ buying_role: "champion", why_this_person: "Owns onboarding", evidence_url: "https://example.com/pat" });
     expect(screen.getByText("Owns onboarding")).toBeTruthy();
-    expect(screen.getByRole("link", { name: /See the evidence/ }).getAttribute("href")).toBe("https://example.com/pat");
+    expect(screen.getByRole("link", { name: /Evidence/ }).getAttribute("href")).toBe("https://example.com/pat");
   });
 
-  it("says plainly when the agent hasn't looked", () => {
+  it("is brief when the role only comes from their title", () => {
     show({ buying_role: "champion" });
-    expect(screen.getByText(/role comes from their title/)).toBeTruthy();
+    expect(screen.getByText("Role from their title.")).toBeTruthy();
   });
 
-  it("doesn't say the agent hasn't looked when it filled in their details", () => {
+  it("says when prospecting checked them", () => {
     show({ buying_role: "champion", prospected_at: "2026-11-01T08:47:24Z" });
     expect(screen.getByText(/checked their details on/)).toBeTruthy();
-    expect(screen.getByText(/only gives a reason for people it finds itself/)).toBeTruthy();
-    expect(screen.queryByText(/hasn't looked/)).toBeNull();
   });
 
-  it("labels the old prep and old account brief as older research", () => {
-    show({ conversation_starter: "Congrats on 2024" });
-    expect(screen.getByText("Older research")).toBeTruthy();
-    expect(screen.getByText("Congrats on 2024")).toBeTruthy();
+  it("keeps the old prep and old account brief closed as older research", () => {
+    show({ conversation_starter: "Congrats on 2024", talking_points: ["Congrats on 2024", "A second point"] });
+    expect(screen.getByText(/Older research \(before the agents/)).toBeTruthy();
     expect(screen.getByText("Old thesis")).toBeTruthy();
-    expect(screen.queryByText("Call prep")).toBeNull();
+    // A talking point that only repeats the opener doesn't show twice.
+    expect(screen.getAllByText("Congrats on 2024")).toHaveLength(1);
   });
 
   it("says do not contact, and why", () => {
     show({ do_not_contact: true, do_not_contact_reason: "Opted out in the campaign history", email_sendable: false });
-    expect(screen.getByText("Opted out in the campaign history")).toBeTruthy();
-    expect(screen.getAllByText(/Do not contact/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/Opted out in the campaign history/)).toBeTruthy();
   });
 
   it("says when they may have left, and which address", () => {
     show({ email_status: "elsewhere", left_company_suspected: true, email_other_company: "pat@globex.example", email_sendable: false });
     expect(screen.getByText(/pat@globex.example/)).toBeTruthy();
   });
-});
 
-describe("flags on a prospect", () => {
-  const base = { do_not_contact: false, prospect_status: null, email_status: "unknown", cooldown_until: null };
-
-  it("shows nothing for someone with nothing to flag", () => {
-    const { container } = render(<ProspectFlags prospect={base} now={now} />);
-    expect(container.textContent).toBe("");
+  it("shows a domain that doesn't match to reviewers, and doesn't trouble a rep with it", () => {
+    show({ domain_mismatch: true }, { reviewer: true });
+    expect(screen.getByText(/isn't one of the account's/)).toBeTruthy();
   });
 
-  it("shows why they're held back", () => {
-    render(
-      <TooltipProvider>
-        <ProspectFlags prospect={{ ...base, do_not_contact: true, prospect_status: "pending_review", email_status: "elsewhere", cooldown_until: "2026-12-01" }} now={now} />
-      </TooltipProvider>,
-    );
-    for (const text of ["Do not contact", "Waiting for review", "May have left"]) expect(screen.getByText(text)).toBeTruthy();
-    expect(screen.getByText(/Cool-down to/)).toBeTruthy();
-  });
-
-  it("drops a cool-down that's over", () => {
-    render(<ProspectFlags prospect={{ ...base, cooldown_until: "2026-10-01" }} now={now} />);
-    expect(screen.queryByText(/Cool-down/)).toBeNull();
+  it("keeps the mapping check from a rep", () => {
+    show({ domain_mismatch: true });
+    expect(screen.queryByText(/isn't one of the account's/)).toBeNull();
   });
 });
