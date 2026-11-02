@@ -32,6 +32,12 @@ class TestPeople:
         assert acme.person_belongs("lee@eu.acme-group.example", None)  # another of its domains, and a subdomain
         assert acme.person_belongs("old@oldname.example", OTHER)  # a domain its own contacts use
 
+    def test_the_same_name_on_another_ending_is_the_accounts_too_when_it_is_distinctive(self):
+        widget = Account(company_id=ACME, domains=frozenset({"widgetworks.example"}), owners={"widgetworks.example": ACME})
+        assert widget.person_belongs("ann@widgetworks.io", OTHER) and widget.person_belongs("ann@widgetworks.com.au", OTHER)
+        assert not widget.person_belongs("ann@widget.io", OTHER)  # a different name
+        assert not Account(ACME, frozenset({"acme.example"})).person_belongs("ann@acme.io", OTHER)  # too short a name to tell
+
     def test_another_accounts_domain_or_a_contact_filed_under_another_account_does_not(self):
         assert not acme.person_belongs("tess@partner.example", ACME)  # a partner that is an account itself, though filed here
         assert not acme.person_belongs("tess@elsewhere.example", None)
@@ -91,11 +97,13 @@ async def test_load_learns_aliases_reads_who_was_added_by_hand_and_knows_every_a
     own = await make_prospect(db_session, acct, email="ana@acme.example")
     renamed = [await make_prospect(db_session, acct, email=f"p{n}@oldname.example") for n in (1, 2)]
     lone = await make_prospect(db_session, acct, email="sam@once.example")  # filed under the account, on a domain nobody else uses
-    partners = [await make_prospect(db_session, acct, email=f"q{n}@partner.example") for n in (1, 2)]  # two of them, but it is another account's domain
+    partners = [await make_prospect(db_session, acct, email=f"q{n}@partner.example") for n in (1, 2)]  # two of them: in use, though it is another account's domain
+    stray = await make_prospect(db_session, acct, email="z@elsewhere.example")  # one of them, on another account's domain
+    await make_account(db_session, name="Elsewhere Co", domain="elsewhere.example")
     advisor = await make_prospect(db_session, None, email="adviser@consulting.example")
     chosen = await make_prospect(db_session, None, email="kim@chosen.example")
     teammate = await make_prospect(db_session, None, email="tom@beacon.li")
-    for person in (own, *renamed, lone, *partners, teammate):
+    for person in (own, *renamed, lone, *partners, stray, teammate):
         await link_stakeholder(db_session, deal, person)
     await link_stakeholder(db_session, deal, advisor, added_by=user)  # a person said so
     await link_stakeholder(db_session, deal, chosen, role="champion")  # a role only a person chooses
@@ -103,7 +111,10 @@ async def test_load_learns_aliases_reads_who_was_added_by_hand_and_knows_every_a
     accounts = await account_check.load(db_session, [deal, empty])
 
     mine = accounts[deal]
-    assert mine.domains == {"acme.example", "acme-group.example"} and mine.learned == {"oldname.example"}  # not partner.example
+    assert mine.domains == {"acme.example", "acme-group.example"} and mine.learned == {"oldname.example", "partner.example"}
     assert mine.owners["partner.example"] == partner and mine.by_person == {advisor, chosen}
-    assert set(mine.stakeholders) == {own, *renamed, lone, advisor, chosen}  # not the teammate, not another account's people
+    assert set(mine.stakeholders) == {own, *renamed, lone, *partners, advisor, chosen}  # not the teammate, not the lone address on another account's domain
+    assert mine.filed == {"ana@acme.example", "p1@oldname.example", "p2@oldname.example", "sam@once.example", "q1@partner.example", "q2@partner.example"}  # not the stray
+    assert mine.mail_belongs(None, "rae@beacon.li", "sam@once.example") and not mine.mail_belongs(None, "rae@beacon.li", "z@elsewhere.example")
+    assert mine.meeting_belongs([{"email": "SAM@once.example"}]) and not mine.meeting_belongs([{"email": "z@elsewhere.example"}])
     assert accounts[empty].company_id is None and await account_check.load(db_session, []) == {}

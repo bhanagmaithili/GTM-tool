@@ -7,7 +7,8 @@ reads a deal or links to one asks here instead of deciding for itself. For a per
 1. A teammate (Beacon's own address) never belongs. Teammates sit on deals for collaboration.
 2. A person someone added by hand always belongs, however their address looks: an advisor, a consultant.
 3. An address on the account's domain or one of its other domains, or on a domain in use by two or more contacts filed
-   under the account (an alias nobody wrote down: a renamed company, a parent's address), belongs.
+   under the account (an alias nobody wrote down: a renamed company, a parent's address), or the same name on another
+   ending (reward360.co for reward360.ai), belongs.
 4. An address on the domain of a different account in the CRM does not.
 5. A contact filed under a different account does not.
 6. Anyone else belongs: filed under this account, or nothing to judge them by. Losing a real buyer is worse than
@@ -66,6 +67,14 @@ def on_domain(address_host: str, domains: Iterable[str]) -> bool:
     return any(address_host == d or address_host.endswith(f".{d}") for d in domains)
 
 
+def stem(domain: str) -> str:
+    """The name in a domain, whatever its ending: reward360 for reward360.ai and reward360.co, esker for esker.com.au."""
+    labels = domain.split(".")
+    if len(labels) >= 3 and labels[-2] in {"co", "com", "org", "net", "gov", "ac", "edu"}:
+        return labels[-3]
+    return labels[-2] if len(labels) >= 2 else ""
+
+
 def owner_of(address_host: str, owners: dict[str, uuid.UUID]) -> uuid.UUID | None:
     """The account whose domain this is, or a subdomain of."""
     labels = address_host.split(".")
@@ -82,6 +91,7 @@ class Account:
     by_person: frozenset[uuid.UUID] = frozenset()  # contacts a person put on the deal
     stakeholders: dict[uuid.UUID, str] = field(default_factory=dict)  # the contacts on the deal that belong, with their address
     owners: dict[str, uuid.UUID] = field(default_factory=dict, compare=False)  # every account's domain, to the account
+    filed: frozenset[str] = field(default_factory=frozenset, compare=False)  # addresses of contacts filed under it that belong
 
     def judges(self) -> bool:
         return bool(self.domains or self.learned)
@@ -89,7 +99,11 @@ class Account:
     def address_belongs(self, address: object) -> bool:
         """An outside address on the account's domains. Teammates and personal mailboxes aren't the account's."""
         found = host(address)
-        return bool(found) and not is_ours(address) and is_work_domain(found) and on_domain(found, {*self.domains, *self.learned})
+        if not found or is_ours(address) or not is_work_domain(found):
+            return False
+        known = {*self.domains, *self.learned}
+        # The same name on another ending (reward360.co for reward360.ai) is the account's too, when the name is distinctive.
+        return on_domain(found, known) or (len(stem(found)) >= 5 and stem(found) in {stem(d) for d in known})
 
     def person_belongs(self, email: object, company_id: uuid.UUID | None, contact_id: uuid.UUID | None = None) -> bool:
         if email and is_ours(email):
@@ -112,7 +126,7 @@ class Account:
             return True
         if not outside or not self.judges():
             return True
-        return any(self.address_belongs(a) or a in self.stakeholders.values() for a in outside)
+        return any(self.address_belongs(a) or a in self.stakeholders.values() or a in self.filed for a in outside)
 
     def meeting_belongs(self, attendees: Any, manually_linked: object = False) -> bool:
         """A meeting linked to the deal: linked by hand, or someone from the account is on it, or nobody outside is."""
@@ -129,7 +143,7 @@ class Account:
                 return True
             if "@" in email and not is_ours(email):
                 outside = True
-                if email in known or self.address_belongs(email):
+                if email in known or email in self.filed or self.address_belongs(email):
                     return True
         return not outside
 
@@ -158,7 +172,7 @@ async def load_company(session: AsyncSession, company_id: uuid.UUID) -> Account:
         return Account(company_id=company_id, domains=real_domains(*found) if found else frozenset())
     first = accounts[0]
     return Account(company_id, first.domains, first.learned, frozenset().union(*(a.by_person for a in accounts)),
-                   {person: email for a in accounts for person, email in a.stakeholders.items()}, first.owners)  # fmt: skip
+                   {person: email for a in accounts for person, email in a.stakeholders.items()}, first.owners, first.filed)  # fmt: skip
 
 
 async def load(session: AsyncSession, deal_ids: list[uuid.UUID]) -> dict[uuid.UUID, Account]:
@@ -183,10 +197,20 @@ async def load(session: AsyncSession, deal_ids: list[uuid.UUID]) -> dict[uuid.UU
             .group_by(_contacts.c.company_id, domain_of_contact).having(func.count() >= IN_USE)
         )).all()  # fmt: skip
         for company_id, found in in_use:
-            if is_work_domain(found) and not is_ours(f"x@{found}") and owner_of(found, owners) in (None, company_id):
+            if is_work_domain(found) and not is_ours(f"x@{found}"):  # even if it is another account's: Dayforce's people are on ceridian.com
                 learned.setdefault(company_id, set()).add(found)
     accounts = {deal_id: Account(company_id=company_of.get(deal_id), domains=own.get(company_of.get(deal_id), frozenset()),
                                  learned=frozenset(learned.get(company_of.get(deal_id), set())), owners=owners) for deal_id in deal_ids}  # fmt: skip
+    filed: dict[uuid.UUID, frozenset[str]] = {}
+    if companies:  # the contacts filed under each account whose address belongs: the lone ones on a domain nobody wrote down
+        by_company: dict[uuid.UUID, set[str]] = {}
+        for company_id, found in (await session.execute(
+            select(_contacts.c.company_id, func.lower(_contacts.c.email)).where(_contacts.c.company_id.in_(companies), _contacts.c.email.like("%@%"))
+        )).all():  # fmt: skip
+            by_company.setdefault(company_id, set()).add(found.strip())
+        for company_id, found in by_company.items():
+            probe = next(a for a in accounts.values() if a.company_id == company_id)
+            filed[company_id] = frozenset(e for e in found if probe.person_belongs(e, company_id))
     rows = (await session.execute(
         select(_stakeholders.c.deal_id, _stakeholders.c.contact_id, _BY_HAND.label("by_person"), _contacts.c.email, _contacts.c.company_id)
         .join(_contacts, _contacts.c.id == _stakeholders.c.contact_id).where(_stakeholders.c.deal_id.in_(deal_ids))
@@ -199,5 +223,5 @@ async def load(session: AsyncSession, deal_ids: list[uuid.UUID]) -> dict[uuid.UU
         mine = on_deal.get(deal_id, [])
         base = Account(account.company_id, account.domains, account.learned, frozenset(r.contact_id for r in mine if r.by_person), owners=owners)
         people = {r.contact_id: (r.email or "").strip().lower() for r in mine if base.person_belongs(r.email, r.company_id, r.contact_id)}
-        result[deal_id] = Account(base.company_id, base.domains, base.learned, base.by_person, people, owners)
+        result[deal_id] = Account(base.company_id, base.domains, base.learned, base.by_person, people, owners, filed.get(base.company_id, frozenset()))
     return result
