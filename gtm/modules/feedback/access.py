@@ -64,7 +64,7 @@ async def approver_ids(session: AsyncSession) -> list[uuid.UUID]:
 
 async def view(session: AsyncSession, access: Access) -> FeedbackAccessView:
     row = await load(session)
-    return FeedbackAccessView(viewers=clean_emails(row.viewers), reviewers=clean_emails(row.reviewers), approvers=clean_emails(row.approvers), can_edit=access.approve)
+    return FeedbackAccessView(viewers=clean_emails(row.viewers), reviewers=clean_emails(row.reviewers), approvers=clean_emails(row.approvers), can_edit=access.approve, ai_read_enabled=row.ai_read_enabled)
 
 
 async def save(session: AsyncSession, actor: Actor, access: Access, body: FeedbackAccessBody, now: datetime) -> FeedbackAccessView:
@@ -86,3 +86,15 @@ async def save(session: AsyncSession, actor: Actor, access: Access, body: Feedba
         await access_log.record(session, actor_id=actor.user_id, action="feedback_access", target_type="feedback_settings", target_id="1", summary=f"Approvers: {', '.join(approvers)}. Reviewers: {', '.join(reviewers) or 'none'}. Can see: {', '.join(viewers) or 'none'}.", detail={"before": before, "after": after})
     await session.commit()
     return await view(session, Access(see=True, review=True, approve=True))
+
+
+async def set_ai_read(session: AsyncSession, actor: Actor, access: Access, enabled: bool, now: datetime) -> FeedbackAccessView:
+    """It costs a little on every piece of feedback, so it's an approver's call, and it's logged."""
+    if not access.approve:
+        raise Forbidden("Only an approver can turn the AI read on or off.")
+    row = await load(session)
+    if row.ai_read_enabled != enabled:
+        row.ai_read_enabled, row.updated_by_id, row.updated_at = enabled, actor.user_id, now
+        await access_log.record(session, actor_id=actor.user_id, action="feedback_ai_read", target_type="feedback_settings", target_id="1", summary=f"Turned the AI read of feedback {'on' if enabled else 'off'}", detail={"enabled": enabled})
+    await session.commit()
+    return await view(session, access)

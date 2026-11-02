@@ -33,6 +33,7 @@ celery_app = Celery(
         "app.tasks.notifications",
         "app.tasks.sourcing",
         "app.tasks.deal_cycle",
+        "app.tasks.feedback",
         # Sweeps expired rows out of zippy_generated_docs. Pulls in
         # zippy_docs.storage only (model + session), never the document
         # generators — the worker still has no reason to import python-docx.
@@ -266,6 +267,11 @@ celery_app.conf.update(
         # Spec 33: meetings, notes, documents, reminders and what reps have approved.
         "deal-cycle-tick": {
             "task": "app.tasks.deal_cycle.deal_cycle_tick",
+            "schedule": 60,
+        },
+        # The AI read of new feedback. Does nothing until an approver turns it on in Settings → Feedback.
+        "feedback-tick": {
+            "task": "app.tasks.feedback.feedback_tick",
             "schedule": 60,
         },
         # Settings → Notifications: what's due, then what's queued. The demos digest runs from

@@ -9,6 +9,7 @@ EMAIL_REPLY = "email_reply"
 LINKEDIN_CONNECT = "linkedin_connect"
 LINKEDIN_MESSAGE = "linkedin_message"
 SIGNAL_TOUCH = "signal_touch"
+FEEDBACK_READ = "feedback_read"
 
 MAX_SAMPLES = 5
 MAX_INSTRUCTIONS = 4000
@@ -54,5 +55,11 @@ PROMPTS: dict[str, PromptInfo] = {
         "Signal touch",
         "An extra touch when something's just happened: a new role, a post, a hiring push.",
         "Under 60 words. Open with what just happened, in a natural way, and don't overplay it. Link it to why it might matter to them, then one easy question.",
+    ),
+    FEEDBACK_READ: PromptInfo(
+        "Reading feedback",
+        "How the AI read suggests a title, category and solution for new feedback, once an approver turns it on. Its safety rules aren't here, and can't be changed.",
+        "Give it a short title that says what's wrong or wanted. Write the solution for a developer: what to change, in one to three plain sentences. If you can't tell from what they said, say what to find out first. "
+        "Call it a duplicate only if an open task is clearly asking for the same change.",
     ),
 }

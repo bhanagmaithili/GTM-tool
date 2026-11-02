@@ -138,14 +138,14 @@ async def test_only_the_named_people_see_the_board_and_not_through_view_as(api, 
     people = await _people(db_session)
     await api.post("/api/v2/feedback", headers=_bearer(people["rep"]), data={"page": "/", "text": "Mine"})
 
-    nothing = {"can_see": False, "can_review": False, "can_approve": False, "to_do": 0}
+    nothing = {"can_see": False, "can_review": False, "can_approve": False, "to_do": 0, "ai_read_on": False}
     for who in ("rep", "other_admin"):
         assert (await api.get("/api/v2/feedback", headers=_bearer(people[who]))).status_code == 403
         assert (await api.get("/api/v2/feedback/summary", headers=_bearer(people[who]))).json() == nothing
     assert (await api.get("/api/v2/feedback", headers=_bearer(people["annie@beacon.li"]))).status_code == 200
-    assert (await api.get("/api/v2/feedback/summary", headers=_bearer(people["annie@beacon.li"]))).json() == {"can_see": True, "can_review": False, "can_approve": False, "to_do": 0}
-    assert (await api.get("/api/v2/feedback/summary", headers=_bearer(people["sarthak@beacon.li"]))).json() == {"can_see": True, "can_review": True, "can_approve": False, "to_do": 1}
-    assert (await api.get("/api/v2/feedback/summary", headers=_bearer(people["rakesh@beacon.li"]))).json() == {"can_see": True, "can_review": True, "can_approve": True, "to_do": 1}
+    assert (await api.get("/api/v2/feedback/summary", headers=_bearer(people["annie@beacon.li"]))).json() == {"can_see": True, "can_review": False, "can_approve": False, "to_do": 0, "ai_read_on": False}
+    assert (await api.get("/api/v2/feedback/summary", headers=_bearer(people["sarthak@beacon.li"]))).json() == {"can_see": True, "can_review": True, "can_approve": False, "to_do": 1, "ai_read_on": False}
+    assert (await api.get("/api/v2/feedback/summary", headers=_bearer(people["rakesh@beacon.li"]))).json() == {"can_see": True, "can_review": True, "can_approve": True, "to_do": 1, "ai_read_on": False}
 
     # John, admin-level, viewing as Annie doesn't get her board.
     viewing = _bearer(people["other_admin"], viewing_as=people["annie@beacon.li"])

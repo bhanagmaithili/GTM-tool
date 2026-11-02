@@ -9,7 +9,7 @@ from gtm.modules.feedback import access as board_access
 from gtm.modules.feedback import board, service
 from gtm.modules.feedback.access import Access
 from gtm.modules.feedback.schemas import (
-    FeedbackAccessBody, FeedbackAccessView, FeedbackActivityItem, FeedbackCommentIn, FeedbackDuplicateOf, FeedbackEdit, FeedbackItem, FeedbackList, FeedbackMove, FeedbackRef, FeedbackSent, FeedbackSummary,
+    FeedbackAccessBody, FeedbackAccessView, FeedbackActivityItem, FeedbackAiSwitch, FeedbackCommentIn, FeedbackDuplicateOf, FeedbackEdit, FeedbackItem, FeedbackList, FeedbackMove, FeedbackRef, FeedbackSent, FeedbackSummary,
 )  # fmt: skip
 from gtm.modules.feedback.vocabulary import FeedbackTab
 from gtm.platform.auth import Actor, CurrentActor, CurrentActorMayWriteWhileViewingAs
@@ -55,6 +55,12 @@ async def save_feedback_access(body: FeedbackAccessBody, session: DbSession, act
     return await board_access.save(session, actor, access, body, utc_now_naive())
 
 
+@router.put("/access/ai-read", response_model=FeedbackAccessView)
+async def switch_feedback_ai_read(body: FeedbackAiSwitch, session: DbSession, actor: CurrentActor) -> FeedbackAccessView:
+    access = await _on_the_board(session, actor)
+    return await board_access.set_ai_read(session, actor, access, body.enabled, utc_now_naive())
+
+
 @router.get("/open", response_model=list[FeedbackRef])
 async def get_open_feedback(session: DbSession, actor: CurrentActor, leave_out: uuid.UUID | None = Query(None)) -> list[FeedbackRef]:
     """What a duplicate can be folded into."""
@@ -81,6 +87,17 @@ async def move_feedback(feedback_id: uuid.UUID, body: FeedbackMove, session: DbS
 @router.post("/{feedback_id}/duplicate", response_model=FeedbackItem)
 async def mark_feedback_duplicate(feedback_id: uuid.UUID, body: FeedbackDuplicateOf, session: DbSession, actor: CurrentActor) -> FeedbackItem:
     return await board.mark_duplicate(session, actor, await _on_the_board(session, actor), feedback_id, body.of, utc_now_naive())
+
+
+@router.post("/{feedback_id}/not-a-duplicate", response_model=FeedbackItem)
+async def dismiss_feedback_duplicate(feedback_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> FeedbackItem:
+    return await board.dismiss_suggestion(session, actor, await _on_the_board(session, actor), feedback_id, utc_now_naive())
+
+
+@router.post("/{feedback_id}/read-again", response_model=FeedbackItem)
+async def read_feedback_again(feedback_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> FeedbackItem:
+    access = await _on_the_board(session, actor)
+    return await board.read_again(session, actor, access, feedback_id, (await board_access.load(session)).ai_read_enabled, utc_now_naive())
 
 
 @router.get("/{feedback_id}/activity", response_model=list[FeedbackActivityItem])

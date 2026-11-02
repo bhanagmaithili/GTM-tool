@@ -125,6 +125,45 @@ function Progress({ item, now }: { item: FeedbackItem; now: Date }) {
   );
 }
 
+/** The AI's guess at a duplicate. Nothing folds until a reviewer says so. */
+function Suggestion({ item, access, board }: { item: FeedbackItem; access: FeedbackSummary; board: ReturnType<typeof useBoard> }) {
+  const main = item.suggested_duplicate_of;
+  if (!main) return null;
+  return (
+    <div className="flex flex-col gap-2 rounded-md bg-surface-raised p-3">
+      <p className="break-words text-sm text-fg">
+        <span className="font-medium">The AI thinks this is the same as:</span> {main.heading}
+      </p>
+      {item.suggested_duplicate_reason ? <p className="break-words text-xs text-fg-muted">{item.suggested_duplicate_reason}</p> : null}
+      {access.can_review ? (
+        <div className="flex flex-wrap gap-1.5">
+          <Button size="sm" disabled={board.busy} onClick={() => board.duplicate.mutate({ feedbackId: item.id, data: { of: main.id } })}>
+            Yes, it's a duplicate
+          </Button>
+          <Button size="sm" variant="ghost" disabled={board.busy} onClick={() => board.dismiss.mutate({ feedbackId: item.id })}>
+            No, keep it separate
+          </Button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function AiNote({ item, access, board, now }: { item: FeedbackItem; access: FeedbackSummary; board: ReturnType<typeof useBoard>; now: Date }) {
+  const canAsk = access.can_review && access.ai_read_on && canEdit(item.stage);
+  if (!item.ai_read_at && !canAsk) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-subtle">
+      {item.ai_read_at ? <span>The AI read this {formatRelative(item.ai_read_at, now)}. Anything it filled in is a suggestion.</span> : <span>The AI hasn't read this yet.</span>}
+      {canAsk && item.ai_read_at ? (
+        <Button size="xs" variant="ghost" disabled={board.busy} onClick={() => board.readAgain.mutate({ feedbackId: item.id })}>
+          Read again
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
 /** One task: what they said and where they were, the solution, and what can be done with it. */
 export function FeedbackCard({ item, access, now }: { item: FeedbackItem; access: FeedbackSummary; now: Date }) {
   const board = useBoard();
@@ -157,7 +196,9 @@ export function FeedbackCard({ item, access, now }: { item: FeedbackItem; access
           {item.duplicate_of ? <p className="break-words text-xs text-fg-muted">Same as: {item.duplicate_of.heading}</p> : null}
         </div>
         <Words item={item} />
+        <Suggestion item={item} access={access} board={board} />
         {editable ? <Fields item={item} board={board} /> : item.proposed_solution && !item.approved_solution ? <Labelled label="Proposed solution">{item.proposed_solution}</Labelled> : null}
+        {canEdit(item.stage) ? <AiNote item={item} access={access} board={board} now={now} /> : null}
         <Progress item={item} now={now} />
         <TaskActions item={item} access={access} board={board} />
         <TaskActivity item={item} access={access} now={now} />

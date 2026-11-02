@@ -31,6 +31,7 @@ ACTIONS = {
     "extension_connected": "Connected the Chrome extension",
     "intent_silent_mode": "Changed intent silent mode",
     "feedback_access": "Changed who can use the Feedback board",
+    "feedback_ai_read": "Turned the AI read of feedback on or off",
 }
 
 

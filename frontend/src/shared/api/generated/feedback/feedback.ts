@@ -28,6 +28,7 @@ import type {
   FeedbackAccessBody,
   FeedbackAccessView,
   FeedbackActivityItem,
+  FeedbackAiSwitch,
   FeedbackCommentIn,
   FeedbackDuplicateOf,
   FeedbackEdit,
@@ -404,6 +405,77 @@ export const useSaveFeedbackAccess = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getSaveFeedbackAccessMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Switch Feedback Ai Read
+ */
+export const getSwitchFeedbackAiReadUrl = () => {
+
+
+  
+
+  return `/api/v2/feedback/access/ai-read`
+}
+
+export const switchFeedbackAiRead = async (feedbackAiSwitch: FeedbackAiSwitch, options?: RequestInit): Promise<FeedbackAccessView> => {
+  
+  return apiFetch<FeedbackAccessView>(getSwitchFeedbackAiReadUrl(),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      feedbackAiSwitch,)
+  }
+);}
+
+
+
+
+export const getSwitchFeedbackAiReadMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof switchFeedbackAiRead>>, TError,{data: FeedbackAiSwitch}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof switchFeedbackAiRead>>, TError,{data: FeedbackAiSwitch}, TContext> => {
+
+const mutationKey = ['switchFeedbackAiRead'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof switchFeedbackAiRead>>, {data: FeedbackAiSwitch}> = (props) => {
+          const {data} = props ?? {};
+
+          return  switchFeedbackAiRead(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SwitchFeedbackAiReadMutationResult = NonNullable<Awaited<ReturnType<typeof switchFeedbackAiRead>>>
+    export type SwitchFeedbackAiReadMutationBody = FeedbackAiSwitch
+    export type SwitchFeedbackAiReadMutationError = HTTPValidationError
+
+    /**
+ * @summary Switch Feedback Ai Read
+ */
+export const useSwitchFeedbackAiRead = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof switchFeedbackAiRead>>, TError,{data: FeedbackAiSwitch}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof switchFeedbackAiRead>>,
+        TError,
+        {data: FeedbackAiSwitch},
+        TContext
+      > => {
+
+      const mutationOptions = getSwitchFeedbackAiReadMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }
@@ -1100,6 +1172,146 @@ export const useMoveFeedback = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getMoveFeedbackMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Dismiss Feedback Duplicate
+ */
+export const getDismissFeedbackDuplicateUrl = (feedbackId: string,) => {
+
+
+  
+
+  return `/api/v2/feedback/${feedbackId}/not-a-duplicate`
+}
+
+export const dismissFeedbackDuplicate = async (feedbackId: string, options?: RequestInit): Promise<FeedbackItem> => {
+  
+  return apiFetch<FeedbackItem>(getDismissFeedbackDuplicateUrl(feedbackId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getDismissFeedbackDuplicateMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof dismissFeedbackDuplicate>>, TError,{feedbackId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof dismissFeedbackDuplicate>>, TError,{feedbackId: string}, TContext> => {
+
+const mutationKey = ['dismissFeedbackDuplicate'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof dismissFeedbackDuplicate>>, {feedbackId: string}> = (props) => {
+          const {feedbackId} = props ?? {};
+
+          return  dismissFeedbackDuplicate(feedbackId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DismissFeedbackDuplicateMutationResult = NonNullable<Awaited<ReturnType<typeof dismissFeedbackDuplicate>>>
+    
+    export type DismissFeedbackDuplicateMutationError = HTTPValidationError
+
+    /**
+ * @summary Dismiss Feedback Duplicate
+ */
+export const useDismissFeedbackDuplicate = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof dismissFeedbackDuplicate>>, TError,{feedbackId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof dismissFeedbackDuplicate>>,
+        TError,
+        {feedbackId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getDismissFeedbackDuplicateMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Read Feedback Again
+ */
+export const getReadFeedbackAgainUrl = (feedbackId: string,) => {
+
+
+  
+
+  return `/api/v2/feedback/${feedbackId}/read-again`
+}
+
+export const readFeedbackAgain = async (feedbackId: string, options?: RequestInit): Promise<FeedbackItem> => {
+  
+  return apiFetch<FeedbackItem>(getReadFeedbackAgainUrl(feedbackId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getReadFeedbackAgainMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof readFeedbackAgain>>, TError,{feedbackId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof readFeedbackAgain>>, TError,{feedbackId: string}, TContext> => {
+
+const mutationKey = ['readFeedbackAgain'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof readFeedbackAgain>>, {feedbackId: string}> = (props) => {
+          const {feedbackId} = props ?? {};
+
+          return  readFeedbackAgain(feedbackId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReadFeedbackAgainMutationResult = NonNullable<Awaited<ReturnType<typeof readFeedbackAgain>>>
+    
+    export type ReadFeedbackAgainMutationError = HTTPValidationError
+
+    /**
+ * @summary Read Feedback Again
+ */
+export const useReadFeedbackAgain = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof readFeedbackAgain>>, TError,{feedbackId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof readFeedbackAgain>>,
+        TError,
+        {feedbackId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getReadFeedbackAgainMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

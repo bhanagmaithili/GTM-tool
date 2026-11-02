@@ -7,11 +7,12 @@ import { ApiError } from "@/shared/api/http";
 import type { SectionProps } from "../sectionProps";
 import { FeedbackAccessSection } from "./FeedbackAccessSection";
 
-const api = vi.hoisted(() => ({ query: {} as object, save: vi.fn() }));
+const api = vi.hoisted(() => ({ query: {} as object, save: vi.fn(), switchAi: vi.fn() }));
 
 vi.mock("@/shared/api/generated/feedback/feedback", () => ({
   useGetFeedbackAccess: () => api.query,
   useSaveFeedbackAccess: () => ({ mutate: api.save, isPending: false }),
+  useSwitchFeedbackAiRead: () => ({ mutate: api.switchAi, isPending: false }),
   getGetFeedbackAccessQueryKey: () => ["access"],
   getGetFeedbackSummaryQueryKey: () => ["summary"],
 }));
@@ -25,10 +26,13 @@ const show = () =>
   );
 
 describe("who can use the Feedback board", () => {
-  beforeEach(() => api.save.mockClear());
+  beforeEach(() => {
+    api.save.mockClear();
+    api.switchAi.mockClear();
+  });
 
   it("an approver turns Sarthak into an approver with no code change", async () => {
-    api.query = { data: { ...lists, can_edit: true }, isLoading: false, isError: false };
+    api.query = { data: { ...lists, can_edit: true, ai_read_enabled: false }, isLoading: false, isError: false };
     show();
     expect(screen.getByLabelText("Approvers")).toHaveValue("rakesh@beacon.li");
     expect(screen.queryByRole("button", { name: "Save who can use it" })).not.toBeInTheDocument();
@@ -39,10 +43,25 @@ describe("who can use the Feedback board", () => {
   });
 
   it("anyone else on the board can read it but not change it", () => {
-    api.query = { data: { ...lists, can_edit: false }, isLoading: false, isError: false };
+    api.query = { data: { ...lists, can_edit: false, ai_read_enabled: false }, isLoading: false, isError: false };
     show();
     expect(screen.getByLabelText("Approvers")).toBeDisabled();
-    expect(screen.getByText("Only an approver can change this.")).toBeInTheDocument();
+    expect(screen.getAllByText("Only an approver can change this.")).toHaveLength(2);
+  });
+
+  it("an approver turns the AI read on, and it starts off", async () => {
+    api.query = { data: { ...lists, can_edit: true, ai_read_enabled: false }, isLoading: false, isError: false };
+    show();
+    const toggle = screen.getByRole("switch", { name: "Read new feedback with AI" });
+    expect(toggle).toHaveAttribute("aria-checked", "false");
+    await userEvent.click(toggle);
+    expect(api.switchAi).toHaveBeenCalledWith({ data: { enabled: true } });
+  });
+
+  it("nobody else can turn the AI read on", () => {
+    api.query = { data: { ...lists, can_edit: false, ai_read_enabled: false }, isLoading: false, isError: false };
+    show();
+    expect(screen.getByRole("switch", { name: "Read new feedback with AI" })).toBeDisabled();
   });
 
   it("an admin who isn't named is told so, and sees none of the names", () => {

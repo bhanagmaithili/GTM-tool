@@ -21,6 +21,7 @@ class FeedbackSummary(BaseModel):
     can_review: bool
     can_approve: bool
     to_do: int
+    ai_read_on: bool
 
 
 class FeedbackRef(BaseModel):
@@ -49,6 +50,9 @@ class FeedbackItem(BaseModel):
     approved_at: UtcDatetime | None
     due_at: UtcDatetime | None
     duplicate_of: FeedbackRef | None
+    suggested_duplicate_of: FeedbackRef | None = Field(description="The AI's guess, for a reviewer to confirm. Nothing folds by itself.")
+    suggested_duplicate_reason: str | None
+    ai_read_at: UtcDatetime | None
     also_raised_by: list[str]
     branch: str | None
     commit_sha: str | None
@@ -115,3 +119,8 @@ class FeedbackAccessBody(BaseModel):
 
 class FeedbackAccessView(FeedbackAccessBody):
     can_edit: bool
+    ai_read_enabled: bool
+
+
+class FeedbackAiSwitch(BaseModel):
+    enabled: bool
