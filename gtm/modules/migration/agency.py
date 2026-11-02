@@ -1,4 +1,4 @@
-"""Agency accounts (spec 31.8): the ones with real intent go to Annie as `agency_review`, and she assigns, ignores or revisits them."""
+"""Agency accounts (spec 31.8): the ones with real intent go to Annie as `agency_review`, and she approves them into the backlog, ignores or revisits them."""
 from __future__ import annotations
 
 import uuid
@@ -11,13 +11,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.accounts.vocabulary import AGENCY_TAG
 from gtm.modules.migration import journal
-from gtm.modules.migration.models import MigrationBatchRecord, MigrationJobRecord
-from gtm.modules.migration.vocabulary import DONE, DRY_RUN_DONE, M5, NOT_STARTED, RUNNING
+from gtm.modules.migration.models import MigrationBatchRecord
 from gtm.modules.outreach.vocabulary import TASK_SOURCE
 from gtm.modules.sourcing.models import SourcingAccountRecord
-from gtm.modules.sourcing.vocabulary import REVIEW_CAPABILITY
+from gtm.modules.sourcing.vocabulary import REVIEW_CAPABILITY, UNASSIGNED_STATUSES
 from gtm.platform.auth import Actor
-from gtm.platform.errors import Conflict, Forbidden, NotFound, Unprocessable
+from gtm.platform.errors import Forbidden, NotFound, Unprocessable
 from gtm.platform.identity import UserRecord
 
 AGENCY_REVIEW = "agency_review"
@@ -46,6 +45,9 @@ async def to_annie(session: AsyncSession, batch: MigrationBatchRecord, company: 
         await session.flush()
         journal.note_insert(session, batch, "sourcing_accounts", {"id": str(row.id)}, now)
         return
+    # Annie's already decided: it stays with her Agency owner until it's assigned, so a later check could otherwise pull it back.
+    if row.status in (*UNASSIGNED_STATUSES, "snoozed", "assigned", "dismissed"):
+        return
     await journal.update_row(session, batch, "sourcing_accounts", {"id": str(row.id)}, {"status": AGENCY_REVIEW, "intent": score, "intent_trend": trend, "research": research, "company_id": str(company.id), "updated_at": now.isoformat()}, now)
     await session.refresh(row)
 
@@ -66,30 +68,6 @@ async def _row(session: AsyncSession, actor: Actor, row_id: uuid.UUID) -> Sourci
 
 def _reviewed(row: SourcingAccountRecord, actor: Actor, now: datetime) -> None:
     row.reviewed_by_id, row.reviewed_at, row.updated_at = actor.user_id, now, now
-
-
-async def assign(session: AsyncSession, actor: Actor, row_id: uuid.UUID, owner_id: uuid.UUID, now: datetime) -> None:
-    """Sets the owner, so the account's eligible, and the next eligibility pass plans its prospecting."""
-    row = await _row(session, actor, row_id)
-    owner = await session.get(UserRecord, owner_id)
-    if owner is None or not owner.is_active or owner.role not in ("ae", "sdr"):
-        raise Unprocessable("Choose an active AE or SDR.")
-    company = await session.get(AccountRecord, row.company_id) if row.company_id else None
-    if company is None:
-        raise Conflict("That account has no company in the CRM.")
-    if owner.role == "ae":
-        company.assigned_to_id, company.assigned_rep, company.assigned_rep_email = owner.id, owner.name, owner.email
-    else:
-        company.sdr_id = owner.id
-        if company.assigned_to_id is not None and await session.scalar(text("SELECT role FROM users WHERE id = :id"), {"id": company.assigned_to_id}) == "agency":
-            company.assigned_to_id, company.assigned_rep, company.assigned_rep_email = None, None, None
-    company.updated_at = now
-    row.status, row.assigned_ae_id, row.assigned_at = "assigned", owner.id, now
-    _reviewed(row, actor, now)
-    job = await session.get(MigrationJobRecord, M5, with_for_update=True)
-    if job is not None and job.status in (DRY_RUN_DONE, RUNNING, DONE):
-        job.status, job.finished_at, job.updated_at = NOT_STARTED, None, now
-    await session.commit()
 
 
 async def ignore(session: AsyncSession, actor: Actor, row_id: uuid.UUID, now: datetime) -> None:

@@ -254,7 +254,6 @@ export * from './alertViewTrend';
 export * from './alertViewWhyNow';
 export * from './approveOlderAccounts';
 export * from './assignAccounts';
-export * from './assignAgencyAccount';
 export * from './assignmentWindow';
 export * from './attainment';
 export * from './attainmentAttainment';

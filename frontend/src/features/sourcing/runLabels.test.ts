@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { RunRead } from "@/shared/api/generated/model";
-import { runFacts, runSummary, splitLink } from "./runLabels";
+import { linkParts, runFacts, runSummary } from "./runLabels";
 
 const run = (fields: Partial<RunRead>): RunRead => ({ status: "succeeded", target_qualified: 5, counts: {}, ...fields }) as RunRead;
 
@@ -24,8 +24,14 @@ describe("run labels", () => {
   });
 
   it("makes links only of real web addresses", () => {
-    expect(splitLink("Hiring · https://acme.com/jobs today")).toEqual({ before: "Hiring · ", url: "https://acme.com/jobs", after: " today" });
-    expect(splitLink("javascript:alert(1)").url).toBeNull();
-    expect(splitLink("no link").url).toBeNull();
+    expect(linkParts("Hiring · https://acme.com/jobs today")).toEqual([{ text: "Hiring · " }, { text: "https://acme.com/jobs", url: "https://acme.com/jobs" }, { text: " today" }]);
+    expect(linkParts("javascript:alert(1)")).toEqual([{ text: "javascript:alert(1)" }]);
+    expect(linkParts("Yext is buying Flamel.ai")).toEqual([{ text: "Yext is buying Flamel.ai" }]);
+    expect(linkParts("no link")).toEqual([{ text: "no link" }]);
+  });
+
+  it("finds every address in a flattened list, and leaves the separators out of the links", () => {
+    const urls = linkParts("https://a.example/one, Manager; https://b.example/two; see www.c.example/three.").flatMap((part) => part.url ?? []);
+    expect(urls).toEqual(["https://a.example/one", "https://b.example/two", "https://www.c.example/three"]);
   });
 });

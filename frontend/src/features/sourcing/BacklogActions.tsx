@@ -62,8 +62,26 @@ export function AssignButton({ ids, dealId, label, variant, onDone }: { ids: str
   );
 }
 
+export type SetAside = "snooze" | "dismiss";
+
+/** Assign, Snooze and Dismiss right on the row, as Account Research has its decisions. The checkboxes still do the same in bulk. */
+export function BacklogRowActions({ id, onSetAside, onDone }: { id: string; onSetAside: (kind: SetAside) => void; onDone: () => void }) {
+  // The picker opens in a portal, but its clicks still bubble through React to the row.
+  return (
+    <span className="flex items-center gap-1" data-row-action onClick={(event) => event.stopPropagation()}>
+      <AssignButton ids={[id]} label="Assign to AE" onDone={onDone} />
+      <Button size="sm" variant="ghost" onClick={() => onSetAside("snooze")}>
+        Snooze
+      </Button>
+      <Button size="sm" variant="ghost" onClick={() => onSetAside("dismiss")}>
+        Dismiss
+      </Button>
+    </span>
+  );
+}
+
 /** Snooze or dismiss, the two that need a word from the person. */
-export function SetAsideDialog({ ids, alertId, kind, onClose, onDone }: { ids: string[]; alertId?: string | null; kind: "snooze" | "dismiss" | null; onClose: () => void; onDone: () => void }) {
+export function SetAsideDialog({ ids, name, alertId, kind, onClose, onDone }: { ids: string[]; name?: string; alertId?: string | null; kind: SetAside | null; onClose: () => void; onDone: () => void }) {
   const refresh = useRefreshSourcing();
   const [until, setUntil] = useState("");
   const [reason, setReason] = useState("");
@@ -97,8 +115,8 @@ export function SetAsideDialog({ ids, alertId, kind, onClose, onDone }: { ids: s
     <Dialog
       open={kind !== null}
       onOpenChange={(open) => !open && onClose()}
-      title={alertId ? (kind === "snooze" ? "Snooze this alert" : "Dismiss this alert") : kind === "snooze" ? `Snooze ${plural(ids.length)}` : `Dismiss ${plural(ids.length)}`}
-      description={alertId ? (kind === "snooze" ? "It comes back to this card on this day." : "The alert closes. The deal stays as it is.") : kind === "snooze" ? "They come back to the backlog on this day." : "They leave the backlog and stay out of research."}
+      title={alertId ? (kind === "snooze" ? "Snooze this alert" : "Dismiss this alert") : kind === "snooze" ? `Snooze ${name ?? plural(ids.length)}` : `Dismiss ${name ?? plural(ids.length)}`}
+      description={alertId ? (kind === "snooze" ? "It comes back to this card on this day." : "The alert closes. The deal stays as it is.") : kind === "snooze" ? (name ? "It comes back to the backlog on this day." : "They come back to the backlog on this day.") : name ? "It leaves the backlog and stays out of research." : "They leave the backlog and stay out of research."}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>

@@ -44,7 +44,7 @@ _HELD_SENT = text(
 _AGENCY_UNDECIDED = text(
     """
     SELECT count(DISTINCT c.id) FROM companies c JOIN users u ON u.id IN (c.assigned_to_id, c.sdr_id) AND u.role = 'agency'
-    WHERE c.deleted_at IS NULL AND coalesce(c.priority_tag, '') <> 'agency_2026' AND NOT EXISTS (SELECT 1 FROM sourcing_accounts s WHERE s.company_id = c.id AND s.status IN ('agency_review', 'assigned', 'ignored'))
+    WHERE c.deleted_at IS NULL AND coalesce(c.priority_tag, '') <> 'agency_2026' AND NOT EXISTS (SELECT 1 FROM sourcing_accounts s WHERE s.company_id = c.id AND s.status IN ('agency_review', 'approved', 'backlog', 'snoozed', 'assigned', 'dismissed', 'ignored'))
     """
 )
 _AGENCY_REVIEW = text("SELECT count(*) FROM sourcing_accounts WHERE status = 'agency_review'")

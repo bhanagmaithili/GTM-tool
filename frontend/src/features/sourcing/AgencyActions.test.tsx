@@ -3,36 +3,34 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AgencyActions } from "./AgencyActions";
 
-const api = vi.hoisted(() => ({ assign: vi.fn(), ignore: vi.fn(), revisit: vi.fn(), refresh: vi.fn() }));
+const api = vi.hoisted(() => ({ ignore: vi.fn(), revisit: vi.fn(), refresh: vi.fn(), approve: vi.fn() }));
 
-vi.mock("@/shared/api/generated/migration/migration", () => ({ assignAgencyAccount: api.assign, ignoreAgencyAccount: api.ignore, revisitAgencyAccount: api.revisit }));
-vi.mock("@/shared/api/generated/team/team", () => ({ useListTeamMembers: () => ({ data: [{ id: "u1", name: "Ada", role: "ae" }] }) }));
+vi.mock("@/shared/api/generated/migration/migration", () => ({ ignoreAgencyAccount: api.ignore, revisitAgencyAccount: api.revisit }));
 vi.mock("./useRefreshSourcing", () => ({ useRefreshSourcing: () => api.refresh, reportError: vi.fn() }));
 
 describe("Agency actions", () => {
   beforeEach(() => {
     for (const mock of Object.values(api)) mock.mockReset();
-    api.assign.mockResolvedValue(undefined);
     api.ignore.mockResolvedValue(undefined);
     api.revisit.mockResolvedValue(undefined);
   });
 
-  it("assigns to the person picked", async () => {
-    render(<AgencyActions id="r1" />);
-    fireEvent.click(screen.getByRole("button", { name: "Assign to AE" }));
-    fireEvent.click(await screen.findByText("Ada"));
-    await waitFor(() => expect(api.assign).toHaveBeenCalledWith("r1", { owner_id: "u1" }));
-    await waitFor(() => expect(api.refresh).toHaveBeenCalled());
+  it("approves, and leaves assigning to the backlog", () => {
+    render(<AgencyActions id="r1" onApprove={api.approve} />);
+    expect(screen.queryByRole("button", { name: "Assign to AE" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+    expect(api.approve).toHaveBeenCalledOnce();
   });
 
   it("ignores", async () => {
-    render(<AgencyActions id="r1" />);
+    render(<AgencyActions id="r1" onApprove={api.approve} />);
     fireEvent.click(screen.getByRole("button", { name: "Ignore" }));
     await waitFor(() => expect(api.ignore).toHaveBeenCalledWith("r1"));
+    await waitFor(() => expect(api.refresh).toHaveBeenCalled());
   });
 
   it("won't set a revisit without a date", async () => {
-    render(<AgencyActions id="r1" company="Acme" />);
+    render(<AgencyActions id="r1" company="Acme" onApprove={api.approve} />);
     fireEvent.click(screen.getByRole("button", { name: "Revisit" }));
     const dialog = within(screen.getByRole("dialog"));
     expect(dialog.getByText("Revisit Acme on")).toBeTruthy();

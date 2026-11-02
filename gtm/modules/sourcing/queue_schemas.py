@@ -73,7 +73,7 @@ class QueueRow(BaseModel):
     round: int | None
     review_round: int
     has_full_evidence: bool = Field(description="False for a result from before Studio carried full evidence: it can be re-researched.")
-    comments: int = Field(0, description="How many comments its thread has.")
+    comments: int = Field(0, description="How many comments people wrote on it. A research request from the button isn't one.")
     created_at: UtcDatetime
 
 

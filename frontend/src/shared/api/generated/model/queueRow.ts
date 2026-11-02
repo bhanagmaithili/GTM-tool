@@ -50,7 +50,7 @@ import type { QueueRowVerdict } from './queueRowVerdict';
 export interface QueueRow {
   category: QueueRowCategory;
   channel: QueueRowChannel;
-  /** How many comments its thread has. */
+  /** How many comments people wrote on it. A research request from the button isn't one. */
   comments?: number;
   company_id: QueueRowCompanyId;
   company_name: string;

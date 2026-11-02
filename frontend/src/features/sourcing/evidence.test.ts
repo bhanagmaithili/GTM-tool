@@ -25,6 +25,7 @@ describe("evidence helpers", () => {
   it("reads signals of any shape, and only makes links of web addresses", () => {
     expect(asSignal({ detail: "6 roles", date: "2024-10", source_url: "https://a.example/jobs" })).toEqual({ detail: "6 roles", date: "2024-10", url: "https://a.example/jobs" });
     expect(asSignal({ snippet: "6 to 9 months", source_url: "javascript:alert(1)" })).toEqual({ detail: "6 to 9 months", date: null, url: null });
+    expect(asSignal({ detail: "6 roles", source_url: "a.example/jobs" })).toEqual({ detail: "6 roles", date: null, url: "https://a.example/jobs" });
     expect(asSignal("Plain text")).toEqual({ detail: "Plain text", date: null, url: null });
     expect(asSignal({ date: "2024" })).toBeNull();
     expect(asSignal(null)).toBeNull();

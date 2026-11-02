@@ -62,6 +62,34 @@ describe("Evidence details", () => {
     expect(within(section("Positive signals")).queryByRole("link")).toBeNull();
   });
 
+  const comment = (text: string, id: string) => ({ id, type: "text", purpose: "comment", text, round: 1, has_audio: false, transcript_status: "none", transcript_error: null, created_at: "2026-11-01T10:00:00", author: { id: "u", name: "Annie" } });
+
+  it("puts what people said first, with its links, and a research request as one quiet line", () => {
+    show(account({ thread: [comment("refresh evidence", "c1"), comment("Check https://acme.com/team, please", "c2"), comment("refresh evidence", "c3")] as SourcedAccountDetail["thread"] }));
+    expect(screen.getAllByRole("heading")[0].textContent).toBe("1 comment");
+    const comments = section("1 comment");
+    expect((within(comments).getByRole("link", { name: "acme.com/team" }) as HTMLAnchorElement).target).toBe("_blank");
+    expect(within(comments).queryByText(/refresh evidence/)).toBeNull();
+    expect(within(comments).getByText(/Research requested 2 times, last by Annie/)).toBeTruthy();
+  });
+
+  it("shows only the quiet line when a button is all that's asked, and no comment heading", () => {
+    show(account({ thread: [comment("refresh evidence", "c1")] as SourcedAccountDetail["thread"] }));
+    expect(screen.getAllByRole("heading")[0].textContent).toBe("Verdict and scores");
+    expect(screen.getByText(/Research requested by Annie/)).toBeTruthy();
+    expect(screen.queryByText("refresh evidence")).toBeNull();
+  });
+
+  it("links the addresses in what changed between rounds", () => {
+    const before = { careers: { top_roles: [{ url: "https://a.example/old", title: "Old role" }] } };
+    const after = { careers: { top_roles: [{ url: "https://a.example/new", title: "New role" }] } };
+    show(account({ research: after, research_history: [{ research: before }] }));
+    const history = section("Review history");
+    expect((within(history).getByRole("link", { name: "a.example/new" }) as HTMLAnchorElement).href).toBe("https://a.example/new");
+    expect((within(history).getByRole("link", { name: "a.example/old" }) as HTMLAnchorElement).rel).toContain("noopener");
+    expect(history.textContent).toContain("New role");
+  });
+
   it("keeps to target titles, with no contacts", () => {
     show(account({ research: { contacts: [{ name: "Dana Lee", email: "dana@acme.com" }] } }));
     const people = section("People to reach");

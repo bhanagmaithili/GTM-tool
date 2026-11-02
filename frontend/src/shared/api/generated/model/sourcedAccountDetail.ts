@@ -59,7 +59,7 @@ import type { SourcedAccountDetailVerdict } from './sourcedAccountDetailVerdict'
 export interface SourcedAccountDetail {
   category: SourcedAccountDetailCategory;
   channel: SourcedAccountDetailChannel;
-  /** How many comments its thread has. */
+  /** How many comments people wrote on it. A research request from the button isn't one. */
   comments?: number;
   company_id: SourcedAccountDetailCompanyId;
   company_name: string;
