@@ -43,7 +43,7 @@ DEFAULT_FUNNEL: dict[str, list[str]] = {
     "active": ["reprospect", "demo_scheduled", "demo_done", "qualified_lead", "poc_agreed", "poc_wip", "poc_done",
                "commercial_negotiation", "msa_review"],
     "inactive": ["closed_won", "churned", "not_a_fit", "cold", "closed_lost", "on_hold", "nurture", "closed"],
-    "tofu": ["qualified_lead", "poc_agreed"],
+    "tofu": ["demo_scheduled", "demo_done", "qualified_lead", "poc_agreed"],
     "mofu": ["poc_wip", "poc_done", "commercial_negotiation", "msa_review", "workshop"],
     "bofu": ["closed_won"],
 }  # fmt: skip

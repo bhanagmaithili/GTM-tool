@@ -45,8 +45,12 @@ export function StageMoveDialog({ move, options, onClose }: Props) {
   // The ACV step asks for the value itself when the deal has none, so the value rule only asks on its own.
   const valueRule = hasFlag(options?.stage_rules, to, "requires_value") && !needsAcv;
   const gates = useMemo(() => gateKeys(options, to), [options, to]);
-  const detail = useGetDeal(move?.deal.id ?? "", { query: { enabled: Boolean(move && (gates.length || needsAcv || valueRule)) } });
-  const needsValue = valueRule && Boolean(detail.data) && !(Number(detail.data?.value) > 0);
+  // Demo done is the first time there's a fair number to give: asked, not insisted on.
+  const offersValue = to === "demo_done" && !valueRule && !needsAcv;
+  const detail = useGetDeal(move?.deal.id ?? "", { query: { enabled: Boolean(move && (gates.length || needsAcv || valueRule || offersValue)) } });
+  const noValueYet = Boolean(detail.data) && !(Number(detail.data?.value) > 0);
+  const needsValue = valueRule && noValueYet;
+  const asksValue = offersValue && noValueYet;
   const { data: me } = useMe();
   const [close, setClose] = useState<CloseDraft>(() => freshClose(to));
   const [useCases, setUseCases] = useState<string[]>([]);
@@ -90,7 +94,7 @@ export function StageMoveDialog({ move, options, onClose }: Props) {
         notes: Object.values(notes),
         useCases: needsUseCase ? mergeUseCases(useCases, detail.data?.use_case ?? move.deal.use_case, move.deal.use_case) : undefined,
         credit: acvCheck?.write ?? undefined,
-        value: needsValue ? amount : undefined,
+        value: needsValue || (asksValue && amount > 0) ? amount : undefined,
       },
       { onSuccess: onClose },
     );
@@ -128,6 +132,11 @@ export function StageMoveDialog({ move, options, onClose }: Props) {
             <Input inputMode="decimal" autoFocus value={value} placeholder="e.g. 150000" onChange={(event) => setValue(event.target.value)} />
           </Field>
         ) : null}
+        {asksValue ? (
+          <Field label={`Deal value (${detail.data?.currency ?? "USD"}), optional`} hint="A fair estimate now gives the pipeline and the forecast a number. You can change it later.">
+            <Input inputMode="decimal" value={value} placeholder="e.g. 150000" onChange={(event) => setValue(event.target.value)} />
+          </Field>
+        ) : null}
         {needsUseCase ? (
           <div className="flex flex-col gap-1.5">
             <span className="text-sm font-medium text-fg">Use cases (at least one)</span>
@@ -163,7 +172,7 @@ export function StageMoveDialog({ move, options, onClose }: Props) {
             </div>
           )
         ) : null}
-        {!asks.needsNote && !asks.asksReason && !asks.asksRevisit && !asks.asksDoNotTarget && !needsUseCase && !needsAcv && !needsValue && !gates.length ? <p className="text-sm text-fg-muted">The move is logged in the deal's history and timeline.</p> : null}
+        {!asks.needsNote && !asks.asksReason && !asks.asksRevisit && !asks.asksDoNotTarget && !needsUseCase && !needsAcv && !needsValue && !asksValue && !gates.length ? <p className="text-sm text-fg-muted">The move is logged in the deal's history and timeline.</p> : null}
       </div>
     </Dialog>
   );
