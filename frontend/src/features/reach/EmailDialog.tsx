@@ -9,14 +9,14 @@ import { useGetProspect, useGetProspectReach } from "@/shared/api/generated/pros
 import { createActivity, saveEmailLog } from "@/shared/api/legacyCalls";
 import { gmailConnectUrl, sendEmail, type EmailSend } from "@/shared/api/legacyWork";
 import { useMe } from "@/shared/session/me";
-import { Button, Dialog, Field, Input, Textarea, toast } from "@/shared/ui";
+import { Button, Dialog, Field, Input, MessageEditor, toast } from "@/shared/ui";
 import { GuardFooter } from "./GuardFooter";
 import { MessageCheckBox } from "./MessageCheckBox";
 import { SendingFrom } from "./SendingFrom";
 import { useOwnMailbox } from "./useOwnMailbox";
 import { useMessageCheck } from "./useMessageCheck";
 import { useToneGate } from "./useToneGate";
-import { messageRows, useCloseGuard, type EmailTarget } from "./reach";
+import { useCloseGuard, type EmailTarget } from "./reach";
 
 const list = (addresses: string) => addresses.split(",").map((address) => address.trim()).filter(Boolean);
 const message = (error: unknown, fallback: string) => (error instanceof Error && error.message ? error.message : fallback);
@@ -217,7 +217,7 @@ export function EmailDialog({ target, onClose }: { target: EmailTarget; onClose:
               <Input value={subject} onChange={(event) => setSubject(event.target.value)} />
             </Field>
             <Field label="Message">
-              <Textarea rows={messageRows(body, 10)} value={body} onChange={(event) => setBody(event.target.value)} />
+              <MessageEditor minRows={10} aria-label="Message" value={body} onChange={setBody} />
             </Field>
           </fieldset>
           <MessageCheckBox check={reads} onTake={setBody} tone={{ reading: tone.reading, flags: tone.shown(body)?.flags, note: tone.shown(body)?.note }} />

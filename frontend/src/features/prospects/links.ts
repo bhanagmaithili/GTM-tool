@@ -1,3 +1,5 @@
+import { plainMessage } from "@/shared/ui/messageFormat";
+
 /** Gmail's compose window addressed to the prospect: how the team emails today. */
 export function gmailCompose(email: string): string {
   return `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(email)}`;
@@ -11,7 +13,7 @@ export function gmailDraft({ to, cc, subject, body }: { to: string[]; cc?: strin
   const params = new URLSearchParams({ view: "cm", fs: "1", to: to.join(",") });
   if (cc?.length) params.set("cc", cc.join(","));
   if (subject) params.set("su", subject);
-  if (body) params.set("body", body.slice(0, MAX_GMAIL_BODY));
+  if (body) params.set("body", plainMessage(body).slice(0, MAX_GMAIL_BODY));
   return `https://mail.google.com/mail/?${params.toString()}`;
 }
 

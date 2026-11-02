@@ -1,7 +1,7 @@
 import { AlertTriangle, Sparkles } from "lucide-react";
 
 import type { MessageCheck } from "@/shared/api/generated/model";
-import { Button } from "@/shared/ui";
+import { Button, MessageText } from "@/shared/ui";
 
 interface Props {
   check: MessageCheck | null | undefined;
@@ -31,7 +31,7 @@ export function MessageCheckBox({ check, onTake, tone }: Props) {
             <Sparkles aria-hidden className="mr-1 inline size-3.5 text-fg-muted" />
             Tidy it: {fixes.join(". ")}.
           </summary>
-          <p className="mt-2 max-h-56 overflow-y-auto rounded bg-surface-overlay px-2.5 py-2 whitespace-pre-wrap break-words text-fg">{offer}</p>
+          <p className="mt-2 max-h-56 overflow-y-auto rounded bg-surface-overlay px-2.5 py-2 whitespace-pre-wrap break-words text-fg"><MessageText text={offer} /></p>
           <Button size="xs" variant="primary" className="mt-2" onClick={() => onTake?.(offer)}>
             Use this
           </Button>

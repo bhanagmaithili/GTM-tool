@@ -7,7 +7,7 @@ import {
 } from "@/shared/api/generated/outreach/outreach"; // prettier-ignore
 import { isApiError } from "@/shared/api/http";
 import { formatDateTime } from "@/shared/lib/format";
-import { Button, Field, Input, Kbd, Textarea, toast } from "@/shared/ui";
+import { Button, Field, Input, Kbd, MessageEditor, Textarea, toast } from "@/shared/ui";
 import { MessageCheckBox } from "@/features/reach/MessageCheckBox";
 import { CONNECT_LIMIT, messageRows } from "@/features/reach/reach";
 import { SendingFrom } from "@/features/reach/SendingFrom";
@@ -134,7 +134,11 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
               <p className="text-xs text-fg-muted">Replies in the same thread.</p>
             ) : null}
             <Field label={card.channel === "linkedin_connect" ? `Connection note (${body.length}/${CONNECT_LIMIT})` : "Message"} hint={card.body === null && !card.drafting && editable ? "No draft yet. Studio writes it the night before it's due, or you can write your own." : undefined}>
-              <Textarea data-tour="draft-body" rows={messageRows(body, 8)} value={body} readOnly={!editable} onChange={(event) => setBody(event.target.value)} onBlur={() => void act(save, "Your changes didn't save")} />
+              {isLinkedIn(card.channel) ? (
+                <Textarea data-tour="draft-body" rows={messageRows(body, 8)} value={body} readOnly={!editable} onChange={(event) => setBody(event.target.value)} onBlur={() => void act(save, "Your changes didn't save")} />
+              ) : (
+                <MessageEditor data-tour="draft-body" aria-label="Message" value={body} readOnly={!editable} onChange={setBody} onBlur={() => void act(save, "Your changes didn't save")} />
+              )}
             </Field>
             {editable && !dirty ? (
               <MessageCheckBox

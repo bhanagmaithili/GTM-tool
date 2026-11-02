@@ -70,7 +70,7 @@ class Gmail(Protocol):
 
 
 def text_of_signature(value: str | None) -> str | None:
-    """Gmail keeps a signature as HTML. Campaign email is plain text, so it goes as a person would type it."""
+    """Gmail keeps a signature as HTML. It's kept here as a person would type it."""
     if not value:
         return None
     text = re.sub(r"(?i)<br\s*/?>|</?div[^>]*>|</?p[^>]*>|</tr>", "\n", value)
@@ -82,6 +82,8 @@ def text_of_signature(value: str | None) -> str | None:
 _MARKDOWN_LINK = re.compile(r"\[([^\]\n]+)\]\((https?://[^\s)]+)\)")
 _BOLD = re.compile(r"\*\*([^*\n]+)\*\*")
 _ANY_LINK = re.compile(rf"{_MARKDOWN_LINK.pattern}|(https?://[^\s<>\"']+)")
+_BULLET_LINE = re.compile(r"^[-*•]\s+(.*)$")
+_NUMBER_LINE = re.compile(r"^(\d+)\.\s+(.*)$")
 
 
 def plain_links(text: str) -> str:
@@ -119,13 +121,56 @@ def _html_line(line: str) -> str:
     return "".join(parts)
 
 
+def has_formatting(text: str) -> bool:
+    """Bold, a link on words or a list. A bare address isn't: every mail reader makes that a link."""
+    return bool(_MARKDOWN_LINK.search(text) or _BOLD.search(text) or any(_BULLET_LINE.match(line) or _NUMBER_LINE.match(line) for line in text.splitlines()))
+
+
+def _html_list(tag: str, items: list[str], start: str | None) -> str:
+    opens = f'<{tag} start="{start}">' if start and start != "1" else f"<{tag}>"
+    return opens + "".join(f"<li>{_html_line(item)}</li>" for item in items) + f"</{tag}>"
+
+
 def linked_html(text: str) -> str:
-    """The body as a person's email: their line breaks, a [label](url) as a link on its words, an address as a link, **words** in bold. Everything else is escaped, with no styling and no pixel."""
-    return "<div>" + "<br>\n".join(_html_line(line) for line in text.splitlines()) + "</div>"
+    """The body as a person's email: their line breaks, a [label](url) as a link on its words, an address as a link, **words** in bold, "- " and "1. " as lists. Everything else is escaped, with no styling and no pixel."""
+    blocks: list[str] = []
+    words: list[str] = []
+    items: list[str] = []
+    tag, start = "", None
+
+    def end_words() -> None:
+        # A list makes its own space, so the blank lines around it don't add more.
+        lines = "\n".join(words).strip("\n").split("\n") if blocks or words else []
+        if any(line.strip() for line in lines):
+            blocks.append("<br>\n".join(_html_line(line) for line in lines))
+        words.clear()
+
+    def end_list() -> None:
+        nonlocal tag, start
+        if items:
+            blocks.append(_html_list(tag, list(items), start))
+        items.clear()
+        tag, start = "", None
+
+    for line in text.splitlines():
+        bullet, number = _BULLET_LINE.match(line), _NUMBER_LINE.match(line)
+        if bullet or number:
+            end_words()
+            kind = "ul" if bullet else "ol"
+            if tag and tag != kind:
+                end_list()
+            tag, start = kind, start or (number[1] if number else None)
+            items.append(bullet[1] if bullet else number[2])
+        else:
+            end_list()
+            words.append(line)
+    end_words()
+    end_list()
+    return "<div>" + "\n".join(blocks) + "</div>"
 
 
-def build_raw(*, from_email: str, from_name: str | None, to: str, subject: str, body: str, in_reply_to: str | None = None, references: str | None = None, cc: str | None = None, formatted: bool = False) -> str:
-    """Plain text, as a person writes: no pixel, no rewritten links. When formatted, a body with a [label](url) or **bold** also gets an HTML part, so the words are the link and the bold shows."""
+def build_raw(*, from_email: str, from_name: str | None, to: str, subject: str, body: str, in_reply_to: str | None = None, references: str | None = None, cc: str | None = None) -> str:
+    """As a person writes: no pixel, no rewritten links. Plain text alone, unless the body has formatting: then an HTML part too, so what the rep saw in the box is what arrives."""
     message = EmailMessage()
     message["To"] = to
     if cc:
@@ -136,7 +181,7 @@ def build_raw(*, from_email: str, from_name: str | None, to: str, subject: str, 
         message["In-Reply-To"] = in_reply_to
         message["References"] = references or in_reply_to
     message.set_content(plain_links(body))
-    if formatted and (_MARKDOWN_LINK.search(body) or _BOLD.search(body)):
+    if has_formatting(body):
         message.add_alternative(linked_html(body), subtype="html")
     return base64.urlsafe_b64encode(message.as_bytes()).decode().rstrip("=")
 

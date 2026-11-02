@@ -14,6 +14,8 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import Literal
 
+from gtm.integrations.gmail import plain_links
+
 Kind = Literal["email", "linkedin_message", "linkedin_connect"]
 
 # A message this long with no line break can't be read, and a paragraph this long gets split.
@@ -55,7 +57,10 @@ _HTML = re.compile(r"</?(?:p|br|div|span|a|b|i|u|strong|em|ul|ol|li|table|tr|td|
 _QUESTION = re.compile(r"^\s*(\d)[).]\s+(.+)$")
 _FIRST_OPTION = re.compile(r"(?<![\w*])a\)(?=\s)")
 _OPTION = re.compile(r"(?<![\w*])([a-h])\)(?=\s)")
-_MARKDOWN = re.compile(r"\*\*[^*\n]+\*\*|^#{1,6} |\[[^\]\n]+\]\(https?://|`[^`\n]+`", re.M)
+# What the sender turns into formatting, on an email. LinkedIn can't carry it, so there it's taken out.
+_FORMATTING = re.compile(r"\*\*[^*\n]+\*\*|\[[^\]\n]+\]\(https?://")
+# What nothing turns into anything, so it'd show as typed.
+_STRAY_MARKUP = re.compile(r"^#{1,6} |`[^`\n]+`", re.M)
 _OPENS_ON_ROLE = re.compile(r"^(?:as|for) (?:a|an|the)\s+(?:[\w&/'’-]+\s+){0,5}?(?:head|vp|svp|evp|vice president|director|manager|chief|ceo|cto|coo|cfo|cro|president|leader|lead|officer)\b|(?:^|\b(?:since|as|because|given that)\s+)you (?:lead|run|head|manage|oversee)\b", re.I)
 _SHOUTED = re.compile(r"\b[A-Z]{5,}\b")
 
@@ -205,12 +210,12 @@ def _bold_answers(text: str) -> tuple[str, bool]:
     return result, result != text
 
 
-def _sounds(own: str, kind: Kind, markdown_ok: bool, read_tone: Callable[[str], Iterable[str]] | None) -> list[str]:
+def _sounds(own: str, kind: Kind, read_tone: Callable[[str], Iterable[str]] | None) -> list[str]:
     flags: list[str] = []
     if _HTML.search(own):
         flags.append("It has HTML tags in it, and they'd show as typed.")
-    if not markdown_ok and _MARKDOWN.search(own):
-        flags.append("It has markdown in it (**, # or []()). Take it out so it reads as a person wrote it.")
+    if _STRAY_MARKUP.search(own):
+        flags.append("It has markdown in it (# or `). Take it out so it reads as a person wrote it.")
     plain = own.replace("’", "'").lower()
     stock = [phrase for phrase in STOCK_PHRASES if phrase in plain]
     if stock:
@@ -234,8 +239,8 @@ def own_words(body: str | None) -> str:
     return _tidy(_split_quoted(body or "")[0])
 
 
-def check(body: str | None, *, kind: Kind = "email", first_name: str | None = None, sender_name: str | None = None, signed: bool = False, markdown_ok: bool = False, bold_answers: bool = False, read_tone: Callable[[str], Iterable[str]] | None = None) -> Checked:
-    """``signed``: something signs it off anyway, such as the inbox's own signature. ``markdown_ok``: the sender turns **bold** and [links](url) into formatting. ``bold_answers``: it's an email of numbered questions and lettered options, which has a shape of its own."""
+def check(body: str | None, *, kind: Kind = "email", first_name: str | None = None, sender_name: str | None = None, signed: bool = False, bold_answers: bool = False, read_tone: Callable[[str], Iterable[str]] | None = None) -> Checked:
+    """``signed``: something signs it off anyway, such as the inbox's own signature. ``bold_answers``: it's an email of numbered questions and lettered options, which has a shape of its own."""
     typed, quoted = _split_quoted(body or "")
     own = _tidy(typed)
     if not own:
@@ -243,6 +248,10 @@ def check(body: str | None, *, kind: Kind = "email", first_name: str | None = No
     stops = _stops(own, kind)
     text, fixes = own, []
     name, sender_first = real_first_name(first_name), real_first_name(sender_name)
+    if kind != "email" and _FORMATTING.search(text):
+        # What LinkedIn gets is plain words and line breaks, so the box shouldn't promise more.
+        text = plain_links(text)
+        fixes.append("Took out the bold and links LinkedIn can't show")
     if bold_answers:
         text, shaped = _bold_answers(text)
         if shaped:
@@ -270,4 +279,4 @@ def check(body: str | None, *, kind: Kind = "email", first_name: str | None = No
     if text != own and text.split() == own.split() and not fixes:
         fixes.append("Tidied the line breaks")
     full = f"{text}\n\n{quoted}" if quoted else text
-    return Checked(text=full, fixes=tuple(fixes), stops=tuple(stops), stops_after_fix=tuple(_stops(text, kind)), flags=tuple(_sounds(text, kind, markdown_ok, read_tone)))
+    return Checked(text=full, fixes=tuple(fixes), stops=tuple(stops), stops_after_fix=tuple(_stops(text, kind)), flags=tuple(_sounds(text, kind, read_tone)))

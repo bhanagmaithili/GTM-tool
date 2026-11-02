@@ -8,36 +8,14 @@ import {
 import type { CycleCard } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
 import { MessageCheckBox } from "@/features/reach/MessageCheckBox";
-import { messageRows } from "@/features/reach/reach";
 import { useToneGate } from "@/features/reach/useToneGate";
 import { SendingFrom } from "@/features/reach/SendingFrom";
-import { Badge, Button, Field, Input, Tag, Textarea, toast } from "@/shared/ui";
+import { Badge, Button, Field, Input, MessageEditor, MessageText, Tag, toast } from "@/shared/ui";
 
 const ICON = { email: Mail, invite: CalendarPlus, doc: FileText, roi_model: Sheet };
 const KIND = { email: "Email", invite: "Invite", doc: "Document", roi_model: "ROI model" };
 const FINISHED = new Set(["approved", "sending", "sent", "skipped"]);
 const STATUS: Record<string, string> = { approved: "Goes within a minute", sending: "Sending", sent: "Sent", failed: "Didn't go", pending: "Being made" };
-
-/** A draft as it'll read: an agent's [words](url) as a link on the words, and its **words** in bold. Only web addresses become links. */
-function DraftText({ text }: { text: string }) {
-  const parts = text.split(/(\[[^\]\n]+\]\(https?:\/\/[^\s)]+\)|\*\*[^*\n]+\*\*)/);
-  return (
-    <>
-      {parts.map((part, index) => {
-        const link = /^\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)$/.exec(part);
-        if (link) {
-          return (
-            <a key={index} href={link[2]} target="_blank" rel="noreferrer" className="text-accent hover:underline">
-              {link[1]}
-            </a>
-          );
-        }
-        const bold = /^\*\*([^*\n]+)\*\*$/.exec(part);
-        return bold ? <strong key={index}>{bold[1]}</strong> : part;
-      })}
-    </>
-  );
-}
 
 function Warnings({ card }: { card: CycleCard }) {
   if (!card.ae_checklist?.length && !card.flags?.length) return null;
@@ -158,7 +136,7 @@ export function DealCycleCard({ card, tour, onChanged }: { card: CycleCard; tour
             <Input value={subject} onChange={(event) => setSubject(event.target.value)} />
           </Field>
           <Field label="Message">
-            <Textarea rows={messageRows(body, 8)} value={body} onChange={(event) => setBody(event.target.value)} />
+            <MessageEditor aria-label="Message" value={body} onChange={setBody} />
           </Field>
         </div>
       ) : (
@@ -169,7 +147,7 @@ export function DealCycleCard({ card, tour, onChanged }: { card: CycleCard; tour
             {card.cc?.length ? `, copying ${card.cc.join(", ")}` : ""}
           </p>
           {card.subject ? <p className="break-words font-medium text-fg">{card.subject}</p> : null}
-          {card.rewriting ? <p className="text-fg-muted">Being rewritten…</p> : <p className="whitespace-pre-wrap break-words text-fg" data-tour="cycle-body"><DraftText text={card.body ?? ""} /></p>}
+          {card.rewriting ? <p className="text-fg-muted">Being rewritten…</p> : <p className="whitespace-pre-wrap break-words text-fg" data-tour="cycle-body"><MessageText text={card.body ?? ""} /></p>}
         </div>
       )}
       {card.can_act && !finished && !editing ? (

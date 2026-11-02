@@ -301,7 +301,7 @@ async def _send_email(session: AsyncSession, row: DealDraftRecord, gmail: Gmail,
         raise GoogleError(stops[0])
     if not row.edited:
         row.body = checked.text
-    raw = build_raw(from_email=sender, from_name=name, to=", ".join(row.to_emails), cc=", ".join(row.cc_emails or []) or None, subject=row.subject or "", body=_with_attachments(row), in_reply_to=row.in_reply_to, formatted=True)
+    raw = build_raw(from_email=sender, from_name=name, to=", ".join(row.to_emails), cc=", ".join(row.cc_emails or []) or None, subject=row.subject or "", body=_with_attachments(row), in_reply_to=row.in_reply_to)
     token = await tokens.access_token(row.sender_id)
     sent = await gmail.send(token, raw, row.thread_id)
     row.gmail_thread_id, row.gmail_message_id = sent.get("threadId"), await gmail.rfc_message_id(token, sent["id"])

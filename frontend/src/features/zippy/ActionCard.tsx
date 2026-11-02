@@ -10,7 +10,7 @@ import type { Card } from "@/shared/api/generated/model";
 import { decideZippyAction } from "@/shared/api/generated/assistant/assistant";
 import { isApiError } from "@/shared/api/http";
 import { cn } from "@/shared/lib/cn";
-import { Button, Input, Tag, Textarea, toast } from "@/shared/ui";
+import { Button, Input, MessageEditor, Tag, toast } from "@/shared/ui";
 import { applyCard, touched } from "./apply";
 
 const ICONS: Record<string, typeof Check> = { task: CheckSquare, deal: Handshake, note: NotebookPen, email: Mail, prospect: UserRound, meeting: FileText, document: FileText };
@@ -73,13 +73,7 @@ export function ActionCard({ card, onDecided, writing = false }: { card: Card; o
         <div className="flex flex-col gap-1.5 px-3 pt-2">
           <Input aria-label="To" value={draft.to} onChange={(event) => setDraft({ ...draft, to: event.target.value })} className="h-7 text-xs" />
           <Input aria-label="Subject" value={draft.subject} onChange={(event) => setDraft({ ...draft, subject: event.target.value })} className="h-7 text-xs" />
-          <Textarea
-            aria-label="Email"
-            value={draft.body}
-            rows={Math.min(12, draft.body.split("\n").length + 1)}
-            onChange={(event) => setDraft({ ...draft, body: event.target.value })}
-            className="text-xs"
-          />
+          <MessageEditor aria-label="Email" minRows={6} value={draft.body} onChange={(body) => setDraft({ ...draft, body })} />
         </div>
       ) : (
         <ul className={cn("flex flex-col gap-0.5 px-3 pt-1.5 text-xs", done ? "text-fg-subtle" : "text-fg-muted")}>

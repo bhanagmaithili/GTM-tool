@@ -749,7 +749,7 @@ def test_an_email_never_shows_markdown_links_or_lists_a_link_twice():
     assert plain_links("[https://x.example/v](https://x.example/v)") == "https://x.example/v"
     raw = build_raw(from_email="a@b.example", from_name=None, to="c@d.example", subject="S", body="See [video](https://x.example/v)")
     sent = email.message_from_bytes(base64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4)), policy=email.policy.default)
-    assert sent.get_content().strip() == "See video (https://x.example/v)" and not sent.is_multipart()
+    assert sent.get_body(preferencelist=("plain",)).get_content().strip() == "See video (https://x.example/v)"
     row = SimpleNamespace(body="See [video](https://x.example/v)", attachments=[{"name": "video", "url": "https://x.example/v"}, {"name": "deck", "url": "https://x.example/d"}])
     assert drafts._with_attachments(row) == "See [video](https://x.example/v)\n\n- [deck](https://x.example/d)"
 
@@ -760,7 +760,7 @@ def _sent(raw):
 
 def test_a_deal_email_links_the_words_with_a_plain_copy_beside_it():
     body = 'Hi Dana,\n\nSee our [explainer video](https://x.example/v?a=1&b=2) & https://x.example/d.\n<b>Not bold</b> [bad](javascript:alert(1))'
-    sent = _sent(build_raw(from_email="a@b.example", from_name=None, to="c@d.example", subject="S", body=body, formatted=True))
+    sent = _sent(build_raw(from_email="a@b.example", from_name=None, to="c@d.example", subject="S", body=body))
     assert sent.is_multipart() and sent.get_content_type() == "multipart/alternative"
     plain = sent.get_body(preferencelist=("plain",)).get_content()
     assert "explainer video (https://x.example/v?a=1&b=2)" in plain and "<a " not in plain
@@ -772,20 +772,38 @@ def test_a_deal_email_links_the_words_with_a_plain_copy_beside_it():
 
 def test_a_deal_email_shows_bold_and_the_plain_copy_doesnt_show_the_stars():
     body = "**1)** Team size\n**a)** under 20  **b)** <20-50>\nAnd **[a video](https://x.example/v)**"
-    sent = _sent(build_raw(from_email="a@b.example", from_name=None, to="c@d.example", subject="S", body=body, formatted=True))
+    sent = _sent(build_raw(from_email="a@b.example", from_name=None, to="c@d.example", subject="S", body=body))
     markup = sent.get_body(preferencelist=("html",)).get_content()
     assert "<strong>1)</strong> Team size<br>" in markup and "<strong>a)</strong> under 20  <strong>b)</strong> &lt;20-50&gt;" in markup
     assert '<strong><a href="https://x.example/v">a video</a></strong>' in markup and "**" not in markup
     plain = sent.get_body(preferencelist=("plain",)).get_content()
     assert "1) Team size\na) under 20  b) <20-50>" in plain and "a video (https://x.example/v)" in plain and "**1" not in plain
-    assert _sent(build_raw(from_email="a@b.example", from_name=None, to="c@d.example", subject="S", body="**1)** Team size", formatted=True)).is_multipart()
+    assert _sent(build_raw(from_email="a@b.example", from_name=None, to="c@d.example", subject="S", body="**1)** Team size")).is_multipart()
     assert plain_links("**1)** Team size") == "1) Team size"
 
 
-def test_only_a_body_with_a_link_to_put_on_words_gets_an_html_part():
-    assert not _sent(build_raw(from_email="a@b.example", from_name=None, to="c@d.example", subject="S", body="Thanks Dana.", formatted=True)).is_multipart()
-    assert not _sent(build_raw(from_email="a@b.example", from_name=None, to="c@d.example", subject="S", body="See https://x.example/d", formatted=True)).is_multipart()
-    assert not _sent(build_raw(from_email="a@b.example", from_name=None, to="c@d.example", subject="S", body="See [video](https://x.example/v)")).is_multipart()
+def test_only_a_body_with_formatting_gets_an_html_part():
+    assert not _sent(build_raw(from_email="a@b.example", from_name=None, to="c@d.example", subject="S", body="Thanks Dana.")).is_multipart()
+    assert not _sent(build_raw(from_email="a@b.example", from_name=None, to="c@d.example", subject="S", body="See https://x.example/d")).is_multipart()
+    assert _sent(build_raw(from_email="a@b.example", from_name=None, to="c@d.example", subject="S", body="See [video](https://x.example/v)")).is_multipart()
+    assert _sent(build_raw(from_email="a@b.example", from_name=None, to="c@d.example", subject="S", body="Three things:\n- one\n- two")).is_multipart()
+
+
+def test_lists_go_as_real_lists_with_plain_lines_beside_them():
+    body = "Three things:\n- one\n- **two**\n\nThen:\n1. first\n2. [second](https://x.example/s)\n\nBest,\nSam"
+    sent = _sent(build_raw(from_email="a@b.example", from_name=None, to="c@d.example", subject="S", body=body))
+    markup = sent.get_body(preferencelist=("html",)).get_content()
+    assert "Three things:\n<ul><li>one</li><li><strong>two</strong></li></ul>\nThen:\n<ol><li>first</li><li><a href=\"https://x.example/s\">second</a></li></ol>\nBest,<br>\nSam" in markup
+    assert "style=" not in markup and "<img" not in markup
+    plain = sent.get_body(preferencelist=("plain",)).get_content()
+    assert "- one\n- two\n\nThen:\n1. first\n2. second (https://x.example/s)" in plain and "**" not in plain
+
+
+def test_a_numbered_list_keeps_where_it_starts_but_the_intro_emails_shape_isnt_a_list():
+    numbered = _sent(build_raw(from_email="a@b.example", from_name=None, to="c@d.example", subject="S", body="3. third\n4. fourth")).get_body(preferencelist=("html",)).get_content()
+    assert '<ol start="3">' in numbered
+    intro = _sent(build_raw(from_email="a@b.example", from_name=None, to="c@d.example", subject="S", body="**1)** Length\n**a)** short")).get_body(preferencelist=("html",)).get_content()
+    assert "<ol" not in intro and "<strong>1)</strong> Length" in intro
 
 
 

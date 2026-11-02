@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 
 import { gmailDraft } from "@/features/prospects/links";
 import { MessageCheckBox } from "@/features/reach/MessageCheckBox";
-import { messageRows } from "@/features/reach/reach";
 import { SendingFrom } from "@/features/reach/SendingFrom";
 import { useMessageCheck } from "@/features/reach/useMessageCheck";
 import { useToneGate } from "@/features/reach/useToneGate";
@@ -18,7 +17,7 @@ import {
 } from "@/shared/api/generated/sequences/sequences";
 import { isApiError } from "@/shared/api/http";
 import { setTaskStatus } from "@/shared/api/legacyWork";
-import { Button, Dialog, Field, Input, Skeleton, Textarea, toast } from "@/shared/ui";
+import { Button, Dialog, Field, Input, MessageEditor, Skeleton, toast } from "@/shared/ui";
 import { MergeChips } from "./MergeFields";
 import { useFieldInsert } from "./useFieldInsert";
 import { useRefreshSequences } from "./useRefreshSequences";
@@ -203,7 +202,7 @@ export function ReviewEmailDialog({ prospectId, runId, taskId, onClose }: Props)
               <Input {...bind("subject")} value={shownSubject} onChange={(event) => setSubject(event.target.value)} />
             </Field>
             <Field label="Email">
-              <Textarea {...bind("body")} rows={messageRows(shownBody, 12)} value={shownBody} onChange={(event) => setBody(event.target.value)} />
+              <MessageEditor {...bind("body")} minRows={12} aria-label="Message" value={shownBody} onChange={setBody} />
             </Field>
             <MergeChips onInsert={insert} />
           </fieldset>

@@ -106,4 +106,3 @@ async def test_a_new_intro_email_is_written_with_its_bold_but_another_draft_isnt
     assert "**1)** Length" in intro.body
     other = await intake.save_draft(db_session, None, deal, item(numbered), NOW)
     assert "**" not in other.body
-

@@ -11,6 +11,7 @@ import httpx
 
 from app.config import settings
 from app.services.gmail_oauth import GMAIL_SEND_SCOPE, GOOGLE_TOKEN_URL
+from gtm.integrations.gmail import has_formatting, linked_html, plain_links
 
 logger = logging.getLogger(__name__)
 
@@ -117,7 +118,7 @@ def _build_raw_message(
     in_reply_to: str | None = None,
     references: str | None = None,
     include_footer: bool = True,
-    plain_only: bool = False,
+    as_person: bool = False,
 ) -> str:
     message = EmailMessage()
     message["To"] = to
@@ -130,10 +131,13 @@ def _build_raw_message(
     if in_reply_to:
         message["In-Reply-To"] = in_reply_to
         message["References"] = references or in_reply_to
-    message.set_content(body)
-    if plain_only:
-        # Sequence emails: plain text only, as a person writes; no HTML part or footer for filters to weigh.
+    if as_person:
+        # A person's own email, the same as the campaign sender builds it: plain text alone, with a clean HTML part only when the words have formatting. No footer or styling for filters to weigh.
+        message.set_content(plain_links(body))
+        if has_formatting(body):
+            message.add_alternative(linked_html(body), subtype="html")
         return base64.urlsafe_b64encode(message.as_bytes()).decode().rstrip("=")
+    message.set_content(body)
     inner_html = html_body if html_body else _plain_text_to_html(body)
     footer = (
         '<hr style="border:none;border-top:1px solid #e5ebf3;margin:28px 0;">'
@@ -168,7 +172,7 @@ async def send_gmail_email(
     thread_id: str | None = None,
     include_footer: bool = True,
     want_message_id: bool = False,
-    plain_only: bool = False,
+    as_person: bool = False,
 ) -> tuple[dict[str, Any], dict]:
     if not _has_send_scope(token_data):
         return (
@@ -212,7 +216,7 @@ async def send_gmail_email(
         in_reply_to=in_reply_to,
         references=references,
         include_footer=include_footer,
-        plain_only=plain_only,
+        as_person=as_person,
     )
 
     payload: dict[str, Any] = {"raw": raw}

@@ -46,7 +46,7 @@ async def _send_email(session, job) -> None:
     result, token = await send_gmail_email(
         token_data=connection.token_data, from_email=connection.email_address, from_name=(sender.name if sender else None) or connection.email_address,
         to=job.to, subject=job.subject, body=job.body, in_reply_to=job.in_reply_to, references=job.in_reply_to, thread_id=job.gmail_thread_id,
-        include_footer=False, plain_only=True, want_message_id=True,
+        include_footer=False, as_person=True, want_message_id=True,
     )  # fmt: skip
     if token != connection.token_data:
         connection.token_data, connection.updated_at = token, datetime.utcnow()

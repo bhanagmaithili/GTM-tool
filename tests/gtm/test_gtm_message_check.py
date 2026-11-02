@@ -40,7 +40,7 @@ def test_a_second_pass_changes_nothing(body):
 
 
 def test_the_template_it_aims_for_passes_untouched():
-    done = check(INTRO, first_name="Dana", sender_name="Sam Lee", markdown_ok=True)
+    done = check(INTRO, first_name="Dana", sender_name="Sam Lee")
     assert done.text == INTRO and done.fixes == () and done.stops == () and done.flags == ()
 
 
@@ -91,7 +91,7 @@ def test_a_placeholder_stops_it_whatever_else_is_right():
 
 
 def test_a_link_isnt_a_placeholder():
-    assert check("Here's the [explainer video](https://example.com/video).", markdown_ok=True).stops == ()
+    assert check("Here's the [explainer video](https://example.com/video).").stops == ()
     assert check("Hi [Dana] there.").stops == ()
 
 
@@ -104,11 +104,37 @@ def test_a_short_message_with_no_line_break_doesnt_stop():
     assert check("Thanks for the reply. I'll check back in January as requested.", first_name="Dana", sender_name="Sam").stops == ()
 
 
-def test_markup_is_flagged_but_doesnt_stop():
-    done = check("Hi Ana,\n\n**Bold** words and a <br> tag.\n\nBest,\nSam")
+def test_what_nothing_renders_is_flagged_but_doesnt_stop():
+    done = check("Hi Ana,\n\n# A heading and a <br> tag.\n\nBest,\nSam")
     assert any("HTML" in flag for flag in done.flags) and any("markdown" in flag for flag in done.flags) and done.stops == ()
-    assert not any("markdown" in flag for flag in check("Hi Ana,\n\n**Bold** words.\n\nBest,\nSam", markdown_ok=True).flags)
 
+
+def test_bold_and_links_on_an_email_are_formatting_and_arent_flagged():
+    assert not any("markdown" in flag for flag in check("Hi Ana,\n\n**Bold** words and [a link](https://x.example).\n\nBest,\nSam").flags)
+
+
+@pytest.mark.parametrize("kind", ["linkedin_message", "linkedin_connect"])
+def test_linkedin_gets_plain_words_and_line_breaks(kind):
+    done = check("Thanks for connecting.\n\n**Worth** a look: [our video](https://x.example/v)", kind=kind)
+    assert done.text == "Thanks for connecting.\n\nWorth a look: our video (https://x.example/v)"
+    assert any("LinkedIn can't show" in fix for fix in done.fixes)
+
+
+@pytest.mark.parametrize(
+    ("body", "word"),
+    [
+        ("Hi Ana,\n\nI hope this email finds you well.\n\nBest,\nSam", "Stock phrase"),
+        ("Hi Ana,\n\nAs a VP of Services you know this.\n\nBest,\nSam", "job title"),
+        ("Ernie, I am writing because you lead Avature's Federal Services business and that matters.\n\nBest,\nSam", "job title"),
+        ("Hi Ana,\n\nThis is URGENT and we must talk.\n\nBest,\nSam", "shouting"),
+        ("Hi Ana,\n\nGreat news!! Call us.\n\nBest,\nSam", "shouting"),
+        ("Hi Ana,\n\n" + "word " * 230 + "\n\nBest,\nSam", "long"),
+    ],
+)
+def test_tone_is_flagged_and_never_stops(body, word):
+    done = check(body, first_name="Ana", sender_name="Sam")
+    assert any(word in flag for flag in done.flags), done.flags
+    assert not any("placeholder" in stop for stop in done.stops)
 
 
 def test_acronyms_arent_shouting():
@@ -200,4 +226,3 @@ def test_options_on_their_own_line_and_a_bare_numbered_list_are_handled_too():
 
 def test_only_the_email_with_that_shape_gets_it():
     assert check(INTRO_ON_ONE_LINE, first_name="Dana", sender_name="Sam Lee").text == INTRO_ON_ONE_LINE
-

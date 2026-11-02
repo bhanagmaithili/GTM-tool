@@ -1,6 +1,9 @@
 """Whether Email, Call and LinkedIn are live for someone, and the check every send from a person's Gmail goes through."""
 from __future__ import annotations
 
+import base64
+import email
+import email.policy
 import uuid
 from datetime import datetime
 from types import SimpleNamespace
@@ -192,3 +195,36 @@ async def test_a_rep_sends_their_own_words_exactly_as_typed(db_session, gmail):
     await db_session.commit()
     await send_personal_email(db_session, user, {"to": "ana@initech.example", "subject": "Hello", "body": "quick one, are you free thursday?"})
     assert gmail.sent[0]["body"] == "quick one, are you free thursday?"
+
+
+def _built(**fields):
+    from app.clients.gmail_sender import _build_raw_message
+
+    raw = _build_raw_message(from_email="rep@beacon.example", to="ana@initech.example", subject="Hello", from_name="Rep", include_footer=False, as_person=True, **fields)
+    return email.message_from_bytes(base64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4)), policy=email.policy.default)
+
+
+def test_the_email_windows_path_keeps_formatting_the_same_way_as_the_campaign_sender():
+    sent = _built(body="Hi Ana,\n\n**Worth** a look: [our video](https://x.example/v)\n\n- one\n- two")
+    assert sent.get_content_type() == "multipart/alternative"
+    markup = sent.get_body(preferencelist=("html",)).get_content()
+    assert '<strong>Worth</strong> a look: <a href="https://x.example/v">our video</a>' in markup and "<ul><li>one</li><li>two</li></ul>" in markup
+    assert "font-family" not in markup and "style=" not in markup and "Sent by" not in markup
+    plain = sent.get_body(preferencelist=("plain",)).get_content()
+    assert "Worth a look: our video (https://x.example/v)" in plain and "**" not in plain
+
+
+def test_the_email_windows_path_with_no_formatting_is_plain_text_alone():
+    sent = _built(body="Hi Ana,\n\nAre you free on Thursday? https://x.example/v\n\nBest,\nRep")
+    assert not sent.is_multipart() and sent.get_content_type() == "text/plain"
+
+
+async def test_a_send_from_the_email_window_goes_as_a_person_and_the_timeline_reads_plain(db_session, gmail):
+    user = await _gmail_user(db_session)
+    account = await make_account(db_session, name="Initech", domain="initech.example")
+    ana = await make_prospect(db_session, account, email="ana@initech.example")
+    await db_session.commit()
+    await send_personal_email(db_session, user, {"to": "ana@initech.example", "subject": "Hello", "body": "Hi Ana, **worth** a look"})
+    assert gmail.sent[0]["as_person"] is True and gmail.sent[0]["body"] == "Hi Ana, **worth** a look"
+    row = (await db_session.scalars(select(Activity).where(Activity.contact_id == ana))).one()
+    assert row.content == "Hi Ana, worth a look"

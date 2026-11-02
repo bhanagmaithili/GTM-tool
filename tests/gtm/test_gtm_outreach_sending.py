@@ -427,12 +427,22 @@ async def test_follow_ups_get_the_room_before_new_people(db_session, gmail):
     assert waiting is not None and waiting.capacity_wait
 
 
-async def test_a_campaign_email_stays_plain_text_even_with_a_link_on_words(db_session, gmail):
+async def test_a_campaign_email_with_formatting_keeps_it_with_a_clean_plain_part_too(db_session, gmail):
     rep, contact, enrollment = await scene(db_session, [new_step(), reply_step()])
     await approved(db_session, rep, contact, moment(), body="**Worth** a look: [our video](https://x.example/v)")
     await tick(db_session, gmail, moment())
     message = gmail.sent[0]["message"]
-    assert not message.is_multipart() and message.get_content_type() == "text/plain" and "Worth a look: our video (https://x.example/v)" in gmail.sent[0]["text"]
+    assert message.get_content_type() == "multipart/alternative" and "Worth a look: our video (https://x.example/v)" in gmail.sent[0]["text"]
+    html = message.get_body(preferencelist=("html",)).get_content()
+    assert '<strong>Worth</strong> a look: <a href="https://x.example/v">our video</a>' in html and "style=" not in html and "<img" not in html
+
+
+async def test_a_campaign_email_with_no_formatting_stays_plain_text_alone(db_session, gmail):
+    rep, contact, enrollment = await scene(db_session, [new_step(), reply_step()])
+    await approved(db_session, rep, contact, moment(), body="Is onboarding slow at Acme? See https://x.example/v.")
+    await tick(db_session, gmail, moment())
+    message = gmail.sent[0]["message"]
+    assert not message.is_multipart() and message.get_content_type() == "text/plain"
 
 
 async def test_what_goes_out_has_the_signature_and_ps_and_is_logged(db_session, gmail):

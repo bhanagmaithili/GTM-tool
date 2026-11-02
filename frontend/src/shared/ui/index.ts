@@ -16,6 +16,8 @@ export { CountUp } from "./count-up";
 export { DataTable, Pagination, type RowSelection } from "./data-table";
 export { Badge, Beacon, EmptyState, ErrorState, Kbd, Skeleton, Spinner, Tag, type BadgeTone, type TagColor } from "./feedback";
 export { Field, Input, SearchInput, Select, Textarea } from "./form";
+export { MessageEditor, type MessageEditorHandle } from "./MessageEditor";
+export { MessageText } from "./message-text";
 export { InlineEdit } from "./inline-edit";
 export { Card, CardBody, CardHeader, IconMark, KeyValue, Page, PageHeader, Toolbar } from "./layout";
 export { MultiSelect, SelectChip, type MultiSelectOption } from "./multi-select";

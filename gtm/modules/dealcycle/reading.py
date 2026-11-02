@@ -32,8 +32,7 @@ def greeted(to: list[str] | None, names: dict[str, str | None]) -> str | None:
 
 
 def check_body(body: str | None, first_name: str | None, sender_name: str | None, prompt_key: str | None = None) -> Checked:
-    # The sender turns the deal cycle's **bold** and [links](url) into formatting, so they're not stray markup here.
-    return check(body, first_name=first_name, sender_name=sender_name, markdown_ok=True, bold_answers=prompt_key in BOLD_ANSWERS)
+    return check(body, first_name=first_name, sender_name=sender_name, bold_answers=prompt_key in BOLD_ANSWERS)
 
 
 async def check_draft(session: AsyncSession, row: DealDraftRecord) -> Checked:

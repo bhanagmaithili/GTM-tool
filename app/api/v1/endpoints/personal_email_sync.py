@@ -250,6 +250,7 @@ async def send_personal_email(
         )
 
     from app.clients.gmail_sender import send_gmail_email
+    from gtm.integrations.gmail import plain_links
     from gtm.modules.outreach import message_check
     from gtm.modules.prospects import reach
 
@@ -281,6 +282,7 @@ async def send_personal_email(
             references=references,
             thread_id=thread,
             include_footer=False,
+            as_person=True,
             want_message_id=True,
         )
 
@@ -307,7 +309,7 @@ async def send_personal_email(
         type="email",
         source="personal_email_sync",
         medium="email",
-        content=body,
+        content=plain_links(body),
         email_subject=subject,
         email_from=connection.email_address,
         email_to=to,
