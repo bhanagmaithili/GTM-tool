@@ -39,8 +39,8 @@ _i = OutreachInboxRecord
 
 
 def moment(hour: int = 14, days: int = 0) -> datetime:
-    """A Tuesday ahead of the real clock, inside the send window in UTC."""
-    day = datetime.utcnow().date() + timedelta(days=1)
+    """A Tuesday ahead of the real clock, inside the send window in UTC. Two days on, so a step a day after the real now is due before it starts."""
+    day = datetime.utcnow().date() + timedelta(days=2)
     while day.weekday() != 1:
         day += timedelta(days=1)
     return datetime.combine(day + timedelta(days=days), time(hour))
