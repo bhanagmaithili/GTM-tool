@@ -25,27 +25,29 @@ def _late_detail(kinds: dict[str, int], oldest: datetime, now: datetime) -> str:
 
 
 async def for_accounts(session: AsyncSession, account_ids: list[uuid.UUID], now: datetime) -> dict[uuid.UUID, dict[str, Any]]:
-    """Accounts with nobody in a campaign are left out: their column shows the last touch instead."""
+    """With no campaign an account still says how people answered, as most replies came before any campaign here. Only an account nobody was ever in a campaign at or reached is left out."""
     if not account_ids:
         return {}
     cutoff = late_before(now)
     rollup = account_rollup(cutoff).subquery()
-    rows = (await session.execute(select(rollup).where(rollup.c.company_id.in_(account_ids)))).all()
-    if not rows:
-        return {}
-    ids = [row.company_id for row in rows]
+    rows = {row.company_id: row for row in await session.execute(select(rollup).where(rollup.c.company_id.in_(account_ids)))}
     late = late_runs(cutoff).subquery()
     kinds: dict[uuid.UUID, dict[str, int]] = defaultdict(lambda: defaultdict(int))
     oldest: dict[uuid.UUID, datetime] = {}
-    for company_id, kind, due_at in await session.execute(select(late.c.company_id, late.c.kind, late.c.due_at).where(late.c.company_id.in_(ids))):
+    for company_id, kind, due_at in await session.execute(select(late.c.company_id, late.c.kind, late.c.due_at).where(late.c.company_id.in_(list(rows)))):
         kinds[company_id][kind] += 1
         oldest[company_id] = min(oldest.get(company_id, due_at), due_at)
-    answers = await campaign.rows_by_account(session, ids)
+    answers = await campaign.rows_by_account(session, account_ids)
     found = {}
-    for row in rows:
-        said = builder.summarize(answers.get(row.company_id, []))
-        found[row.company_id] = {
-            "status": row.status, "total": int(row.total or 0), "done": int(row.done or 0), "late": int(row.late or 0), "positive": said["positive"], "negative": said["negative"],
-            "late_detail": _late_detail(kinds[row.company_id], oldest[row.company_id], now) if row.company_id in oldest else None,
-        }  # fmt: skip
+    for account_id in account_ids:
+        said = builder.summarize(answers.get(account_id, []))
+        people = {"positive": said["positive"], "negative": said["negative"], "people": said["people"], "reached": said["reached"]}
+        row = rows.get(account_id)
+        if row:
+            found[account_id] = {
+                "status": row.status, "total": int(row.total or 0), "done": int(row.done or 0), "late": int(row.late or 0), **people,
+                "late_detail": _late_detail(kinds[account_id], oldest[account_id], now) if account_id in oldest else None,
+            }  # fmt: skip
+        elif said["reached"]:
+            found[account_id] = {"status": "none", "total": 0, "done": 0, "late": 0, **people, "late_detail": None}
     return found

@@ -7,6 +7,6 @@
 import type { AccountOutreach } from './accountOutreach';
 
 /**
- * How its campaigns are going. On the list only, and None with nobody in a campaign.
+ * How its campaigns are going and how people answered. On the list only, and None with nobody in a campaign or ever reached.
  */
 export type AccountDetailOutreach = AccountOutreach | null;

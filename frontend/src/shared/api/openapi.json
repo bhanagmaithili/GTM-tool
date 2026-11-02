@@ -605,7 +605,7 @@
                 "type": "null"
               }
             ],
-            "description": "How its campaigns are going. On the list only, and None with nobody in a campaign."
+            "description": "How its campaigns are going and how people answered. On the list only, and None with nobody in a campaign or ever reached."
           },
           "owner": {
             "anyOf": [
@@ -1315,7 +1315,7 @@
                 "type": "null"
               }
             ],
-            "description": "How its campaigns are going. On the list only, and None with nobody in a campaign."
+            "description": "How its campaigns are going and how people answered. On the list only, and None with nobody in a campaign or ever reached."
           },
           "owner": {
             "anyOf": [
@@ -1554,9 +1554,19 @@
             "title": "Negative",
             "type": "integer"
           },
+          "people": {
+            "description": "Everyone at the account, as on the People tab.",
+            "title": "People",
+            "type": "integer"
+          },
           "positive": {
             "description": "People whose latest answer was positive, as on the People tab.",
             "title": "Positive",
+            "type": "integer"
+          },
+          "reached": {
+            "description": "People touched at all, in a campaign or not, as on the People tab.",
+            "title": "Reached",
             "type": "integer"
           },
           "status": {
@@ -1583,6 +1593,8 @@
           "late",
           "positive",
           "negative",
+          "people",
+          "reached",
           "late_detail"
         ],
         "title": "AccountOutreach",

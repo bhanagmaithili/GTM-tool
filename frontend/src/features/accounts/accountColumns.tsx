@@ -70,7 +70,7 @@ export function accountColumns(ctx: ColumnContext): ColumnDef<AccountListItem, u
       id: "name_asc",
       header: "Account",
       enableSorting: true,
-      meta: { sticky: true, className: "min-w-64" },
+      meta: { sticky: true, className: "min-w-48" },
       cell: ({ row: { original: a, index } }) => (
         <Link to={`/accounts/${a.id}`} state={{ from: ctx.from }} data-tour={`accounts-row-${index}`} className="flex min-w-0 items-center gap-2.5 max-md:max-w-[calc(100vw-6rem)]">
           <Avatar name={a.name} shape="square" />

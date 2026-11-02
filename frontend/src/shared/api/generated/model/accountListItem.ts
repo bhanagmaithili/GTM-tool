@@ -67,7 +67,7 @@ export interface AccountListItem {
   /** The marketing channel it came from, as stored: a key, or key:option. */
   marketing_channel: AccountListItemMarketingChannel;
   name: string;
-  /** How its campaigns are going. On the list only, and None with nobody in a campaign. */
+  /** How its campaigns are going and how people answered. On the list only, and None with nobody in a campaign or ever reached. */
   outreach?: AccountListItemOutreach;
   /** The AE; in the Marketing Inbound list (origin=marketing), a shared account's marketing AE. */
   owner: AccountListItemOwner;

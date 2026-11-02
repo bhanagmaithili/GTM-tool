@@ -48,6 +48,16 @@ describe("NowCard", () => {
     expect(screen.queryAllByRole("button")).toHaveLength(0);
   });
 
+  it("says why someone set the status, and nothing when nobody gave a reason", () => {
+    const { unmount } = show({ account: account({ account_status_reason: "  Already built internally " }) });
+    expect(screen.getByText("Why this status")).toBeInTheDocument();
+    expect(screen.getByText(/· Already built internally$/)).toBeInTheDocument();
+    unmount();
+
+    show({ account: account({ account_status_reason: null }) });
+    expect(screen.queryByText("Why this status")).not.toBeInTheDocument();
+  });
+
   it("marks waiting on us in amber", () => {
     deals = [deal({ engagement: { state: "waiting_on_us", label: "Waiting on us", reason: "They replied" } })];
     show();
