@@ -16,8 +16,8 @@ activities = table(
 )  # fmt: skip
 
 
-# Where a mail client starts quoting: "On ... wrote:", which can wrap onto a second line, ">" lines, or a forwarded header.
-_QUOTED = re.compile(r"^(?:>|on\b.{0,200}?\bwrote:[ \t]*$|-{2,}\s*original message|from:\s)", re.IGNORECASE | re.MULTILINE | re.DOTALL)
+# Where a mail client starts quoting: "On ... wrote:", which can wrap onto a second line, ">" lines, or a forwarded header. Most email is stored with \r\n line ends.
+_QUOTED = re.compile(r"^(?:>|on\b.{0,200}?\bwrote:[ \t\r]*$|-{2,}\s*original message|from:\s)", re.IGNORECASE | re.MULTILINE | re.DOTALL)
 
 
 def own_words(text: str | None) -> str:

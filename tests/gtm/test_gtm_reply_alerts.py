@@ -47,5 +47,6 @@ async def test_the_reply_rule_starts_on_and_isnt_part_of_the_hourly_run(api, db_
 def test_the_snippet_is_what_they_said_not_the_thread_below():
     assert snippet("Sounds good!\n> earlier email") == "Sounds good!"
     assert snippet("  Yes   please  \n\nOn Tue, Jacob <j@beacon.li> wrote:\nHi") == "Yes please"
+    assert snippet("Yes please.\r\n\r\nOn Tue, Jacob <j@beacon.li> wrote:\r\n> Hi\r\n") == "Yes please."
     assert len(snippet("word " * 100)) == 200 and snippet("word " * 100).endswith("…")
     assert snippet(None) == ""
