@@ -93,9 +93,8 @@ function inboxParts(item: ItemOf<"inbox">, ctx: RowContext): RowParts {
           Done
         </Button>
       ),
-    menu: (
+    snooze: (
       <>
-        {bell.can_accept || bell.link ? <MenuItem onSelect={() => ctx.inbox.done.mutate(bell.id)}>Done</MenuItem> : null}
         <MenuLabel>Bring it back</MenuLabel>
         {snoozeOptions(ctx.now).map((option) => (
           <MenuItem key={option.label} onSelect={() => ctx.inbox.snooze.mutate({ id: bell.id, until: option.until })}>
@@ -104,6 +103,7 @@ function inboxParts(item: ItemOf<"inbox">, ctx: RowContext): RowParts {
         ))}
       </>
     ),
+    menu: bell.can_accept || bell.link ? <MenuItem onSelect={() => ctx.inbox.done.mutate(bell.id)}>Done</MenuItem> : undefined,
     label: bell.title,
   };
 }

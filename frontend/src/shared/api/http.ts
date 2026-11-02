@@ -18,7 +18,8 @@ const CLIENT = import.meta.env.VITE_CLIENT === "extension" ? "extension" : null;
 function baseHeaders(init?: HeadersInit): Headers {
   const headers = new Headers(init);
   const token = readToken();
-  if (token) headers.set("Authorization", `Bearer ${token}`);
+  // Starting a view-as session names the admin's own token, whichever one is active.
+  if (token && !headers.has("Authorization")) headers.set("Authorization", `Bearer ${token}`);
   headers.set("traceparent", traceparent());
   if (CLIENT) headers.set("X-Beacon-Client", CLIENT);
   return headers;

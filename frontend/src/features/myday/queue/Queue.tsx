@@ -6,7 +6,7 @@ import { usePreference } from "@/shared/session/preferences";
 import { Button, Segmented } from "@/shared/ui";
 import { anchors } from "./anchors";
 import { dialOf } from "./buildQueue";
-import { groupQueue } from "./group";
+import { groupQueue, isCallGroup, tasksOf, type QueueEntry } from "./group";
 import { partsFor } from "./kinds";
 import type { RowContext } from "./kinds/shared";
 import { QueueGroupRow } from "./QueueGroupRow";
@@ -31,6 +31,8 @@ interface Props {
   tasksHref: string;
   /** The Now card holds the page's ink until someone moves through the list. */
   nowHoldsInk: boolean;
+  /** The row in the Now card while it holds that ink: the keys act on it until someone moves through the list. */
+  upNext?: QueueEntry | null;
   /** Set to send the queue to a tab from outside, the header's counts for one. */
   asked?: { tab: Tab; at: number } | null;
   onHelp: () => void;
@@ -39,7 +41,7 @@ interface Props {
 }
 
 /** One ranked list of what needs this person: approve, decide or do. */
-export function Queue({ items, ctx, tasksHref, nowHoldsInk, asked, onHelp, onMoved, moved }: Props) {
+export function Queue({ items, ctx, tasksHref, nowHoldsInk, upNext, asked, onHelp, onMoved, moved }: Props) {
   const [stored, setStored] = usePreference<Tab>("myday.queue_tab", "all");
   const [all, setAll] = useState(false);
   const [focusId, setFocusId] = useState<string | null>(null);
@@ -58,20 +60,23 @@ export function Queue({ items, ctx, tasksHref, nowHoldsInk, asked, onHelp, onMov
   const firstId = shown[0]?.id ?? null;
   const focus = focusId && shown.some((entry) => entry.id === focusId) ? focusId : firstId;
   const showFocus = moved || !nowHoldsInk;
+  // A key acts only on what looks selected: the highlighted row, or else Up next.
+  const selected = showFocus ? focus : (upNext?.id ?? null);
 
   useEffect(() => {
     if (asked) setStored(asked.tab);
     // Only when the header asks again.
   }, [asked?.at]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const entryOf = (id: string) => (id === upNext?.id ? upNext : entries.find((one) => one.id === id));
   const itemOf = (id: string) => {
-    const entry = entries.find((one) => one.id === id);
+    const entry = entryOf(id);
     return entry?.type === "item" ? entry.item : null;
   };
   useQueueKeys(
     {
       ids: shown.map((entry) => entry.id),
-      focusId: focus,
+      focusId: selected,
       onFocus: (id) => {
         setFocusId(id);
         onMoved();
@@ -100,8 +105,14 @@ export function Queue({ items, ctx, tasksHref, nowHoldsInk, asked, onHelp, onMov
       onSnooze: (id) => {
         const item = itemOf(id);
         const until = snoozeTo("tomorrow", ctx.now, ctx.morningHour);
+        const group = entryOf(id);
+        if (group?.type === "group" && isCallGroup(group)) {
+          const manageable = tasksOf(group.items).filter((task) => task.can_manage);
+          if (manageable.length) ctx.snoozeAll(manageable, until);
+        }
         if ((item?.kind === "task" || item?.kind === "commitment" || item?.kind === "step") && item.source.can_manage) void ctx.actions.reschedule(item.source.id, until, item.source.due_at);
         if (item?.kind === "callback") ctx.moveFollowUp(item.source, until);
+        if (item?.kind === "inbox") ctx.inbox.snooze.mutate({ id: item.source.id, until });
       },
     },
     ctx.canAct,

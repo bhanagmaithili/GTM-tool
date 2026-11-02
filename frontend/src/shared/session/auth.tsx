@@ -53,11 +53,20 @@ const AuthContext = createContext<AuthState>({
 
 const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
 
+// A full reload guarantees every screen refetches as the new identity with nothing stale lingering, and you stay on the
+// page you were on. `?person=` only ever meant "whose day", which a view-as session answers for itself.
+function reloadAsNewIdentity() {
+  const url = new URL(window.location.href);
+  url.searchParams.delete("person");
+  window.history.replaceState(window.history.state, "", url);
+  window.location.reload();
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [realUser, setRealUser] = useState<User | null>(null);
   const [impersonatedUser, setImpersonatedUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
-  const [sessionNotice, setSessionNotice] = useState<"expired" | "resumed" | null>(null);
+  const [sessionNotice, setSessionNotice] = useState<"expired" | "resumed" | "view-ended" | null>(null);
 
   // Only the newest session check may write state, so a slow startup check
   // can't overwrite — or clear the token of — a login that finished after it.
@@ -109,6 +118,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           localStorage.removeItem(IMPERSONATOR_TOKEN_KEY);
           setRealUser(outcome.realUser);
           setImpersonatedUser(null);
+          setSessionNotice("view-ended");
           setLoading(false);
           return outcome.realUser;
         case "signed-out":
@@ -163,9 +173,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return;
       }
       case "impersonation-ended":
-        if (impToken) localStorage.setItem(TOKEN_KEY, impToken);
-        localStorage.removeItem(IMPERSONATOR_TOKEN_KEY);
-        window.location.assign("/");
+        // The startup check after this reload drops back to the admin's own token and says so.
+        reloadAsNewIdentity();
         return;
       case "signed-out":
         if (shownId) setSessionNotice("expired");
@@ -231,22 +240,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const isSuperAdmin = isOwner(realUser?.role);
   const isImpersonating = !!impersonatedUser;
 
-  // Switch into a specific teammate's view. Must be invoked with the real
-  // (non-impersonation) token active. A full reload guarantees every screen
-  // refetches as the target user with no stale superadmin data lingering.
+  // Switch into a specific teammate's view, from your own view or straight from
+  // another teammate's: the server only takes this from the admin's own token.
   const impersonate = useCallback(async (userId: string, reason: string) => {
-    const myToken = localStorage.getItem(TOKEN_KEY);
-    const resp = await apiFetch<{ token: string; user: User }>("/api/v1/auth/impersonate", { method: "POST", body: JSON.stringify({ user_id: userId, reason }) });
+    const myToken = localStorage.getItem(IMPERSONATOR_TOKEN_KEY) ?? localStorage.getItem(TOKEN_KEY);
+    const resp = await apiFetch<{ token: string; user: User }>("/api/v1/auth/impersonate", {
+      method: "POST",
+      headers: myToken ? { Authorization: `Bearer ${myToken}` } : undefined,
+      body: JSON.stringify({ user_id: userId, reason }),
+    });
     if (myToken) localStorage.setItem(IMPERSONATOR_TOKEN_KEY, myToken);
     localStorage.setItem(TOKEN_KEY, resp.token);
-    window.location.assign("/");
+    reloadAsNewIdentity();
   }, []);
 
   const stopImpersonating = useCallback(() => {
     const impToken = localStorage.getItem(IMPERSONATOR_TOKEN_KEY);
     if (impToken) localStorage.setItem(TOKEN_KEY, impToken);
     localStorage.removeItem(IMPERSONATOR_TOKEN_KEY);
-    window.location.assign("/");
+    reloadAsNewIdentity();
   }, []);
 
   // Effective user: the impersonated person if viewing one, else the real user.
