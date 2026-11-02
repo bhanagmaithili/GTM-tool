@@ -508,6 +508,27 @@ async def test_when_studio_fails_the_card_says_so_and_a_rep_can_write_their_own(
     assert card.error is None and card.edited is True
 
 
+async def test_when_the_agent_declines_the_card_says_what_it_needs(db_session, studio):
+    _, _, draft = await drafter_scene(db_session)
+    await drafter.plan(db_session, soon(), allowed=True)
+    await runs.tick(db_session, studio, soon())
+    await db_session.refresh(draft)
+    run = await db_session.get(StudioRunRecord, draft.drafting_run_id)
+    studio.finish(run.execution_id, {"drafts": [{"draft_id": str(draft.id), "body": "", "needs_rep_input": True, "reason": "Please give a recent account signal."}]})
+    await runs.tick(db_session, studio, soon() + timedelta(minutes=1))
+    await db_session.refresh(draft)
+    assert draft.error == "Not written: Please give a recent account signal." and draft.body is None
+
+
+async def test_the_drafter_is_given_beacons_facts_and_proof_points(db_session, studio):
+    await drafter_scene(db_session)
+    await drafter.plan(db_session, soon(), allowed=True)
+    await runs.tick(db_session, studio, soon())
+    _, payload = studio.started[-1]
+    data = json.loads(payload["data"])
+    assert "beacon_facts" in data and "proof_points" in data
+
+
 async def test_regenerate_says_when_studio_isnt_set_up(db_session):
     rep, _, draft = await drafter_scene(db_session)
     await set_slot(db_session, None)
