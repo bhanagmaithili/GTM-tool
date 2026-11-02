@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.sourcing import settings as sourcing_settings
 from gtm.modules.sourcing.known import add_months
 from gtm.modules.sourcing.models import CommentAudioRecord, GateAnswerRecord, ReviewCommentRecord, SourcingAccountRecord
-from gtm.modules.sourcing.vocabulary import OPEN_STATUSES
+from gtm.modules.sourcing.vocabulary import AGENCY_REVIEW, OPEN_STATUSES, RETURNS_TO
 from gtm.platform.errors import Forbidden, NotFound, Unprocessable
 
 _a = SourcingAccountRecord
@@ -106,10 +106,14 @@ async def comment(session: AsyncSession, actor_id: uuid.UUID, allowed: set[str],
         raise Unprocessable("Write what should change.")
     outcome = Outcome()
     for row in await locked_rows(session, allowed, ids):
-        reason = _why_not(row)
+        # An Agency account has only its intent check to go on, so it can ask for research, and comes back to the same decision.
+        waiting = row.status == AGENCY_REVIEW and not row.is_test
+        reason = None if waiting else _why_not(row)
         if reason:
             outcome.skipped.append({"company": row.company_name, "reason": reason})
             continue
+        if waiting:
+            row.routing_notes = [*(row.routing_notes or []), {RETURNS_TO: AGENCY_REVIEW, "at": now.isoformat()}]
         row.status = "rework_requested"
         _mark_reviewed(row, actor_id, now)
         _note(session, row, actor_id, said, "comment", now)
