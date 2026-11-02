@@ -195,6 +195,33 @@ async def test_the_account_list_counts_touches_says_how_its_going_and_filters_an
     assert summary["total"] == 1
 
 
+async def test_an_account_with_no_campaign_still_says_who_was_reached_and_how_they_answered(api, db_session):
+    rep = await rep_actor(db_session)
+    company = await company_for(db_session, rep, name="Listhistory")
+    keen, cross, quiet = [await person(db_session, rep, company, first) for first in ("Keen", "Cross", "Quiet")]
+    await person(db_session, rep, company, "Untouched")
+    at = utc_now_naive() - timedelta(days=30)
+    for contact in (keen, cross, quiet):
+        await email(db_session, contact, at, event="email_sent")
+    await email(db_session, keen, at + timedelta(minutes=1), event="lead_interested")
+    await email(db_session, cross, at + timedelta(minutes=1), event="lead_not_interested")
+    untouched = await company_for(db_session, rep, name="Listuntouched")
+    await person(db_session, rep, untouched, "Nobody")
+    await db_session.commit()
+
+    shown = {item["id"]: item["outreach"] for item in await accounts(api, rep, mine=True)}
+    said = shown[str(company)]
+    assert (said["status"], said["total"], said["done"], said["late"], said["late_detail"]) == ("none", 0, 0, 0, None)
+    assert (said["people"], said["reached"], said["positive"], said["negative"]) == (4, 3, 1, 1)
+    people_tab = (await timeline(api, db_session, account_id=str(company)))["summary"]
+    assert (said["people"], said["reached"], said["positive"], said["negative"]) == (people_tab["people"], people_tab["reached"], people_tab["positive"], people_tab["negative"])
+    assert shown[str(untouched)] is None
+
+    # Saying how people answered doesn't put it in a campaign.
+    assert {item["id"] for item in await accounts(api, rep, mine=True, outreach="none")} == {str(company), str(untouched)}
+    assert await accounts(api, rep, mine=True, outreach="finished") == []
+
+
 async def test_the_people_list_narrows_to_those_running_late(api, db_session):
     rep = await rep_actor(db_session)
     company, late_person, late_run = await campaign_on(db_session, rep, "Peoplelate")

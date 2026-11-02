@@ -100,6 +100,12 @@ export function NowCard({ account, canAssign, canEdit, isOwner, onAssign, onSequ
         </div>
         {button}
       </div>
+      {account.account_status_reason?.trim() ? (
+        <p className="text-sm">
+          <span className="font-medium text-fg-muted">Why this status</span>
+          <span className="text-fg-muted"> · {account.account_status_reason.trim()}</span>
+        </p>
+      ) : null}
       {state && !untouched ? (
         <p className="text-sm">
           <span className={state.state === "waiting_on_us" ? "font-medium text-warning" : "font-medium text-fg-muted"}>{state.label}</span>

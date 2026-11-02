@@ -20,6 +20,8 @@ class AccountOutreach(BaseModel):
     late: int = Field(description="Past due by more than a working day, and not done.")
     positive: int = Field(description="People whose latest answer was positive, as on the People tab.")
     negative: int = Field(description="People whose latest answer was negative, as on the People tab.")
+    people: int = Field(description="Everyone at the account, as on the People tab.")
+    reached: int = Field(description="People touched at all, in a campaign or not, as on the People tab.")
     late_detail: str | None = Field(description='"2 calls, 1 LinkedIn task · oldest 4 days"')
 
 
@@ -57,7 +59,7 @@ class AccountListItem(BaseModel):
     intent: Literal["hot", "warm", "cold"] | None
     journey_stage: str | None = Field(description="Recotap journey stage (a live deal's stage first).")
     last_touch_at: UtcDatetime | None = Field(description="The team's latest call, email, LinkedIn or WhatsApp touch or meeting.")
-    outreach: AccountOutreach | None = Field(default=None, description="How its campaigns are going. On the list only, and None with nobody in a campaign.")
+    outreach: AccountOutreach | None = Field(default=None, description="How its campaigns are going and how people answered. On the list only, and None with nobody in a campaign or ever reached.")
     held_for_rep_data: bool = Field(default=False, description="The migration's prospecting is holding it until its rep's data is in (spec 31.17).")
     is_customer: bool = Field(default=False, description="A live deal is at Closed Won. Worked out from the deals, not a status.")
 

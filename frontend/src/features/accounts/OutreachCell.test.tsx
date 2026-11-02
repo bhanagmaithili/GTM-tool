@@ -8,7 +8,7 @@ import { TooltipProvider } from "@/shared/ui";
 import { OutreachCell } from "./OutreachCell";
 
 const render = (element: ReactElement) => show(element, { wrapper: ({ children }) => <MemoryRouter><TooltipProvider>{children}</TooltipProvider></MemoryRouter> });
-const account = (outreach: Partial<AccountOutreach> | null, last_touch_at: string | null = null) => ({ id: "a1", last_touch_at, outreach: outreach && { status: "on_time", total: 38, done: 33, late: 0, positive: 0, negative: 0, late_detail: null, ...outreach } }) as unknown as AccountListItem;
+const account = (outreach: Partial<AccountOutreach> | null, last_touch_at: string | null = null) => ({ id: "a1", last_touch_at, outreach: outreach && { status: "on_time", total: 38, done: 33, late: 0, positive: 0, negative: 0, people: 0, reached: 0, late_detail: null, ...outreach } }) as unknown as AccountListItem;
 
 describe("OutreachCell", () => {
   it("leads with on time, then the touches done", () => {
@@ -36,6 +36,22 @@ describe("OutreachCell", () => {
   it("with no campaign, says when it was last touched", () => {
     render(<OutreachCell account={account({ status: "none" })} />);
     expect(screen.getByText("No campaign · never touched")).toBeInTheDocument();
+  });
+
+  it("with no campaign, still says who's been reached and how they answered, and links to them", () => {
+    render(<OutreachCell account={account({ status: "none", total: 0, done: 0, people: 73, reached: 62, positive: 11, negative: 20 }, "2026-10-30T00:00:00Z")} />);
+
+    const link = screen.getByRole("link");
+    expect(link).toHaveTextContent(/^No campaign\s*· .+ · 62 reached\s*· 11 positive\s*· 20 negative$/);
+    expect(link).toHaveAttribute("href", "/accounts/a1?tab=prospects");
+    expect(screen.getByText(/20 negative/)).toHaveClass("text-danger");
+  });
+
+  it("with no campaign and everyone reached quietly, says only that", () => {
+    render(<OutreachCell account={account({ status: "none", total: 0, done: 0, people: 3, reached: 3 })} />);
+
+    expect(screen.getByRole("link")).toHaveTextContent(/^No campaign\s*· 3 reached$/);
+    expect(screen.queryByText(/positive|negative/)).not.toBeInTheDocument();
   });
 
   it("copes with an account the API says nothing about", () => {
