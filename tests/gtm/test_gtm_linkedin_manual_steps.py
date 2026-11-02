@@ -12,7 +12,7 @@ from tests.gtm.test_gtm_outreach import call_step, company_for, connect_step, em
 
 async def test_a_manual_linkedin_step_stays_waiting_until_its_task_is_done_and_later_ones_become_tasks_too(db_session):
     rep = await rep_actor(db_session)
-    await db_session.execute(text("UPDATE users SET heyreach_sender_id = NULL WHERE id = :id"), {"id": rep.user_id})
+    await db_session.execute(text("UPDATE linkedin_send_rep SET enabled = false WHERE user_id = :id"), {"id": rep.user_id})
     company = await company_for(db_session, rep)
     contact = await person(db_session, rep, company, "Dana")
     # The shape of Beacon 19-day: connect, email, call, then a message only if they've accepted.
