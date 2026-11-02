@@ -6,9 +6,9 @@ reads a deal or links to one asks here instead of deciding for itself. For a per
 
 1. A teammate (Beacon's own address) never belongs. Teammates sit on deals for collaboration.
 2. A person someone added by hand always belongs, however their address looks: an advisor, a consultant.
-3. An address on the account's domain or one of its other domains, or on a domain in use by two or more contacts filed
-   under the account (an alias nobody wrote down: a renamed company, a parent's address), or the same name on another
-   ending (reward360.co for reward360.ai), belongs.
+3. An address on the account's domain or one of its other domains, a parent or subdomain of one (mortgagetech.ice.com and
+   ice.com), or on a domain in use by two or more contacts filed under the account (an alias nobody wrote down: a renamed
+   company, a parent's address), or the same name on another ending (reward360.co for reward360.ai), belongs.
 4. An address on the domain of a different account in the CRM does not.
 5. A contact filed under a different account does not.
 6. Anyone else belongs: filed under this account, or nothing to judge them by. Losing a real buyer is worse than
@@ -37,6 +37,7 @@ FREE_MAIL = frozenset({
 UNRESOLVED_SUFFIX = ".unknown"  # the placeholder domain of an account whose website couldn't be found
 IN_USE = 2  # contacts filed under an account that make a domain its alias
 BATCH = 200
+_TWO_PART_ENDINGS = frozenset({"co", "com", "org", "net", "gov", "ac", "edu"})  # acme.co.uk, esker.com.au
 
 _deals = table("deals", column("id", UUID), column("company_id", UUID))
 _companies = table("companies", column("id", UUID), column("domain", String), column("additional_domains", JSONB))
@@ -63,16 +64,30 @@ def real_domains(domain: object, aliases: object) -> frozenset[str]:
     return frozenset(d for d in found if d and not d.endswith(UNRESOLVED_SUFFIX))
 
 
+def registered(domain: str) -> str:
+    """The part of a domain a company registers: ice.com for mortgagetech.ice.com, esker.com.au for fr.esker.com.au."""
+    labels = domain.split(".")
+    return ".".join(labels[-3:] if len(labels) >= 3 and labels[-2] in _TWO_PART_ENDINGS and len(labels[-1]) == 2 else labels[-2:])
+
+
 def on_domain(address_host: str, domains: Iterable[str]) -> bool:
-    return any(address_host == d or address_host.endswith(f".{d}") for d in domains)
+    """One of these domains, or a parent or subdomain of one: mortgagetech.ice.com and ice.com are one company."""
+    found = registered(address_host)
+    return any(registered(d) == found for d in domains)
 
 
 def stem(domain: str) -> str:
     """The name in a domain, whatever its ending: reward360 for reward360.ai and reward360.co, esker for esker.com.au."""
     labels = domain.split(".")
-    if len(labels) >= 3 and labels[-2] in {"co", "com", "org", "net", "gov", "ac", "edu"}:
+    if len(labels) >= 3 and labels[-2] in _TWO_PART_ENDINGS:
         return labels[-3]
     return labels[-2] if len(labels) >= 2 else ""
+
+
+def same_company(address_host: str, domains: Iterable[str]) -> bool:
+    """On one of these domains, or the same distinctive name on another ending (reward360.co for reward360.ai)."""
+    known = set(domains)
+    return on_domain(address_host, known) or (len(stem(address_host)) >= 5 and stem(address_host) in {stem(d) for d in known})
 
 
 def owner_of(address_host: str, owners: dict[str, uuid.UUID]) -> uuid.UUID | None:
@@ -101,9 +116,7 @@ class Account:
         found = host(address)
         if not found or is_ours(address) or not is_work_domain(found):
             return False
-        known = {*self.domains, *self.learned}
-        # The same name on another ending (reward360.co for reward360.ai) is the account's too, when the name is distinctive.
-        return on_domain(found, known) or (len(stem(found)) >= 5 and stem(found) in {stem(d) for d in known})
+        return same_company(found, {*self.domains, *self.learned})
 
     def person_belongs(self, email: object, company_id: uuid.UUID | None, contact_id: uuid.UUID | None = None) -> bool:
         if email and is_ours(email):

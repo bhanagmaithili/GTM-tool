@@ -11068,6 +11068,17 @@
             ],
             "title": "Email"
           },
+          "email_check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EmailCheck"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "On an email step: whether their address looks wrong, and what checking it found."
+          },
           "email_sendable": {
             "title": "Email Sendable",
             "type": "boolean"
@@ -11304,6 +11315,119 @@
           "due_now"
         ],
         "title": "DueCount",
+        "type": "object"
+      },
+      "EmailCheck": {
+        "properties": {
+          "can_check": {
+            "default": false,
+            "description": "A check can start: there's an address, and it hasn't been checked lately.",
+            "title": "Can Check",
+            "type": "boolean"
+          },
+          "can_send_anyway": {
+            "default": false,
+            "description": "The last check couldn't settle it, and the rep may still choose to send. Never for a bounce.",
+            "title": "Can Send Anyway",
+            "type": "boolean"
+          },
+          "checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "checks_left": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How many checks this person has left today.",
+            "title": "Checks Left"
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "enum": [
+                  "kept_old",
+                  "send_anyway"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision"
+          },
+          "doubts": {
+            "description": "Why the address looks wrong, in plain words. Empty: nothing does, so no flag.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Doubts",
+            "type": "array"
+          },
+          "grade": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grade"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "state": {
+            "default": "none",
+            "description": "none, checking, the last check's verdict, or failed when a check didn't finish.",
+            "enum": [
+              "none",
+              "checking",
+              "verified",
+              "different_email",
+              "moved",
+              "unverified",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "suggested_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested Email"
+          }
+        },
+        "title": "EmailCheck",
         "type": "object"
       },
       "EmailMessage": {
@@ -14205,6 +14329,86 @@
           "one_option"
         ],
         "title": "FlagGroupRead",
+        "type": "object"
+      },
+      "FlaggedPeople": {
+        "description": "Who in a campaign has an address that looks wrong and hasn't been checked lately.",
+        "properties": {
+          "checks_left": {
+            "title": "Checks Left",
+            "type": "integer"
+          },
+          "most_at_once": {
+            "title": "Most At Once",
+            "type": "integer"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/FlaggedPerson"
+            },
+            "title": "People",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "people",
+          "checks_left",
+          "most_at_once"
+        ],
+        "title": "FlaggedPeople",
+        "type": "object"
+      },
+      "FlaggedPerson": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "reason"
+        ],
+        "title": "FlaggedPerson",
+        "type": "object"
+      },
+      "FlaggedStarted": {
+        "properties": {
+          "checks_left": {
+            "title": "Checks Left",
+            "type": "integer"
+          },
+          "left_out": {
+            "description": "Flagged people not started this time: over the 50 at a time, or today's limit.",
+            "title": "Left Out",
+            "type": "integer"
+          },
+          "started": {
+            "title": "Started",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "started",
+          "left_out",
+          "checks_left"
+        ],
+        "title": "FlaggedStarted",
         "type": "object"
       },
       "FlowchartImage": {
@@ -23661,6 +23865,14 @@
             "title": "Domains",
             "type": "array"
           },
+          "email_checks_per_day": {
+            "default": 40,
+            "description": "How many emails a rep can check in a day. Each one is a MoltSets lookup.",
+            "maximum": 500.0,
+            "minimum": 0.0,
+            "title": "Email Checks Per Day",
+            "type": "integer"
+          },
           "inbox_cap": {
             "maximum": 200.0,
             "minimum": 1.0,
@@ -23758,6 +23970,14 @@
             "maxItems": 50,
             "title": "Domains",
             "type": "array"
+          },
+          "email_checks_per_day": {
+            "default": 40,
+            "description": "How many emails a rep can check in a day. Each one is a MoltSets lookup.",
+            "maximum": 500.0,
+            "minimum": 0.0,
+            "title": "Email Checks Per Day",
+            "type": "integer"
           },
           "inbox_cap": {
             "maximum": 200.0,
@@ -27246,6 +27466,17 @@
               }
             ],
             "title": "Email"
+          },
+          "email_check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EmailCheck"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether their address looks wrong, and what checking it found."
           },
           "email_grade": {
             "anyOf": [
@@ -45872,6 +46103,349 @@
         "summary": "Save Deal Watching",
         "tags": [
           "deals"
+        ]
+      }
+    },
+    "/api/v2/email-check/contacts/{contact_id}": {
+      "get": {
+        "operationId": "get_email_check",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "contact_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Contact Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailCheck"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Email Check",
+        "tags": [
+          "email-check"
+        ]
+      },
+      "post": {
+        "description": "Look the address up now, in seconds rather than at the next tick. An address checked in the last 90 days gets that answer again, and costs nothing.",
+        "operationId": "start_email_check",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "contact_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Contact Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailCheck"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Email Check",
+        "tags": [
+          "email-check"
+        ]
+      }
+    },
+    "/api/v2/email-check/contacts/{contact_id}/keep-old": {
+      "post": {
+        "operationId": "keep_old_email",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "contact_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Contact Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailCheck"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Keep Old Email",
+        "tags": [
+          "email-check"
+        ]
+      }
+    },
+    "/api/v2/email-check/contacts/{contact_id}/send-anyway": {
+      "post": {
+        "operationId": "send_to_email_anyway",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "contact_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Contact Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailCheck"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send To Email Anyway",
+        "tags": [
+          "email-check"
+        ]
+      }
+    },
+    "/api/v2/email-check/contacts/{contact_id}/skip-person": {
+      "post": {
+        "description": "They've moved, so their campaign ends.",
+        "operationId": "skip_moved_person",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "contact_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Contact Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailCheck"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Skip Moved Person",
+        "tags": [
+          "email-check"
+        ]
+      }
+    },
+    "/api/v2/email-check/contacts/{contact_id}/use-suggested": {
+      "post": {
+        "operationId": "take_suggested_email",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "contact_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Contact Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailCheck"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Take Suggested Email",
+        "tags": [
+          "email-check"
+        ]
+      }
+    },
+    "/api/v2/email-check/sequences/{sequence_id}": {
+      "get": {
+        "operationId": "get_flagged_emails",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sequence_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sequence Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlaggedPeople"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Flagged Emails",
+        "tags": [
+          "email-check"
+        ]
+      },
+      "post": {
+        "description": "Validate flagged emails: the flagged people only, at most 50 at a time.",
+        "operationId": "check_flagged_emails",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sequence_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sequence Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlaggedStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Flagged Emails",
+        "tags": [
+          "email-check"
         ]
       }
     },

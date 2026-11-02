@@ -60,6 +60,13 @@ export function DraftRow({ card, open, selected, readOnly, onToggle, onTick, onD
             {card.status === "draft" && card.channel !== "call_task" && card.body === null && !card.drafting ? <Badge tone="neutral">No draft yet</Badge> : null}
             {card.bounced ? <Badge tone="danger">Bounced</Badge> : card.error ? <Badge tone="warning">Needs you</Badge> : null}
             {card.status === "held" ? <Badge tone="warning">Held</Badge> : null}
+            {card.contact.email_check?.doubts?.length ? (
+              <Tooltip content={card.contact.email_check.doubts.join(" ")}>
+                <span>
+                  <Badge tone="warning">Email may be wrong</Badge>
+                </span>
+              </Tooltip>
+            ) : null}
             {card.watchtower ? (
               <Tooltip content={card.watchtower_detail ?? `Watchtower: ${card.watchtower}`}>
                 <span>

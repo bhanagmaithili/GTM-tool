@@ -1,0 +1,81 @@
+{
+  "id": "rep-email-check",
+  "title": "Check an email before you send",
+  "personas": [
+    "ae",
+    "sdr"
+  ],
+  "feature": "review_send",
+  "spec_sections": [
+    "38"
+  ],
+  "release": "v4.1",
+  "version": "v4.1",
+  "duration_min": 2,
+  "sandbox": "review_send_v1",
+  "routes": [
+    "/review-send"
+  ],
+  "summary": "Most cards need nothing. When an address looks wrong the card says why, and one click checks it before you approve.",
+  "learned": [
+    "What \"Email may be wrong\" means",
+    "Checking an address with Validate email",
+    "What to do with each answer"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/review-send",
+      "target": "nav-review-send",
+      "text": "Most emails on file are fine, so most cards show nothing extra. Read the words and approve as usual.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "A card shows \"Email may be wrong\" only when something looks off: it bounced before, it's at another company, they may have left, it's a personal or shared mailbox, it has a weak grade, or it doesn't look like their name. The card says which.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "text": "Click Validate email to check it. It takes a few seconds, and you can keep working while it runs. Each check is one MoltSets lookup, and you have 40 a day, so use it when you're unsure.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "text": "The check found a different address. What do you do?",
+      "action": "choose",
+      "choices": {
+        "use": {
+          "label": "Use this one",
+          "then": "s5-use"
+        },
+        "keep": {
+          "label": "Keep the old one",
+          "then": "s5-keep"
+        }
+      }
+    },
+    {
+      "id": "s5-use",
+      "text": "Use this one puts the new address on their record, so this draft and the ones after it go there.",
+      "action": "next",
+      "next": "s6"
+    },
+    {
+      "id": "s5-keep",
+      "text": "Keep the old one leaves the record as it is. Do this when you know the address on file is right.",
+      "action": "next",
+      "next": "s6"
+    },
+    {
+      "id": "s6",
+      "text": "If it says they've moved, Skip this person ends their campaign, and Send anyway keeps it going. If it couldn't confirm the address, you decide. An address that bounced can't be sent to until a new one is found.",
+      "action": "next"
+    },
+    {
+      "id": "s7",
+      "text": "You can also check from a prospect's page, or use Validate flagged emails on a campaign's People tab to check everyone flagged, 50 at a time. An address you've checked isn't looked up again for 90 days unless it bounces.",
+      "action": "next"
+    }
+  ]
+}

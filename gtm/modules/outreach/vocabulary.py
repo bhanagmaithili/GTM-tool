@@ -43,6 +43,7 @@ INBOX_PAUSED = "paused"
 INBOX_DISCONNECTED = "disconnected"
 BOUNCE_HOLD = "Their email bounced. Prospecting is looking for a new one."
 ELSEWHERE_HOLD = "Their email is at another company, so they may have left. Check before you reach out."
+GRADE_HOLD = "Their email can't be sent to: it isn't graded A or B."
 
 # A reply, and what the rep does about it (spec 24).
 REPLY_SLOT = "reply_agent"
