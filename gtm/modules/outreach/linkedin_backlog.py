@@ -4,7 +4,7 @@ from __future__ import annotations
 from collections import Counter
 from datetime import datetime
 
-from sqlalchemy import select, update
+from sqlalchemy import and_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.linkedin_send.settings import sending_on
@@ -22,14 +22,16 @@ _t = engine.tasks
 async def convert(session: AsyncSession, *, apply: bool, now: datetime) -> Counter[tuple[str, str]]:
     """(rep, what happens) for every open manual LinkedIn task on a running campaign. Changes nothing unless told to apply. Safe to run again, and again once a rep connects Watchtower."""
     rows = (await session.execute(
-        select(RunRecord, StepRecord, EnrollmentRecord, ProspectRecord, UserRecord.name)
-        .join(_t, _t.c.id == RunRecord.task_id).join(StepRecord, StepRecord.id == RunRecord.step_id).join(EnrollmentRecord, EnrollmentRecord.id == RunRecord.enrollment_id)
+        select(RunRecord, StepRecord, EnrollmentRecord, ProspectRecord, UserRecord.name, _t.c.id)
+        .join(StepRecord, StepRecord.id == RunRecord.step_id).join(EnrollmentRecord, EnrollmentRecord.id == RunRecord.enrollment_id)
+        # Tasks from before the run kept its task's id match on the enrollment and the step, as the screens do.
+        .join(_t, and_(_t.c.enrollment_id == RunRecord.enrollment_id, _t.c.step_id == RunRecord.step_id))
         .join(ProspectRecord, ProspectRecord.id == EnrollmentRecord.contact_id).outerjoin(UserRecord, UserRecord.id == EnrollmentRecord.sender_id)
         .where(_t.c.status == "open", RunRecord.outcome == MANUAL_TASK, StepRecord.kind == "linkedin", EnrollmentRecord.status == "active")
     )).all()  # fmt: skip
     done: Counter[tuple[str, str]] = Counter()
     conf = await engine.settings(session)
-    for run, step, enrollment, contact, rep in rows:
+    for run, step, enrollment, contact, rep, task_id in rows:
         has_draft = await session.scalar(select(OutreachDraftRecord.id).where(OutreachDraftRecord.run_id == run.id).limit(1)) is not None
         on = await sending_on(session, enrollment.sender_id)
         outcome = await linkedin_rules.decide(session, step, contact.id, enrollment.sender_id, logged_status=contact.linkedin_status) if on else linkedin_rules.MANUAL
@@ -43,8 +45,10 @@ async def convert(session: AsyncSession, *, apply: bool, now: datetime) -> Count
             _, account, sender = await engine.person(session, enrollment)
             session.add(making.blank_draft(enrollment, run, step, contact.id, contact.company_id, thread=None, values=engine.merge_values(contact, account, sender), conf=conf, now=now))
         if outcome == linkedin_rules.MANUAL:
+            # So doing either the task or the note closes the other.
+            run.task_id, run.updated_at = task_id, now
             continue
-        await session.execute(update(_t).where(_t.c.id == run.task_id).values(status="dismissed", completed_at=now, updated_at=now))
+        await session.execute(update(_t).where(_t.c.id == task_id).values(status="dismissed", completed_at=now, updated_at=now))
         run.task_id, run.updated_at = None, now
         if outcome == linkedin_rules.DRAFT:
             run.status, run.outcome, run.done_at, run.due_at = "waiting", None, None, now

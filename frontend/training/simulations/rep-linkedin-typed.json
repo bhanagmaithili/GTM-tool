@@ -1,0 +1,52 @@
+{
+  "id": "rep-linkedin-typed",
+  "title": "Send LinkedIn messages from the CRM",
+  "personas": [
+    "ae",
+    "sdr"
+  ],
+  "feature": "linkedin",
+  "spec_sections": [],
+  "release": "v4.3",
+  "version": "v4.3",
+  "duration_min": 2,
+  "sandbox": "prospects_v1",
+  "routes": [
+    "/prospects"
+  ],
+  "summary": "With Watchtower connected, the LinkedIn window sends what you typed from your own LinkedIn, and every campaign LinkedIn step gets its note written.",
+  "learned": [
+    "Checking Watchtower is connected",
+    "Send through Watchtower",
+    "Where campaign notes go"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/prospects",
+      "target": "prospects-reach-0",
+      "text": "Press the LinkedIn icon on anyone to open the LinkedIn window, as before.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "If Watchtower has checked in from your browser, the window has Send through Watchtower, for a connection request or a message. It goes from your own LinkedIn, in your working hours and inside your daily limits, so it may not go that minute.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "text": "If it says Watchtower hasn't checked in, open LinkedIn in the browser where it's installed and make sure you're signed in. Until then, copy your message across, send it there, and press Mark sent.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "text": "InMail stays by hand. If a message can't go, you get a task with your own words in it, so nothing is lost. Anyone you couldn't reach in a campaign, like do not contact, can't be reached here either.",
+      "action": "next"
+    },
+    {
+      "id": "s5",
+      "text": "Campaign LinkedIn steps now come with their note written. With Watchtower connected, you approve it on Review & send and Watchtower sends it. Without it, the note is on your task to copy across.",
+      "action": "next"
+    }
+  ]
+}

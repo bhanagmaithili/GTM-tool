@@ -1,0 +1,40 @@
+{
+  "id": "rep-signature-test-mail",
+  "title": "Write your signature and test it",
+  "personas": [
+    "ae",
+    "sdr"
+  ],
+  "feature": "settings",
+  "spec_sections": [],
+  "release": "v4.3",
+  "version": "v4.3",
+  "duration_min": 1,
+  "sandbox": "settings_rep_v1",
+  "routes": [
+    "/settings/inboxes"
+  ],
+  "summary": "Write your own signature for your main mailbox and each outreach inbox, then send yourself a test to see how it looks.",
+  "learned": [
+    "Where to write your signature",
+    "Sending yourself a test mail"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings/inboxes",
+      "text": "Settings → My outreach inboxes is where you write your signature. Your main mailbox has one, and so does each outreach inbox.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "It goes under everything sent from that address, and every email box shows it under your words. With a signature set, the CRM stops adding its own \"Best,\" and your first name.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "text": "Send test mail sends one email to your own address only, with [Test] in the subject, and it doesn't count against your daily cap. It's off on an inbox that's still warming up.",
+      "action": "next"
+    }
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "id": "prospects-override",
+  "title": "Override a sequence blocker",
+  "personas": [
+    "ae",
+    "admin"
+  ],
+  "feature": "prospects",
+  "spec_sections": [],
+  "release": "v4.3",
+  "version": "v4.3",
+  "duration_min": 1,
+  "sandbox": "prospects_v1",
+  "routes": [
+    "/prospects"
+  ],
+  "summary": "Add someone to a sequence past a blocker when you judge it's right, with a reason that goes on the record.",
+  "learned": [
+    "What you can override",
+    "What can't be overridden",
+    "Where your reason goes"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/prospects",
+      "target": "prospects-views",
+      "text": "When you add people to a sequence, the window groups anyone held back by why, with Override next to the ones that are your call.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "You can override: a teammate contacted them recently, an open or late deal on the account, an account set aside as not a fit, a cool-down, and a recent good reply.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "text": "Nobody can override do not contact, opted out, bounced, an account marked DND, not interested, a booked meeting or an existing reply. An SDR sees the reasons and no button.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "text": "Override asks why, and your reason goes on their timeline and in the access log with your name. It only lets them join. Every email still waits for a rep's approval, and the beacon.li rule still applies.",
+      "action": "next"
+    }
+  ]
+}

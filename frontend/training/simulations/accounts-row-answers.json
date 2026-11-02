@@ -1,0 +1,44 @@
+{
+  "id": "accounts-row-answers",
+  "title": "How an account has gone, on its row",
+  "personas": [
+    "ae",
+    "sdr",
+    "admin",
+    "annie"
+  ],
+  "feature": "accounts",
+  "spec_sections": [],
+  "release": "v4.3",
+  "version": "v4.3",
+  "duration_min": 1,
+  "sandbox": "accounts_v1",
+  "routes": [
+    "/accounts"
+  ],
+  "summary": "Every account's row now says who's been reached and how they answered, even with no campaign running.",
+  "learned": [
+    "Reading the Outreach column",
+    "What's back on an account's page"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/accounts",
+      "target": "accounts-count-line",
+      "text": "The Outreach column now covers every account. With no campaign running, it reads like \"No campaign · 3 days ago · 10 reached · 2 positive · 1 negative\".",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "accounts-row-0",
+      "text": "Hover it for the same words as the People tab, or click it to open the People tab. It doesn't put the account in a campaign, so the No campaign filter and count are unchanged.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "text": "On an account's page, Why this status is back in Where it stands, and Added is under More details.",
+      "action": "next"
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "id": "my-day-snooze",
+  "title": "Snooze from your queue",
+  "personas": [
+    "ae",
+    "sdr"
+  ],
+  "feature": "my_day",
+  "spec_sections": [],
+  "release": "v4.3",
+  "version": "v4.3",
+  "duration_min": 1,
+  "sandbox": "my_day_v1",
+  "routes": [
+    "/my-day"
+  ],
+  "summary": "Calls and other work rows now have a Snooze button right on the row.",
+  "learned": [
+    "Snoozing a row or a group",
+    "Undo, and the s key"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/my-day",
+      "target": "myday-queue",
+      "text": "Calls, call groups and most other work rows now have Snooze on the row: In 3 hours, Tomorrow morning, Next Monday or In a week. New leads don't, because the 24-hour pickup is the point.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "Snoozing a group moves all of it, and you can Undo. The s key snoozes the highlighted row. Keys now only act on a row that looks selected, so a stray key can't mark the wrong one done.",
+      "action": "next"
+    }
+  ]
+}

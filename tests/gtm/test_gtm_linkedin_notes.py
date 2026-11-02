@@ -115,6 +115,10 @@ async def _old_manual_task(session, rep):
     contact, enrollment = await _campaign(session, rep)
     side = await _side_run(session, enrollment)
     await session.execute(text("DELETE FROM outreach_draft WHERE run_id = :id"), {"id": side.id})
+    # Production's side runs from then don't hold their task's id.
+    task_id, side.task_id = side.task_id, None
+    await session.flush()
+    side.old_task_id = task_id
     return contact, enrollment, side
 
 
@@ -127,17 +131,29 @@ async def test_the_backlog_changes_nothing_until_applied_and_can_run_again(db_se
 
     await linkedin_backlog.convert(db_session, apply=True, now=WORKING)
     draft = await _draft(db_session, side.id)
-    assert draft is not None and (await _task_of(db_session, side)).status == "open"
+    assert draft is not None and side.task_id == side.old_task_id and (await _task_of(db_session, side)).status == "open"
+    # Done by hand now, the task closes its note.
+    draft.body = "Hi Dana"
+    await engine.complete_task(db_session, side.task_id)
+    assert (await _draft(db_session, side.id)).status == "sent"
 
+    assert not await linkedin_backlog.convert(db_session, apply=True, now=WORKING)
+    assert await db_session.scalar(select(OutreachDraftRecord.id).where(OutreachDraftRecord.run_id == side.id).limit(2)) == draft.id
+
+
+async def test_running_the_backlog_twice_writes_one_note(db_session):
+    rep = await rep_actor(db_session)
+    _, _, side = await _old_manual_task(db_session, rep)
+    await linkedin_backlog.convert(db_session, apply=True, now=WORKING)
     again = await linkedin_backlog.convert(db_session, apply=True, now=WORKING)
     assert list(again)[0][1] == "already has its note, task stays"
-    assert await db_session.scalar(select(OutreachDraftRecord.id).where(OutreachDraftRecord.run_id == side.id).limit(2)) == draft.id
+    assert len((await db_session.scalars(select(OutreachDraftRecord.id).where(OutreachDraftRecord.run_id == side.id))).all()) == 1
 
 
 async def test_once_watchtower_is_connected_the_backlog_moves_to_review_and_send(db_session):
     rep = await rep_actor(db_session)
     _, enrollment, side = await _old_manual_task(db_session, rep)
-    task_id, step_number = side.task_id, side.step_number
+    task_id, step_number = side.old_task_id, side.step_number
     (await send_settings.rep_of(db_session, rep.user_id)).last_poll_at = WORKING
     seen = await linkedin_backlog.convert(db_session, apply=True, now=WORKING)
     assert list(seen)[0][1] == "moves to Review & send"

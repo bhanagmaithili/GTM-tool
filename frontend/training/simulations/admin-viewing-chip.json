@@ -1,0 +1,34 @@
+{
+  "id": "admin-viewing-chip",
+  "title": "See the CRM as a teammate",
+  "personas": [
+    "admin"
+  ],
+  "feature": "my_day",
+  "spec_sections": [],
+  "release": "v4.3",
+  "version": "v4.3",
+  "duration_min": 1,
+  "sandbox": "my_day_v1",
+  "routes": [
+    "/my-day"
+  ],
+  "summary": "One control at the top right of every page lets you see the CRM as a teammate, and it stays as you move around.",
+  "learned": [
+    "Starting and leaving a view",
+    "What it records"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/my-day",
+      "text": "Top right of every page, Viewing: me is the one control now. Pick a teammate and every page shows what they see, and it stays as you move around and reload.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "It's read-only and goes in the access log. You stay on the page you're on, and Exit brings you back. Admins and the Head of Sales are asked why. The CEO and superadmins aren't.",
+      "action": "next"
+    }
+  ]
+}

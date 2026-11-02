@@ -179,3 +179,9 @@ async def test_the_analytics_release_says_what_changed_for_each_persona_and_isnt
     release = await db_session.scalar(select(ReleaseRecord).where(ReleaseRecord.version == "v4.1-analytics"))
     assert release.required is False and set(release.notes_by_persona) == {"ae", "sdr", "admin", "annie"}
     assert release.simulation_personas == {"analytics-home": ["admin", "annie"], "analytics-my-numbers": ["ae", "sdr"]}
+
+
+async def test_the_2_nov_release_tells_each_role_what_changed(db_session):
+    release = await db_session.scalar(select(ReleaseRecord).where(ReleaseRecord.version == "v4.3-2-nov"))
+    assert release.required is False and set(release.notes_by_persona) == {"ae", "sdr", "admin", "annie"}
+    assert set(release.simulation_personas) == set(release.simulation_ids) and "rep-what-goes-out" in release.simulation_ids

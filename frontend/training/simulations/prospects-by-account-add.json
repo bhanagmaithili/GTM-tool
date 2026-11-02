@@ -1,0 +1,50 @@
+{
+  "id": "prospects-by-account-add",
+  "title": "Prospects by account, and adding everyone",
+  "personas": [
+    "ae",
+    "sdr",
+    "admin"
+  ],
+  "feature": "prospects",
+  "spec_sections": [],
+  "release": "v4.3",
+  "version": "v4.3",
+  "duration_min": 2,
+  "sandbox": "prospects_v1",
+  "routes": [
+    "/prospects"
+  ],
+  "summary": "See people grouped under their account with how the account has gone, and add a whole selection or account to a sequence from the list.",
+  "learned": [
+    "The By account view",
+    "Adding people to a sequence from the list",
+    "What's back on a person's page"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/prospects",
+      "target": "prospects-views",
+      "text": "People and By account now sit at the top right of the list, for everyone. By account groups people under each account, in account order.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "prospects-count-line",
+      "text": "Each account's header says how it's gone, like \"10 people, 7 reached, 1 positive, 2 no reply yet\", and has Add everyone.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "text": "In the People view, tick people or use Select all, and Add to a sequence is on the bar at the bottom. It opens the same window as on an account's People tab, and says who can't join and why.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "target": "prospects-row-0",
+      "text": "On a person's page, what happened at each meeting is back at the top of Activity, with summary, next steps and who spoke. The account's Summary, Why they fit and Why now are back on Overview.",
+      "action": "next"
+    }
+  ]
+}

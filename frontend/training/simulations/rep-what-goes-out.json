@@ -1,0 +1,62 @@
+{
+  "id": "rep-what-goes-out",
+  "title": "How your emails go out now",
+  "personas": [
+    "ae",
+    "sdr"
+  ],
+  "feature": "review_send",
+  "spec_sections": [],
+  "release": "v4.3",
+  "version": "v4.3",
+  "duration_min": 3,
+  "sandbox": "review_send_v1",
+  "routes": [
+    "/review-send"
+  ],
+  "summary": "Drafts come tidied into paragraphs, every email box says which address it sends from, and two things stop a send until they're fixed.",
+  "learned": [
+    "What the CRM tidies by itself",
+    "What stops a send and what only warns",
+    "Which address an email goes from, and why"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/review-send",
+      "target": "nav-review-send",
+      "text": "Every email now gets a check on how it reads, when it's written and again when you approve or send it. Most drafts need nothing from you.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "A draft that arrives as one block gets split into short paragraphs, with a greeting, the closing question on its own line, and a sign-off if there's no signature. The card says what was tidied, so you can read it first.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "text": "Two things stop Approve or Send until they're fixed: one long block of text, and a leftover placeholder like {{meeting_date}}. If you wrote it yourself, your words are never changed for you. You see Tidy it, and you press Use this if you want it.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "text": "Tone warnings are only advice: a stock phrase, opening on their job title, shouting, or running long. An AI read may add one when you open a draft or press Send. You can always send anyway.",
+      "action": "next"
+    },
+    {
+      "id": "s5",
+      "text": "Top right of every email box, Sending from shows the real address, and whether it's your own email or an outreach inbox. Check it before you send.",
+      "action": "next"
+    },
+    {
+      "id": "s6",
+      "text": "Anyone on a deal at Demo scheduled or later, or at that deal's account, only gets email from your own beacon.li address. If your Gmail isn't connected, the email waits and says so. It never falls back to an outreach inbox, so connect Gmail in Settings → Connections.",
+      "action": "next"
+    },
+    {
+      "id": "s7",
+      "text": "Email boxes now have bold, links and lists, and the person sees what you see. \"Not written\" on a draft means the agent had no research to write from. Regenerate it once there is some, or write your own.",
+      "action": "next"
+    }
+  ]
+}

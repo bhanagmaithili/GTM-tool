@@ -130,6 +130,8 @@ After backend changes:
 
 ## AI Agent Operating Style
 
+Any release that changes what people see or do ships with its What's new in the same deploy: a `release` row with notes by persona, and a simulation in `frontend/training/simulations/` for each new way of working. It's part of ready to deploy, like tests. A fix with nothing new to learn needs no simulation, but the deployment doc says so.
+
 - Inspect existing code before editing.
 - Prefer `rg` for search.
 - Make precise, minimal edits.
