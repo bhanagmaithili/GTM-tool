@@ -9,7 +9,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
-from gtm.modules.dealcycle import momentum, store
+from gtm.modules.dealcycle import contract, momentum, store
 from gtm.modules.dealcycle.models import CommitmentRecord, DealDocumentRecord, DealDraftRecord, DealStateRecord, MeetingStateRecord
 from gtm.modules.dealcycle.schemas import (
     CommitmentView, CycleAttachment, CycleCard, CyclePage, DealCycleView, MeetingView, MyDeal, MyDealCycle, MyDecision, MyMeeting, MyMissingNotes, SuggestedUpdate,
@@ -126,7 +126,7 @@ async def deal_view(session: AsyncSession, actor: Actor, deal_id: uuid.UUID, now
     return DealCycleView(
         deal_id=deal_id, watch_flags=reading.flags, note=state.deal_note if state else None, note_at=state.note_at if state else None,
         brief=state.brief if state else None, highlights=state.highlights if state else None, attendees=(state.attendees or []) if state else [], brief_at=state.brief_at if state else None, assessment=state.assessment if state else None, assessed_at=state.assessed_at if state else None,
-        suggested_updates=[SuggestedUpdate(**item) for item in (state.suggested_updates or []) if item.get("status") == "open"] if state else [], prep=state.prep if state else None, answers=(state.answers or []) if state else [], alerts=(state.alerts or []) if state else [],
+        suggested_updates=[SuggestedUpdate(**item) for item in (state.suggested_updates or []) if item.get("status") == "open"] if state else [], prep=contract.unwrap_prep(state.prep) if state else None, answers=(state.answers or []) if state else [], alerts=(state.alerts or []) if state else [],
         commitments=[CommitmentView(
             id=row.id, owner_side=row.owner_side, owner=user_names.get(row.user_id) if row.user_id else contact_names.get(row.owner_contact_id), text=row.text, due_at=row.due_at, status=row.status, overdue=row.status == OPEN and row.due_at is not None and row.due_at < now, source=row.source,
         ) for row in commitments],

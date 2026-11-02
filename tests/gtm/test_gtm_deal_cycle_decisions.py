@@ -588,3 +588,30 @@ def test_a_flowchart_source_exists_for_each_chart():
 
 def test_contract_says_which_replies_count_as_positive():
     assert contract.ANSWERED in contract.POSITIVE and contract.DECLINE not in contract.POSITIVE
+
+
+def test_prep_in_a_block_is_unwrapped_and_its_momentum_reason_is_kept():
+    reading = contract.read({"prep": {"prep": {"objective": "Agree a pilot"}, "deal_note": {"stands": "Waiting"}, "momentum": "stalled", "momentum_reason": "No reply in two weeks", "alerts": ["Risk"]}})
+    assert reading.prep == {"objective": "Agree a pilot"}
+    assert reading.deal_note == {"stands": "Waiting"} and reading.momentum == "stalled" and reading.alerts == ["Risk"]
+    assert reading.momentum_reason == "No reply in two weeks" and reading.unread == []
+
+
+def test_a_saved_prep_block_reads_the_same_and_a_flat_one_is_untouched():
+    assert contract.unwrap_prep({"prep": {"objective": "Agree a pilot"}, "deal_note": "Waiting"}) == {"objective": "Agree a pilot"}
+    assert contract.unwrap_prep({"objective": "Agree a pilot"}) == {"objective": "Agree a pilot"}
+    assert contract.unwrap_prep(None) is None
+
+
+async def test_a_run_with_no_invite_tells_whoever_sends_the_intro_why_there_isnt_one(db_session):
+    ae, sdr, _, deal = await scene(db_session)
+    output = {"brief": "Brief", "highlights": "Highlights", "intro": {"drafts": [], "missing_collateral": ["meeting title", "date", "attendees"]}}
+    await finish(db_session, await fake_run(db_session, deal, event=BOOKED), output)
+    who = sdr.user_id if deal.sdr_id else ae.user_id
+    told = (await db_session.execute(text("SELECT title, body FROM notifications WHERE user_id = :id AND title LIKE 'No intro yet%'"), {"id": who})).all()
+    assert len(told) == 1 and "meeting title, date, attendees" in told[0].body
+
+
+def test_a_written_intro_says_nothing_about_what_was_missing():
+    reading = contract.read({"intro": {"drafts": [{"prompt_key": "deal.intro_email", "to": ["a@b.example"], "subject": "Hi", "body": "Hello"}], "missing_collateral": ["explainer video"]}})
+    assert reading.intro_missing is None

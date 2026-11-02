@@ -20,7 +20,7 @@ ANSWERED, RESCHEDULE, DECLINE, COLLEAGUES, OUT_OF_OFFICE = "answered_questions",
 POSITIVE = (ANSWERED, RESCHEDULE, COLLEAGUES)
 # The CRM writes these once it has checked Beacon's calendars, so a run can't promise a time nobody's looked at (spec 33.2).
 CALENDAR_DRAFTS = ("deal.reschedule_confirm", "deal.reschedule_options", "deal.cancelled")
-KNOWN = frozenset({"deal_id", "event", "brief", "highlights", "intro", "assessment", "suggested_updates", "pack", "documents", "prep", "deal_note", "momentum", "commitments", "drafts", "alerts", "reply", "loss_review", "usage", "crm_run_id"})
+KNOWN = frozenset({"deal_id", "event", "brief", "highlights", "intro", "assessment", "suggested_updates", "pack", "documents", "prep", "deal_note", "momentum", "momentum_reason", "commitments", "drafts", "alerts", "reply", "loss_review", "usage", "crm_run_id"})
 
 
 def _dict(value: Any) -> dict[str, Any]:
@@ -35,6 +35,20 @@ def _text(value: Any) -> str | None:
     return value.strip() or None if isinstance(value, str) else None
 
 
+def _missing(value: Any) -> str | None:
+    """What the agent says it still needs, in words."""
+    if isinstance(value, dict):
+        value = [*value.keys()] if all(isinstance(item, (bool, type(None))) for item in value.values()) else [*value.values()]
+    items = [str(item).strip() for item in _list(value) if str(item).strip()]
+    return ", ".join(items) or _text(value)
+
+
+def unwrap_prep(value: Any) -> Any:
+    """Studio can send the prep inside a block with the note and momentum beside it, and rows saved like that are read through this too."""
+    inner = _dict(value).get("prep")
+    return value if inner in (None, "", [], {}) else inner
+
+
 @dataclass
 class Reading:
     brief: str | None = None
@@ -47,6 +61,7 @@ class Reading:
     invite: dict[str, Any] = field(default_factory=dict)
     deal_note: Any = None
     momentum: Any = None
+    momentum_reason: str | None = None
     prep: Any = None
     commitments: Any = None
     alerts: list[Any] = field(default_factory=list)
@@ -55,6 +70,7 @@ class Reading:
     reply: dict[str, Any] | None = None
     loss_review: str | None = None
     loss_detail: dict[str, Any] | None = None
+    intro_missing: str | None = None
     unread: list[str] = field(default_factory=list)
 
 
@@ -91,13 +107,13 @@ def read(output: dict[str, Any]) -> Reading:
     suggested = output.get("suggested_updates", assessment.get("suggested_updates"))
 
     def first(key: str) -> Any:
-        return next((source[key] for source in (output, assessment, pack) if source.get(key) not in (None, "", [], {})), None)
+        return next((source[key] for source in (output, assessment, pack, _dict(output.get("prep"))) if source.get(key) not in (None, "", [], {})), None)
 
     loss = output.get("loss_review")
     reading = Reading(
         brief=_text(block.get("brief_markdown")) or _text(brief), highlights=_text(block.get("highlights_text")) or _text(output.get("highlights")),
         attendees=[item for item in _list(block.get("attendees")) if isinstance(item, dict)], assessment=assessment or None, has_updates=suggested is not None, updates=_updates_of(suggested),
-        next_meeting=_dict(_dict(suggested).get("next_meeting")), invite=_dict(pack.get("invite")), deal_note=first("deal_note"), momentum=first("momentum"), prep=output.get("prep"), commitments=first("commitments"),
+        next_meeting=_dict(_dict(suggested).get("next_meeting")), invite=_dict(pack.get("invite")), deal_note=first("deal_note"), momentum=first("momentum"), prep=unwrap_prep(output.get("prep")), momentum_reason=_text(first("momentum_reason")), intro_missing=None if _list(intro.get("drafts")) else _missing(intro.get("missing_collateral")), commitments=first("commitments"),
         alerts=_list(first("alerts")), drafts=[item for source in (output, intro, pack) for item in _list(source.get("drafts")) if isinstance(item, dict)], documents=output.get("documents") or pack.get("documents"),
         reply=output["reply"] if isinstance(output.get("reply"), dict) else None, loss_review=loss_text(loss) if isinstance(loss, dict) else _text(loss), loss_detail=loss if isinstance(loss, dict) else None,
     )  # fmt: skip
