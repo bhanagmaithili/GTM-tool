@@ -1,6 +1,10 @@
+import { keepPreviousData } from "@tanstack/react-query";
+import { useMemo } from "react";
 import { Link } from "react-router-dom";
 
 import type { ProspectListItem, ProspectOptions } from "@/shared/api/generated/model";
+import { summaryLine } from "@/features/timeline/summaryLine";
+import { useGetCampaignTimelineSummaries } from "@/shared/api/generated/timeline/timeline";
 import { formatRelative } from "@/shared/lib/format";
 import { Avatar, Skeleton } from "@/shared/ui";
 import { CampaignCell } from "./CampaignCell";
@@ -27,6 +31,9 @@ interface Props {
 
 /** An AE's people under each account, with the account's story in one line. */
 export function AccountGroups({ rows, options, now, linkState, onCall }: Props) {
+  const accountIds = useMemo(() => [...new Set((rows ?? []).flatMap((row) => (row.account ? [row.account.id] : [])))], [rows]);
+  // Everyone at each account, as on its People tab, not just who's on this page. Until it's in, the page's own count stands in.
+  const summaries = useGetCampaignTimelineSummaries({ account_id: accountIds }, { query: { enabled: accountIds.length > 0, placeholderData: keepPreviousData, staleTime: 60_000 } });
   if (!rows) return <Skeleton className="m-4 h-64" />;
   const groups = new Map<string, ProspectListItem[]>();
   for (const row of rows) groups.set(row.account?.id ?? "none", [...(groups.get(row.account?.id ?? "none") ?? []), row]);
@@ -44,11 +51,11 @@ export function AccountGroups({ rows, options, now, linkState, onCall }: Props) 
               ) : (
                 <span className="text-sm font-medium text-fg-muted">No account</span>
               )}
-              <span className="text-xs text-fg-subtle">{summaryOf(people)}</span>
+              <span className="text-xs text-fg-subtle">{account && summaries.data?.[account.id] ? summaryLine(summaries.data[account.id]) : summaryOf(people)}</span>
             </header>
             <ul className="divide-y divide-line-subtle">
               {people.map((p) => (
-                <li key={p.id} className="grid items-center gap-x-4 px-4 py-1.5 text-sm md:grid-cols-[minmax(0,2fr)_9rem_10rem_7rem_10rem_6rem] md:px-6">
+                <li key={p.id} className="grid items-center gap-x-4 px-4 py-1.5 text-sm md:grid-cols-[minmax(0,2fr)_9rem_10rem_10rem_9rem_6rem] md:px-6">
                   <Link to={`/prospects/${p.id}`} state={linkState} className="flex min-w-0 items-center gap-2.5">
                     <Avatar name={p.name} />
                     <span className="min-w-0">

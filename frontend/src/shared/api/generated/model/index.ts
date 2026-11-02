@@ -931,6 +931,8 @@ export * from './getAnalyticsOutcomesParams';
 export * from './getAnalyticsRisksParams';
 export * from './getAttainmentParams';
 export * from './getCampaignTimelineParams';
+export * from './getCampaignTimelineSummaries200';
+export * from './getCampaignTimelineSummariesParams';
 export * from './getDealCycleReviewParams';
 export * from './getDealTimelineKindItem';
 export * from './getDealTimelineParams';

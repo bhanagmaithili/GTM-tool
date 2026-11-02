@@ -27786,7 +27786,7 @@
         "type": "object"
       },
       "ProspectCampaign": {
-        "description": "The sequence someone is in now. Section 37 fills in how the latest touch landed.",
+        "description": "The sequence someone is in now, and how it's gone with them in it.",
         "properties": {
           "latest_state": {
             "anyOf": [
@@ -27804,6 +27804,7 @@
                 "type": "null"
               }
             ],
+            "description": "Their latest answer since this campaign began, else sent if anything has gone, else planned.",
             "title": "Latest State"
           },
           "of": {
@@ -45378,6 +45379,63 @@
           }
         },
         "summary": "Get Campaign Timeline",
+        "tags": [
+          "timeline"
+        ]
+      }
+    },
+    "/api/v2/campaign-timeline/summaries": {
+      "get": {
+        "description": "The line above a People tab, for several accounts at once. An account with nobody at it isn't listed.",
+        "operationId": "get_campaign_timeline_summaries",
+        "parameters": [
+          {
+            "description": "The accounts on a page of a list.",
+            "in": "query",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "description": "The accounts on a page of a list.",
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "maxItems": 100,
+              "title": "Account Id",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/TimelineSummary"
+                  },
+                  "propertyNames": {
+                    "format": "uuid"
+                  },
+                  "title": "Response Get Campaign Timeline Summaries",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Campaign Timeline Summaries",
         "tags": [
           "timeline"
         ]

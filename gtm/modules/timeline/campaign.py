@@ -161,6 +161,15 @@ async def read(session: AsyncSession, people: list[ProspectRecord]) -> list[tupl
     return out
 
 
+async def rows_by_account(session: AsyncSession, account_ids: list[uuid.UUID]) -> dict[uuid.UUID, list[builder.PersonRow]]:
+    """Everyone at these accounts, read together."""
+    people = list((await session.scalars(select(ProspectRecord).where(ProspectRecord.company_id.in_(account_ids)))).all())
+    found: dict[uuid.UUID, list[builder.PersonRow]] = {}
+    for person, row in await read(session, people):
+        found.setdefault(person.company_id, []).append(row)
+    return found
+
+
 def _pace_out(pace: pacing.Pace) -> PersonPace:
     step = pace.step
     return PersonPace(
@@ -185,6 +194,12 @@ async def timeline_for(session: AsyncSession, people: list[ProspectRecord]) -> C
         for person, row in built
     ]  # fmt: skip
     return CampaignTimeline(summary=TimelineSummary(**builder.summarize([row for _person, row in built])), rows=rows)
+
+
+@router.get("/summaries", response_model=dict[uuid.UUID, TimelineSummary])
+async def get_campaign_timeline_summaries(session: DbSession, _actor: CurrentActor, account_id: Annotated[list[uuid.UUID], Query(description="The accounts on a page of a list.", max_length=100)]) -> dict[uuid.UUID, TimelineSummary]:
+    """The line above a People tab, for several accounts at once. An account with nobody at it isn't listed."""
+    return {company: TimelineSummary(**builder.summarize(rows)) for company, rows in (await rows_by_account(session, account_id)).items()}
 
 
 @router.get("", response_model=CampaignTimeline)

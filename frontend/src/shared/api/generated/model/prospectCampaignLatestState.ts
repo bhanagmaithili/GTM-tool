@@ -5,4 +5,7 @@
  * OpenAPI spec version: 2
  */
 
+/**
+ * Their latest answer since this campaign began, else sent if anything has gone, else planned.
+ */
 export type ProspectCampaignLatestState = 'planned' | 'sent' | 'positive' | 'negative' | 'meeting' | null;

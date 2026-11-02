@@ -301,6 +301,13 @@ def build(contact: Any, activities: list[Any], names: dict[uuid.UUID, str], *, l
     return PersonRow(touches=touches[-MOST_TOUCHES:], earlier=earlier, current=current)
 
 
+def latest_state(touches: list[Touch], since: datetime | None) -> str:
+    """How it's gone with them since a campaign began: their latest answer, else whether anything's gone yet."""
+    done = [touch for touch in touches if touch.state != PLANNED and (since is None or (touch.at is not None and touch.at >= since))]
+    answered = [touch for touch in done if touch.state in (POSITIVE, NEGATIVE, MEETING)]
+    return answered[-1].state if answered else SENT if done else PLANNED
+
+
 def summarize(rows: list[PersonRow]) -> dict[str, Any]:
     """The line above the grid: "6 people, 6 reached, 2 positive (touches 3 and 4), 1 not interested, 3 no reply yet"."""
     reached = positive = negative = 0

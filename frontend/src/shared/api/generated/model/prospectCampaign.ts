@@ -7,9 +7,10 @@
 import type { ProspectCampaignLatestState } from './prospectCampaignLatestState';
 
 /**
- * The sequence someone is in now. Section 37 fills in how the latest touch landed.
+ * The sequence someone is in now, and how it's gone with them in it.
  */
 export interface ProspectCampaign {
+  /** Their latest answer since this campaign began, else sent if anything has gone, else planned. */
   latest_state?: ProspectCampaignLatestState;
   of: number;
   /** Its drafts wait on Review & send, rather than sending by themselves. */

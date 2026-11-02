@@ -22,14 +22,14 @@ class AccountRef(BaseModel):
 
 
 class ProspectCampaign(BaseModel):
-    """The sequence someone is in now. Section 37 fills in how the latest touch landed."""
+    """The sequence someone is in now, and how it's gone with them in it."""
 
     sequence_id: uuid.UUID
     sequence_name: str
     step: int
     of: int
     reviewed: bool = Field(description="Its drafts wait on Review & send, rather than sending by themselves.")
-    latest_state: Literal["planned", "sent", "positive", "negative", "meeting"] | None = None
+    latest_state: Literal["planned", "sent", "positive", "negative", "meeting"] | None = Field(default=None, description="Their latest answer since this campaign began, else sent if anything has gone, else planned.")
 
 
 class ProspectListItem(BaseModel):

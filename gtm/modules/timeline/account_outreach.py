@@ -9,7 +9,6 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.timeline import campaign
 from gtm.modules.timeline import touches as builder
 from gtm.modules.timeline.pace import late_before, working_days_since
@@ -41,13 +40,10 @@ async def for_accounts(session: AsyncSession, account_ids: list[uuid.UUID], now:
     for company_id, kind, due_at in await session.execute(select(late.c.company_id, late.c.kind, late.c.due_at).where(late.c.company_id.in_(ids))):
         kinds[company_id][kind] += 1
         oldest[company_id] = min(oldest.get(company_id, due_at), due_at)
-    people = list((await session.scalars(select(ProspectRecord).where(ProspectRecord.company_id.in_(ids)))).all())
-    answers: dict[uuid.UUID, list[builder.PersonRow]] = defaultdict(list)
-    for person, row in await campaign.read(session, people):
-        answers[person.company_id].append(row)
+    answers = await campaign.rows_by_account(session, ids)
     found = {}
     for row in rows:
-        said = builder.summarize(answers[row.company_id])
+        said = builder.summarize(answers.get(row.company_id, []))
         found[row.company_id] = {
             "status": row.status, "total": int(row.total or 0), "done": int(row.done or 0), "late": int(row.late or 0), "positive": said["positive"], "negative": said["negative"],
             "late_detail": _late_detail(kinds[row.company_id], oldest[row.company_id], now) if row.company_id in oldest else None,

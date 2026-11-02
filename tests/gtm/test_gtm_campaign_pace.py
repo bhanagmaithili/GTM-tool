@@ -204,3 +204,53 @@ async def test_the_people_list_narrows_to_those_running_late(api, db_session):
     response = await api.get("/api/v2/prospects", params={"account_id": str(company), "outreach": "late"}, headers=bearer(token_for(rep.user_id)))
     assert response.status_code == 200, response.text
     assert [item["id"] for item in response.json()["items"]] == [str(late_person)]
+
+
+async def test_the_prospects_list_says_how_it_has_gone_with_someone_since_their_campaign_began(api, db_session):
+    rep = await rep_actor(db_session)
+    company, contact, enrollment = await campaign_on(db_session, rep, "Dotcorp")
+    await db_session.commit()
+
+    async def state() -> str | None:
+        response = await api.get("/api/v2/prospects", params={"account_id": str(company)}, headers=bearer(token_for(rep.user_id)))
+        assert response.status_code == 200, response.text
+        return response.json()["items"][0]["campaign"]["latest_state"]
+
+    assert await state() == "planned"
+    # What happened before this campaign began isn't how this one's going.
+    before = enrollment.enrolled_at - timedelta(days=30)
+    await email(db_session, contact, before, event="email_sent")
+    await email(db_session, contact, before + timedelta(days=1), event="lead_not_interested")
+    await db_session.commit()
+    assert await state() == "planned"
+
+    await email(db_session, contact, enrollment.enrolled_at + timedelta(minutes=1), event="email_sent")
+    await db_session.commit()
+    assert await state() == "sent"
+
+    await email(db_session, contact, enrollment.enrolled_at + timedelta(minutes=2), event="lead_interested")
+    await db_session.commit()
+    assert await state() == "positive"
+
+    # A later touch with no answer yet doesn't hide the answer.
+    await email(db_session, contact, enrollment.enrolled_at + timedelta(minutes=30), event="email_sent")
+    await db_session.commit()
+    assert await state() == "positive"
+
+
+async def test_the_summaries_match_what_each_accounts_people_tab_says(api, db_session):
+    rep = await rep_actor(db_session)
+    first, contact, enrollment = await campaign_on(db_session, rep, "Sumone")
+    second, _other, _run = await campaign_on(db_session, rep, "Sumtwo")
+    await email(db_session, contact, enrollment.enrolled_at + timedelta(minutes=1), event="email_sent")
+    await email(db_session, contact, enrollment.enrolled_at + timedelta(minutes=2), event="lead_interested")
+    await db_session.commit()
+
+    response = await api.get("/api/v2/campaign-timeline/summaries", params={"account_id": [str(first), str(second)]}, headers=bearer(token_for(rep.user_id)))
+    assert response.status_code == 200, response.text
+    found = response.json()
+    assert found[str(first)] == (await timeline(api, db_session, account_id=str(first)))["summary"]
+    assert found[str(second)] == (await timeline(api, db_session, account_id=str(second)))["summary"]
+    assert found[str(first)]["positive"] == 1 and found[str(second)]["positive"] == 0
+
+    assert (await api.get("/api/v2/campaign-timeline/summaries", headers=bearer(token_for(rep.user_id)))).status_code == 422
