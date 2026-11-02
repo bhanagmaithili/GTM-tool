@@ -148,6 +148,7 @@ async def test_filling_roles_from_titles_changes_nothing_until_told_and_never_re
     empty = await make_prospect(db_session, account, email="a@roles.com", title="VP Professional Services", buying_role=None)
     has_one = await make_prospect(db_session, account, email="b@roles.com", title="VP Professional Services", buying_role="signer")
     no_title = await make_prospect(db_session, account, email="c@roles.com", title=None, buying_role=None)
+    marketing = await make_prospect(db_session, account, email="d@roles.com", title="VP Professional Services", buying_role=None, lead_origin="marketing")
     await db_session.commit()
 
     dry = await fill_roles_from_titles.fill(db_session, apply=False, now=NOW)
@@ -157,6 +158,9 @@ async def test_filling_roles_from_titles_changes_nothing_until_told_and_never_re
 
     await fill_roles_from_titles.fill(db_session, apply=True, now=NOW + timedelta(minutes=1))
     db_session.expire_all()
-    assert (await db_session.get(ProspectRecord, empty)).buying_role == "economic_buyer"
+    filled = await db_session.get(ProspectRecord, empty)
+    assert filled.buying_role == "economic_buyer"
+    assert filled.enrichment_data["_provenance"]["buying_role"]["source"] == "title_rule", "so prospecting's answer can replace it"
     assert (await db_session.get(ProspectRecord, has_one)).buying_role == "signer"
     assert (await db_session.get(ProspectRecord, no_title)).buying_role is None
+    assert (await db_session.get(ProspectRecord, marketing)).buying_role is None, "only the default Sales list"
