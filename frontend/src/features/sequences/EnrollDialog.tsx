@@ -8,6 +8,7 @@ import { isApiError } from "@/shared/api/http";
 import { useDebounced } from "@/shared/lib/useDebounced";
 import { useMe } from "@/shared/session/me";
 import { Button, Dialog, Field, Input, Segmented, Select, Spinner, Switch, toast } from "@/shared/ui";
+import { EnrollBlockers } from "./EnrollBlockers";
 import { people } from "./labels";
 import { ProspectSearch, type Picked } from "./ProspectSearch";
 import { useRefreshSequences } from "./useRefreshSequences";
@@ -82,6 +83,10 @@ export function EnrollDialog({ sequence, prospectIds, resolve, account, onClose,
   const fresh = variables && key === `${variables.sequenceId}|${variables.data.send_as}|${variables.data.prospect_ids.join(",")}` ? checks : undefined;
   const ok = fresh?.filter((row) => row.ok).length ?? 0;
   const blocked = fresh?.filter((row) => !row.ok) ?? [];
+  // Nothing is overridden until an AE or admin says why, person by person or a group at once. The server checks it again.
+  const [overrides, setOverrides] = useState<Record<string, string>>({});
+  const letPast = blocked.filter((row) => row.can_override && overrides[row.prospect_id]);
+  const adding = ok + letPast.length;
 
   const enroll = useEnrollPeople();
   const submit = async () => {
@@ -89,7 +94,7 @@ export function EnrollDialog({ sequence, prospectIds, resolve, account, onClose,
     try {
       const result = await enroll.mutateAsync({
         sequenceId,
-        data: { prospect_ids: ids, send_as: sendAs, start_at: later && start ? new Date(start).toISOString() : null, stagger_days: ids.length > 1 ? stagger : 0, as_account: together, everyone },
+        data: { prospect_ids: ids, overrides: letPast.map((row) => ({ prospect_id: row.prospect_id, reason: overrides[row.prospect_id] })), send_as: sendAs, start_at: later && start ? new Date(start).toISOString() : null, stagger_days: ids.length > 1 ? stagger : 0, as_account: together, everyone },
       });
       const reasons = [...new Set(result.skipped.map((row) => row.reason).filter(Boolean))].slice(0, 2).join("; ");
       const waiting = result.queued ? `${people(result.queued)} waiting for room in the day.` : "";
@@ -114,8 +119,8 @@ export function EnrollDialog({ sequence, prospectIds, resolve, account, onClose,
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="primary" loading={enroll.isPending} disabled={!sequenceId || !fresh || ok === 0 || checking} onClick={() => void submit()}>
-            {fresh ? `Add ${people(ok)}` : "Add"}
+          <Button variant="primary" loading={enroll.isPending} disabled={!sequenceId || !fresh || adding === 0 || checking} onClick={() => void submit()}>
+            {fresh ? `Add ${people(adding)}` : "Add"}
           </Button>
         </>
       }
@@ -163,18 +168,17 @@ export function EnrollDialog({ sequence, prospectIds, resolve, account, onClose,
           <p className="text-danger">{isApiError(checkError) ? checkError.message : "Couldn't check who can join"}</p>
         ) : fresh ? (
           <div className="flex flex-col gap-1.5">
-            <p className="text-fg">{ok ? `${people(ok)} can join.` : "No one here can join right now."}</p>
+            <p className="text-fg">
+              {ok ? `${people(ok)} can join.` : "No one here can join right now."}
+              {letPast.length ? ` ${people(letPast.length)} more by override.` : ""}
+            </p>
             {blocked.length ? (
-              <details className="rounded-md border border-line">
-                <summary className="cursor-pointer px-3 py-2 text-fg-muted select-none">{people(blocked.length)} can&apos;t, and why</summary>
-                <ul className="max-h-48 overflow-y-auto border-t border-line-subtle px-3 py-2">
-                  {blocked.map((row) => (
-                    <li key={row.prospect_id} className="py-0.5">
-                      <span className="text-fg">{row.name}</span> <span className="text-fg-muted">· {row.reason}</span>
-                    </li>
-                  ))}
-                </ul>
-              </details>
+              <EnrollBlockers
+                rows={blocked}
+                overrides={overrides}
+                onOverride={(chosen, reason) => setOverrides((current) => ({ ...current, ...Object.fromEntries(chosen.map((id) => [id, reason])) }))}
+                onUndo={(chosen) => setOverrides((current) => Object.fromEntries(Object.entries(current).filter(([id]) => !chosen.includes(id))))}
+              />
             ) : null}
           </div>
         ) : null}

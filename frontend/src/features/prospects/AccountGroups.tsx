@@ -1,17 +1,20 @@
 import { keepPreviousData } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { ListPlus } from "lucide-react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
 import type { ProspectListItem, ProspectOptions } from "@/shared/api/generated/model";
+import { EnrollDialog } from "@/features/sequences/EnrollDialog";
 import { summaryLine } from "@/features/timeline/summaryLine";
 import { useGetCampaignTimelineSummaries } from "@/shared/api/generated/timeline/timeline";
 import { formatRelative } from "@/shared/lib/format";
-import { Avatar, Skeleton } from "@/shared/ui";
+import { Avatar, Button, Skeleton } from "@/shared/ui";
 import { CampaignCell } from "./CampaignCell";
 import { BuyingRoleTag, TopFlag } from "./ProspectFlags";
 import { OptionTag } from "./ProspectCells";
 import { ProspectReviewActions } from "./ProspectReviewActions";
 import { ReachCell } from "./ReachCell";
+import { useRefreshProspects } from "./useRefreshProspects";
 
 function summaryOf(rows: ProspectListItem[]): string {
   const reached = rows.filter((p) => p.last_touch_at || p.calls).length;
@@ -30,10 +33,14 @@ interface Props {
   onCall?: (p: ProspectListItem) => void;
   /** On the list of who's waiting: the buttons take the place of the campaign and last touch, as in the table. */
   review?: boolean;
+  /** They may add people to a sequence, so each account offers everyone at once. */
+  canEnroll?: boolean;
 }
 
 /** People under each account, with the account's story in one line. */
-export function AccountGroups({ rows, options, now, linkState, onCall, review = false }: Props) {
+export function AccountGroups({ rows, options, now, linkState, onCall, review = false, canEnroll = false }: Props) {
+  const refresh = useRefreshProspects();
+  const [enrolling, setEnrolling] = useState<{ id: string; name: string } | null>(null);
   const accountIds = useMemo(() => [...new Set((rows ?? []).flatMap((row) => (row.account ? [row.account.id] : [])))], [rows]);
   // Everyone at each account, as on its People tab, not just who's on this page. Until it's in, the page's own count stands in.
   const summaries = useGetCampaignTimelineSummaries({ account_id: accountIds }, { query: { enabled: accountIds.length > 0, placeholderData: keepPreviousData, staleTime: 60_000 } });
@@ -46,7 +53,7 @@ export function AccountGroups({ rows, options, now, linkState, onCall, review = 
         const account = people[0].account;
         return (
           <section key={account?.id ?? "none"} className="border-b border-line">
-            <header className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 bg-surface-raised px-4 py-1.5 md:px-6">
+            <header className="flex flex-wrap items-center gap-x-3 gap-y-0.5 bg-surface-raised px-4 py-1 md:px-6">
               {account ? (
                 <Link to={`/accounts/${account.id}`} className="text-sm font-medium text-fg hover:underline">
                   {account.name}
@@ -55,6 +62,11 @@ export function AccountGroups({ rows, options, now, linkState, onCall, review = 
                 <span className="text-sm font-medium text-fg-muted">No account</span>
               )}
               <span className="text-xs text-fg-subtle">{account && summaries.data?.[account.id] ? summaryLine(summaries.data[account.id]) : summaryOf(people)}</span>
+              {account && canEnroll ? (
+                <Button size="xs" variant="ghost" className="ml-auto" onClick={() => setEnrolling(account)}>
+                  <ListPlus /> Add everyone
+                </Button>
+              ) : null}
             </header>
             <ul className="divide-y divide-line-subtle">
               {people.map((p) => (
@@ -90,6 +102,7 @@ export function AccountGroups({ rows, options, now, linkState, onCall, review = 
           </section>
         );
       })}
+      {enrolling ? <EnrollDialog account={enrolling} onClose={() => setEnrolling(null)} onDone={refresh} /> : null}
     </div>
   );
 }

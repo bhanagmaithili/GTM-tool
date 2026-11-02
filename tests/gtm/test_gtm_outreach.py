@@ -22,7 +22,7 @@ from gtm.modules.sequences import actions as sequence_actions
 from gtm.modules.sequences import engine, enroll, sending, service, templates
 from gtm.modules.sequences.manage import _store
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, SequenceRecord, StepRecord
-from gtm.modules.sequences.schemas import EnrollIn, StepIn
+from gtm.modules.sequences.schemas import EnrollIn, EnrollOverride, StepIn
 from gtm.modules.sourcing import runs
 from gtm.modules.sourcing.models import SourcingAccountRecord, StudioJobSlotRecord, StudioRunRecord
 from gtm.platform.auth import Actor
@@ -428,6 +428,30 @@ async def test_nothing_is_written_for_someone_in_cool_down_until_it_ends(db_sess
     await db_session.execute(text("UPDATE contacts SET cooldown_until = :until WHERE id = :id"), {"until": (soon() + timedelta(days=10)).date(), "id": contact})
     assert await drafter.plan(db_session, soon(), allowed=True) == 0
     assert await drafter.plan(db_session, soon() + timedelta(days=11), allowed=True) == 1
+
+
+async def test_someone_added_past_a_cool_down_gets_their_first_draft_and_nobody_elses_cool_down_changes(db_session):
+    # Dana joined before her cool-down began, so nobody overrode anything for her.
+    rep, dana, danas_draft = await drafter_scene(db_session)
+    until = (soon() + timedelta(days=10)).date()
+    await db_session.execute(text("UPDATE contacts SET cooldown_until = :until WHERE id = :id"), {"until": until, "id": dana})
+    ola = await person(db_session, rep, await company_for(db_session, rep, "Bravo"), "Ola", cooldown_until=until)
+    sequence = await sequence_with(db_session, rep, [email_step()], name="Second")
+
+    refused = await enroll.enroll(db_session, rep, sequence, EnrollIn(prospect_ids=[ola]))
+    assert refused.enrolled == 0 and "cool-down" in refused.skipped[0].reason
+    added = await enroll.enroll(db_session, rep, sequence, EnrollIn(prospect_ids=[ola], overrides=[EnrollOverride(prospect_id=ola, reason="They asked us to write back")]))
+    assert added.enrolled == 1, added.skipped
+    olas_draft = await draft_of(db_session, ola)
+
+    assert await drafter.plan(db_session, soon(), allowed=True) == 1
+    await db_session.refresh(olas_draft)
+    await db_session.refresh(danas_draft)
+    assert olas_draft.drafting_run_id is not None and danas_draft.drafting_run_id is None
+    run = await db_session.get(StudioRunRecord, olas_draft.drafting_run_id)
+    assert run.request["draft_ids"] == [str(olas_draft.id)]
+    kept = (await db_session.execute(text("SELECT cooldown_until FROM contacts WHERE id = ANY(:ids)"), {"ids": [dana, ola]})).scalars().all()
+    assert kept == [until, until]
 
 
 async def test_with_watchtower_off_a_linkedin_step_is_a_manual_task_beside_the_campaign(db_session):

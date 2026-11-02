@@ -1,5 +1,5 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { CalendarDays, ExternalLink, Linkedin, Mail, MessageSquare, Phone, Sparkles, type LucideIcon } from "lucide-react";
+import { CalendarDays, ExternalLink, Linkedin, ListPlus, Mail, MessageSquare, Phone, Sparkles, type LucideIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 
@@ -14,6 +14,7 @@ const ICONS: Record<string, LucideIcon> = {
   linkedin: Linkedin,
   meeting: CalendarDays,
   comment: MessageSquare,
+  sequence_override: ListPlus,
 };
 
 export type TimelineKind = GetProspectTimelineKindItem;

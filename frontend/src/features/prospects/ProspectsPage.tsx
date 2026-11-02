@@ -247,7 +247,7 @@ export function ProspectsPage() {
       ) : null}
       {/* A failed or empty list says so in the table. */}
       {grouped && !prospects.error && prospects.data?.items.length !== 0 ? (
-        <AccountGroups rows={prospects.data?.items} options={options} now={now} linkState={{ from: location.search }} onCall={calls ? (p) => openCall(p.id, p.phone) : undefined} review={waitingView} />
+        <AccountGroups rows={prospects.data?.items} options={options} now={now} linkState={{ from: location.search }} onCall={calls ? (p) => openCall(p.id, p.phone) : undefined} review={waitingView} canEnroll={Boolean(me && !me.impersonated_by && (me.is_admin || rep))} />
       ) : (
         <DataTable
           className="flex-1"

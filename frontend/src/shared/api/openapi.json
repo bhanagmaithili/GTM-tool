@@ -13127,6 +13127,28 @@
       },
       "EnrollCheck": {
         "properties": {
+          "also": {
+            "description": "The reasons after the first, which an override lets them past too.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Also",
+            "type": "array"
+          },
+          "blockers": {
+            "description": "Every judgement call holding them back, the first being the one in reason: cooldown, replied_well, set_aside, on_deal, customer, below_director, late_deal, open_deal or teammate. Empty for what nobody can override.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Blockers",
+            "type": "array"
+          },
+          "can_override": {
+            "default": false,
+            "description": "You may let them past it: an admin, or an AE on them or their account.",
+            "title": "Can Override",
+            "type": "boolean"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -13145,6 +13167,18 @@
           "ok": {
             "title": "Ok",
             "type": "boolean"
+          },
+          "overridden": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What they were let past.",
+            "title": "Overridden"
           },
           "prospect_id": {
             "format": "uuid",
@@ -13227,6 +13261,15 @@
             "title": "Everyone",
             "type": "boolean"
           },
+          "overrides": {
+            "description": "People to add past a blocker. Only lets them join: every email still waits for a rep.",
+            "items": {
+              "$ref": "#/components/schemas/EnrollOverride"
+            },
+            "maxItems": 500,
+            "title": "Overrides",
+            "type": "array"
+          },
           "prospect_ids": {
             "items": {
               "format": "uuid",
@@ -13278,6 +13321,28 @@
           "prospect_ids"
         ],
         "title": "EnrollIn",
+        "type": "object"
+      },
+      "EnrollOverride": {
+        "properties": {
+          "prospect_id": {
+            "format": "uuid",
+            "title": "Prospect Id",
+            "type": "string"
+          },
+          "reason": {
+            "description": "Why they should join anyway. It goes on their timeline and in the access log.",
+            "maxLength": 300,
+            "minLength": 5,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "prospect_id",
+          "reason"
+        ],
+        "title": "EnrollOverride",
         "type": "object"
       },
       "EnrollResult": {

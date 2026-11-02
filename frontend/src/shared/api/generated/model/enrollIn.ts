@@ -4,6 +4,7 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { EnrollOverride } from './enrollOverride';
 import type { EnrollInSendAs } from './enrollInSendAs';
 import type { EnrollInStartAt } from './enrollInStartAt';
 
@@ -12,6 +13,11 @@ export interface EnrollIn {
   as_account?: boolean;
   /** Everyone at an account at once: people on its open deals stay out, so a campaign never cuts across a live conversation. */
   everyone?: boolean;
+  /**
+   * People to add past a blocker. Only lets them join: every email still waits for a rep.
+   * @maxItems 500
+   */
+  overrides?: EnrollOverride[];
   /**
    * @minItems 1
    * @maxItems 500

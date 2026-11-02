@@ -42,7 +42,7 @@ _KIND_TYPES: dict[str, tuple[str, ...]] = {
     "email": ("email",),
     "call": ("call",),
     "comment": ("comment", "note"),
-    "change": ("stage_change", "field_change", "deal_created", "demo_rescheduled", "contact_linked"),
+    "change": ("stage_change", "field_change", "deal_created", "demo_rescheduled", "contact_linked", "sequence_override"),
     "meeting": ("meeting",),
 }
 
@@ -124,6 +124,8 @@ def _activity_title(row: Any) -> str:
         return row.email_subject
     if row.type == "call" and row.call_outcome:
         return f"Call · {row.call_outcome.replace('_', ' ')}"
+    if row.type == "sequence_override":
+        return "Added to a sequence past a blocker"
     return kind.capitalize()
 
 

@@ -5,12 +5,21 @@
  * OpenAPI spec version: 2
  */
 import type { EnrollCheckNote } from './enrollCheckNote';
+import type { EnrollCheckOverridden } from './enrollCheckOverridden';
 import type { EnrollCheckReason } from './enrollCheckReason';
 
 export interface EnrollCheck {
+  /** The reasons after the first, which an override lets them past too. */
+  also?: string[];
+  /** Every judgement call holding them back, the first being the one in reason: cooldown, replied_well, set_aside, on_deal, customer, below_director, late_deal, open_deal or teammate. Empty for what nobody can override. */
+  blockers?: string[];
+  /** You may let them past it: an admin, or an AE on them or their account. */
+  can_override?: boolean;
   name: string;
   note?: EnrollCheckNote;
   ok: boolean;
+  /** What they were let past. */
+  overridden?: EnrollCheckOverridden;
   prospect_id: string;
   reason: EnrollCheckReason;
 }

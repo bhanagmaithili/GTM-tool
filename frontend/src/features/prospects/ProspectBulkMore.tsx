@@ -1,8 +1,7 @@
-import { BellPlus, CalendarDays, ListPlus, MoreHorizontal, Trash2 } from "lucide-react";
+import { BellPlus, CalendarDays, MoreHorizontal, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 import { defaultFollowUp, fromLocalInput } from "@/features/calls/callRules";
-import { EnrollDialog } from "@/features/sequences/EnrollDialog";
 import type { MeRead, ProspectListItem, ProspectOptions } from "@/shared/api/generated/model";
 import { createReminders } from "@/shared/api/legacyCalls";
 import { deleteProspects, tagEvent } from "@/shared/api/legacyProspects";
@@ -12,7 +11,7 @@ import { adminHere } from "@/shared/session/marketing";
 import { Button, Dialog, Field, Input, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger, toast } from "@/shared/ui";
 import { useRefreshProspects } from "./useRefreshProspects";
 
-type Action = "sequence" | "followup" | "event" | "delete";
+type Action = "followup" | "event" | "delete";
 
 function chunks<T>(items: T[], size: number): T[][] {
   return Array.from({ length: Math.ceil(items.length / size) }, (_, index) => items.slice(index * size, index * size + size));
@@ -28,7 +27,7 @@ interface Props {
   marketing?: boolean;
 }
 
-/** The rarer bulk actions: start a sequence, set follow-ups, tag an event, delete. */
+/** The rarer bulk actions: set follow-ups, tag an event, delete. */
 export function ProspectBulkMore({ selection, options, me, marketing = false }: Props) {
   const refresh = useRefreshProspects();
   const [action, setAction] = useState<Action | null>(null);
@@ -92,9 +91,6 @@ export function ProspectBulkMore({ selection, options, me, marketing = false }: 
           </Button>
         </MenuTrigger>
         <MenuContent>
-          <MenuItem onSelect={() => setAction("sequence")}>
-            <ListPlus /> Add to a sequence
-          </MenuItem>
           <MenuItem onSelect={() => setAction("followup")}>
             <BellPlus /> Set a follow-up
           </MenuItem>
@@ -111,18 +107,8 @@ export function ProspectBulkMore({ selection, options, me, marketing = false }: 
           ) : null}
         </MenuContent>
       </Menu>
-      {action === "sequence" ? (
-        <EnrollDialog
-          resolve={async () => (await selection.resolve()).map((row) => row.id)}
-          onClose={() => setAction(null)}
-          onDone={() => {
-            selection.clear();
-            refresh();
-          }}
-        />
-      ) : null}
       <Dialog
-        open={action !== null && action !== "sequence"}
+        open={action !== null}
         onOpenChange={(open) => !open && !busy && setAction(null)}
         title={action === "followup" ? `Set a follow-up for ${count}` : action === "event" ? `Tag ${count} with an event` : `Delete ${count} prospects?`}
         description={
