@@ -5,7 +5,7 @@ import { formatNumber } from "@/shared/lib/format";
 import { Badge, Card, CardHeader } from "@/shared/ui";
 import { CardTitle } from "./CardTitle";
 import { NumberTable, type Column } from "./NumberTable";
-import { share } from "./share";
+import { many, share } from "./share";
 
 const SEQUENCES: Column<SequenceRow>[] = [
   { key: "active", label: "In it now", value: (r) => r.active },
@@ -42,9 +42,9 @@ export function CampaignCard({ campaign }: { campaign: Campaigns }) {
           }
           actions={
             <span className="flex flex-wrap items-center gap-1.5">
-              <Badge tone={waiting ? "warning" : "neutral"}>{formatNumber(waiting)} drafts waiting for approval</Badge>
-              <Badge tone={campaign.inboxes ? "neutral" : "danger"}>{formatNumber(campaign.inboxes)} sending inboxes</Badge>
-              <Badge tone="neutral">{formatNumber(campaign.manual_linkedin)} LinkedIn steps by hand</Badge>
+              <Badge tone={waiting ? "warning" : "neutral"}>{many(waiting, "draft")} waiting for approval</Badge>
+              <Badge tone={campaign.inboxes ? "neutral" : "danger"}>{many(campaign.inboxes, "sending inbox", "sending inboxes")}</Badge>
+              <Badge tone="neutral">{many(campaign.manual_linkedin, "LinkedIn step")} by hand</Badge>
             </span>
           }
         />

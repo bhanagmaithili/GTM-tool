@@ -59,13 +59,13 @@ class DealFact:
 
     @property
     def imported(self) -> bool:
-        """Its created date is the import's, so how long it took and which month it began say nothing."""
-        return self.created_at.date() == IMPORT_DAY
+        """Its created date says nothing about when it began: the import's day, or logged after it had already closed."""
+        return self.created_at.date() == IMPORT_DAY or (self.ended_at is not None and self.ended_at < self.created_at)
 
     @property
     def cycle_days(self) -> float | None:
-        """Creation to end. None when the created date means nothing or the deal was logged after it closed."""
-        if self.imported or self.ended_at is None or self.ended_at < self.created_at:
+        """Creation to end, when the created date means something."""
+        if self.imported or self.ended_at is None:
             return None
         return (self.ended_at - self.created_at).total_seconds() / 86400
 

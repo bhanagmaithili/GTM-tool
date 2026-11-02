@@ -37,7 +37,7 @@ function Needs({ items }: { items: Attention[] }) {
 const REP_COLUMNS: Column<RepFunnel>[] = [
   { key: "reached", label: "Reached", hint: "Accounts this person called, emailed or logged a LinkedIn touch on.", value: (r) => r.reached },
   { key: "responded", label: "Responded", hint: "Accounts where a call they made connected or an email came back to them.", value: (r) => r.responded },
-  { key: "meeting", label: "Booked", hint: "Accounts reaching Demo scheduled for the first time, on deals they sourced (SDRs) or own (AEs).", value: (r) => r.meeting },
+  { key: "meeting", label: "Booked", hint: "Deals reaching Demo scheduled in the period, sourced by SDRs or owned by AEs, each once.", value: (r) => r.meeting },
   { key: "demo", label: "Demo held", value: (r) => r.demo_done },
   { key: "qualified", label: "Qualified", value: (r) => r.qualified },
   { key: "won", label: "Won", value: (r) => r.won },

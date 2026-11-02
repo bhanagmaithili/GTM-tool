@@ -24,6 +24,7 @@ class Milestone:
     step: str
     at: datetime
     account: uuid.UUID
+    deal: uuid.UUID
     ae: uuid.UUID | None
     sdr: uuid.UUID | None
 
@@ -35,21 +36,26 @@ class Milestone:
 
 
 async def milestones(session: AsyncSession, facts: Iterable[DealFact]) -> list[Milestone]:
+    """Every time a deal moved into a step, and the win on its own date."""
     sdr_of = dict((await session.execute(select(accounts.c.id, accounts.c.sdr_id))).all())
-    first: dict[tuple[uuid.UUID, str], Milestone] = {}
+    items = []
     for fact in facts:
-        key = fact.company_id or fact.id
         reached = [(STEP_OF_STAGE[move.to_stage], move.at) for move in fact.moves if move.to_stage in STEP_OF_STAGE]
         if fact.outcome == "won" and fact.ended_at:
             reached.append(("won", fact.ended_at))
-        for step, at in reached:
-            held = first.get((key, step))
-            if held is None or at < held.at:
-                first[(key, step)] = Milestone(step, at, key, fact.owner_id, fact.sdr_id or sdr_of.get(fact.company_id))
-    return list(first.values())
+        sdr = fact.sdr_id or sdr_of.get(fact.company_id)
+        items += [Milestone(step, at, fact.company_id or fact.id, fact.id, fact.owner_id, sdr) for step, at in reached]
+    return items
 
 
 def count(items: Iterable[Milestone], step: str, window: Window, reps: Iterable[tuple[uuid.UUID, str]] = ()) -> int:
-    """Accounts reaching a step in the period, credited to any of these (rep, role) pairs; the whole team's with none."""
+    """The team's number: accounts reaching a step for the first time in the period, each once. With (rep, role) pairs, the
+    deals credited to them that moved into it in the period, each once, which is what the lists behind a rep's numbers hold."""
     pairs = list(reps)
-    return sum(item.step == step and item.at in window and (not pairs or any(item.credits(rep, role) for rep, role in pairs)) for item in items)
+    if pairs:
+        return len({item.deal for item in items if item.step == step and item.at in window and any(item.credits(rep, role) for rep, role in pairs)})
+    first: dict[uuid.UUID, datetime] = {}
+    for item in items:
+        if item.step == step and (item.account not in first or item.at < first[item.account]):
+            first[item.account] = item.at
+    return sum(at in window for at in first.values())

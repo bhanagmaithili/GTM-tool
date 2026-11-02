@@ -48,10 +48,7 @@ const SECTIONS: { title: string; items: [string, string][] }[] = [
         "Responded",
         "A call there connected, or someone there emailed back. LinkedIn replies aren't recorded yet.",
       ],
-      [
-        "Meeting booked to Won",
-        "The first time the account's deal reached that stage. Each account counts once.",
-      ],
+      ["Meeting booked to Won", "The first time the account's deal reached that stage, each account once. A person's numbers count deals instead: each deal they own or sourced that moved into the stage in the period, once."],
     ],
   },
   {

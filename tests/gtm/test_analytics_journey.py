@@ -81,11 +81,12 @@ async def test_funnel_counts_each_account_once_and_each_step_by_its_own_rule(api
     assert (steps["meeting"]["count"], steps["demo_done"]["count"]) == (1, 1)  # two deals, one account
     assert (body["people"]["reached"], body["people"]["responded"]) == (2, 2)
     assert steps["reached"]["trust"] == "solid" and steps["responded"]["trust"] == "partial" and steps["sourced"]["trust"] == "new"
-    assert steps["meeting"]["now"] == "1 deals in Demo scheduled"
+    assert steps["meeting"]["now"] == "1 deal in Demo scheduled"
     rows = {row["name"]: row for row in body["by_rep"]}
-    assert (rows["Sam SDR"]["reached"], rows["Sam SDR"]["meeting"]) == (1, 1)
-    # The AE didn't reach anyone but owns the deal; the quiet SDR still has a row.
-    assert (rows["Ada AE"]["reached"], rows["Ada AE"]["meeting"]) == (0, 1)
+    # By person it's deals, as the lists behind their numbers hold: both of these.
+    assert (rows["Sam SDR"]["reached"], rows["Sam SDR"]["meeting"]) == (1, 2)
+    # The AE didn't reach anyone but owns the deals; the quiet SDR still has a row.
+    assert (rows["Ada AE"]["reached"], rows["Ada AE"]["meeting"]) == (0, 2)
     assert rows["Quiet SDR"]["reached"] == 0
     # With a rep picked, the page is theirs: no team sourcing row, no "sitting with someone".
     picked = await _get(api, token, "funnel", window_days=7, rep_id=str(team["quiet"]))
@@ -101,11 +102,20 @@ async def test_activity_gives_everyone_on_the_plan_a_row_and_names_who_is_gone(a
     selling = await make_user(db_session, role="admin", name="Also Sells", email=f"sells.{team['tag']}@beacon.li")
     account = await make_account(db_session, name="Activity Co")
     person = await make_prospect(db_session, account, sdr_id=team["sdr"], email="p@activity.example")
+    owned = await make_prospect(db_session, account, assigned_to_id=team["ae"], email="o@activity.example")
     call = dict(type="call", medium="call", source="manual", created_at=now - RECENT, contact_id=person)
     await add_activity(db_session, **call, created_by_id=team["sdr"], call_outcome="connected")
     await add_activity(db_session, **call, created_by_id=gone, call_outcome="attempted")
     await add_activity(db_session, **call, created_by_id=selling, call_outcome="attempted")
+    # A call on a deal past the demo is the AE working it, not prospecting.
+    late = await make_deal(db_session, account, name="Late", stage="poc_wip", assigned_to_id=team["ae"])
+    await add_activity(db_session, **call, created_by_id=team["sdr"], call_outcome="attempted", deal_id=late)
+    # A call on a deal past the demo is the AE working it, not prospecting.
+    late = await make_deal(db_session, account, name="Late", stage="poc_wip", assigned_to_id=team["ae"])
+    await add_activity(db_session, **call, created_by_id=team["sdr"], call_outcome="attempted", deal_id=late)
     await add_activity(db_session, type="linkedin", source="manual", created_at=now - RECENT, contact_id=person, created_by_id=team["sdr"], content="Accepted the invite")
+    # An old LinkedIn log with nobody on it is the person's owner's.
+    await add_activity(db_session, type="linkedin", source="manual", created_at=now - RECENT, contact_id=owned)
     await _email(db_session, source="instantly", external_source="instantly", contact_id=person, email_from=f"sipra.{team['tag']}@beaconli.com", email_message_id="gone-1", metadata={"event_type": "email_sent"})
 
     body = await _get(api, token, "activity", window_days=7)
@@ -113,7 +123,7 @@ async def test_activity_gives_everyone_on_the_plan_a_row_and_names_who_is_gone(a
     sdrs = {row["name"]: row for row in body["sdrs"]}
     assert (sdrs["Sam SDR"]["calls"], sdrs["Sam SDR"]["connected"], sdrs["Sam SDR"]["linkedin"], sdrs["Sam SDR"]["accepted"], sdrs["Sam SDR"]["responded"]) == (1, 1, 1, 1, 1)
     assert sdrs["Quiet SDR"]["calls"] == 0
-    assert {row["name"] for row in body["aes"]} >= {"Ada AE"}
+    assert next(row for row in body["aes"] if row["name"] == "Ada AE")["linkedin"] == 1
     assert "Also Sells" in {row["name"] for row in body["others"]}
     assert "Left Long Ago" not in {row["name"] for row in [*body["sdrs"], *body["aes"], *body["others"]]}
     assert (body["no_rep"]["calls"], body["no_rep"]["emails"]) == (1, 1)
@@ -161,6 +171,8 @@ async def test_a_win_dates_from_its_close_date_and_the_import_day_says_nothing(a
     assert round(body["period"]["cycle_median_days"]) == 4
     cohorts = await _get(api, token, "cohorts", window_days=7, months=12, rep_id=str(team["ae"]))
     assert sum(row["deals"] for row in cohorts["cohorts"] if row["month"] == IMPORT_DAY.strftime("%Y-%m")) == 0
+    # Logged after it closed: it says nothing about the month it was typed in.
+    assert sum(row["deals"] for row in cohorts["cohorts"]) == 1
 
 
 async def test_risk_uses_the_close_date_from_qualified_on_and_the_next_meeting_before(api, db_session):

@@ -35,6 +35,10 @@ _NOTES = {
 }  # fmt: skip
 
 
+def many(count: int, noun: str, nouns: str | None = None) -> str:
+    return f"{count:,} {noun if count == 1 else nouns or f'{noun}s'}"
+
+
 def step(key: str, count: int, now: str | None = None) -> JourneyStep:
     label, group, trust, note, tab = _NOTES[key]
     return JourneyStep(key=key, label=label, group=group, count=count, trust=trust, trust_note=note, now=now, to=f"{_ANALYTICS}/{tab}")
@@ -88,34 +92,34 @@ async def _now(session: AsyncSession, facts: list[DealFact], stages: Stages, tz:
     won = [fact for fact in facts if fact.stage == WON]
     won_value = sum(fact.value or 0 for fact in won)
     now = {
-        "new_accounts": f"{no_owner:,} have no owner, {no_owner_parked:,} of them parked",
+        "new_accounts": f"{many(no_owner, 'account')} with no owner, {no_owner_parked:,} of them parked",
         "sourced": f"{waiting_src:,} waiting for review, {agency_src:,} in agency review",
         "assigned": f"{with_sdr:,} with an SDR, {with_agency:,} with Agency",
-        "prospected": f"{waiting_people:,} people waiting for review, {older:,} older accounts waiting for a decision",
-        "reached": f"{waiting_drafts:,} drafts waiting for approval, {sent:,} sent",
-        "responded": f"{answered:,} deals waiting on our reply",
-        "meeting": f"{in_stage('demo_scheduled'):,} deals in Demo scheduled",
-        "demo_done": f"{in_stage('demo_done'):,} deals in Demo done",
-        "qualified": f"{in_stage('qualified_lead'):,} deals in Qualified",
-        "poc": f"{in_stage('poc_agreed', 'poc_wip', 'poc_done'):,} deals in POC",
-        "commercial": f"{in_stage('commercial_negotiation', 'msa_review', 'workshop'):,} deals in Commercial or MSA",
+        "prospected": f"{waiting_people:,} people waiting for review, {many(older, 'older account')} waiting for a decision",
+        "reached": f"{many(waiting_drafts, 'draft')} waiting for approval, {sent:,} sent",
+        "responded": f"{many(answered, 'deal')} waiting on our reply",
+        "meeting": f"{many(in_stage('demo_scheduled'), 'deal')} in Demo scheduled",
+        "demo_done": f"{many(in_stage('demo_done'), 'deal')} in Demo done",
+        "qualified": f"{many(in_stage('qualified_lead'), 'deal')} in Qualified",
+        "poc": f"{many(in_stage('poc_agreed', 'poc_wip', 'poc_done'), 'deal')} in POC",
+        "commercial": f"{many(in_stage('commercial_negotiation', 'msa_review', 'workshop'), 'deal')} in Commercial or MSA",
         "won": f"{len(won):,} won so far, ${won_value:,.0f}",
     }
     open_facts = [fact for fact in facts if fact.stage in stages.open]
     no_amount = sum(not fact.value for fact in open_facts)
     attention = [
-        Attention(key="inboxes", tone="bad" if not connected and waiting_drafts else "default", text=f"{connected:,} sending inboxes connected, with {waiting_drafts:,} drafts waiting for approval", who="Reps", to=f"{_ANALYTICS}/activity"),
+        Attention(key="inboxes", tone="bad" if not connected and waiting_drafts else "default", text=f"{many(connected, 'sending inbox', 'sending inboxes')} connected, with {many(waiting_drafts, 'draft')} waiting for approval", who="Reps", to=f"{_ANALYTICS}/activity"),
         Attention(key="people", tone="warn" if waiting_people else "default", text=f"{waiting_people:,} people waiting for review before they can be worked", who="SDRs, reviewers", to=f"{_ANALYTICS}/prospecting"),
-        Attention(key="sourced", tone="warn" if waiting_src else "default", text=f"{waiting_src:,} researched accounts waiting for review, {approved:,} approved", who="Reviewers", to=f"{_ANALYTICS}/sourcing"),
-        Attention(key="older", tone="warn" if older else "default", text=f"{older:,} older accounts waiting for a decision on prospecting", who="Reviewers", to=f"{_ANALYTICS}/sourcing"),
+        Attention(key="sourced", tone="warn" if waiting_src else "default", text=f"{many(waiting_src, 'researched account')} waiting for review, {approved:,} approved", who="Reviewers", to=f"{_ANALYTICS}/sourcing"),
+        Attention(key="older", tone="warn" if older else "default", text=f"{many(older, 'older account')} waiting for a decision on prospecting", who="Reviewers", to=f"{_ANALYTICS}/sourcing"),
         Attention(key="amounts", tone="warn" if no_amount else "default", text=f"{no_amount:,} of {len(open_facts):,} open deals have no amount, so pipeline reads low", who="AEs", to=f"{_ANALYTICS}/deals"),
-        Attention(key="owner", tone="default", text=f"{no_owner:,} accounts have no owner, {no_owner_parked:,} of them parked", who="Reviewers", to=f"{_ANALYTICS}/accounts"),
+        Attention(key="owner", tone="default", text=f"{many(no_owner, 'account')} with no owner, {no_owner_parked:,} of them parked", who="Reviewers", to=f"{_ANALYTICS}/accounts"),
     ]  # fmt: skip
     return now, attention
 
 
 async def funnel(session: AsyncSession, facts: list[DealFact], window: Window, stages: Stages, *, reps: list[uuid.UUID], geographies: set[str], tz: str) -> FunnelAnswer:
-    reach = await reach_rules.load(session, window.start, window.end, geographies)
+    reach = await reach_rules.load(session, window.start, window.end, stages, geographies)
     roster = await team.load(session, reach, stages)
     items = await steps.milestones(session, facts)
     wanted = [member for member in roster.everyone if member.id in reps]

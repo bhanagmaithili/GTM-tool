@@ -1,0 +1,69 @@
+{
+  "id": "analytics-home",
+  "title": "Analytics, from sourcing to won",
+  "personas": [
+    "admin",
+    "annie"
+  ],
+  "feature": "analytics",
+  "spec_sections": [
+    "Analytics"
+  ],
+  "release": "v4.1",
+  "version": "v4.1",
+  "duration_min": 3,
+  "sandbox": "analytics_v1",
+  "routes": [
+    "/sales-analytics"
+  ],
+  "summary": "Analytics now runs from sourcing to won in one place, says how far each number can be trusted, and shows what's sitting with whom.",
+  "learned": [
+    "How to read the funnel",
+    "What Solid, Partial and Since 1 Nov mean",
+    "Where sourcing, accounts and prospecting went",
+    "How activity and campaigns count",
+    "Why Qualified pipeline is smaller than Open pipeline was"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sales-analytics/overview",
+      "target": "analytics-funnel",
+      "text": "The Funnel runs from new accounts to won. Each row counts accounts that passed that step in the period, once each. They're different accounts from row to row, so it shows flow. Conversion under Deals follows one group over time.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "analytics-funnel",
+      "text": "Each row says what's sitting there now and how far to trust it. Solid is recorded as it happens. Partial means some of it isn't recorded. Since 1 Nov is new work with no history before it. Hover a tag for the reason.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "route": "/sales-analytics/sourcing",
+      "target": "analytics-sourcing",
+      "text": "Sourcing shows what the agent found by motion and source, what it cost, and what's waiting on the reviewers. Accounts and Prospecting beside it show who holds what and whether the people are there.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "route": "/sales-analytics/activity",
+      "target": "analytics-activity",
+      "text": "Activity shows each SDR and AE, even at zero. Click a number for the records behind it. Imported Instantly history doesn't count here, and Responded means a call connected or someone emailed back.",
+      "action": "next"
+    },
+    {
+      "id": "s5",
+      "target": "analytics-campaigns",
+      "text": "Campaigns show sent, replied, positive, meetings, LinkedIn accepted, calls connected and bounced, per sequence. There is no open or click tracking anywhere.",
+      "action": "next"
+    },
+    {
+      "id": "s6",
+      "route": "/sales-analytics/deals",
+      "target": "analytics-pipeline",
+      "text": "Pipeline is split by how real it is: Qualified and later, the demo stages, and early deals, which aren't counted. Forecast, Attainment and Conversion sit beside it.",
+      "action": "next"
+    }
+  ]
+}

@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.analytics.journey_tables import accounts, people, touches
 from gtm.modules.analytics.tables import deals
-from gtm.modules.analytics.vocabulary import geography_of
+from gtm.modules.analytics.vocabulary import WON, Stages, geography_of
 from gtm.modules.reports import calls as call_rules
 from gtm.modules.reports import mail
 from gtm.platform.domains import is_test_prospect
@@ -71,19 +71,17 @@ class Reach:
         return total
 
 
-async def _regions(session: AsyncSession, geographies: set[str]) -> tuple[set[uuid.UUID], set[uuid.UUID]]:
-    """The deals and accounts in these geographies: work counts where it happened, whoever owns the record."""
-    rows = (await session.execute(select(deals.c.id, deals.c.geography))).all()
-    in_deals = {row.id for row in rows if geography_of(row.geography) in geographies}
-    rows = (await session.execute(select(accounts.c.id, accounts.c.region))).all()
-    return in_deals, {row.id for row in rows if geography_of(row.region) in geographies}
-
-
-async def load(session: AsyncSession, start: datetime, end: datetime, geographies: set[str] | None = None) -> Reach:
+async def load(session: AsyncSession, start: datetime, end: datetime, stages: Stages, geographies: set[str] | None = None) -> Reach:
     rows = (await session.execute(select(people.c.id, people.c.company_id, people.c.sdr_id, people.c.assigned_to_id, people.c.history_outcome, people.c.email))).all()
     known = {row.id: Person(row.company_id, row.sdr_id, row.assigned_to_id, row.history_outcome) for row in rows if not is_test_prospect(row.email)}
     tested = {row.id for row in rows if row.id not in known}
-    region_deals, region_accounts = await _regions(session, geographies) if geographies else (set(), set())
+    deal_rows = (await session.execute(select(deals.c.id, deals.c.stage, deals.c.geography))).all()
+    # A call on a deal past the demo is the AE working an opportunity, not prospecting, as the lists behind these numbers say.
+    past_demo = {*stages.qualified, WON}
+    advanced = {row.id for row in deal_rows if row.stage in past_demo}
+    # Work counts where it happened, whoever owns the record.
+    region_deals = {row.id for row in deal_rows if geography_of(row.geography) in geographies} if geographies else set()
+    region_accounts = {row.id for row in (await session.execute(select(accounts.c.id, accounts.c.region))).all() if geography_of(row.region) in geographies} if geographies else set()
 
     def counts(contact_id: uuid.UUID | None, deal_id: uuid.UUID | None) -> bool:
         if contact_id in tested:
@@ -95,7 +93,7 @@ async def load(session: AsyncSession, start: datetime, end: datetime, geographie
 
     by_rep: dict[uuid.UUID | None, Work] = defaultdict(Work)
     for call in await call_rules.load(session, start, end):
-        if not counts(call.contact_id, call.deal_id):
+        if not counts(call.contact_id, call.deal_id) or call.deal_id in advanced:
             continue
         work = by_rep[call.rep_id]
         work.calls += 1
@@ -115,7 +113,9 @@ async def load(session: AsyncSession, start: datetime, end: datetime, geographie
     for row in logged.all():
         if not counts(row.contact_id, row.deal_id):
             continue
-        work = by_rep[row.created_by_id]
+        # An old log with nobody on it is the person's owner's.
+        person = known.get(row.contact_id) if row.contact_id else None
+        work = by_rep[row.created_by_id or (person.ae or person.sdr if person else None)]
         work.linkedin += 1
         work.accepted += any(word in (row.content or "").lower() for word in ACCEPTED_WORDS)
         if row.contact_id in known:

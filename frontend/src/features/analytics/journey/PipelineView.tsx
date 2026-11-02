@@ -24,6 +24,7 @@ import { scopeLabel, v2Params, type AnalyticsScope } from "../useAnalyticsScope"
 import { CardTitle } from "./CardTitle";
 import { MOMENTUM_LEGEND, MomentumBar } from "./MomentumBar";
 import { NumberTable, type Column } from "./NumberTable";
+import { many } from "./share";
 
 const RISKS_SHOWN = 10;
 const MOMENTUM: Record<string, { label: string; color: TagColor }> = { on_track: { label: "On track", color: "green" }, slowing: { label: "Slowing", color: "amber" }, stalled: { label: "Stalled", color: "red" } };
@@ -115,7 +116,7 @@ export function PipelineView({ scope }: { scope: AnalyticsScope }) {
       label: "Qualified pipeline",
       hint: "Open deals in Qualified or later: what the sales plan counts.",
       value: (r) => (r.qualified ? compactMoney(r.qualified_value) : "—"),
-      sub: (r) => (r.qualified ? `${r.qualified} ${r.qualified === 1 ? "deal" : "deals"}` : ""),
+      sub: (r) => (r.qualified ? many(r.qualified, "deal") : ""),
       open: (r) =>
         r.id &&
         setDrill({
@@ -134,10 +135,10 @@ export function PipelineView({ scope }: { scope: AnalyticsScope }) {
   return (
     <div data-tour="analytics-pipeline" className={cn("flex flex-col gap-5 transition-opacity", deals.isPlaceholderData && "opacity-60")}>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-        <StatTile label="Qualified pipeline" value={compactMoney(d.qualified.value)} tone="good" hint="Open deals in Qualified or later." detail={`${d.qualified.deals} deals · ${d.qualified.no_value} no amount`} />
-        <StatTile label="In demo stage" value={compactMoney(d.demo.value)} hint="Demo scheduled and Demo done." detail={`${d.demo.deals} deals · ${d.demo.no_value} no amount`} />
-        <StatTile label="Early, not counted" value={compactMoney(d.early.value)} hint="Reprospect and Marketing lead. Being worked, not pipeline yet." detail={`${d.early.deals} deals`} />
-        <StatTile label="Won in the period" value={compactMoney(d.outcome.won_value)} hint="Deals won in the period, on their real close date when they have one. Test deals left out." detail={`${d.outcome.won} deals · ${d.outcome.lost} lost`} />
+        <StatTile label="Qualified pipeline" value={compactMoney(d.qualified.value)} tone="good" hint="Open deals in Qualified or later." detail={`${many(d.qualified.deals, "deal")} · ${d.qualified.no_value} no amount`} />
+        <StatTile label="In demo stage" value={compactMoney(d.demo.value)} hint="Demo scheduled and Demo done." detail={`${many(d.demo.deals, "deal")} · ${d.demo.no_value} no amount`} />
+        <StatTile label="Early, not counted" value={compactMoney(d.early.value)} hint="Reprospect and Marketing lead. Being worked, not pipeline yet." detail={many(d.early.deals, "deal")} />
+        <StatTile label="Won in the period" value={compactMoney(d.outcome.won_value)} hint="Deals won in the period, on their real close date when they have one. Test deals left out." detail={`${many(d.outcome.won, "deal")} · ${d.outcome.lost} lost`} />
         <StatTile
           label="Win rate"
           value={d.outcome.win_rate.pct === null || d.outcome.win_rate.pct === undefined ? "—" : `${Math.round(d.outcome.win_rate.pct)}%`}

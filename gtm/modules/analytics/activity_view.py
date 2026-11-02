@@ -53,7 +53,7 @@ def activity_row(member: team.Member, reach: Reach, items: list[steps.Milestone]
 
 
 async def activity_view(session: AsyncSession, facts: list[DealFact], window: Window, stages: Stages, *, reps: list[uuid.UUID], geographies: set[str]) -> ActivityAnswer:
-    reach = await reach_rules.load(session, window.start, window.end, geographies)
+    reach = await reach_rules.load(session, window.start, window.end, stages, geographies)
     roster = await team.load(session, reach, stages)
     items = await steps.milestones(session, facts)
     meetings = await meeting_counts.counts(session, window, facts, stages)

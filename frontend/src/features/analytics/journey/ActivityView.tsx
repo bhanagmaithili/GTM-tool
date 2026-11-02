@@ -13,21 +13,21 @@ import { v2Params, type AnalyticsScope } from "../useAnalyticsScope";
 import { CampaignCard } from "./CampaignCard";
 import { CardTitle } from "./CardTitle";
 import { NumberTable, type Column } from "./NumberTable";
-import { share } from "./share";
+import { many, share } from "./share";
 
 type Open = (row: RepActivity, metric: ActivityMetric, title: string) => void;
 
 function columns(open: Open, ae: boolean): Column<RepActivity>[] {
   return [
     { key: "reached", label: "People reached", hint: "Different people they called, emailed or logged a LinkedIn touch on.", value: (r) => r.reached },
-    { key: "calls", label: "Calls", hint: "Calls logged. Connected is what the rep logged: talk time isn't recorded.", value: (r) => r.calls, sub: (r) => share(r.connected, r.calls, "connected"), open: (r) => open(r, "calls", "Calls") },
+    { key: "calls", label: "Calls", hint: "Calls logged, one per call, leaving out calls on deals past the demo. Connected is what the rep logged: talk time isn't recorded.", value: (r) => r.calls, sub: (r) => share(r.connected, r.calls, "connected"), open: (r) => open(r, "calls", "Calls") },
     { key: "emails", label: "Emails", hint: "Emails sent, each once. Imported history is left out.", value: (r) => r.emails, open: (r) => open(r, "emails", "Emails") },
     { key: "linkedin", label: "LinkedIn", hint: "LinkedIn touches logged; accepted is what the rep logged.", value: (r) => r.linkedin, sub: (r) => (r.accepted ? `${formatNumber(r.accepted)} accepted` : ""), open: (r) => open(r, "linkedin_reachouts", "LinkedIn") },
     { key: "responded", label: "Responded", hint: "Different people whose call connected or who emailed back. Positive and negative are their latest outcome.", value: (r) => r.responded, sub: (r) => (r.responded ? `${r.positive} pos · ${r.negative} neg` : "") },
     ae
       ? { key: "meetings", label: "Meetings", hint: "Meetings with prospects on their calendar or tl;dv. Customer calls and ignored meetings are left out.", value: (r) => r.meetings, open: (r) => open(r, "meetings", "Meetings") }
-      : { key: "booked", label: "Meetings booked", hint: "Accounts reaching Demo scheduled for the first time, on deals they sourced.", value: (r) => r.booked, open: (r) => open(r, "demos_scheduled", "Meetings booked") },
-    { key: "demos", label: "Demos held", hint: ae ? "Accounts reaching Demo done for the first time, on deals they own." : "Accounts reaching Demo done for the first time, on deals they sourced.", value: (r) => r.demos, open: (r) => open(r, ae ? "ae_demos_done" : "demos_done", "Demos held") },
+      : { key: "booked", label: "Meetings booked", hint: "Deals they sourced reaching Demo scheduled in the period, each once.", value: (r) => r.booked, open: (r) => open(r, "demos_scheduled", "Meetings booked") },
+    { key: "demos", label: "Demos held", hint: ae ? "Deals they own reaching Demo done in the period, each once." : "Deals they sourced reaching Demo done in the period, each once.", value: (r) => r.demos, open: (r) => open(r, ae ? "ae_demos_done" : "demos_done", "Demos held") },
     { key: "qualified", label: "Qualified", value: (r) => r.qualified, open: (r) => open(r, ae ? "ae_demos_converted" : "demos_converted", "Qualified") },
     { key: "overdue", label: "Overdue tasks", value: (r) => r.overdue, alert: (r) => r.overdue > 10 },
     { key: "drafts", label: "Drafts waiting", hint: "Campaign drafts waiting for their approval.", value: (r) => r.drafts },
@@ -69,7 +69,7 @@ export function ActivityView({ scope }: { scope: AnalyticsScope }) {
         <NumberTable rows={others} columns={columns(open, true)} rowKey={(r) => r.id} first={{ label: "Person", value: (r) => r.name }} emptyText="Nobody else in this period" />
         {noRep.emails || noRep.calls || noRep.linkedin ? (
           <p className="border-t border-line-subtle px-4 py-2 text-xs text-fg-muted">
-            No current rep: {formatNumber(noRep.emails)} emails, {formatNumber(noRep.calls)} calls and {formatNumber(noRep.linkedin)} LinkedIn touches from mailboxes and people no longer in the CRM. They count in the team's work, not on anyone's row.
+            No current rep: {many(noRep.emails, "email")}, {many(noRep.calls, "call")} and {many(noRep.linkedin, "LinkedIn touch", "LinkedIn touches")} from mailboxes and people no longer in the CRM. They count in the team's work, not on anyone's row.
           </p>
         ) : null}
       </Section>

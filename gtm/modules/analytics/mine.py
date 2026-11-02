@@ -13,6 +13,7 @@ from gtm.modules.analytics import roster as team
 from gtm.modules.analytics.activity_view import activity_row, overdue_tasks, waiting_drafts, weekly_targets
 from gtm.modules.analytics.deals_view import momentum_of, stage_rows
 from gtm.modules.analytics.facts import DealFact
+from gtm.modules.analytics.funnel import many
 from gtm.modules.analytics.journey_schemas import MineAnswer, MyAttainment, Waiting
 from gtm.modules.analytics.journey_tables import plan_people, users
 from gtm.modules.analytics.vocabulary import WON, Stages
@@ -26,7 +27,7 @@ async def mine(session: AsyncSession, facts: list[DealFact], window: Window, sta
     role = plan_role or person.role or ""
     ae = role == "ae"
     member = team.Member(me, person.name or "", role)
-    reach = await reach_rules.load(session, window.start, window.end)
+    reach = await reach_rules.load(session, window.start, window.end, stages)
     items = await steps.milestones(session, facts)
     meetings = await meeting_counts.counts(session, window, facts, stages)
     overdue, drafts = await overdue_tasks(session), await waiting_drafts(session)
@@ -46,12 +47,12 @@ async def mine(session: AsyncSession, facts: list[DealFact], window: Window, sta
     no_amount = sum(not fact.value for fact in my_deals if fact.stage in stages.open) if ae else 0
     counts = Counter(no_people=sum(row["no_people"] for row in held), quiet=sum(row["quiet"] for row in held))
     waiting = [
-        Waiting(key="drafts", text=f"{drafts[me]:,} campaign drafts to approve", count=drafts[me], to="/review"),
-        Waiting(key="overdue", text=f"{overdue[me]:,} overdue tasks", count=overdue[me], to="/my-day"),
+        Waiting(key="drafts", text=f"{many(drafts[me], 'campaign draft')} to approve", count=drafts[me], to="/review"),
+        Waiting(key="overdue", text=many(overdue[me], "overdue task"), count=overdue[me], to="/my-day"),
         Waiting(key="people", text=f"{review:,} people waiting for your review", count=review, to="/prospects"),
-        Waiting(key="no_amount", text=f"{no_amount:,} open deals with no amount", count=no_amount, to="/deals"),
-        Waiting(key="no_people", text=f"{counts['no_people']:,} of your accounts have nobody on them", count=counts["no_people"], to="/accounts"),
-        Waiting(key="quiet", text=f"{counts['quiet']:,} of your accounts had no touch in 30 days", count=counts["quiet"], to="/accounts"),
+        Waiting(key="no_amount", text=f"{many(no_amount, 'open deal')} with no amount", count=no_amount, to="/deals"),
+        Waiting(key="no_people", text=f"{many(counts['no_people'], 'account')} with nobody on them", count=counts["no_people"], to="/accounts"),
+        Waiting(key="quiet", text=f"{many(counts['quiet'], 'account')} with no touch in 30 days", count=counts["quiet"], to="/accounts"),
     ]  # fmt: skip
 
     quarter = None

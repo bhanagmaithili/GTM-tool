@@ -1,14 +1,10 @@
-import { Hourglass, Scale, Siren } from "lucide-react";
+import { Scale, Siren } from "lucide-react";
 import type { ReactNode } from "react";
 
-import type { StageVelocity } from "@/shared/api/legacyDashboard";
 import type { DealHealth, PipelineBuckets } from "@/shared/api/legacyPerformance";
 import { formatNumber } from "@/shared/lib/format";
 import { Card, CardBody, CardHeader, Skeleton, Tooltip } from "@/shared/ui";
-import { BarList } from "./charts/BarList";
 import { StatTile } from "./charts/StatTile";
-import { deals, stageLabel } from "./labels";
-import { byPipelineOrder } from "./stagePhases";
 
 function Section({ title, icon, hint, note, children }: { title: string; icon: ReactNode; hint: string; note?: string; children: ReactNode }) {
   return (
@@ -72,31 +68,6 @@ export function RedAlerts({ health, note, onOpen }: { health: DealHealth | undef
           })}
         </div>
       )}
-    </Section>
-  );
-}
-
-/** How long the open deals in each stage have been sitting there, on average. */
-export function StageAge({ velocity, order, onStage }: { velocity: StageVelocity[]; order: string[]; onStage: (stage: StageVelocity) => void }) {
-  return (
-    <Section
-      title="Time in stage"
-      icon={<Hourglass aria-hidden className="size-4 text-fg-muted" />}
-      hint="Average calendar days the open deals in each stage have sat there since they entered it. Click a stage for its deals, oldest first."
-      note="Open now"
-    >
-      <BarList
-        emptyText="No open deals"
-        rows={byPipelineOrder(velocity, (stage) => stage.key, order).map((stage) => ({
-          key: stage.key,
-          label: stageLabel(stage.label),
-          value: stage.average_days_in_stage,
-          display: `${Math.round(stage.average_days_in_stage)} days`,
-          secondary: deals(stage.deal_count),
-          hint: `${formatNumber(stage.deal_count)} open deals have spent ${Math.round(stage.average_days_in_stage)} days in ${stageLabel(stage.label)} on average`,
-          onOpen: () => onStage(stage),
-        }))}
-      />
     </Section>
   );
 }
