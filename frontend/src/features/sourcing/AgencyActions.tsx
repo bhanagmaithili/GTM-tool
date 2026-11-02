@@ -1,15 +1,12 @@
 import { useState } from "react";
 
-import { assignAgencyAccount, ignoreAgencyAccount, revisitAgencyAccount } from "@/shared/api/generated/migration/migration";
-import { useListTeamMembers } from "@/shared/api/generated/team/team";
-import { Button, Dialog, Field, Input, PersonPicker, Popover, PopoverContent, PopoverTrigger, toast } from "@/shared/ui";
+import { ignoreAgencyAccount, revisitAgencyAccount } from "@/shared/api/generated/migration/migration";
+import { Button, Dialog, Field, Input, toast } from "@/shared/ui";
 import { reportError, useRefreshSourcing } from "./useRefreshSourcing";
 
-/** An Agency account with real intent (spec 31.8): give it to a rep, set it aside, or come back to it. */
-export function AgencyActions({ id, company }: { id: string; company?: string }) {
-  const { data: team } = useListTeamMembers({ query: { staleTime: 300_000 } });
+/** An Agency account with real intent (spec 31.8): send it to the backlog, where it gets its AE, set it aside, or come back to it. */
+export function AgencyActions({ id, company, onApprove }: { id: string; company?: string; onApprove: () => void }) {
   const refresh = useRefreshSourcing();
-  const [picking, setPicking] = useState(false);
   const [revisiting, setRevisiting] = useState(false);
   const [on, setOn] = useState("");
   const [busy, setBusy] = useState(false);
@@ -26,22 +23,11 @@ export function AgencyActions({ id, company }: { id: string; company?: string })
       setBusy(false);
     }
   };
-  const assign = (owner: string | null) => {
-    setPicking(false);
-    if (owner) void run(() => assignAgencyAccount(id, { owner_id: owner }), "Assigned. Prospecting will pick it up.", "Couldn't assign that");
-  };
   return (
     <span className="flex flex-wrap items-center gap-1" data-row-action onClick={(event) => event.stopPropagation()}>
-      <Popover open={picking} onOpenChange={setPicking}>
-        <PopoverTrigger asChild>
-          <Button size="sm" variant="primary" disabled={busy}>
-            Assign to AE
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent side="top" className="w-60">
-          <PersonPicker people={team} preferRole="ae" allowUnassigned={false} onPick={assign} />
-        </PopoverContent>
-      </Popover>
+      <Button size="sm" disabled={busy} onClick={onApprove}>
+        Approve
+      </Button>
       <Button size="sm" variant="ghost" disabled={busy} onClick={() => void run(() => ignoreAgencyAccount(id), "Ignored", "Couldn't ignore that")}>
         Ignore
       </Button>

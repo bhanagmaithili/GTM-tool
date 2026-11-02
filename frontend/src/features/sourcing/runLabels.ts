@@ -90,11 +90,23 @@ export function verdictTone(verdict: string | null): BadgeTone {
   return "neutral";
 }
 
-const URL = /https?:\/\/[^\s<>"')\]]+/;
+const ADDRESS = /(?:https?:\/\/|\bwww\.)[^\s<>"')\]]+/gi;
 
-/** Split text around its first web link, so only real http(s) links ever become anchors. */
-export function splitLink(text: string): { before: string; url: string | null; after: string } {
-  const found = URL.exec(text);
-  if (!found) return { before: text, url: null, after: "" };
-  return { before: text.slice(0, found.index), url: found[0], after: text.slice(found.index + found[0].length) };
+export interface TextPart {
+  text: string;
+  url?: string;
+}
+
+/** Split text around its web addresses, so only real http(s) links ever become anchors. List separators and the end of a sentence stay out of the link. */
+export function linkParts(text: string): TextPart[] {
+  const parts: TextPart[] = [];
+  let at = 0;
+  for (const found of text.matchAll(ADDRESS)) {
+    const address = found[0].replace(/[.,;:!?]+$/, "");
+    if (found.index > at) parts.push({ text: text.slice(at, found.index) });
+    parts.push({ text: address, url: /^www\./i.test(address) ? `https://${address}` : address });
+    at = found.index + address.length;
+  }
+  if (at < text.length) parts.push({ text: text.slice(at) });
+  return parts;
 }

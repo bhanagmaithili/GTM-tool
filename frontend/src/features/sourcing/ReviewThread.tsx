@@ -5,6 +5,9 @@ import { getReviewCommentAudio } from "@/shared/api/generated/sourcing/sourcing"
 import type { GateDelivery, ReviewComment } from "@/shared/api/generated/model";
 import { formatRelative } from "@/shared/lib/format";
 import { Badge, Button, toast, type BadgeTone } from "@/shared/ui";
+import { isResearchRequest } from "./evidence";
+import { Section } from "./EvidenceParts";
+import { LinkedText } from "./LinkedText";
 
 /** Recordings need the session, so they're fetched when asked for rather than linked. */
 function Playback({ commentId }: { commentId: string }) {
@@ -31,7 +34,7 @@ function Playback({ commentId }: { commentId: string }) {
 function words(comment: ReviewComment) {
   if (comment.transcript_status === "pending") return <p className="text-fg-muted italic">Writing out the recording…</p>;
   if (comment.transcript_status === "failed") return <p className="text-danger">{comment.transcript_error ?? "The recording couldn't be written out."}</p>;
-  return <p className="break-words whitespace-pre-wrap text-fg">{comment.text}</p>;
+  return <LinkedText text={comment.text ?? ""} className="block break-words whitespace-pre-wrap text-fg" />;
 }
 
 /** Every comment on the account, oldest first, with its recording where it was spoken. */
@@ -49,6 +52,27 @@ export function ReviewThread({ comments }: { comments: ReviewComment[] }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+/** What people said about the account, first thing under the row, with any research asked for by button as one quiet line. */
+export function AccountComments({ comments }: { comments: ReviewComment[] }) {
+  const said = comments.filter((comment) => !isResearchRequest(comment));
+  const asked = comments.filter(isResearchRequest);
+  const last = asked[asked.length - 1];
+  const request = last ? (
+    <p className="text-xs text-fg-muted">
+      Research requested {asked.length > 1 ? `${asked.length} times, last ` : ""}by {last.author?.name ?? "someone"} · {formatRelative(last.created_at)}
+    </p>
+  ) : null;
+  if (!said.length) return request ? <div className="min-w-0 border-t border-line-subtle px-4 py-2.5 md:px-6">{request}</div> : null;
+  return (
+    <Section title={said.length === 1 ? "1 comment" : `${said.length} comments`}>
+      <div className="flex flex-col gap-2">
+        <ReviewThread comments={said} />
+        {request}
+      </div>
+    </Section>
   );
 }
 

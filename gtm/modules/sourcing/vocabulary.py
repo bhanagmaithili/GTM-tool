@@ -14,10 +14,12 @@ REVIEW_CAPABILITY: dict[str, str] = {"sales": "review_sales_sourcing", "partner"
 
 # What waits for a person in Account Research, and so what a queue shows until someone asks for another status.
 OPEN_STATUSES: tuple[str, ...] = ("pending_review", "rework_requested", "resubmitted")
-# A queue also shows Agency accounts with real intent, which have their own actions rather than Approve (spec 31.8).
+# A queue also shows Agency accounts with real intent, which go to the backlog on Approve like any other, and have their own Ignore and Revisit (spec 31.8).
 AGENCY_REVIEW = "agency_review"
 RETURNS_TO = "returns_to"  # a routing note: research asked for on a row waiting for this decision comes back to it
 SHOWN_STATUSES: tuple[str, ...] = (*OPEN_STATUSES, AGENCY_REVIEW)
+# What the re-research button sends Studio. A request rather than something a person said, so it isn't counted as a comment.
+RESEARCH_REQUEST = "refresh evidence"
 # In Account Backlog with no owner yet: a freshly approved account, or one moved over from the old deal stage.
 UNASSIGNED_STATUSES: tuple[str, ...] = ("approved", "backlog")
 IgnoreReason = Literal["not_a_fit", "review_later", "duplicate", "other"]

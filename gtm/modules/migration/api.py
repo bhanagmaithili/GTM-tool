@@ -7,7 +7,7 @@ import uuid
 from fastapi import APIRouter, File, Form, Query, UploadFile
 
 from gtm.modules.migration import agency, older_review, service, sheet_service
-from gtm.modules.migration.schemas import ApproveOlderAccounts, AssignAgencyAccount, ExistingFolder, ExistingImport, LinkedInSetup, MapRow, MigrationOverview, MigrationSettingsChange, OlderAccounts, OlderAccountsApproved, ProspectingEstimate, RevisitAgencyAccount, SheetPreview, SheetResult, SnapshotConfirm, StartRun
+from gtm.modules.migration.schemas import ApproveOlderAccounts, ExistingFolder, ExistingImport, LinkedInSetup, MapRow, MigrationOverview, MigrationSettingsChange, OlderAccounts, OlderAccountsApproved, ProspectingEstimate, RevisitAgencyAccount, SheetPreview, SheetResult, SnapshotConfirm, StartRun
 from gtm.modules.migration.sheets import MAX_BYTES
 from gtm.platform.errors import Unprocessable
 from gtm.platform.auth import CurrentActor
@@ -126,11 +126,6 @@ async def retry_migration_account(company_id: uuid.UUID, session: DbSession, act
 @router.post("/domains/{company_id}/accept", response_model=MigrationOverview)
 async def accept_migration_domain(company_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> MigrationOverview:
     return await service.accept_domain(session, actor, company_id, utc_now_naive())
-
-
-@router.post("/agency/{row_id}/assign", status_code=204)
-async def assign_agency_account(row_id: uuid.UUID, body: AssignAgencyAccount, session: DbSession, actor: CurrentActor) -> None:
-    await agency.assign(session, actor, row_id, body.owner_id, utc_now_naive())
 
 
 @router.post("/agency/{row_id}/ignore", status_code=204)

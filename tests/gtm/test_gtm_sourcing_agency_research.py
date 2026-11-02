@@ -40,6 +40,22 @@ async def test_research_comes_back_to_the_same_decision(db_session):
     assert row.status == "agency_review" and row.revenue_best_source == "Press release"
 
 
+async def test_a_research_request_is_kept_but_isnt_counted_as_a_comment(db_session):
+    actor = await make_user(db_session, role="admin")
+    row = await _waiting(db_session)
+    await review.comment(db_session, actor, {"sales"}, [row.id], "refresh evidence", NOW)
+    row.status = "agency_review"
+    await db_session.flush()
+    filters = queue.QueueFilters(section="sales")
+    assert (await queue.list_queue(db_session, filters, "default", 50, 0))[0][0].comments == 0
+    await review.comment(db_session, actor, {"sales"}, [row.id], "Check who runs their PS team", NOW)
+    row.status = "agency_review"
+    await db_session.flush()
+    assert (await queue.list_queue(db_session, filters, "default", 50, 0))[0][0].comments == 1
+    detail = await queue.detail(db_session, row.id)
+    assert detail.comments == 1 and {comment.text for comment in detail.thread} == {"refresh evidence", "Check who runs their PS team"}
+
+
 async def test_research_that_fails_comes_back_to_the_same_decision(db_session):
     actor = await make_user(db_session, role="admin")
     row = await _waiting(db_session)

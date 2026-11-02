@@ -14,6 +14,7 @@ describe("research diff", () => {
   it("compares lists by content and leaves out bookkeeping", () => {
     expect(researchDiff({ personas: ["VP"], round: 1, changes: [] }, { personas: ["VP"], round: 2, changes: ["x"], what_changed: "y" })).toEqual([]);
     expect(researchDiff({ personas: ["VP"] }, { personas: ["VP", "CTO"] })).toEqual([{ key: "personas", before: "VP", after: "VP; CTO" }]);
+    expect(researchDiff({ channel: "exa", usage: { exa_searches: 1 } }, { channel: "web", exa_fallback: true, usage: { exa_searches: 4 } })).toEqual([]);
   });
 
   it("compares with the round before, and has nothing to say on the first", () => {

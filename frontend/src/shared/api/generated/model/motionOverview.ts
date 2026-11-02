@@ -10,6 +10,7 @@ import type { MotionOverviewMotion } from './motionOverviewMotion';
 
 export interface MotionOverview {
   active_run: MotionOverviewActiveRun;
+  agency_review: number;
   label: string;
   last_run: MotionOverviewLastRun;
   max_researched: number;

@@ -12,6 +12,7 @@ from datetime import date, datetime, timedelta
 from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.intent.models import IntentScoreRecord
 from gtm.modules.sourcing import settings as sourcing_settings
 from gtm.modules.sourcing.known import add_months
 from gtm.modules.sourcing.models import CommentAudioRecord, GateAnswerRecord, ReviewCommentRecord, SourcingAccountRecord
@@ -55,13 +56,22 @@ def note_on(session: AsyncSession, row: SourcingAccountRecord, actor_id: uuid.UU
     session.add(ReviewCommentRecord(sourcing_account_id=row.id, author_id=actor_id, type="text", purpose=purpose, text=text, transcript_status="none", round=row.review_round, created_at=now))
 
 
+async def _checked_score(session: AsyncSession, domain: str) -> int | None:
+    return await session.scalar(select(IntentScoreRecord.score).where(IntentScoreRecord.domain == domain, IntentScoreRecord.score.is_not(None)).order_by(IntentScoreRecord.created_at.desc()).limit(1))
+
+
 async def approve(session: AsyncSession, actor_id: uuid.UUID, allowed: set[str], ids: list[uuid.UUID], now: datetime) -> Outcome:
     outcome = Outcome()
     for row in await locked_rows(session, allowed, ids):
-        reason = _why_not(row)
+        agency = row.status == AGENCY_REVIEW and not row.is_test
+        reason = None if agency else _why_not(row)
         if reason:
             outcome.skipped.append({"company": row.company_name, "reason": reason})
             continue
+        if agency:
+            # It came here on its intent check, so that's the score it ranks by in the backlog, not the one company research wrote over it.
+            score = await _checked_score(session, row.domain)
+            row.intent = row.intent if score is None else score
         row.status, row.backlog_at = "approved", now
         _mark_reviewed(row, actor_id, now)
         outcome.changed += 1

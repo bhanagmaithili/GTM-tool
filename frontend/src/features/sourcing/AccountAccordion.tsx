@@ -5,7 +5,7 @@ import { commentOnSourcedAccounts, useGetSourcingAccount } from "@/shared/api/ge
 import { Button, ErrorState, Skeleton } from "@/shared/ui";
 import { EvidenceDetails } from "./EvidenceDetails";
 import { AgencyActions } from "./AgencyActions";
-import { canReview } from "./evidence";
+import { canReview, RESEARCH_REQUEST } from "./evidence";
 import type { ReviewAction } from "./QueueRowActions";
 import { reportError, reportResult, useRefreshSourcing } from "./useRefreshSourcing";
 
@@ -22,7 +22,7 @@ export function AccountAccordion({ accountId, onAction }: { accountId: string; o
   const reResearch = async () => {
     setRefreshing(true);
     try {
-      reportResult(await commentOnSourcedAccounts({ ids: [accountId], text: "refresh evidence" }), () => "Sent back to Studio for full evidence");
+      reportResult(await commentOnSourcedAccounts({ ids: [accountId], text: RESEARCH_REQUEST }), () => "Sent back to Studio for full evidence");
       refresh();
     } catch (error) {
       reportError(error, "Couldn't send it back");
@@ -45,7 +45,7 @@ export function AccountAccordion({ accountId, onAction }: { accountId: string; o
       <EvidenceDetails account={account} />
       {account.status === "agency_review" ? (
         <div className="flex justify-end border-t border-line-subtle px-4 py-2.5 md:px-6">
-          <AgencyActions id={accountId} company={account.company_name} />
+          <AgencyActions id={accountId} company={account.company_name} onApprove={() => onAction("approve", accountId)} />
         </div>
       ) : null}
       {reviewable ? (
