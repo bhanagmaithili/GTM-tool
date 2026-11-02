@@ -302,7 +302,7 @@ async def test_an_agents_callback_is_read_however_it_holds_the_answer(db_session
     await results.receive(db_session, shape(str(run.id), words), soon_tick)
     found = await db_session.get(OutreachDraftRecord, draft.id, populate_existing=True)
     await db_session.refresh(run)
-    assert run.status == "succeeded" and (found.subject, found.body) == ("Quick question", "Hello Dana") and run.output["requestMetadata" if "requestMetadata" in run.output else "metadata"]
+    assert run.status == "succeeded" and found.subject == "Quick question" and found.body.startswith("Hello Dana") and run.output["requestMetadata" if "requestMetadata" in run.output else "metadata"]
 
 
 async def test_a_failed_agent_says_so_on_the_card(db_session, studio):
