@@ -31,11 +31,11 @@ vi.mock("@/shared/api/http", async (load) => ({ ...(await load<object>()), apiBl
 vi.mock("@/shared/lib/csv", async (load) => ({ ...(await load<object>()), downloadBlob: state.download }));
 
 const motion = (fields: Partial<SectionOverview["motions"][number]>) =>
-  ({ motion: "M1", label: "M1 Enterprise", pending_review: 0, resubmitted: 0, possible_duplicates: 0, test_rows: 0, active_run: null, last_run: null, run_time: "09:00", timezone: "UTC", schedule_on: false, target_qualified: 20, max_researched: 60, max_rounds: 6, ...fields }) as SectionOverview["motions"][number];
+  ({ motion: "M1", label: "M1 Enterprise", pending_review: 0, resubmitted: 0, agency_review: 0, possible_duplicates: 0, test_rows: 0, active_run: null, last_run: null, run_time: "09:00", timezone: "UTC", schedule_on: false, target_qualified: 20, max_researched: 60, max_rounds: 6, ...fields }) as SectionOverview["motions"][number];
 
 const view = (fields: Partial<SectionOverview> = {}): SectionOverview => ({
   section: "sales", label: "Sales Account Sourcing", connected: true, can_run: true, can_set_up: false, test_defaults: { target_qualified: 5, max_researched: 15, max_rounds: 4 }, ignore_defaults: { not_a_fit: "2027-04-30", review_later: "2027-01-30" },
-  motions: [motion({ pending_review: 3 }), motion({ motion: "M2", label: "M2 Mid-market & SMB" })], ...fields,
+  motions: [motion({ pending_review: 1, agency_review: 2 }), motion({ motion: "M2", label: "M2 Mid-market & SMB" })], ...fields,
 });
 
 function show(path = "/sales-sourcing") {

@@ -189,7 +189,7 @@ export default function SourcingPage({ section }: { section: GetSourcingOverview
                 {view.motions.map((motion) => (
                   <TabsTrigger key={motion.motion} value={motion.motion}>
                     {motion.label}
-                    {motion.pending_review + motion.resubmitted > 0 ? <Tag className="tabular-nums">{motion.pending_review + motion.resubmitted}</Tag> : null}
+                    {motion.pending_review + motion.resubmitted + motion.agency_review > 0 ? <Tag className="tabular-nums">{motion.pending_review + motion.resubmitted + motion.agency_review}</Tag> : null}
                   </TabsTrigger>
                 ))}
                 {section === "sales" ? (

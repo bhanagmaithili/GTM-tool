@@ -56,7 +56,7 @@ export function ProspectSequence({ prospect, now, onCallStep, onTouchStep }: Pro
       <p className="text-sm text-fg-muted tabular-nums">
         Emails {formatNumber(e.emails_sent)}
         {e.automatic_emails ? ` (${formatNumber(e.automatic_emails)} by sequences, ${formatNumber(manual)} by hand)` : ""}
-        {e.replies ? ` · ${formatNumber(e.replies)} replies` : ""} · Calls {formatNumber(e.calls)} ({formatNumber(e.connected_calls)} connected) · LinkedIn {formatNumber(e.linkedin_touches)} · WhatsApp {formatNumber(e.whatsapp_touches)} · last touch {e.last_touch_at ? formatRelative(e.last_touch_at, now) : "never"}
+        {e.replies ? ` · ${formatNumber(e.replies)} ${e.replies === 1 ? "reply" : "replies"}` : ""} · Calls {formatNumber(e.calls)} ({formatNumber(e.connected_calls)} connected) · LinkedIn {formatNumber(e.linkedin_touches)} · WhatsApp {formatNumber(e.whatsapp_touches)} · last touch {e.last_touch_at ? formatRelative(e.last_touch_at, now) : "never"}
       </p>
       <Section title="Sequence">
         {o.current ? (

@@ -96,6 +96,7 @@ class MotionOverview(BaseModel):
     label: str
     pending_review: int
     resubmitted: int
+    agency_review: int
     possible_duplicates: int
     test_rows: int
     active_run: RunRead | None

@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import type { ProspectListItem, ProspectOptions, TeamMember } from "@/shared/api/generated/model";
 import type { ColumnOption } from "@/shared/lib/columns";
 import { formatDateTime, formatRelative, humanize } from "@/shared/lib/format";
+import { labelOf } from "@/shared/lib/picklists";
 import { Avatar, Tag, Tooltip } from "@/shared/ui";
 import type { AccountsPersona } from "@/features/accounts/persona";
 import { ChannelCell } from "@/features/marketing/ChannelCell";
@@ -78,7 +79,7 @@ export function prospectColumns(ctx: ColumnContext): ColumnDef<ProspectListItem,
       id: "name_asc",
       header: "Prospect",
       enableSorting: true,
-      meta: { sticky: true, className: "min-w-60" },
+      meta: { sticky: true, className: "min-w-60 max-w-72" },
       cell: ({ row: { original: p, index } }) => (
         <div className="min-w-0">
           <Link to={`/prospects/${p.id}`} state={ctx.linkState} data-tour={`prospects-row-${index}`} className="flex min-w-0 items-center gap-2.5">
@@ -102,8 +103,8 @@ export function prospectColumns(ctx: ColumnContext): ColumnDef<ProspectListItem,
       id: "company_asc",
       header: "Account",
       enableSorting: true,
-      meta: { className: "min-w-36 max-w-44 max-md:hidden" },
-      cell: ({ row: { original: p } }) => <AccountCell account={p.account} mismatch={false} options={o} href={ctx.accountHref} />,
+      meta: { className: "min-w-32 max-w-36 max-md:hidden" },
+      cell: ({ row: { original: p } }) => <AccountCell account={p.account} mismatch={false} options={o} href={ctx.accountHref} compact />,
     },
     {
       id: "channel",
@@ -128,7 +129,13 @@ export function prospectColumns(ctx: ColumnContext): ColumnDef<ProspectListItem,
       meta: DESK,
       cell: ({ row: { original: p } }) => (
         <span className="flex items-center gap-1.5 whitespace-nowrap">
-          {p.call_disposition ? <OptionTag options={o?.call_outcomes} value={p.call_disposition} /> : <span className="text-fg-subtle">{p.calls ? "No outcome" : "Not called"}</span>}
+          {p.call_disposition ? (
+            <Tooltip content={labelOf(o?.call_outcomes, p.call_disposition) ?? p.call_disposition}>
+              <span className="min-w-0">
+                <OptionTag options={o?.call_outcomes} value={p.call_disposition} className="max-w-28" />
+              </span>
+            </Tooltip>
+          ) : <span className="text-fg-subtle">{p.calls ? "No outcome" : "Not called"}</span>}
           {p.calls ? <span className="text-xs text-fg-subtle tabular-nums">· {p.calls}</span> : null}
         </span>
       ),

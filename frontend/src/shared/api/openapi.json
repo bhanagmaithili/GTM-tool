@@ -4321,20 +4321,6 @@
         "title": "AssignAccounts",
         "type": "object"
       },
-      "AssignAgencyAccount": {
-        "properties": {
-          "owner_id": {
-            "format": "uuid",
-            "title": "Owner Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "owner_id"
-        ],
-        "title": "AssignAgencyAccount",
-        "type": "object"
-      },
       "AssignmentWindow": {
         "properties": {
           "closes_on": {
@@ -23659,6 +23645,10 @@
               }
             ]
           },
+          "agency_review": {
+            "title": "Agency Review",
+            "type": "integer"
+          },
           "label": {
             "title": "Label",
             "type": "string"
@@ -23729,6 +23719,7 @@
           "label",
           "pending_review",
           "resubmitted",
+          "agency_review",
           "possible_duplicates",
           "test_rows",
           "active_run",
@@ -31445,7 +31436,7 @@
           },
           "comments": {
             "default": 0,
-            "description": "How many comments its thread has.",
+            "description": "How many comments people wrote on it. A research request from the button isn't one.",
             "title": "Comments",
             "type": "integer"
           },
@@ -38260,7 +38251,7 @@
           },
           "comments": {
             "default": 0,
-            "description": "How many comments its thread has.",
+            "description": "How many comments people wrote on it. A research request from the button isn't one.",
             "title": "Comments",
             "type": "integer"
           },
@@ -54469,52 +54460,6 @@
           }
         },
         "summary": "Retry Migration Account",
-        "tags": [
-          "migration"
-        ]
-      }
-    },
-    "/api/v2/migration/agency/{row_id}/assign": {
-      "post": {
-        "operationId": "assign_agency_account",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "row_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Row Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AssignAgencyAccount"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Assign Agency Account",
         "tags": [
           "migration"
         ]

@@ -5,8 +5,9 @@ import type { SourcedAccountDetail } from "@/shared/api/generated/model";
 import { formatDay } from "@/shared/lib/format";
 import { asRecord } from "./evidence";
 import { Section } from "./EvidenceParts";
+import { LINK, LinkedText } from "./LinkedText";
 import { earlierVersions, latestDiff, type FieldChange } from "./researchDiff";
-import { ReviewThread, StudioDeliveries } from "./ReviewThread";
+import { StudioDeliveries } from "./ReviewThread";
 
 interface PastDeal {
   name?: string;
@@ -47,8 +48,8 @@ export function PastContextBlock({ account, research }: { account: SourcedAccoun
   return (
     <Section title="Past context">
       <div className="flex flex-col gap-2 text-sm">
-        {summary ? <p className="break-words">{summary}</p> : null}
-        {changed ? <p className="break-words">What changed: {changed}</p> : null}
+        {summary ? <p className="break-words"><LinkedText text={summary} /></p> : null}
+        {changed ? <p className="break-words">What changed: <LinkedText text={changed} /></p> : null}
         {(context.deals ?? []).map((deal, index) => (
           <div key={index} className="min-w-0 break-words">
             <p className="font-medium text-fg">
@@ -59,7 +60,7 @@ export function PastContextBlock({ account, research }: { account: SourcedAccoun
               {[deal.owner ? `Owner ${deal.owner}` : null, deal.last_activity ? `Last activity ${deal.last_activity}` : null, deal.lost_reason ? `Reason: ${humanKey(deal.lost_reason)}` : null].filter(Boolean).join(" · ")}
             </p>
             {deal.lost_reason_detail ? <p className="text-xs text-fg-muted">{deal.lost_reason_detail}</p> : null}
-            {deal.notes ? <p className="text-xs text-fg-muted">{deal.notes}</p> : null}
+            {deal.notes ? <p className="text-xs text-fg-muted"><LinkedText text={deal.notes} /></p> : null}
             {deal.stages?.length ? <p className="text-xs text-fg-subtle">{deal.stages.map((stage) => `${stage.stage} ${stage.date ?? ""}`.trim()).join(" → ")}</p> : null}
           </div>
         ))}
@@ -68,7 +69,7 @@ export function PastContextBlock({ account, research }: { account: SourcedAccoun
             <p>
               {[note.date, note.to_stage ? humanKey(note.to_stage) : null, note.reason_category ? humanKey(note.reason_category) : null].filter(Boolean).join(" · ")}
             </p>
-            {note.note ? <p className="text-fg">{note.note}</p> : null}
+            {note.note ? <p className="text-fg"><LinkedText text={note.note} /></p> : null}
             {note.reengage_trigger ? <p>Worth re-engaging if: {note.reengage_trigger}</p> : null}
           </div>
         ))}
@@ -91,7 +92,7 @@ function FieldChanges({ changes }: { changes: FieldChange[] }) {
         <div key={field.key} className="min-w-0 break-words">
           <dt className="text-xs text-fg-muted">{humanKey(field.key)}</dt>
           <dd>
-            {field.before ? <del className="text-fg-muted">{field.before}</del> : null} {field.after ? <ins className="no-underline">{field.after}</ins> : null}
+            {field.before ? <del className="text-fg-muted"><LinkedText text={field.before} /></del> : null} {field.after ? <ins className="no-underline"><LinkedText text={field.after} /></ins> : null}
           </dd>
         </div>
       ))}
@@ -107,7 +108,7 @@ export function ReviewHistory({ account }: { account: SourcedAccountDetail }) {
   // One note from its own motion only repeats the reason at the top.
   const allNotes = (account.routing_notes ?? []) as { motion?: string; reason?: string | null; routed_from?: string | null }[];
   const notes = allNotes.length > 1 || allNotes.some((note) => note.routed_from) ? allNotes : [];
-  const hasAny = changes.length || diff.length || account.thread.length || account.deliveries.length || account.review_loop_error || account.research_history.length || notes.length || account.possible_duplicate || account.company_id;
+  const hasAny = changes.length || diff.length || account.deliveries.length || account.review_loop_error || account.research_history.length || notes.length || account.possible_duplicate || account.company_id;
   if (!hasAny) return null;
   return (
     <Section title="Review history">
@@ -116,7 +117,7 @@ export function ReviewHistory({ account }: { account: SourcedAccountDetail }) {
           <p className="text-sm">
             Possible duplicate of{" "}
             {account.duplicate_of_id ? (
-              <Link to={`/accounts/${account.duplicate_of_id}`} className="text-accent hover:underline">
+              <Link to={`/accounts/${account.duplicate_of_id}`} className={LINK}>
                 {account.duplicate_of_name ?? "an account in the CRM"}
               </Link>
             ) : (
@@ -124,7 +125,7 @@ export function ReviewHistory({ account }: { account: SourcedAccountDetail }) {
             )}
           </p>
         ) : account.company_id ? (
-          <Link to={`/accounts/${account.company_id}`} className="text-sm text-accent hover:underline">
+          <Link to={`/accounts/${account.company_id}`} className={`text-sm ${LINK}`}>
             Open the account in the CRM
           </Link>
         ) : null}
@@ -135,18 +136,12 @@ export function ReviewHistory({ account }: { account: SourcedAccountDetail }) {
               <ul className="mb-2 list-disc pl-4 text-sm">
                 {changes.map((change, index) => (
                   <li key={index} className="break-words">
-                    {typeof change === "string" ? change : JSON.stringify(change)}
+                    {typeof change === "string" ? <LinkedText text={change} /> : JSON.stringify(change)}
                   </li>
                 ))}
               </ul>
             ) : null}
             <FieldChanges changes={diff} />
-          </div>
-        ) : null}
-        {account.thread.length ? (
-          <div>
-            <p className="mb-1 text-xs font-medium text-fg">Comments</p>
-            <ReviewThread comments={account.thread} />
           </div>
         ) : null}
         {account.deliveries.length || account.review_loop_error ? (

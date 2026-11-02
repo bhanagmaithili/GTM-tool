@@ -255,10 +255,6 @@ class MapRow(BaseModel):
     company_id: uuid.UUID
 
 
-class AssignAgencyAccount(BaseModel):
-    owner_id: uuid.UUID
-
-
 class RevisitAgencyAccount(BaseModel):
     on: date
 

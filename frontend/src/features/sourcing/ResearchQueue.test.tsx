@@ -49,6 +49,17 @@ function show(path = "/sales-sourcing") {
 
 const rowOf = (name: string) => screen.getByRole("link", { name }).closest("tr") as HTMLElement;
 
+describe("links in the opened row", () => {
+  it("clicks a link without closing the row", () => {
+    api.rows = [row({ id: "a", company_name: "Acme" })];
+    api.account = detail({ id: "a", research: { careers: { top_roles: [{ url: "https://a.example/new", title: "New" }] } }, research_history: [{ research: {} }] });
+    show();
+    fireEvent.click(within(rowOf("Acme")).getByRole("button", { name: "More details" }));
+    fireEvent.click(screen.getAllByRole("link", { name: "a.example/new" })[0]);
+    expect(within(rowOf("Acme")).getByRole("button", { name: "Hide details" })).toBeTruthy();
+  });
+});
+
 describe("Research queue", () => {
   beforeEach(() => {
     api.rows = [row({})];
@@ -56,6 +67,16 @@ describe("Research queue", () => {
     api.params = null;
     api.approve.mockClear();
     api.comment.mockClear();
+  });
+
+  it("approves an Agency account into the backlog, and offers no Assign here", () => {
+    api.rows = [row({ status: "agency_review" })];
+    api.account = detail({ status: "agency_review" });
+    show();
+    const acme = within(rowOf("Acme"));
+    expect(acme.queryByRole("button", { name: "Assign to AE" })).toBeNull();
+    fireEvent.click(acme.getByRole("button", { name: "Approve" }));
+    expect(api.approve).toHaveBeenCalledWith({ ids: ["a"] });
   });
 
   it("opens the evidence in place on one click, and closes it on the next", () => {

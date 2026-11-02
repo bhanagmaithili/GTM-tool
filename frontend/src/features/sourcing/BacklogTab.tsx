@@ -8,7 +8,7 @@ import type { BacklogRow, ListSourcingBacklogParams, ListSourcingBacklogSection 
 import { formatDay, formatNumber } from "@/shared/lib/format";
 import { Badge, Button, DataTable, EmptyState, ErrorState, Pagination, SearchInput, Segmented, Select, Skeleton, Tag, Toolbar } from "@/shared/ui";
 import { AccountPanel } from "./AccountPanel";
-import { ActionItemsCard, AssignButton, SetAsideDialog } from "./BacklogActions";
+import { ActionItemsCard, AssignButton, BacklogRowActions, SetAsideDialog, type SetAside } from "./BacklogActions";
 import { ContactsCell, ThinAccountsCard } from "./BacklogContacts";
 import { LinkedText } from "./LinkedText";
 import { tierColor } from "./runLabels";
@@ -22,7 +22,7 @@ const COLUMNS: ColumnDef<BacklogRow, unknown>[] = [
   {
     id: "company",
     header: "Company",
-    meta: { sticky: true, className: "min-w-52" },
+    meta: { sticky: true, className: "min-w-44" },
     cell: ({ row }) => (
       <div className="min-w-0">
         <span className="block truncate font-medium text-fg">{row.original.company_name}</span>
@@ -44,7 +44,7 @@ const COLUMNS: ColumnDef<BacklogRow, unknown>[] = [
     header: "Latest signals",
     cell: ({ row }) =>
       row.original.latest_signals.length ? (
-        <span className="flex max-w-64 flex-col">
+        <span className="flex max-w-44 flex-col">
           {row.original.latest_signals.map((signal, index) => (
             <LinkedText key={index} text={signal} className="truncate" />
           ))}
@@ -53,7 +53,7 @@ const COLUMNS: ColumnDef<BacklogRow, unknown>[] = [
         NONE
       ),
   },
-  { id: "days", header: "Days in backlog", cell: ({ row }) => (row.original.days_in_backlog === null ? NONE : <span className="tabular-nums">{row.original.days_in_backlog}</span>) },
+  { id: "days", header: "Days", cell: ({ row }) => (row.original.days_in_backlog === null ? NONE : <span className="tabular-nums">{row.original.days_in_backlog}</span>) },
   {
     id: "owner",
     header: "AE",
@@ -74,7 +74,7 @@ export function BacklogTab({ section }: { section: ListSourcingBacklogSection })
   const [q, setQ] = useState("");
   const [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [aside, setAside] = useState<"snooze" | "dismiss" | null>(null);
+  const [aside, setAside] = useState<{ ids: string[]; kind: SetAside; name?: string } | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const overview = useGetSourcingBacklogOverview({ section }, { query: { refetchInterval: 60_000 } });
   const list = useListSourcingBacklog({ section, view, sort, q: q.trim() || undefined, limit: PAGE, offset }, { query: { placeholderData: keepPreviousData, refetchInterval: 60_000 } });
@@ -84,10 +84,25 @@ export function BacklogTab({ section }: { section: ListSourcingBacklogSection })
   }, [view, sort, q, section]);
   const ids = useMemo(() => [...selected], [selected]);
   const clear = () => setSelected(new Set());
+  const workable = view === "unassigned" || view === "snoozed";
+  const columns = useMemo<ColumnDef<BacklogRow, unknown>[]>(() => {
+    if (!workable) return COLUMNS;
+    // Nothing unassigned has a note, and that width keeps the suggested AE on screen beside the buttons.
+    const shown = view === "unassigned" ? COLUMNS.filter((column) => column.id !== "note") : COLUMNS;
+    const unselect = (id: string) => setSelected((before) => new Set([...before].filter((other) => other !== id)));
+    return [
+      ...shown,
+      {
+        id: "actions",
+        header: "Actions",
+        meta: { stickyEnd: true },
+        cell: ({ row: { original: row } }) => <BacklogRowActions id={row.id} onDone={() => unselect(row.id)} onSetAside={(kind) => setAside({ ids: [row.id], kind, name: row.company_name })} />,
+      },
+    ];
+  }, [view, workable]);
   if (overview.isLoading) return <Skeleton className="m-6 h-64" />;
   if (overview.error || !overview.data) return <ErrorState title="The backlog didn't load" />;
   const data = overview.data;
-  const workable = view === "unassigned" || view === "snoozed";
   return (
     <>
       <ActionItemsCard items={data.action_items} />
@@ -126,7 +141,7 @@ export function BacklogTab({ section }: { section: ListSourcingBacklogSection })
       </Toolbar>
       <div className="min-h-0 flex-1 overflow-auto">
         <DataTable<BacklogRow>
-          columns={COLUMNS}
+          columns={columns}
           rows={list.data?.items}
           getRowId={(row) => row.id}
           isLoading={list.isLoading}
@@ -142,10 +157,10 @@ export function BacklogTab({ section }: { section: ListSourcingBacklogSection })
         <div role="toolbar" aria-label="Bulk actions" className="fixed bottom-5 left-1/2 z-[250] flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-1 overflow-x-auto rounded-xl border border-line bg-surface-floating p-1.5 pl-3 text-sm shadow-modal">
           <span className="mr-1.5 font-medium whitespace-nowrap tabular-nums">{ids.length} selected</span>
           <AssignButton ids={ids} label="Assign to AE" variant="primary" onDone={clear} />
-          <Button size="sm" onClick={() => setAside("snooze")}>
+          <Button size="sm" onClick={() => setAside({ ids, kind: "snooze" })}>
             Snooze
           </Button>
-          <Button size="sm" onClick={() => setAside("dismiss")}>
+          <Button size="sm" onClick={() => setAside({ ids, kind: "dismiss" })}>
             Dismiss
           </Button>
           <Button size="sm" variant="ghost" onClick={clear}>
@@ -153,7 +168,7 @@ export function BacklogTab({ section }: { section: ListSourcingBacklogSection })
           </Button>
         </div>
       ) : null}
-      <SetAsideDialog ids={ids} kind={aside} onClose={() => setAside(null)} onDone={clear} />
+      <SetAsideDialog ids={aside?.ids ?? []} name={aside?.name} kind={aside?.kind ?? null} onClose={() => setAside(null)} onDone={() => setSelected((before) => new Set([...before].filter((id) => !aside?.ids.includes(id))))} />
       <AccountPanel accountId={open} onClose={() => setOpen(null)} />
     </>
   );

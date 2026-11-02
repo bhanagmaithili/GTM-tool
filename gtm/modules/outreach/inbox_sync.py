@@ -15,7 +15,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.gmail import Gmail, GmailError, HistoryTooOld, MailMessage
-from gtm.modules.outreach import inbox_health, inbox_limits as limits
+from gtm.modules.outreach import inbox_health, inbox_limits as limits, replies_elsewhere
 from gtm.modules.outreach import replies, touches
 from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord
 from gtm.modules.outreach.vocabulary import BOUNCE_HOLD, EMAIL_CHANNELS, INBOX_DISCONNECTED
@@ -156,6 +156,9 @@ async def _on_inbound(session: AsyncSession, inbox: OutreachInboxRecord, message
     sender = reply_sender(sender, contact.email)
     rfc = message.header("message-id") or None
     if await touches.already_logged(session, rfc):
+        # A rep's own mailbox can read it first and end the campaign. The agent still has to, as it's what honours an opt-out.
+        if not _is_auto(message) and (logged := await replies_elsewhere.unread(session, contact.id, rfc)) is not None:
+            await replies.received(session, contact, draft, activity_id=logged, inbox=inbox, message=message, sender=sender, now=now)
         return
     if _is_auto(message):
         await inbound.on_auto_reply(session, contact.id, back=inbound.return_date(f"{message.header('subject')}\n{message.text}", now.date()))

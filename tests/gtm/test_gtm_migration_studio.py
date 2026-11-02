@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 from sqlalchemy import select, text
 
+from app.tasks.sourcing import sync_assignments
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.intent.models import IntentAlertRecord
 from gtm.modules.migration import agency, guards, runner, service, studio_jobs, unknown_domains
@@ -17,7 +18,7 @@ from gtm.modules.migration.models import MigrationAccountPlanRecord, MigrationJo
 from gtm.modules.migration.schemas import MigrationSettingsChange, SnapshotConfirm
 from gtm.modules.notifications.models import NotificationSendRecord
 from gtm.modules.prospects.models import ProspectRecord
-from gtm.modules.sourcing import results, runs
+from gtm.modules.sourcing import backlog, results, review, runs
 from gtm.modules.sourcing.models import SourcingAccountRecord, StudioJobSlotRecord, StudioRunRecord
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Forbidden, NotFound, Unprocessable
@@ -475,22 +476,41 @@ async def _review_row(session) -> SourcingAccountRecord:
     return row
 
 
-async def test_assign_to_ae_makes_the_account_eligible_and_prospecting_follows(db_session):
+async def test_approve_sends_an_agency_account_to_the_backlog_and_assigning_takes_agency_off_it(db_session):
     admin = await start(db_session)
     row = await _review_row(db_session)
-    await tick(db_session)
-    assert await plan_of(db_session, row.company_id) is None  # Owned by Agency.
-    ae = await make_user(db_session, role="ae", name="Ada AE", email=f"{uuid.uuid4().hex[:6]}@beacon.li")
+    company = await db_session.get(AccountRecord, row.company_id)
+    agency_user = company.assigned_to_id
+    company.sdr_id = agency_user
+    contact = await make_prospect(db_session, company.id, assigned_to_id=agency_user, sdr_id=agency_user)
+    row.intent = 2  # What company research wrote over the intent check.
+    await db_session.execute(text("INSERT INTO intent_score_history (id, domain, score, trend, checked_at, created_at) VALUES (:id, :domain, 6, 'up', '2026-11-01', :at)"), {"id": uuid.uuid4(), "domain": row.domain, "at": NOW})
     await db_session.commit()
-    with pytest.raises(Unprocessable, match="AE or SDR"):
-        await agency.assign(db_session, admin, row.id, admin.user_id, NOW)
-    await agency.assign(db_session, admin, row.id, ae, NOW)
-    company = await db_session.get(AccountRecord, row.company_id, populate_existing=True)
-    assert company.assigned_to_id == ae and row.status == "assigned"
-    await tick(db_session, NOW + timedelta(minutes=3))
-    assert (await plan_of(db_session, company.id)).status in ("planned", "queued")
+    outcome = await review.approve(db_session, admin.user_id, {"sales"}, [row.id], NOW)
+    assert outcome.changed == 1 and row.status == "approved" and row.backlog_at == NOW and row.intent == 6
+    assert (await db_session.get(AccountRecord, company.id, populate_existing=True)).assigned_to_id == agency_user  # Only the backlog gives it an owner.
     with pytest.raises(NotFound):
         await agency.ignore(db_session, admin, row.id, NOW)
+
+    ae = await make_user(db_session, role="ae", name="Ada AE", email=f"{uuid.uuid4().hex[:6]}@beacon.li")
+    await db_session.commit()
+    await backlog.assign(db_session, admin, {"sales"}, [row.id], ae, NOW)
+    assert row.status == "assigned" and row.assigned_ae_id == ae
+    assert await sync_assignments(db_session) == 1
+    company = await db_session.get(AccountRecord, company.id, populate_existing=True)
+    assert (company.assigned_to_id, company.sdr_id) == (ae, None)
+    person = await db_session.get(ProspectRecord, contact, populate_existing=True)
+    assert (person.assigned_to_id, person.sdr_id) == (ae, None)
+
+
+async def test_a_later_intent_check_leaves_an_approved_agency_account_where_it_is(db_session):
+    admin = await start(db_session)
+    row = await _review_row(db_session)
+    await review.approve(db_session, admin.user_id, {"sales"}, [row.id], NOW)
+    company = await db_session.get(AccountRecord, row.company_id)
+    batch = await studio_jobs._batch_of(db_session, await db_session.get(MigrationJobRecord, "M6"), "Agency triage", NOW)
+    await agency.to_annie(db_session, batch, company, row.domain, {"intent_level": "high", "intent_score": 8}, NOW)
+    assert row.status == "approved"
 
 
 async def test_ignore_and_revisit(db_session):

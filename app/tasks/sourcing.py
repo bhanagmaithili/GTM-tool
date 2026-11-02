@@ -41,7 +41,7 @@ async def sync_assignments(session) -> int:
     from app.models.company import Company
     from app.models.user import User
     from app.services.notifications import create_notification
-    from app.services.sdr_reassignment import sync_company_ae_assignment_to_contacts
+    from app.services.sdr_reassignment import sync_company_ae_assignment_to_contacts, sync_company_sdr_assignment_to_contacts
     from gtm.modules.outreach import campaign as outreach_campaign
     from gtm.modules.sourcing.backlog import pending_assignments
     from gtm.platform.types import utc_now_naive
@@ -61,6 +61,11 @@ async def sync_assignments(session) -> int:
         company.updated_at = utc_now_naive()
         session.add(company)
         await sync_company_ae_assignment_to_contacts(session, company, previous)
+        # A person has it now, so Agency doesn't stay on as its SDR. Left there, it would still read as Agency's account.
+        was_sdr = await session.get(User, company.sdr_id) if company.sdr_id else None
+        if was_sdr is not None and was_sdr.role == "agency":
+            company.sdr_id, company.sdr_name = None, None
+            await sync_company_sdr_assignment_to_contacts(session, company, was_sdr.id)
         await create_notification(
             session, user_id=ae.id, type="sourcing_assigned", title=f"New account: {row.company_name}", body="Assigned to you from the Account Backlog.",
             action_payload={"company_id": str(company.id), "url": f"/accounts/{company.id}"}, dedup_key=f"sourcing:assigned:{row.id}:{row.assigned_at.isoformat()}", commit=False,

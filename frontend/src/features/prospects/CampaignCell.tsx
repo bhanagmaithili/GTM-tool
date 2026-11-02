@@ -14,7 +14,7 @@ export function CampaignCell({ p }: { p: Pick<ProspectListItem, "campaign"> }) {
   if (!c) return <span className="text-fg-subtle">—</span>;
   const state = c.latest_state;
   return (
-    <Tooltip content={`${state ? `${WORDS[state]} ` : ""}${c.reviewed ? "Drafts wait on Review & send." : "Sends by itself."}`}>
+    <Tooltip content={`${c.sequence_name}, step ${c.step} of ${c.of}. ${state ? `${WORDS[state]} ` : ""}${c.reviewed ? "Drafts wait on Review & send." : "Sends by itself."}`}>
       <span className="flex items-center gap-1.5 whitespace-nowrap text-sm">
         {state ? <span aria-hidden className={cn("size-2 shrink-0 rounded-full", DOT[state])} /> : null}
         <span className="block max-w-20 truncate text-fg">{c.sequence_name}</span>

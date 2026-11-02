@@ -6,7 +6,7 @@ export interface FieldChange {
 }
 
 // Bookkeeping fields, not findings: they change every round and say nothing about the company.
-const IGNORED = new Set(["changes", "what_changed", "comment_addressed", "round", "past_context_summary"]);
+const IGNORED = new Set(["changes", "what_changed", "comment_addressed", "round", "past_context_summary", "usage", "channel", "exa_fallback"]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -31,7 +31,7 @@ export function researchDiff(beforeResearch: Record<string, unknown>, afterResea
   const before = flatten(beforeResearch);
   const after = flatten(afterResearch);
   return [...new Set([...Object.keys(before), ...Object.keys(after)])]
-    .filter((key) => !IGNORED.has(key))
+    .filter((key) => !IGNORED.has(key.split(".")[0]))
     .map((key) => ({ key, before: before[key] ?? "", after: after[key] ?? "" }))
     .filter((change) => change.before !== change.after)
     .sort((one, other) => one.key.localeCompare(other.key));

@@ -4,6 +4,8 @@ import { asList, asRecord, asSignal, NEGATIVE_SIGNALS, POSITIVE_SIGNALS, scoreCo
 import { ReviewHistory, PastContextBlock } from "./EvidenceHistory";
 import { Fact, NONE, Section, SignalList, Source } from "./EvidenceParts";
 import { Careers, Funding, Implementation, Revenue, Size } from "./EvidenceSections";
+import { LinkedText } from "./LinkedText";
+import { AccountComments } from "./ReviewThread";
 import { tierColor, verdictTone } from "./runLabels";
 
 function Scores({ research, name, score }: { research: Record<string, unknown>; name: string; score: number | null }) {
@@ -46,6 +48,7 @@ export function EvidenceDetails({ account }: { account: SourcedAccountDetail }) 
   const sources = asList(research.sources).map(webUrl).filter((url): url is string => url !== null);
   return (
     <div className="min-w-0">
+      <AccountComments comments={account.thread} />
       <Section title="Verdict and scores">
         <div className="mb-2 flex flex-wrap items-center gap-1.5">
           {account.verdict ? <Badge tone={verdictTone(account.verdict)}>{account.verdict}</Badge> : null}
@@ -54,14 +57,14 @@ export function EvidenceDetails({ account }: { account: SourcedAccountDetail }) 
           {account.fit_type ? <Tag>{account.fit_type}</Tag> : null}
           {account.money_band ? <Tag color={account.money_bar_met === false ? "amber" : "gray"}>{account.money_band}</Tag> : null}
         </div>
-        {account.reason ? <p className="mb-2 text-sm break-words">{account.reason}</p> : null}
+        {account.reason ? <p className="mb-2 text-sm break-words"><LinkedText text={account.reason} /></p> : null}
         <div className="grid gap-x-4 gap-y-2 sm:grid-cols-3">
           <Scores research={research} name="icp_fit" score={account.icp_fit} />
           <Scores research={research} name="intent" score={account.intent} />
           <div className="min-w-0 text-sm">
             <p className="text-xs text-fg-muted">Confidence</p>
             <p>{account.confidence ?? "—"}</p>
-            {research.confidence_reason ? <p className="text-xs break-words text-fg-muted">{String(research.confidence_reason)}</p> : null}
+            {research.confidence_reason ? <p className="text-xs break-words text-fg-muted"><LinkedText text={String(research.confidence_reason)} /></p> : null}
           </div>
         </div>
       </Section>
