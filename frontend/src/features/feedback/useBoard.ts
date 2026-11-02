@@ -3,9 +3,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   getGetFeedbackQueryKey,
   getGetFeedbackSummaryQueryKey,
+  useDismissFeedbackDuplicate,
   useEditFeedback,
   useMarkFeedbackDuplicate,
   useMoveFeedback,
+  useReadFeedbackAgain,
 } from "@/shared/api/generated/feedback/feedback";
 import { isApiError } from "@/shared/api/http";
 import { toast } from "@/shared/ui";
@@ -20,7 +22,9 @@ export function useBoard() {
   const move = useMoveFeedback({ mutation });
   const edit = useEditFeedback({ mutation });
   const duplicate = useMarkFeedbackDuplicate({ mutation });
-  return { move, edit, duplicate, busy: move.isPending || edit.isPending || duplicate.isPending };
+  const dismiss = useDismissFeedbackDuplicate({ mutation });
+  const readAgain = useReadFeedbackAgain({ mutation });
+  return { move, edit, duplicate, dismiss, readAgain, busy: move.isPending || edit.isPending || duplicate.isPending || dismiss.isPending || readAgain.isPending };
 }
 
 export type Board = ReturnType<typeof useBoard>;

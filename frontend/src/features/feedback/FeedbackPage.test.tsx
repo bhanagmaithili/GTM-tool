@@ -6,9 +6,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import FeedbackPage from "./FeedbackPage";
 
-const APPROVER = { can_see: true, can_review: true, can_approve: true, to_do: 1 };
-const REVIEWER = { can_see: true, can_review: true, can_approve: false, to_do: 1 };
-const VIEWER = { can_see: true, can_review: false, can_approve: false, to_do: 0 };
+const APPROVER = { can_see: true, can_review: true, can_approve: true, to_do: 1, ai_read_on: false };
+const REVIEWER = { can_see: true, can_review: true, can_approve: false, to_do: 1, ai_read_on: false };
+const VIEWER = { can_see: true, can_review: false, can_approve: false, to_do: 0, ai_read_on: false };
 
 const api = vi.hoisted(() => ({
   summary: {} as object,
@@ -19,6 +19,8 @@ const api = vi.hoisted(() => ({
   edit: vi.fn(),
   duplicate: vi.fn(),
   comment: vi.fn(),
+  dismiss: vi.fn(),
+  readAgain: vi.fn(),
   audio: vi.fn(async (_url: string) => new Blob(["sound"])),
 }));
 
@@ -35,6 +37,8 @@ vi.mock("@/shared/api/generated/feedback/feedback", () => ({
   useEditFeedback: () => ({ mutate: api.edit, isPending: false }),
   useMarkFeedbackDuplicate: () => ({ mutate: api.duplicate, isPending: false }),
   useCommentOnFeedback: () => ({ mutate: api.comment, isPending: false }),
+  useDismissFeedbackDuplicate: () => ({ mutate: api.dismiss, isPending: false }),
+  useReadFeedbackAgain: () => ({ mutate: api.readAgain, isPending: false }),
   getGetFeedbackAudioUrl: (id: string) => `/api/v2/feedback/${id}/audio`,
   getGetFeedbackQueryKey: () => ["/api/v2/feedback"],
   getGetFeedbackSummaryQueryKey: () => ["/api/v2/feedback/summary"],
@@ -44,7 +48,7 @@ vi.mock("@/shared/api/http", async (original) => ({ ...(await original<object>()
 
 const item = (fields: object = {}) => ({
   id: "f1", heading: "The filter forgets", sender: "Ada Rep", viewing_as: null, page: "/deals/d1", text: "The filter forgets.", has_audio: false, transcript: null, transcript_status: null, transcript_error: null, stage: "review", track: null, category: null, title: null,
-  proposed_solution: null, approved_solution: null, approved_by: null, approved_at: null, due_at: null, duplicate_of: null, also_raised_by: [], branch: null, commit_sha: null, what_changed: null, where_to_check: null, blocked_question: null, live_at: null, comments: 0, created_at: "2026-11-02T10:00:00Z", ...fields,
+  proposed_solution: null, approved_solution: null, approved_by: null, approved_at: null, due_at: null, duplicate_of: null, suggested_duplicate_of: null, suggested_duplicate_reason: null, ai_read_at: null, also_raised_by: [], branch: null, commit_sha: null, what_changed: null, where_to_check: null, blocked_question: null, live_at: null, comments: 0, created_at: "2026-11-02T10:00:00Z", ...fields,
 }); // prettier-ignore
 
 const show = (path = "/feedback") =>
@@ -68,12 +72,12 @@ describe("the Feedback board", () => {
     api.items = [item()];
     api.activity = [];
     api.params = [];
-    [api.move, api.edit, api.duplicate, api.comment].forEach((mock) => mock.mockClear());
+    [api.move, api.edit, api.duplicate, api.comment, api.dismiss, api.readAgain].forEach((mock) => mock.mockClear());
     URL.createObjectURL = vi.fn(() => "blob:note");
   });
 
   it("tells anyone else it isn't for them, and asks for nothing", () => {
-    api.summary = { can_see: false, can_review: false, can_approve: false, to_do: 0 };
+    api.summary = { ...VIEWER, can_see: false };
     show();
     expect(screen.getByText("This page isn't part of your account")).toBeInTheDocument();
     expect(screen.queryByText("The filter forgets.")).not.toBeInTheDocument();
@@ -143,8 +147,18 @@ describe("the Feedback board", () => {
       expect(buttons()).toEqual(["Approve", "Send back"]);
     });
 
-    it("nobody moves work being built by hand", () => {
+    it("only an approver can stop work being built", () => {
       api.items = [item({ stage: "building" })];
+      const { unmount } = show();
+      expect(buttons()).toEqual(["Stop and send back"]);
+      unmount();
+      api.summary = REVIEWER;
+      show();
+      expect(buttons()).toEqual([]);
+    });
+
+    it("nobody moves built work by hand", () => {
+      api.items = [item({ stage: "built" })];
       show();
       expect(buttons()).toEqual([]);
     });
@@ -228,6 +242,51 @@ describe("the Feedback board", () => {
     show();
     expect(screen.getByText("Also raised by Ben Rep, Cara Rep")).toBeInTheDocument();
     expect(screen.getByText("Same as: The filter forgets")).toBeInTheDocument();
+  });
+
+  describe("the AI read", () => {
+    const SUGGESTED = { suggested_duplicate_of: { id: "main", heading: "The main task" }, suggested_duplicate_reason: "Both are the filter resetting." };
+
+    it("shows a suggested duplicate, and a reviewer decides", async () => {
+      api.items = [item(SUGGESTED)];
+      show();
+      expect(screen.getByText("The main task")).toBeInTheDocument();
+      expect(screen.getByText("Both are the filter resetting.")).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Yes, it's a duplicate" }));
+      expect(api.duplicate.mock.calls[0][0]).toEqual({ feedbackId: "f1", data: { of: "main" } });
+      await userEvent.click(screen.getByRole("button", { name: "No, keep it separate" }));
+      expect(api.dismiss).toHaveBeenCalledWith({ feedbackId: "f1" });
+    });
+
+    it("someone who can only see gets the suggestion and no buttons", () => {
+      api.summary = VIEWER;
+      api.items = [item(SUGGESTED)];
+      show();
+      expect(screen.getByText("The main task")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Yes, it's a duplicate" })).not.toBeInTheDocument();
+    });
+
+    it("says what it has read, and a reviewer can ask again while the switch is on", async () => {
+      api.summary = { ...REVIEWER, ai_read_on: true };
+      api.items = [item({ ai_read_at: "2026-11-02T10:00:00Z" })];
+      show();
+      expect(screen.getByText(/Anything it filled in is a suggestion/)).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Read again" }));
+      expect(api.readAgain).toHaveBeenCalledWith({ feedbackId: "f1" });
+    });
+
+    it("says nothing and offers nothing with the switch off and no read", () => {
+      show();
+      expect(screen.queryByText(/The AI/)).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Read again" })).not.toBeInTheDocument();
+    });
+
+    it("no Read again with the switch off, even after a read", () => {
+      api.items = [item({ ai_read_at: "2026-11-02T10:00:00Z" })];
+      show();
+      expect(screen.getByText(/Anything it filled in is a suggestion/)).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Read again" })).not.toBeInTheDocument();
+    });
   });
 
   describe("comments", () => {

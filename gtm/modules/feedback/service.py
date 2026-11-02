@@ -59,7 +59,8 @@ async def send(session: AsyncSession, actor: Actor, text: str | None, page: str,
 
 async def summary(session: AsyncSession, actor: Actor) -> FeedbackSummary:
     access = await board_access.access_of(session, actor)
-    return FeedbackSummary(can_see=access.see, can_review=access.review, can_approve=access.approve, to_do=await board.to_do(session, access))
+    ai_read_on = access.see and (await board_access.load(session)).ai_read_enabled
+    return FeedbackSummary(can_see=access.see, can_review=access.review, can_approve=access.approve, to_do=await board.to_do(session, access), ai_read_on=ai_read_on)
 
 
 async def audio_of(session: AsyncSession, feedback_id: uuid.UUID) -> tuple[str, bytes]:

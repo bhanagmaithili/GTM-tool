@@ -6,6 +6,7 @@
  */
 
 export interface FeedbackAccessView {
+  ai_read_enabled: boolean;
   approvers?: string[];
   can_edit: boolean;
   reviewers?: string[];

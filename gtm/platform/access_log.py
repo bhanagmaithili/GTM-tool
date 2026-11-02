@@ -32,6 +32,8 @@ ACTIONS = {
     "intent_silent_mode": "Changed intent silent mode",
     "feedback_access": "Changed who can use the Feedback board",
     "sequence_override": "Overrode a sequence blocker",
+    "feedback_ai_read": "Turned the AI read of feedback on or off",
+    "feedback_key": "Changed a Feedback board key",
 }
 
 

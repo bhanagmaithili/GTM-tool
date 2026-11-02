@@ -47,7 +47,7 @@ async def _items(session: AsyncSession, rows: list[FeedbackRecord]) -> list[Feed
         return []
     ids = [row.id for row in rows]
     folded = (await session.execute(select(_f.duplicate_of_id, _f.sender_id).where(_f.duplicate_of_id.in_(ids)))).all()
-    mains = {row.duplicate_of_id for row in rows if row.duplicate_of_id}
+    mains = {main for row in rows for main in (row.duplicate_of_id, row.suggested_duplicate_of_id) if main}
     main_rows = {row.id: row for row in (await session.scalars(select(_f).where(_f.id.in_(mains)))).all()} if mains else {}
     comments = dict((await session.execute(select(_a.feedback_id, func.count()).where(_a.feedback_id.in_(ids), _a.kind == "comment").group_by(_a.feedback_id))).tuples().all())
     names = await _names(session, {person for row in rows for person in (row.sender_id, row.viewing_as_id, row.approved_by_id)} | {sender for _, sender in folded})
@@ -59,10 +59,13 @@ async def _items(session: AsyncSession, rows: list[FeedbackRecord]) -> list[Feed
     found = []
     for row in rows:
         main = main_rows.get(row.duplicate_of_id) if row.duplicate_of_id else None
+        suggested = main_rows.get(row.suggested_duplicate_of_id) if row.suggested_duplicate_of_id and row.stage in EDITABLE else None
+        suggested = suggested if suggested is not None and suggested.stage in OPEN and not suggested.duplicate_of_id else None
         found.append(FeedbackItem(
             id=row.id, heading=heading_of(row), sender=names.get(row.sender_id) if row.sender_id else None, viewing_as=names.get(row.viewing_as_id) if row.viewing_as_id else None, page=row.page, text=row.text, has_audio=row.audio_id is not None,
             transcript=row.transcript, transcript_status=row.transcript_status, transcript_error=row.transcript_error, stage=row.stage, track=row.track, category=row.category, title=row.title, proposed_solution=row.proposed_solution,
             approved_solution=row.approved_solution, approved_by=names.get(row.approved_by_id) if row.approved_by_id else None, approved_at=row.approved_at, due_at=row.due_at, duplicate_of=FeedbackRef(id=main.id, heading=heading_of(main)) if main else None,
+            suggested_duplicate_of=FeedbackRef(id=suggested.id, heading=heading_of(suggested)) if suggested else None, suggested_duplicate_reason=row.suggested_duplicate_reason if suggested else None, ai_read_at=row.ai_read_at,
             also_raised_by=raised_too.get(row.id, []), branch=row.branch, commit_sha=row.commit_sha, what_changed=row.what_changed, where_to_check=row.where_to_check, blocked_question=row.blocked_question, live_at=row.live_at, comments=comments.get(row.id, 0), created_at=row.created_at,
         ))  # fmt: skip
     return found
@@ -102,12 +105,12 @@ async def _locked(session: AsyncSession, feedback_id: uuid.UUID) -> FeedbackReco
     return row
 
 
-def _log(session: AsyncSession, feedback_id: uuid.UUID, kind: str, now: datetime, *, actor_id: uuid.UUID | None = None, label: str | None = None, from_stage: str | None = None, to_stage: str | None = None, body: str | None = None, steers: bool = False) -> None:
+def log_activity(session: AsyncSession, feedback_id: uuid.UUID, kind: str, now: datetime, *, actor_id: uuid.UUID | None = None, label: str | None = None, from_stage: str | None = None, to_stage: str | None = None, body: str | None = None, steers: bool = False) -> None:
     session.add(_a(id=uuid.uuid4(), feedback_id=feedback_id, kind=kind, actor_id=actor_id, actor_label=label, from_stage=from_stage, to_stage=to_stage, body=body, steers=steers, created_at=now))
 
 
-def _to(session: AsyncSession, row: FeedbackRecord, stage: str, now: datetime, *, actor_id: uuid.UUID | None = None, label: str | None = None) -> None:
-    _log(session, row.id, "stage", now, actor_id=actor_id, label=label, from_stage=row.stage, to_stage=stage)
+def move_to(session: AsyncSession, row: FeedbackRecord, stage: str, now: datetime, *, actor_id: uuid.UUID | None = None, label: str | None = None) -> None:
+    log_activity(session, row.id, "stage", now, actor_id=actor_id, label=label, from_stage=row.stage, to_stage=stage)
     row.stage = stage
 
 
@@ -123,7 +126,7 @@ async def _approve(session: AsyncSession, actor: Actor, row: FeedbackRecord, now
         raise Unprocessable("Write the solution first, or comment how to do it, so the build has something to follow.")
     row.approved_solution, row.approved_by_id, row.approved_at = solution or None, actor.user_id, now
     row.due_at = now + timedelta(hours=PRIORITY_HOURS) if row.track == PRIORITY else None
-    _to(session, row, READY, now, actor_id=actor.user_id)
+    move_to(session, row, READY, now, actor_id=actor.user_id)
     await tell.settled(session, row.id, now)
 
 
@@ -147,18 +150,18 @@ async def move(session: AsyncSession, actor: Actor, access: Access, feedback_id:
         if access.approve:
             await _approve(session, actor, row, now)
         else:
-            _to(session, row, WAITING, now, **who)
+            move_to(session, row, WAITING, now, **who)
             await tell.needs_you(session, row, heading_of(row), f"{actor.name} marked this Fix on priority, and it needs your approval.", now)
     elif action == "add_to_roadmap":
         _from(row, REVIEW)
         row.track = ON_ROADMAP
-        _to(session, row, ROADMAP, now, **who)
+        move_to(session, row, ROADMAP, now, **who)
     elif action == "ask_approval":
         _from(row, ROADMAP)
         if access.approve:
             await _approve(session, actor, row, now)
         else:
-            _to(session, row, WAITING, now, **who)
+            move_to(session, row, WAITING, now, **who)
             await tell.needs_you(session, row, heading_of(row), f"{actor.name} asked for your approval to build this from the roadmap.", now)
     elif action == "approve":
         _need(access.approve, "Only an approver can approve.")
@@ -166,18 +169,19 @@ async def move(session: AsyncSession, actor: Actor, access: Access, feedback_id:
         await _approve(session, actor, row, now)
     elif action == "send_back":
         _need(access.approve, "Only an approver can send this back.")
-        _from(row, WAITING, READY)
+        _from(row, WAITING, READY, BUILDING)
         _clear_approval(row)
-        _to(session, row, ROADMAP if row.track == ON_ROADMAP else REVIEW, now, **who)
+        row.blocked_question = None
+        move_to(session, row, ROADMAP if row.track == ON_ROADMAP else REVIEW, now, **who)
         await tell.settled(session, row.id, now)
     elif action == "ignore":
         _from(row, REVIEW, ROADMAP)
-        _to(session, row, IGNORED, now, **who)
+        move_to(session, row, IGNORED, now, **who)
     else:
         _from(row, LIVE, IGNORED, DUPLICATE)
         _clear_approval(row)
         row.track, row.duplicate_of_id, row.live_at, row.live_sha, row.built_at, row.branch, row.commit_sha, row.what_changed, row.where_to_check, row.blocked_question = None, None, None, None, None, None, None, None, None, None
-        _to(session, row, REVIEW, now, **who)
+        move_to(session, row, REVIEW, now, **who)
     await session.commit()
     return (await _items(session, [row]))[0]
 
@@ -197,7 +201,32 @@ async def mark_duplicate(session: AsyncSession, actor: Actor, access: Access, fe
     for child in (await session.scalars(select(_f).where(_f.duplicate_of_id == row.id))).all():
         child.duplicate_of_id = main.id
     row.duplicate_of_id, row.suggested_duplicate_of_id, row.suggested_duplicate_reason = main.id, None, None
-    _to(session, row, DUPLICATE, now, actor_id=actor.user_id)
+    move_to(session, row, DUPLICATE, now, actor_id=actor.user_id)
+    await session.commit()
+    return (await _items(session, [row]))[0]
+
+
+async def dismiss_suggestion(session: AsyncSession, actor: Actor, access: Access, feedback_id: uuid.UUID, now: datetime) -> FeedbackItem:
+    """A reviewer says it isn't the same. The AI's suggestion goes, and the task stays where it is."""
+    _need(access.review, "Only a reviewer can decide this.")
+    row = await _locked(session, feedback_id)
+    if row.suggested_duplicate_of_id:
+        row.suggested_duplicate_of_id, row.suggested_duplicate_reason = None, None
+        log_activity(session, row.id, "edit", now, actor_id=actor.user_id, body="Said it isn't a duplicate")
+    await session.commit()
+    return (await _items(session, [row]))[0]
+
+
+async def read_again(session: AsyncSession, actor: Actor, access: Access, feedback_id: uuid.UUID, ai_read_on: bool, now: datetime) -> FeedbackItem:
+    """The next tick reads it once more, and fills in only what's still blank."""
+    _need(access.review, "Only a reviewer can ask for this.")
+    if not ai_read_on:
+        raise Conflict("The AI read is switched off. An approver can turn it on in Settings → Feedback.")
+    row = await _locked(session, feedback_id)
+    if row.stage not in EDITABLE:
+        raise Conflict("It's past the point of changing. An approver can send it back first.")
+    row.ai_read_at = None
+    log_activity(session, row.id, "edit", now, actor_id=actor.user_id, body="Asked the AI to read it again")
     await session.commit()
     return (await _items(session, [row]))[0]
 
@@ -219,7 +248,7 @@ async def edit(session: AsyncSession, actor: Actor, access: Access, feedback_id:
     for name, value in changes.items():
         if getattr(row, name) != value:
             setattr(row, name, value)
-            _log(session, row.id, "edit", now, actor_id=actor.user_id, body=f"Changed {labels[name]}")
+            log_activity(session, row.id, "edit", now, actor_id=actor.user_id, body=f"Changed {labels[name]}")
     await session.commit()
     return (await _items(session, [row]))[0]
 
@@ -236,6 +265,8 @@ async def comment(session: AsyncSession, actor: Actor, access: Access, feedback_
     steers = access.approve or (access.review and row.approved_at is None)
     entry = _a(id=uuid.uuid4(), feedback_id=row.id, kind="comment", actor_id=actor.user_id, body=said, steers=steers, created_at=now)
     session.add(entry)
+    if access.approve and row.blocked_question:
+        await tell.settled(session, row.id, now)
     await session.commit()
     return FeedbackActivityItem(id=entry.id, kind="comment", actor=actor.name, from_stage=None, to_stage=None, body=said, steers=steers, created_at=now)
 
@@ -255,12 +286,13 @@ async def mark_live(session: AsyncSession, label: str, feedback_ids: list[uuid.U
     """Built work is live, and everyone who raised it is told, once. Refused unless the build named is the one this server is running."""
     if not _same_build(deployed_sha.strip(), running_sha):
         raise Conflict(f"This server is running {running_sha or 'an unknown build'}, not {deployed_sha}.")
-    told = 0
-    for feedback_id in feedback_ids:
-        row = await _locked(session, feedback_id)
+    rows = [await _locked(session, feedback_id) for feedback_id in feedback_ids]
+    for row in rows:
         _from(row, BUILT)
+    told = 0
+    for row in rows:
         row.live_at, row.live_sha = now, deployed_sha.strip()
-        _to(session, row, LIVE, now, label=label)
+        move_to(session, row, LIVE, now, label=label)
         told += await tell.live(session, row, heading_of(row), now)
     await session.commit()
     return told

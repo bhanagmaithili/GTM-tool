@@ -5,7 +5,7 @@
  * OpenAPI spec version: 2
  */
 
-export interface AgentProgress {
+export interface AgentProgressOutput {
   done: number;
   exa: number;
   moltsets: number;

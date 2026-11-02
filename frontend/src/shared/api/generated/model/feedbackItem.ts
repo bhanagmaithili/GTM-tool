@@ -4,6 +4,7 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { FeedbackItemAiReadAt } from './feedbackItemAiReadAt';
 import type { FeedbackItemApprovedAt } from './feedbackItemApprovedAt';
 import type { FeedbackItemApprovedBy } from './feedbackItemApprovedBy';
 import type { FeedbackItemApprovedSolution } from './feedbackItemApprovedSolution';
@@ -17,6 +18,8 @@ import type { FeedbackItemLiveAt } from './feedbackItemLiveAt';
 import type { FeedbackItemProposedSolution } from './feedbackItemProposedSolution';
 import type { FeedbackItemSender } from './feedbackItemSender';
 import type { FeedbackItemStage } from './feedbackItemStage';
+import type { FeedbackItemSuggestedDuplicateOf } from './feedbackItemSuggestedDuplicateOf';
+import type { FeedbackItemSuggestedDuplicateReason } from './feedbackItemSuggestedDuplicateReason';
 import type { FeedbackItemText } from './feedbackItemText';
 import type { FeedbackItemTitle } from './feedbackItemTitle';
 import type { FeedbackItemTrack } from './feedbackItemTrack';
@@ -28,6 +31,7 @@ import type { FeedbackItemWhatChanged } from './feedbackItemWhatChanged';
 import type { FeedbackItemWhereToCheck } from './feedbackItemWhereToCheck';
 
 export interface FeedbackItem {
+  ai_read_at: FeedbackItemAiReadAt;
   also_raised_by: string[];
   approved_at: FeedbackItemApprovedAt;
   approved_by: FeedbackItemApprovedBy;
@@ -50,6 +54,9 @@ export interface FeedbackItem {
   /** Always the real person, even when they were viewing as someone. */
   sender: FeedbackItemSender;
   stage: FeedbackItemStage;
+  /** The AI's guess, for a reviewer to confirm. Nothing folds by itself. */
+  suggested_duplicate_of: FeedbackItemSuggestedDuplicateOf;
+  suggested_duplicate_reason: FeedbackItemSuggestedDuplicateReason;
   text: FeedbackItemText;
   title: FeedbackItemTitle;
   track: FeedbackItemTrack;

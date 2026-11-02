@@ -15,7 +15,8 @@ function Entry({ entry, now }: { entry: FeedbackActivityItem; now: Date }) {
     </span>
   );
   if (entry.kind !== "comment") {
-    const what = entry.kind === "stage" && entry.to_stage ? `moved this to ${STAGE[entry.to_stage].label}` : (entry.body ?? "").toLowerCase();
+    const said = entry.body ?? "";
+    const what = entry.kind === "stage" && entry.to_stage ? `moved this to ${STAGE[entry.to_stage].label}` : said.charAt(0).toLowerCase() + said.slice(1);
     return (
       <li className="text-xs text-fg-muted">
         {entry.actor ?? "Someone"} {what} · {when}
