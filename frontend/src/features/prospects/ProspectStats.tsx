@@ -50,7 +50,7 @@ export function ProspectStats({ summary, state, update, actions }: Props) {
       {STATS.map((stat) => {
         const active = stat.isActive(state);
         const value = summary?.[stat.key];
-        if (!active && !value) return null;
+        if (!value && !(active && summary)) return null;
         return (
           <Tooltip key={stat.key} content={stat.hint}>
             <button
