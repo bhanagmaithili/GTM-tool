@@ -43,6 +43,7 @@ import type { QueueRowRoutingNotesItem } from './queueRowRoutingNotesItem';
 import type { QueueRowRunId } from './queueRowRunId';
 import type { QueueRowSection } from './queueRowSection';
 import type { QueueRowSourceId } from './queueRowSourceId';
+import type { QueueRowSourceLabel } from './queueRowSourceLabel';
 import type { QueueRowSourceUrl } from './queueRowSourceUrl';
 import type { QueueRowTier } from './queueRowTier';
 import type { QueueRowVerdict } from './queueRowVerdict';
@@ -106,6 +107,7 @@ export interface QueueRow {
   run_id: QueueRowRunId;
   section: QueueRowSection;
   source_id: QueueRowSourceId;
+  source_label?: QueueRowSourceLabel;
   source_url: QueueRowSourceUrl;
   status: string;
   tier: QueueRowTier;

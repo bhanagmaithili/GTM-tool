@@ -8,6 +8,7 @@ import { AccountAccordion } from "./AccountAccordion";
 import { ResearchQueue } from "./ResearchQueue";
 
 const api = vi.hoisted(() => ({
+  available: [] as string[],
   rows: [] as unknown[],
   params: null as Record<string, unknown> | null,
   account: null as unknown,
@@ -25,7 +26,7 @@ vi.mock("@/shared/api/generated/sourcing/sourcing", () => ({
     api.params = params;
     return { data: { items: api.rows, total: api.rows.length }, isLoading: false, error: null };
   },
-  useGetSourcingQueueFacets: () => ({ data: { verdicts: ["Target"], tiers: ["A"], fit_types: [], confidences: [], money_bands: [], ownerships: ["PE-backed"], regions: [], categories: ["HR tech"], negative_types: ["build_vs_buy"], sources: [], rounds: [] } }),
+  useGetSourcingQueueFacets: () => ({ data: { verdicts: ["Target"], tiers: ["A"], fit_types: [], confidences: [], money_bands: [], ownerships: ["PE-backed"], regions: [], categories: ["HR tech"], negative_types: ["build_vs_buy"], sources: [{ value: "peportfoliothomabravo", label: "PE portfolio: Thoma Bravo" }], rounds: [], available: api.available } }),
   useGetSourcingAccount: () => ({ data: api.account, isLoading: false, error: null }),
   approveSourcedAccounts: api.approve,
   commentOnSourcedAccounts: api.comment,
@@ -51,6 +52,7 @@ const rowOf = (name: string) => screen.getByRole("link", { name }).closest("tr")
 
 describe("links in the opened row", () => {
   it("clicks a link without closing the row", () => {
+    api.available = [];
     api.rows = [row({ id: "a", company_name: "Acme" })];
     api.account = detail({ id: "a", research: { careers: { top_roles: [{ url: "https://a.example/new", title: "New" }] } }, research_history: [{ research: {} }] });
     show();
@@ -60,8 +62,11 @@ describe("links in the opened row", () => {
   });
 });
 
+const ALL_AVAILABLE = ["icp_fit", "intent", "revenue", "funding", "last_round", "cycle", "ps_hiring", "past_context", "test"];
+
 describe("Research queue", () => {
   beforeEach(() => {
+    api.available = ALL_AVAILABLE;
     api.rows = [row({})];
     api.account = detail({});
     api.params = null;
@@ -151,6 +156,35 @@ describe("Research queue", () => {
     expect(screen.getByRole("button", { name: /Fewer filters/ })).toBeTruthy();
   });
 
+  it("doesn't offer a filter with nothing to find, unless a link has set it", () => {
+    api.available = ["icp_fit"];
+    show();
+    expect(screen.getByRole("combobox", { name: "ICP fit" })).toBeTruthy();
+    expect(screen.queryByRole("combobox", { name: "Intent" })).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "Fit type" })).toBeNull();
+    expect(screen.queryByText("Show test runs")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /More filters/ }));
+    expect(screen.queryByRole("combobox", { name: "Round" })).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "Best revenue" })).toBeNull();
+    expect(screen.queryByText("Has past context")).toBeNull();
+    const source = screen.getByRole("combobox", { name: "Source" });
+    expect(within(source).getByRole("option", { name: "PE portfolio: Thoma Bravo" })).toBeTruthy();
+  });
+
+  it("keeps a filter a link has set, so it can be seen and cleared", () => {
+    api.available = [];
+    show("/sales-sourcing?round=2&intent=6");
+    expect(screen.getByRole("combobox", { name: "Round" })).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Intent" })).toBeTruthy();
+    expect(screen.queryByRole("combobox", { name: "ICP fit" })).toBeNull();
+  });
+
+  it("shows a source by its readable name, with Studio's ID behind it", () => {
+    api.rows = [row({ source_id: "m1_pe_portfolio_thomabravo", source_label: "PE portfolio: Thoma Bravo" })];
+    show();
+    expect(within(rowOf("Acme")).getByText("PE portfolio: Thoma Bravo").getAttribute("title")).toBe("m1_pe_portfolio_thomabravo");
+  });
+
   it("keeps the extra filters tucked away until asked", () => {
     show();
     expect(screen.queryByRole("combobox", { name: "Ownership" })).toBeNull();
@@ -161,6 +195,7 @@ describe("Research queue", () => {
 
 describe("Older results", () => {
   beforeEach(() => {
+    api.available = ALL_AVAILABLE;
     api.comment.mockClear();
   });
 

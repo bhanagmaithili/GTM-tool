@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { CheckCheck, Download, Flame, History } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { approveOlderAccounts, dropOlderAccount, getListOlderAccountsQueryKey, olderAccountNotNow, useListOlderAccounts } from "@/shared/api/generated/migration/migration";
@@ -8,6 +8,7 @@ import type { OlderAccount } from "@/shared/api/generated/model";
 import { datedFilename, downloadCsv, toCsv } from "@/shared/lib/csv";
 import { formatDay, formatRelative, humanize } from "@/shared/lib/format";
 import { Badge, Button, Dialog, EmptyState, ErrorState, Field, Input, Skeleton, Tag, toast } from "@/shared/ui";
+import { useOlderFilters } from "./OlderFilters";
 import { reportError } from "./useRefreshSourcing";
 
 const MARKETING_LEAD = "new_stage_18";
@@ -118,11 +119,13 @@ export function OlderAccounts() {
   const [notNow, setNotNow] = useState<OlderAccount | null>(null);
   const [on, setOn] = useState("");
   const [dropping, setDropping] = useState<OlderAccount | null>(null);
+  const rows = useMemo(() => query.data?.items ?? [], [query.data]);
+  const { visible, bar, clear } = useOlderFilters(rows);
 
   if (query.isLoading) return <Skeleton className="m-6 h-64" />;
   if (query.error || !query.data) return <ErrorState title="Older accounts didn't load" />;
-  const rows = query.data.items;
-  const picked = rows.filter((row) => chosen.has(row.company_id));
+  // Only what's on screen can be approved, so a filter can't leave a hidden account in the batch.
+  const picked = visible.filter((row) => chosen.has(row.company_id));
 
   const run = async (work: () => Promise<void>, failed: string) => {
     setBusy(true);
@@ -164,18 +167,24 @@ export function OlderAccounts() {
       <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2 md:px-6">
         <p className="min-w-0 flex-1 basis-64 text-xs text-fg-muted">Assigned before September with no live deal, so they aren't in the migration run. Check with the reps. Approve starts normal prospecting; Not now and Drop spend nothing.</p>
         <label className="flex items-center gap-1.5 text-xs text-fg">
-          <input type="checkbox" className="size-3.5 accent-accent" checked={picked.length === rows.length} onChange={(event) => setChosen(event.target.checked ? new Set(rows.map((row) => row.company_id)) : new Set())} />
-          All {rows.length}
+          <input type="checkbox" className="size-3.5 accent-accent" checked={visible.length > 0 && picked.length === visible.length} onChange={(event) => setChosen(event.target.checked ? new Set(visible.map((row) => row.company_id)) : new Set())} />
+          All {visible.length}
         </label>
         <Button size="sm" variant="primary" disabled={busy || !picked.length} onClick={() => setBulk(true)}>
           <CheckCheck aria-hidden className="size-3.5" /> Approve selected{picked.length ? ` (${picked.length})` : ""}
         </Button>
-        <Button size="sm" variant="ghost" onClick={() => void downloadCsv(datedFilename("older-accounts"), exportRows(rows))} data-tour="older-export">
+        <Button size="sm" variant="ghost" onClick={() => void downloadCsv(datedFilename("older-accounts"), exportRows(visible))} data-tour="older-export">
           <Download aria-hidden className="size-3.5" /> Export
         </Button>
       </div>
+      {bar}
+      {!visible.length ? (
+        <div className="p-6">
+          <EmptyState title="No older accounts match" action={<Button size="sm" onClick={clear}>Clear filters</Button>} />
+        </div>
+      ) : null}
       <ul className="divide-y divide-line-subtle">
-        {rows.map((row, index) => (
+        {visible.map((row, index) => (
           <Row
             key={row.company_id}
             account={row}

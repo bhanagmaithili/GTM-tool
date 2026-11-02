@@ -51,6 +51,7 @@ import type { SourcedAccountDetailRoutingNotesItem } from './sourcedAccountDetai
 import type { SourcedAccountDetailRunId } from './sourcedAccountDetailRunId';
 import type { SourcedAccountDetailSection } from './sourcedAccountDetailSection';
 import type { SourcedAccountDetailSourceId } from './sourcedAccountDetailSourceId';
+import type { SourcedAccountDetailSourceLabel } from './sourcedAccountDetailSourceLabel';
 import type { SourcedAccountDetailSourceUrl } from './sourcedAccountDetailSourceUrl';
 import type { ReviewComment } from './reviewComment';
 import type { SourcedAccountDetailTier } from './sourcedAccountDetailTier';
@@ -123,6 +124,7 @@ export interface SourcedAccountDetail {
   run_id: SourcedAccountDetailRunId;
   section: SourcedAccountDetailSection;
   source_id: SourcedAccountDetailSourceId;
+  source_label?: SourcedAccountDetailSourceLabel;
   source_url: SourcedAccountDetailSourceUrl;
   status: string;
   thread: ReviewComment[];

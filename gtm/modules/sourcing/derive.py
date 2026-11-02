@@ -25,8 +25,11 @@ _AMOUNT = re.compile(rf"({_NUMBER})\s*(?:(?:-|–|—|to)\s*({_NUMBER})\s*)?({_U
 _SCALES = {"k": 1e3, "thousand": 1e3, "m": 1e6, "mn": 1e6, "million": 1e6, "b": 1e9, "bn": 1e9, "billion": 1e9, "cr": 1e7, "crore": 1e7, "lakh": 1e5, "lac": 1e5}
 _YEAR_MONTH = re.compile(r"\b((?:19|20)\d\d)(?:-(\d{1,2}))?(?:-(\d{1,2}))?\b")
 _MONTHS = {name: index + 1 for index, name in enumerate(("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"))}
-_CYCLE = re.compile(r"(\d+(?:\.\d+)?)\s*(?:(?:-|–|—|to)\s*(\d+(?:\.\d+)?)\s*)?\+?\s*(years?|yrs?|months?|mos?|weeks?|wks?|days?)\b", re.IGNORECASE)
+_NUMBER_WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "eleven": 11, "twelve": 12, "fifteen": 15, "eighteen": 18, "twenty": 20, "thirty": 30}
+_CYCLE_AMOUNT = rf"\d+(?:\.\d+)?|{'|'.join(_NUMBER_WORDS)}"
+_CYCLE = re.compile(rf"\b({_CYCLE_AMOUNT})\s*(?:(?:-?\s*to\s*-?|-|–|—)\s*({_CYCLE_AMOUNT})\s*)?\+?[\s-]*(years?|yrs?|months?|mos?|weeks?|wks?|days?)\b", re.IGNORECASE)
 _CYCLE_MONTHS = {"y": 12.0, "m": 1.0, "w": 12.0 / 52.0, "d": 12.0 / 365.0}
+_NO_OWNERSHIP = frozenset({"unknown", "n/a", "none"})
 # Who to believe first: what the company itself reported, over a third party's estimate.
 _AUTHORITATIVE = ("filing", "10-k", "10k", "s-1", "annual report", "press", "investor", "earnings", "company")
 
@@ -155,18 +158,18 @@ def round_date(value: Any) -> date | None:
 
 
 def cycle_months(summary: Any) -> float | None:
-    """The longest duration a summary mentions, in months."""
+    """The longest duration a summary mentions, in months, written in figures or words."""
     longest = None
     for found in _CYCLE.finditer(str(summary or "")):
-        amount = float(found.group(2) or found.group(1))
-        months = amount * _CYCLE_MONTHS[found.group(3)[0].lower()]
+        said = (found.group(2) or found.group(1)).lower()
+        months = float(_NUMBER_WORDS.get(said, said)) * _CYCLE_MONTHS[found.group(3)[0].lower()]
         longest = months if longest is None else max(longest, months)
     return round(longest, 1) if longest is not None else None
 
 
 def normalize_ownership(value: Any) -> str | None:
     text = str(value or "").strip().lower()
-    if not text:
+    if not text or text in _NO_OWNERSHIP:
         return None
     if re.search(r"\bpe\b|private equity|pe-backed", text):
         return "PE-backed"

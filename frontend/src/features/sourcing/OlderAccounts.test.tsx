@@ -71,6 +71,43 @@ describe("OlderAccounts", () => {
     expect(within(rows[1]).getByText("Not checked yet")).toBeInTheDocument();
   });
 
+  it("narrows by search, by rep and to high intent, and says how many", () => {
+    show();
+    expect(screen.getByText("2 of 2")).toBeInTheDocument();
+    fireEvent.change(screen.getByRole("combobox", { name: "Rep" }), { target: { value: "Lee Park" } });
+    expect(screen.getByText("1 of 2")).toBeInTheDocument();
+    expect(screen.getByText("Hot Co")).toBeInTheDocument();
+    expect(screen.queryByText("Later Co")).toBeNull();
+    fireEvent.change(screen.getByRole("combobox", { name: "Rep" }), { target: { value: "__none__" } });
+    expect(screen.getByText("Later Co")).toBeInTheDocument();
+    expect(screen.queryByText("Hot Co")).toBeNull();
+    fireEvent.change(screen.getByRole("combobox", { name: "Rep" }), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("switch", { name: "High intent only" }));
+    expect(screen.getByText("Hot Co")).toBeInTheDocument();
+    expect(screen.queryByText("Later Co")).toBeNull();
+  });
+
+  it("searches by company or domain, and clears when nothing matches", () => {
+    show();
+    fireEvent.change(screen.getByLabelText("Search older accounts"), { target: { value: "later" } });
+    expect(screen.getByText("Later Co")).toBeInTheDocument();
+    expect(screen.queryByText("Hot Co")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Search older accounts"), { target: { value: "nobody" } });
+    expect(screen.getByText("No older accounts match")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(screen.getByText("2 of 2")).toBeInTheDocument();
+  });
+
+  it("approves and exports only what's on screen, so a filter can't leave a hidden account in the batch", async () => {
+    show();
+    fireEvent.click(screen.getByLabelText("All 2"));
+    fireEvent.click(screen.getByRole("switch", { name: "High intent only" }));
+    fireEvent.click(screen.getByRole("button", { name: "Approve selected (1)" }));
+    const dialog = screen.getByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Approve" }));
+    await waitFor(() => expect(state.approve).toHaveBeenCalledWith({ company_ids: ["hot"] }));
+  });
+
   it("approves one, and says when there's nothing to run", async () => {
     state.approve.mockResolvedValue({ approved: 0, nothing_to_do: 1 });
     show();

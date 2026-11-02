@@ -142,7 +142,7 @@ export function queueColumns({ openId, onToggle, onAction, onIgnore }: Context):
       header: "Source",
       cell: ({ row }) => (
         <span className="flex max-w-40 flex-col">
-          {row.original.source_id ? <span className="truncate" title={row.original.source_id}>{row.original.source_id}</span> : NONE}
+          {row.original.source_id ? <span className="truncate" title={row.original.source_id}>{row.original.source_label ?? row.original.source_id}</span> : NONE}
           {row.original.source_url ? <LinkedText text={row.original.source_url} className="truncate" /> : null}
         </span>
       ),
