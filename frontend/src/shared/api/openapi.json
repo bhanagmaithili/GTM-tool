@@ -252,6 +252,7 @@
                 "type": "null"
               }
             ],
+            "description": "A person's decision (not_a_fit, dnd, reach_out_later, cold) if there is one. Otherwise worked out each time: customer, meeting_booked, in_pipeline, meeting_done or in_progress. None with nothing to go on.",
             "title": "Account Status"
           },
           "account_status_reason": {
@@ -1060,6 +1061,7 @@
                 "type": "null"
               }
             ],
+            "description": "A person's decision (not_a_fit, dnd, reach_out_later, cold) if there is one. Otherwise worked out each time: customer, meeting_booked, in_pipeline, meeting_done or in_progress. None with nothing to go on.",
             "title": "Account Status"
           },
           "agent_intent_score": {
@@ -43835,6 +43837,28 @@
             }
           },
           {
+            "description": "Someone's said to leave it alone: marked do not target, or ignored until a later date.",
+            "in": "query",
+            "name": "set_aside",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "do_not_target",
+                    "review_later"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Someone's said to leave it alone: marked do not target, or ignored until a later date.",
+              "title": "Set Aside"
+            }
+          },
+          {
             "in": "query",
             "name": "limit",
             "required": false,
@@ -44349,6 +44373,28 @@
               "description": "How its campaigns are going. on_time takes in those not started yet, as nothing's overdue on them either.",
               "title": "Outreach"
             }
+          },
+          {
+            "description": "Someone's said to leave it alone: marked do not target, or ignored until a later date.",
+            "in": "query",
+            "name": "set_aside",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "do_not_target",
+                    "review_later"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Someone's said to leave it alone: marked do not target, or ignored until a later date.",
+              "title": "Set Aside"
+            }
           }
         ],
         "requestBody": {
@@ -44848,6 +44894,28 @@
               ],
               "description": "How its campaigns are going. on_time takes in those not started yet, as nothing's overdue on them either.",
               "title": "Outreach"
+            }
+          },
+          {
+            "description": "Someone's said to leave it alone: marked do not target, or ignored until a later date.",
+            "in": "query",
+            "name": "set_aside",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "do_not_target",
+                    "review_later"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Someone's said to leave it alone: marked do not target, or ignored until a later date.",
+              "title": "Set Aside"
             }
           }
         ],

@@ -6,20 +6,22 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import NamedTuple
 
-from sqlalchemy import Select, and_, column, exists, false, func, or_, select, table
-from sqlalchemy.dialects.postgresql import UUID, array
+from sqlalchemy import Select, String, and_, column, exists, false, func, or_, select, table
+from sqlalchemy.dialects.postgresql import ARRAY, UUID, array
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from gtm.modules.accounts.agents import LATEST_SCORE, LATEST_SOURCING, AgentView, fit_clause, intent_clause, view_of, with_agents
 from gtm.modules.accounts.customers import is_customer
 from gtm.modules.accounts.engagement import last_touch_subquery
+from gtm.modules.accounts.lifecycle import deals as _deals
+from gtm.modules.accounts.lifecycle import open_deal_accounts as _open_deal_accounts
+from gtm.modules.accounts.lifecycle import review_later_accounts, worked_out_status
 from gtm.modules.accounts.facets import apply_facets
 from gtm.modules.accounts.intent import intent_score_subquery, journey_subquery
 from gtm.modules.accounts.marketing import in_marketing_inbound, outside_marketing_only, owner_column
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.accounts.schemas import AccountSort
-from gtm.modules.dealcycle.vocabulary import CLOSED
 from gtm.modules.marketing.channels import channel_clause
 from gtm.modules.timeline.pace import late_before
 from gtm.modules.timeline.rollup import account_rollup
@@ -37,11 +39,8 @@ from gtm.platform.identity import UserRecord
 from gtm.platform.types import utc_now_naive
 
 # Other modules' tables, read only for counts and visibility.
-_deals = table("deals", column("id", UUID), column("company_id", UUID), column("deleted_at"), column("stage"), column("assigned_to_id", UUID), column("sdr_id", UUID))
-_contacts = table("contacts", column("id", UUID), column("company_id", UUID))
+_contacts = table("contacts", column("id", UUID), column("company_id", UUID), column("events", ARRAY(String)))
 _prospecting_plan = table("migration_account_plan", column("company_id", UUID), column("status"))
-# Reprospect is parked for later, so only a deal someone is working now counts as open here.
-_NOT_OPEN = (*CLOSED, "reprospect")
 
 
 @dataclass(frozen=True)
@@ -82,6 +81,8 @@ class AccountFilters:
     open_deal: bool | None = None
     # How its campaigns are going: late, on_time, not_started, finished, or none.
     outreach: str | None = None
+    # Someone's said to leave it alone: do_not_target, or review_later until a date.
+    set_aside: str | None = None
     ids: tuple[uuid.UUID, ...] = field(default_factory=tuple)
 
 
@@ -95,12 +96,8 @@ class ListRow(NamedTuple):
     last_touch_at: datetime | None = None
     held: bool = False
     customer: bool = False
+    status: str | None = None
     agents: AgentView = AgentView()
-
-
-def _open_deal_accounts(*also) -> Select:
-    """The accounts with a live deal someone is working, as one uncorrelated IN list."""
-    return select(_deals.c.company_id).where(_deals.c.deleted_at.is_(None), _deals.c.stage.not_in(_NOT_OPEN), _deals.c.company_id.is_not(None), *also)
 
 
 def has_open_deal():
@@ -163,6 +160,14 @@ def _outreach_clause(status: str):
     return AccountRecord.id.in_(select(accounts.c.company_id).where(accounts.c.status.in_(wanted)))
 
 
+def _channel_clause(channels: tuple[str, ...]):
+    """Older accounts say just "Events", with the event's name on the account: picking one event finds those too."""
+    a = AccountRecord
+    named = [value.split(":", 1)[1] for value in channels if value.lower().startswith("events:")]
+    bare_events = and_(func.lower(a.marketing_channel) == "events", a.events.overlap(named)) if named else false()
+    return or_(channel_clause(a.marketing_channel, channels), bare_events)
+
+
 def apply_filters(stmt: Select, filters: AccountFilters) -> Select:
     a = AccountRecord
     if filters.ids:
@@ -182,6 +187,9 @@ def apply_filters(stmt: Select, filters: AccountFilters) -> Select:
                 a.industry.ilike(like),
                 a.assigned_rep.ilike(like),
                 a.assigned_rep_email.ilike(like),
+                # The real names, as the stored copy of the AE's can be blank and there's none of the SDR's.
+                a.assigned_to_id.in_(select(UserRecord.id).where(UserRecord.name.ilike(like))),
+                a.sdr_id.in_(select(UserRecord.id).where(UserRecord.name.ilike(like))),
                 a.disposition.ilike(like),
                 a.recommended_outreach_lane.ilike(like),
             )
@@ -203,30 +211,30 @@ def apply_filters(stmt: Select, filters: AccountFilters) -> Select:
             stmt = stmt.where(clause)
     if statuses:
         real = [s for s in statuses if s != UNSET_STATUS]
-        stmt = stmt.where(
-            or_(
-                a.account_status.in_(real) if real else false(),
-                or_(a.account_status.is_(None), a.account_status == "") if UNSET_STATUS in statuses else false(),
-            )
-        )
+        worked_out = worked_out_status()
+        stmt = stmt.where(or_(worked_out.in_(real) if real else false(), worked_out.is_(None) if UNSET_STATUS in statuses else false()))
     if filters.events:
         real_events = [e for e in filters.events if e != EMPTY]
+        # An event a person there went to counts for the account.
+        people_went = select(_contacts.c.company_id).where(_contacts.c.company_id.is_not(None), func.cardinality(_contacts.c.events) > 0)
         stmt = stmt.where(
             or_(
-                a.events.overlap(real_events) if real_events else false(),
-                func.cardinality(a.events) == 0 if EMPTY in filters.events else false(),
+                or_(a.events.overlap(real_events), a.id.in_(people_went.where(_contacts.c.events.overlap(real_events)))) if real_events else false(),
+                and_(func.cardinality(a.events) == 0, a.id.not_in(people_went)) if EMPTY in filters.events else false(),
             )
         )
     # Marketing Inbound has its own view (marketing-only and shared accounts), "all" is everything, and the default
     # list leaves marketing-only accounts out, bar the old ones an SDR worked (see accounts/marketing.py) and any with an open deal.
     if filters.channels:
-        stmt = stmt.where(channel_clause(a.marketing_channel, filters.channels))
+        stmt = stmt.where(_channel_clause(filters.channels))
     if filters.origin != "all":
         stmt = stmt.where(in_marketing_inbound() if filters.origin == "marketing" else or_(outside_marketing_only(), has_open_deal()))
     if filters.open_deal is not None:
         stmt = stmt.where(has_open_deal() if filters.open_deal else ~has_open_deal())
     if filters.outreach:
         stmt = stmt.where(_outreach_clause(filters.outreach))
+    if filters.set_aside:
+        stmt = stmt.where(a.disposition == "do_not_target" if filters.set_aside == "do_not_target" else a.id.in_(review_later_accounts(utc_now_naive().date())))
     if filters.batch_id:
         stmt = stmt.where(a.sourcing_batch_id == filters.batch_id)
     if filters.enriched is not None:
@@ -250,8 +258,8 @@ def apply_filters(stmt: Select, filters: AccountFilters) -> Select:
     return apply_facets(stmt, filters)
 
 
-# The list's own columns: the account, its two owners, prospects, intent, journey, last touch, whether it's held, and whether it's a customer. The agents' follow.
-_LIST_COLUMNS = 9
+# The list's own columns: the account, its two owners, prospects, intent, journey, last touch, whether it's held, whether it's a customer, and its status. The agents' follow.
+_LIST_COLUMNS = 10
 
 
 def apply_sort(stmt: Select, sort: AccountSort) -> Select:
@@ -289,7 +297,7 @@ async def list_page(session: AsyncSession, filters: AccountFilters, sort: Accoun
     held = exists().where(_prospecting_plan.c.company_id == a, _prospecting_plan.c.status == "held")
     stmt = with_agents(
         apply_sort(filtered, sort)
-        .add_columns(owner, sdr, prospects, intent_score_subquery(a), journey_subquery(a), last_touch_subquery(a), held, is_customer(a))
+        .add_columns(owner, sdr, prospects, intent_score_subquery(a), journey_subquery(a), last_touch_subquery(a), held, is_customer(a), worked_out_status())
         .outerjoin(owner, owner.id == owner_column("ae", filters.origin == "marketing"))
         .outerjoin(sdr, sdr.id == owner_column("sdr", filters.origin == "marketing"))
     ).limit(limit).offset(offset)
@@ -297,10 +305,11 @@ async def list_page(session: AsyncSession, filters: AccountFilters, sort: Accoun
     return [ListRow(*row[:_LIST_COLUMNS], agents=AgentView(*row[_LIST_COLUMNS:])) for row in rows], int(total or 0)
 
 
-async def signals_for(session: AsyncSession, account_id: uuid.UUID) -> tuple[int | None, str | None, datetime | None, bool, bool, AgentView]:
-    """One account's Recotap score, journey stage, last touch, customer mark and agents' read, as the list shows them."""
+async def signals_for(session: AsyncSession, account_id: uuid.UUID) -> tuple[int | None, str | None, datetime | None, bool, bool, str | None, AgentView]:
+    """One account's Recotap score, journey stage, last touch, customer mark, status and agents' read, as the list shows them."""
     row = (await session.execute(select(intent_score_subquery(account_id), journey_subquery(account_id), last_touch_subquery(account_id), is_customer(account_id)))).one()
-    return row[0], row[1], row[2], False, row[3], await view_of(session, account_id)
+    status = await session.scalar(select(worked_out_status()).where(AccountRecord.id == account_id))
+    return row[0], row[1], row[2], False, row[3], status, await view_of(session, account_id)
 
 
 async def get_with_people(

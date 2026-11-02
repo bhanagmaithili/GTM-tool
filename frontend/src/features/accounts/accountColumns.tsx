@@ -84,7 +84,7 @@ export function accountColumns(ctx: ColumnContext): ColumnDef<AccountListItem, u
                   </span>
                 </Tooltip>
               ) : null}
-              {a.is_customer ? <Tag color="green">Customer</Tag> : null}
+              {a.is_customer && a.account_status !== "customer" ? <Tag color="green">Customer</Tag> : null}
             </span>
             <span className="block truncate text-xs text-fg-subtle max-md:hidden">{a.domain_unresolved ? <span className="text-warning">No real domain</span> : a.domain}</span>
             {/* On a phone the row is a two-line card, so nothing scrolls sideways. */}

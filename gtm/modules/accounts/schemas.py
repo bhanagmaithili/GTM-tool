@@ -33,7 +33,7 @@ class AccountListItem(BaseModel):
     employee_count: int | None
     funding_stage: str | None
     icp_tier: str | None
-    account_status: str | None
+    account_status: str | None = Field(description="A person's decision (not_a_fit, dnd, reach_out_later, cold) if there is one. Otherwise worked out each time: customer, meeting_booked, in_pipeline, meeting_done or in_progress. None with nothing to go on.")
     disposition: str | None
     recommended_outreach_lane: str | None
     priority_tag: str | None

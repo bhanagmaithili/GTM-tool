@@ -48,6 +48,7 @@ import type { AccountDetailVertical } from './accountDetailVertical';
 import type { AccountDetailWhyNow } from './accountDetailWhyNow';
 
 export interface AccountDetail {
+  /** A person's decision (not_a_fit, dnd, reach_out_later, cold) if there is one. Otherwise worked out each time: customer, meeting_booked, in_pipeline, meeting_done or in_progress. None with nothing to go on. */
   account_status: AccountDetailAccountStatus;
   account_status_reason: AccountDetailAccountStatusReason;
   account_thesis: AccountDetailAccountThesis;

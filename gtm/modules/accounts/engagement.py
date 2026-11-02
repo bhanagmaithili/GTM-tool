@@ -10,7 +10,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime, timedelta
 
-from sqlalchemy import String, column, func, or_, select, table
+from sqlalchemy import CompoundSelect, String, column, func, or_, select, table, union
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -46,6 +46,14 @@ AGENT_ROLES = {
 }
 # Someone a reviewer turned down, or who's kept out, isn't in the committee.
 _NOT_IN_COMMITTEE = ("rejected", "suppressed")
+
+
+def touched_since(cutoff: datetime) -> CompoundSelect:
+    """The accounts touched since then, through their people or their deals, as one uncorrelated IN list."""
+    a, c, d = _activities, _contacts, _deals
+    by_people = select(c.c.company_id).select_from(a.join(c, c.c.id == a.c.contact_id)).where(a.c.created_at >= cutoff, a.c.type.in_(TOUCHES), c.c.company_id.is_not(None))
+    by_deals = select(d.c.company_id).select_from(a.join(d, d.c.id == a.c.deal_id)).where(a.c.created_at >= cutoff, a.c.type.in_(TOUCHES), d.c.deleted_at.is_(None), d.c.company_id.is_not(None))
+    return union(by_people, by_deals)
 
 
 def last_touch_subquery(account_column):

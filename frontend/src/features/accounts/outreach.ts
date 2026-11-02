@@ -10,6 +10,13 @@ export const OUTREACH_FILTERS: { value: OutreachStatus; label: string }[] = [
   { value: "none", label: "No campaign" },
 ];
 
+export type SetAside = "do_not_target" | "review_later";
+
+export const SET_ASIDE_FILTERS: { value: SetAside; label: string }[] = [
+  { value: "do_not_target", label: "Do Not Target" },
+  { value: "review_later", label: "Review later" },
+];
+
 export function outreachOf(account: AccountListItem): AccountOutreach | null {
   return account.outreach ?? null;
 }

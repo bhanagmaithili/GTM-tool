@@ -9,11 +9,10 @@ Rules (see ``should_advance_account_status``):
   * Lifecycle only moves FORWARD: cold -> in_progress -> meeting_booked ->
     meeting_done -> in_pipeline. A later signal never downgrades an account
     that has already progressed.
-  * Manual parked states (``not_a_fit``, ``dnd``, ``reach_out_later``) are
-    respected by weak signals: an ``in_progress`` touch does NOT revive a
-    parked account. Only strong signals (meeting_booked / meeting_done /
-    in_pipeline) override them, because a booked meeting or a live deal is
-    observable reality regardless of an earlier manual label.
+  * What a person decided (``not_a_fit``, ``dnd``, ``reach_out_later``,
+    ``cold``) is never overwritten, however strong the signal. A new deal,
+    a booked meeting or a positive reply raises a task asking them instead
+    (gtm.modules.accounts.upkeep), and their answer is final.
 
 It also owns the DISABLE cascade (``apply_account_disable_effects``): when a
 rep parks an account as ``not_a_fit``/``dnd``, its prospects leave the
@@ -48,10 +47,9 @@ ACCOUNT_STATUS_LIFECYCLE_RANK: dict[str, int] = {
     "in_pipeline": 4,
 }
 
-# Manual states reps deliberately park accounts in. Weak automation signals
-# must not override these; strong lifecycle signals may.
-NEGATIVE_ACCOUNT_STATUSES: frozenset[str] = frozenset(
-    {"not_a_fit", "dnd", "reach_out_later"}
+# What a person decides about an account. Automation never overrides these.
+PERSON_DECISIONS: frozenset[str] = frozenset(
+    {"not_a_fit", "dnd", "reach_out_later", "cold"}
 )
 
 
@@ -61,7 +59,7 @@ def should_advance_account_status(
 ) -> bool:
     """Whether an automated bump from ``current`` to ``target`` is allowed.
 
-    Forward-only lifecycle semantics + manual parked-state protection. Pure
+    Forward-only lifecycle semantics, and never over a person's decision. Pure
     function so it is trivially unit-testable.
     """
     target_rank = ACCOUNT_STATUS_LIFECYCLE_RANK.get(target)
@@ -69,8 +67,8 @@ def should_advance_account_status(
         return False  # never automate toward a negative/manual status
     if current == target:
         return False
-    if current in NEGATIVE_ACCOUNT_STATUSES:
-        return target_rank > 1  # only strong signals revive a parked account
+    if current in PERSON_DECISIONS:
+        return False
     current_rank = ACCOUNT_STATUS_LIFECYCLE_RANK.get(current or "cold", 0)
     return target_rank > current_rank
 

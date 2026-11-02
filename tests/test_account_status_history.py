@@ -19,8 +19,8 @@ def _session(company):
     return session
 
 
-async def test_bump_records_history_and_clears_the_parked_reason():
-    company = Company(id=uuid4(), name="Acme", domain="acme.com", account_status="not_a_fit",
+async def test_bump_records_history_and_clears_a_left_over_reason():
+    company = Company(id=uuid4(), name="Acme", domain="acme.com", account_status="in_progress",
                       account_status_reason="No budget this year")
     session = _session(company)
 
@@ -30,7 +30,7 @@ async def test_bump_records_history_and_clears_the_parked_reason():
     assert company.account_status_reason is None
     history = [obj for (obj,), _ in session.add.call_args_list if isinstance(obj, AccountStatusHistory)]
     assert len(history) == 1
-    assert (history[0].from_status, history[0].to_status) == ("not_a_fit", "in_pipeline")
+    assert (history[0].from_status, history[0].to_status) == ("in_progress", "in_pipeline")
     assert history[0].changed_by_id is None  # automated, not a rep
 
 

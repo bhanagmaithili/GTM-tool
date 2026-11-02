@@ -64,6 +64,10 @@ open_deal?: boolean | null;
  */
 outreach?: 'late' | 'on_time' | 'not_started' | 'finished' | 'none' | null;
 /**
+ * Someone's said to leave it alone: marked do not target, or ignored until a later date.
+ */
+set_aside?: 'do_not_target' | 'review_later' | null;
+/**
  * @minimum 1
  * @maximum 200
  */

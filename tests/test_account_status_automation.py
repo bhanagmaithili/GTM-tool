@@ -16,7 +16,7 @@ from app.services.account_status import (
     [
         # Forward lifecycle moves are allowed.
         (None, "in_progress", True),
-        ("cold", "in_progress", True),
+        ("cold", "in_progress", False),
         ("in_progress", "meeting_booked", True),
         ("meeting_booked", "meeting_done", True),
         ("meeting_done", "in_pipeline", True),
@@ -28,10 +28,10 @@ from app.services.account_status import (
         ("meeting_done", "meeting_booked", False),
         ("in_pipeline", "meeting_done", False),
         ("in_pipeline", "in_progress", False),
-        # Cold is the weakest state — every lifecycle signal advances it.
-        ("cold", "meeting_booked", True),
-        ("cold", "meeting_done", True),
-        ("cold", "in_pipeline", True),
+        # Cold is a person's decision, so no signal moves it.
+        ("cold", "meeting_booked", False),
+        ("cold", "meeting_done", False),
+        ("cold", "in_pipeline", False),
     ],
 )
 def test_lifecycle_advance(current, target, expected):
@@ -40,7 +40,7 @@ def test_lifecycle_advance(current, target, expected):
 
 @pytest.mark.parametrize(
     "parked",
-    ["not_a_fit", "dnd", "reach_out_later"],
+    ["not_a_fit", "dnd", "reach_out_later", "cold"],
 )
 def test_parked_accounts_reject_in_progress(parked):
     """Weak engagement must NOT revive a manually-parked account."""
@@ -49,13 +49,12 @@ def test_parked_accounts_reject_in_progress(parked):
 
 @pytest.mark.parametrize(
     "parked",
-    ["not_a_fit", "dnd", "reach_out_later"],
+    ["not_a_fit", "dnd", "reach_out_later", "cold"],
 )
 @pytest.mark.parametrize("target", ["meeting_booked", "meeting_done", "in_pipeline"])
-def test_parked_accounts_can_be_revived_by_strong_signal(parked, target):
-    """A booked meeting / done meeting / live deal is reality — it may override
-    a manual parked label."""
-    assert should_advance_account_status(parked, target) is True
+def test_a_persons_decision_is_never_overwritten(parked, target):
+    """A booked meeting or a live deal raises a task asking them (gtm.modules.accounts.upkeep). It doesn't change their decision."""
+    assert should_advance_account_status(parked, target) is False
 
 
 def test_cannot_automate_toward_manual_states():
