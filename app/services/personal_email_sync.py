@@ -35,11 +35,12 @@ from app.models.contact import Contact
 from app.models.deal import Deal, DealContact
 from app.models.meeting import Meeting
 from app.models.task import Task
-from app.services import mailbox_capture
+from app.services import link_resolver, mailbox_capture
 from app.services.activity_signal_classifier import detect_latest_intent_from_segments
 from app.services.reply_alerts import reply_key, tell_about_reply
 from app.services.zippy_tagging import BEACON_SENDING_DOMAINS
 from gtm.modules.meetings import notetaker
+from gtm.platform import account_check
 from gtm.modules.deals.stakeholders import add_stakeholder
 from gtm.platform.domains import is_test_prospect
 from app.models.user import User
@@ -858,12 +859,14 @@ async def process_personal_emails(
 
         # ── Pass 1: exact email address match → contact → deal ──────────────
         matched_contact_ids: list[UUID] = []
+        matched_pairs: list[tuple[str, UUID]] = []
         matched_company_id: UUID | None = None
         deterministic_account_match_id: UUID | None = None
         for addr in all_addrs:
             cid = contact_email_map.get(addr)
             if cid:
                 matched_contact_ids.append(cid)
+                matched_pairs.append((addr, cid))
                 if not matched_company_id:
                     matched_company_id = contact_company_map.get(cid)
                 if not deterministic_account_match_id:
@@ -872,7 +875,11 @@ async def process_personal_emails(
         deal_ids: list[UUID] = []
         meeting_candidate_deal_id: UUID | None = None
         # ── Pass 0: a reply goes where the thread it answers is filed ────────
+        # A reply follows its thread only if the people on it belong to that deal's account (``gtm.platform.account_check``): a
+        # thread filed on the wrong deal once stays wrong for every reply after it otherwise.
         thread_deal_id = await mailbox_capture.thread_deal(session, msg)
+        if thread_deal_id and not (await account_check.load(session, [thread_deal_id]))[thread_deal_id].mail_belongs(None, *all_addrs):
+            thread_deal_id = None
         if thread_deal_id:
             deal_ids = [thread_deal_id]
             meeting_candidate_deal_id = thread_deal_id
@@ -884,6 +891,12 @@ async def process_personal_emails(
             )
             matched_deal_ids = [row.deal_id for row in dc_result.all()]
             unique_deal_ids = list(dict.fromkeys(matched_deal_ids))
+            # Only a deal whose account the contact belongs to: being on a deal for collaboration or by a wrong link isn't enough.
+            deal_accounts = await account_check.load(session, unique_deal_ids)
+            unique_deal_ids = [
+                d for d in unique_deal_ids
+                if any(deal_accounts[d].person_belongs(addr, contact_company_map.get(cid), cid) for addr, cid in matched_pairs)
+            ]
             # On several deals, the one still open is the one being worked.
             open_deal_ids = [d for d in unique_deal_ids if _is_active_deal_stage(deal_stage_map.get(d))]
             chosen = unique_deal_ids if len(unique_deal_ids) == 1 else open_deal_ids if len(open_deal_ids) == 1 else []
@@ -926,6 +939,12 @@ async def process_personal_emails(
                 if len(active_company_deal_ids) == 1:
                     deal_ids = [active_company_deal_ids[0]]
                     meeting_candidate_deal_id = active_company_deal_ids[0]
+        if not deal_ids:  # the account may be known by another of its domains, or by people filed under it
+            link = await link_resolver.resolve(session, sorted(all_addrs))
+            if link.deal_id:
+                deal_ids = [link.deal_id]
+                meeting_candidate_deal_id = link.deal_id
+            matched_company_id = matched_company_id or link.company_id
 
         # Ambiguity guard: if the message name-drops 2+ CRM companies it's a
         # blast/list (e.g. a conference exhibitor roundup), not a 1:1 thread.

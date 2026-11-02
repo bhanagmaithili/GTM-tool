@@ -28,13 +28,12 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.clients.google_calendar import CalendarEvent
-from app.models.company import Company
 from app.models.contact import Contact
-from app.models.deal import Deal, DealContact
 from app.models.meeting import Meeting
 from app.services.call_levels import apply_auto_call_level
 from gtm.modules.deals.stakeholders import add_stakeholder
-from app.services.tldv_sync import is_multi_party_event
+from app.services.link_resolver import company_name_candidates as load_name_candidates
+from app.services.link_resolver import resolve as resolve_link
 from app.services.zippy_tagging import BEACON_SENDING_DOMAINS
 from gtm.platform.domains import is_test_prospect, mailbox_of
 
@@ -67,38 +66,6 @@ def _infer_display_name(addr: str) -> str:
 
 async def _ensure_deal_contact(session: AsyncSession, deal_id: UUID, contact_id: UUID) -> None:
     await add_stakeholder(session, deal_id, contact_id)
-
-
-def _title_company_match(
-    title: str,
-    company_name_candidates: list[tuple[str, UUID, str]],
-) -> UUID | None:
-    """Return a company id if the event title contains a strong, unambiguous company-name match.
-
-    Uses the pre-sorted (longest-first) candidate list so "Procore Tech" wins over "Proc".
-    Only considers candidates whose normalized name is >=4 chars, matches as a whole-token
-    substring in the normalized title, and has no other longer candidate also matching.
-    Returns None on ambiguity — we never guess.
-    """
-    norm_title = _normalize_name_key(title)
-    if not norm_title:
-        return None
-    padded = f" {norm_title} "
-    matches: list[tuple[str, UUID]] = []
-    for norm_name, company_id, _display in company_name_candidates:
-        if len(norm_name) < 4:
-            continue
-        if f" {norm_name} " in padded:
-            matches.append((norm_name, company_id))
-    if not matches:
-        return None
-    # Prefer the longest match; reject if two equally-long matches disagree.
-    matches.sort(key=lambda m: len(m[0]), reverse=True)
-    longest_len = len(matches[0][0])
-    top_ids = {cid for name, cid in matches if len(name) == longest_len}
-    if len(top_ids) == 1:
-        return next(iter(top_ids))
-    return None
 
 
 def _infer_meeting_type(title: str) -> str:
@@ -227,20 +194,8 @@ async def sync_calendar_events(
         await session.flush()
         return stats
 
-    # Pre-load company domains and names for matching
-    company_rows = (await session.execute(
-        select(Company.id, Company.name, Company.domain)
-    )).all()
-    company_domain_map: dict[str, tuple[UUID, str]] = {}
-    company_name_candidates: list[tuple[str, UUID, str]] = []
-    for row in company_rows:
-        domain = (row.domain or "").strip().lower().removeprefix("www.")
-        if domain:
-            company_domain_map[domain] = (row.id, row.name)
-        norm = _normalize_name_key(row.name)
-        if len(norm) >= 4:
-            company_name_candidates.append((norm, row.id, row.name))
-    company_name_candidates.sort(key=lambda x: len(x[0]), reverse=True)
+    # Pre-load company names for the title check
+    company_name_candidates = await load_name_candidates(session)
 
     # Pre-load contact emails
     contact_rows = (await session.execute(
@@ -254,14 +209,6 @@ async def sync_calendar_events(
         contact_company_map[row.id] = row.company_id
 
 
-    deal_rows = (await session.execute(
-        select(Deal.id, Deal.company_id, Deal.stage)
-    )).all()
-    deal_map: dict[UUID, tuple[UUID | None, str]] = {
-        row.id: (row.company_id, row.stage or "")
-        for row in deal_rows
-    }
-
     for event in events:
         try:
             source_id = f"gcal:{event.event_id}"
@@ -271,103 +218,18 @@ async def sync_calendar_events(
 
             external_attendees = [e for e in event.attendee_emails if _is_outside(e, user_email)]
 
-            # Three or more outside companies in the room means this is an
-            # event, not an account meeting — record it, but never guess an
-            # owner. Google Calendar carries the same defect tldv_sync had:
-            # Pass 1 below takes a deal straight from a matched contact, and
-            # Pass 2 only overrules it when the domains resolve to EXACTLY one
-            # company — which a five-domain board review never does. Three of
-            # the four Beacon board meetings that landed on the IQVIA 2 deal
-            # came through this path. See tldv_sync.MULTI_PARTY_DOMAIN_THRESHOLD
-            # for how the threshold was measured.
-            external_domains = list(dict.fromkeys(
-                d for d in (_domain_from_email(addr) for addr in external_attendees)
-                if d and d not in FREE_EMAIL_PROVIDERS
-            ))
-            if is_multi_party_event(external_domains):
-                logger.info(
-                    "calendar_sync: %r spans %d external domains — left unlinked (multi-party)",
-                    (event.title or "")[:80], len(external_domains),
-                )
-
-            matched_deal_id: UUID | None = None
-            matched_company_id: UUID | None = None
-            domain_matched_company_id: UUID | None = None
-
-            # ── Pass 1: exact contact email → deal (only when unambiguous) ─
+            # Contacts we know on the invite, for the attendee list below and the deal's people.
             matched_contact_ids: list[UUID] = []
             for addr in external_attendees:
-                # The map's keys are lowercased; calendar attendee addresses
-                # arrive in whatever case the organizer typed.
+                # The map's keys are lowercased; calendar attendee addresses arrive in whatever case the organizer typed.
                 cid = contact_email_map.get((addr or "").lower())
                 if cid:
                     matched_contact_ids.append(cid)
 
-            deal_ids: list[UUID] = []
-            if matched_contact_ids and not is_multi_party_event(external_domains):
-                dc_rows = (await session.execute(
-                    select(DealContact.deal_id).where(
-                        DealContact.contact_id.in_(matched_contact_ids)
-                    ).distinct()
-                )).all()
-                deal_ids = [r.deal_id for r in dc_rows]
-                unique_deal_ids = list(dict.fromkeys(deal_ids))
-                if len(unique_deal_ids) == 1:
-                    matched_deal_id = unique_deal_ids[0]
-                    matched_company_id = deal_map.get(matched_deal_id, (None, ""))[0]
-                elif unique_deal_ids:
-                    candidate_company_ids = {
-                        deal_map[deal_id][0]
-                        for deal_id in unique_deal_ids
-                        if deal_id in deal_map and deal_map[deal_id][0]
-                    }
-                    if len(candidate_company_ids) == 1:
-                        matched_company_id = next(iter(candidate_company_ids))
-
-            # ── Pass 2: attendee domain → company (deal only if unambiguous) ─
-            domain_company_ids: set[UUID] = set()
-            for addr in external_attendees:
-                domain = _domain_from_email(addr)
-                # A test prospect's account is the contact's, not whatever's at beacon.li.
-                if not domain or domain in FREE_EMAIL_PROVIDERS or is_test_prospect(addr):
-                    continue
-                if domain in company_domain_map:
-                    domain_company_ids.add(company_domain_map[domain][0])
-            if len(domain_company_ids) == 1 and not is_multi_party_event(external_domains):
-                domain_matched_company_id = next(iter(domain_company_ids))
-                matched_company_id = domain_matched_company_id
-                if matched_deal_id:
-                    deal_company_id = deal_map.get(matched_deal_id, (None, ""))[0]
-                    if deal_company_id != domain_matched_company_id:
-                        matched_deal_id = None
-                company_deal_ids = [
-                    deal_id
-                    for deal_id, (company_id, stage) in deal_map.items()
-                    if company_id == matched_company_id and stage not in {"closed", "closed_won"}
-                ]
-                if len(company_deal_ids) == 1:
-                    matched_deal_id = company_deal_ids[0]
-
-            # ── Pass 3 intentionally avoids fuzzy title-only linking ───────
-            # If we cannot safely match by attendee email or attendee domain,
-            # keep the meeting unlinked so users can re-link it explicitly.
-
-            # ── Conflict guard: if title strongly names a DIFFERENT company,
-            # don't trust the attendee-derived link. Drop both and let the
-            # user re-link explicitly. This is the Procore→Azentio case:
-            # internal/shared contact attended a meeting titled "Procore X ...".
-            if matched_company_id is not None:
-                title_company_id = _title_company_match(event.title, company_name_candidates)
-                if title_company_id and title_company_id != matched_company_id:
-                    logger.info(
-                        "calendar_sync: title/attendee company mismatch for '%s' — "
-                        "attendee=%s, title=%s. Leaving unlinked.",
-                        event.title,
-                        matched_company_id,
-                        title_company_id,
-                    )
-                    matched_company_id = None
-                    matched_deal_id = None
+            # The account and deal come from one place (``link_resolver``): the account the outside people belong to, its deal
+            # only if it has exactly one open, nothing for an event of three or more companies or when the title names another.
+            link = await resolve_link(session, external_attendees, title=event.title, name_candidates=company_name_candidates)
+            matched_company_id, matched_deal_id = link.company_id, link.deal_id
 
             # ── Build attendees payload ───────────────────────────────────
             attendees_payload = []

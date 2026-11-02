@@ -9,12 +9,11 @@ meetings, and because the analytics meetings metric only counts CRM-linked
 meetings (``app/api/v1/endpoints/analytics.py``), they silently drop off a rep's
 scorecard even though the recording exists.
 
-This module re-runs the **same precision matcher the live sync uses**
-(``app.services.tldv_sync._match_*``) over unlinked, non-internal,
-non-cancelled meetings so they self-heal once the CRM catches up. Matching is
-domain-first and only attaches when exactly one already-sourced company matches;
-it never guesses from the title. That mirrors the live ingest's
-"precision over recall" stance — re-running it can only attach a meeting to the
+This module runs the **same resolver the live syncs use**
+(``app.services.link_resolver``) over unlinked, non-internal, non-cancelled
+meetings so they self-heal once the CRM catches up: the account the outside
+people belong to, its deal only if it has exactly one open, nothing for an event
+of three or more companies. Re-running it can only attach a meeting to the
 unambiguously-correct account.
 
 ``dry_run=True`` (the default) computes the proposed links **without writing**,
@@ -29,19 +28,12 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.company import Company
+from app.models.deal import Deal
 from app.models.meeting import Meeting
-from app.services.deal_linker import FREE_EMAIL_PROVIDERS
+from app.services import link_resolver
 from app.services.internal_domains import get_internal_domains
-from gtm.platform.domains import is_internal_address, is_test_prospect
-from app.services.tldv_sync import (
-    _ensure_deal_contact,
-    _match_company_from_domains,
-    _match_contacts,
-    _match_deal_from_contacts,
-    _match_single_deal_for_company,
-    _normalize_domain,
-    is_multi_party_event,
-)
+from app.services.tldv_sync import _ensure_deal_contact, _match_contacts
+from gtm.platform.domains import is_internal_address
 
 logger = logging.getLogger(__name__)
 
@@ -62,7 +54,7 @@ def _attendee_emails(meeting: Meeting) -> list[str]:
 
 
 async def _resolve_link(
-    session: AsyncSession, meeting: Meeting
+    session: AsyncSession, meeting: Meeting, name_candidates: list | None = None
 ) -> tuple[Company | None, Any | None, list]:
     """Return (company, deal, contact_ids) for a meeting using the live-sync
     precision rules, or (None, None, []) when nothing matches unambiguously.
@@ -73,50 +65,13 @@ async def _resolve_link(
     emails = _attendee_emails(meeting)
     if not emails:
         return None, None, []
-    domains = list(
-        dict.fromkeys(
-            # A test prospect's account is the contact's, not whatever's at beacon.li.
-            _normalize_domain(email.split("@", 1)[1]) for email in emails if "@" in email and not is_test_prospect(email)
-        )
-    )
-
-    # An event with three or more outside companies in it belongs to no single
-    # account. This backfill deliberately mirrors live ingest, so it inherits
-    # the guard rather than restating it — otherwise the nightly re-link would
-    # simply re-create the links the repair migration just undid.
-    #
-    # Counted over EXTERNAL domains only. Unlike tldv_sync, _attendee_emails()
-    # here keeps internal addresses, so a routine two-party call reads as
-    # {beacon.li, acme.com} and a single personal Gmail attendee would push it
-    # to three — blocking exactly the meetings this backfill exists to rescue.
     internal_domains = await get_internal_domains(session)
-    external_domains = [
-        d for d in domains
-        if d and d not in internal_domains and d not in FREE_EMAIL_PROVIDERS
-    ]
-    if is_multi_party_event(external_domains):
-        return None, None, []
-
-    company = await _match_company_from_domains(session, domains)
-    # Only outside attendees steer the deal, as in the live ingest. A teammate is a contact and sits on deals for
-    # collaboration, so matching one would hand the meeting to whatever deal they are on, and then every other
-    # account's call they join would follow it (and add its contacts to that deal).
-    contacts = await _match_contacts(session, [email for email in emails if not is_internal_address(email, internal_domains)])
-    contact_ids = [contact.id for contact in contacts if contact.id]
-    deal = await _match_deal_from_contacts(session, contact_ids)
-
-    # Same reconciliation as tldv_sync._process_meeting:
-    if deal and company and deal.company_id and deal.company_id != company.id:
-        # Deal belongs to a different company than the attendee domain says —
-        # trust the domain, drop the deal link.
-        deal = None
-    if deal and not company and deal.company_id:
-        company = await session.get(Company, deal.company_id)
-    if company and not deal:
-        # Exactly one sourced company AND exactly one deal for it = safe link.
-        deal = await _match_single_deal_for_company(session, company.id)
-
-    return company, deal, contact_ids
+    outside = [email for email in emails if not is_internal_address(email, internal_domains)]
+    link = await link_resolver.resolve(session, outside, title=getattr(meeting, "title", None) or "", name_candidates=name_candidates)
+    contacts = await _match_contacts(session, outside)
+    company = await session.get(Company, link.company_id) if link.company_id else None
+    deal = await session.get(Deal, link.deal_id) if link.deal_id else None
+    return company, deal, [contact.id for contact in contacts if contact.id]
 
 
 async def relink_unlinked_meetings(
@@ -141,12 +96,13 @@ async def relink_unlinked_meetings(
     if limit:
         stmt = stmt.limit(limit)
     meetings = (await session.execute(stmt)).scalars().all()
+    name_candidates = await link_resolver.company_name_candidates(session)
 
     proposals: list[dict] = []
     linked_company = 0
     linked_deal = 0
     for meeting in meetings:
-        company, deal, contact_ids = await _resolve_link(session, meeting)
+        company, deal, contact_ids = await _resolve_link(session, meeting, name_candidates)
         if not company and not deal:
             continue
         new_company_id = company.id if company else (deal.company_id if deal else None)

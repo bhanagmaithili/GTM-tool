@@ -145,8 +145,12 @@ async def test_failing_message_is_rolled_back_alone_and_reported(monkeypatch):
     async def no_ai(*a, **k):
         return None
 
+    async def no_link(*a, **k):
+        return pes.link_resolver.Link()
+
     monkeypatch.setattr(pes, "_ai_classify_email", no_ai)
     monkeypatch.setattr(pes, "_generate_email_summary", no_ai)
+    monkeypatch.setattr(pes.link_resolver, "resolve", no_link)  # the fake session answers no queries
 
     bad = _msg("<bad@x>")
     bad.body_text = "boom"
