@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Briefcase } from "lucide-react";
 import { Link } from "react-router-dom";
 
+import { waitingOnAnswer } from "@/features/dealcycle/waitingOnAnswer";
 import { askDealUpdate, getGetDayReviewQueryKey } from "@/shared/api/generated/deal-cycle/deal-cycle";
 import type { Attainment, DayReview, ReviewDeal, ReviewItem, TeamMember } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
@@ -14,7 +15,6 @@ import type { RowParts } from "../queue/kinds/shared";
 
 const pct = (value: number | null | undefined) => (value === null || value === undefined ? "—" : `${Math.round(value)}%`);
 const TAG_ORDER = ["waiting_on_us", "gone_quiet", "not_started", "chasing", "cooling"];
-const RECENT_MS = 24 * 3_600_000;
 // Someone who owns deals from outside the sales pod, partnerships say, isn't who this block chases.
 const ON_THE_POD = new Set(["ae", "sdr", "sales_head", "ceo"]);
 
@@ -41,16 +41,15 @@ function useAskUpdate() {
   };
 }
 
-function askButton(deal: { deal_id: string; owner?: { name: string } | null }, asked: string | null | undefined, now: Date, ask: (dealId: string) => void): RowParts["primary"] {
-  const recent = asked && now.getTime() - new Date(asked).getTime() < RECENT_MS;
+function askButton(deal: { deal_id: string; owner?: { name: string } | null }, now: Date, ask: (dealId: string) => void, asked?: string | null, answered?: string | null): RowParts["primary"] {
   return (ink) =>
-    recent ? (
+    waitingOnAnswer(asked, answered, now) ? (
       <Button size="sm" disabled>
         Asked {formatRelative(asked, now)}
       </Button>
     ) : (
       <Button size="sm" variant={ink} disabled={!deal.owner} onClick={() => ask(deal.deal_id)}>
-        Ask for update
+        {asked ? "Ask again" : "Ask for update"}
       </Button>
     );
 }
@@ -65,7 +64,7 @@ function escalationParts(row: ReviewItem, now: Date, ask: (dealId: string) => vo
     href: dealHref(row.deal_id),
     subtitle: `${row.owner?.name ?? "No owner"} · ${row.days} days`,
     tag: { label: "Escalation", color: "amber" },
-    primary: askButton(row, null, now, ask),
+    primary: askButton(row, now, ask),
     label: `Escalation on ${row.deal_name}: ${row.text}`,
   };
 }
@@ -79,9 +78,9 @@ function dealParts(row: ReviewDeal, now: Date, ask: (dealId: string) => void): R
     mark: <Briefcase />,
     title: row.deal_name,
     href: dealHref(row.deal_id),
-    subtitle: [row.owner?.name, nextBest ?? row.flags[0]].filter(Boolean).join(" · "),
+    subtitle: (row.update_answer ? [row.owner?.name, row.update_answer, formatRelative(row.update_answered_at, now)] : [row.owner?.name, nextBest ?? row.flags[0]]).filter(Boolean).join(" · "),
     tag: row.engagement?.label ? { label: row.engagement.label, color } : undefined,
-    primary: askButton(row, row.update_asked_at, now, ask),
+    primary: askButton(row, now, ask, row.update_asked_at, row.update_answered_at),
     label: `${row.deal_name}${row.engagement?.label ? `, ${row.engagement.label}` : ""}`,
   };
 }

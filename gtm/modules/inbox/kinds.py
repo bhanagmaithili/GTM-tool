@@ -47,6 +47,7 @@ KINDS: dict[str, Kind] = {
     "deal_notes_missing": Kind("Meeting notes missing", "action", "urgent"),
     "deal_pricing_approval": Kind("Pricing to approve", "action", "urgent"),
     "deal_update_asked": Kind("Update asked for", "action", "urgent"),
+    "deal_update_answered": Kind("Update answered", "updates"),
     # News.
     "plan_milestone": Kind("Milestone", "updates", "fyi"),  # an alert rule
     "records_added": Kind("Records added", "updates", "fyi"),  # app/services/notifications.py, on an add or import

@@ -52,6 +52,10 @@ class DealStateRecord(Base):
     watched_key: Mapped[str | None] = mapped_column(Text)
     moved_brief_at: Mapped[datetime | None] = mapped_column(DateTime)
     update_asked_at: Mapped[datetime | None] = mapped_column(DateTime)
+    update_asked_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    # What the owner wrote after being asked. A new ask clears it.
+    update_answered_at: Mapped[datetime | None] = mapped_column(DateTime)
+    update_answer: Mapped[str | None] = mapped_column(Text)
     loss_requested_at: Mapped[datetime | None] = mapped_column(DateTime)
     # What needs a look at calendars before it can be drafted. The worker has the Google access, and results don't.
     pending_calendar: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list)

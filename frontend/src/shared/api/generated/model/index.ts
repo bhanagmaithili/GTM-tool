@@ -2011,6 +2011,8 @@ export * from './reviewDealLastActivityAt';
 export * from './reviewDealNote';
 export * from './reviewDealNoteAnyOf';
 export * from './reviewDealOwner';
+export * from './reviewDealUpdateAnswer';
+export * from './reviewDealUpdateAnsweredAt';
 export * from './reviewDealUpdateAskedAt';
 export * from './reviewItem';
 export * from './reviewItemOwner';

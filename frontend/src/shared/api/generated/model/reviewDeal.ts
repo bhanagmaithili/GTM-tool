@@ -8,6 +8,8 @@ import type { EngagementBrief } from './engagementBrief';
 import type { ReviewDealLastActivityAt } from './reviewDealLastActivityAt';
 import type { ReviewDealNote } from './reviewDealNote';
 import type { ReviewDealOwner } from './reviewDealOwner';
+import type { ReviewDealUpdateAnswer } from './reviewDealUpdateAnswer';
+import type { ReviewDealUpdateAnsweredAt } from './reviewDealUpdateAnsweredAt';
 import type { ReviewDealUpdateAskedAt } from './reviewDealUpdateAskedAt';
 
 export interface ReviewDeal {
@@ -19,5 +21,7 @@ export interface ReviewDeal {
   note: ReviewDealNote;
   owner: ReviewDealOwner;
   stage_label: string;
+  update_answer: ReviewDealUpdateAnswer;
+  update_answered_at: ReviewDealUpdateAnsweredAt;
   update_asked_at: ReviewDealUpdateAskedAt;
 }
