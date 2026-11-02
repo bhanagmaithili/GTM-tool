@@ -13,7 +13,7 @@ from gtm.modules.dealcycle import commitments, contract, guards, replies, store,
 from gtm.modules.dealcycle.models import DealDocumentRecord, DealDraftRecord, DealStateRecord, MeetingStateRecord
 from gtm.modules.dealcycle.payload import _activities as a
 from gtm.modules.dealcycle.vocabulary import (
-    BELL_BRIEF, BELL_PRICING, BOOKED, BRIEF_REFRESH, DOC, DOC_PENDING, DRAFT, EMAIL, INVITE, MOMENTUM, NEEDS_PRICING, OPEN_DRAFTS, ROI, ROI_KEY, SINGLE_SLOT, WATCH,
+    BELL_BRIEF, BELL_NUDGE, BELL_PRICING, BOOKED, BRIEF_REFRESH, DOC, DOC_PENDING, DRAFT, EMAIL, INVITE, MOMENTUM, NEEDS_PRICING, OPEN_DRAFTS, ROI, ROI_KEY, SINGLE_SLOT, WATCH,
 )  # fmt: skip
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.meetings.repo import meetings
@@ -235,6 +235,9 @@ async def apply(session: AsyncSession, run: StudioRunRecord, deal: DealRecord, o
         if await save_draft(session, run, deal, item, now) is not None:
             drafted += 1
     documents = await _save_documents(session, run, deal, reading.documents, now)
+    if reading.intro_missing and not drafted:
+        # The invite brings another run, which writes the intro. Until then whoever sends it should know why there isn't one.
+        await tell.bell(session, sender_for(deal, "deal.intro_email"), BELL_NUDGE, f"No intro yet: {deal.name}", f"The agent couldn't write the intro. It still needs: {reading.intro_missing}. It'll write one when the invite is on the deal.", deal.id, now, dedupe=f"intro_missing:{deal.id}")
     brief, highlights = reading.brief, reading.highlights
     if brief or highlights:
         state.brief, state.highlights, state.brief_at = brief or state.brief, highlights or state.highlights, now

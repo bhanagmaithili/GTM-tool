@@ -35,6 +35,14 @@ def _text(value: Any) -> str | None:
     return value.strip() or None if isinstance(value, str) else None
 
 
+def _missing(value: Any) -> str | None:
+    """What the agent says it still needs, in words."""
+    if isinstance(value, dict):
+        value = [*value.keys()] if all(isinstance(item, (bool, type(None))) for item in value.values()) else [*value.values()]
+    items = [str(item).strip() for item in _list(value) if str(item).strip()]
+    return ", ".join(items) or _text(value)
+
+
 def unwrap_prep(value: Any) -> Any:
     """Studio can send the prep inside a block with the note and momentum beside it, and rows saved like that are read through this too."""
     inner = _dict(value).get("prep")
@@ -62,6 +70,7 @@ class Reading:
     reply: dict[str, Any] | None = None
     loss_review: str | None = None
     loss_detail: dict[str, Any] | None = None
+    intro_missing: str | None = None
     unread: list[str] = field(default_factory=list)
 
 
@@ -104,7 +113,7 @@ def read(output: dict[str, Any]) -> Reading:
     reading = Reading(
         brief=_text(block.get("brief_markdown")) or _text(brief), highlights=_text(block.get("highlights_text")) or _text(output.get("highlights")),
         attendees=[item for item in _list(block.get("attendees")) if isinstance(item, dict)], assessment=assessment or None, has_updates=suggested is not None, updates=_updates_of(suggested),
-        next_meeting=_dict(_dict(suggested).get("next_meeting")), invite=_dict(pack.get("invite")), deal_note=first("deal_note"), momentum=first("momentum"), prep=unwrap_prep(output.get("prep")), momentum_reason=_text(first("momentum_reason")), commitments=first("commitments"),
+        next_meeting=_dict(_dict(suggested).get("next_meeting")), invite=_dict(pack.get("invite")), deal_note=first("deal_note"), momentum=first("momentum"), prep=unwrap_prep(output.get("prep")), momentum_reason=_text(first("momentum_reason")), intro_missing=None if _list(intro.get("drafts")) else _missing(intro.get("missing_collateral")), commitments=first("commitments"),
         alerts=_list(first("alerts")), drafts=[item for source in (output, intro, pack) for item in _list(source.get("drafts")) if isinstance(item, dict)], documents=output.get("documents") or pack.get("documents"),
         reply=output["reply"] if isinstance(output.get("reply"), dict) else None, loss_review=loss_text(loss) if isinstance(loss, dict) else _text(loss), loss_detail=loss if isinstance(loss, dict) else None,
     )  # fmt: skip

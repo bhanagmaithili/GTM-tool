@@ -601,3 +601,17 @@ def test_a_saved_prep_block_reads_the_same_and_a_flat_one_is_untouched():
     assert contract.unwrap_prep({"prep": {"objective": "Agree a pilot"}, "deal_note": "Waiting"}) == {"objective": "Agree a pilot"}
     assert contract.unwrap_prep({"objective": "Agree a pilot"}) == {"objective": "Agree a pilot"}
     assert contract.unwrap_prep(None) is None
+
+
+async def test_a_run_with_no_invite_tells_whoever_sends_the_intro_why_there_isnt_one(db_session):
+    ae, sdr, _, deal = await scene(db_session)
+    output = {"brief": "Brief", "highlights": "Highlights", "intro": {"drafts": [], "missing_collateral": ["meeting title", "date", "attendees"]}}
+    await finish(db_session, await fake_run(db_session, deal, event=BOOKED), output)
+    who = sdr.user_id if deal.sdr_id else ae.user_id
+    told = (await db_session.execute(text("SELECT title, body FROM notifications WHERE user_id = :id AND title LIKE 'No intro yet%'"), {"id": who})).all()
+    assert len(told) == 1 and "meeting title, date, attendees" in told[0].body
+
+
+def test_a_written_intro_says_nothing_about_what_was_missing():
+    reading = contract.read({"intro": {"drafts": [{"prompt_key": "deal.intro_email", "to": ["a@b.example"], "subject": "Hi", "body": "Hello"}], "missing_collateral": ["explainer video"]}})
+    assert reading.intro_missing is None
