@@ -130,6 +130,15 @@ def read(output: dict[str, Any]) -> Reading:
     return reading
 
 
+def newest_answers(answers: list[Any]) -> list[Any]:
+    """Someone who corrects an answer changes it: the latest one to each question stands, where the first one was."""
+    kept: dict[Any, Any] = {}
+    for position, item in enumerate(answers):
+        question = str(item.get("question") or "").strip().lower() if isinstance(item, dict) else ""
+        kept[question or position] = item
+    return list(kept.values())
+
+
 def reply_drafts(reply: dict[str, Any]) -> list[dict[str, Any]]:
     return [item for item in _list(reply.get("drafts")) if isinstance(item, dict) and item.get("prompt_key") not in CALENDAR_DRAFTS]
 

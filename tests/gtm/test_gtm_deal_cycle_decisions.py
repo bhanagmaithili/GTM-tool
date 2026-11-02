@@ -787,3 +787,58 @@ def test_only_a_body_with_a_link_to_put_on_words_gets_an_html_part():
     assert not _sent(build_raw(from_email="a@b.example", from_name=None, to="c@d.example", subject="S", body="See https://x.example/d", formatted=True)).is_multipart()
     assert not _sent(build_raw(from_email="a@b.example", from_name=None, to="c@d.example", subject="S", body="See [video](https://x.example/v)")).is_multipart()
 
+
+
+async def test_a_corrected_answer_replaces_the_old_one_for_that_question(db_session):
+    _, _, _, deal = await scene(db_session)
+    meeting_id = await meeting(db_session, deal)
+    first = {"classification": "answered_questions", "answers": [{"question": "Team size?", "text": "40"}, {"question": "Which HRIS?", "text": "Workday"}, "No question here"]}
+    second = {"classification": "answered_questions", "answers": [{"question": "team size? ", "text": "45"}, "Another without one"]}
+    for reply in (first, second):
+        await finish(db_session, await fake_run(db_session, deal, event=REPLY, meeting_id=str(meeting_id)), {"reply": reply})
+    state = await db_session.get(DealStateRecord, deal.id)
+    assert state.answers == [{"question": "team size? ", "text": "45"}, {"question": "Which HRIS?", "text": "Workday"}, {"answer": "No question here"}, {"answer": "Another without one"}]
+
+
+@pytest.mark.parametrize(("said", "kept"), [
+    ("Re: Re: Re: Beacon + SD Worx", "Re: Beacon + SD Worx"),
+    ("RE: re:Beacon + SD Worx", "Re: Beacon + SD Worx"),
+    ("Re: Beacon + SD Worx", "Re: Beacon + SD Worx"),
+    ("Beacon + SD Worx", "Beacon + SD Worx"),
+    ("Regarding your rollout", "Regarding your rollout"),
+])
+async def test_a_reply_subject_carries_one_re_however_the_agent_wrote_it(db_session, said, kept):
+    _, _, _, deal = await scene(db_session)
+    meeting_id = await meeting(db_session, deal)
+    reply = {"classification": "answered_questions", "answers": ["40"], "drafts": [{"prompt_key": "deal.thanks_answers", "to": ["dana@acme.example"], "subject": said, "body": "Thanks Dana"}]}
+    await finish(db_session, await fake_run(db_session, deal, event=REPLY, meeting_id=str(meeting_id)), {"reply": reply})
+    assert await db_session.scalar(select(_d.subject).where(_d.deal_id == deal.id, _d.prompt_key == "deal.thanks_answers")) == kept
+
+
+@pytest.mark.parametrize("output", [
+    {"reply": {"classification": "answered_questions", "drafts": [{"prompt_key": "deal.reply", "subject": "Re: Hi", "body": "Rewritten"}]}},
+    {"drafts": [{"prompt_key": "deal.reply", "subject": "Re: Hi", "body": "Rewritten"}]},
+    {"prompt_key": "deal.reply", "subject": "Re: Hi", "body": "Rewritten"},
+])
+async def test_a_rewrite_is_found_wherever_the_agent_put_it(output):
+    assert intake._the_one_written(output, "deal.reply")["body"] == "Rewritten"
+
+
+async def test_a_rewrite_with_no_words_anywhere_stays_as_it_came():
+    output = {"reply": {"classification": "other", "drafts": []}}
+    assert intake._the_one_written(output, "deal.reply") == output
+
+
+async def test_a_draft_being_rewritten_cant_be_approved_until_its_new_words_arrive(db_session):
+    ae, _, _, deal = await scene(db_session)
+    meeting_id = await meeting(db_session, deal)
+    reply = {"classification": "answered_questions", "answers": ["40"], "drafts": [{"prompt_key": "deal.thanks_answers", "to": ["dana@acme.example"], "subject": "Thanks", "body": "Thanks Dana"}]}
+    await finish(db_session, await fake_run(db_session, deal, event=REPLY, meeting_id=str(meeting_id)), {"reply": reply})
+    draft = await db_session.scalar(select(_d).where(_d.deal_id == deal.id, _d.prompt_key == "deal.thanks_answers"))
+    draft.drafting_run_id = (await fake_run(db_session, deal, event=REPLY)).id
+    await db_session.flush()
+    with pytest.raises(Conflict, match="being rewritten"):
+        await drafts.approve(db_session, ae, draft.id, NOW)
+    draft.drafting_run_id = None
+    await db_session.flush()
+    assert (await drafts.approve(db_session, ae, draft.id, NOW)).status == "approved"

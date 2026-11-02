@@ -161,6 +161,8 @@ async def approve(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, now:
         raise Conflict("This one has pricing in it, so John or Rakesh has to approve it first.")
     if row.status != DRAFT:
         raise Conflict("It's already gone, or been skipped.")
+    if row.drafting_run_id:
+        raise Conflict("It's still being rewritten, so what's showing is about to change.")
     if row.channel == EMAIL and (not row.to_emails or not (row.body or "").strip()):
         raise Unprocessable("It needs someone to go to, and some words.")
     row.status, row.approved_by_id, row.approved_at, row.error, row.updated_at = APPROVED, actor.user_id, now, None, now

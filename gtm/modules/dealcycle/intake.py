@@ -119,6 +119,8 @@ async def save_draft(session: AsyncSession, run: StudioRunRecord | None, deal: D
     subject, body = _text(item.get("subject")), _text(item.get("body"))
     if subject is None and channel == EMAIL:
         subject = await _subject_of_thread(session, deal.id)
+    # Mail clients stack them, and an agent echoes what it was sent. One is enough, and Gmail keeps the thread either way.
+    subject = f"Re: {_REPLY_PREFIX.sub('', subject)}" if subject and _REPLY_PREFIX.match(subject) else subject
     flags += guards.stray_links(body, attachments, {*items, *proof, *made_here})
     flags += guards.unclaimed_flags(subject, body)
     sender = sender_for(deal, key)
@@ -290,10 +292,12 @@ async def apply(session: AsyncSession, run: StudioRunRecord, deal: DealRecord, o
 
 
 def _the_one_written(output: dict[str, Any], key: str) -> dict[str, Any]:
-    """An agent asked for one draft may still hand it back inside a list of them."""
-    if output.get("body") is not None or not isinstance(output.get("drafts"), list):
+    """An agent asked for one draft may still hand it back inside a list of them, or with its answer to a reply."""
+    if output.get("body") is not None:
         return output
-    drafts = [item for item in output["drafts"] if isinstance(item, dict) and item.get("body") is not None]
+    reply = output.get("reply") if isinstance(output.get("reply"), dict) else {}
+    found = [*(output.get("drafts") if isinstance(output.get("drafts"), list) else []), *contract.reply_drafts(reply)]
+    drafts = [item for item in found if isinstance(item, dict) and item.get("body") is not None]
     return next((item for item in drafts if item.get("prompt_key") == key), drafts[0] if drafts else output)
 
 
