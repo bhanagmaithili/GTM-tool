@@ -22,7 +22,7 @@ from gtm.modules.outreach.vocabulary import BOUNCE_HOLD, EMAIL_CHANNELS, INBOX_D
 from gtm.modules.prospect_runs import queueing
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences import engine, inbound, sending
-from gtm.modules.sequences.models import RunRecord
+from gtm.modules.sequences.models import EnrollmentRecord, RunRecord
 from gtm.modules.sequences.vocabulary import outreach_settings
 from gtm.modules.sourcing.models import SourcingAccountRecord
 from gtm.platform.domains import TEST_PROSPECT_PATTERN, could_play_a_prospect, mailbox_of, reply_sender
@@ -167,6 +167,8 @@ async def _on_inbound(session: AsyncSession, inbox: OutreachInboxRecord, message
         session, contact_id=contact.id, by=None, source="campaign", content=message.text, subject=message.header("subject"), sender=sender, to=inbox.email, message_id=rfc,
         metadata={"event": "reply_received", "event_type": "reply_received", "inbox_id": str(inbox.id), "gmail_id": message.id, "thread_id": message.thread_id, **({"draft_id": str(draft.id)} if draft is not None else {})}, now=now,
     )  # fmt: skip
+    enrollment = await session.get(EnrollmentRecord, draft.enrollment_id) if draft is not None else None
+    await replies_elsewhere.tell_the_rep(session, contact.id, enrollment.sender_id if enrollment is not None else None, message_id=rfc, subject=message.header("subject"), text=message.text, now=now)
     # With no agent to read it, a reply ends their campaign as it does everywhere else.
     if not await replies.received(session, contact, draft, activity_id=activity_id, inbox=inbox, message=message, sender=sender, now=now):
         await inbound.on_reply(session, contact.id, at=now)

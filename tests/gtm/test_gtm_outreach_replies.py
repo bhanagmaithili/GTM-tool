@@ -443,3 +443,16 @@ async def test_nobody_is_read_twice_or_without_a_campaign_behind_them(db_session
     stranger = await person(db_session, rep, company, "Sam")
     await touches.log_email(db_session, contact_id=stranger, by=None, source="personal_sync", content="Hi", subject="Hello", sender="sam@x.example", to="rep@beacon.li", message_id="<m2@x>", now=moment(hour=14), metadata={})
     assert await replies_elsewhere.read_from_mailbox(db_session, stranger, message_id="<m2@x>", subject="Hello", sender="sam@x.example", now=moment(hour=14)) is False
+
+
+async def test_a_campaign_reply_rings_the_owner_and_whoever_sends_it_once(db_session, gmail):  # noqa: F811
+    rep, contact_id, enrollment, _, _, _ = await replied(db_session, gmail)
+    rows = (await db_session.execute(text("SELECT user_id, type, title, body, dedup_key FROM notifications WHERE dedup_key = 'alert:reply:<r1@x>'"))).all()
+    assert [row.user_id for row in rows] == [rep.user_id] and rows[0].type == "reply_received" and "replied" in rows[0].title and rows[0].body == "Tell me more"
+    # The same message read again doesn't ring twice.
+    assert await replies_elsewhere.tell_the_rep(db_session, contact_id, enrollment.sender_id, message_id="<r1@x>", subject="Re: Quick question", text="Tell me more", now=moment(hour=15)) == 0
+
+
+async def test_a_reply_with_no_message_id_rings_nobody(db_session, gmail):  # noqa: F811
+    _, contact_id, enrollment, _, _, _ = await replied(db_session, gmail)
+    assert await replies_elsewhere.tell_the_rep(db_session, contact_id, enrollment.sender_id, message_id=None, subject=None, text="Hi", now=moment(hour=15)) == 0
