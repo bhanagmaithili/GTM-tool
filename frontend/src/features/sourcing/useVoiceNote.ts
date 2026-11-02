@@ -40,11 +40,18 @@ export function useVoiceNote() {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch (cause) {
       const denied = cause instanceof DOMException && cause.name === "NotAllowedError";
-      setError(denied ? "Microphone access was denied. You can type the comment instead." : "The microphone didn't start. You can type the comment instead.");
+      setError(denied ? "Microphone access was denied. You can type it instead." : "The microphone didn't start. You can type it instead.");
       return;
     }
-    const mimeType = ["audio/webm;codecs=opus", "audio/webm"].find((type) => MediaRecorder.isTypeSupported(type));
-    const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+    let recorder: MediaRecorder;
+    try {
+      const mimeType = ["audio/webm;codecs=opus", "audio/webm"].find((type) => MediaRecorder.isTypeSupported(type));
+      recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+    } catch {
+      stream.getTracks().forEach((track) => track.stop());
+      setError("This browser can't record. You can type it instead.");
+      return;
+    }
     const session: Live = { recorder, stream, chunks: [], startedAt: Date.now() };
     recorder.ondataavailable = (event) => {
       if (event.data.size > 0) session.chunks.push(event.data);
@@ -64,7 +71,7 @@ export function useVoiceNote() {
     release();
     setRecording(false);
     const blob = new Blob(session.chunks, { type: session.recorder.mimeType || "audio/webm" });
-    if (blob.size === 0) setError("Nothing was recorded. Try again, or type the comment.");
+    if (blob.size === 0) setError("Nothing was recorded. Try again, or type it.");
     else setNote(blob);
   }, [release]);
 

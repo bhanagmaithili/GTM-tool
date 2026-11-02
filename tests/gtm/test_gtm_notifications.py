@@ -87,7 +87,7 @@ def default_webhook(monkeypatch):
 
 async def test_the_starting_rules_and_spaces_are_there(db_session):
     found = {rule.key: rule for rule in (await db_session.scalars(select(NotificationRuleRecord))).all()}
-    assert set(found) == {"deal_highlights", "deal_nudge", "deal_escalation", "deal_day_review", "library_links", "training_outstanding", "migration_stopped", "migration_summary_am", "migration_summary_pm", "inbox_paused", "linkedin_paused", "capacity_short", "contacts_thin", "contacts_to_review", "champion_moved", "active_deal_alert", "high_intent_no_owner", "high_intent_alert", "demos_tomorrow", "pre_event_list", "research_ready", "run_failed_or_short", "run_issues", "backlog_below_floor", "watchtower_calibration"}
+    assert set(found) == {"feedback_received", "deal_highlights", "deal_nudge", "deal_escalation", "deal_day_review", "library_links", "training_outstanding", "migration_stopped", "migration_summary_am", "migration_summary_pm", "inbox_paused", "linkedin_paused", "capacity_short", "contacts_thin", "contacts_to_review", "champion_moved", "active_deal_alert", "high_intent_no_owner", "high_intent_alert", "demos_tomorrow", "pre_event_list", "research_ready", "run_failed_or_short", "run_issues", "backlog_below_floor", "watchtower_calibration"}
     spaces = {space.key: space for space in (await db_session.scalars(select(ChatSpaceRecord))).all()}
     assert {space.name for space in spaces.values()} == {"High Intent Leads", "Demos tomorrow", "AE daily briefing"}
     assert found["demos_tomorrow"].chat_space_id == spaces["demos_tomorrow"].id and found["demos_tomorrow"].schedule["time"] == "18:00" and found["demos_tomorrow"].schedule["timezone"] == "Asia/Kolkata"
@@ -765,7 +765,7 @@ async def test_settings_are_for_people_who_manage_alerts(api, db_session):
     assert (await api.get("/api/v2/notifications", headers=bearer(token_for(ae, role="ae")))).status_code == 403
     headers = bearer(token_for(admin, role="admin"))
     view = (await api.get("/api/v2/notifications", headers=headers)).json()
-    assert view["can_edit"] is True and len(view["rules"]) == 25 and {event["key"] for event in view["events"]} >= {"intent.high_trigger", "demos.digest"}
+    assert view["can_edit"] is True and len(view["rules"]) == 26 and {event["key"] for event in view["events"]} >= {"intent.high_trigger", "demos.digest"}
 
     body = {**view["settings"], "paused": True, "fallback_emails": ["Annie@Beacon.li", "annie@beacon.li"]}
     saved = await api.put("/api/v2/notifications/settings", json=body, headers=headers)

@@ -1,7 +1,8 @@
-import { GraduationCap, PanelLeftClose, PanelLeftOpen, Search, Settings, Sparkles, UsersRound, type LucideIcon } from "lucide-react";
+import { GraduationCap, MessageSquarePlus, MessagesSquare, PanelLeftClose, PanelLeftOpen, Search, Settings, Sparkles, UsersRound, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 
+import { useGetFeedbackSummary } from "@/shared/api/generated/feedback/feedback";
 import { useGetTraining } from "@/shared/api/generated/training/training";
 
 import { useGetMyDayCount } from "@/shared/api/generated/my-day/my-day";
@@ -67,18 +68,37 @@ function Row({ icon: Icon, label, collapsed, active = false, count, dot = false,
   );
 }
 
+/** Everyone's way to say what's wrong or missing. Raised off the muted rows beneath it, so it's easy to spot. */
+function GiveFeedback({ collapsed, onClick }: { collapsed: boolean; onClick: () => void }) {
+  const button = (
+    <Button size={collapsed ? "icon" : "md"} aria-label="Give feedback" data-tour="give-feedback" className={cn("mb-2", !collapsed && "w-full justify-start")} onClick={onClick}>
+      <MessageSquarePlus className="text-accent" />
+      {collapsed ? null : "Give feedback"}
+    </Button>
+  );
+  return collapsed ? (
+    <Tooltip content="Give feedback" side="right">
+      {button}
+    </Tooltip>
+  ) : (
+    button
+  );
+}
+
 interface SidebarProps {
   collapsed?: boolean;
   onToggleCollapsed?: () => void;
   onOpenSearch: () => void;
+  onGiveFeedback: () => void;
   /** Called after a navigation, so the mobile drawer can close. */
   onNavigate?: () => void;
   className?: string;
 }
 
-export function Sidebar({ collapsed = false, onToggleCollapsed, onOpenSearch, onNavigate, className }: SidebarProps) {
+export function Sidebar({ collapsed = false, onToggleCollapsed, onOpenSearch, onGiveFeedback, onNavigate, className }: SidebarProps) {
   const { pathname } = useLocation();
   const zippy = useZippy();
+  const feedback = useGetFeedbackSummary({ query: { refetchInterval: 60_000 } });
   const training = useGetTraining({ query: { staleTime: 300_000 } });
   const canManageTeam = useCan("manage_users");
   const { data: me } = useMe();
@@ -163,6 +183,8 @@ export function Sidebar({ collapsed = false, onToggleCollapsed, onOpenSearch, on
       </nav>
 
       <div className={cn("flex shrink-0 flex-col gap-px border-t border-line p-3", collapsed && "items-center px-2")}>
+        <GiveFeedback collapsed={collapsed} onClick={onGiveFeedback} />
+        {feedback.data?.can_review ? <Row icon={MessagesSquare} label="Feedback" collapsed={collapsed} to="/feedback" active={pathname.startsWith("/feedback")} count={feedback.data.new} onClick={onNavigate} /> : null}
         <Row
           icon={Sparkles}
           label="Ask Zippy"

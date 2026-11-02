@@ -1,5 +1,5 @@
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { Menu as MenuIcon, Search } from "lucide-react";
+import { Menu as MenuIcon, MessageSquarePlus, Search } from "lucide-react";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { Outlet, useLocation, useNavigationType } from "react-router-dom";
 
@@ -10,6 +10,7 @@ import { useTheme } from "@/shared/session/theme";
 import { Button } from "@/shared/ui";
 import { BeaconWordmark } from "./BeaconWordmark";
 import { CommandPalette } from "./CommandPalette";
+import { GiveFeedbackDialog } from "@/features/feedback/GiveFeedbackDialog";
 import { ZippyDock } from "@/features/zippy/ZippyPanel";
 import { ZippyProvider } from "@/features/zippy/ZippyProvider";
 import { Notifications } from "./Notifications";
@@ -49,6 +50,7 @@ export default function AppShell() {
   const [collapsed, toggleCollapsed] = useCollapsed();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   useTheme();
   useFeatureUse(pathname);
@@ -75,12 +77,17 @@ export default function AppShell() {
     setPaletteOpen(true);
   };
 
+  const openFeedback = () => {
+    setDrawerOpen(false);
+    setFeedbackOpen(true);
+  };
+
   return (
     <TrainingProvider>
     <ZippyProvider>
       <div className="flex h-dvh w-full overflow-hidden">
         <aside className="hidden h-full shrink-0 border-r border-line md:block">
-          <Sidebar collapsed={collapsed} onToggleCollapsed={toggleCollapsed} onOpenSearch={openSearch} />
+          <Sidebar collapsed={collapsed} onToggleCollapsed={toggleCollapsed} onOpenSearch={openSearch} onGiveFeedback={openFeedback} />
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
@@ -91,6 +98,9 @@ export default function AppShell() {
             <BeaconWordmark className="flex-1 px-1" />
             <Button variant="ghost" size="icon" aria-label="Search" onClick={openSearch}>
               <Search />
+            </Button>
+            <Button variant="ghost" size="icon" aria-label="Give feedback" onClick={openFeedback}>
+              <MessageSquarePlus className="text-accent" />
             </Button>
             <PageHelp />
             <Notifications />
@@ -122,12 +132,13 @@ export default function AppShell() {
             className="fixed inset-y-0 left-0 z-[301] w-72 max-w-[85vw] border-r border-line shadow-modal motion-drawer focus:outline-none md:hidden"
           >
             <DialogPrimitive.Title className="sr-only">Navigation</DialogPrimitive.Title>
-            <Sidebar className="w-full" onOpenSearch={openSearch} onNavigate={() => setDrawerOpen(false)} />
+            <Sidebar className="w-full" onOpenSearch={openSearch} onGiveFeedback={openFeedback} onNavigate={() => setDrawerOpen(false)} />
           </DialogPrimitive.Content>
         </DialogPrimitive.Portal>
       </DialogPrimitive.Root>
 
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
+      <GiveFeedbackDialog open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
       <ViewAsBanner />
       <WhatsNew />
     </ZippyProvider>

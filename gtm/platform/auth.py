@@ -52,7 +52,7 @@ def _as_uuid(value: Any) -> uuid.UUID | None:
         return None
 
 
-async def current_actor(request: Request, session: DbSession) -> Actor:
+async def _actor_of(request: Request, session: DbSession, *, write_while_viewing_as: bool) -> Actor:
     token = _bearer_token(request)
     if token is None:
         raise Unauthorized("Sign in to continue.")
@@ -66,7 +66,7 @@ async def current_actor(request: Request, session: DbSession) -> Actor:
     impersonator_id = _as_uuid(claims["imp_by"]) if claims.get("imp_by") else None
     if user_id is None or (claims.get("imp_by") and impersonator_id is None):
         raise Unauthorized("Your session isn't valid. Sign in again.")
-    if impersonator_id and request.method not in SAFE_METHODS:
+    if impersonator_id and request.method not in SAFE_METHODS and not write_while_viewing_as:
         raise Forbidden("You're viewing as another user. Switch back to your own account to make changes.")
 
     user = await session.get(UserRecord, user_id)
@@ -92,7 +92,17 @@ async def current_actor(request: Request, session: DbSession) -> Actor:
     return actor
 
 
+async def current_actor(request: Request, session: DbSession) -> Actor:
+    return await _actor_of(request, session, write_while_viewing_as=False)
+
+
+async def current_actor_writing_while_viewing_as(request: Request, session: DbSession) -> Actor:
+    """For the rare route that saves as the real person behind a view-as (``impersonated_by``), never as the one being viewed."""
+    return await _actor_of(request, session, write_while_viewing_as=True)
+
+
 CurrentActor = Annotated[Actor, Depends(current_actor)]
+CurrentActorMayWriteWhileViewingAs = Annotated[Actor, Depends(current_actor_writing_while_viewing_as)]
 
 
 def require_capability(capability: str) -> Any:

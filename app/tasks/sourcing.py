@@ -109,6 +109,7 @@ async def _transcribe(audio_id: UUID) -> dict:
     from app.services.text_extraction import MediaTooLongError, TranscriptionUnavailable, transcribe_audio_path
     from gtm.modules.dealcycle import notes as deal_notes
     from gtm.modules.deals import stage_notes
+    from gtm.modules.feedback import service as feedback
     from gtm.modules.sourcing.models import CommentAudioRecord
     from gtm.modules.sourcing.review import finish_transcript
     from gtm.platform.types import utc_now_naive
@@ -136,4 +137,5 @@ async def _transcribe(audio_id: UUID) -> dict:
         changed = await finish_transcript(session, audio_id, text, error, utc_now_naive())
         notes = await stage_notes.finish_transcript(session, audio_id, text, error)
         await deal_notes.finish_transcript(session, audio_id, text, utc_now_naive())
+        await feedback.finish_transcript(session, audio_id, text, error)
         return {"audio_id": str(audio_id), "comments": changed, "stage_notes": notes, "transcribed": bool(text)}

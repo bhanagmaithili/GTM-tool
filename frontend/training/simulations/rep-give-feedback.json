@@ -1,0 +1,45 @@
+{
+  "id": "rep-give-feedback",
+  "title": "Give feedback",
+  "personas": [
+    "ae",
+    "sdr",
+    "admin"
+  ],
+  "feature": "feedback",
+  "spec_sections": [
+    "feedback"
+  ],
+  "release": "v4.1",
+  "version": "v4.1",
+  "duration_min": 1,
+  "sandbox": "my_day_v1",
+  "routes": [
+    "/my-day"
+  ],
+  "summary": "Something wrong, or something missing? Say so from any page, typed or as a voice note, and it goes straight to the people who can fix it.",
+  "learned": [
+    "Where Give feedback is",
+    "Typing it or recording a voice note",
+    "Who it goes to"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/my-day",
+      "target": "give-feedback",
+      "text": "Give feedback is at the bottom of the sidebar on every page. On a phone, it's the speech bubble at the top of the screen.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "Type what you saw, record a voice note, or both. Press Stop when you've finished, listen back if you like, and press Record again for another go. If your browser won't let you use the microphone, you can still type.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "text": "Press Send. Your name and the page you were on go with it, so you don't need to say where you were. Rakesh, Sarthak and Annie get it straight away.",
+      "action": "next"
+    }
+  ]
+}
