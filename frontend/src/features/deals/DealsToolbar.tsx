@@ -93,6 +93,9 @@ export function DealsToolbar({ state, update, reset, hasFilters, options, team, 
           <MultiSelect label="Next step" options={HAS} value={state.next_step} onChange={(next_step) => update({ next_step })} />
           <MultiSelect label="Activity" options={ACTIVITY} value={state.activity} onChange={(activity) => update({ activity })} />
           <MultiSelect label="Contacts" options={HAS} value={state.contacts} onChange={(contacts) => update({ contacts })} />
+          <Button variant={state.name_mismatch ? "secondary" : "ghost"} size="sm" aria-pressed={state.name_mismatch} onClick={() => update({ name_mismatch: !state.name_mismatch })}>
+            Name doesn't match account
+          </Button>
         </>
       ) : null}
       <Button variant={state.high_intent ? "secondary" : "ghost"} size="sm" aria-pressed={state.high_intent} onClick={() => update({ high_intent: !state.high_intent })}>

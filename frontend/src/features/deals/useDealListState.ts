@@ -5,7 +5,7 @@ import type { ListDealsParams } from "@/shared/api/generated/model";
 
 const LIST_FIELDS = ["stage", "owner", "sdr", "geography", "tag", "source", "marketing", "event", "priority", "close", "next_step", "activity", "engagement", "contacts"] as const;
 type ListField = (typeof LIST_FIELDS)[number];
-const TOGGLES = ["committed", "close_passed", "needs_attention", "stalled", "high_intent"] as const;
+const TOGGLES = ["committed", "close_passed", "needs_attention", "stalled", "high_intent", "name_mismatch"] as const;
 type Toggle = (typeof TOGGLES)[number];
 
 /** Filters behind "More filters"; that row opens by itself when one of them is set. */
@@ -54,6 +54,7 @@ function parse(params: URLSearchParams, defaultMine: boolean): DealListState {
     needs_attention: flag(params, "needs_attention"),
     stalled: flag(params, "stalled"),
     high_intent: flag(params, "high_intent"),
+    name_mismatch: flag(params, "name_mismatch"),
     view: params.get("view") === "table" ? "table" : "board",
     q: params.get("q") ?? "",
     mine: mine === null ? defaultMine : mine === "1",
@@ -104,7 +105,7 @@ export function noFilters(): Partial<DealListState> {
 }
 
 export function secondaryCount(state: DealListState): number {
-  return SECONDARY_FIELDS.filter((field) => state[field].length).length;
+  return SECONDARY_FIELDS.filter((field) => state[field].length).length + (state.name_mismatch ? 1 : 0);
 }
 
 /**

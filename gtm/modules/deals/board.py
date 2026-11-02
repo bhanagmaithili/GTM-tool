@@ -15,6 +15,7 @@ from sqlalchemy.orm import aliased
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.deals import meddpicc, stage_notes
 from gtm.modules.deals.filters import DealFilters, matches, matches_engagement, needs_attention, region
+from gtm.modules.deals.name_check import needs_a_look
 from gtm.modules.deals.models import DealContactRecord, DealRecord
 from gtm.modules.deals.schemas import AccountLink, CurrencyTotal, DealBoard, DealCard, FunnelBucket, LatestStageNote, PipelineSummary
 from gtm.modules.engagement import service as engagement
@@ -150,6 +151,7 @@ def to_card(card: Card) -> dict[str, Any]:
     blink = card.blink
     return {
         "id": d.id, "name": d.name, "stage": d.stage,
+        "name_mismatch": needs_a_look(d.name, card.account_name, d.company_id, d.name_confirmed),
         "high_intent": bool(d.high_intent), "blinking": blink is not None,
         "high_intent_title": (blink.title if blink else alert.get("title")) if d.high_intent else None,
         "high_intent_kind": (blink.kind if blink else alert.get("kind")) if d.high_intent else None,

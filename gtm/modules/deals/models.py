@@ -44,6 +44,8 @@ class DealRecord(Base):
     description: Mapped[str | None] = mapped_column(Text)
     qualification_reason: Mapped[str | None] = mapped_column(Text)
     next_step: Mapped[str | None] = mapped_column(Text)
+    # Someone said this name is right for this account (gtm.modules.deals.name_check).
+    name_confirmed: Mapped[str | None] = mapped_column(String)
     next_step_updated_at: Mapped[datetime | None] = mapped_column(DateTime)
     next_step_due_at: Mapped[datetime | None] = mapped_column(DateTime)
     assigned_to_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))

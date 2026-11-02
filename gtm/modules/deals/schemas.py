@@ -32,6 +32,7 @@ class LatestStageNote(BaseModel):
 class DealCard(BaseModel):
     id: uuid.UUID
     name: str
+    name_mismatch: bool = Field(False, description="The name shows no trace of the account, and nobody has said that's right.")
     stage: str
     account: AccountLink | None
     value: float | None
