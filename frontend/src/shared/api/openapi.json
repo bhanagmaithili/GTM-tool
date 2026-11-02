@@ -49058,13 +49058,13 @@
             }
           },
           {
-            "description": "Channels; __any__ for every marketing lead, __none__ for none.",
+            "description": "Channels; __any__ for every marketing lead, __none__ for none, __junk__ for those the MQL gate marked junk.",
             "in": "query",
             "name": "marketing",
             "required": false,
             "schema": {
               "default": [],
-              "description": "Channels; __any__ for every marketing lead, __none__ for none.",
+              "description": "Channels; __any__ for every marketing lead, __none__ for none, __junk__ for those the MQL gate marked junk.",
               "items": {
                 "type": "string"
               },
@@ -49236,25 +49236,25 @@
             }
           },
           {
-            "description": "Open deals whose real close date is in the past.",
+            "description": "Open deals in stages that show a close date, whose close date is in the past.",
             "in": "query",
             "name": "close_passed",
             "required": false,
             "schema": {
               "default": false,
-              "description": "Open deals whose real close date is in the past.",
+              "description": "Open deals in stages that show a close date, whose close date is in the past.",
               "title": "Close Passed",
               "type": "boolean"
             }
           },
           {
-            "description": "Open deals with no next step or contact, an overdue next step, a client waiting on us, or no touch in 14 days.",
+            "description": "Open deals with a client waiting on us or an overdue next step.",
             "in": "query",
             "name": "needs_attention",
             "required": false,
             "schema": {
               "default": false,
-              "description": "Open deals with no next step or contact, an overdue next step, a client waiting on us, or no touch in 14 days.",
+              "description": "Open deals with a client waiting on us or an overdue next step.",
               "title": "Needs Attention",
               "type": "boolean"
             }

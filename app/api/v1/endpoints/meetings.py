@@ -24,6 +24,7 @@ from app.services.deal_stages import get_configured_deal_stages
 from app.services.internal_domains import get_internal_domains, is_internal_only
 from app.services.meeting_automation import _collect_recipient_ids
 from app.services.permissions import require_workspace_permission
+from gtm.modules.meetings import deal_date
 from app.schemas.common import PaginatedResponse
 
 router = APIRouter(prefix="/meetings", tags=["meetings"])
@@ -410,6 +411,7 @@ async def create_meeting(payload: MeetingCreate, session: DBSession, current_use
     if internal_flag is not None:
         data["is_internal"] = internal_flag
     meeting = await MeetingRepository(session).create(data)
+    await deal_date.refresh(session, [meeting.deal_id], datetime.utcnow())
     # Classify straight away so the AE walks into the prep call with a starting
     # point rather than a blank field (SOP stage 04).
     await apply_auto_call_level(session, meeting, commit=True)
@@ -606,7 +608,13 @@ async def update_meeting(meeting_id: UUID, payload: MeetingUpdate, session: DBSe
         if internal_flag is not None:
             update_data["is_internal"] = internal_flag
     update_data["updated_at"] = datetime.utcnow()
-    return await repo.update(meeting, update_data)
+    linked_before = meeting.deal_id
+    updated = await repo.update(meeting, update_data)
+    # The calendar's date follows a meeting someone moved or re-linked here as well.
+    if {"deal_id", "scheduled_at", "status"} & set(update_data):
+        await deal_date.refresh(session, [linked_before, updated.deal_id], datetime.utcnow())
+        await session.commit()
+    return updated
 
 
 @router.delete("/{meeting_id}", status_code=204)

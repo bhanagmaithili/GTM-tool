@@ -14,7 +14,7 @@ from sqlalchemy.orm import aliased
 
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.deals import meddpicc, stage_notes
-from gtm.modules.deals.filters import DealFilters, matches, matches_engagement, needs_attention, region
+from gtm.modules.deals.filters import UNKNOWN_SOURCE, DealFilters, close_date_passed, matches, matches_engagement, needs_attention, no_meeting_date, region
 from gtm.modules.deals.name_check import needs_a_look
 from gtm.modules.deals.models import DealContactRecord, DealRecord
 from gtm.modules.deals.schemas import AccountLink, CurrencyTotal, DealBoard, DealCard, FunnelBucket, LatestStageNote, PipelineSummary
@@ -24,6 +24,8 @@ from gtm.modules.engagement.summary import STATES, Summary
 from gtm.modules.intent import alerts as intent_alerts
 from gtm.modules.deals.stages import FUNNEL_KEYS, PipelineSettings
 from gtm.modules.deals.stages import load as load_settings
+from gtm.modules.deals.vocabulary import ENTITY
+from gtm.platform import picklists
 from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import PersonRef
 from gtm.platform.types import utc_now_naive
@@ -62,6 +64,8 @@ class Card:
     days_in_stage: int
     stalled: bool
     stall_threshold_days: int | None
+    shows_close_date: bool = False
+    source_choice: str = UNKNOWN_SOURCE  # the Source filter's value: old values that aren't a source read as Unknown
     summary: Summary | None = None  # filters read it
     engagement: EngagementBrief | None = None  # the card shows it
     latest_note: LatestStageNote | None = None  # the card's tooltip
@@ -110,6 +114,8 @@ async def load_cards(session: AsyncSession, settings: PipelineSettings, *, accou
         stmt = stmt.where(DealRecord.id == deal_id)
     now = utc_now_naive()
     closed = settings.closed_ids
+    dated = picklists.with_flag(await picklists.options(session, ENTITY, "stage_rules"), "shows_close_date")
+    sources = {option.value for option in await picklists.options(session, ENTITY, "source")}
     cards = []
     for deal, account_name, owner_user, sdr_user, count in (await session.execute(stmt)).all():
         entered = deal.stage_entered_at or deal.created_at
@@ -124,6 +130,8 @@ async def load_cards(session: AsyncSession, settings: PipelineSettings, *, accou
             days_in_stage=(now - entered).days if entered else 0,
             stalled=bool(threshold is not None and entered and business_days_between(entered, now) > threshold),
             stall_threshold_days=threshold,
+            shows_close_date=deal.stage in dated,
+            source_choice=deal.source if deal.source in sources else UNKNOWN_SOURCE,
             flags=meddpicc.flag_matrix(deal.qualification, now=now),
         ))  # fmt: skip
     return cards
@@ -198,9 +206,9 @@ def summarize(cards: list[Card], settings: PipelineSettings, today: date, now: d
         buckets=buckets,
         needs_attention=sum(1 for card in cards if needs_attention(card, now)),
         stalled=sum(1 for card in cards if card.stalled),
-        overdue_close=sum(1 for card in open_cards if card.deal.close_date and card.deal.close_date < today),
-        missing_close=sum(1 for card in open_cards if not card.deal.close_date_est),
-        committed=sum(1 for card in cards if card.commit),
+        overdue_close=sum(1 for card in open_cards if close_date_passed(card, today)),
+        missing_close=sum(1 for card in open_cards if no_meeting_date(card)),
+        committed=sum(1 for card in open_cards if card.commit),
         engagement=[EngagementCount(state=state, label=label, count=states[state]) for state, label in STATES.items()],  # type: ignore[arg-type]
     )
 

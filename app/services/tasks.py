@@ -30,6 +30,7 @@ from app.services.deal_activity import deal_activity_condition, engagement_only
 from app.services.deal_activity_interpreter import DealActivityInterpretation, interpret_deal_activity
 from app.services.deal_stage_playbook import stage_allows_stage_move, stage_allows_system_key
 from app.services.deal_health import compute_health
+from gtm.modules.deals.origin import source_of
 from app.services.meddpicc_updates import field_has_capture, get_meddpicc_details
 from app.services.system_task_actions import get_system_task_action_spec
 from app.services.task_codes import CODE_TO_ACTION, track_for_code
@@ -3268,9 +3269,10 @@ async def apply_task_action(
                     session, payload.get("stage"), default="demo_done"
                 ),
                 "company_id": contact.company_id,
-                "assigned_to_id": contact.assigned_to_id,
+                "assigned_to_id": contact.assigned_to_id or (company.assigned_to_id if company else None),
                 # Preserve SDR-sourced pipeline credit through conversion.
-                "sdr_id": contact.sdr_id,
+                "sdr_id": contact.sdr_id or (company.sdr_id if company else None),
+                "source": source_of(marketing=bool(company and company.lead_origin == "marketing"), channel=company.marketing_channel if company else None),
                 "tags": ["converted_from_task"],
                 "next_step": "Review meeting context and advance the opportunity",
                 "stage_entered_at": datetime.utcnow(),

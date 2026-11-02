@@ -19,9 +19,9 @@ async def test_close_date_passed_reads_the_real_close_date_on_open_deals(api, db
     token = token_for(await make_user(db_session, role="ae"))
     account = await make_account(db_session, name="Dates Co")
     yesterday = utc_now_naive().date() - timedelta(days=1)
-    await make_deal(db_session, account, stage="demo_done", close_date_est=yesterday)
-    passed = await make_deal(db_session, account, stage="demo_done", close_date=yesterday)
-    await make_deal(db_session, account, stage="demo_done", close_date=yesterday + timedelta(days=30))
+    await make_deal(db_session, account, stage="qualified_lead", close_date_est=yesterday)
+    passed = await make_deal(db_session, account, stage="qualified_lead", close_date=yesterday)
+    await make_deal(db_session, account, stage="qualified_lead", close_date=yesterday + timedelta(days=30))
     await make_deal(db_session, account, stage="closed_won", close_date=yesterday)
 
     _, summary = await _board(api, token, f"&account_id={account}")
@@ -79,8 +79,8 @@ async def test_filters_follow_the_classic_rules(api, db_session):
     assert await ids("&next_step=missing") == {str(theirs), str(unowned)}
     assert await ids("&contacts=has") == {str(theirs)}
     assert await ids("&q=harbor") == {str(mine), str(theirs), str(unowned)}  # the account name matches
-    # Needs attention: no next step, no stakeholder, an overdue next step, or no touch in 14 days.
-    assert await ids("&needs_attention=true") == {str(mine), str(theirs), str(unowned)}
+    # Needs attention: a client waiting on us, or an overdue next step.
+    assert await ids("&needs_attention=true") == {str(theirs)}
     assert await ids("&activity=7d") == {str(unowned)}  # touched 10 days ago; a deal never touched is "none"
     assert await ids("&activity=none") == {str(mine)}
 

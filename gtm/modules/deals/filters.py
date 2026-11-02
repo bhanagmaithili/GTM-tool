@@ -13,9 +13,12 @@ from datetime import date, datetime, timedelta
 from typing import Any
 
 from gtm.modules.deals.name_check import needs_a_look
+from gtm.modules.dealcycle.vocabulary import NO_MOMENTUM_STAGES
+from gtm.modules.intent.vocabulary import JUNK_TAG
 
 UNASSIGNED = "__unassigned__"
-ANY_MARKETING, NOT_MARKETING = "__any__", "__none__"
+ANY_MARKETING, NOT_MARKETING, MARKED_JUNK = "__any__", "__none__", "__junk__"
+NOT_SET, UNKNOWN_SOURCE = "unassigned", "unknown"
 STALE_DAYS = 14
 _CHANNEL_KEY = re.compile(r"[a-z0-9_]+")
 
@@ -69,6 +72,7 @@ class DealFilters:
     committed: bool = False
     close_passed: bool = False
     needs_attention: bool = False
+    needs_a_move: bool = False
     stalled: bool = False
     high_intent: bool = False
     name_mismatch: bool = False
@@ -79,10 +83,20 @@ def _slot(values: tuple[str, ...], person: uuid.UUID | None) -> bool:
     return (UNASSIGNED in values) if person is None else str(person) in values
 
 
+def no_meeting_date(card: Any) -> bool:
+    """An open deal that should have a date of meeting by now. Reprospect and Marketing leads haven't got that far."""
+    return not card.is_closed and card.close_date_est is None and card.stage not in NO_MOMENTUM_STAGES
+
+
+def close_date_passed(card: Any, today: date) -> bool:
+    """Only where the stage shows a close date: a date left on any other stage isn't one the rep can see to fix."""
+    return not card.is_closed and card.shows_close_date and bool(card.close_date) and card.close_date < today
+
+
 def _close_ok(card: Any, wanted: tuple[str, ...], today: date) -> bool:
     if card.is_closed:
         return False
-    if "missing" in wanted and card.close_date_est is None:
+    if "missing" in wanted and no_meeting_date(card):
         return True
     if card.close_date_est is None:
         return False
@@ -104,9 +118,10 @@ def matches(card: Any, f: DealFilters, today: date) -> bool:
         return False
     if f.stages and card.stage not in f.stages:
         return False
-    if f.owners and not _slot(f.owners, card.owner_id):
+    # The person, not the column: an id left behind by someone who no longer exists shows nobody, so it's Unassigned.
+    if f.owners and not _slot(f.owners, card.owner.id if card.owner else None):
         return False
-    if f.sdrs and not _slot(f.sdrs, card.sdr_id):
+    if f.sdrs and not _slot(f.sdrs, card.sdr.id if card.sdr else None):
         return False
     if f.geographies:
         geo = region(card.geography)
@@ -114,17 +129,18 @@ def matches(card: Any, f: DealFilters, today: date) -> bool:
             return False
     if f.tags and not set(card.tags) & set(f.tags):
         return False
-    if f.sources and card.source not in f.sources:
+    if f.sources and card.source_choice not in f.sources:
         return False
     if f.marketing:
         base = marketing_parts(card.marketing_source)[0]
-        if not (NOT_MARKETING in f.marketing if not base else ANY_MARKETING in f.marketing or base in f.marketing):
+        channel = NOT_MARKETING in f.marketing if not base else ANY_MARKETING in f.marketing or base in f.marketing
+        if not channel and not (MARKED_JUNK in f.marketing and JUNK_TAG in card.tags):
             return False
     if f.events:
         base, detail = marketing_parts(card.marketing_source)
         if base != "events" or detail.strip().lower() not in {event.lower() for event in f.events}:
             return False
-    if f.priorities and card.priority not in f.priorities:
+    if f.priorities and (card.priority or NOT_SET) not in f.priorities:
         return False
     if f.healths and (card.health or "unknown").lower() not in f.healths:
         return False
@@ -132,7 +148,7 @@ def matches(card: Any, f: DealFilters, today: date) -> bool:
         return False
     if f.close_month and (card.close_date_est.isoformat()[:7] if card.close_date_est else "") != f.close_month:
         return False
-    if f.close_passed and (card.is_closed or not card.close_date or card.close_date >= today):
+    if f.close_passed and not close_date_passed(card, today):
         return False
     if f.next_step:
         has = bool((card.next_step or "").strip())
@@ -140,7 +156,7 @@ def matches(card: Any, f: DealFilters, today: date) -> bool:
             return False
     if f.contacts and not (("has" in f.contacts and card.contact_count > 0) or ("missing" in f.contacts and card.contact_count == 0)):
         return False
-    if f.committed and not card.commit:
+    if f.committed and (card.is_closed or not card.commit):
         return False
     if f.high_intent and not card.deal.high_intent:
         return False
@@ -160,8 +176,14 @@ def waiting_on_us(card: Any) -> bool:
 
 
 def needs_attention(card: Any, now: datetime) -> bool:
-    """An open deal with no next step, no contact, an overdue next step, a client waiting on us, or no touch in 14
-    days and no meeting booked."""
+    """The Pipeline's chip: an open deal with a client waiting on us, or a next step that's overdue."""
+    if card.is_closed:
+        return False
+    return waiting_on_us(card) or bool(card.next_step_due_at and card.next_step_due_at < now)
+
+
+def needs_a_move(card: Any, now: datetime) -> bool:
+    """My day's wider net: also no next step, no contact, or no touch in 14 days and no meeting booked."""
     if card.is_closed:
         return False
     if not (card.next_step or "").strip() or card.contact_count == 0 or waiting_on_us(card):
@@ -186,5 +208,7 @@ def matches_engagement(card: Any, f: DealFilters, now: datetime) -> bool:
             if not any(days >= int(window.removesuffix("d")) for window in f.activity if window != "none"):
                 return False
     if f.engagement and (card.is_closed or card.summary is None or card.summary.state not in f.engagement):
+        return False
+    if f.needs_a_move and not needs_a_move(card, now):
         return False
     return not (f.needs_attention and not needs_attention(card, now))

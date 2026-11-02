@@ -1,4 +1,4 @@
-import { ArrowRightLeft, Download, Tag as TagIcon, UserRoundPlus, X } from "lucide-react";
+import { ArrowRightLeft, Download, UserRoundPlus, X } from "lucide-react";
 import { useState } from "react";
 
 import type { DealCard, DealOptions, TeamMember } from "@/shared/api/generated/model";
@@ -8,7 +8,7 @@ import { useVoiceNote } from "@/features/sourcing/useVoiceNote";
 import { datedFilename, downloadCsv } from "@/shared/lib/csv";
 import { formatNumber } from "@/shared/lib/format";
 import { hasFlag } from "@/shared/lib/picklists";
-import { Button, Dialog, Input, Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger, PersonPicker, Popover, PopoverContent, PopoverTrigger, toast } from "@/shared/ui";
+import { Button, Dialog, Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger, PersonPicker, Popover, PopoverContent, PopoverTrigger, toast } from "@/shared/ui";
 import { dealsCsv } from "./exportCsv";
 import { closeFields, closeProblem, freshClose, stageAsks, type CloseDraft } from "./stageClose";
 import { StageCloseFields } from "./StageCloseFields";
@@ -30,7 +30,6 @@ export function DealBulkBar({ selected, options, team, onClear }: Props) {
   const [closing, setClosing] = useState<string | null>(null);
   const [close, setClose] = useState<CloseDraft>(() => freshClose(""));
   const voice = useVoiceNote();
-  const [tag, setTag] = useState("");
   const [picking, setPicking] = useState(false);
   if (selected.length === 0) return null;
 
@@ -109,30 +108,6 @@ export function DealBulkBar({ selected, options, team, onClear }: Props) {
               void run({ reassign: true, assigned_to_id: userId }, userId ? `${name ?? "The new AE"} now owns ${count}` : `AE cleared on ${count}`);
             }}
           />
-        </PopoverContent>
-      </Popover>
-      <Popover>
-        <PopoverTrigger asChild>
-          <Button size="sm" disabled={busy}>
-            <TagIcon /> Add tag
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent side="top" className="w-60 p-2">
-          <form
-            className="flex gap-1.5"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const value = tag.trim();
-              if (!value) return;
-              setTag("");
-              void run({ add_tags: [value] }, `Tagged ${count} "${value}"`);
-            }}
-          >
-            <Input autoFocus value={tag} onChange={(event) => setTag(event.target.value)} placeholder="Tag" aria-label="Tag" />
-            <Button type="submit" size="sm" variant="primary" disabled={!tag.trim()}>
-              Add
-            </Button>
-          </form>
         </PopoverContent>
       </Popover>
       <Button size="sm" onClick={() => downloadCsv(datedFilename("pipeline-deals-selected"), dealsCsv(selected, options))}>

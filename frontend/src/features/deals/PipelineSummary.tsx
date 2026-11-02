@@ -45,7 +45,7 @@ const TOGGLES: Toggle[] = [
   {
     key: "needs_attention",
     label: "Needs attention",
-    hint: "Open deals with no next step or stakeholder, an overdue next step, a client waiting on us, or no touch in 14 days and no meeting booked",
+    hint: "Open deals with an overdue next step, or a client waiting on us",
     dot: "bg-tag-purple-fg",
     isActive: (s) => s.needs_attention,
     apply: () => ({ needs_attention: true }),
@@ -63,7 +63,7 @@ const TOGGLES: Toggle[] = [
   {
     key: "overdue_close",
     label: "Close date passed",
-    hint: "Open deals whose close date is in the past",
+    hint: "Open deals in stages that show a close date, where it's in the past",
     dot: "bg-tag-red-fg",
     isActive: (s) => s.close_passed,
     apply: () => ({ close_passed: true }),
@@ -72,7 +72,7 @@ const TOGGLES: Toggle[] = [
   {
     key: "missing_close",
     label: "No date",
-    hint: "Open deals with no date of meeting",
+    hint: "Open deals past Marketing Lead and Reprospect with no date of meeting",
     dot: "bg-tag-gray-fg",
     isActive: (s) => s.close.includes("missing"),
     apply: (s) => ({ close: [...without(s.close, "missing"), "missing"] }),
@@ -81,7 +81,7 @@ const TOGGLES: Toggle[] = [
   {
     key: "committed",
     label: "Committed",
-    hint: "The AE has committed to closing them",
+    hint: "Open deals the AE has committed to closing",
     dot: "bg-tag-green-fg",
     isActive: (s) => s.committed,
     apply: () => ({ committed: true }),

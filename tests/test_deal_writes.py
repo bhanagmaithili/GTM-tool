@@ -249,6 +249,29 @@ def transition_env(monkeypatch, put_env):
     return SimpleNamespace(build=put_env, backfill=backfill)
 
 
+async def test_closing_a_committed_deal_clears_the_tick_and_nothing_else_does(transition_env, monkeypatch, published):
+    monkeypatch.setattr(deals, "load_pipeline", AsyncMock(return_value=SimpleNamespace(closed_ids={"closed_won", "closed_lost"})))
+    moving = _deal(stage="demo_scheduled", commit_to_deal=True)
+    await deals.update_deal(moving.id, deals.DealUpdate(stage="demo_done"), transition_env.build(moving), _user())
+    assert moving.stage == "demo_done" and moving.commit_to_deal is True
+
+    closing = _deal(stage="demo_done", commit_to_deal=True)
+    await deals.update_deal(closing.id, deals.DealUpdate(stage="closed_lost", reason="budget"), transition_env.build(closing), _user())
+    assert closing.stage == "closed_lost" and closing.commit_to_deal is False
+
+
+async def test_a_rep_picks_only_referral_and_partner_and_clearing_goes_back_to_what_the_crm_works_out(put_env, published):
+    deal = _deal(source="outbound", is_marketing_lead=True, marketing_source="events:SaaStr")
+    session = put_env(deal)
+    with pytest.raises(deals.ValidationError):
+        await deals.update_deal(deal.id, deals.DealUpdate(source="inbound"), session, _user())
+    assert deal.source == "outbound"
+    await deals.update_deal(deal.id, deals.DealUpdate(source="referral"), put_env(deal), _user())
+    assert deal.source == "referral"
+    await deals.update_deal(deal.id, deals.DealUpdate(source=None), put_env(deal), _user())
+    assert deal.source == "event"
+
+
 async def test_put_to_closed_lost_requires_a_reason_like_a_move(transition_env):
     deal = _deal(stage="demo_done")
     session = transition_env.build(deal)
@@ -408,6 +431,27 @@ def create_env(monkeypatch, published):
     monkeypatch.setattr(disposition_effects, "backfill_orphaned_meeting_booked_calls", helpers.calls)
     monkeypatch.setattr(account_status, "bump_company_account_status", helpers.bump)
     return SimpleNamespace(session=session, order=order, helpers=helpers)
+
+
+async def test_a_new_deal_takes_an_empty_ae_and_sdr_from_its_account_and_works_out_its_source(create_env, monkeypatch, published):
+    ae, sdr, mine = uuid4(), uuid4(), uuid4()
+    created = {}
+    original = deals.DealRepository.create
+
+    async def keep(self, data, *, commit=True):
+        created.update(data)
+        return await original(self, data, commit=commit)
+
+    monkeypatch.setattr(deals.DealRepository, "create", keep)
+    create_env.session.get = AsyncMock(return_value=SimpleNamespace(assigned_to_id=ae, sdr_id=sdr, lead_origin=None))
+
+    payload = deals.DealCreate(name="Acme", company_id=uuid4(), stage="demo_scheduled", meeting_booked_from="Call", source="inbound")
+    await deals.create_deal(payload, create_env.session, _user())
+    assert (created["assigned_to_id"], created["sdr_id"], created["source"]) == (ae, sdr, "cold_call")
+
+    payload = deals.DealCreate(name="Acme 2", company_id=uuid4(), stage="demo_scheduled", assigned_to_id=mine, source="partner")
+    await deals.create_deal(payload, create_env.session, _user())
+    assert (created["assigned_to_id"], created["sdr_id"], created["source"]) == (mine, sdr, "partner")
 
 
 async def test_create_deal_commits_once_after_its_audit_rows(create_env, published):

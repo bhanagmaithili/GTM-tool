@@ -28,6 +28,8 @@ from app.services.contact_access import get_visible_contact
 from app.services.deal_stage_history import CLOSE_REASONS, REASON_REQUIRED_STAGES, record_stage_transition
 from gtm.modules.deals import stage_notes
 from gtm.modules.deals.stage_notes import StageNoteIn
+from gtm.modules.deals.origin import CHOSEN_BY_A_REP, source_of
+from gtm.modules.deals.stages import load as load_pipeline
 from gtm.modules.intent.vocabulary import ACTIVE_STAGES
 from gtm.platform.errors import Unprocessable
 from app.services.deal_stages import get_configured_deal_stage_ids, get_configured_default_deal_stage
@@ -291,6 +293,9 @@ async def _begin_stage_transition(
         reason=close_reason,
     )
     updates: dict = {"stage": to_stage, "stage_entered_at": at, "days_in_stage": 0, **hold}
+    # Committed means committed to closing it: once it's closed, there's nothing left to commit to.
+    if deal.commit_to_deal and to_stage in (await load_pipeline(session)).closed_ids:
+        updates["commit_to_deal"] = False
     if close_reason:
         base = deal.qualification if base_qualification is None else base_qualification
         updates["qualification"] = _close_qualification(
@@ -570,9 +575,11 @@ async def create_deal(payload: DealCreate, session: DBSession, _user: CurrentUse
 
     # company_id is optional; session.get(..., None) only warns and returns None.
     _company = await session.get(_Company, data["company_id"]) if data.get("company_id") else None
-    # The SDR who worked the account stays on it when someone else opens the deal.
+    # An empty slot takes the account's: the SDR who worked it stays on it when someone else opens the deal, and so does its AE.
     if _company is not None and _company.sdr_id and not data.get("sdr_id"):
         data["sdr_id"] = _company.sdr_id
+    if _company is not None and _company.assigned_to_id and not data.get("assigned_to_id"):
+        data["assigned_to_id"] = _company.assigned_to_id
     if _company is not None and _company.lead_origin == "marketing":
         data["is_marketing_lead"] = True
         if not (data.get("marketing_source") or "").strip():
@@ -580,6 +587,7 @@ async def create_deal(payload: DealCreate, session: DBSession, _user: CurrentUse
                 _company.marketing_channel, _company.events, await current_channel_labels(session)
             )
 
+    data["source"] = source_of(chosen=data.get("source"), marketing=bool(data.get("is_marketing_lead")), channel=data.get("marketing_source"), booked_from=data.get("meeting_booked_from"))
     data["stage_entered_at"] = datetime.utcnow()
     # Seed next_step_updated_at iff the create payload actually carries a
     # next_step note (so the card shows a real date on first render).
@@ -864,6 +872,12 @@ async def update_deal(
     stage_note_body = update_data.pop("stage_note", None)
     previous_stage = deal.stage
     previous_company_id = deal.company_id
+
+    if "source" in update_data and update_data["source"] != deal.source:
+        if update_data["source"] is None:
+            update_data["source"] = source_of(marketing=bool(deal.is_marketing_lead), channel=deal.marketing_source, booked_from=deal.meeting_booked_from)
+        elif update_data["source"] not in CHOSEN_BY_A_REP:
+            raise ValidationError("The CRM sets a deal's source. Only Referral and Partner are picked by hand.")
 
     if "qualification" in update_data and update_data["qualification"] is not None:
         # Merge per key (RFC 7386) instead of replacing the column: a drawer

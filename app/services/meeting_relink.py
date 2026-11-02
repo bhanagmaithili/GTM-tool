@@ -22,6 +22,7 @@ so a run can be previewed (e.g. on prod) before anything is committed.
 from __future__ import annotations
 
 import logging
+from datetime import datetime
 from typing import Any
 
 from sqlalchemy import select
@@ -33,6 +34,7 @@ from app.models.meeting import Meeting
 from app.services import link_resolver
 from app.services.internal_domains import get_internal_domains
 from app.services.tldv_sync import _ensure_deal_contact, _match_contacts
+from gtm.modules.meetings import deal_date
 from gtm.platform.domains import is_internal_address
 
 logger = logging.getLogger(__name__)
@@ -136,6 +138,7 @@ async def relink_unlinked_meetings(
                     await _ensure_deal_contact(session, new_deal_id, contact_id)
 
     if not dry_run and proposals:
+        await deal_date.refresh(session, [deal_id for _, _, deal_id in links], datetime.utcnow())
         await session.commit()
     # One line per meeting, ids only (no titles or addresses), so a run can be checked afterwards: the task's own result is counts.
     for meeting_id, company_id, deal_id in links:

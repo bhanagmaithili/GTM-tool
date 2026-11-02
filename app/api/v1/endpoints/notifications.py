@@ -26,6 +26,7 @@ from app.models.contact import Contact
 from app.models.deal import Deal
 from app.models.notification import Notification, NotificationRead
 from app.repositories.contact import ContactRepository
+from gtm.modules.deals.origin import source_of
 
 logger = logging.getLogger(__name__)
 
@@ -334,10 +335,14 @@ async def _accept_meeting_booked(session, user, notification: Notification) -> d
         stage=stage,
         priority="normal",
         company_id=contact.company_id,
-        assigned_to_id=contact.assigned_to_id or user.id,
+        assigned_to_id=contact.assigned_to_id or (company.assigned_to_id if company else None) or user.id,
         # Preserve SDR-sourced pipeline credit through conversion.
         sdr_id=contact.sdr_id or (company.sdr_id if company else None),
-        source="meeting_booked_notification",
+        source=source_of(
+            marketing=bool(company and company.lead_origin == "marketing"),
+            channel=company.marketing_channel if company else None,
+            booked_from="call" if payload.get("source") == "call_disposition" else None,
+        ),
         description=payload.get("reply_summary") or None,
         next_step=payload.get("next_step") or "Confirm meeting and prepare agenda",
         next_step_updated_at=now,

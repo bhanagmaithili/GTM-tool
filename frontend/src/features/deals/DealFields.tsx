@@ -1,8 +1,7 @@
-import { X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import type { PersonRef, TeamMember } from "@/shared/api/generated/model";
-import { Input, Person, PersonPicker, Popover, PopoverContent, PopoverTrigger, Tag } from "@/shared/ui";
+import { Person, PersonPicker, Popover, PopoverContent, PopoverTrigger, Tag } from "@/shared/ui";
 
 export function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -75,40 +74,13 @@ export function DateField({ label, value, readOnly, onSave }: { label: string; v
   );
 }
 
-/** Tags: Enter adds one, × removes it. */
-export function TagsField({ tags, readOnly, onSave }: { tags: string[]; readOnly: boolean; onSave: (tags: string[]) => Promise<unknown> }) {
-  const [draft, setDraft] = useState("");
+/** The tags a deal already has. Nobody types new ones; the CRM's own, like a marketing lead marked junk, still show here. */
+export function TagsField({ tags }: { tags: string[] }) {
   return (
     <div className="flex flex-wrap items-center gap-1 py-1">
       {tags.map((tag) => (
-        <Tag key={tag}>
-          {tag}
-          {readOnly ? null : (
-            <button type="button" aria-label={`Remove ${tag}`} className="-mr-0.5 ml-0.5 rounded hover:text-fg" onClick={() => void onSave(tags.filter((t) => t !== tag)).catch(() => undefined)}>
-              <X className="size-3" />
-            </button>
-          )}
-        </Tag>
+        <Tag key={tag}>{tag}</Tag>
       ))}
-      {readOnly ? (
-        tags.length ? null : <span className="text-sm text-fg-subtle">—</span>
-      ) : (
-        <Input
-          value={draft}
-          aria-label="Add a tag"
-          placeholder="Add tag"
-          className="h-7 w-24 text-xs"
-          onChange={(event) => setDraft(event.target.value)}
-          onKeyDown={(event) => {
-            const value = draft.trim();
-            if (event.key === "Enter" && value) {
-              event.preventDefault();
-              setDraft("");
-              if (!tags.includes(value)) void onSave([...tags, value]).catch(() => undefined);
-            }
-          }}
-        />
-      )}
     </div>
   );
 }

@@ -1,9 +1,10 @@
 import { useMutation } from "@tanstack/react-query";
 import { AlertTriangle } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { AccountPicker, type PickedAccount } from "@/features/accounts/AccountPicker";
+import { useGetAccount } from "@/shared/api/generated/accounts/accounts";
 import type { DealOptions, MeRead, TeamMember } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
 import { createDeal, type DuplicateDeal, type NewDeal } from "@/shared/api/legacy";
@@ -44,6 +45,24 @@ export function NewDealDialog({ open, onOpenChange, options, team, me, stage, ac
     }
   }, [account, initial, me, open, options, stage]);
 
+  // An empty AE or SDR takes the account's, and moves on if the account changes before anyone's picked someone else.
+  const accountId = form.account?.id ?? "";
+  const picked = useGetAccount(accountId, { query: { enabled: open && Boolean(accountId) } });
+  const copied = useRef({ ae: "", sdr: "" });
+  const owner = picked.data?.id === accountId ? (picked.data.owner?.id ?? "") : null;
+  const sdr = picked.data?.id === accountId ? (picked.data.sdr?.id ?? "") : null;
+  useEffect(() => {
+    if (owner === null || sdr === null) return;
+    const onTeam = (id: string) => (team?.some((member) => member.id === id) ? id : "");
+    const next = { ae: onTeam(owner), sdr: onTeam(sdr) };
+    setForm((current) => ({
+      ...current,
+      ae: !current.ae || current.ae === copied.current.ae ? next.ae || current.ae : current.ae,
+      sdr: !current.sdr || current.sdr === copied.current.sdr ? next.sdr || current.sdr : current.sdr,
+    }));
+    copied.current = next;
+  }, [owner, sdr, team]);
+
   const stageLabel = options?.stages.find((s) => s.id === form.stage)?.label ?? "";
   const missing = missingFields(form, stageLabel, options?.marketing_sources);
 
@@ -62,6 +81,7 @@ export function NewDealDialog({ open, onOpenChange, options, team, me, stage, ac
         close_date_est: form.meetingDate || null,
         meeting_booked_with: form.meetingWith || null,
         meeting_booked_from: form.meetingFrom || null,
+        source: form.source || null,
         is_marketing_lead: form.marketing,
         marketing_source: form.marketing ? tidyChannel(form.marketingSource) : null,
         confirm_duplicate: confirmDuplicate,

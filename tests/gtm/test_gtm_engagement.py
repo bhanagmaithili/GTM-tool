@@ -88,7 +88,7 @@ async def test_the_board_filters_by_state_and_a_waiting_client_needs_attention(a
 
     assert await names(engagement="waiting_on_us") == {"Waiting"}  # not Won: a closed deal is in no state
     assert await names(engagement=["engaged", "chasing"]) == {"Engaged", "Booked", "Chasing"}
-    assert await names(needs_attention="true") == {"Waiting", "Untouched"}
+    assert await names(needs_attention="true") == {"Waiting"}
     assert await names(activity="7d") == set() and await names(activity="none") == {"Booked", "Untouched"}
     bad = await api.get("/api/v2/deals", params={"engagement": "lukewarm"}, headers=bearer(token))
     assert bad.status_code == 422

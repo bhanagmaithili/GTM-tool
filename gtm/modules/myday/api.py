@@ -63,7 +63,7 @@ def _reasons(card: DealCard, now) -> list[str]:
 
 
 async def _deals(session, me: uuid.UUID, tz: str, now) -> list[DealAttention]:
-    cards = (await board(session, DealFilters(mine_for=me, needs_attention=True), tz)).items
+    cards = (await board(session, DealFilters(mine_for=me, needs_a_move=True), tz)).items
     ranked = []
     for card in cards:
         reasons = _reasons(card, now)

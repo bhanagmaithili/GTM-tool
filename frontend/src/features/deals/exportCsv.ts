@@ -2,7 +2,7 @@ import type { DealCard, DealOptions } from "@/shared/api/generated/model";
 import { channelLabel } from "@/shared/lib/channels";
 import { toCsv } from "@/shared/lib/csv";
 import { humanize } from "@/shared/lib/format";
-import { labelOf } from "@/shared/lib/picklists";
+import { sourceLabel } from "./dealSignals";
 
 /** The classic Pipeline export's columns, then engagement, from the same filtered deals the board shows. */
 export function dealsCsv(rows: DealCard[], options: DealOptions | undefined): string {
@@ -32,7 +32,7 @@ export function dealsCsv(rows: DealCard[], options: DealOptions | undefined): st
     d.contact_count,
     d.tags.join("; "),
     d.next_step,
-    labelOf(options?.sources, d.source),
+    sourceLabel(options?.sources, d.source),
     d.is_marketing_lead ? "Yes" : "No",
     channelLabel(d.marketing_source, options?.marketing_sources),
     d.forecast_category.replace("_", " "),
