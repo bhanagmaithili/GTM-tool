@@ -10,6 +10,7 @@ import { StepActionButton } from "./StepActionButton";
 import { KIND_ICON, KIND_TINT } from "./stepCopy";
 
 const OPEN = ["scheduled", "waiting", "attention", "queued"];
+const BESIDE_THE_CAMPAIGN = ["manual_task", "waiting_accept"];
 
 interface Props {
   run: RunView;
@@ -70,8 +71,8 @@ export function RunRow({ run, prospectId, live, onReview, onSkip, onRetry, onCal
                 <RotateCcw /> Try again
               </Button>
             ) : null}
-            {/* A manual LinkedIn step sits beside the campaign: it's finished or dismissed from its task, and skipping it mustn't move the campaign on. */}
-            {OPEN.includes(run.status) && run.outcome !== "manual_task" ? (
+            {/* These sit beside the campaign: a manual LinkedIn step ends with its task and a message comes back when they accept, so skipping one mustn't move the campaign on. */}
+            {OPEN.includes(run.status) && !BESIDE_THE_CAMPAIGN.includes(run.outcome ?? "") ? (
               <Button size="xs" variant="ghost" onClick={() => onSkip(id)}>
                 <SkipForward /> Skip
               </Button>

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime, timedelta
+from typing import Any
 
 import pytest
 from sqlalchemy import select, text
@@ -17,6 +18,8 @@ from gtm.modules.linkedin_send.schemas import SendEvent, SendLimits
 from gtm.modules.outreach import actions, linkedin_rules, linkedin_touch, page
 from gtm.modules.outreach.models import ContactLinkedInLinkRecord, OutreachDraftRecord
 from gtm.modules.prospects.models import ProspectRecord
+from gtm.modules.sequences import engine
+from gtm.modules.sequences import views as sequence_views
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord
 from gtm.platform.auth import Actor
 from gtm.platform.errors import NotFound, Unprocessable
@@ -369,6 +372,30 @@ async def test_a_message_waits_for_the_acceptance_without_holding_up_the_emails(
     runs = (await db_session.scalars(select(RunRecord).where(RunRecord.enrollment_id == enrollment.id).order_by(RunRecord.step_number))).all()
     assert [(run.kind, run.status, run.outcome) for run in runs] == [("linkedin", "skipped", linkedin_rules.WAITING_ACCEPT), ("email", "waiting", None)]
     assert (await draft_of(db_session, contact)).channel == "email"
+
+
+async def _first_step(session, rep: Actor, enrollment: EnrollmentRecord) -> tuple[Any, ...]:
+    run = (await sequence_views.enrollment_view(session, enrollment)).runs[0]
+    counted = next(item for item in (await sequence_views.results(session, rep, enrollment.sequence_id)).steps if item.number == 1)
+    return run.status, run.status_label, run.due_at, run.done_at, counted.waiting, counted.skipped
+
+
+async def test_a_message_waiting_on_an_acceptance_reads_as_waiting_until_they_accept(db_session):
+    rep = await rep_actor(db_session)
+    contact, enrollment = await _waiting_on_acceptance(db_session, rep)
+    assert await _first_step(db_session, rep, enrollment) == ("waiting", "Waiting for acceptance", None, None, 1, 0)
+
+    # A later message still marked this way is skipped once they've accepted: only the first comes back.
+    await linkedin_touch.set_link(db_session, contact, rep.user_id, "connected", WORKING)
+    seen = await _first_step(db_session, rep, enrollment)
+    assert (seen[0], seen[1], seen[4], seen[5]) == ("skipped", "Skipped", 0, 1)
+
+
+async def test_a_message_waiting_on_an_acceptance_stops_waiting_when_the_campaign_ends(db_session):
+    rep = await rep_actor(db_session)
+    _contact, enrollment = await _waiting_on_acceptance(db_session, rep)
+    await engine.end(db_session, enrollment, "removed", now=WORKING)
+    assert (await _first_step(db_session, rep, enrollment))[0] == "skipped"
 
 
 async def test_an_acceptance_makes_the_next_message_due_that_day(db_session):

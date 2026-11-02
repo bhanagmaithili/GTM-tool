@@ -19,6 +19,13 @@ describe("RunRow", () => {
     expect(screen.queryByRole("button", { name: /Skip/ })).not.toBeInTheDocument();
   });
 
+  it("shows a message waiting for an acceptance with nothing to do on it", () => {
+    show(run({ outcome: "waiting_accept", status_label: "Waiting for acceptance", task_id: null }));
+
+    expect(screen.getByText("Waiting for acceptance")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
   it("keeps Skip on a step the campaign is waiting for", () => {
     show(run({}));
 
