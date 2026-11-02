@@ -121,7 +121,8 @@ describe("the deal page's tab", () => {
     api.view = view();
     show(<DealCyclePanel dealId="d1" />);
     expect(await screen.findByText("Pat Kim, CFO: Holds the budget")).toBeInTheDocument();
-    expect(screen.getByText("Quiet")).toBeInTheDocument();
+    expect(screen.getByText("Quiet").tagName).toBe("LI");
+    expect(screen.getByText("Call Dana")).toBeInTheDocument();
     expect(screen.getByText("No next meeting booked")).toBeInTheDocument();
     expect(screen.queryByRole("img", { name: /stalled|slowing/i })).not.toBeInTheDocument();
     expect(screen.getByText("VP joining")).toBeInTheDocument();

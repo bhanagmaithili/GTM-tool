@@ -20,7 +20,7 @@ const meeting = (over: Partial<Meeting> = {}): Meeting =>
   ({ id: "m1", title: "Globex deep dive", at: inMinutes(25), status: "scheduled", meeting_type: "demo", call_level: "L2", account: { id: "a1", name: "Globex" }, deal: { id: "d1", name: "Globex" }, url: "https://meet.example.test/x", has_brief: false, ...over }) as unknown as Meeting;
 
 const day = (over: Partial<MyDay> = {}): MyDay => ({ meetings: [], to_close: [], to_link: [], ...over }) as unknown as MyDay;
-const cycle = (over: Partial<MyDealCycle> = {}): MyDealCycle => ({ briefs: [], deals: [], decisions: [], missing_notes: [], ...over });
+const cycle = (over: Partial<MyDealCycle> = {}): MyDealCycle => ({ briefs: [], deals: [], decisions: [], missing_notes: [], meddpicc: [], ...over });
 const ctx = (over: Partial<RowContext> = {}): RowContext => ({ now: NOW, canAct: true, ...over }) as unknown as RowContext;
 const entry = { type: "item", id: "task:1", verb: "do", item: { id: "task:1", kind: "task", verb: "do", source: { id: "1", title: "Send the ROI model", record: null, can_manage: true } } } as unknown as QueueEntry;
 

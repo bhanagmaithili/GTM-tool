@@ -1548,6 +1548,8 @@ export * from './myDecision';
 export * from './myDecisionDueAt';
 export * from './myMailboxes';
 export * from './myMailboxesState';
+export * from './myMeddpicc';
+export * from './myMeddpiccLookedAt';
 export * from './myMeeting';
 export * from './myMeetingHighlights';
 export * from './myMeetingTitle';

@@ -174,11 +174,22 @@ class MyDeal(BaseModel):
     next_action: str | None
 
 
+class MyMeddpicc(BaseModel):
+    deal_id: uuid.UUID
+    deal_name: str
+    stage_label: str
+    happened: str = Field(description='What MEDDPICC hasn\'t caught up with: "Meeting held", "Email from them", "Moved to POC WIP"…')
+    at: UtcDatetime
+    looked_at: UtcDatetime | None = Field(description="When it was last updated, if ever.")
+    gaps: list[str] = Field(description="What's still weak, most wanted first.")
+
+
 class MyDealCycle(BaseModel):
     briefs: list[MyMeeting]
     missing_notes: list[MyMissingNotes]
     decisions: list[MyDecision]
     deals: list[MyDeal]
+    meddpicc: list[MyMeddpicc]
 
 
 class ReviewDeal(BaseModel):

@@ -13,6 +13,7 @@ function groupTitle(key: string, items: QueueItem[]): string {
   if (key === "close_dates") return `${n} close dates to fix`;
   if (key === "cooling") return `${n} deals cooling or gone quiet`;
   if (key === "next_step_overdue") return `${n} deals with an overdue next step`;
+  if (key === "meddpicc") return `${n} deals with MEDDPICC to update`;
   if (key === "intent:signal") return `${n} buying signals`;
   const first = items[0];
   if (first.kind === "new_lead") return `${n} new leads · ${first.source.channel ?? "No channel"}`;

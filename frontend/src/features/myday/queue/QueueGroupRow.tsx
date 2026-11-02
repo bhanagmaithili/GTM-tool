@@ -1,4 +1,4 @@
-import { CalendarClock, ChevronRight, CircleCheck, Layers, Phone, UserPlus } from "lucide-react";
+import { CalendarClock, ChevronRight, CircleCheck, ClipboardCheck, Layers, Phone, UserPlus } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { ZippyMark } from "@/features/zippy/ZippyMark";
@@ -26,6 +26,7 @@ function names(items: QueueItem[]): string {
     if (item.kind === "new_lead") return item.source.account.name;
     if (item.kind === "cooling" || item.kind === "deal_move") return item.source.name;
     if (item.kind === "close_date") return item.source.name;
+    if (item.kind === "meddpicc") return item.source.deal_name;
     if (item.kind === "intent") return item.source.deal_name ?? null;
     return null;
   };
@@ -37,6 +38,7 @@ function names(items: QueueItem[]): string {
 function groupMark(key: string): ReactNode {
   if (key === "intent:signal") return <ZippyMark className="size-4" />;
   if (key === "close_dates") return <CalendarClock />;
+  if (key === "meddpicc") return <ClipboardCheck />;
   if (key === "cooling" || key === "next_step_overdue") return <Layers />;
   if (key.startsWith("lead:")) return <UserPlus />;
   if (key === "warm_followups") return <Phone />;

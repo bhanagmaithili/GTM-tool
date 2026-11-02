@@ -3,14 +3,14 @@ import { RefreshCw } from "lucide-react";
 import { useState } from "react";
 
 import { getGetDealCycleQueryKey, refreshDealCycle, useGetDealCycle } from "@/shared/api/generated/deal-cycle/deal-cycle";
-import type { DealCycleView } from "@/shared/api/generated/model";
+import type { DealCycleView, DealOptions } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
 import { formatDateTime, formatRelative } from "@/shared/lib/format";
 import { Button, Card, CardBody, ErrorState, Skeleton, toast } from "@/shared/ui";
 import { AssessmentCard, CommitmentsCard, DecisionCard, Head, LossReviewCard, UpdatesCard } from "./DealCycleCards";
+import { NEXT_ACTION_LABEL, noteSections } from "./dealNote";
 import { NotesDialog } from "./NotesDialog";
 
-const NOTE_PARTS: [string, string][] = [["stands", "Where it stands"], ["blocking", "What's blocking it"], ["warm", "How to keep it warm"], ["engage", "Who else to engage"], ["next_action", "Next best action"]];
 const NOTES_WORDS: Record<string, string> = { waiting: "Waiting for notes", missing: "No notes found", found: "Notes on the deal", pasted: "Notes added by hand", no_show: "Didn't happen", skipped: "Cancelled" };
 
 function text(value: unknown): string | null {
@@ -19,8 +19,8 @@ function text(value: unknown): string | null {
   return value ? JSON.stringify(value) : null;
 }
 
-function NoteCard({ view, onRefresh, refreshing }: { view: DealCycleView; onRefresh: () => void; refreshing: boolean }) {
-  const parts = NOTE_PARTS.map(([key, label]) => [label, text(view.note?.[key])] as const).filter(([, value]) => value);
+function NoteCard({ view, stages, onRefresh, refreshing }: { view: DealCycleView; stages?: DealOptions["stages"]; onRefresh: () => void; refreshing: boolean }) {
+  const { sections, nextAction } = noteSections(view.note, stages);
   return (
     <Card data-tour="deal-note">
       <Head
@@ -34,13 +34,25 @@ function NoteCard({ view, onRefresh, refreshing }: { view: DealCycleView; onRefr
           ) : null
         }
       />
-      <CardBody className="flex flex-col gap-2 text-sm">
-        {parts.map(([label, value]) => (
-          <p key={label} className="break-words">
-            <span className="font-medium text-fg">{label}: </span>
-            <span className="text-fg-muted">{value}</span>
-          </p>
+      <CardBody className="flex flex-col gap-3 text-sm">
+        {sections.map((section) => (
+          <div key={section.key}>
+            <h4 className="font-medium text-fg">{section.label}</h4>
+            <ul className="mt-1 flex list-disc flex-col gap-1 pl-5 text-fg-muted">
+              {section.points.map((point) => (
+                <li key={point} className="break-words">
+                  {point}
+                </li>
+              ))}
+            </ul>
+          </div>
         ))}
+        {nextAction ? (
+          <div className="rounded-md bg-surface-overlay px-3 py-2">
+            <h4 className="font-medium text-fg">{NEXT_ACTION_LABEL}</h4>
+            <p className="mt-0.5 break-words text-fg">{nextAction}</p>
+          </div>
+        ) : null}
         {view.watch_flags.length ? (
           <ul className="list-disc pl-5 text-xs text-fg-muted" data-tour="deal-flags">
             {view.watch_flags.map((flag) => (
@@ -160,7 +172,7 @@ function MeetingsCard({ view, onChanged }: { view: DealCycleView; onChanged: () 
 }
 
 /** The deal page's Deal cycle tab: the agent's read, and what's waiting on the AE (spec 33.3 to 33.6). */
-export function DealCyclePanel({ dealId }: { dealId: string }) {
+export function DealCyclePanel({ dealId, stages }: { dealId: string; stages?: DealOptions["stages"] }) {
   const queryClient = useQueryClient();
   const query = useGetDealCycle(dealId);
   const [refreshing, setRefreshing] = useState(false);
@@ -184,7 +196,7 @@ export function DealCyclePanel({ dealId }: { dealId: string }) {
     <div className="flex flex-col gap-4">
       <DecisionCard view={view} onChanged={changed} />
       <LossReviewCard view={view} onChanged={changed} />
-      <NoteCard view={view} refreshing={refreshing} onRefresh={() => void refresh()} />
+      <NoteCard view={view} stages={stages} refreshing={refreshing} onRefresh={() => void refresh()} />
       <FlaggedCard view={view} />
       <UpdatesCard view={view} onChanged={changed} />
       <CommitmentsCard view={view} onChanged={changed} />

@@ -1,6 +1,6 @@
-import { Briefcase } from "lucide-react";
+import { Briefcase, ClipboardCheck } from "lucide-react";
 
-import { formatDay } from "@/shared/lib/format";
+import { formatDay, formatRelative } from "@/shared/lib/format";
 import { MenuItem, Tooltip } from "@/shared/ui";
 import { dealReason } from "../dealRows";
 import type { DealRow, ItemOf } from "../types";
@@ -55,6 +55,28 @@ function closeDateParts(item: ItemOf<"close_date">, ctx: RowContext): RowParts {
   };
 }
 
-export function dealParts(item: ItemOf<"deal_move" | "cooling" | "close_date">, ctx: RowContext): RowParts {
+function meddpiccParts(item: ItemOf<"meddpicc">, ctx: RowContext): RowParts {
+  const row = item.source;
+  const href = `/deals/${row.deal_id}?tab=meddpicc`;
+  const more = row.gaps.length > 3 ? ` +${row.gaps.length - 3}` : "";
+  const title = `${row.deal_name} · Update MEDDPICC`;
+  return {
+    kind: "meddpicc",
+    mark: <ClipboardCheck />,
+    title,
+    href,
+    subtitle: `${row.happened} ${formatRelative(row.at, ctx.now)} · Still open: ${row.gaps.slice(0, 3).join(", ")}${more}`,
+    primary: (ink) => (
+      <PrimaryLink to={href} ink={ink}>
+        Update
+      </PrimaryLink>
+    ),
+    menu: <MenuItem onSelect={() => ctx.meddpiccReviewed(row.deal_id)}>Nothing new</MenuItem>,
+    label: `${title}, ${row.happened}`,
+  };
+}
+
+export function dealParts(item: ItemOf<"deal_move" | "cooling" | "close_date" | "meddpicc">, ctx: RowContext): RowParts {
+  if (item.kind === "meddpicc") return meddpiccParts(item, ctx);
   return item.kind === "close_date" ? closeDateParts(item, ctx) : dealRowParts(item.kind, item.source);
 }

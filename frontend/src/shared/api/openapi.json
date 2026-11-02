@@ -24196,6 +24196,13 @@
             "title": "Decisions",
             "type": "array"
           },
+          "meddpicc": {
+            "items": {
+              "$ref": "#/components/schemas/MyMeddpicc"
+            },
+            "title": "Meddpicc",
+            "type": "array"
+          },
           "missing_notes": {
             "items": {
               "$ref": "#/components/schemas/MyMissingNotes"
@@ -24208,7 +24215,8 @@
           "briefs",
           "missing_notes",
           "decisions",
-          "deals"
+          "deals",
+          "meddpicc"
         ],
         "title": "MyDealCycle",
         "type": "object"
@@ -24275,6 +24283,65 @@
           "mailboxes"
         ],
         "title": "MyMailboxes",
+        "type": "object"
+      },
+      "MyMeddpicc": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "deal_id": {
+            "format": "uuid",
+            "title": "Deal Id",
+            "type": "string"
+          },
+          "deal_name": {
+            "title": "Deal Name",
+            "type": "string"
+          },
+          "gaps": {
+            "description": "What's still weak, most wanted first.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Gaps",
+            "type": "array"
+          },
+          "happened": {
+            "description": "What MEDDPICC hasn't caught up with: \"Meeting held\", \"Email from them\", \"Moved to POC WIP\"\u2026",
+            "title": "Happened",
+            "type": "string"
+          },
+          "looked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it was last updated, if ever.",
+            "title": "Looked At"
+          },
+          "stage_label": {
+            "title": "Stage Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "deal_id",
+          "deal_name",
+          "stage_label",
+          "happened",
+          "at",
+          "looked_at",
+          "gaps"
+        ],
+        "title": "MyMeddpicc",
         "type": "object"
       },
       "MyMeeting": {

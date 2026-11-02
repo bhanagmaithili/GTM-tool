@@ -7,11 +7,13 @@
 import type { MyMeeting } from './myMeeting';
 import type { MyDeal } from './myDeal';
 import type { MyDecision } from './myDecision';
+import type { MyMeddpicc } from './myMeddpicc';
 import type { MyMissingNotes } from './myMissingNotes';
 
 export interface MyDealCycle {
   briefs: MyMeeting[];
   deals: MyDeal[];
   decisions: MyDecision[];
+  meddpicc: MyMeddpicc[];
   missing_notes: MyMissingNotes[];
 }
