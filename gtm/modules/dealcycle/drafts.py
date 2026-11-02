@@ -248,7 +248,8 @@ async def regenerate_document(session: AsyncSession, actor: Actor, document_id: 
 
 
 def _with_attachments(row: DealDraftRecord) -> str:
-    links = [f"- {item.get('name')}: {item.get('url')}" for item in row.attachments or [] if item.get("url")]
+    # What the body already links to isn't listed again.
+    links = [f"- {item.get('name')}: {item.get('url')}" for item in row.attachments or [] if item.get("url") and item["url"] not in (row.body or "")]
     return f"{row.body or ''}\n\n" + "\n".join(links) if links else (row.body or "")
 
 

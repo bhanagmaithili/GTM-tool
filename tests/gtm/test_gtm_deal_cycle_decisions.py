@@ -1,7 +1,11 @@
 """What Rakesh and Studio settled on 2026-10-31: the confirmed output shapes, a watch that only runs when something's due, the invite's real times, and approvers in order."""
 from __future__ import annotations
 
+import base64
+import email
+import email.policy
 import json
+from types import SimpleNamespace
 import uuid
 from datetime import datetime, timedelta
 
@@ -11,6 +15,7 @@ from sqlalchemy import select, text
 from gtm.integrations.google_workspace import GoogleError
 from gtm.integrations.mermaid_cli import MermaidError
 from gtm.modules.accounts.models import AccountRecord
+from gtm.integrations.gmail import build_raw, plain_links
 from gtm.modules.dealcycle import calendar, contract, documents, drafts, guards, intake, meetings, mermaid, momentum, payload, replies, store, views, zones
 from gtm.modules.dealcycle.models import CommitmentRecord, DealDocumentRecord, DealStateRecord, MeetingStateRecord
 from gtm.modules.dealcycle.vocabulary import BOOKED, DRAFT, ENDED, INVITE, LOST, NEEDS_PRICING, REPLY, SINGLE_SLOT, WATCH
@@ -648,3 +653,13 @@ async def test_a_test_prospect_is_marked_as_a_stand_in_and_the_meeting_source_go
 def test_a_loss_review_reads_evidence_sent_as_objects():
     text = contract.loss_text({"reason": "Timing", "evidence": [{"source": "Stage note", "quote_or_fact": "Lost on timing", "date": "2026-11-01"}, "Plain line"], "lessons": [{"lesson": "Ask sooner"}]})
     assert "- Lost on timing (Stage note, 2026-11-01)" in text and "- Plain line" in text and "- Ask sooner" in text and "{" not in text
+
+
+def test_an_email_never_shows_markdown_links_or_lists_a_link_twice():
+    assert plain_links("See our [explainer video](https://x.example/v) and https://x.example/d.") == "See our explainer video (https://x.example/v) and https://x.example/d."
+    assert plain_links("[https://x.example/v](https://x.example/v)") == "https://x.example/v"
+    raw = build_raw(from_email="a@b.example", from_name=None, to="c@d.example", subject="S", body="See [video](https://x.example/v)")
+    sent = email.message_from_bytes(base64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4)), policy=email.policy.default)
+    assert sent.get_content().strip() == "See video (https://x.example/v)" and not sent.is_multipart()
+    row = SimpleNamespace(body="See [video](https://x.example/v)", attachments=[{"name": "video", "url": "https://x.example/v"}, {"name": "deck", "url": "https://x.example/d"}])
+    assert drafts._with_attachments(row) == "See [video](https://x.example/v)\n\n- deck: https://x.example/d"
