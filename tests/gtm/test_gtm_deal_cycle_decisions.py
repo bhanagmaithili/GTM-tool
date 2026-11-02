@@ -1,7 +1,11 @@
 """What Rakesh and Studio settled on 2026-10-31: the confirmed output shapes, a watch that only runs when something's due, the invite's real times, and approvers in order."""
 from __future__ import annotations
 
+import base64
+import email
+import email.policy
 import json
+from types import SimpleNamespace
 import uuid
 from datetime import datetime, timedelta
 
@@ -11,6 +15,7 @@ from sqlalchemy import select, text
 from gtm.integrations.google_workspace import GoogleError
 from gtm.integrations.mermaid_cli import MermaidError
 from gtm.modules.accounts.models import AccountRecord
+from gtm.integrations.gmail import build_raw, plain_links
 from gtm.modules.dealcycle import calendar, contract, documents, drafts, guards, intake, meetings, mermaid, momentum, payload, replies, store, views, zones
 from gtm.modules.dealcycle.models import CommitmentRecord, DealDocumentRecord, DealStateRecord, MeetingStateRecord
 from gtm.modules.dealcycle.vocabulary import BOOKED, DRAFT, ENDED, INVITE, LOST, NEEDS_PRICING, REPLY, SINGLE_SLOT, WATCH
@@ -222,6 +227,23 @@ async def test_a_deal_with_nothing_due_gets_no_run_and_its_rules_still_update(db
     done = await momentum.daily_watch(db_session, MONDAY_SIX)
     assert done["watched"] >= 1 and await run_of(db_session, WATCH) is None
     assert (await db_session.get(DealStateRecord, deal.id)).watch_flags == ["No next meeting booked"]
+
+
+def test_a_runs_flags_come_first_stamped_and_one_raised_again_isnt_kept_twice():
+    first = intake._alerts_after(None, ["Budget frozen", {"text": "No buyer yet", "severity": "high"}], NOW)
+    assert first == [{"text": "Budget frozen", "at": NOW.isoformat()}, {"text": "No buyer yet", "severity": "high", "at": NOW.isoformat()}]
+    later = NOW + timedelta(days=1)
+    second = intake._alerts_after([{"text": "From before stamps"}, *first], ["no buyer yet ", "A competitor came up"], later)
+    assert [(item["text"], item.get("at")) for item in second] == [("no buyer yet ", later.isoformat()), ("A competitor came up", later.isoformat()), ("From before stamps", None), ("Budget frozen", NOW.isoformat())]
+    assert len(intake._alerts_after([{"text": str(number)} for number in range(30)], ["New"], later)) == intake.MAX_ALERTS
+
+
+async def test_a_watch_runs_flags_are_saved_stamped(db_session):
+    _, _, _, deal = await scene(db_session, stage="demo_done")
+    deal.last_activity_at, deal.stage_entered_at = MONDAY_SIX - timedelta(days=8), MONDAY_SIX
+    await momentum.daily_watch(db_session, MONDAY_SIX)
+    await intake.finish(db_session, await run_of(db_session, WATCH), status="succeeded", output={"prep": {"objective": "Re-open the thread"}, "alerts": ["Gone quiet"]}, error=None, now=MONDAY_SIX)
+    assert (await db_session.get(DealStateRecord, deal.id)).alerts == [{"text": "Gone quiet", "at": MONDAY_SIX.isoformat()}]
 
 
 async def test_a_due_deal_runs_once_and_not_again_until_something_changes(db_session):
@@ -609,9 +631,35 @@ async def test_a_run_with_no_invite_tells_whoever_sends_the_intro_why_there_isnt
     await finish(db_session, await fake_run(db_session, deal, event=BOOKED), output)
     who = sdr.user_id if deal.sdr_id else ae.user_id
     told = (await db_session.execute(text("SELECT title, body FROM notifications WHERE user_id = :id AND title LIKE 'No intro yet%'"), {"id": who})).all()
-    assert len(told) == 1 and "meeting title, date, attendees" in told[0].body
+    assert len(told) == 1 and "meeting title; date; attendees." in told[0].body and "when the invite is on the deal" in told[0].body
 
 
 def test_a_written_intro_says_nothing_about_what_was_missing():
     reading = contract.read({"intro": {"drafts": [{"prompt_key": "deal.intro_email", "to": ["a@b.example"], "subject": "Hi", "body": "Hello"}], "missing_collateral": ["explainer video"]}})
     assert reading.intro_missing is None
+
+
+async def test_a_test_prospect_is_marked_as_a_stand_in_and_the_meeting_source_goes_to_the_agent(db_session):
+    _, _, company, deal = await scene(db_session)
+    deal.meeting_booked_from = "linkedin"
+    await make_prospect(db_session, company, email="rakesh+tp1@beacon.li", first_name="Alex", last_name="Morgan")
+    await make_prospect(db_session, company, email="dana@acme.example", first_name="Dana", last_name="Reed")
+    data = json.loads((await payload.build(db_session, await fake_run(db_session, deal, event=BOOKED), NOW))["data"])
+    people = {person["email"]: person for person in data["contacts"]}
+    assert people["rakesh+tp1@beacon.li"]["test_stand_in"] and "test_stand_in" not in people["dana@acme.example"]
+    assert data["deal"]["meeting_booked_from"] == "linkedin"
+
+
+def test_a_loss_review_reads_evidence_sent_as_objects():
+    text = contract.loss_text({"reason": "Timing", "evidence": [{"source": "Stage note", "quote_or_fact": "Lost on timing", "date": "2026-11-01"}, "Plain line"], "lessons": [{"lesson": "Ask sooner"}]})
+    assert "- Lost on timing (Stage note, 2026-11-01)" in text and "- Plain line" in text and "- Ask sooner" in text and "{" not in text
+
+
+def test_an_email_never_shows_markdown_links_or_lists_a_link_twice():
+    assert plain_links("See our [explainer video](https://x.example/v) and https://x.example/d.") == "See our explainer video (https://x.example/v) and https://x.example/d."
+    assert plain_links("[https://x.example/v](https://x.example/v)") == "https://x.example/v"
+    raw = build_raw(from_email="a@b.example", from_name=None, to="c@d.example", subject="S", body="See [video](https://x.example/v)")
+    sent = email.message_from_bytes(base64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4)), policy=email.policy.default)
+    assert sent.get_content().strip() == "See video (https://x.example/v)" and not sent.is_multipart()
+    row = SimpleNamespace(body="See [video](https://x.example/v)", attachments=[{"name": "video", "url": "https://x.example/v"}, {"name": "deck", "url": "https://x.example/d"}])
+    assert drafts._with_attachments(row) == "See [video](https://x.example/v)\n\n- deck: https://x.example/d"

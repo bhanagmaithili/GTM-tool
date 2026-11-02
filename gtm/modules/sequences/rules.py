@@ -112,6 +112,11 @@ def can_be_emailed(contact: Any) -> bool:
     return bool((contact.email or "").strip()) and not is_personal_mail(contact.email) and good and contact.email_status not in UNSENDABLE_EMAIL_STATUSES and not contact.do_not_contact
 
 
+def recent_touches(people: list[uuid.UUID], since: datetime) -> Any:
+    """Who among these has had an email, call or LinkedIn touch since then, from anyone."""
+    return select(_activities.c.contact_id).where(_activities.c.contact_id.in_(people), _activities.c.created_at > since, _activities.c.type.in_(TOUCHES)).distinct()
+
+
 def history_hold(contact: Any, now: datetime) -> str | None:
     """What their campaign history says about starting something new (spec 31.6): emailed lately, or a good reply a person should answer."""
     if contact.cooldown_until and contact.cooldown_until > now.date():

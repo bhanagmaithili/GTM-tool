@@ -6,7 +6,7 @@ export type View = "upcoming" | "needs_outcome" | "past";
 export type Scope = "mine" | "team";
 export type PrepFilter = "" | "ready" | "missing" | "review";
 export type InternalFilter = "exclude" | "only" | "include";
-export type HiddenFilter = "exclude" | "only";
+export type HiddenFilter = "exclude" | "only" | "needs_account";
 
 export interface MeetingListState {
   view: View;
@@ -39,7 +39,7 @@ export function useMeetingListState() {
     prep: oneOf(params.get("prep"), ["", "ready", "missing", "review"] as const, ""),
     source: params.getAll("source"),
     internal: oneOf(params.get("internal"), ["exclude", "only", "include"] as const, "exclude"),
-    hidden: oneOf(params.get("hidden"), ["exclude", "only"] as const, "exclude"),
+    hidden: oneOf(params.get("hidden"), ["exclude", "only", "needs_account"] as const, "exclude"),
     page: Math.max(0, Number(params.get("page") ?? 0) || 0),
   };
   const update = (patch: Partial<MeetingListState>) =>

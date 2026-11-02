@@ -79,6 +79,14 @@ def text_of_signature(value: str | None) -> str | None:
     return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip() or None
 
 
+_MARKDOWN_LINK = re.compile(r"\[([^\]\n]+)\]\((https?://[^\s)]+)\)")
+
+
+def plain_links(text: str) -> str:
+    """An agent can write [label](url), which a plain text email would show as it stands. Gmail makes a bare address clickable."""
+    return _MARKDOWN_LINK.sub(lambda found: found[2] if found[1].strip() == found[2] else f"{found[1]} ({found[2]})", text)
+
+
 def build_raw(*, from_email: str, from_name: str | None, to: str, subject: str, body: str, in_reply_to: str | None = None, references: str | None = None, cc: str | None = None) -> str:
     """Plain text only, as a person writes: no HTML part, no pixel, no rewritten links."""
     message = EmailMessage()
@@ -90,7 +98,7 @@ def build_raw(*, from_email: str, from_name: str | None, to: str, subject: str, 
     if in_reply_to:
         message["In-Reply-To"] = in_reply_to
         message["References"] = references or in_reply_to
-    message.set_content(body)
+    message.set_content(plain_links(body))
     return base64.urlsafe_b64encode(message.as_bytes()).decode().rstrip("=")
 
 

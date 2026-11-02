@@ -263,6 +263,11 @@ async def _upsert_system_task(
     task_track: str = "hygiene",
     due_at: datetime | None = None,
 ) -> Task | None:
+    # No pushing a sale along on a customer with nothing else open. A won deal's own handoff is delivery, so it stays.
+    from gtm.modules.meetings.work import is_customer_only
+
+    if not system_key.startswith("deal_closed_won") and await is_customer_only(session, entity_type, entity_id):
+        return None
     deal_stage: str | None = None
     if entity_type == "deal":
         deal = await session.get(Deal, entity_id)

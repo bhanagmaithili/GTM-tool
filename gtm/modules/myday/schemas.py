@@ -148,6 +148,7 @@ class MyDay(BaseModel):
     tasks: list[TaskItem] = Field(description="Tasks and sequence steps due today or overdue by up to a week.")
     meetings: list[Meeting]
     to_close: list[Meeting] = Field(description="Your meetings from the last three days with no outcome logged.")
+    to_link: list[Meeting] = Field([], description="Your meetings with no account whose title sounds like a sale, from the last two weeks and the next seven days: link them to count them.")
     first_meetings: list[FirstMeeting] = Field(
         description="Held first meetings waiting on your call for the sales plan (you're their AE), oldest first: qualified or not decides the SDR's points.")
     deals: list[DealAttention]

@@ -39,8 +39,8 @@ def _missing(value: Any) -> str | None:
     """What the agent says it still needs, in words."""
     if isinstance(value, dict):
         value = [*value.keys()] if all(isinstance(item, (bool, type(None))) for item in value.values()) else [*value.values()]
-    items = [str(item).strip() for item in _list(value) if str(item).strip()]
-    return ", ".join(items) or _text(value)
+    items = [str(item).strip().rstrip(".") for item in _list(value) if str(item).strip()]
+    return "; ".join(items) or (_text(value) or "").rstrip(".") or None
 
 
 def unwrap_prep(value: Any) -> Any:
@@ -86,11 +86,20 @@ def _updates_of(raw: Any) -> list[dict[str, Any]]:
     return found
 
 
+def _evidence_line(item: Any) -> str:
+    """Studio can send a piece of evidence as an object, with the fact, where it came from and when."""
+    if not isinstance(item, dict):
+        return str(item).strip()
+    fact = next((str(item[key]).strip() for key in ("quote_or_fact", "fact", "quote", "text", "detail", "lesson") if item.get(key)), "")
+    where = ", ".join(str(item[key]).strip() for key in ("source", "date") if item.get(key))
+    return f"{fact} ({where})" if fact and where else fact or where
+
+
 def loss_text(detail: dict[str, Any]) -> str:
     """What the AE reads, edits and confirms."""
     lines = [" ".join(part for part in (f"Why we lost ({detail['reason_category']}):" if detail.get("reason_category") else "Why we lost:", _text(detail.get("reason"))) if part)]
     for title, key in (("Evidence", "evidence"), ("Lessons", "lessons")):
-        items = [str(item).strip() for item in _list(detail.get(key)) if str(item).strip()]
+        items = [line for item in _list(detail.get(key)) if (line := _evidence_line(item))]
         if items:
             lines.append(f"{title}:\n" + "\n".join(f"- {item}" for item in items))
     if detail.get("reengage_date"):

@@ -12,4 +12,7 @@ export type MeetingHiddenKind = typeof MeetingHiddenKind[keyof typeof MeetingHid
 export const MeetingHiddenKind = {
   customer: 'customer',
   ignored: 'ignored',
+  internal: 'internal',
+  no_account: 'no_account',
+  many_companies: 'many_companies',
 } as const;

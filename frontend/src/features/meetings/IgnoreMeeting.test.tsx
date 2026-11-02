@@ -8,6 +8,7 @@ import { ignoreMeeting, stopIgnoringMeeting } from "@/shared/api/generated/meeti
 import type { MeetingHidden } from "@/shared/api/generated/model";
 import { TooltipProvider } from "@/shared/ui";
 import { HiddenTag, IgnoreMeeting, StopIgnoring } from "./IgnoreMeeting";
+import { canIgnore, needsAccount } from "./meetingHidden";
 
 vi.mock("@/shared/api/generated/meetings/meetings", async (original) => ({
   ...(await original<object>()),
@@ -48,5 +49,27 @@ describe("ignoring a meeting", () => {
     expect(screen.getByText("Ignored")).toBeInTheDocument();
     rerender(<HiddenTag hidden={hidden({ until: "2026-12-01T12:00:00Z" })} />);
     expect(screen.getByText(/^Ignored until /)).toBeInTheDocument();
+  });
+});
+
+describe("what's left out of the work", () => {
+  it("names each reason", () => {
+    const { rerender } = render(<HiddenTag hidden={hidden({ kind: "no_account" })} />, { wrapper: TooltipProvider });
+    expect(screen.getByText("Needs an account")).toBeInTheDocument();
+    rerender(<HiddenTag hidden={hidden({ kind: "many_companies" })} />);
+    expect(screen.getByText("Several companies")).toBeInTheDocument();
+    rerender(<HiddenTag hidden={hidden({ kind: "internal" })} />);
+    expect(screen.getByText("Internal")).toBeInTheDocument();
+  });
+
+  it("lets someone ignore what still needs an account, but not a customer's or an internal call", () => {
+    expect(canIgnore(null)).toBe(true);
+    expect(canIgnore(hidden({ kind: "no_account" }))).toBe(true);
+    expect(canIgnore(hidden({ kind: "many_companies" }))).toBe(true);
+    expect(canIgnore(hidden({ kind: "customer" }))).toBe(false);
+    expect(canIgnore(hidden({ kind: "internal" }))).toBe(false);
+    expect(canIgnore(hidden({ kind: "ignored" }))).toBe(false);
+    expect(needsAccount(hidden({ kind: "no_account" }))).toBe(true);
+    expect(needsAccount(hidden({ kind: "customer" }))).toBe(false);
   });
 });

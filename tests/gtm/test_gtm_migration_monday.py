@@ -27,7 +27,7 @@ from gtm.platform.config import get_settings
 from gtm.platform.errors import Unprocessable
 from gtm.platform.identity import UserRecord
 from tests.gtm.migration_helpers import everything_started
-from tests.gtm.factories import make_account, make_prospect, make_user
+from tests.gtm.factories import insert_row, make_account, make_prospect, make_user
 from tests.gtm.test_gtm_outreach import make_inbox, rep_actor
 
 NOW = DRAFTS_AT + timedelta(minutes=1)
@@ -323,6 +323,26 @@ async def test_drafts_can_be_held_until_someone_says_go(db_session):
     await service.resume(db_session, actor, "M10", NOW)
     await monday_drafts.run_drafts(db_session, await service.settings_of(db_session), NOW)
     assert await _enrolled(db_session, ids[0]) is not None
+
+
+async def test_someone_contacted_lately_on_any_channel_waits(db_session):
+    await started(db_session)
+    rep, ids, _ = await _eligible(db_session)
+    await _ready_jobs(db_session)
+    await insert_row(db_session, "activities", contact_id=ids[0], type="call", source="aircall", created_by_id=rep, created_at=NOW - timedelta(days=5))
+    await monday_drafts.run_drafts(db_session, await service.settings_of(db_session), NOW)
+    assert await _enrolled(db_session, ids[0]) is None and await _enrolled(db_session, ids[1]) is not None
+    assert (await job(db_session, "M10")).report["skipped_reasons"]["Contacted in the last 30 days."] == 1
+
+
+async def test_a_manual_linkedin_task_comes_due_in_working_hours(db_session):
+    await started(db_session)
+    rep, ids, _ = await _eligible(db_session, people=1)
+    await _ready_jobs(db_session)
+    sunday = DRAFTS_AT + timedelta(minutes=5)
+    await monday_drafts.run_drafts(db_session, await service.settings_of(db_session), sunday)
+    due = (await db_session.execute(text("SELECT due_at FROM tasks WHERE entity_id = :id AND title LIKE 'LinkedIn (manual):%'"), {"id": ids[0]})).scalars().all()
+    assert due and all(when > sunday and when.weekday() == 0 for when in due)
 
 
 async def test_who_gets_a_draft_and_who_doesnt(db_session):

@@ -17,6 +17,7 @@ from gtm.modules.dealcycle.vocabulary import (
 )  # fmt: skip
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.meetings.repo import meetings
+from gtm.modules.meetings.work import hidden_ids
 from gtm.modules.prompts.deal_catalog import DEAL_PROMPTS
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sales_library import service as library
@@ -179,6 +180,17 @@ def _momentum(state: DealStateRecord, value: Any, now: datetime, reason: str | N
         state.momentum_reason = (_text(value.get("reason")) if isinstance(value, dict) else None) or reason
 
 
+def _alert_words(item: dict[str, Any]) -> str:
+    return next((str(item[key]).strip().lower() for key in ("text", "title", "message", "summary") if item.get(key)), "")
+
+
+def _alerts_after(older: list[dict[str, Any]] | None, raised: list[dict[str, Any] | str], now: datetime) -> list[dict[str, Any]]:
+    """This run's flags first, stamped so the deal can show what's current and fold the rest away. One that's raised again isn't kept twice."""
+    fresh = [{**({"text": item} if isinstance(item, str) else item), "at": now.isoformat()} for item in raised]
+    said = {_alert_words(item) for item in fresh}
+    return [*fresh, *(item for item in older or [] if _alert_words(item) not in said)][:MAX_ALERTS]
+
+
 def _updates(state: DealStateRecord, raw: list[dict[str, Any]]) -> None:
     """What the AE can accept with a click. Anything already decided stays decided."""
     decided = [item for item in state.suggested_updates or [] if item.get("status") != "open"]
@@ -195,7 +207,7 @@ async def _agreed_next(session: AsyncSession, deal: DealRecord, state: DealState
     following, invite = reading.next_meeting, reading.invite
     if not (following.get("agreed") if "agreed" in following else invite):
         return
-    booked = await session.scalar(select(meetings.c.id).where(meetings.c.deal_id == deal.id, meetings.c.scheduled_at > now, meetings.c.status != "cancelled").limit(1))
+    booked = await session.scalar(select(meetings.c.id).where(meetings.c.deal_id == deal.id, meetings.c.scheduled_at > now, meetings.c.status != "cancelled", meetings.c.id.not_in(hidden_ids())).limit(1))
     drafted = await session.scalar(select(_d.id).where(_d.deal_id == deal.id, _d.prompt_key == NEXT_MEETING_KEY, _d.channel == INVITE, _d.status.in_(OPEN_DRAFTS)).limit(1))
     if booked or drafted:
         return
@@ -227,7 +239,7 @@ async def apply(session: AsyncSession, run: StudioRunRecord, deal: DealRecord, o
         state.watched_key = request["watch_key"]
     alerts = [item for item in reading.alerts if isinstance(item, (dict, str))]
     if alerts:
-        state.alerts = [*[{"text": item} if isinstance(item, str) else item for item in alerts], *(state.alerts or [])][:MAX_ALERTS]
+        state.alerts = _alerts_after(state.alerts, alerts, now)
     made_commitments = await commitments.take_in(session, deal, reading.commitments, request, now)
     meeting_state = await _meeting_of(session, request)
     drafted = 0
@@ -237,7 +249,7 @@ async def apply(session: AsyncSession, run: StudioRunRecord, deal: DealRecord, o
     documents = await _save_documents(session, run, deal, reading.documents, now)
     if reading.intro_missing and not drafted:
         # The invite brings another run, which writes the intro. Until then whoever sends it should know why there isn't one.
-        await tell.bell(session, sender_for(deal, "deal.intro_email"), BELL_NUDGE, f"No intro yet: {deal.name}", f"The agent couldn't write the intro. It still needs: {reading.intro_missing}. It'll write one when the invite is on the deal.", deal.id, now, dedupe=f"intro_missing:{deal.id}")
+        await tell.bell(session, sender_for(deal, "deal.intro_email"), BELL_NUDGE, f"No intro yet: {deal.name}", f"The agent couldn't write the intro. It still needs: {reading.intro_missing}." + ("" if request.get("meeting_id") else " It'll write one when the invite is on the deal."), deal.id, now, dedupe=f"intro_missing:{deal.id}")
     brief, highlights = reading.brief, reading.highlights
     if brief or highlights:
         state.brief, state.highlights, state.brief_at = brief or state.brief, highlights or state.highlights, now

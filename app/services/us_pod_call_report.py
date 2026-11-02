@@ -658,11 +658,13 @@ async def _build_call_detail_rows(
     meeting_by_deal: dict[UUID, datetime] = {}
     booked_deal_ids = {c["deal_id"] for c in candidates if c["deal_id"] and c["is_meeting_booked"]}
     if booked_deal_ids:
-        # Two columns, not whole Meeting rows (which carry transcripts).
+        # Two columns, not whole Meeting rows (which carry transcripts). A customer's call or an ignored repeat isn't what was booked.
+        from gtm.modules.meetings.work import hidden_ids
+
         meetings = (
             await session.execute(
                 select(Meeting.deal_id, Meeting.scheduled_at)
-                .where(Meeting.deal_id.in_(booked_deal_ids), Meeting.scheduled_at.is_not(None))
+                .where(Meeting.deal_id.in_(booked_deal_ids), Meeting.scheduled_at.is_not(None), Meeting.id.not_in(hidden_ids()))
                 .order_by(Meeting.scheduled_at.asc())
             )
         ).all()

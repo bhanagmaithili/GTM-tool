@@ -25,6 +25,7 @@ from gtm.modules.prompts import versions as prompt_versions
 from gtm.modules.prompts.vocabulary import EMAIL_NEW, EMAIL_REPLY, LINKEDIN_CONNECT, LINKEDIN_MESSAGE, SIGNAL_TOUCH, VOICE
 from gtm.modules.prospect_runs.vocabulary import SLOT as PROSPECT_SLOT
 from gtm.modules.prospects.models import ProspectRecord
+from gtm.modules.sales_library import service as library
 from gtm.modules.sequences import engine, timing
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, SequenceRecord, StepRecord
 from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
@@ -155,7 +156,11 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
             "thread": draft.thread, "goal": step.goal if step is not None else "Answer their reply." if draft.channel in REPLY_CHANNELS else "A short touch built around the new signal.", "prompt_hint": step.ai_instructions if step is not None else None, "prompt_key": key, "team_prompt": prompts.compose(written[VOICE], written[key], template=template),
             "signal_id": str(draft.signal_id) if draft.signal_id else None, "context": await context_service.for_contact(session, draft.contact_id, now),
         })  # fmt: skip
-    data = {"rep": {"id": str(rep.id), "name": rep.name, "email": rep.email} if rep else None, "rep_style_examples": await _style_examples(session, rep_id), "instruction": request.get("instruction"), "items": items}
+    facts, _ = await library.facts_for_run(session)
+    data = {
+        "rep": {"id": str(rep.id), "name": rep.name, "email": rep.email} if rep else None, "rep_style_examples": await _style_examples(session, rep_id), "instruction": request.get("instruction"), "items": items,
+        "beacon_facts": facts, "proof_points": await library.proof_for_run(session),
+    }  # fmt: skip
     return {"mode": request.get("mode"), "rep_id": request.get("rep_id"), "batch_size": len(items), "instruction": request.get("instruction"), "data": json.dumps(data, default=str)}
 
 
@@ -182,7 +187,9 @@ async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, ou
         if draft.status != "draft" or (draft.edited and not asked):
             continue
         if body is None and draft.channel != "linkedin_connect":
-            draft.error = error or "Studio didn't write this one. Regenerate it, or write your own."
+            # The agent can decline, and what it says it needs is what the rep can act on.
+            said = _text(item.get("reason")) if item else None
+            draft.error = error or (f"Not written: {said}" if said else "Studio didn't write this one. Regenerate it, or write your own.")
             continue
         draft.subject = None if draft.thread == "reply" else _text(item.get("subject")) if item else None
         draft.body, draft.generated_body, draft.generated_at = body or "", body or "", now

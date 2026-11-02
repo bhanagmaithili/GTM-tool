@@ -35,7 +35,7 @@ prep?: 'ready' | 'missing' | 'review' | null;
 source?: string[];
 internal?: ListMeetingsInternal;
 /**
- * only: customers' calls and what someone ignored, which the list otherwise leaves out.
+ * only: customers' calls, what someone ignored and calls with nobody outside Beacon. needs_account: no account or deal yet. The list otherwise leaves both out.
  */
 hidden?: ListMeetingsHidden;
 /**

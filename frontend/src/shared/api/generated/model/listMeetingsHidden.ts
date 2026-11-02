@@ -12,4 +12,5 @@ export type ListMeetingsHidden = typeof ListMeetingsHidden[keyof typeof ListMeet
 export const ListMeetingsHidden = {
   exclude: 'exclude',
   only: 'only',
+  needs_account: 'needs_account',
 } as const;

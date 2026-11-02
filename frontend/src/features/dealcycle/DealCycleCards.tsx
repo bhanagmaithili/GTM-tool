@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import { changeDealCommitment, confirmDealLossReview, decideDealQualified, decideDealUpdate } from "@/shared/api/generated/deal-cycle/deal-cycle";
 import type { DealCycleView } from "@/shared/api/generated/model";
@@ -150,24 +150,89 @@ export function DecisionCard({ view, onChanged }: { view: DealCycleView; onChang
   );
 }
 
+const REVIEW_BULLET = /^[-•]\s+/;
+const REVIEW_LABEL = /^([A-Z][^:]{0,40}):\s*(.*)$/;
+
+/** A review as a person reads it: bold labels and bullets, from "Label: text" and "- " lines. A rep's own wording shows as they wrote it. */
+function LossReviewText({ text }: { text: string }) {
+  const sections = text.split(/\n\s*\n/).map((section) => section.split("\n").map((line) => line.trim()).filter(Boolean)).filter((lines) => lines.length);
+  return (
+    <div className="flex flex-col gap-3 break-words text-sm text-fg">
+      {sections.map((lines, index) => {
+        const bullets = lines.filter((line) => REVIEW_BULLET.test(line));
+        return (
+          <div key={index} className="flex flex-col gap-1">
+            {lines.filter((line) => !REVIEW_BULLET.test(line)).map((line, at) => {
+              const found = REVIEW_LABEL.exec(line);
+              return (
+                <p key={at}>
+                  {found ? <span className="font-medium">{found[1]}:</span> : line}
+                  {found && found[2] ? ` ${found[2]}` : null}
+                </p>
+              );
+            })}
+            {bullets.length ? (
+              <ul className="ml-4 flex list-disc flex-col gap-1 text-fg-muted">
+                {bullets.map((line, at) => (
+                  <li key={at}>{line.replace(REVIEW_BULLET, "")}</li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** A box as tall as what's in it, so there's nothing to scroll. */
+function LossReviewEditor({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const box = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const element = box.current;
+    if (!element) return;
+    element.style.height = "auto";
+    element.style.height = `${element.scrollHeight + 2}px`;
+  }, [value]);
+  return <Textarea ref={box} aria-label="Loss review" autoFocus className="resize-none overflow-hidden" value={value} onChange={(event) => onChange(event.target.value)} />;
+}
+
 /** A short review of why it was lost, for the AE to confirm (spec 33.10). */
 export function LossReviewCard({ view, onChanged }: { view: DealCycleView; onChanged: () => void }) {
   const [draft, setDraft] = useState(view.loss_review ?? "");
+  const [editing, setEditing] = useState(false);
   if (!view.loss_review) return null;
   if (view.loss_review_confirmed_at) {
     return (
       <Card>
         <Head title="Loss review" description={`Confirmed ${formatRelative(view.loss_review_confirmed_at)}. The intent agent has it.`} />
-        <CardBody className="whitespace-pre-wrap break-words text-sm text-fg-muted">{view.loss_review}</CardBody>
+        <CardBody>
+          <LossReviewText text={view.loss_review} />
+        </CardBody>
       </Card>
     );
   }
   return (
     <Card data-tour="deal-loss-review">
       <Head title="Loss review" description="Drafted from the deal's history. Confirm it, and the intent agent knows what would reopen this." />
-      <CardBody className="flex flex-col gap-2">
-        <Textarea aria-label="Loss review" rows={5} value={draft} onChange={(event) => setDraft(event.target.value)} />
-        <span className="flex justify-end">
+      <CardBody className="flex flex-col gap-3">
+        {editing ? <LossReviewEditor value={draft} onChange={setDraft} /> : <LossReviewText text={draft} />}
+        <span className="flex justify-end gap-2">
+          {editing ? (
+            <Button
+              size="sm"
+              onClick={() => {
+                setDraft(view.loss_review ?? "");
+                setEditing(false);
+              }}
+            >
+              Cancel
+            </Button>
+          ) : (
+            <Button size="sm" onClick={() => setEditing(true)}>
+              Edit
+            </Button>
+          )}
           <Button size="sm" variant="primary" disabled={!draft.trim()} onClick={() => void attempt(() => confirmDealLossReview(view.deal_id, { text: draft }), "Confirmed", onChanged)}>
             Confirm
           </Button>

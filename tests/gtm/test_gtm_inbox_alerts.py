@@ -223,14 +223,15 @@ async def test_the_team_hears_once_a_week_when_meetings_fall(api, db_session):
     monday = datetime.combine(local.date() - timedelta(days=local.weekday()), datetime.min.time(), tzinfo=ctx.tz)
     now = (monday + timedelta(hours=10)).astimezone(UTC)
     week_start = monday.astimezone(UTC).replace(tzinfo=None)
+    account = await make_account(db_session, name="Prospect Co")
     for i in range(20):  # five and six weeks back: the four weeks before
-        await insert_row(db_session, "meetings", title=f"Demo {i}", scheduled_at=week_start - timedelta(days=33, hours=i), status="scheduled",
+        await insert_row(db_session, "meetings", title=f"Demo {i}", scheduled_at=week_start - timedelta(days=33, hours=i), status="scheduled", company_id=account,
                          is_internal=False, external_source="google_calendar", manually_linked=False)  # fmt: skip
-    for i in range(6):  # the last four weeks, plus a tl;dv copy, a cancelled one and an internal one that don't count
-        await insert_row(db_session, "meetings", title=f"Call {i}", scheduled_at=week_start - timedelta(days=10, hours=i), status="completed",
+    for i in range(6):  # the last four weeks, plus a tl;dv copy, a cancelled one, an internal one and one with no account that don't count
+        await insert_row(db_session, "meetings", title=f"Call {i}", scheduled_at=week_start - timedelta(days=10, hours=i), status="completed", company_id=account,
                          is_internal=False, external_source="google_calendar", manually_linked=False)  # fmt: skip
-    for source, status, internal in (("tldv", "completed", False), ("google_calendar", "cancelled", False), ("google_calendar", "scheduled", True)):
-        await insert_row(db_session, "meetings", title="Not counted", scheduled_at=week_start - timedelta(days=9), status=status,
+    for source, status, internal, linked in (("tldv", "completed", False, account), ("google_calendar", "cancelled", False, account), ("google_calendar", "scheduled", True, account), ("google_calendar", "completed", False, None)):
+        await insert_row(db_session, "meetings", title="Not counted", scheduled_at=week_start - timedelta(days=9), status=status, company_id=linked,
                          is_internal=internal, external_source=source, manually_linked=False)  # fmt: skip
     body = {"enabled": True, "settings": {"weekday": 0, "drop_percent": 25, "notify": [str(john)]}}
     assert (await api.put("/api/v2/alerts/rules/team_activity_drop", json=body, headers=bearer(admin))).status_code == 200

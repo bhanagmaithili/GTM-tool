@@ -18,10 +18,11 @@ const INTERNAL = [
   { value: "include", label: "Client and internal" },
   { value: "only", label: "Internal only" },
 ];
-// A customer's calls and what someone ignored are left out of the work, and can still be found here.
+// What's left out of the work can still be found here: meetings with no account yet, and calls that aren't sales.
 const HIDDEN = [
   { value: "exclude", label: "Sales meetings" },
-  { value: "only", label: "Customer calls and ignored" },
+  { value: "needs_account", label: "Needs an account" },
+  { value: "only", label: "Customer, internal and ignored" },
 ];
 // Where meetings come from. Nothing creates Fireflies meetings (its webhook logs transcripts as activities), so it
 // isn't offered; the meeting page still labels a row that says Fireflies.

@@ -135,12 +135,63 @@ describe("the deal page's tab", () => {
     await waitFor(() => expect(api.decide).toHaveBeenCalledWith("d1", { qualified: false, reason: "No budget this year", stage: "cold" }));
   });
 
+  it("shows only the last run's flags, with the earlier ones folded away", async () => {
+    api.view = view({ alerts: [{ text: "New flag", at: "2026-11-02T00:39:00" }, { text: "Also new", at: "2026-11-02T00:39:00" }, { text: "Old flag", at: "2026-11-01T00:39:00" }, { text: "From before stamps" }] });
+    show(<DealCyclePanel dealId="d1" />);
+    expect(await screen.findByText("New flag")).toBeInTheDocument();
+    const earlier = screen.getByText("Earlier flags (2)").closest("details") as HTMLElement;
+    expect(earlier).not.toHaveAttribute("open");
+    expect(within(earlier).getByText("Old flag")).toBeInTheDocument();
+    expect(within(earlier).getByText("From before stamps")).toBeInTheDocument();
+    expect(within(earlier).queryByText("New flag")).not.toBeInTheDocument();
+    expect(within(earlier).queryByText("Also new")).not.toBeInTheDocument();
+  });
+
+  it("keeps flags from before runs were stamped as current, with nothing to unfold", async () => {
+    api.view = view({ alerts: [{ text: "One" }, { text: "Two" }] });
+    show(<DealCyclePanel dealId="d1" />);
+    expect(await screen.findByText("One")).toBeInTheDocument();
+    expect(screen.getByText("Two")).toBeInTheDocument();
+    expect(screen.queryByText(/Earlier flags/)).not.toBeInTheDocument();
+  });
+
   it("confirms a loss review", async () => {
     api.view = view({ qualified_status: null, loss_review: "They chose a cheaper tool" });
     show(<DealCyclePanel dealId="d1" />);
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
     fireEvent.change(screen.getByLabelText("Loss review"), { target: { value: "They chose a cheaper tool in Q4" } });
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
     await waitFor(() => expect(api.loss).toHaveBeenCalledWith("d1", { text: "They chose a cheaper tool in Q4" }));
+  });
+
+  it("shows a loss review as text to read, with its labels and bullets, and can confirm it unchanged", async () => {
+    const review = "Why we lost (timing): No budget this year.\n\nEvidence:\n- Budget frozen (Stage note, 2026-11-01)\n- No meeting held\n\nNurture: no";
+    api.view = view({ qualified_status: null, loss_review: review });
+    show(<DealCyclePanel dealId="d1" />);
+    expect(screen.queryByLabelText("Loss review")).not.toBeInTheDocument();
+    expect(screen.getByText("Why we lost (timing):")).toHaveClass("font-medium");
+    expect(screen.getByText("Budget frozen (Stage note, 2026-11-01)").tagName).toBe("LI");
+    expect(screen.getByText("No meeting held").tagName).toBe("LI");
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    await waitFor(() => expect(api.loss).toHaveBeenCalledWith("d1", { text: review }));
+  });
+
+  it("drops an edit to a loss review on cancel, and shows a rep's own wording as they wrote it", () => {
+    api.view = view({ qualified_status: null, loss_review: "They chose a cheaper tool" });
+    show(<DealCyclePanel dealId="d1" />);
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.change(screen.getByLabelText("Loss review"), { target: { value: "Changed my mind" } });
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByText("They chose a cheaper tool")).toBeInTheDocument();
+    expect(screen.queryByText("Changed my mind")).not.toBeInTheDocument();
+  });
+
+  it("shows a confirmed loss review the same way, with nothing to press", () => {
+    api.view = view({ qualified_status: null, loss_review: "Evidence:\n- No meeting held", loss_review_confirmed_at: "2026-11-01T00:00:00Z" });
+    show(<DealCyclePanel dealId="d1" />);
+    expect(screen.getByText("No meeting held").tagName).toBe("LI");
+    expect(screen.queryByRole("button", { name: "Confirm" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
   });
 
   it("says when there's no webhook, rather than a button that does nothing", () => {
