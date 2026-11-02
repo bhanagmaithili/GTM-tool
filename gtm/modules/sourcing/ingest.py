@@ -27,7 +27,7 @@ _FENCE = re.compile(r"^\s*```[a-zA-Z]*\s*|\s*```\s*$")
 
 
 def parse_output(value: Any) -> dict[str, Any] | None:
-    """A step's output as an object. It may be a JSON string holding a JSON string, in code fences."""
+    """A step's output as an object. It may be a JSON string holding a JSON string, in code fences, or a list of just that object."""
     for _ in range(5):
         if not isinstance(value, str):
             break
@@ -35,6 +35,8 @@ def parse_output(value: Any) -> dict[str, Any] | None:
             value = json.loads(_FENCE.sub("", value))
         except ValueError:
             return _object_inside(value)
+    if isinstance(value, list) and len(value) == 1:
+        value = value[0]
     return value if isinstance(value, dict) else None
 
 

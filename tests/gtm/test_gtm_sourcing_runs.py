@@ -29,13 +29,15 @@ def studio() -> FakeStudio:
         json.dumps('{"accounts": []}'),
         '```json\n{"accounts": []}\n```',
         json.dumps('```json\n{"accounts": []}\n```'),
+        [{"accounts": []}],
+        '[\n  {"accounts": []}\n]',
     ],
 )
 def test_output_parses_however_it_is_wrapped(value):
     assert ingest.parse_output(value) == {"accounts": []}
 
 
-@pytest.mark.parametrize("value", ["not json", "[1, 2]", None, 7])
+@pytest.mark.parametrize("value", ["not json", "[1, 2]", '[{"a": 1}, {"b": 2}]', "[1]", None, 7])
 def test_unreadable_output_is_none(value):
     assert ingest.parse_output(value) is None
 
