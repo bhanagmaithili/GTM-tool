@@ -88,7 +88,7 @@ export function prospectColumns(ctx: ColumnContext): ColumnDef<ProspectListItem,
                 <span className="truncate font-medium text-fg hover:underline">{p.name || "Unnamed"}</span>
                 <TopFlag prospect={p} now={ctx.now} reviewer={ctx.reviewer} />
               </span>
-              <span className="block max-w-56 truncate text-xs text-fg-subtle max-md:hidden">{p.title ?? "No title"}</span>
+              <span className="block max-w-52 truncate text-xs text-fg-subtle max-md:hidden">{p.title ?? "No title"}</span>
             </span>
           </Link>
           <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-fg-muted md:hidden">
@@ -102,7 +102,7 @@ export function prospectColumns(ctx: ColumnContext): ColumnDef<ProspectListItem,
       id: "company_asc",
       header: "Account",
       enableSorting: true,
-      meta: { className: "min-w-36 max-w-52 max-md:hidden" },
+      meta: { className: "min-w-36 max-w-44 max-md:hidden" },
       cell: ({ row: { original: p } }) => <AccountCell account={p.account} mismatch={false} options={o} href={ctx.accountHref} />,
     },
     {

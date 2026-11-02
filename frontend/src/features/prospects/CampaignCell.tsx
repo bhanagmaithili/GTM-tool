@@ -17,7 +17,7 @@ export function CampaignCell({ p }: { p: Pick<ProspectListItem, "campaign"> }) {
     <Tooltip content={`${state ? `${WORDS[state]} ` : ""}${c.reviewed ? "Drafts wait on Review & send." : "Sends by itself."}`}>
       <span className="flex items-center gap-1.5 whitespace-nowrap text-sm">
         {state ? <span aria-hidden className={cn("size-2 shrink-0 rounded-full", DOT[state])} /> : null}
-        <span className="block max-w-24 truncate text-fg">{c.sequence_name}</span>
+        <span className="block max-w-20 truncate text-fg">{c.sequence_name}</span>
         <span className="text-xs text-fg-subtle tabular-nums">
           {c.step} of {c.of}
         </span>
