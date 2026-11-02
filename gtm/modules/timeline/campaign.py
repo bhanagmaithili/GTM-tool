@@ -10,10 +10,12 @@ from sqlalchemy import String, Text, column, func, select, table
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.accounts.models import AccountRecord
+from gtm.modules.accounts.vocabulary import INACTIVE_STATUSES
 from gtm.modules.outreach.models import ContactLinkedInLinkRecord, OutreachDraftRecord
 from gtm.modules.outreach.vocabulary import OPEN_DRAFT
 from gtm.modules.prospects.models import ProspectRecord
-from gtm.modules.sequences import engine
+from gtm.modules.sequences import engine, rules
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, StepRecord
 from gtm.modules.sequences.service import summarize as step_summary
 from gtm.modules.timeline import pace as pacing
@@ -71,10 +73,11 @@ class PaceStep(BaseModel):
 
 
 class PersonPace(BaseModel):
-    state: Literal["late", "on_time", "not_started", "positive", "negative", "replied", "bounced", "meeting", "paused", "finished", "none"]
+    state: Literal["late", "on_time", "not_started", "positive", "negative", "replied", "bounced", "meeting", "paused", "finished", "none", "do_not_contact", "opted_out", "account_inactive"]
     late_days: int | None = Field(description="Working days past due, on the oldest step not done.")
     step: PaceStep | None = Field(description="The oldest step still to do.")
     act: Literal["step", "response"] | None = Field(description="What's waiting on the rep: that step, or a response to read.")
+    also: PaceStep | None = Field(default=None, description="Another step due now, such as the email beside a manual LinkedIn step.")
 
 
 class PersonTouches(BaseModel):
@@ -142,6 +145,8 @@ async def read(session: AsyncSession, people: list[ProspectRecord]) -> list[tupl
         for version in {e.version_id for e in picked if e.version_id}:
             steps_by_version[version] = await engine.steps_of(session, version)
         drafts = dict((await session.execute(select(_d.run_id, _d.id).where(_d.enrollment_id.in_([e.id for e in picked]), _d.run_id.is_not(None), _d.status.in_(OPEN_DRAFT)))).all())
+    company_ids = {person.company_id for person in people if person.company_id}
+    inactive = set((await session.scalars(select(AccountRecord.id).where(AccountRecord.id.in_(company_ids), AccountRecord.account_status.in_(INACTIVE_STATUSES)))).all()) if company_ids else set()
     links: dict[uuid.UUID, Any] = {}
     for link in await session.scalars(select(_l).where(_l.contact_id.in_(ids))):
         # Any rep's acceptance counts, as the person has accepted someone at Beacon.
@@ -156,7 +161,7 @@ async def read(session: AsyncSession, people: list[ProspectRecord]) -> list[tupl
         steps = steps_by_version.get(enrollment.version_id, []) if enrollment and enrollment.version_id else []
         taken = runs.get(enrollment.id, []) if enrollment else []
         row = builder.build(person, activities.get(person.id, []), names, link=links.get(person.id), enrollment=enrollment, steps=steps, runs=taken, tasks=tasks, summary_of=step_summary)
-        row.pace = pacing.read(row.touches, enrollment, steps, taken, tasks, drafts, step_summary, now)
+        row.pace = pacing.read(row.touches, enrollment, steps, taken, tasks, drafts, step_summary, now, stop=rules.contact_stop(person), account_active=person.company_id not in inactive)
         out.append((person, row))
     return out
 
@@ -171,11 +176,9 @@ async def rows_by_account(session: AsyncSession, account_ids: list[uuid.UUID]) -
 
 
 def _pace_out(pace: pacing.Pace) -> PersonPace:
-    step = pace.step
-    return PersonPace(
-        state=pace.state, late_days=pace.late_days, act=pace.act,  # type: ignore[arg-type]
-        step=PaceStep(run_id=step.run_id, kind=step.kind, number=step.number, of=step.of, name=step.name, due_at=step.due_at, draft_id=step.draft_id, sender_id=step.sender_id) if step else None,
-    )  # fmt: skip
+    def step_out(step: pacing.PaceStep | None) -> PaceStep | None:
+        return PaceStep(run_id=step.run_id, kind=step.kind, number=step.number, of=step.of, name=step.name, due_at=step.due_at, draft_id=step.draft_id, sender_id=step.sender_id) if step else None
+    return PersonPace(state=pace.state, late_days=pace.late_days, act=pace.act, step=step_out(pace.step), also=step_out(pace.also))  # type: ignore[arg-type]
 
 
 def _touch_out(touch: builder.Touch, number: int) -> TouchOut:

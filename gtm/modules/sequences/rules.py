@@ -8,9 +8,10 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import Boolean, String, column, func, select, table
+from sqlalchemy import Boolean, String, column, func, or_, select, table
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.sql.elements import ColumnElement
 
 from gtm.modules.accounts.customers import customers_among
 from gtm.modules.accounts.models import AccountRecord
@@ -57,6 +58,19 @@ def contact_stop(row: Any) -> str | None:
     if funnel == "replied":
         return "replied"
     return None
+
+
+def stopped_for_good(p: Any = ProspectRecord) -> ColumnElement[bool]:
+    """contact_stop in SQL, for counting across many. A bounce isn't here: a reviewed campaign carries on through one, with its calls and LinkedIn."""
+    def lowered(field: Any) -> Any:
+        return func.lower(func.coalesce(field, ""))
+    disposition, status = lowered(p.call_disposition), lowered(p.account_status)
+    funnel, email, linkedin = lowered(p.sequence_status), lowered(p.instantly_status), lowered(p.linkedin_status)
+    return or_(
+        p.do_not_contact.is_(True), disposition == "do_not_contact_dnc", status == "dnd", "unsubscribed" == funnel, "unsubscribed" == email,
+        disposition.in_(MEETING_DISPOSITIONS), funnel.in_(MEETING_FUNNEL), status.in_(MEETING_STATUSES), linkedin == "meeting_booked",
+        disposition.in_(STOP_DISPOSITIONS), funnel == "not_interested", status == "not_interested", email == "not_interested", linkedin == "meeting_rejected", funnel == "replied",
+    )  # fmt: skip
 
 
 async def stop_now(session: AsyncSession, enrollment: EnrollmentRecord, settings: dict) -> str | None:

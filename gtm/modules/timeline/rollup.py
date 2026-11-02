@@ -3,18 +3,23 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import Select, String, and_, case, column, distinct, func, or_, select, table
+from sqlalchemy import Select, String, and_, case, column, distinct, func, not_, or_, select, table
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.sql.selectable import Subquery
 
+from gtm.modules.accounts.models import AccountRecord
+from gtm.modules.accounts.vocabulary import INACTIVE_STATUSES
 from gtm.modules.outreach.linkedin_rules import WAITING_ACCEPT
+from gtm.modules.prospects.models import ProspectRecord
+from gtm.modules.sequences.rules import stopped_for_good
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, StepRecord
 from gtm.modules.sequences.vocabulary import MANUAL_TASK, OPEN_ENROLLMENT, OPEN_RUN
 from gtm.modules.timeline.pace import TASK_OVER
 
-_contacts = table("contacts", column("id", UUID(as_uuid=True)), column("company_id", UUID(as_uuid=True)))
 _tasks = table("tasks", column("enrollment_id", UUID(as_uuid=True)), column("step_id", UUID(as_uuid=True)), column("status", String), column("source", String))
-_r, _e, _s = RunRecord, EnrollmentRecord, StepRecord
+_r, _e, _s, _p, _a = RunRecord, EnrollmentRecord, StepRecord, ProspectRecord, AccountRecord
+# Someone who's to get no more outreach, or whose account is parked, isn't waiting on anyone, whatever their campaign still has open.
+_stopped = or_(stopped_for_good(_p), func.lower(func.coalesce(_a.account_status, "")).in_(INACTIVE_STATUSES))
 _on_its_task = and_(_tasks.c.enrollment_id == _r.enrollment_id, _tasks.c.step_id == _r.step_id, _tasks.c.source == "cadence")
 _manual = _r.outcome == MANUAL_TASK
 _done = or_(_r.status.in_(("sent", "done")), and_(_manual, _tasks.c.status == "completed"))
@@ -45,16 +50,17 @@ def account_rollup(cutoff: datetime) -> Select:
     """One row per account with anyone in a campaign: company_id, total, done, late, status. What's ended only counts what happened, as the rest never will."""
     latest, runs = _latest(), _runs_by_campaign(cutoff)
     steps = select(_s.version_id.label("version_id"), func.count().label("steps")).group_by(_s.version_id).subquery("version_steps")
-    running = latest.c.status.in_(OPEN_ENROLLMENT)
+    running = and_(latest.c.status.in_(OPEN_ENROLLMENT), not_(_stopped))
     done = func.coalesce(runs.c.done, 0)
     total = case((running, func.greatest(func.coalesce(steps.c.steps, 0) - func.coalesce(runs.c.set_aside, 0), done)), else_=done)
     # A paused campaign isn't late: someone chose to hold it.
-    late = case((latest.c.status == "active", func.coalesce(runs.c.late, 0)), else_=0)
+    late = case((and_(latest.c.status == "active", not_(_stopped)), func.coalesce(runs.c.late, 0)), else_=0)
     grouped = (
-        select(_contacts.c.company_id.label("company_id"), func.count().filter(running).label("running"), func.sum(total).label("total"), func.sum(done).label("done"), func.sum(late).label("late"))
-        .select_from(latest.join(_contacts, _contacts.c.id == latest.c.contact_id).outerjoin(runs, runs.c.enrollment_id == latest.c.id).outerjoin(steps, steps.c.version_id == latest.c.version_id))
-        .where(latest.c.status != "removed", _contacts.c.company_id.is_not(None))
-        .group_by(_contacts.c.company_id).subquery("account_campaigns")
+        select(_p.company_id.label("company_id"), func.count().filter(running).label("running"), func.sum(total).label("total"), func.sum(done).label("done"), func.sum(late).label("late"))
+        .select_from(latest.join(_p, _p.id == latest.c.contact_id).join(_a, _a.id == _p.company_id).outerjoin(runs, runs.c.enrollment_id == latest.c.id).outerjoin(steps, steps.c.version_id == latest.c.version_id))
+        # Stopped before anything went, they were never really in it.
+        .where(latest.c.status != "removed", or_(not_(_stopped), done > 0))
+        .group_by(_p.company_id).subquery("account_campaigns")
     )  # fmt: skip
     status = case((grouped.c.late > 0, "late"), (grouped.c.running == 0, "finished"), (grouped.c.done == 0, "not_started"), else_="on_time")
     return select(grouped.c.company_id, grouped.c.total, grouped.c.done, grouped.c.late, status.label("status"))
@@ -64,9 +70,9 @@ def late_runs(cutoff: datetime) -> Select:
     """Each step that's late: contact_id, company_id, kind, due_at. A run has one row, however many tasks it has."""
     latest = _latest()
     return (
-        select(latest.c.contact_id, _contacts.c.company_id, _r.kind, _r.due_at).distinct(_r.id)
-        .select_from(latest.join(_r, _r.enrollment_id == latest.c.id).join(_contacts, _contacts.c.id == latest.c.contact_id).outerjoin(_tasks, _on_its_task))
-        .where(latest.c.status == "active", _to_do, _r.due_at < cutoff)
+        select(latest.c.contact_id, _p.company_id, _r.kind, _r.due_at).distinct(_r.id)
+        .select_from(latest.join(_r, _r.enrollment_id == latest.c.id).join(_p, _p.id == latest.c.contact_id).join(_a, _a.id == _p.company_id).outerjoin(_tasks, _on_its_task))
+        .where(latest.c.status == "active", _to_do, _r.due_at < cutoff, not_(_stopped))
         .order_by(_r.id)
     )  # fmt: skip
 

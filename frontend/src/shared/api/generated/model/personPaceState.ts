@@ -21,4 +21,7 @@ export const PersonPaceState = {
   paused: 'paused',
   finished: 'finished',
   none: 'none',
+  do_not_contact: 'do_not_contact',
+  opted_out: 'opted_out',
+  account_inactive: 'account_inactive',
 } as const;

@@ -62,6 +62,20 @@ describe("PersonPaceCell", () => {
     expect(href(/See the response/)).toBe("/prospects/p1?tab=activity");
   });
 
+  it("links the email a campaign waits on beside a manual LinkedIn step", () => {
+    show({ state: "not_started", step: step("linkedin"), also: { ...step("email", "d1"), run_id: "r2" }, act: "step" });
+
+    expect(href(/Do the LinkedIn step/)).toBe("/prospects/p1?tab=outreach&step=r5");
+    expect(href(/Send the email/)).toBe("/review-send?draft=d1");
+  });
+
+  it("says do not contact, and offers nothing to do", () => {
+    show({ state: "do_not_contact" });
+
+    expect(screen.getByText("Do not contact")).toBeInTheDocument();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  });
+
   it("has no link when nothing is waiting on the rep", () => {
     show({ state: "on_time", step: step("call") });
 

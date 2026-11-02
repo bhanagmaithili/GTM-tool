@@ -8,6 +8,7 @@ from typing import Any
 from sqlalchemy import select, text
 
 from gtm.modules.outreach import linkedin_touch
+from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences import engine
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord
 from gtm.modules.timeline.pace import late_before, working_days_since
@@ -131,7 +132,7 @@ async def test_someone_paused_finished_taken_out_or_never_in_a_campaign(api, db_
     assert (await pace_of(api, db_session, contact))["state"] == "finished"
 
     other = await person(db_session, rep, company, "Never")
-    assert await pace_of(api, db_session, other) == {"state": "none", "late_days": None, "step": None, "act": None}
+    assert await pace_of(api, db_session, other) == {"state": "none", "late_days": None, "step": None, "act": None, "also": None}
     taken_out = await enrolled(db_session, rep, await sequence_with(db_session, rep, [email_step()]), other)
     await engine.end(db_session, taken_out, "removed", now=utc_now_naive())
     assert (await pace_of(api, db_session, other))["state"] == "none"
@@ -254,3 +255,64 @@ async def test_the_summaries_match_what_each_accounts_people_tab_says(api, db_se
     assert found[str(first)]["positive"] == 1 and found[str(second)]["positive"] == 0
 
     assert (await api.get("/api/v2/campaign-timeline/summaries", headers=bearer(token_for(rep.user_id)))).status_code == 422
+
+
+async def test_someone_who_is_to_get_no_more_outreach_isnt_late_or_linked_however_their_campaign_stands(api, db_session):
+    rep = await rep_actor(db_session)
+    company, contact, enrollment = await campaign_on(db_session, rep, "Stopcorp")
+    await due(db_session, await run_at(db_session, enrollment, 1), LONG_AGO)
+    assert (await pace_of(api, db_session, contact))["state"] == "late"
+
+    async def marked(**fields: Any) -> dict:
+        person = await db_session.get(ProspectRecord, contact, populate_existing=True)
+        for name, value in fields.items():
+            setattr(person, name, value)
+        await db_session.flush()
+        return await pace_of(api, db_session, contact)
+
+    for fields, state, act in (
+        ({"sequence_status": "replied"}, "replied", "response"),
+        ({"sequence_status": "not_interested"}, "negative", "response"),
+        ({"sequence_status": "meeting_booked"}, "meeting", None),
+        ({"sequence_status": "unsubscribed"}, "opted_out", None),
+        ({"sequence_status": None, "do_not_contact": True}, "do_not_contact", None),
+    ):
+        pace = await marked(**fields)
+        assert (pace["state"], pace["act"], pace["step"], pace["also"]) == (state, act, None, None), fields
+
+    # Nor does it count as late across the account: stopped before anything went, they were never really in it.
+    shown = {item["id"]: item["outreach"] for item in await accounts(api, rep, mine=True)}
+    assert shown[str(company)] is None
+    assert str(company) not in {item["id"] for item in await accounts(api, rep, mine=True, outreach="late")}
+    response = await api.get("/api/v2/prospects", params={"account_id": str(company), "outreach": "late"}, headers=bearer(token_for(rep.user_id)))
+    assert response.json()["items"] == []
+
+
+async def test_someone_at_a_parked_account_isnt_late_or_linked(api, db_session):
+    rep = await rep_actor(db_session)
+    company, contact, enrollment = await campaign_on(db_session, rep, "Parkedcorp")
+    await due(db_session, await run_at(db_session, enrollment, 1), LONG_AGO)
+    await db_session.execute(text("UPDATE companies SET account_status = 'dnd' WHERE id = :c"), {"c": company})
+
+    pace = await pace_of(api, db_session, contact)
+    assert (pace["state"], pace["step"]) == ("account_inactive", None)
+    assert str(company) not in {item["id"] for item in await accounts(api, rep, outreach="late", origin="all", status="dnd")}
+
+
+async def test_the_email_a_campaign_waits_on_is_linked_beside_a_manual_linkedin_step(api, db_session):
+    rep = await rep_actor(db_session)
+    await db_session.execute(text("UPDATE linkedin_send_rep SET enabled = false WHERE user_id = :id"), {"id": rep.user_id})
+    company = await company_for(db_session, rep)
+    contact = await person(db_session, rep, company, "Dana")
+    enrollment = await enrolled(db_session, rep, await sequence_with(db_session, rep, [connect_step(), email_step()]), contact)
+    await due(db_session, await run_at(db_session, enrollment, 1), timedelta(hours=2))
+    email_run = await run_at(db_session, enrollment, 2)
+    await due(db_session, email_run, timedelta(hours=1))
+
+    pace = await pace_of(api, db_session, contact)
+    draft = await draft_of(db_session, contact)
+    assert (pace["act"], pace["step"]["kind"], pace["also"]["kind"], pace["also"]["draft_id"]) == ("step", "linkedin", "email", str(draft.id))
+
+    # Not due yet, it isn't offered.
+    await due(db_session, email_run, -timedelta(days=2))
+    assert (await pace_of(api, db_session, contact))["also"] is None

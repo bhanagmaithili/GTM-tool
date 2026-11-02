@@ -78,7 +78,13 @@ export function TouchRow({ row, back }: { row: PersonTouches | undefined; back?:
 function CampaignLine({ current }: { current: PersonTouches["current"] }) {
   if (!current) return null;
   const next = current.next_label ? `next: ${current.next_label}${current.next_at ? `, ${formatDate(current.next_at)}` : ""}` : null;
-  return <span className="truncate text-xs text-fg-muted">{[current.label, next].filter(Boolean).join(" · ")}</span>;
+  const line = [current.label, next].filter(Boolean).join(" · ");
+  // A step's name can run long, and in a table a long line would push the columns after it off the screen.
+  return (
+    <span title={line} className="max-w-80 truncate text-xs text-fg-muted">
+      {line}
+    </span>
+  );
 }
 
 const KEY: TouchOut["state"][] = ["planned", "sent", "positive", "negative", "meeting"];
