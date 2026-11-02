@@ -1,0 +1,83 @@
+{
+  "id": "accounts-home",
+  "title": "Your new Accounts page",
+  "personas": ["ae", "sdr", "admin", "annie"],
+  "feature": "accounts",
+  "spec_sections": ["accounts-redesign"],
+  "release": "v3.7",
+  "version": "v3.7",
+  "duration_min": 4,
+  "sandbox": "accounts_v1",
+  "routes": ["/accounts"],
+  "summary": "Accounts opens on your own list, with the views you use one click away. An account opens on where it stands and why now.",
+  "learned": [
+    "Switching between your views",
+    "Using the count line as a filter",
+    "Finding every filter",
+    "Reading Where it stands and Why now",
+    "Reading the buying committee",
+    "Opening the evidence behind a signal"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/accounts",
+      "target": "accounts-views",
+      "text": "You start on your own accounts, highest intent first. High intent, Never touched and Everyone's are one click away, each with its count. These are fixed, so you don't have to set anything up.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "accounts-count-line",
+      "text": "This line counts what you're looking at. Click a number to filter by it, and click it again to clear it. A count of zero doesn't show.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "target": "accounts-filters",
+      "text": "The filters you use most stay in this row. The rest are under More, and anything you turn on shows here as a chip, so nothing is ever hidden. Press ? on this page for the keyboard shortcuts.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "target": "accounts-row-0",
+      "text": "Intent says High or Low, and alert means Intent 1 raised something. Team shows the AE and SDR. Open this account.",
+      "action": "click"
+    },
+    {
+      "id": "s5",
+      "target": "account-now",
+      "text": "Where it stands says what's going on right now: the open deal and its next step, how engaged they are, and the last touch each way. The button is the one thing to do next.",
+      "action": "next"
+    },
+    {
+      "id": "s6",
+      "target": "account-why",
+      "text": "Why now lists the newest reasons to act, and each line says which agent found it and when.",
+      "action": "next"
+    },
+    {
+      "id": "s7",
+      "target": "account-committee",
+      "text": "The committee shows who you have in each role. Not reached means nobody has touched them. Not tagged yet means they have no role, and Tag roles takes you to the People tab to set it.",
+      "action": "next"
+    },
+    {
+      "id": "s8",
+      "target": "account-tabs",
+      "text": "There are five tabs now. Past meetings are in Activity under the Meetings filter, and change history is in the ... menu at the top. Old links still work.",
+      "action": "next"
+    },
+    {
+      "id": "s9",
+      "target": "account-evidence",
+      "text": "Want the proof behind a line? Evidence shows everything the agents found, by source, with its links. Open it.",
+      "action": "click"
+    },
+    {
+      "id": "s10",
+      "text": "That's the new page. Nothing here sends anything: adding people to a sequence makes drafts for you to approve on Review & send.",
+      "action": "next"
+    }
+  ]
+}
