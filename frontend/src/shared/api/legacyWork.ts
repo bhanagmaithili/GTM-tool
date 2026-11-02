@@ -88,7 +88,7 @@ export function downloadDealDocument(dealId: string, documentId: string): Promis
 export interface GmailStatus {
   connected: boolean;
   has_send_scope?: boolean;
-  email?: string | null;
+  email_address?: string | null;
 }
 
 /** Whether your Gmail is connected and allowed to send (no tokens leave the server). */

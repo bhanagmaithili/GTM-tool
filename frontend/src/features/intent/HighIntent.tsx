@@ -1,6 +1,7 @@
 import { useState, type MouseEvent } from "react";
 import { Link } from "react-router-dom";
 
+import { useReach } from "@/features/reach/reach";
 import { useGetDealIntentAlert } from "@/shared/api/generated/intent/intent";
 import type { AlertView } from "@/shared/api/generated/model";
 import { cn } from "@/shared/lib/cn";
@@ -12,6 +13,7 @@ const TONE: Record<string, string> = { buying_signal: "bg-success", deal_acceler
 
 /** The whole alert: why now, what's known, who to reach, what to do next. */
 export function AlertDetails({ alert }: { alert: AlertView }) {
+  const reach = useReach();
   const facts: [string, string | null][] = [
     ["Deal", alert.deal_status],
     ["Why now", alert.why_now],
@@ -45,9 +47,9 @@ export function AlertDetails({ alert }: { alert: AlertView }) {
                 {person.email ? (
                   <>
                     {" · "}
-                    <a href={`mailto:${person.email}`} className="text-accent hover:underline">
+                    <button type="button" onClick={() => reach.email({ to: person.email, name: person.name })} className="text-accent hover:underline">
                       {person.email}
-                    </a>
+                    </button>
                   </>
                 ) : null}
                 {person.linkedin_url?.startsWith("http") ? (

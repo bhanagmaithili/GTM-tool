@@ -12,6 +12,7 @@ import { BeaconWordmark } from "./BeaconWordmark";
 import { CommandPalette } from "./CommandPalette";
 import { GiveFeedbackDialog } from "@/features/feedback/GiveFeedbackDialog";
 import { ZippyDock } from "@/features/zippy/ZippyPanel";
+import { ReachProvider } from "@/features/reach/ReachProvider";
 import { ZippyProvider } from "@/features/zippy/ZippyProvider";
 import { Notifications } from "./Notifications";
 import { QuickCreate } from "./QuickCreate";
@@ -85,6 +86,7 @@ export default function AppShell() {
   return (
     <TrainingProvider>
     <ZippyProvider>
+    <ReachProvider>
       <div className="flex h-dvh w-full overflow-hidden">
         <aside className="hidden h-full shrink-0 border-r border-line md:block">
           <Sidebar collapsed={collapsed} onToggleCollapsed={toggleCollapsed} onOpenSearch={openSearch} onGiveFeedback={openFeedback} />
@@ -141,6 +143,7 @@ export default function AppShell() {
       <GiveFeedbackDialog open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
       <ViewAsBanner />
       <WhatsNew />
+    </ReachProvider>
     </ZippyProvider>
     </TrainingProvider>
   );

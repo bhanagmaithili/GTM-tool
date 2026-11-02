@@ -24,7 +24,7 @@ interface Props {
   size?: "xs" | "sm" | "md";
 }
 
-/** The one thing to do for a sequence step: call, log the LinkedIn or WhatsApp touch, mark a task done, or check an email and send it. */
+/** The one thing to do for a sequence step: call, LinkedIn, log the WhatsApp touch, mark a task done, or check an email and send it. */
 export function StepActionButton({ step, taskId, prospectId, onCall, onTouch, onChanged, size = "sm" }: Props) {
   const [reviewing, setReviewing] = useState(false);
   const [completing, setCompleting] = useState(false);
@@ -38,7 +38,7 @@ export function StepActionButton({ step, taskId, prospectId, onCall, onTouch, on
   if (step.type === "linkedin") {
     return (
       <Button size={size} variant="primary" onClick={() => onTouch("linkedin", taskId, linkedinOutcome(step.linkedin_category))}>
-        <Linkedin /> Log LinkedIn
+        <Linkedin /> LinkedIn
       </Button>
     );
   }

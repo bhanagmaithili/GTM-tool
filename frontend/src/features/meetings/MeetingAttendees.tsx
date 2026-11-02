@@ -7,6 +7,7 @@ import { useListProspects } from "@/shared/api/generated/prospects/prospects";
 import { linkDealContact } from "@/shared/api/legacy";
 import type { MeetingAttendeeWrite } from "@/shared/api/legacyMeetings";
 import { Avatar, Button, Input, Popover, PopoverContent, PopoverTrigger, Tag, toast } from "@/shared/ui";
+import { ReachIcons } from "@/features/reach/ReachIcons";
 import { Block } from "./BriefSections";
 import { SeniorityTag } from "./MeetingBits";
 import type { MeetingActions } from "./useMeetingActions";
@@ -45,7 +46,9 @@ function Person({ person, onRemove }: { person: MeetingAttendee; onRemove?: () =
         </div>
         <div className="truncate text-xs text-fg-muted">{[person.title ?? (person.internal ? null : "No title on record"), person.email].filter(Boolean).join(" · ")}</div>
       </div>
-      {person.linkedin_url ? (
+      {person.prospect_id && !person.internal ? (
+        <ReachIcons person={{ id: person.prospect_id, name, email: person.email, phone: person.phone, linkedin_url: person.linkedin_url }} />
+      ) : person.linkedin_url ? (
         <a href={person.linkedin_url} target="_blank" rel="noreferrer" aria-label={`${name} on LinkedIn`} className="text-fg-subtle hover:text-fg">
           <Linkedin className="size-4" />
         </a>

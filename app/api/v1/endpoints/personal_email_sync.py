@@ -250,26 +250,39 @@ async def send_personal_email(
         )
 
     from app.clients.gmail_sender import send_gmail_email
+    from gtm.modules.prospects import reach
 
     cc = (payload.get("cc") or "").strip() or None
     thread_id = (payload.get("thread_id") or "").strip() or None
     in_reply_to = (payload.get("in_reply_to") or "").strip() or None
     references = (payload.get("references") or "").strip() or None
 
-    send_result, updated_token = await send_gmail_email(
-        token_data=connection.token_data,
-        from_email=connection.email_address,
-        from_name=current_user.name or connection.email_address,
-        to=to,
-        subject=subject,
-        body=body,
-        cc=cc,
-        in_reply_to=in_reply_to,
-        references=references,
-        thread_id=thread_id,
-        include_footer=False,
-        want_message_id=True,
-    )
+    # Whichever page or card asked: do not contact, opted out and a bad address stop here, typed by hand or not.
+    recipients = reach.addresses_in(to, cc)
+    refusal = await reach.send_refusal(session, recipients)
+    if refusal:
+        raise ValidationError(refusal)
+
+    async def send_in(thread: str | None) -> tuple[dict, dict]:
+        return await send_gmail_email(
+            token_data=connection.token_data,
+            from_email=connection.email_address,
+            from_name=current_user.name or connection.email_address,
+            to=to,
+            subject=subject,
+            body=body,
+            cc=cc,
+            in_reply_to=in_reply_to,
+            references=references,
+            thread_id=thread,
+            include_footer=False,
+            want_message_id=True,
+        )
+
+    send_result, updated_token = await send_in(thread_id)
+    if thread_id and send_result.get("status") != "sent" and send_result.get("status_code") in (400, 404):
+        # A Gmail thread id belongs to one mailbox, so a teammate's isn't ours to use. The headers still thread it for them.
+        send_result, updated_token = await send_in(None)
 
     # Persist refreshed token so subsequent sends + the sync task pick it up
     if updated_token != connection.token_data:
@@ -282,10 +295,10 @@ async def send_personal_email(
         raise ValidationError(send_result.get("error") or "Gmail send failed")
 
     deal_id = payload.get("deal_id")
-    contact_id = payload.get("contact_id")
+    contact_id = payload.get("contact_id") or await reach.person_at(session, reach.addresses_in(to))
     activity = Activity(
         deal_id=UUID(deal_id) if deal_id else None,
-        contact_id=UUID(contact_id) if contact_id else None,
+        contact_id=UUID(str(contact_id)) if contact_id else None,
         type="email",
         source="personal_email_sync",
         medium="email",
@@ -304,6 +317,8 @@ async def send_personal_email(
             "gmail_thread_id": send_result.get("thread_id"),
             "sent_from_crm": True,
             "in_reply_to": in_reply_to,
+            "synced_by_user_id": str(current_user.id),
+            "synced_by_email": connection.email_address,
         },
     )
     session.add(activity)

@@ -1,6 +1,7 @@
 import { BellRing, Linkedin, Mail, MessageCircle, PhoneCall, Settings2, Smartphone } from "lucide-react";
 
-import { gmailCompose, safeLinkedIn, telHref } from "@/features/prospects/links";
+import { safeLinkedIn, telHref } from "@/features/prospects/links";
+import { useReach } from "@/features/reach/reach";
 import type { ProspectDetail } from "@/shared/api/generated/model";
 import { Button, Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger, Select, Tooltip } from "@/shared/ui";
 import type { TouchChannel } from "@/features/sequences/LogTouchDialog";
@@ -20,10 +21,13 @@ interface Props {
   settings: DialSettings;
   onTouch: (channel: TouchChannel) => void;
   canTouch: boolean;
+  /** Why they can't be called from here, when they can't. */
+  callOff?: string | null;
 }
 
 /** Every way to reach them from one bar: this device's phone app, the rep's phone, email, LinkedIn and WhatsApp. */
-export function DialBar({ prospect: p, phone, onPhone, settings, onTouch, canTouch }: Props) {
+export function DialBar({ prospect: p, phone, onPhone, settings, onTouch, canTouch, callOff }: Props) {
+  const reach = useReach();
   const numbers = [...new Set([p.phone, ...p.additional_phones.map((extra) => extra.number)].filter((n): n is string => Boolean(n)))];
   const labels = new Map(p.additional_phones.map((extra) => [extra.number, extra.label]));
   const linkedin = safeLinkedIn(p.linkedin_url);
@@ -47,13 +51,13 @@ export function DialBar({ prospect: p, phone, onPhone, settings, onTouch, canTou
       ) : (
         <span className="text-sm font-medium text-fg tabular-nums">{phone || "No phone number"}</span>
       )}
-      <Tooltip content="Dial with this device's phone app">
-        <Button size="sm" variant="primary" data-tour="call-dial" disabled={!phone} onClick={dial}>
+      <Tooltip content={callOff ?? "Dial with this device's phone app"}>
+        <Button size="sm" variant="primary" data-tour="call-dial" disabled={!phone || Boolean(callOff)} onClick={dial}>
           <PhoneCall /> Dial
         </Button>
       </Tooltip>
-      <Tooltip content="Send the number to the Beacon app on your phone">
-        <Button size="sm" disabled={!phone} onClick={() => void ringMyPhone(p.id, phone)}>
+      <Tooltip content={callOff ?? "Send the number to the Beacon app on your phone"}>
+        <Button size="sm" disabled={!phone || Boolean(callOff)} onClick={() => void ringMyPhone(p.id, phone)}>
           <Smartphone /> Ring my phone
         </Button>
       </Tooltip>
@@ -79,17 +83,13 @@ export function DialBar({ prospect: p, phone, onPhone, settings, onTouch, canTou
       </Menu>
       <span className="flex-1" />
       {p.email ? (
-        <Button asChild size="sm" variant="ghost">
-          <a href={gmailCompose(p.email)} target="_blank" rel="noreferrer">
-            <Mail /> Email
-          </a>
+        <Button size="sm" variant="ghost" onClick={() => reach.email({ prospectId: p.id, name: p.name })}>
+          <Mail /> Email
         </Button>
       ) : null}
       {linkedin ? (
-        <Button asChild size="icon" variant="ghost" aria-label="Open LinkedIn profile">
-          <a href={linkedin} target="_blank" rel="noreferrer">
-            <Linkedin />
-          </a>
+        <Button size="icon" variant="ghost" aria-label="LinkedIn message" onClick={() => reach.linkedin({ prospectId: p.id, name: p.name })}>
+          <Linkedin />
         </Button>
       ) : null}
       {whatsapp ? (

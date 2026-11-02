@@ -2,13 +2,13 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight, Mail, PenLine, Reply } from "lucide-react";
 import { useState } from "react";
 
+import { useReach, type EmailTarget } from "@/features/reach/reach";
 import { getListDealEmailsQueryKey, useListDealEmails } from "@/shared/api/generated/deals/deals";
 import type { DealDetail, DealOptions, EmailMessage, EmailThread } from "@/shared/api/generated/model";
 import { gmailConnectUrl, gmailStatus } from "@/shared/api/legacyWork";
 import { formatDateTime, formatRelative } from "@/shared/lib/format";
 import { useNow } from "@/shared/lib/useNow";
 import { Button, EmptyState, ErrorState, Menu, MenuContent, MenuItem, MenuTrigger, Skeleton, toast } from "@/shared/ui";
-import { EmailComposer, type Draft } from "./EmailComposer";
 
 function fill(text: string, deal: DealDetail): string {
   return text.replace(/\{account\}/g, deal.account?.name ?? "your team").replace(/\{ae\}/g, deal.owner?.name ?? "");
@@ -58,7 +58,7 @@ export function DealEmails({ deal, options }: { deal: DealDetail; options: DealO
   const queryClient = useQueryClient();
   const threads = useListDealEmails(deal.id);
   const gmail = useQuery({ queryKey: ["gmail-status"], queryFn: gmailStatus, staleTime: 5 * 60_000 });
-  const [draft, setDraft] = useState<Draft | null>(null);
+  const reachOut = useReach();
   const canSend = Boolean(gmail.data?.connected && gmail.data.has_send_scope);
   const firstContact = deal.stakeholders.find((person) => person.email)?.email ?? "";
 
@@ -70,8 +70,18 @@ export function DealEmails({ deal, options }: { deal: DealDetail; options: DealO
     }
   };
 
+  // Whoever it's to, when they're on the deal: their stop rule and their timeline.
+  const write = (draft: EmailTarget) =>
+    reachOut.email({
+      ...draft,
+      dealId: deal.id,
+      prospectId: deal.stakeholders.find((person) => person.email && person.email.toLowerCase() === draft.to?.toLowerCase())?.id,
+      onSent: () => void queryClient.invalidateQueries({ queryKey: getListDealEmailsQueryKey(deal.id) }),
+    });
+
   const reply = (message: EmailMessage, thread: EmailThread) =>
-    setDraft({
+    write({
+      reply: true,
       to: message.from_addr ?? "",
       cc: message.cc_addrs ?? "",
       subject: (message.subject ?? thread.subject ?? "").startsWith("Re:") ? (message.subject ?? "") : `Re: ${message.subject ?? thread.subject ?? ""}`,
@@ -82,7 +92,7 @@ export function DealEmails({ deal, options }: { deal: DealDetail; options: DealO
 
   const compose = (template?: string) => {
     const [subject, ...rest] = fill(template ?? "", deal).split("\n");
-    setDraft({ to: firstContact, cc: "", subject: template ? subject : "", body: template ? rest.join("\n").replace(/^\n+/, "") : "" });
+    write({ to: firstContact, cc: "", subject: template ? subject : "", body: template ? rest.join("\n").replace(/^\n+/, "") : "" });
   };
 
   return (
@@ -123,18 +133,6 @@ export function DealEmails({ deal, options }: { deal: DealDetail; options: DealO
       ) : (
         <EmptyState title="No email threads yet" description="Threads show up once someone with a connected Gmail emails a stakeholder or CCs the deal's address." />
       )}
-      {draft ? (
-        <EmailComposer
-          draft={draft}
-          dealId={deal.id}
-          canSend={canSend}
-          onClose={() => setDraft(null)}
-          onSent={() => {
-            setDraft(null);
-            void queryClient.invalidateQueries({ queryKey: getListDealEmailsQueryKey(deal.id) });
-          }}
-        />
-      ) : null}
     </div>
   );
 }

@@ -164,6 +164,8 @@ class Stakeholder(BaseModel):
     name: str
     title: str | None
     email: str | None
+    phone: str | None = None
+    linkedin_url: str | None = None
     persona: str | None
     buying_role: str | None = Field(description="The part they play, from the Prospecting Agent or the migration's title rule: economic_buyer, champion, second_budget, signer or adjacent.")
     role: str | None

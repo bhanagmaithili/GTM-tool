@@ -48,7 +48,7 @@ describe("High intent", () => {
     expect(behind).not.toHaveBeenCalled();
     expect(screen.getByText("Email the new VP")).toBeTruthy();
     expect((screen.getByRole("link", { name: "Post" }) as HTMLAnchorElement).href).toBe("https://example.org/post");
-    expect((screen.getByRole("link", { name: "dana@acme.com" }) as HTMLAnchorElement).href).toBe("mailto:dana@acme.com");
+    expect(screen.getByRole("button", { name: "dana@acme.com" })).toBeTruthy();
     // Only real web addresses become links.
     expect(screen.queryByRole("link", { name: "LinkedIn" })).toBeNull();
   });

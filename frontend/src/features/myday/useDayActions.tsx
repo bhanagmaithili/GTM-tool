@@ -7,6 +7,8 @@ import { useInboxActions } from "@/features/inbox/useInboxActions";
 import { useAlertActions } from "@/features/intent/useAlertActions";
 import { useChannelLabel } from "@/features/marketing/useChannels";
 import { useMeetingActions } from "@/features/meetings/useMeetingActions";
+import { useReach } from "@/features/reach/reach";
+import { ReviewEmailDialog } from "@/features/sequences/ReviewEmailDialog";
 import { useTaskActions, useRefreshTasks } from "@/features/tasks/useTaskActions";
 import { useTaskWork } from "@/features/tasks/useTaskWork";
 import { askDealUpdate, getGetDayReviewQueryKey, getGetMyDealCycleQueryKey } from "@/shared/api/generated/deal-cycle/deal-cycle";
@@ -35,6 +37,7 @@ type Open =
   | { window: "intent"; alerts: AlertView[] }
   | { window: "deals"; rows: DealRow[]; title: string }
   | { window: "close"; deals: CloseDate[] }
+  | { window: "review"; prospectId: string; taskId: string }
   | { window: "all_done"; tasks: TaskItem[] };
 
 interface Options {
@@ -54,6 +57,7 @@ export function useDayActions({ now, canAct, morningHour, onOpenTask, onOpenStep
   const inbox = useInboxActions();
   const meetingActions = useMeetingActions();
   const work = useTaskWork();
+  const reach = useReach();
   const refreshTasks = useRefreshTasks();
   const alertActions = useAlertActions(() => undefined);
   const channelLabel = useChannelLabel();
@@ -99,6 +103,10 @@ export function useDayActions({ now, canAct, morningHour, onOpenTask, onOpenStep
       if (dials.length) dial(dials[0], dials);
     },
     touch: (channel, prospect, taskId, initial) => work.setTouch({ channel, prospect, taskId, initial }),
+    email: reach.email,
+    openReview: (task) => {
+      if (task.prospect) setOpen({ window: "review", prospectId: task.prospect.id, taskId: task.id });
+    },
     moveFollowUp: (followUp, at) => {
       const { id, name } = followUp.prospect;
       void setFollowUp(id, at ? at.toISOString() : null)
@@ -183,6 +191,18 @@ export function useDayActions({ now, canAct, morningHour, onOpenTask, onOpenStep
     if (open.window === "intent") return <IntentSheet alerts={open.alerts} canAct={canAct} onClose={close} />;
     if (open.window === "deals") return <DealsSheet rows={open.rows} title={open.title} onClose={close} />;
     if (open.window === "close") return <CloseDatesSheet deals={open.deals} canAct={canAct} onClose={close} />;
+    if (open.window === "review") {
+      return (
+        <ReviewEmailDialog
+          prospectId={open.prospectId}
+          taskId={open.taskId}
+          onClose={() => {
+            close();
+            refreshTasks(open.taskId);
+          }}
+        />
+      );
+    }
     return (
       <Dialog
         open

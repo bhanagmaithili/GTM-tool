@@ -52,9 +52,11 @@ describe("a reply", () => {
     expect(screen.getByRole("link", { name: "Decide" })).toHaveAttribute("href", "/review-send");
   });
 
-  it("keeps the email link when nothing's waiting on Review & send", () => {
-    show({ kind: "reply", source: reply({ on_review_send: false, category: null }) } as never);
-    expect(screen.getByRole("link", { name: "Reply" })).toHaveAttribute("href", expect.stringContaining("mail.google.com"));
+  it("opens the email window, in the same conversation, when nothing's waiting on Review & send", () => {
+    const email = vi.fn();
+    show({ kind: "reply", source: reply({ on_review_send: false, category: null, subject: "Pricing", message_id: "<m1@x>", thread_id: "t1" }) } as never, ctx({ email }));
+    fireEvent.click(screen.getByRole("button", { name: "Reply" }));
+    expect(email).toHaveBeenCalledWith(expect.objectContaining({ reply: true, subject: "Re: Pricing", inReplyTo: "<m1@x>", threadId: "t1" }));
     expect(screen.queryByText("campaign held")).toBeNull();
   });
 });
@@ -137,17 +139,19 @@ describe("deals", () => {
 describe("campaign steps", () => {
   const step = (type: string) => ({ id: "t1", title: "Step", status: "open", kind: "sequence", due_at: "2026-11-02T20:00:00Z", prospect: person, record: null, recommended_action: null, can_manage: true, step: { type, number: 2, total: 10, sequence_id: "s1", sequence_name: "Beacon 19-day", linkedin_category: null } });
 
-  it("can't send an email from here: it goes to the page that shows it", () => {
-    show({ kind: "step", source: step("email") } as never);
-    expect(screen.getByRole("link", { name: "Review" })).toHaveAttribute("href", "/tasks");
+  it("reads an email in its own window, not from the row", () => {
+    const openReview = vi.fn();
+    show({ kind: "step", source: step("email") } as never, ctx({ openReview }));
+    fireEvent.click(screen.getByRole("button", { name: "Review" }));
+    expect(openReview).toHaveBeenCalled();
   });
 
-  it("logs a LinkedIn touch, since a person made it", () => {
+  it("opens the LinkedIn window for a LinkedIn step", () => {
     const touch = vi.fn();
     show({ kind: "step", source: step("linkedin") } as never, ctx({ touch }));
     expect(screen.getByText("LinkedIn · Jane Doe")).toBeInTheDocument();
     expect(screen.getByText("Beacon 19-day · step 2 of 10")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Log LinkedIn" }));
+    fireEvent.click(screen.getByRole("button", { name: "LinkedIn" }));
     expect(touch).toHaveBeenCalled();
   });
 });

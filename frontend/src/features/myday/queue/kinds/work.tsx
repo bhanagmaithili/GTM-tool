@@ -35,7 +35,7 @@ function reach(person: Reachable, ink: Ink, ctx: RowContext): ReactNode {
   if (person.email || person.linkedin_url) {
     const channel = person.email ? "email" : "linkedin";
     return (
-      <Tooltip content="No phone number on file: reach them here, then log it">
+      <Tooltip content="No phone number on file">
         <Button size="sm" variant={ink} onClick={() => ctx.touch(channel, person)}>
           {person.email ? <Mail /> : <Linkedin />} {person.email ? "Email" : "LinkedIn"}
         </Button>
@@ -117,12 +117,12 @@ function stepPrimary(task: TaskItem, ink: Ink, ctx: RowContext): ReactNode {
       </Button>
     );
   }
-  // An email is read and sent where the whole of it shows: never from here.
+  // An email is read and sent in its own window, where the whole of it shows.
   if (step?.type === "email") {
     return (
-      <PrimaryLink to="/tasks" ink={ink}>
-        Review
-      </PrimaryLink>
+      <Button size="sm" variant={ink} onClick={() => ctx.openReview(task)}>
+        <Mail /> Review
+      </Button>
     );
   }
   if (!person || !step) return null;
@@ -136,7 +136,13 @@ function stepPrimary(task: TaskItem, ink: Ink, ctx: RowContext): ReactNode {
   if (step.type === "linkedin" || step.type === "whatsapp") {
     return (
       <Button size="sm" variant={ink} onClick={() => ctx.touch(step.type as "linkedin" | "whatsapp", person, task.id, step.type === "linkedin" ? linkedinOutcome(step.linkedin_category) : undefined)}>
-        {step.type === "linkedin" ? "Log LinkedIn" : "Log WhatsApp"}
+        {step.type === "linkedin" ? (
+          <>
+            <Linkedin /> LinkedIn
+          </>
+        ) : (
+          "Log WhatsApp"
+        )}
       </Button>
     );
   }

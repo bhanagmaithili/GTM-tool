@@ -8,7 +8,8 @@ import type { TouchChannel } from "@/features/sequences/LogTouchDialog";
 import { useChannelLabel } from "@/features/marketing/useChannels";
 import { AskZippy } from "@/features/zippy/AskZippy";
 import { LocalTime, OptionTag } from "./ProspectCells";
-import { gmailCompose, safeLinkedIn } from "./links";
+import { useReach } from "@/features/reach/reach";
+import { safeLinkedIn } from "./links";
 import { BuyingRoleTag, TopFlag } from "./ProspectFlags";
 
 interface Props {
@@ -35,6 +36,7 @@ interface Props {
 
 /** Who they are, where they stand, and one click to call, email or message them. */
 export function ProspectHeader({ prospect: p, options, canEdit, canCall, canAskForContacts, back, accountHref, now, onChangeStatus, onAskForContacts, onCall, onTouch, onConvert, onDelete, reviewer, onSequence, onHistory }: Props) {
+  const reach = useReach();
   const linkedin = safeLinkedIn(p.linkedin_url);
   const status = labelOf(options?.statuses, p.status);
   const channelName = useChannelLabel(p.lead_origin === "marketing");
@@ -99,17 +101,13 @@ export function ProspectHeader({ prospect: p, options, canEdit, canCall, canAskF
             </Button>
           ) : null}
           {p.email && !p.do_not_contact ? (
-            <Button asChild size="sm">
-              <a href={gmailCompose(p.email)} target="_blank" rel="noreferrer">
-                <Mail /> Email
-              </a>
+            <Button size="sm" onClick={() => reach.email({ prospectId: p.id, name: p.name })}>
+              <Mail /> Email
             </Button>
           ) : null}
-          {linkedin ? (
-            <Button asChild size="icon" variant="secondary" aria-label="Open LinkedIn profile">
-              <a href={linkedin} target="_blank" rel="noreferrer">
-                <Linkedin />
-              </a>
+          {linkedin && !p.do_not_contact ? (
+            <Button size="icon" variant="secondary" aria-label="LinkedIn message" onClick={() => reach.linkedin({ prospectId: p.id, name: p.name })}>
+              <Linkedin />
             </Button>
           ) : null}
           <AskZippy page={{ type: "prospect", id: p.id, label: p.name }} />

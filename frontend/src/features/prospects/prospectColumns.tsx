@@ -1,5 +1,5 @@
 import type { ColumnDef } from "@tanstack/react-table";
-import { Mail, Phone } from "lucide-react";
+import { Phone } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import type { ProspectListItem, ProspectOptions, TeamMember } from "@/shared/api/generated/model";
@@ -13,9 +13,9 @@ import { CampaignCell } from "./CampaignCell";
 import { AccountCell, Dash, LocalTime, OptionTag, ProspectOwnerCell, ProspectStatusCell } from "./ProspectCells";
 import { emailState } from "./agentFields";
 import { FindEmail } from "./FindEmail";
-import { gmailCompose, telHref } from "./links";
+import { telHref } from "./links";
 import { BuyingRoleTag, TopFlag } from "./ProspectFlags";
-import { ReachCell } from "./ReachCell";
+import { EmailAddress, ReachCell } from "./ReachCell";
 import { ProspectTeamCell } from "./TeamCell";
 
 export interface ColumnContext {
@@ -192,10 +192,7 @@ export function prospectColumns(ctx: ColumnContext): ColumnDef<ProspectListItem,
             {p.do_not_contact ? (
               <span className="truncate text-fg-subtle">{p.email}</span>
             ) : (
-              <a href={gmailCompose(p.email)} target="_blank" rel="noreferrer" title={`Email ${p.email} in Gmail`} className="flex min-w-0 items-center gap-1.5 text-fg hover:underline">
-                <Mail aria-hidden className="size-3.5 shrink-0 text-fg-subtle" />
-                <span className="truncate">{p.email}</span>
-              </a>
+              <EmailAddress p={p} />
             )}
             <Tooltip content={state.hint}>
               <span className="shrink-0">

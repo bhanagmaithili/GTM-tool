@@ -7,7 +7,7 @@ import { canEditProspect } from "@/features/prospects/access";
 import { LocalTime, OptionTag } from "@/features/prospects/ProspectCells";
 import { useGetCallOptions } from "@/shared/api/generated/calls/calls";
 import type { ProspectDetail, ProspectOptions } from "@/shared/api/generated/model";
-import { useGetProspect, useGetProspectOptions } from "@/shared/api/generated/prospects/prospects";
+import { useGetProspect, useGetProspectOptions, useGetProspectReach } from "@/shared/api/generated/prospects/prospects";
 import { useNow } from "@/shared/lib/useNow";
 import { useMe } from "@/shared/session/me";
 import { usePreference } from "@/shared/session/preferences";
@@ -59,6 +59,8 @@ function CallSession({ target, onClose, next, onAdvance }: Props & { target: Cal
   const [calleeId, setCalleeId] = useState(target.prospectId ?? deal?.stakeholders[0]?.id ?? null);
   const prospect = useGetProspect(calleeId ?? "", { query: { enabled: Boolean(calleeId) } });
   const p = prospect.data;
+  const reach = useGetProspectReach(calleeId ?? "", { query: { enabled: Boolean(calleeId), staleTime: 30_000 } });
+  const callOff = me?.impersonated_by ? "You're viewing as someone else, so this is read-only." : reach.data && !reach.data.call.live ? reach.data.call.reason : null;
   const [ringPhone, setRingPhone] = usePreference("calls.ring_phone", true);
   const [autoRecord, setAutoRecord] = usePreference("calls.auto_record", true);
   const [followUpHour] = usePreference("calls.follow_up_hour", 10);
@@ -73,13 +75,14 @@ function CallSession({ target, onClose, next, onAdvance }: Props & { target: Cal
 
   const number = phone || p?.phone || "";
   useEffect(() => {
-    if (!p || dialled.current || !target.dialOnOpen) return;
+    if (!p || dialled.current || !target.dialOnOpen || reach.isPending || !me) return;
     dialled.current = true;
     const dialNumber = phone || p.phone;
-    if (!dialNumber) return;
+    // Nothing starts by itself for someone who shouldn't be called.
+    if (!dialNumber || callOff) return;
     if (ringPhone) void ringMyPhone(p.id, dialNumber, true);
     if (autoRecord) countdown.begin(10);
-  }, [autoRecord, countdown, p, phone, ringPhone, target.dialOnOpen]);
+  }, [autoRecord, callOff, countdown, me, p, phone, reach.isPending, ringPhone, target.dialOnOpen]);
 
   const choose = (disposition: string) => {
     setDraft((current) => ({
@@ -188,7 +191,12 @@ function CallSession({ target, onClose, next, onAdvance }: Props & { target: Cal
             ))}
           </Select>
         ) : null}
-        {p ? <DialBar prospect={p} phone={number} onPhone={setPhone} settings={{ ringPhone, autoRecord, setRingPhone, setAutoRecord }} onTouch={setTouch} canTouch={canTouch} /> : null}
+        {p ? <DialBar prospect={p} phone={number} onPhone={setPhone} settings={{ ringPhone, autoRecord, setRingPhone, setAutoRecord }} onTouch={setTouch} canTouch={canTouch} callOff={callOff} /> : null}
+        {callOff ? (
+          <p role="alert" className="rounded-lg bg-warning-soft px-3 py-2 text-sm text-fg">
+            {callOff} No call starts from here. You can still log one they made to you.
+          </p>
+        ) : null}
         {countdown.seconds !== null ? (
           <div role="status" className="flex flex-wrap items-center gap-2 rounded-lg bg-success-soft px-3 py-2 text-sm">
             <span className="font-medium text-fg">Recording starts in {countdown.seconds}s</span>

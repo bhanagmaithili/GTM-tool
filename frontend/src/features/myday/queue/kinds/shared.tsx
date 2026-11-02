@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 
 import type { useInboxActions } from "@/features/inbox/useInboxActions";
 import type { useMeetingActions } from "@/features/meetings/useMeetingActions";
+import type { EmailTarget } from "@/features/reach/reach";
 import type { TouchChannel, TouchProspect } from "@/features/sequences/LogTouchDialog";
 import type { TaskActions } from "@/features/tasks/useTaskActions";
 import type { AlertView, CloseDate, FollowUp, Meeting, PicklistOption, TaskItem } from "@/shared/api/generated/model";
@@ -43,6 +44,9 @@ export interface RowContext {
   /** Runs the dialler over this list. */
   callAll: (dials: Dial[]) => void;
   touch: (channel: TouchChannel, prospect: TouchProspect, taskId?: string, initial?: string) => void;
+  email: (target: EmailTarget) => void;
+  /** Read a sequence's email and send it, in place. */
+  openReview: (task: TaskItem) => void;
   moveFollowUp: (followUp: FollowUp, at: Date | null) => void;
   openTask: (task: TaskItem) => void;
   openSteps: (tasks: TaskItem[]) => void;

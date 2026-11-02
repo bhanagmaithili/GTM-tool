@@ -1,6 +1,8 @@
-import { AlertTriangle, Sparkles } from "lucide-react";
+import { AlertTriangle, ExternalLink, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import { gmailDraft } from "@/features/prospects/links";
+import { useGetProspect, useGetProspectReach } from "@/shared/api/generated/prospects/prospects";
 import {
   useDraftWithZippy,
   useEditStepEmail,
@@ -10,6 +12,7 @@ import {
   useSkipStep,
 } from "@/shared/api/generated/sequences/sequences";
 import { isApiError } from "@/shared/api/http";
+import { setTaskStatus } from "@/shared/api/legacyWork";
 import { Button, Dialog, Field, Input, Skeleton, Textarea, toast } from "@/shared/ui";
 import { MergeChips } from "./MergeFields";
 import { useFieldInsert } from "./useFieldInsert";
@@ -33,6 +36,11 @@ export function ReviewEmailDialog({ prospectId, runId, taskId, onClose }: Props)
   const run = enrollment?.runs.find((r) => (runId ? r.id === runId : Boolean(taskId) && r.task_id === taskId));
   const [subject, setSubject] = useState<string | null>(null);
   const [body, setBody] = useState<string | null>(null);
+  const [inGmail, setInGmail] = useState(false);
+  const [marking, setMarking] = useState(false);
+  const prospect = useGetProspect(prospectId);
+  const reach = useGetProspectReach(prospectId, { query: { staleTime: 30_000 } });
+  const stopped = reach.data && !reach.data.email.live ? reach.data.email.reason : null;
   // The first email starts the thread, so it needs its own subject; later ones may reply in it.
   const firstEmail = Boolean(run && !enrollment?.runs.some((r) => r.kind === "email" && r.number < run.number));
   const shownSubject = subject ?? run?.subject ?? "";
@@ -92,6 +100,20 @@ export function ReviewEmailDialog({ prospectId, runId, taskId, onClose }: Props)
       },
     );
   };
+  // Sent by hand, the step is finished: left open, it would go a second time from here.
+  const markSent = async () => {
+    if (!run?.task_id) return;
+    setMarking(true);
+    try {
+      await setTaskStatus(run.task_id, "completed");
+      done("Marked sent", "You sent it from Gmail, and it lands on their timeline by itself within about 10 minutes. The next step carries on.");
+      onClose();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "It wasn't marked sent");
+    } finally {
+      setMarking(false);
+    }
+  };
   const skipIt = () => {
     if (!run?.id) return;
     skip.mutate(
@@ -104,7 +126,8 @@ export function ReviewEmailDialog({ prospectId, runId, taskId, onClose }: Props)
       },
     );
   };
-  const busy = edit.isPending || send.isPending || skip.isPending || zippy.isPending;
+  const busy = edit.isPending || send.isPending || skip.isPending || zippy.isPending || marking;
+  const toEmail = prospect.data?.email;
 
   return (
     <Dialog
@@ -122,8 +145,20 @@ export function ReviewEmailDialog({ prospectId, runId, taskId, onClose }: Props)
             <Button disabled={busy || !dirty} loading={edit.isPending} onClick={() => void saveOnly()}>
               {run.can_send ? "Save for later" : "Save"}
             </Button>
-            {run.can_send ? (
-              <Button variant="primary" loading={send.isPending} disabled={busy || !shownBody.trim() || (firstEmail && !shownSubject.trim())} onClick={() => void saveAndSend()}>
+            {run.can_send && run.task_id && toEmail && !stopped ? (
+              <Button asChild variant="ghost">
+                <a href={gmailDraft({ to: [toEmail], subject: shownSubject, body: shownBody })} target="_blank" rel="noreferrer" onClick={() => setInGmail(true)}>
+                  Open in Gmail <ExternalLink aria-hidden />
+                </a>
+              </Button>
+            ) : null}
+            {inGmail ? (
+              <Button variant="primary" loading={marking} disabled={busy} onClick={() => void markSent()}>
+                Mark sent
+              </Button>
+            ) : null}
+            {run.can_send && !stopped ? (
+              <Button variant={inGmail ? "secondary" : "primary"} loading={send.isPending} disabled={busy || !shownBody.trim() || (firstEmail && !shownSubject.trim())} onClick={() => void saveAndSend()}>
                 Send now
               </Button>
             ) : null}
@@ -137,6 +172,16 @@ export function ReviewEmailDialog({ prospectId, runId, taskId, onClose }: Props)
         <p className="text-sm text-fg-muted">This email isn&apos;t waiting any more: it was sent, skipped, or their sequence ended.</p>
       ) : (
         <div className="flex flex-col gap-3">
+          {stopped ? (
+            <p role="alert" className="rounded-md bg-warning-soft px-3 py-2 text-sm text-fg">
+              {stopped} Nothing can be sent to them from the CRM.
+            </p>
+          ) : null}
+          {inGmail ? (
+            <p role="status" className="rounded-md bg-surface-overlay px-3 py-2 text-sm text-fg">
+              Sent it from Gmail? Mark it sent, so this step doesn't send it a second time.
+            </p>
+          ) : null}
           {run.attention ? (
             <p role="alert" className="flex items-start gap-2 rounded-md bg-warning-soft px-3 py-2 text-sm text-fg">
               <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" /> {run.attention}

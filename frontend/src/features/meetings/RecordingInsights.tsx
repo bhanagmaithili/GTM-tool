@@ -7,7 +7,8 @@ import type { MeetingDetail } from "@/shared/api/generated/model";
 import { recordingUrl } from "@/shared/api/legacyMeetings";
 import { Button, Tag, toast } from "@/shared/ui";
 import { Block } from "./BriefSections";
-import { gmailDraft, theirEmails } from "./followUp";
+import { useReach } from "@/features/reach/reach";
+import { theirEmails } from "./followUp";
 import { TalkSplit } from "./PastMeetingCard";
 import { recordingInsights } from "./research";
 import { errorText } from "./useMeetingActions";
@@ -15,6 +16,7 @@ import { errorText } from "./useMeetingActions";
 /** What tl;dv captured: the summary, who spoke, tl;dv's notes, the action items and risks, a follow-up template and the
  * transcript. A calendar meeting shows its recording's; tl;dv's own copy of the call points back to the calendar meeting. */
 export function RecordingInsights({ meeting: m }: { meeting: MeetingDetail }) {
+  const reach = useReach();
   const [opening, setOpening] = useState(false);
   const insights = recordingInsights(m.recording);
   if (!m.has_recording && !insights) return null;
@@ -119,10 +121,8 @@ export function RecordingInsights({ meeting: m }: { meeting: MeetingDetail }) {
             <div className="mb-1 flex items-center gap-2">
               <p className="font-medium text-fg">A follow-up to start from</p>
               {to.length ? (
-                <Button asChild size="sm" className="ml-auto">
-                  <a href={gmailDraft({ to, subject: `Following up: ${m.title}`, body: insights.followUp })} target="_blank" rel="noreferrer">
-                    <Mail /> Open in Gmail
-                  </a>
+                <Button size="sm" className="ml-auto" onClick={() => reach.email({ to: to.join(", "), subject: `Following up: ${m.title}`, body: insights.followUp })}>
+                  <Mail /> Email them
                 </Button>
               ) : null}
             </div>

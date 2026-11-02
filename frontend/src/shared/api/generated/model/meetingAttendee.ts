@@ -7,6 +7,7 @@
 import type { MeetingAttendeeEmail } from './meetingAttendeeEmail';
 import type { MeetingAttendeeLinkedinUrl } from './meetingAttendeeLinkedinUrl';
 import type { MeetingAttendeeName } from './meetingAttendeeName';
+import type { MeetingAttendeePhone } from './meetingAttendeePhone';
 import type { MeetingAttendeeProspectId } from './meetingAttendeeProspectId';
 import type { MeetingAttendeeSeniority } from './meetingAttendeeSeniority';
 import type { MeetingAttendeeTitle } from './meetingAttendeeTitle';
@@ -17,6 +18,7 @@ export interface MeetingAttendee {
   linkedin_url: MeetingAttendeeLinkedinUrl;
   name: MeetingAttendeeName;
   organizer: boolean;
+  phone?: MeetingAttendeePhone;
   prospect_id: MeetingAttendeeProspectId;
   seniority: MeetingAttendeeSeniority;
   /** From the invite, else from the matching prospect. */

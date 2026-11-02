@@ -4,7 +4,8 @@ import type { ProspectListItem } from "@/shared/api/generated/model";
 import { cn } from "@/shared/lib/cn";
 import { Tag, Tooltip } from "@/shared/ui";
 import { emailState } from "./agentFields";
-import { gmailCompose, safeLinkedIn } from "./links";
+import { useReach } from "@/features/reach/reach";
+import { safeLinkedIn } from "./links";
 
 function localClock(timezone: string | null, now: Date): { time: string; working: boolean } | null {
   if (!timezone) return null;
@@ -20,6 +21,7 @@ const ICON = "grid size-6 shrink-0 place-items-center rounded hover:bg-surface-o
 
 /** Can I reach them, and how: one cell in place of the phone, email and local-time columns. */
 export function ReachCell({ p, now, onCall, tour }: { p: ProspectListItem; now: Date; onCall?: (p: ProspectListItem) => void; tour?: string }) {
+  const reach = useReach();
   if (p.do_not_contact) return <span className="text-sm whitespace-nowrap text-danger">Do not contact</span>;
   const email = emailState(p);
   const linkedin = safeLinkedIn(p.linkedin_url);
@@ -28,10 +30,10 @@ export function ReachCell({ p, now, onCall, tour }: { p: ProspectListItem; now: 
     <span data-tour={tour} className="flex items-center gap-0.5" onClick={(event) => event.stopPropagation()}>
       {p.email ? (
         <Tooltip content={`${p.email}: ${email.hint}`}>
-          <a href={gmailCompose(p.email)} target="_blank" rel="noreferrer" aria-label={`Email: ${email.label}`} className={cn(ICON, "relative", email.sendable ? "text-fg" : "text-fg-subtle")}>
+          <button type="button" onClick={() => reach.email({ prospectId: p.id, name: p.name })} aria-label={`Email: ${email.label}`} className={cn(ICON, "relative", email.sendable ? "text-fg" : "text-fg-subtle")}>
             <Mail aria-hidden className="size-3.5" />
             {email.sendable ? null : <span aria-hidden className="absolute h-px w-4 rotate-45 bg-danger" />}
-          </a>
+          </button>
         </Tooltip>
       ) : (
         <span className="size-6 shrink-0" />
@@ -46,14 +48,35 @@ export function ReachCell({ p, now, onCall, tour }: { p: ProspectListItem; now: 
         <span className="size-6 shrink-0" />
       )}
       {linkedin ? (
-        <a href={linkedin} target="_blank" rel="noreferrer" aria-label="LinkedIn profile" className={cn(ICON, "text-fg-muted")}>
-          <Linkedin aria-hidden className="size-3.5" />
-        </a>
+        <Tooltip content="LinkedIn message">
+          <button type="button" onClick={() => reach.linkedin({ prospectId: p.id, name: p.name })} aria-label="LinkedIn message" className={cn(ICON, "text-fg-muted")}>
+            <Linkedin aria-hidden className="size-3.5" />
+          </button>
+        </Tooltip>
       ) : (
         <span className="size-6 shrink-0" />
       )}
       {clock && p.phone ? <span className={cn("ml-1 text-xs whitespace-nowrap tabular-nums", clock.working ? "text-fg-muted" : "text-fg-subtle")}>{clock.time}</span> : null}
       {p.phone_status === "invalid" ? <Tag color="red">Invalid</Tag> : null}
     </span>
+  );
+}
+
+/** The address in the Email column: click it to write to them. */
+export function EmailAddress({ p }: { p: ProspectListItem }) {
+  const reach = useReach();
+  return (
+    <button
+      type="button"
+      title={`Email ${p.email}`}
+      onClick={(event) => {
+        event.stopPropagation();
+        reach.email({ prospectId: p.id, name: p.name });
+      }}
+      className="flex min-w-0 items-center gap-1.5 text-left text-fg hover:underline"
+    >
+      <Mail aria-hidden className="size-3.5 shrink-0 text-fg-subtle" />
+      <span className="truncate">{p.email}</span>
+    </button>
   );
 }

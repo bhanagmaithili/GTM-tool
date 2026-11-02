@@ -5,10 +5,12 @@
  * OpenAPI spec version: 2
  */
 import type { ReplyCategory } from './replyCategory';
+import type { ReplyMessageId } from './replyMessageId';
 import type { Callable } from './callable';
 import type { ReplySnippet } from './replySnippet';
 import type { ReplySubject } from './replySubject';
 import type { ReplySummary } from './replySummary';
+import type { ReplyThreadId } from './replyThreadId';
 
 /**
  * A prospect wrote back and you haven't touched them since.
@@ -18,6 +20,8 @@ export interface Reply {
   at: string;
   /** What the Reply Agent says this reply is, for a campaign reply it has read. */
   category?: ReplyCategory;
+  /** Their email's Message-ID, so your answer lands in the same conversation. */
+  message_id?: ReplyMessageId;
   /** Review & send has this reply waiting for your decision. */
   on_review_send?: boolean;
   prospect: Callable;
@@ -25,4 +29,6 @@ export interface Reply {
   subject: ReplySubject;
   /** The Reply Agent's summary of it. */
   summary?: ReplySummary;
+  /** Gmail's thread, when it came to your own mailbox. Another mailbox's thread can't be used. */
+  thread_id?: ReplyThreadId;
 }

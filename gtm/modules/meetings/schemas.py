@@ -34,6 +34,7 @@ class MeetingAttendee(BaseModel):
     seniority: Seniority | None
     prospect_id: uuid.UUID | None
     linkedin_url: str | None
+    phone: str | None = None
 
 
 class Speaker(BaseModel):

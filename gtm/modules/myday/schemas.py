@@ -104,6 +104,8 @@ class Reply(BaseModel):
     category: str | None = Field(None, description="What the Reply Agent says this reply is, for a campaign reply it has read.")
     summary: str | None = Field(None, description="The Reply Agent's summary of it.")
     on_review_send: bool = Field(False, description="Review & send has this reply waiting for your decision.")
+    message_id: str | None = Field(None, description="Their email's Message-ID, so your answer lands in the same conversation.")
+    thread_id: str | None = Field(None, description="Gmail's thread, when it came to your own mailbox. Another mailbox's thread can't be used.")
 
 
 class Suggestion(BaseModel):

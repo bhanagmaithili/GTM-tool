@@ -9,7 +9,8 @@ import { useGetDeal, useGetDealOptions } from "@/shared/api/generated/deals/deal
 import type { MeetingDetail, TeamMember } from "@/shared/api/generated/model";
 import { Button, Input, Select } from "@/shared/ui";
 import { Block } from "./BriefSections";
-import { gmailDraft, theirEmails } from "./followUp";
+import { useReach } from "@/features/reach/reach";
+import { theirEmails } from "./followUp";
 
 interface Props {
   meeting: MeetingDetail;
@@ -33,6 +34,7 @@ export function OutcomeNextMoves({ meeting: m, held, missed, canEdit, team, meId
   const [task, setTask] = useState<string | null>(null);
   const d = deal.data;
   const suggested = d ? SUGGESTED_NEXT[d.stage] : undefined;
+  const reach = useReach();
   const to = theirEmails(m.attendees);
   const record = m.deal ? { type: "deal" as const, id: m.deal.id, name: m.deal.name } : m.account ? { type: "company" as const, id: m.account.id, name: m.account.name } : undefined;
   if (!canEdit || (!held && !missed)) return null;
@@ -93,18 +95,17 @@ export function OutcomeNextMoves({ meeting: m, held, missed, canEdit, team, meId
         ) : null}
         <div className="flex flex-wrap gap-2">
           {to.length ? (
-            <Button asChild size="sm">
-              <a
-                href={gmailDraft(
-                  missed
-                    ? { to, subject: `New time for ${m.title}?`, body: "Hi,\n\nSorry we missed each other today. Would one of these times work instead?\n\n- \n- \n\nThanks," }
-                    : { to, subject: `Thank you: ${m.title}`, body: "" },
-                )}
-                target="_blank"
-                rel="noreferrer"
-              >
-                <Mail /> {missed ? "Email them a new time" : "Email a thank-you"}
-              </a>
+            <Button
+              size="sm"
+              onClick={() =>
+                reach.email({
+                  to: to.join(", "),
+                  dealId: m.deal?.id,
+                  ...(missed ? { subject: `New time for ${m.title}?`, body: "Hi,\n\nSorry we missed each other today. Would one of these times work instead?\n\n- \n- \n\nThanks," } : { subject: `Thank you: ${m.title}` }),
+                })
+              }
+            >
+              <Mail /> {missed ? "Email them a new time" : "Email a thank-you"}
             </Button>
           ) : null}
           {record ? (

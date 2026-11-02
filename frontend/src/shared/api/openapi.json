@@ -7137,6 +7137,31 @@
         "title": "CatchUp",
         "type": "object"
       },
+      "ChannelReach": {
+        "properties": {
+          "live": {
+            "title": "Live",
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why not, in plain words.",
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "live"
+        ],
+        "title": "ChannelReach",
+        "type": "object"
+      },
       "ChannelRow": {
         "properties": {
           "added": {
@@ -21706,6 +21731,17 @@
             "title": "Organizer",
             "type": "boolean"
           },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
           "prospect_id": {
             "anyOf": [
               {
@@ -30968,6 +31004,39 @@
         "title": "ProspectPatch",
         "type": "object"
       },
+      "ProspectReach": {
+        "description": "What a person's own buttons may do for this prospect, by channel.",
+        "properties": {
+          "call": {
+            "$ref": "#/components/schemas/ChannelReach"
+          },
+          "email": {
+            "$ref": "#/components/schemas/ChannelReach"
+          },
+          "linkedin": {
+            "$ref": "#/components/schemas/ChannelReach"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Something to know before writing, that doesn't stop them.",
+            "title": "Note"
+          }
+        },
+        "required": [
+          "email",
+          "call",
+          "linkedin"
+        ],
+        "title": "ProspectReach",
+        "type": "object"
+      },
       "ProspectReview": {
         "properties": {
           "decision": {
@@ -33246,6 +33315,18 @@
             "description": "What the Reply Agent says this reply is, for a campaign reply it has read.",
             "title": "Category"
           },
+          "message_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Their email's Message-ID, so your answer lands in the same conversation.",
+            "title": "Message Id"
+          },
           "on_review_send": {
             "default": false,
             "description": "Review & send has this reply waiting for your decision.",
@@ -33288,6 +33369,18 @@
             ],
             "description": "The Reply Agent's summary of it.",
             "title": "Summary"
+          },
+          "thread_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Gmail's thread, when it came to your own mailbox. Another mailbox's thread can't be used.",
+            "title": "Thread Id"
           }
         },
         "required": [
@@ -39943,6 +40036,17 @@
             "title": "Id",
             "type": "string"
           },
+          "linkedin_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linkedin Url"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -39957,6 +40061,17 @@
               }
             ],
             "title": "Persona"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
           },
           "role": {
             "anyOf": [
@@ -60407,6 +60522,50 @@
           }
         },
         "summary": "Get Prospect Meetings",
+        "tags": [
+          "prospects"
+        ]
+      }
+    },
+    "/api/v2/prospects/{prospect_id}/reach": {
+      "get": {
+        "description": "Whether Email, Call and LinkedIn are live for them, and why not. The same rule the send route checks.",
+        "operationId": "get_prospect_reach",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "prospect_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Prospect Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProspectReach"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Prospect Reach",
         "tags": [
           "prospects"
         ]

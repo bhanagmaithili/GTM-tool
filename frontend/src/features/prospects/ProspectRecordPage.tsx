@@ -11,6 +11,7 @@ import { Button, Dialog, EmptyState, ErrorState, Page, Skeleton, Tabs, TabsConte
 import { accountsPersona, usesReviewerViews } from "@/features/accounts/persona";
 import { CallScreen, type CallTarget } from "@/features/calls/CallScreen";
 import { EnrollDialog } from "@/features/sequences/EnrollDialog";
+import { useReach } from "@/features/reach/reach";
 import { LogTouchDialog, type TouchChannel } from "@/features/sequences/LogTouchDialog";
 import { RecordTasks } from "@/features/tasks/RecordTasks";
 import { canAskForContacts, canAssignProspect, canDeleteProspect, canEditProspect, canLogCall, canReview, isRep } from "./access";
@@ -63,6 +64,9 @@ function ProspectRecord({ prospect, options, team, me, back }: RecordProps) {
   const [deleting, setDeleting] = useState(false);
   const [enrolling, setEnrolling] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(() => params.get("tab") === "history");
+  const reach = useReach();
+  const doStep = (channel: TouchChannel, taskId: string, initial?: string) =>
+    channel === "linkedin" ? reach.linkedin({ prospectId: prospect.id, name: prospect.name, taskId, initial }) : setTouch({ channel, taskId, initial });
   const save = useProspectPatch(prospect);
   const canCall = canLogCall(me, prospect);
   const canAct = Boolean(me && !me.impersonated_by && (me.is_admin || isRep(me)));
@@ -131,7 +135,7 @@ function ProspectRecord({ prospect, options, team, me, back }: RecordProps) {
                 isOwner={isOwner}
                 onCall={() => setCall({ prospectId: prospect.id, dialOnOpen: true })}
                 onCallStep={(taskId) => setCall({ prospectId: prospect.id, cadenceTaskId: taskId, dialOnOpen: true })}
-                onTouchStep={(channel, taskId) => setTouch({ channel, taskId })}
+                onTouchStep={(channel, taskId) => doStep(channel, taskId)}
                 onSequence={() => setEnrolling(true)}
                 onComment={() => openTab("activity")}
               />
@@ -147,7 +151,7 @@ function ProspectRecord({ prospect, options, team, me, back }: RecordProps) {
                 toCalls={tabParam === "calls"}
                 onLogCall={() => setCall({ prospectId: prospect.id, dialOnOpen: false })}
                 onCallStep={(taskId) => setCall({ prospectId: prospect.id, cadenceTaskId: taskId, dialOnOpen: true })}
-                onTouchStep={(channel, taskId, initial) => setTouch({ channel, taskId, initial })}
+                onTouchStep={doStep}
               />
             </TabsContent>
             <TabsContent value="tasks" className="py-5">

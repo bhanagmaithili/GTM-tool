@@ -39,6 +39,7 @@ import type {
   ProspectIntel,
   ProspectOptions,
   ProspectPatch,
+  ProspectReach,
   ProspectReview,
   ProspectSummary,
   RecordMeetings,
@@ -1346,6 +1347,107 @@ export function useGetProspectMeetings<TData = Awaited<ReturnType<typeof getPros
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetProspectMeetingsQueryOptions(prospectId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Whether Email, Call and LinkedIn are live for them, and why not. The same rule the send route checks.
+ * @summary Get Prospect Reach
+ */
+export const getGetProspectReachUrl = (prospectId: string,) => {
+
+
+  
+
+  return `/api/v2/prospects/${prospectId}/reach`
+}
+
+export const getProspectReach = async (prospectId: string, options?: RequestInit): Promise<ProspectReach> => {
+  
+  return apiFetch<ProspectReach>(getGetProspectReachUrl(prospectId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetProspectReachQueryKey = (prospectId?: string,) => {
+    return [
+    `/api/v2/prospects/${prospectId}/reach`
+    ] as const;
+    }
+
+    
+export const getGetProspectReachQueryOptions = <TData = Awaited<ReturnType<typeof getProspectReach>>, TError = HTTPValidationError>(prospectId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectReach>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetProspectReachQueryKey(prospectId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getProspectReach>>> = ({ signal }) => getProspectReach(prospectId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(prospectId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getProspectReach>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetProspectReachQueryResult = NonNullable<Awaited<ReturnType<typeof getProspectReach>>>
+export type GetProspectReachQueryError = HTTPValidationError
+
+
+export function useGetProspectReach<TData = Awaited<ReturnType<typeof getProspectReach>>, TError = HTTPValidationError>(
+ prospectId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectReach>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProspectReach>>,
+          TError,
+          Awaited<ReturnType<typeof getProspectReach>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetProspectReach<TData = Awaited<ReturnType<typeof getProspectReach>>, TError = HTTPValidationError>(
+ prospectId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectReach>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProspectReach>>,
+          TError,
+          Awaited<ReturnType<typeof getProspectReach>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetProspectReach<TData = Awaited<ReturnType<typeof getProspectReach>>, TError = HTTPValidationError>(
+ prospectId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectReach>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Prospect Reach
+ */
+
+export function useGetProspectReach<TData = Awaited<ReturnType<typeof getProspectReach>>, TError = HTTPValidationError>(
+ prospectId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectReach>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetProspectReachQueryOptions(prospectId,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

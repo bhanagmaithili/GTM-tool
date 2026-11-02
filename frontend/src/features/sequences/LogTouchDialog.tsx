@@ -39,7 +39,7 @@ interface Props {
   initial?: string;
 }
 
-/** Log a touch made outside the CRM, so the prospect's progress, sequence and reports see it. */
+/** Log a touch made outside the CRM, so the prospect's progress, sequence and reports see it. It sends nothing: writing to someone is features/reach. */
 export function LogTouchDialog({ channel, prospect, onClose, dealId, cadenceTaskId, initial }: Props) {
   const { data: options } = useGetCallOptions({ query: { staleTime: 5 * 60_000 } });
   const sequences = useGetProspectSequences(prospect.id, { query: { enabled: channel !== null, staleTime: 30_000 } });
@@ -114,7 +114,7 @@ export function LogTouchDialog({ channel, prospect, onClose, dealId, cadenceTask
   // The step's own message, filled in for them, to copy.
   const drafted = cadenceTaskId ? sequences.data?.current?.runs.find((run) => run.task_id === cadenceTaskId)?.body : null;
   const open = channel === "linkedin" ? linkedin : channel === "email" ? (prospect.email ? gmailCompose(prospect.email) : null) : whatsapp;
-  const openLabel = channel === "linkedin" ? "Open LinkedIn profile" : channel === "email" ? "Write it in Gmail" : "Open the WhatsApp chat";
+  const openLabel = channel === "linkedin" ? "Open in LinkedIn" : channel === "email" ? "Open in Gmail" : "Open the WhatsApp chat";
 
   return (
     <Dialog
@@ -134,6 +134,7 @@ export function LogTouchDialog({ channel, prospect, onClose, dealId, cadenceTask
       }
     >
       <div className="flex flex-col gap-4 text-sm">
+        <p className="text-fg-muted">This records something you already did. Nothing goes to them.</p>
         {open ? (
           <a href={open} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 self-start text-accent hover:underline">
             {openLabel} <ExternalLink aria-hidden className="size-3.5" />

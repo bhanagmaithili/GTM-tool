@@ -117,7 +117,7 @@ async def test_the_record_carries_meddpicc_evidence_stakeholders_and_the_stage_j
     assert dims["metrics"]["flag"] == "green" and dims["metrics"]["notes"] == "Saves 2 FTEs"
     assert dims["champion"]["flag"] == "yellow" and dims["champion"]["ai_reason"] == "Named in two calls"
     assert body["meddpicc"]["forecast_category"] == "pipeline" and "Economic Buyer" in body["meddpicc"]["blockers"]
-    assert body["stakeholders"] == [{"id": str(champion), "name": "Cam Pion", "title": "Head of PS", "email": body["stakeholders"][0]["email"], "persona": "technical_evaluator", "buying_role": "champion", "role": "champion"}]
+    assert body["stakeholders"] == [{"id": str(champion), "name": "Cam Pion", "title": "Head of PS", "email": body["stakeholders"][0]["email"], "phone": None, "linkedin_url": None, "persona": "technical_evaluator", "buying_role": "champion", "role": "champion"}]
     assert [v["stage"] for v in body["journey"]] == ["demo_done", "closed_lost"]
     assert body["journey"][0]["left_at"] == body["journey"][1]["entered_at"] and body["journey"][1]["by"]["name"] == "Ana AE"
     assert (body["close_reason"], body["close_reason_detail"]) == ("pricing", "Went with a cheaper tool")

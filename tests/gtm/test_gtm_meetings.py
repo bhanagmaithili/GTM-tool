@@ -127,7 +127,7 @@ async def test_prep_counts_the_agents_brief_and_the_fallback_prep_not_what_older
 async def test_a_meeting_shows_who_is_in_the_room_its_prep_its_outcome_and_the_earlier_ones(api, db_session):
     me = await make_user(db_session, role="ae")
     account = await make_account(db_session, name="Room Co")
-    known = await make_prospect(db_session, account, first_name="Kim", last_name="Ray", title="VP Professional Services", email="kim@room.example")
+    known = await make_prospect(db_session, account, first_name="Kim", last_name="Ray", title="VP Professional Services", email="kim@room.example", phone="+1 415 555 0100")
     now = utc_now_naive()
     earlier = await _meeting(db_session, "Intro", scheduled_at=now - timedelta(days=10), status="completed", company_id=account, ai_summary="Agreed to a demo.")
     meeting = await _meeting(
@@ -149,6 +149,7 @@ async def test_a_meeting_shows_who_is_in_the_room_its_prep_its_outcome_and_the_e
 
     assert [(a["name"], a["internal"], a["seniority"]) for a in d["attendees"]] == [("Kim Ray", False, "vp"), ("Sam Lee", False, "exec"), ("Rep", True, None)]
     assert d["attendees"][0]["prospect_id"] == str(known) and d["attendees"][0]["title"] == "VP Professional Services"
+    assert d["attendees"][0]["phone"] == "+1 415 555 0100"
     assert d["top_seniority"] == "exec" and d["external_count"] == 2
     assert d["level"]["suggestion"]["level"] == "L3" and d["level"]["suggestion"]["confidence"] == "high"
     assert d["research"] is None and d["prep"] == {"agent_brief": False, "researched": False, "brief_due": False} and d["recording"]["follow_up_email_draft"] == "Hi Kim"

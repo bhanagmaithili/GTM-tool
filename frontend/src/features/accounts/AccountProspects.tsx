@@ -4,7 +4,8 @@ import { ListPlus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
-import { canAssignProspect, canEditProspect } from "@/features/prospects/access";
+import { canAssignProspect, canEditProspect, canLogCall } from "@/features/prospects/access";
+import { useReach } from "@/features/reach/reach";
 import { ProspectBulkBar } from "@/features/prospects/ProspectBulkBar";
 import { prospectColumns } from "@/features/prospects/prospectColumns";
 import { ProspectStatusDialog } from "@/features/prospects/ProspectStatusDialog";
@@ -52,6 +53,7 @@ export function AccountProspects({ account, onSequence }: Props) {
   const filters = useMemo(() => ({ account_id: account.id, ...(q ? { q } : {}), ...(lateOnly ? { outreach: "late" as const } : {}) }), [account.id, lateOnly, q]);
   const prospects = useListProspects({ ...filters, limit: PAGE, offset }, { query: { placeholderData: keepPreviousData } });
   const total = prospects.data?.total ?? 0;
+  const reach = useReach();
   const selection = useProspectSelection(prospects.data?.items, total, filters);
   const timeline = useGetCampaignTimeline({ account_id: account.id });
   const byPerson = useMemo(() => new Map((timeline.data?.rows ?? []).map((row) => [row.prospect_id, row])), [timeline.data]);
@@ -62,6 +64,7 @@ export function AccountProspects({ account, onSequence }: Props) {
     const shown = prospectColumns({
       options,
       team,
+      onCall: canLogCall(me, { owner: null, sdr: null }) ? (p) => reach.call({ prospectId: p.id, phone: p.phone, dialOnOpen: true }) : undefined,
       canEdit: (p) => canEditProspect(me, p),
       canAssign: (p) => canAssignProspect(me, p),
       onStatus: setStatusFor,
@@ -73,7 +76,7 @@ export function AccountProspects({ account, onSequence }: Props) {
     const outreach: ColumnDef<ProspectListItem, unknown> = { id: "outreach", header: "Outreach", cell: ({ row: { original: p } }) => <PersonPaceCell row={byPerson.get(p.id)} back={back} viewer={{ id: me?.id, isAdmin: me?.is_admin, canAct: canEditProspect(me, p) }} /> };
     // Who they are, then how it's gone with them, before the ways to reach them.
     return [...shown.slice(0, 1), touches, outreach, ...shown.slice(1)];
-  }, [back, byPerson, me, now, options, team]);
+  }, [back, byPerson, me, now, options, reach, team]);
 
   return (
     <div className="flex flex-col gap-3">

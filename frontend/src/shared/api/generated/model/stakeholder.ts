@@ -6,7 +6,9 @@
  */
 import type { StakeholderBuyingRole } from './stakeholderBuyingRole';
 import type { StakeholderEmail } from './stakeholderEmail';
+import type { StakeholderLinkedinUrl } from './stakeholderLinkedinUrl';
 import type { StakeholderPersona } from './stakeholderPersona';
+import type { StakeholderPhone } from './stakeholderPhone';
 import type { StakeholderRole } from './stakeholderRole';
 import type { StakeholderTitle } from './stakeholderTitle';
 
@@ -15,8 +17,10 @@ export interface Stakeholder {
   buying_role: StakeholderBuyingRole;
   email: StakeholderEmail;
   id: string;
+  linkedin_url?: StakeholderLinkedinUrl;
   name: string;
   persona: StakeholderPersona;
+  phone?: StakeholderPhone;
   role: StakeholderRole;
   title: StakeholderTitle;
 }

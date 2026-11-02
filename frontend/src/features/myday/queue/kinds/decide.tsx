@@ -1,6 +1,6 @@
 import { BriefcaseBusiness, Mail, Phone } from "lucide-react";
 
-import { gmailCompose } from "@/features/prospects/links";
+import { replySubject } from "@/features/reach/reach";
 import { ZippyMark } from "@/features/zippy/ZippyMark";
 import { formatDate, formatRelative, humanize } from "@/shared/lib/format";
 import { Button, MenuItem, type TagColor } from "@/shared/ui";
@@ -62,10 +62,12 @@ function replyParts(item: ItemOf<"reply">, ctx: RowContext): RowParts {
           Decide
         </PrimaryLink>
       ) : person.email ? (
-        <Button asChild size="sm" variant={ink}>
-          <a href={gmailCompose(person.email)} target="_blank" rel="noreferrer">
-            <Mail /> Reply
-          </a>
+        <Button
+          size="sm"
+          variant={ink}
+          onClick={() => ctx.email({ prospectId: person.id, name: person.name, to: person.email, reply: true, said: reply.snippet, subject: replySubject(reply.subject), threadId: reply.thread_id, inReplyTo: reply.message_id })}
+        >
+          <Mail /> Reply
         </Button>
       ) : (
         <PrimaryLink to={`/prospects/${person.id}`} ink={ink}>

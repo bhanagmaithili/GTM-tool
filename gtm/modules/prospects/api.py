@@ -13,7 +13,7 @@ from gtm.modules.engagement.schemas import EngagementDetail
 from gtm.modules.meetings import records as meeting_records
 from gtm.modules.meetings.records import RecordMeetings
 from gtm.modules.prospect_runs.schemas import FindStarted
-from gtm.modules.prospects import commands, decide, history, intel, more_contacts, service
+from gtm.modules.prospects import commands, decide, history, intel, more_contacts, reach, service
 from gtm.modules.prospects.repo import ProspectFilters
 from gtm.modules.prospects.schemas import (
     DeletedProspect,
@@ -22,6 +22,7 @@ from gtm.modules.prospects.schemas import (
     ProspectIntel,
     ProspectListItem,
     ProspectOptions,
+    ProspectReach,
     ProspectPatch,
     ProspectSort,
     ProspectSummary,
@@ -213,6 +214,12 @@ async def review_prospect(prospect_id: uuid.UUID, body: ProspectReview, session:
 async def find_prospect_email(prospect_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> FindStarted:
     """Ask the Contact Fixer for this person's email. Spends MoltSets credits."""
     return await decide.find_email(session, actor, prospect_id, utc_now_naive())
+
+
+@router.get("/{prospect_id}/reach", response_model=ProspectReach)
+async def get_prospect_reach(prospect_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> ProspectReach:
+    """Whether Email, Call and LinkedIn are live for them, and why not. The same rule the send route checks."""
+    return await reach.for_prospect(session, prospect_id)
 
 
 @router.get("/{prospect_id}/history", response_model=list[ProspectHistoryEntry])

@@ -49,7 +49,7 @@ _deal_state = table("deal_cycle_state", column("deal_id", UUID), column("brief",
 _activities = table(
     "activities",
     column("id", UUID), column("contact_id", UUID), column("deal_id", UUID), column("type", String), column("source", String),
-    column("content", Text), column("email_subject", String), column("email_from", String), column("created_by_id", UUID),
+    column("content", Text), column("email_subject", String), column("email_from", String), column("email_message_id", String), column("created_by_id", UUID),
     column("created_at"), column("metadata", JSONB),
 )  # fmt: skip
 _assignments = table(
@@ -242,7 +242,7 @@ async def replies(session: AsyncSession, me: uuid.UUID, day: LocalDay) -> list[R
     event = func.coalesce(act.c.metadata["event_type"].astext, act.c.metadata["event"].astext)
     rows = (
         await session.execute(
-            select(contacts, act.c.id.label("activity_id"), act.c.email_subject, act.c.content, act.c.created_at.label("replied_at"), act.c.metadata.label("said"))
+            select(contacts, act.c.id.label("activity_id"), act.c.email_subject, act.c.email_message_id, act.c.content, act.c.created_at.label("replied_at"), act.c.metadata.label("said"))
             .join(contacts, contacts.c.id == act.c.contact_id)
             .where(owned_by(me), act.c.created_at >= day.now - REPLY_WINDOW, event == "reply_received", contacts.c.do_not_contact.is_not(True))
             .order_by(act.c.created_at.desc())
@@ -266,7 +266,8 @@ async def replies(session: AsyncSession, me: uuid.UUID, day: LocalDay) -> list[R
     deciding = set((await session.scalars(select(_tasks.c.system_key).where(_tasks.c.system_key.in_(keys), _tasks.c.status == "open"))).all()) if keys else set()
     return [
         Reply(activity_id=r.activity_id, prospect=people[r.id], subject=r.email_subject, snippet=(r.content or "")[:240] or None, at=r.replied_at,
-              category=REPLY_CATEGORIES.get((r.said or {}).get("reply_category")), summary=(r.said or {}).get("reply_summary"), on_review_send=f"{REPLY_KEY}{r.activity_id}" in deciding)  # fmt: skip
+              category=REPLY_CATEGORIES.get((r.said or {}).get("reply_category")), summary=(r.said or {}).get("reply_summary"), on_review_send=f"{REPLY_KEY}{r.activity_id}" in deciding,
+              message_id=r.email_message_id, thread_id=(r.said or {}).get("gmail_thread_id") if (r.said or {}).get("synced_by_user_id") == str(me) else None)  # fmt: skip
         for r in waiting
     ]
 

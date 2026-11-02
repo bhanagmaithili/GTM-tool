@@ -1,0 +1,221 @@
+import { useQuery } from "@tanstack/react-query";
+import { ExternalLink, Send } from "lucide-react";
+import { useState } from "react";
+
+import { sequenceStatusAfterEmail } from "@/features/calls/callRules";
+import { useRefreshTouches } from "@/features/calls/useRefreshTouches";
+import { EmailCheckBox } from "@/features/prospects/EmailCheckBox";
+import { gmailDraft, MAX_GMAIL_BODY } from "@/features/prospects/links";
+import { useGetProspect, useGetProspectReach } from "@/shared/api/generated/prospects/prospects";
+import { createActivity, saveEmailLog } from "@/shared/api/legacyCalls";
+import { gmailConnectUrl, gmailStatus, sendEmail, type EmailSend } from "@/shared/api/legacyWork";
+import { useMe } from "@/shared/session/me";
+import { Button, Dialog, Field, Input, Textarea, toast } from "@/shared/ui";
+import { GuardFooter } from "./GuardFooter";
+import { useCloseGuard, type EmailTarget } from "./reach";
+
+const list = (addresses: string) => addresses.split(",").map((address) => address.trim()).filter(Boolean);
+const message = (error: unknown, fallback: string) => (error instanceof Error && error.message ? error.message : fallback);
+const includes = (addresses: string, one: string | null | undefined) => Boolean(one) && list(addresses.toLowerCase()).includes((one as string).toLowerCase());
+
+/** Write an email and send it from your own Gmail, or carry it to Gmail. It lands on their timeline; nothing goes until you press Send. */
+export function EmailDialog({ target, onClose }: { target: EmailTarget; onClose: () => void }) {
+  const prospectId = target.prospectId ?? "";
+  const known = Boolean(prospectId);
+  const { data: me } = useMe();
+  const prospect = useGetProspect(prospectId, { query: { enabled: known } });
+  const reach = useGetProspectReach(prospectId, { query: { enabled: known, staleTime: 30_000 } });
+  const gmail = useQuery({ queryKey: ["gmail-status"], queryFn: gmailStatus, staleTime: 5 * 60_000 });
+  const refresh = useRefreshTouches();
+  const p = prospect.data;
+  const [typedTo, setTo] = useState<string | null>(null);
+  const [cc, setCc] = useState(target.cc ?? "");
+  const [subject, setSubject] = useState(target.subject ?? "");
+  const [body, setBody] = useState(target.body ?? "");
+  const [sending, setSending] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  // The server said no to who it's addressed to: no Send and no Gmail, until the address changes.
+  const [refused, setRefused] = useState(false);
+  const [opened, setOpened] = useState(false);
+  const to = typedTo ?? target.to ?? p?.email ?? "";
+
+  const readOnly = Boolean(me?.impersonated_by);
+  const stopped = reach.data && !reach.data.email.live ? reach.data.email.reason : null;
+  const connected = Boolean(gmail.data?.connected);
+  const canSend = connected && Boolean(gmail.data?.has_send_scope);
+  const ready = to.trim() && subject.trim() && body.trim();
+  const dirty = !opened && body !== (target.body ?? "") && Boolean(body.trim());
+  const guard = useCloseGuard(dirty, onClose);
+  // The address's own warning, only when there's something to say about the address this is going to.
+  const check = p?.email_check;
+  const flagged = Boolean(check && includes(to, p?.email) && (check.doubts?.length || (check.state && check.state !== "none")));
+  const name = target.name ?? p?.name;
+  const title = target.reply ? (name ? `Reply to ${name}` : "Reply") : name ? `Email ${name}` : "New email";
+  const description = readOnly
+    ? "You're viewing as someone else, so this is read-only."
+    : canSend && !stopped
+      ? `From your Gmail: ${gmail.data?.email_address ?? "your own address"}. It goes on their timeline.`
+      : undefined;
+
+  const send = async () => {
+    setSending(true);
+    setFailed(null);
+    const email: EmailSend = {
+      to: to.trim(),
+      subject: subject.trim(),
+      body,
+      ...(target.dealId ? { deal_id: target.dealId } : {}),
+      // If they changed the address, the server works out whose timeline it belongs on.
+      ...(known && includes(to, p?.email) ? { contact_id: prospectId } : {}),
+      ...(cc.trim() ? { cc: cc.trim() } : {}),
+      ...(target.threadId ? { thread_id: target.threadId } : {}),
+      ...(target.inReplyTo ? { in_reply_to: target.inReplyTo, references: target.inReplyTo } : {}),
+    };
+    try {
+      await sendEmail(email);
+      toast.success("Email sent", { description: `It went from your Gmail to ${to.trim()}, and it's on their timeline.` });
+      refresh({ prospectId: known ? prospectId : null, dealId: target.dealId });
+      target.onSent?.();
+      onClose();
+    } catch (error) {
+      const words = message(error, "The email didn't send, so nothing went to them.");
+      setFailed(words);
+      setRefused(words.startsWith("Not sent"));
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const openInGmail = () => {
+    setOpened(true);
+    if (body.length > MAX_GMAIL_BODY) toast.warning("Only the first 6,000 characters carried over to Gmail");
+  };
+
+  // Gmail can't see it from here, so the rep says it went. Only with no connected Gmail: a connected one logs it by itself.
+  const markSent = async () => {
+    setSending(true);
+    const now = new Date().toISOString();
+    try {
+      await saveEmailLog(prospectId, { status: "sent", last_at: now, count: 1 }, sequenceStatusAfterEmail("sent", p?.sequence_status ?? null));
+      await createActivity({
+        type: "email",
+        source: "manual",
+        content: `Sent: ${subject.trim() || body.trim().slice(0, 200)} (${name ?? to})`,
+        contact_id: prospectId,
+        ...(target.dealId ? { deal_id: target.dealId } : {}),
+        event_metadata: { event_type: "manual_email_logged", email_status: "sent", logged_at: now },
+      });
+      toast.success("Email logged", { description: "You sent it from Gmail. It's on their timeline." });
+      refresh({ prospectId, dealId: target.dealId });
+      onClose();
+    } catch (error) {
+      setFailed(message(error, "It wasn't logged"));
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const connect = async () => {
+    try {
+      window.location.assign((await gmailConnectUrl()).url);
+    } catch (error) {
+      toast.error(message(error, "Couldn't start the Gmail connection"));
+    }
+  };
+
+  const footer = guard.asking ? (
+    <GuardFooter onDiscard={guard.discard} onKeep={guard.keep} />
+  ) : readOnly || stopped ? (
+    <Button onClick={onClose}>Close</Button>
+  ) : (
+    <>
+      {refused ? null : (
+        <Button asChild variant="ghost" className="mr-auto">
+          <a href={gmailDraft({ to: list(to), cc: list(cc), subject, body })} target="_blank" rel="noreferrer" onClick={openInGmail}>
+            Open in Gmail <ExternalLink aria-hidden />
+          </a>
+        </Button>
+      )}
+      <Button variant="ghost" onClick={guard.close}>
+        {opened ? "Close" : "Cancel"}
+      </Button>
+      {opened && gmail.data && !connected && known ? (
+        <Button variant={canSend ? "secondary" : "primary"} loading={sending} onClick={() => void markSent()}>
+          Mark sent
+        </Button>
+      ) : null}
+      {canSend ? (
+        <Button variant="primary" disabled={!ready || refused || (known && reach.isPending)} loading={sending} onClick={() => void send()}>
+          <Send /> Send
+        </Button>
+      ) : null}
+    </>
+  );
+
+  return (
+    <Dialog open onOpenChange={(next) => !next && !sending && guard.close()} title={title} description={description} className="w-[min(40rem,calc(100vw-2rem))]" footer={footer}>
+      {stopped ? (
+        <p role="alert" className="rounded-md bg-warning-soft px-3 py-2 text-sm text-fg">
+          {stopped} Nothing can be sent to them from the CRM.
+        </p>
+      ) : (
+        <div className="flex flex-col gap-3">
+          {reach.data?.note ? <p className="rounded-md bg-surface-overlay px-3 py-2 text-sm text-fg-muted">{reach.data.note}</p> : null}
+          {gmail.data && !canSend && !readOnly ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-surface-overlay px-3 py-2 text-sm text-fg">
+              <span>{connected ? "Your Gmail isn't allowed to send from the CRM yet." : "Your Gmail isn't connected, so this can't send from here."} You can still open it in Gmail.</span>
+              <Button size="xs" onClick={() => void connect()}>
+                {connected ? "Allow Gmail to send" : "Connect Gmail"}
+              </Button>
+            </div>
+          ) : null}
+          {failed ? (
+            <p role="alert" className="rounded-md bg-warning-soft px-3 py-2 text-sm break-words text-fg">
+              {failed}
+            </p>
+          ) : null}
+          {opened ? (
+            <p role="status" className="rounded-md bg-surface-overlay px-3 py-2 text-sm text-fg">
+              {connected
+                ? "Sent it from Gmail? It lands on their timeline by itself within about 10 minutes."
+                : known
+                  ? "Your Gmail isn't connected, so the CRM can't see what you send there. Once it's gone, mark it sent."
+                  : "Your Gmail isn't connected, so the CRM won't see this email."}
+            </p>
+          ) : null}
+          {target.said ? <p className="line-clamp-4 rounded-md border border-line px-3 py-2 text-sm whitespace-pre-wrap text-fg-muted">{target.said}</p> : null}
+          {flagged && p?.email_check ? (
+            <EmailCheckBox contactId={p.id} check={p.email_check} sendable={p.email_sendable} readOnly={readOnly} onChanged={() => void prospect.refetch()} />
+          ) : null}
+          <fieldset disabled={readOnly || sending} className="flex flex-col gap-3">
+            <Field label="To">
+              <Input
+                value={to}
+                onChange={(event) => {
+                  setTo(event.target.value);
+                  setRefused(false);
+                }}
+                placeholder="name@company.com"
+              />
+            </Field>
+            <Field label="CC" hint={target.dealId ? "Comma-separated. Keep the deal's address on so the thread stays mapped to it." : undefined}>
+              <Input
+                value={cc}
+                onChange={(event) => {
+                  setCc(event.target.value);
+                  setRefused(false);
+                }}
+              />
+            </Field>
+            <Field label="Subject">
+              <Input value={subject} onChange={(event) => setSubject(event.target.value)} />
+            </Field>
+            <Field label="Message">
+              <Textarea rows={10} value={body} onChange={(event) => setBody(event.target.value)} />
+            </Field>
+          </fieldset>
+        </div>
+      )}
+    </Dialog>
+  );
+}

@@ -14,7 +14,8 @@ import { FindEmail } from "./FindEmail";
 import { LocalTime, OptionTag, ProspectOwnerCell } from "./ProspectCells";
 import { PhonesDialog } from "./PhonesDialog";
 import { LinkedInSent } from "./LinkedInSent";
-import { safeLinkedIn, telHref } from "./links";
+import { useReach } from "@/features/reach/reach";
+import { safeLinkedIn } from "./links";
 import type { SaveProspect } from "./useProspectPatch";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -60,6 +61,7 @@ export function ProspectDetailsPanel({ prospect: p, options, team, canEdit, canA
   const queryClient = useQueryClient();
   const [editingPhones, setEditingPhones] = useState(false);
   const [more, setMore] = usePreference<boolean>("prospect.more_details", false);
+  const reach = useReach();
   const linkedin = safeLinkedIn(p.linkedin_url);
   const channelName = useChannelLabel(p.lead_origin === "marketing");
   const email = emailState(p);
@@ -134,10 +136,10 @@ export function ProspectDetailsPanel({ prospect: p, options, team, canEdit, canA
         <Row label="Other phones">
           <div className="flex min-h-7 flex-col items-start gap-0.5 py-1 text-sm">
             {p.additional_phones.map((phone) => (
-              <a key={phone.number} href={telHref(phone.number)} className="text-fg hover:underline">
+              <button key={phone.number} type="button" onClick={() => reach.call({ prospectId: p.id, phone: phone.number, dialOnOpen: true })} className="text-left text-fg hover:underline">
                 {phone.number}
                 {phone.label ? <span className="text-fg-subtle"> · {humanize(phone.label)}</span> : null}
-              </a>
+              </button>
             ))}
             {canEdit ? (
               <Button size="xs" variant="ghost" className="-ml-2" onClick={() => setEditingPhones(true)}>

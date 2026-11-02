@@ -7,6 +7,7 @@ import { TooltipProvider } from "@/shared/ui";
 import { DealOverview } from "./DealOverview";
 
 vi.mock("@/features/engagement/EngagementPanel", () => ({ EngagementPanel: () => null }));
+vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: { is_admin: false, role: "ae" } }) }));
 vi.mock("@/shared/api/generated/deals/deals", () => ({ useGetDealEngagement: () => ({ data: undefined, isLoading: false }) }));
 
 function show(person: Partial<Stakeholder>) {

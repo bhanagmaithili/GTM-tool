@@ -115,6 +115,20 @@ class FieldConflict(BaseModel):
     source: str = Field(description="Who found it: Studio, or the rep's sheet it came from.")
 
 
+class ChannelReach(BaseModel):
+    live: bool
+    reason: str | None = Field(None, description="Why not, in plain words.")
+
+
+class ProspectReach(BaseModel):
+    """What a person's own buttons may do for this prospect, by channel."""
+
+    email: ChannelReach
+    call: ChannelReach
+    linkedin: ChannelReach
+    note: str | None = Field(None, description="Something to know before writing, that doesn't stop them.")
+
+
 class ProspectDetail(ProspectListItem):
     first_name: str
     last_name: str

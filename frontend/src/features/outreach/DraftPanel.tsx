@@ -8,12 +8,12 @@ import {
 import { isApiError } from "@/shared/api/http";
 import { formatDateTime, formatRelative } from "@/shared/lib/format";
 import { Button, Field, Input, Kbd, Popover, PopoverContent, PopoverTrigger, Skeleton, Textarea, toast } from "@/shared/ui";
+import { CONNECT_LIMIT } from "@/features/reach/reach";
 import { EmailCheckBox } from "../prospects/EmailCheckBox";
 import { PauseCampaignButton } from "./PauseCampaignButton";
 import { roleLabel } from "./roleLabel";
 import { SendManually } from "./SendManually";
 
-const CONNECT_LIMIT = 200;
 const TOUCH_LABEL: Record<string, string> = { email: "Email", call: "Call", linkedin: "LinkedIn", whatsapp: "WhatsApp", sms: "Text" };
 const isLinkedIn = (channel: string) => channel === "linkedin_connect" || channel === "linkedin_message" || channel === "reply_linkedin";
 const typing = (target: EventTarget | null) => target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));

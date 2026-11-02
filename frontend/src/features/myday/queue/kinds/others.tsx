@@ -1,7 +1,6 @@
 import { CircleCheck, Mail, Phone, UserPlus } from "lucide-react";
 
 import { snoozeOptions } from "@/features/inbox/snooze";
-import { gmailCompose } from "@/features/prospects/links";
 import { Button, MenuItem, MenuLabel, MenuSeparator } from "@/shared/ui";
 import type { ItemOf } from "../types";
 import { NextStepButton } from "./DealInputs";
@@ -29,10 +28,8 @@ function newLeadParts(item: ItemOf<"new_lead">, ctx: RowContext): RowParts {
           <Phone /> Call {first.name.split(" ")[0]}
         </Button>
       ) : mail?.email ? (
-        <Button asChild size="sm" variant={ink}>
-          <a href={gmailCompose(mail.email)} target="_blank" rel="noreferrer">
-            <Mail /> Email {mail.name.split(" ")[0]}
-          </a>
+        <Button size="sm" variant={ink} onClick={() => ctx.email({ prospectId: mail.id, name: mail.name, to: mail.email })}>
+          <Mail /> Email {mail.name.split(" ")[0]}
         </Button>
       ) : (
         <PrimaryLink to={`/accounts/${lead.account.id}`} ink={ink}>

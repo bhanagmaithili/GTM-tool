@@ -38,7 +38,7 @@ deals = table(
 )  # fmt: skip
 contacts = table(
     "contacts", column("id", UUID), column("first_name", String), column("last_name", String), column("title", String),
-    column("email", String), column("linkedin_url", String),
+    column("email", String), column("linkedin_url", String), column("phone", String),
 )  # fmt: skip
 # What the deal cycle and the fallback prep have written, read without importing either of them.
 _cycle = table("deal_cycle_state", column("deal_id", UUID), column("brief", Text), column("highlights", Text), column("brief_at"))
@@ -183,7 +183,7 @@ def attendees_of(row: Any, internal: set[str], lookup: dict[str, Any]) -> list[M
         people.append(MeetingAttendee(
             name=name or None, email=email, title=title or None, internal=is_internal, organizer=raw.get("role") == "organizer",
             seniority=None if is_internal else seniority(title), prospect_id=contact.id if contact else None,
-            linkedin_url=raw.get("linkedin_url") or (contact.linkedin_url if contact else None),
+            linkedin_url=raw.get("linkedin_url") or (contact.linkedin_url if contact else None), phone=contact.phone if contact else None,
         ))  # fmt: skip
     return sorted(people, key=lambda a: a.internal)
 

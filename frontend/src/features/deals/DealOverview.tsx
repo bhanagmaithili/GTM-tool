@@ -1,4 +1,4 @@
-import { Check, Mail } from "lucide-react";
+import { Check } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 
@@ -10,7 +10,8 @@ import { cn } from "@/shared/lib/cn";
 import { formatDate, formatDateTime, formatDay, humanize } from "@/shared/lib/format";
 import { money } from "@/shared/lib/money";
 import { labelOf } from "@/shared/lib/picklists";
-import { Avatar, Button, InlineEdit, Tag, Tooltip } from "@/shared/ui";
+import { ReachIcons } from "@/features/reach/ReachIcons";
+import { Avatar, Button, InlineEdit, Tag } from "@/shared/ui";
 import type { SaveDeal } from "./useDealPatch";
 
 function Highlight({ label, children, hint, tone }: { label: string; children: ReactNode; hint?: string; tone?: "danger" | "warning" }) {
@@ -138,13 +139,7 @@ export function DealOverview({ deal, options, canEdit, now, save }: Props) {
                   <span className="block truncate text-xs text-fg-muted">{[person.title, person.role ? humanize(person.role) : null].filter(Boolean).join(" · ") || "—"}</span>
                 </span>
                 {roleLabel(person.buying_role) ? <Tag>{roleLabel(person.buying_role)}</Tag> : null}
-                {person.email ? (
-                  <Tooltip content={`Email ${person.email}`}>
-                    <a href={`mailto:${person.email}`} aria-label={`Email ${person.name}`} className="rounded p-1 text-fg-muted hover:bg-surface-overlay hover:text-fg">
-                      <Mail className="size-3.5" />
-                    </a>
-                  </Tooltip>
-                ) : null}
+                <ReachIcons person={person} dealId={deal.id} />
               </li>
             ))}
           </ul>
