@@ -41,7 +41,7 @@ def _money(value: Decimal | float | None) -> float:
 
 
 # Research and prep count toward the Zippy allowance but aren't Zippy conversations.
-NAMED = {"zippy.research.account": "Account research", "zippy.prep.call": "Call prep", "zippy.prep.meeting": "Meeting prep"}
+NAMED = {"zippy.research.account": "Account research", "zippy.prep.call": "Call prep", "zippy.prep.meeting": "Meeting prep", "meetings.attendance": "Who joined a meeting"}
 
 
 def feature_label(key: str) -> str:

@@ -36,7 +36,7 @@ export interface RecordMeeting {
   scheduled_at: RecordMeetingScheduledAt;
   /** Who talked and for how long, from the transcript; empty when it wasn't recorded. */
   speakers: Speaker[];
-  /** The outcome logged ("scheduled" when none); a recording with a transcript counts as held. */
+  /** The outcome logged ("scheduled" when none); a recording someone from their side spoke on counts as held, and one with only our people as a no-show. */
   status: string;
   /** The call in a few sentences, as the recording's sync wrote it. */
   summary: RecordMeetingSummary;

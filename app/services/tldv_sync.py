@@ -761,7 +761,13 @@ async def sync_tldv_meeting(
         meeting.company_id = company.id if company and company.id else None
         meeting.deal_id = deal.id if deal and deal.id else None
     meeting.scheduled_at = _parse_dt(meeting_payload.get("happenedAt"))
-    meeting.status = "completed" if transcript_text or highlights_text else "scheduled"
+    # A transcript alone doesn't make it held: we can talk with nobody else there. A rep's outcome stays.
+    if getattr(meeting, "outcome_source", None) != "manual":
+        from gtm.modules.meetings.attendance import status_of_recording
+
+        meeting.status, meeting.outcome_source = await status_of_recording(
+            session, attendees=attendee_payloads, transcript=transcript_payload, has_text=bool(transcript_text or highlights_text), internal_meeting=bool(meeting_is_internal),
+        )
     meeting.meeting_type = _infer_meeting_type(meeting.title, ai_bundle.get("summary") or "", transcript_text)
     meeting.meeting_url = str(meeting_payload.get("url") or "").strip() or None
     meeting.recording_url = recording_url

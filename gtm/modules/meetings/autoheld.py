@@ -3,10 +3,16 @@
 Reps rarely log an outcome, so held meetings went uncounted: the sales plan, the first meetings an AE owes a call on and
 the meeting reports all came up short. A calendar meeting that ended with nothing logged is marked held when:
 
-- recording: tl;dv recorded it with a transcript (its recording row pairs with it, as ``recordings.pair`` decides);
+- recording: someone from their side spoke on tl;dv's recording of it (the row pairs with it, as ``recordings.pair`` decides);
+- notes: a notetaker's notes show someone from their side on the call (``attendance`` reads them once);
 - stage_move: its deal moved on to a later stage within three days of it;
 - email: someone on our side emailed one of their attendees within a day of it, with a subject that reads like a
   follow-up (it names the meeting or the account, or says recap, next steps, thanks), not an invite or "sorry we missed".
+
+A transcript alone proves nothing, as we can talk with nobody else there. So when only our people spoke on the recording the
+meeting is marked a no-show instead, and when the notes suggest nobody from their side joined it's left for the rep. Either way
+a stage move or an email doesn't then make it held. Meetings from before this rule shipped aren't marked no-shows and their notes
+aren't read: ``attendance.recheck_recordings`` goes back over those, when someone asks.
 
 Only meetings with nothing logged and no outcome source are touched, and a rep's edit sets the source to "manual", so the
 job never overrides a rep, even one who cleared an outcome it set. Internal meetings are left alone.
@@ -23,13 +29,14 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.analytics.vocabulary import Stages, load_stages
-from gtm.modules.meetings import recordings, repo
+from gtm.modules.meetings import attendance, recordings, repo
 from gtm.platform.domains import is_internal_address
 
 LOOKBACK = timedelta(days=14)
 MOVED_WITHIN = timedelta(days=3)
 EMAILED_WITHIN = timedelta(days=1)
-SOURCES = ("recording", "stage_move", "email")
+SOURCES = ("recording", "notes", "stage_move", "email", attendance.NO_CLIENT)
+NOTES_READ_PER_RUN = 25
 AUTOMATIC = ("instantly", "sequence")
 NOT_HELD = re.compile(r"invitation|accepted:|declined|cancel|reschedul|missed|no[- ]show|couldn.?t make|could not make|sorry we", re.I)
 FOLLOW_UP = re.compile(r"\b(recap|next steps|minutes|mom|great (speaking|talking|meeting|chatting)|thanks?( you)? for|follow[- ]?up|following up|as discussed|proposal)\b", re.I)
@@ -66,7 +73,7 @@ def _ours(sender: str | None, internal: set[str]) -> bool:
 
 
 async def evidence(session: AsyncSession, now: datetime) -> dict[uuid.UUID, str]:
-    """Each meeting that ended with nothing logged in the last two weeks and shows it was held, with what shows it."""
+    """Each meeting that ended with nothing logged in the last two weeks and shows what happened, with what shows it."""
     m = repo.meetings
     since = now - LOOKBACK - recordings.WINDOW
     rows = (await session.execute(repo.base_query().where(m.c.scheduled_at >= since, m.c.scheduled_at < now))).all()
@@ -80,21 +87,31 @@ async def evidence(session: AsyncSession, now: datetime) -> dict[uuid.UUID, str]
     internal = await repo.internal_domains(session)
     found: dict[uuid.UUID, str] = {}
 
-    transcribed = {r.id for r in rows if recordings.is_recording(r) and r.status == "completed"}
     paired = recordings.pair(rows, internal)
+    by_id = {r.id: r for r in rows}
+    reads = attendance.Reads(NOTES_READ_PER_RUN)
+    judged_from = await repo.judged_from(session)
+    ruled_out: set[uuid.UUID] = set()
     for row in open_:
-        if paired.get(row.id) in transcribed:
-            found[row.id] = "recording"
+        twin = by_id.get(paired[row.id]) if row.id in paired else None
+        new = row.scheduled_at >= judged_from
+        verdict = await attendance.for_meeting(session, row, twin, internal, reads=reads if new else None)
+        if verdict.joined == attendance.YES and verdict.source:
+            found[row.id] = verdict.source
+        elif verdict.joined == attendance.NO:
+            ruled_out.add(row.id)
+            if new and verdict.source == attendance.FROM_RECORDING:
+                found[row.id] = attendance.NO_CLIENT
 
-    deal_ids = {r.deal_id for r in open_ if r.deal_id and r.id not in found}
+    deal_ids = {r.deal_id for r in open_ if r.deal_id and r.id not in found and r.id not in ruled_out}
     if deal_ids:
         stages = await load_stages(session)
         moves = (await session.execute(select(_moves).where(_moves.c.deal_id.in_(deal_ids), _moves.c.changed_at >= since))).all()
         for row in open_:
-            if row.id not in found and row.deal_id and _moved_on(row, moves, stages):
+            if row.id not in found and row.id not in ruled_out and row.deal_id and _moved_on(row, moves, stages):
                 found[row.id] = "stage_move"
 
-    waiting = {row.id: recordings.theirs(row, internal) for row in open_ if row.id not in found}
+    waiting = {row.id: recordings.theirs(row, internal) for row in open_ if row.id not in found and row.id not in ruled_out}
     addresses = set().union(*waiting.values()) if waiting else set()
     if addresses:
         e = _emails
@@ -126,7 +143,7 @@ async def mark_held(session: AsyncSession, now: datetime) -> dict[str, int]:
         if ids:
             result = await session.execute(
                 update(m).where(m.c.id.in_(ids), repo.is_open(), m.c.outcome_source.is_(None))
-                .values(status="completed", outcome_source=source, updated_at=now)
+                .values(status="no_show" if source == attendance.NO_CLIENT else "completed", outcome_source=source, updated_at=now)
             )  # fmt: skip
             marked[source] = result.rowcount or 0
     return marked

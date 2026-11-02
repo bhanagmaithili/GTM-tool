@@ -795,7 +795,7 @@ async def process_personal_emails(
         # A notetaker's notes (Granola, Gemini, Otter, Fathom…) go on the meeting they're from, never into the email log.
         if await notetaker.capture(
             session, user_id=sync_user.id, mailbox=connection_email, message_id=msg.message_id, sender=msg.from_addr, subject=msg.subject,
-            text=msg.full_text or msg.body_text, date_header=msg.date, internal_date=msg.internal_date,
+            text=msg.full_text or msg.body_text, date_header=msg.date, internal_date=msg.internal_date, doc_link=msg.doc_link,
         ):
             return
         if _is_automated_email(msg):

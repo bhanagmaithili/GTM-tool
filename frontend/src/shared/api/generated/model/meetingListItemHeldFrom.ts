@@ -6,6 +6,6 @@
  */
 
 /**
- * Set when Beacon marked it held itself, from a tl;dv recording, the deal moving on or a follow-up email; None when a rep logged it.
+ * Set when Beacon marked it itself: held from a recording someone from their side spoke on, notes showing them on the call, the deal moving on or a follow-up email; a no-show when only our people spoke (no_client). None when a rep logged it.
  */
-export type MeetingListItemHeldFrom = 'recording' | 'stage_move' | 'email' | null;
+export type MeetingListItemHeldFrom = 'recording' | 'stage_move' | 'email' | 'notes' | 'no_client' | null;

@@ -1,8 +1,8 @@
 """A record's meetings (an account's, a deal's or a prospect's): what's coming up and what happened, each call once.
 
 A recorded call shows as its calendar meeting with the recording's insights: who was invited and who actually spoke,
-tl;dv's notes and the call's summary, the next steps, and the result. The result is the outcome a rep logged; a recording
-with a transcript shows the call was held. Internal meetings, and meetings with three or more outside companies (board
+tl;dv's notes and the call's summary, the next steps, and the result. The result is the outcome a rep logged, or what the
+recording showed: held if someone from their side spoke, a no-show if only our people did. Internal meetings, and meetings with three or more outside companies (board
 meetings, events), stay off records.
 """
 from __future__ import annotations
@@ -33,7 +33,7 @@ class RecordMeeting(BaseModel):
     title: str
     scheduled_at: UtcDatetime | None
     type: str | None
-    status: str = Field(description='The outcome logged ("scheduled" when none); a recording with a transcript counts as held.')
+    status: str = Field(description='The outcome logged ("scheduled" when none); a recording someone from their side spoke on counts as held, and one with only our people as a no-show.')
     duration_minutes: int | None
     account: MeetingAccount | None
     deal: MeetingDeal | None
@@ -98,8 +98,8 @@ async def for_record(session: AsyncSession, scope: Any, now: datetime, account: 
         if recorded is not None and recorded is not row:
             attendees = recordings.merge_attendees(attendees, repo.attendees_of(recorded, internal, lookup))
         status = row.status or "scheduled"
-        if status == "scheduled" and recorded is not None and recorded.status == "completed":
-            status = "completed"
+        if status == "scheduled" and recorded is not None and recorded.status in ("completed", "no_show"):
+            status = recorded.status
         both = [row, recorded] if recorded is not None and recorded is not row else [row]
         account = next((MeetingAccount(id=r.company_id, name=r.account_name, domain=r.account_domain) for r in both if r.company_id and r.account_name), None)
         deal = next((MeetingDeal(id=r.deal_id, name=r.deal_name, stage=r.deal_stage) for r in both if r.deal_id and r.deal_name), None)

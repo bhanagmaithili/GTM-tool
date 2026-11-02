@@ -100,6 +100,7 @@ export function MeetingOutcome({ meeting: m, options, actions, canEdit, now, tea
   return (
     <div className="flex flex-col gap-6 py-5">
       <Block title="What happened?" hint={early ? "It hasn't started yet" : undefined}>
+        {m.client_check ? <p className="rounded-md bg-warning-soft px-3 py-2 text-sm text-fg">{m.client_check} It isn't counted as held until you say so.</p> : null}
         <div ref={choices} className={cn("grid grid-cols-2 gap-2 rounded-lg transition-shadow sm:grid-cols-4", flash && "ring-2 ring-accent ring-offset-4 ring-offset-surface")}>
           {(options?.outcomes ?? []).map((option) => {
             const active = option.value === m.status;
