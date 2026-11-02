@@ -99,6 +99,7 @@ async def relink_unlinked_meetings(
     name_candidates = await link_resolver.company_name_candidates(session)
 
     proposals: list[dict] = []
+    links: list[tuple] = []  # (meeting, account, deal) ids, for the log
     linked_company = 0
     linked_deal = 0
     for meeting in meetings:
@@ -123,6 +124,7 @@ async def relink_unlinked_meetings(
             linked_company += 1
         if new_deal_id:
             linked_deal += 1
+        links.append((meeting.id, new_company_id, new_deal_id))
         if not dry_run:
             meeting.company_id = new_company_id
             meeting.deal_id = new_deal_id
@@ -135,6 +137,9 @@ async def relink_unlinked_meetings(
 
     if not dry_run and proposals:
         await session.commit()
+    # One line per meeting, ids only (no titles or addresses), so a run can be checked afterwards: the task's own result is counts.
+    for meeting_id, company_id, deal_id in links:
+        logger.info("meeting_relink: %s meeting=%s company=%s deal=%s", "would link" if dry_run else "linked", meeting_id, company_id, deal_id)
 
     summary = {
         "dry_run": dry_run,
