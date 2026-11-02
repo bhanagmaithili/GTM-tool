@@ -17,7 +17,9 @@ from gtm.modules.dealcycle.vocabulary import (
     BELL_NOTES, ENDED, FIRST_DEAL_STAGE, FOUND, ITEM_NOTES, MAX_NOTES_CHARS, MIN_NOTES_CHARS, MISSING, MISSING_AFTER_HOURS, NO_SHOW, NOTES_CHECK_MINUTES, NOTES_WINDOW_HOURS, PASTED, WAITING,
 )  # fmt: skip
 from gtm.modules.deals.models import DealRecord
-from gtm.modules.meetings.notetaker import notes_table
+from gtm.modules.meetings import attendance, recordings
+from gtm.modules.meetings import repo as meetings_repo
+from gtm.modules.meetings.notetaker import names_another, notes_table
 from gtm.modules.meetings.recordings import notes as recording_notes
 from gtm.modules.meetings.repo import meetings
 from gtm.modules.meetings.work import hidden_ids
@@ -32,6 +34,7 @@ _activities = table(
     column("external_source", String), column("external_source_id", String), column("created_at"), column("metadata", JSONB),
 )  # fmt: skip
 SUMMARY_CHARS = 900
+NOTES_READ_PER_MEETING = 2
 BATCH = 50
 _RESCHEDULED = "rescheduled"
 
@@ -61,8 +64,11 @@ async def _typed(session: AsyncSession, state: MeetingStateRecord, now: datetime
 async def _find(session: AsyncSession, google: Workspace, state: MeetingStateRecord, now: datetime) -> tuple[str, str, str | None] | None:
     """(text, source, link): Gemini's or a notetaker's email, the doc it points at, tl;dv's copy of the call, then what the rep typed on the meeting page. An email from before this time began is about an earlier one, like a notetaker's from a no-show whose invite then moved."""
     n = notes_table.c
-    written = (await session.execute(select(n.provider, n.text, n.doc_url, n.user_id).where(n.meeting_id == state.meeting_id, n.received_at >= state.scheduled_at).order_by(n.received_at.desc()))).all()
-    for provider, text, doc_url, user_id in written:
+    title = await session.scalar(select(meetings.c.title).where(meetings.c.id == state.meeting_id))
+    written = (await session.execute(select(n.provider, n.text, n.doc_url, n.user_id, n.subject, n.matched_by).where(n.meeting_id == state.meeting_id, n.received_at >= state.scheduled_at).order_by(n.received_at.desc()))).all()
+    for provider, text, doc_url, user_id, subject, matched_by in written:
+        if names_another(subject, matched_by, title):
+            continue
         full = await _read_doc(google, user_id, doc_url) if doc_url else None
         body = full or (text or "").strip()
         if body:
@@ -80,6 +86,14 @@ async def _find(session: AsyncSession, google: Workspace, state: MeetingStateRec
             return body[:MAX_NOTES_CHARS], "tldv", twin.recording_url
     typed = await _typed(session, state, now)
     return (typed[:MAX_NOTES_CHARS], "typed", None) if typed else None
+
+
+async def _who_joined(session: AsyncSession, state: MeetingStateRecord) -> attendance.Verdict:
+    row = (await session.execute(meetings_repo.base_query().where(meetings.c.id == state.meeting_id))).first()
+    if row is None:
+        return attendance.Verdict(attendance.UNKNOWN)
+    internal = await meetings_repo.internal_domains(session)
+    return await attendance.for_meeting(session, row, await recordings.twin_of(session, row, internal), internal, reads=attendance.Reads(NOTES_READ_PER_MEETING))
 
 
 async def take(session: AsyncSession, state: MeetingStateRecord, deal: DealRecord, text: str, source: str, url: str | None, now: datetime) -> None:
@@ -112,7 +126,7 @@ async def check(session: AsyncSession, google: Workspace, now: datetime) -> dict
     since = now - timedelta(hours=NOTES_WINDOW_HOURS)
     last_look = now - timedelta(minutes=NOTES_CHECK_MINUTES)
     # The ladder keeps asking about missing notes after the day of looking, so what the rep then records on the meeting page still counts.
-    recorded = select(meetings.c.id).where(or_(meetings.c.status.in_(("cancelled", NO_SHOW, _RESCHEDULED)), meetings.c.raw_notes.is_not(None)))
+    recorded = select(meetings.c.id).where(or_(meetings.c.status.in_(("cancelled", NO_SHOW, _RESCHEDULED, "completed")), meetings.c.raw_notes.is_not(None)))
     query = select(_s).where(_s.notes_state.in_((WAITING, MISSING)), _s.meeting_id.not_in(hidden_ids()), _s.ends_at <= now, or_(_s.ends_at >= since, and_(_s.notes_state == MISSING, _s.meeting_id.in_(recorded))), (_s.notes_checked_at.is_(None)) | (_s.notes_checked_at <= last_look)).order_by(_s.ends_at).limit(BATCH)
     found = told = no_shows = 0
     for state in (await session.scalars(query)).all():
@@ -128,6 +142,12 @@ async def check(session: AsyncSession, google: Workspace, now: datetime) -> dict
             await session.commit()
             continue
         notes = await _find(session, google, state, now)
+        doubt = None
+        # A transcript alone doesn't make it held: we can talk with nobody else there. What a rep typed, or logging it held, is their word for it.
+        if notes is not None and notes[1] != "typed" and status != "completed" and state.scheduled_at >= await meetings_repo.judged_from(session):
+            verdict = await _who_joined(session, state)
+            if verdict.joined != attendance.YES:
+                notes, doubt = None, verdict
         if notes is not None:
             await take(session, state, deal, notes[0], notes[1], notes[2], now)
             found += 1
@@ -140,7 +160,7 @@ async def check(session: AsyncSession, google: Workspace, now: datetime) -> dict
             state.notes_state, state.missing_told_at = MISSING, now
             title = await session.scalar(select(meetings.c.title).where(meetings.c.id == state.meeting_id))
             await tell.nudge(
-                session, deal.assigned_to_id, BELL_NOTES, f"No transcript found for {title or deal.name}", "Paste the transcript (Granola, Teams, Zoom) or tell us in a few lines (typed or voice) what happened and what's next.", deal, now, dedupe=f"notes-missing:{state.meeting_id}:{state.ends_at:%Y%m%d%H%M}",
+                session, deal.assigned_to_id, BELL_NOTES, f"Did {title or deal.name} happen?" if doubt else f"No transcript found for {title or deal.name}", f"{doubt.why or 'The notes do not show anyone from their side joining.'} Log what happened on the meeting page, or add your own notes." if doubt else "Paste the transcript (Granola, Teams, Zoom) or tell us in a few lines (typed or voice) what happened and what's next.", deal, now, dedupe=f"notes-missing:{state.meeting_id}:{state.ends_at:%Y%m%d%H%M}",
             )  # fmt: skip
             told += 1
         await session.commit()

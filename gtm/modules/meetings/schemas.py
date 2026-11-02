@@ -86,8 +86,8 @@ class MeetingListItem(BaseModel):
     score: int | None
     has_recording: bool
     hidden: MeetingHidden | None = Field(None, description="Set when it isn't work: lists leave these out unless asked.")
-    held_from: Literal["recording", "stage_move", "email"] | None = Field(
-        None, description="Set when Beacon marked it held itself, from a tl;dv recording, the deal moving on or a follow-up email; None when a rep logged it.")
+    held_from: Literal["recording", "stage_move", "email", "notes", "no_client"] | None = Field(
+        None, description="Set when Beacon marked it itself: held from a recording someone from their side spoke on, notes showing them on the call, the deal moving on or a follow-up email; a no-show when only our people spoke (no_client). None when a rep logged it.")
 
 
 class MeetingCounts(BaseModel):
@@ -160,6 +160,7 @@ class MeetingDetail(MeetingListItem):
     duration_minutes: int | None
     account_research: dict[str, Any] | None = Field(description="The account's older cached research: ICP analysis, intent, competitors, news.")
     outcome: MeetingOutcome
+    client_check: str | None = Field(None, description="Why a meeting with a recording or notes isn't marked held: they don't show anyone from their side joining. For the rep to settle.")
     manually_linked: bool
     added_by: PersonRef | None
     added_at: UtcDatetime | None

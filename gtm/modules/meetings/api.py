@@ -7,13 +7,13 @@ from __future__ import annotations
 
 import uuid
 from datetime import timedelta
-from typing import Literal
+from typing import Any, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Query
 from sqlalchemy import Text, and_, cast, func, or_, select
 
 from gtm.modules.context import service as context_service
-from gtm.modules.meetings import notetaker, recordings, repo, vocabulary, work
+from gtm.modules.meetings import attendance, notetaker, recordings, repo, vocabulary, work
 from gtm.modules.meetings.levels import suggest_level
 from gtm.modules.meetings.repo import companies, meetings
 from gtm.modules.meetings.schemas import (
@@ -174,7 +174,7 @@ async def get_meeting(meeting_id: uuid.UUID, session: DbSession, actor: CurrentA
         recording_page=(recorded.meeting_url or None) if recorded else None, recording_id=recorded.id if recorded else None,
         twin_id=twin.id if twin else None, speakers=await recordings.speakers(session, recording, attendees),
         notes=recordings.notes(recording), duration_minutes=recordings.minutes(recording),
-        notetaker_notes=[NotetakerNote(**{k: v for k, v in n.items() if k != "user_id"}, mailbox=repo.person(names, n["user_id"])) for n in notes_from],
+        notetaker_notes=[NotetakerNote(**{k: v for k, v in n.items() if k not in ("user_id", "client_joined", "client_joined_why")}, mailbox=repo.person(names, n["user_id"])) for n in notes_from],
         account_research=await repo.account_research(session, row.company_id),
         outcome=MeetingOutcome(
             notes=told(row.raw_notes, twin.raw_notes if twin else None),
@@ -182,6 +182,7 @@ async def get_meeting(meeting_id: uuid.UUID, session: DbSession, actor: CurrentA
             minutes=row.mom_draft or None, score=row.meeting_score, went_right=row.what_went_right or None,
             went_wrong=row.what_went_wrong or None, next_steps=told(row.next_steps, twin.next_steps if twin else None),
         ),
+        client_check=await _client_check(session, row, twin, internal),
         manually_linked=bool(row.manually_linked),
         added_by=repo.person(names, row.synced_by_user_id), added_at=row.synced_at or row.created_at,
         previous=[
@@ -192,6 +193,14 @@ async def get_meeting(meeting_id: uuid.UUID, session: DbSession, actor: CurrentA
             for p in earlier
         ],
     )  # fmt: skip
+
+
+async def _client_check(session: DbSession, row: Any, twin: Any, internal: set[str]) -> str | None:
+    """Why a meeting with a recording or notes isn't marked held. Only what's been read already: opening a page runs no AI."""
+    if (row.status or "scheduled") != "scheduled" or row.is_internal:
+        return None
+    verdict = await attendance.for_meeting(session, row, twin, internal)
+    return verdict.why if verdict.joined != attendance.YES else None
 
 
 async def _meeting_exists(session: DbSession, meeting_id: uuid.UUID) -> None:

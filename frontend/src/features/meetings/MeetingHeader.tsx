@@ -27,9 +27,11 @@ interface Props {
 }
 
 /** When it is, who it's with, where it stands, and the move that fits the moment. */
-// Why Beacon marked a meeting held when no one logged it (gtm.modules.meetings.autoheld).
+// Why Beacon marked a meeting when no one logged it (gtm.modules.meetings.autoheld).
 const HELD_FROM: Record<string, string> = {
-  recording: "Marked held: tl;dv recorded it",
+  recording: "Marked held: someone from their side spoke on the recording",
+  notes: "Marked held: the notes show them on the call",
+  no_client: "Marked no-show: only our people spoke on the recording",
   stage_move: "Marked held: the deal moved on after it",
   email: "Marked held: we emailed them after it",
 };
@@ -80,7 +82,7 @@ export function MeetingHeader({ meeting: m, options, actions, canEdit, now, back
             {m.hidden ? <HiddenTag hidden={m.hidden} /> : null}
             {m.status === "scheduled" ? <Tag color={started && !m.hidden ? "amber" : "blue"}>{started && !m.hidden ? "Outcome not logged" : "Scheduled"}</Tag> : <OutcomeTag status={m.status} outcomes={options?.outcomes} />}
             {m.held_from ? (
-              <span className="text-xs text-fg-muted" title="Beacon marked it held. Log a different outcome if that's wrong.">
+              <span className="text-xs text-fg-muted" title="Beacon marked this. Log a different outcome if that's wrong.">
                 {HELD_FROM[m.held_from]}
               </span>
             ) : null}

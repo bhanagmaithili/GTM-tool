@@ -11,6 +11,7 @@ import type { MeetingDetailAddedBy } from './meetingDetailAddedBy';
 import type { MeetingAttendee } from './meetingAttendee';
 import type { MeetingDetailBrief } from './meetingDetailBrief';
 import type { MeetingDetailCallLevel } from './meetingDetailCallLevel';
+import type { MeetingDetailClientCheck } from './meetingDetailClientCheck';
 import type { MeetingDetailDeal } from './meetingDetailDeal';
 import type { MeetingDetailDurationMinutes } from './meetingDetailDurationMinutes';
 import type { MeetingDetailHeldFrom } from './meetingDetailHeldFrom';
@@ -48,11 +49,13 @@ export interface MeetingDetail {
   attendees_preview: MeetingAttendee[];
   brief: MeetingDetailBrief;
   call_level: MeetingDetailCallLevel;
+  /** Why a meeting with a recording or notes isn't marked held: they don't show anyone from their side joining. For the rep to settle. */
+  client_check?: MeetingDetailClientCheck;
   deal: MeetingDetailDeal;
   duration_minutes: MeetingDetailDurationMinutes;
   external_count: number;
   has_recording: boolean;
-  /** Set when Beacon marked it held itself, from a tl;dv recording, the deal moving on or a follow-up email; None when a rep logged it. */
+  /** Set when Beacon marked it itself: held from a recording someone from their side spoke on, notes showing them on the call, the deal moving on or a follow-up email; a no-show when only our people spoke (no_client). None when a rep logged it. */
   held_from?: MeetingDetailHeldFrom;
   /** Set when it isn't work: lists leave these out unless asked. */
   hidden?: MeetingDetailHidden;

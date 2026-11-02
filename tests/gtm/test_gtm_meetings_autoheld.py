@@ -2,6 +2,7 @@
 outcome always wins, and nothing marks a meeting from an invite, a "sorry we missed you" or a deal going backwards."""
 from __future__ import annotations
 
+import json
 from datetime import timedelta
 from types import SimpleNamespace
 
@@ -40,7 +41,8 @@ async def test_meetings_with_nothing_logged_are_marked_held_from_a_recording_a_s
     deal = await make_deal(db_session, account, name="Vistex - Beacon", stage="demo_done")
     recorded = await _meeting(db_session, account, None, now - timedelta(days=1))
     await insert_row(db_session, "meetings", title="Vistex recording", company_id=account, scheduled_at=now - timedelta(days=1, minutes=-4),
-                     status="completed", external_source="tldv", attendees=[{"email": "dana@vistex.com"}], manually_linked=False)  # fmt: skip
+                     status="completed", external_source="tldv", attendees=[{"email": "dana@vistex.com"}], manually_linked=False,
+                     research_data=json.dumps({"tldv": {"transcript": {"data": [{"speaker": "Dana", "startTime": 0, "endTime": 30, "text": "We want a pilot."}]}}}))  # fmt: skip
     moved = await _meeting(db_session, account, deal, now - timedelta(days=3))
     await insert_row(db_session, "deal_stage_history", deal_id=deal, from_stage="demo_scheduled", to_stage="demo_done", changed_at=now - timedelta(days=2))
     emailed = await _meeting(db_session, account, None, now - timedelta(days=5), title="Vistex pricing")

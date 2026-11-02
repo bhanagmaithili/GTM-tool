@@ -15,6 +15,7 @@ import base64
 import email.utils
 import logging
 import re
+from urllib.parse import unquote
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -40,6 +41,25 @@ FETCH_BACKOFF_SECONDS = (1.0, 3.0)
 WINDOW_OVERLAP_SECONDS = 300
 
 
+_GOOGLE_DOC = re.compile(r"https://docs\.google\.com/document/d/[\w-]+")
+
+
+def _doc_link(payload: dict) -> str:
+    """The first Google Doc linked in any part of the message, written out or percent-encoded inside a redirect."""
+    data = (payload.get("body") or {}).get("data", "")
+    if data and payload.get("mimeType", "").startswith("text/"):
+        try:
+            found = _GOOGLE_DOC.search(unquote(base64.urlsafe_b64decode(data + "==").decode("utf-8", errors="replace")))
+        except ValueError:
+            found = None
+        if found:
+            return found.group(0)
+    for part in payload.get("parts") or []:
+        if link := _doc_link(part):
+            return link
+    return ""
+
+
 @dataclass
 class EmailMessage:
     """Parsed email from the shared inbox."""
@@ -54,6 +74,8 @@ class EmailMessage:
     body_text: str = ""      # Plain text body (truncated to 3000 chars)
     # The whole body, up to 40,000 characters: what a notetaker's notes need (gtm.modules.meetings.notetaker).
     full_text: str = ""
+    # The Google Doc it links to. Gemini's plain text only says "Open meeting notes", and the address is in the HTML.
+    doc_link: str = ""
     date: str = ""           # RFC 2822 date string
     thread_id: str = ""
     # When Gmail received it (epoch seconds) — the clock the after:/before:
@@ -352,6 +374,7 @@ class GmailInboxClient:
             bcc_addrs=_extract_addrs(bcc_raw),
             body_text=body_text[:3000],  # Truncate for cost efficiency
             full_text=body_text[:40000],
+            doc_link=_doc_link(msg.get("payload", {})),
             date=date_raw,
             thread_id=msg.get("threadId", ""),
             internal_date=internal_date,

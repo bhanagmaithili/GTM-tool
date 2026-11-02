@@ -44,7 +44,7 @@ contacts = table(
 _cycle = table("deal_cycle_state", column("deal_id", UUID), column("brief", Text), column("highlights", Text), column("brief_at"))
 _followed = table("deal_cycle_meetings", column("meeting_id", UUID), column("notes_state", String))
 _prepared = table("research_briefs", column("meeting_id", UUID), column("kind", String), column("status", String))
-_settings = table("workspace_settings", column("id", Integer), column("internal_domains", JSONB))
+_settings = table("workspace_settings", column("id", Integer), column("internal_domains", JSONB), column("meetings_judged_from"))
 _company_cache = table("companies", column("id", UUID), column("enrichment_cache", JSONB))
 
 # The older account research the meeting page folds away, as the enrichment pipeline caches it. Hunter's contacts aren't shown.
@@ -131,6 +131,11 @@ def intel_of(row: Any) -> dict[str, Any] | None:
     """The web-intel run, if research_data holds one. The tl;dv sync stores recording insights there instead."""
     research = row.research_data if isinstance(row.research_data, dict) else None
     return research if research and "tldv" not in research else None
+
+
+async def judged_from(session: AsyncSession) -> datetime:
+    """Meetings from before who-joined was checked keep what they had: it was set once, when the rule shipped. A tool goes back over older ones on request."""
+    return await session.scalar(select(_settings.c.meetings_judged_from).where(_settings.c.id == 1)) or datetime.min
 
 
 async def internal_domains(session: AsyncSession) -> set[str]:
@@ -223,7 +228,7 @@ def to_item(row: Any, attendees: list[MeetingAttendee], names: dict[uuid.UUID, s
         # tl;dv stores its recording page in meeting_url, not a link to join.
         join_url=None if source == "tldv" else (row.meeting_url or "").strip() or None, source=source, score=row.meeting_score,
         has_recording=source == "tldv" or present(row.recording_url), hidden=hidden_of(reason, names),
-        held_from=row.outcome_source if row.outcome_source in ("recording", "stage_move", "email") else None,
+        held_from=row.outcome_source if row.outcome_source in ("recording", "stage_move", "email", "notes", "no_client") else None,
     )  # fmt: skip
 
 

@@ -120,3 +120,17 @@ describe("logging an outcome", () => {
     expect(api.noShow).not.toHaveBeenCalled();
   });
 });
+
+describe("when a recording or notes don't show anyone from their side", () => {
+  it("says so above the outcome buttons, for the rep to settle", () => {
+    api.cycle = { assessment: null, prep: null, meetings: [] };
+    show(meeting({ client_check: "Only our people spoke on the recording." } as Partial<MeetingDetail>));
+    expect(screen.getByText(/Only our people spoke on the recording\. It isn't counted as held until you say so\./)).toBeInTheDocument();
+  });
+
+  it("stays quiet otherwise", () => {
+    api.cycle = { assessment: null, prep: null, meetings: [] };
+    show(meeting());
+    expect(screen.queryByText(/isn't counted as held/)).not.toBeInTheDocument();
+  });
+});

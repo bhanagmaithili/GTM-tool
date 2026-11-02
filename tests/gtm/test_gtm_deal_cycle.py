@@ -745,7 +745,7 @@ async def held_meeting(session, deal, **fields):
 async def test_notes_found_move_the_first_meeting_to_demo_done_as_the_agent_and_ask_for_the_pack(db_session):
     ae, _, _, deal = await scene(db_session)
     meeting_id, state = await held_meeting(db_session, deal, attendees=[{"email": "dana@acme.example", "name": "Dana Lee"}, {"email": "new@acme.example", "name": "New Person", "title": "VP"}])
-    await insert_row(db_session, "meeting_notes", meeting_id=meeting_id, user_id=ae.user_id, provider="gemini", message_id="m1", subject="Notes", sender="gemini-notes@google.com", received_at=NOW, text="They want a pilot.", doc_url="https://docs.google.com/document/d/notes1/edit", matched_by="title", created_at=NOW)
+    await insert_row(db_session, "meeting_notes", client_joined="yes", meeting_id=meeting_id, user_id=ae.user_id, provider="gemini", message_id="m1", subject="Notes", sender="gemini-notes@google.com", received_at=NOW, text="They want a pilot.", doc_url="https://docs.google.com/document/d/notes1/edit", matched_by="title", created_at=NOW)
     google = FakeWorkspace()
     google.exports["notes1"] = "Full notes from the doc: they want a pilot in Q1."
     found = await notes.check(db_session, google, NOW)
@@ -773,7 +773,7 @@ async def test_only_demo_scheduled_moves_by_itself(db_session):
 async def test_a_tldv_transcript_counts(db_session):
     _, _, _, deal = await scene(db_session)
     _, state = await held_meeting(db_session, deal)
-    await _meeting_row(db_session, title="tl;dv copy", deal_id=deal.id, scheduled_at=state.scheduled_at, status="scheduled", external_source="tldv", external_source_id="t1", raw_notes="The transcript words", created_at=NOW)
+    await _meeting_row(db_session, title="tl;dv copy", deal_id=deal.id, company_id=deal.company_id, research_data=json.dumps({"tldv": {"transcript": {"data": [{"speaker": "Dana Lee", "startTime": 0, "endTime": 20, "text": "Hello."}]}}}), scheduled_at=state.scheduled_at, status="scheduled", external_source="tldv", external_source_id="t1", raw_notes="The transcript words", created_at=NOW)
     await notes.check(db_session, FakeWorkspace(), NOW)
     assert state.notes_state == FOUND and state.notes_source == "tldv"
 
@@ -857,7 +857,7 @@ async def test_a_transcript_gets_its_chance_before_what_was_typed_is_taken(db_se
     state.ends_at = NOW - timedelta(minutes=20)
     await logged(db_session, meeting_id, raw_notes=TYPED)
     assert (await notes.check(db_session, FakeWorkspace(), NOW))["notes_found"] == 0 and state.notes_state == "waiting"
-    await insert_row(db_session, "meeting_notes", meeting_id=meeting_id, user_id=ae.user_id, provider="gemini", message_id="m1", subject="Notes", sender="gemini-notes@google.com", received_at=NOW, text="The whole call, as Gemini heard it.", matched_by="title", created_at=NOW)
+    await insert_row(db_session, "meeting_notes", client_joined="yes", meeting_id=meeting_id, user_id=ae.user_id, provider="gemini", message_id="m1", subject="Notes", sender="gemini-notes@google.com", received_at=NOW, text="The whole call, as Gemini heard it.", matched_by="title", created_at=NOW)
     assert (await notes.check(db_session, FakeWorkspace(), NOW + timedelta(minutes=31)))["notes_found"] == 1
     assert state.notes_source == "gemini" and state.notes_text == "The whole call, as Gemini heard it."
 
@@ -922,7 +922,7 @@ async def test_a_transcript_on_a_rescheduled_meeting_means_it_happened(db_sessio
     ae, _, _, deal = await scene(db_session)
     meeting_id, state = await held_meeting(db_session, deal)
     await logged(db_session, meeting_id, status="rescheduled")
-    await insert_row(db_session, "meeting_notes", meeting_id=meeting_id, user_id=ae.user_id, provider="gemini", message_id="m1", subject="Notes", sender="gemini-notes@google.com", received_at=NOW, text="The whole call, as Gemini heard it.", matched_by="title", created_at=NOW)
+    await insert_row(db_session, "meeting_notes", client_joined="yes", meeting_id=meeting_id, user_id=ae.user_id, provider="gemini", message_id="m1", subject="Notes", sender="gemini-notes@google.com", received_at=NOW, text="The whole call, as Gemini heard it.", matched_by="title", created_at=NOW)
     assert (await notes.check(db_session, FakeWorkspace(), NOW))["notes_found"] == 1
     assert state.notes_state == FOUND and state.notes_source == "gemini"
 
@@ -1033,7 +1033,7 @@ async def test_only_what_came_in_after_the_new_time_began_is_its_notes(db_sessio
     meeting_id, state = await held_meeting(db_session, deal)
 
     async def emailed(message_id, received_at, body):
-        await insert_row(db_session, "meeting_notes", meeting_id=meeting_id, user_id=ae.user_id, provider="gemini", message_id=message_id, subject="Notes", sender="gemini-notes@google.com", received_at=received_at, text=body, matched_by="title", created_at=received_at)
+        await insert_row(db_session, "meeting_notes", client_joined="yes", meeting_id=meeting_id, user_id=ae.user_id, provider="gemini", message_id=message_id, subject="Notes", sender="gemini-notes@google.com", received_at=received_at, text=body, matched_by="title", created_at=received_at)
 
     # The notetaker sat in the empty call, and the rep wrote down why.
     await emailed("empty-call", NOW - timedelta(hours=2), "Nobody else joined the call.")

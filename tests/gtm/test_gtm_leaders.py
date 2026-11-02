@@ -106,7 +106,7 @@ async def test_a_notetakers_notes_land_on_their_meeting_once(api, db_session):
     subject = 'Notes: "Acme <> Beacon | Discovery" Oct 29, 2026'
     kept = await notetaker.capture(db_session, user_id=rep_id, mailbox="yash@beacon.test", message_id="<gemini-1@google.com>", sender="gemini-notes@google.com",
                                    subject=subject, text=notes + "\nhttps://docs.google.com/document/d/abc123/edit")  # fmt: skip
-    # Every attendee gets a copy; the meeting shows the notes once.
+    # Every attendee gets a copy, even one without the meeting on their calendar; the meeting shows the notes once.
     await notetaker.capture(db_session, user_id=other_id, mailbox="will@beacon.test", message_id="<gemini-2@google.com>", sender="gemini-notes@google.com",
                             subject=subject, text=notes)  # fmt: skip
     again = await notetaker.capture(db_session, user_id=rep_id, mailbox="yash@beacon.test", message_id="<gemini-1@google.com>", sender="gemini-notes@google.com",
@@ -118,7 +118,7 @@ async def test_a_notetakers_notes_land_on_their_meeting_once(api, db_session):
     detail = (await api.get(f"/api/v2/meetings/{meeting}", headers=bearer(token_for(rep_id, "ae")))).json()
     assert [n["provider_label"] for n in detail["notetaker_notes"]] == ["Gemini"]
     note = detail["notetaker_notes"][0]
-    assert "7-day POC" in note["text"] and note["doc_url"] == "https://docs.google.com/document/d/abc123" and note["mailbox"]["name"] == "Yash"
+    assert "7-day POC" in note["text"] and note["doc_url"] == "https://docs.google.com/document/d/abc123" and note["mailbox"]["name"] in ("Yash", "Will")
     matched = (await db_session.execute(text("SELECT matched_by FROM meeting_notes WHERE message_id = '<gemini-1@google.com>'"))).scalar_one()
     assert matched == "title"
 

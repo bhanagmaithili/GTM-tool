@@ -220,6 +220,8 @@ class WorkspaceSettings(SQLModel, table=True):
             server_default='["beacon.li"]',
         ),
     )
+    # Set by the migration: meetings from before this keep what they had (gtm.modules.meetings.repo.judged_from).
+    meetings_judged_from: Optional[datetime] = None
     prospect_funnel_config: dict = Field(
         default={
             "active": ["outreach", "in_progress", "meeting_booked"],

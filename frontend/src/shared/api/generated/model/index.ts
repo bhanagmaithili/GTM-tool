@@ -1422,6 +1422,7 @@ export * from './meetingDetailAddedAt';
 export * from './meetingDetailAddedBy';
 export * from './meetingDetailBrief';
 export * from './meetingDetailCallLevel';
+export * from './meetingDetailClientCheck';
 export * from './meetingDetailDeal';
 export * from './meetingDetailDurationMinutes';
 export * from './meetingDetailHeldFrom';

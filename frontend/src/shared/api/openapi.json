@@ -21855,6 +21855,18 @@
             ],
             "title": "Call Level"
           },
+          "client_check": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why a meeting with a recording or notes isn't marked held: they don't show anyone from their side joining. For the rep to settle.",
+            "title": "Client Check"
+          },
           "deal": {
             "anyOf": [
               {
@@ -21890,7 +21902,9 @@
                 "enum": [
                   "recording",
                   "stage_move",
-                  "email"
+                  "email",
+                  "notes",
+                  "no_client"
                 ],
                 "type": "string"
               },
@@ -21898,7 +21912,7 @@
                 "type": "null"
               }
             ],
-            "description": "Set when Beacon marked it held itself, from a tl;dv recording, the deal moving on or a follow-up email; None when a rep logged it.",
+            "description": "Set when Beacon marked it itself: held from a recording someone from their side spoke on, notes showing them on the call, the deal moving on or a follow-up email; a no-show when only our people spoke (no_client). None when a rep logged it.",
             "title": "Held From"
           },
           "hidden": {
@@ -22412,7 +22426,9 @@
                 "enum": [
                   "recording",
                   "stage_move",
-                  "email"
+                  "email",
+                  "notes",
+                  "no_client"
                 ],
                 "type": "string"
               },
@@ -22420,7 +22436,7 @@
                 "type": "null"
               }
             ],
-            "description": "Set when Beacon marked it held itself, from a tl;dv recording, the deal moving on or a follow-up email; None when a rep logged it.",
+            "description": "Set when Beacon marked it itself: held from a recording someone from their side spoke on, notes showing them on the call, the deal moving on or a follow-up email; a no-show when only our people spoke (no_client). None when a rep logged it.",
             "title": "Held From"
           },
           "hidden": {
@@ -32247,7 +32263,7 @@
             "type": "array"
           },
           "status": {
-            "description": "The outcome logged (\"scheduled\" when none); a recording with a transcript counts as held.",
+            "description": "The outcome logged (\"scheduled\" when none); a recording someone from their side spoke on counts as held, and one with only our people as a no-show.",
             "title": "Status",
             "type": "string"
           },
