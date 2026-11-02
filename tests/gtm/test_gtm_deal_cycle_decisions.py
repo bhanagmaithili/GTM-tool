@@ -671,7 +671,7 @@ def _sent(raw):
 
 def test_a_deal_email_links_the_words_with_a_plain_copy_beside_it():
     body = 'Hi Dana,\n\nSee our [explainer video](https://x.example/v?a=1&b=2) & https://x.example/d.\n<b>Not bold</b> [bad](javascript:alert(1))'
-    sent = _sent(build_raw(from_email="a@b.example", from_name=None, to="c@d.example", subject="S", body=body, hyperlinks=True))
+    sent = _sent(build_raw(from_email="a@b.example", from_name=None, to="c@d.example", subject="S", body=body, formatted=True))
     assert sent.is_multipart() and sent.get_content_type() == "multipart/alternative"
     plain = sent.get_body(preferencelist=("plain",)).get_content()
     assert "explainer video (https://x.example/v?a=1&b=2)" in plain and "<a " not in plain
@@ -681,8 +681,20 @@ def test_a_deal_email_links_the_words_with_a_plain_copy_beside_it():
     assert "<img" not in markup and "style=" not in markup
 
 
+def test_a_deal_email_shows_bold_and_the_plain_copy_doesnt_show_the_stars():
+    body = "**1)** Team size\n**a)** under 20  **b)** <20-50>\nAnd **[a video](https://x.example/v)**"
+    sent = _sent(build_raw(from_email="a@b.example", from_name=None, to="c@d.example", subject="S", body=body, formatted=True))
+    markup = sent.get_body(preferencelist=("html",)).get_content()
+    assert "<strong>1)</strong> Team size<br>" in markup and "<strong>a)</strong> under 20  <strong>b)</strong> &lt;20-50&gt;" in markup
+    assert '<strong><a href="https://x.example/v">a video</a></strong>' in markup and "**" not in markup
+    plain = sent.get_body(preferencelist=("plain",)).get_content()
+    assert "1) Team size\na) under 20  b) <20-50>" in plain and "a video (https://x.example/v)" in plain and "**1" not in plain
+    assert _sent(build_raw(from_email="a@b.example", from_name=None, to="c@d.example", subject="S", body="**1)** Team size", formatted=True)).is_multipart()
+    assert plain_links("**1)** Team size") == "1) Team size"
+
+
 def test_only_a_body_with_a_link_to_put_on_words_gets_an_html_part():
-    assert not _sent(build_raw(from_email="a@b.example", from_name=None, to="c@d.example", subject="S", body="Thanks Dana.", hyperlinks=True)).is_multipart()
-    assert not _sent(build_raw(from_email="a@b.example", from_name=None, to="c@d.example", subject="S", body="See https://x.example/d", hyperlinks=True)).is_multipart()
+    assert not _sent(build_raw(from_email="a@b.example", from_name=None, to="c@d.example", subject="S", body="Thanks Dana.", formatted=True)).is_multipart()
+    assert not _sent(build_raw(from_email="a@b.example", from_name=None, to="c@d.example", subject="S", body="See https://x.example/d", formatted=True)).is_multipart()
     assert not _sent(build_raw(from_email="a@b.example", from_name=None, to="c@d.example", subject="S", body="See [video](https://x.example/v)")).is_multipart()
 

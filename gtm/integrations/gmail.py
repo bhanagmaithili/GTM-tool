@@ -80,19 +80,20 @@ def text_of_signature(value: str | None) -> str | None:
 
 
 _MARKDOWN_LINK = re.compile(r"\[([^\]\n]+)\]\((https?://[^\s)]+)\)")
+_BOLD = re.compile(r"\*\*([^*\n]+)\*\*")
 _ANY_LINK = re.compile(rf"{_MARKDOWN_LINK.pattern}|(https?://[^\s<>\"']+)")
 
 
 def plain_links(text: str) -> str:
     """An agent can write [label](url), which a plain text email would show as it stands. Gmail makes a bare address clickable."""
-    return _MARKDOWN_LINK.sub(lambda found: found[2] if found[1].strip() == found[2] else f"{found[1]} ({found[2]})", text)
+    return _BOLD.sub(r"\1", _MARKDOWN_LINK.sub(lambda found: found[2] if found[1].strip() == found[2] else f"{found[1]} ({found[2]})", text))
 
 
 def _html_link(url: str, words: str) -> str:
     return f'<a href="{html.escape(url, quote=True)}">{html.escape(words)}</a>'
 
 
-def _html_line(line: str) -> str:
+def _html_links(line: str) -> str:
     parts, last = [], 0
     for found in _ANY_LINK.finditer(line):
         parts.append(html.escape(line[last : found.start()]))
@@ -108,13 +109,23 @@ def _html_line(line: str) -> str:
     return "".join(parts)
 
 
+def _html_line(line: str) -> str:
+    parts, last = [], 0
+    for found in _BOLD.finditer(line):
+        parts.append(_html_links(line[last : found.start()]))
+        parts.append(f"<strong>{_html_links(found[1])}</strong>")
+        last = found.end()
+    parts.append(_html_links(line[last:]))
+    return "".join(parts)
+
+
 def linked_html(text: str) -> str:
-    """The body as a person's email: their line breaks, a [label](url) as a link on its words, an address as a link. Everything else is escaped, with no styling and no pixel."""
+    """The body as a person's email: their line breaks, a [label](url) as a link on its words, an address as a link, **words** in bold. Everything else is escaped, with no styling and no pixel."""
     return "<div>" + "<br>\n".join(_html_line(line) for line in text.splitlines()) + "</div>"
 
 
-def build_raw(*, from_email: str, from_name: str | None, to: str, subject: str, body: str, in_reply_to: str | None = None, references: str | None = None, cc: str | None = None, hyperlinks: bool = False) -> str:
-    """Plain text, as a person writes: no pixel, no rewritten links. With hyperlinks, a body that has a [label](url) also gets an HTML part, so the words are the link."""
+def build_raw(*, from_email: str, from_name: str | None, to: str, subject: str, body: str, in_reply_to: str | None = None, references: str | None = None, cc: str | None = None, formatted: bool = False) -> str:
+    """Plain text, as a person writes: no pixel, no rewritten links. When formatted, a body with a [label](url) or **bold** also gets an HTML part, so the words are the link and the bold shows."""
     message = EmailMessage()
     message["To"] = to
     if cc:
@@ -125,7 +136,7 @@ def build_raw(*, from_email: str, from_name: str | None, to: str, subject: str, 
         message["In-Reply-To"] = in_reply_to
         message["References"] = references or in_reply_to
     message.set_content(plain_links(body))
-    if hyperlinks and _MARKDOWN_LINK.search(body):
+    if formatted and (_MARKDOWN_LINK.search(body) or _BOLD.search(body)):
         message.add_alternative(linked_html(body), subtype="html")
     return base64.urlsafe_b64encode(message.as_bytes()).decode().rstrip("=")
 
