@@ -1,16 +1,19 @@
-import { splitLink } from "./runLabels";
+import { shortUrl } from "./evidence";
+import { linkParts } from "./runLabels";
 
-/** Text from research, with its web address (if it has one) as a link. */
+/** How a link reads anywhere in research: underlined, so nobody has to hover to find out what clicks. */
+export const LINK = "text-accent underline decoration-accent/40 underline-offset-2 hover:decoration-accent";
+
+/** Text from research or a reviewer, with every web address in it as a link. A click opens it in a new tab and leaves the row as it is. */
 export function LinkedText({ text, className }: { text: string; className?: string }) {
-  const { before, url, after } = splitLink(text);
-  if (!url) return <span className={className}>{text}</span>;
-  return (
-    <span className={className}>
-      {before}
-      <a href={url} target="_blank" rel="noreferrer noopener" className="text-accent hover:underline" onClick={(event) => event.stopPropagation()}>
-        {before.trim() ? "link" : url.replace(/^https?:\/\/(www\.)?/, "")}
+  const parts = linkParts(text).map((part, index) =>
+    part.url ? (
+      <a key={index} href={part.url} target="_blank" rel="noreferrer noopener" className={`break-words ${LINK}`} onClick={(event) => event.stopPropagation()}>
+        {shortUrl(part.text)}
       </a>
-      {after}
-    </span>
+    ) : (
+      part.text
+    ),
   );
+  return className ? <span className={className}>{parts}</span> : <>{parts}</>;
 }

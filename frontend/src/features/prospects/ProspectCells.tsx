@@ -14,10 +14,10 @@ export function Dash() {
 }
 
 /** A picklist value as a tag, in the colour the workspace gave it. */
-export function OptionTag({ options, value, dot = false }: { options: PicklistOption[] | undefined; value: string | null | undefined; dot?: boolean }) {
+export function OptionTag({ options, value, dot = false, className }: { options: PicklistOption[] | undefined; value: string | null | undefined; dot?: boolean; className?: string }) {
   if (!value) return <Dash />;
   return (
-    <Tag color={colorOf(options, value)} dot={dot}>
+    <Tag color={colorOf(options, value)} dot={dot} className={className}>
       {labelOf(options, value)}
     </Tag>
   );
@@ -125,10 +125,12 @@ interface AccountCellProps {
   mismatch: boolean;
   options: ProspectOptions | undefined;
   href: (accountId: string) => string;
+  /** In a tight table: the status is a dot with its name in the tooltip, so the account keeps its name. */
+  compact?: boolean;
 }
 
 /** The prospect's account, flagged when it's parked or the email doesn't match it. */
-export function AccountCell({ account, mismatch, options, href }: AccountCellProps) {
+export function AccountCell({ account, mismatch, options, href, compact = false }: AccountCellProps) {
   if (!account) return <span className="text-fg-subtle">No account</span>;
   const flagged = hasFlag(options?.account_statuses, account.status, "requires_reason");
   const parks = hasFlag(options?.account_statuses, account.status, "parks");
@@ -138,9 +140,9 @@ export function AccountCell({ account, mismatch, options, href }: AccountCellPro
         {account.name}
       </Link>
       {flagged ? (
-        <Tooltip content={parks ? "This account is parked, so its prospects are out of the queue" : "The account asked to be contacted later"}>
+        <Tooltip content={`${compact ? `${labelOf(options?.account_statuses, account.status)}: ` : ""}${parks ? "This account is parked, so its prospects are out of the queue" : "The account asked to be contacted later"}`}>
           <span className="shrink-0">
-            <OptionTag options={options?.account_statuses} value={account.status} />
+            {compact ? <span role="img" aria-label={labelOf(options?.account_statuses, account.status) ?? "Account status"} className="block size-1.5 rounded-full bg-warning" /> : <OptionTag options={options?.account_statuses} value={account.status} />}
           </span>
         </Tooltip>
       ) : null}

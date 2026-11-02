@@ -25,6 +25,13 @@ export function canReview(row: Pick<QueueRow, "status" | "is_test">): boolean {
   return !row.is_test && REVIEWABLE.has(row.status);
 }
 
+/** What the re-research button sends Studio. It's a request, not something a person said, so it doesn't read as a comment. */
+export const RESEARCH_REQUEST = "refresh evidence";
+
+export function isResearchRequest(comment: { text?: string | null }): boolean {
+  return comment.text?.trim().toLowerCase() === RESEARCH_REQUEST;
+}
+
 export function negativeLabel(type: string): string {
   return NEGATIVE_SIGNALS.find(([key]) => key === type)?.[1] ?? type;
 }
@@ -89,8 +96,7 @@ export function asSignal(value: unknown): SignalItem | null {
   const item = asRecord(value);
   const detail = text(item.detail) ?? text(item.snippet) ?? text(item.title);
   if (!detail) return null;
-  const url = text(item.source_url) ?? text(item.url);
-  return { detail, date: text(item.date), url: url && /^https?:\/\//.test(url) ? url : null };
+  return { detail, date: text(item.date), url: webUrl(text(item.source_url) ?? text(item.url)) };
 }
 
 export function signalsOf(research: Record<string, unknown>, group: "positive_signals" | "negative_signals", key: string): SignalItem[] {
@@ -99,9 +105,12 @@ export function signalsOf(research: Record<string, unknown>, group: "positive_si
     .filter((item): item is SignalItem => item !== null);
 }
 
+/** A field that holds an address. One written without its scheme still links; anything else, like javascript:, never does. */
 export function webUrl(value: unknown): string | null {
   const found = text(value);
-  return found && /^https?:\/\//.test(found) ? found : null;
+  if (!found) return null;
+  if (/^https?:\/\//i.test(found)) return found;
+  return /^(?:[a-z0-9-]+\.)+[a-z]{2,}(?:[/?#]\S*)?$/i.test(found) ? `https://${found}` : null;
 }
 
 export const shortUrl = (url: string) => url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import { cn } from "@/shared/lib/cn";
 import { shortUrl, webUrl, type SignalItem } from "./evidence";
+import { LINK, LinkedText } from "./LinkedText";
 
 export const NONE = <p className="text-sm text-fg-subtle">None observed</p>;
 
@@ -18,7 +19,7 @@ export function Source({ url, label }: { url: unknown; label?: unknown }) {
   const href = webUrl(url);
   if (!href) return label ? <span>{String(label)}</span> : null;
   return (
-    <a href={href} target="_blank" rel="noreferrer noopener" className="break-words text-accent hover:underline" onClick={(event) => event.stopPropagation()}>
+    <a href={href} target="_blank" rel="noreferrer noopener" className={`break-words ${LINK}`} onClick={(event) => event.stopPropagation()}>
       {label ? String(label) : shortUrl(href)}
     </a>
   );
@@ -27,7 +28,7 @@ export function Source({ url, label }: { url: unknown; label?: unknown }) {
 function SignalLine({ item }: { item: SignalItem }) {
   return (
     <li className="min-w-0 text-sm break-words">
-      {item.detail}
+      <LinkedText text={item.detail} />
       {item.date ? <span className="text-fg-muted"> · {item.date}</span> : null}
       {item.url ? (
         <>
@@ -49,7 +50,7 @@ export function Fact({ label, children }: { label: string; children: ReactNode }
   return (
     <div className="min-w-0 text-sm">
       <dt className="text-xs text-fg-muted">{label}</dt>
-      <dd className="break-words text-fg">{children}</dd>
+      <dd className="break-words text-fg">{typeof children === "string" ? <LinkedText text={children} /> : children}</dd>
     </div>
   );
 }

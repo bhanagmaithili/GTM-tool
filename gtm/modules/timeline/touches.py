@@ -287,7 +287,10 @@ def _current(enrollment: Any, coming: list[Touch], of: int) -> Current:
     dated = next((touch for touch in coming if touch.at), upcoming)
     step = enrollment.current_step or None
     label = f"Step {step} of {of}" if step and enrollment.status == "active" else ENROLLMENT_STATUSES.get(enrollment.status, enrollment.status)
-    return Current(label=label, step=step, of=of or None, next_label=dated.step_name if dated else None, next_at=dated.at if dated else None)
+    # While it's paused nothing is next, whatever date a step still carries.
+    if enrollment.status == "paused" or dated is None:
+        return Current(label=label, step=step, of=of or None)
+    return Current(label=label, step=step, of=of or None, next_label=dated.step_name, next_at=dated.at)
 
 
 def build(contact: Any, activities: list[Any], names: dict[uuid.UUID, str], *, link: Any | None = None, enrollment: Any | None = None, steps: list[Any] | None = None, runs: list[Any] | None = None, tasks: dict[Any, Any] | None = None, summary_of: Any = None) -> PersonRow:

@@ -1,25 +1,28 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { BacklogOverview, BacklogPage } from "@/shared/api/generated/model";
+import type { BacklogOverview, BacklogPage, BacklogRow } from "@/shared/api/generated/model";
 import { TooltipProvider } from "@/shared/ui";
 import { BacklogTab } from "./BacklogTab";
 
-const state = vi.hoisted(() => ({ overview: null as BacklogOverview | null, page: null as BacklogPage | null }));
+const state = vi.hoisted(() => ({ overview: null as BacklogOverview | null, page: null as BacklogPage | null, assign: vi.fn(), snooze: vi.fn(), dismiss: vi.fn() }));
 
-vi.mock("./AccountPanel", () => ({ AccountPanel: () => null }));
+vi.mock("./AccountPanel", () => ({ AccountPanel: ({ accountId }: { accountId: string | null }) => (accountId ? <p>Panel for {accountId}</p> : null) }));
 vi.mock("./useRefreshSourcing", () => ({ useRefreshSourcing: () => vi.fn(), reportResult: vi.fn(), reportError: vi.fn() }));
-vi.mock("@/shared/api/generated/team/team", () => ({ useListTeamMembers: () => ({ data: [] }) }));
+vi.mock("@/shared/api/generated/team/team", () => ({ useListTeamMembers: () => ({ data: [{ id: "u1", name: "Ada", role: "ae" }] }) }));
 vi.mock("@/shared/api/generated/intent/intent", () => ({ resolveIntentAlert: vi.fn(), snoozeIntentAlert: vi.fn() }));
 vi.mock("@/shared/api/legacy", () => ({ updateDeal: vi.fn() }));
 vi.mock("@/shared/api/generated/sourcing/sourcing", () => ({
   useGetSourcingBacklogOverview: () => ({ data: state.overview, isLoading: false, error: null }),
   useListSourcingBacklog: () => ({ data: state.page, isLoading: false, error: null, refetch: vi.fn() }),
-  assignSourcedAccounts: vi.fn(),
-  snoozeSourcedAccounts: vi.fn(),
-  dismissSourcedAccounts: vi.fn(),
+  assignSourcedAccounts: state.assign,
+  snoozeSourcedAccounts: state.snooze,
+  dismissSourcedAccounts: state.dismiss,
 }));
+
+const account = (fields: Partial<BacklogRow> = {}): BacklogRow =>
+  ({ id: "a", section: "sales", motion: "M1", domain: "acme.com", company_name: "Acme", status: "approved", tier: "B", icp_fit: 8, intent: 6, intent_trend: null, latest_signals: [], days_in_backlog: 1, suggested_ae: { id: "u1", name: "Ada" }, assigned_ae: null, high_intent: false, returning: false, contacts_ready: 0, contacts_pending: 0, contacts_thin: false, contacts_state: "waiting", ...fields }) as BacklogRow;
 
 const overview = (fields: Partial<BacklogOverview> = {}): BacklogOverview => ({
   section: "sales", unassigned: 250, snoozed: 2, assigned: 7, dismissed: 1, floor: 200, below_floor: false,
@@ -40,6 +43,51 @@ describe("Account Backlog", () => {
   beforeEach(() => {
     state.overview = overview();
     state.page = { items: [], total: 0, limit: 50, offset: 0 };
+    for (const mock of [state.assign, state.snooze, state.dismiss]) mock.mockReset().mockResolvedValue({ changed: 1, skipped: [] });
+  });
+
+  const rowOf = (name: string) => screen.getByText(name).closest("tr") as HTMLElement;
+
+  it("assigns one account right on its row, without opening it", async () => {
+    state.page = { items: [account()], total: 1, limit: 50, offset: 0 };
+    show();
+    fireEvent.click(within(rowOf("Acme")).getByRole("button", { name: "Assign to AE" }));
+    fireEvent.click(await screen.findByText("Ada"));
+    await waitFor(() => expect(state.assign).toHaveBeenCalledWith({ ids: ["a"], ae_id: "u1" }));
+    expect(screen.queryByText("Panel for a")).toBeNull();
+  });
+
+  it("snoozes and dismisses one account from its row, naming it", async () => {
+    state.page = { items: [account()], total: 1, limit: 50, offset: 0 };
+    show();
+    fireEvent.click(within(rowOf("Acme")).getByRole("button", { name: "Dismiss" }));
+    const dialog = within(screen.getByRole("dialog"));
+    expect(dialog.getByText("Dismiss Acme")).toBeTruthy();
+    fireEvent.change(dialog.getByLabelText("Why?"), { target: { value: "Not this year" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Dismiss" }));
+    await waitFor(() => expect(state.dismiss).toHaveBeenCalledWith({ ids: ["a"], reason: "Not this year" }));
+    expect(screen.queryByText("Panel for a")).toBeNull();
+  });
+
+  it("keeps bulk beside the row's own actions, and clicking the row still opens it", () => {
+    state.page = { items: [account(), account({ id: "b", company_name: "Beta" })], total: 2, limit: 50, offset: 0 };
+    show();
+    fireEvent.click(within(rowOf("Acme")).getByRole("checkbox"));
+    fireEvent.click(within(rowOf("Beta")).getByRole("checkbox"));
+    expect(within(screen.getByRole("toolbar", { name: "Bulk actions" })).getByText("2 selected")).toBeTruthy();
+    fireEvent.click(within(screen.getByRole("toolbar", { name: "Bulk actions" })).getByRole("button", { name: "Snooze" }));
+    expect(within(screen.getByRole("dialog")).getByText("Snooze 2 accounts")).toBeTruthy();
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
+    fireEvent.click(screen.getByText("Beta"));
+    expect(screen.getByText("Panel for b")).toBeTruthy();
+  });
+
+  it("has nothing to act on once an account is assigned or dismissed", () => {
+    state.page = { items: [account({ status: "assigned", assigned_ae: { id: "u1", name: "Ada" } })], total: 1, limit: 50, offset: 0 };
+    show();
+    fireEvent.click(screen.getByRole("radio", { name: "Assigned 7" }));
+    expect(within(rowOf("Acme")).queryByRole("button", { name: "Assign to AE" })).toBeNull();
+    expect(within(rowOf("Acme")).queryByRole("button", { name: "Snooze" })).toBeNull();
   });
 
   it("stays quiet when nothing needs attention", () => {

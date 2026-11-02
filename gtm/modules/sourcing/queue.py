@@ -19,7 +19,7 @@ from gtm.modules.sourcing.known import add_months
 from gtm.modules.sourcing.queue_fields import text_list
 from gtm.modules.sourcing.models import ReviewCommentRecord, SourcingAccountRecord, StudioRunRecord
 from gtm.modules.sourcing.schemas import GateDelivery, HealthIssue, MotionOverview, QueueFacets, QueueRow, QueueSort, ReviewComment, RunRead, SectionOverview, SourcedAccountDetail
-from gtm.modules.sourcing.vocabulary import ACTIVE_RUN_STATES, AGENCY_REVIEW, MOTION_LABELS, OPEN_STATUSES, SECTION_LABELS, SECTION_OF, SHOWN_STATUSES, TEST_RUN_DEFAULTS
+from gtm.modules.sourcing.vocabulary import ACTIVE_RUN_STATES, AGENCY_REVIEW, MOTION_LABELS, OPEN_STATUSES, RESEARCH_REQUEST, SECTION_LABELS, SECTION_OF, SHOWN_STATUSES, TEST_RUN_DEFAULTS
 from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import PersonRef
 from gtm.platform.types import utc_now_naive
@@ -170,7 +170,8 @@ async def list_queue(session: AsyncSession, filters: QueueFilters, sort: QueueSo
     rows = (await session.scalars(ordered(filtered(select(_a), filters), sort).limit(limit).offset(offset))).all()
     counts: dict[uuid.UUID, int] = {}
     if rows:
-        found = await session.execute(select(ReviewCommentRecord.sourcing_account_id, func.count()).where(ReviewCommentRecord.sourcing_account_id.in_([row.id for row in rows])).group_by(ReviewCommentRecord.sourcing_account_id))
+        said = func.lower(func.trim(func.coalesce(ReviewCommentRecord.text, ""))) != RESEARCH_REQUEST
+        found = await session.execute(select(ReviewCommentRecord.sourcing_account_id, func.count()).where(ReviewCommentRecord.sourcing_account_id.in_([row.id for row in rows]), said).group_by(ReviewCommentRecord.sourcing_account_id))
         counts = dict(found.tuples().all())
     scores = await _checked_scores(session, rows)
     twins = await _what_they_duplicate(session, rows)
@@ -222,7 +223,7 @@ async def detail(session: AsyncSession, account_id: uuid.UUID) -> SourcedAccount
         for sent in await review.deliveries(session, row.id)
     ]
     return SourcedAccountDetail(
-        **_shown_fields(row, await _checked_scores(session, [row])), comments=len(thread), research=row.research or {}, research_history=row.research_history or [], past_context=row.past_context, review_after=row.review_after,
+        **_shown_fields(row, await _checked_scores(session, [row])), comments=sum((comment.text or "").strip().lower() != RESEARCH_REQUEST for comment in thread), research=row.research or {}, research_history=row.research_history or [], past_context=row.past_context, review_after=row.review_after,
         ignore_reason=row.ignore_reason, review_loop_state=row.review_loop_state, review_loop_error=row.review_loop_error, thread=thread, deliveries=deliveries,
     )  # fmt: skip
 
@@ -289,6 +290,7 @@ async def overview(session: AsyncSession, section: str, *, can_run: bool, can_se
             motion=motion, label=label,
             pending_review=sum(row[4] for row in real if row[1] == "pending_review"),
             resubmitted=sum(row[4] for row in real if row[1] == "resubmitted"),
+            agency_review=sum(row[4] for row in real if row[1] == AGENCY_REVIEW),
             possible_duplicates=sum(row[4] for row in real if row[3] and row[1] in OPEN_STATUSES),
             test_rows=sum(row[4] for row in rows if row[2]),
             active_run=run_view(active, names) if active else None, last_run=run_view(last, names) if last else None,

@@ -3,6 +3,7 @@ import { cn } from "@/shared/lib/cn";
 import { Badge } from "@/shared/ui";
 import { asList, asRecord, asSignal, type SignalItem } from "./evidence";
 import { Fact, NONE, SignalList, Source } from "./EvidenceParts";
+import { LinkedText } from "./LinkedText";
 
 export function Revenue({ account, research }: { account: SourcedAccountDetail; research: Record<string, unknown> }) {
   const metrics = asList(research.revenue_metrics).map(asRecord).filter((metric) => metric.value);
@@ -91,7 +92,7 @@ export function Size({ research }: { research: Record<string, unknown> }) {
       {ps.estimate ? (
         <p className="break-words">
           PS team: {String(ps.estimate)}
-          {ps.evidence ? <span className="text-fg-muted"> · {String(ps.evidence)}</span> : null}
+          {ps.evidence ? <span className="text-fg-muted"> · <LinkedText text={String(ps.evidence)} /></span> : null}
           {ps.source_url ? (
             <>
               {" · "}
@@ -111,7 +112,7 @@ export function Implementation({ research }: { research: Record<string, unknown>
   if (!cycle.summary && !evidence.length && !news.length) return NONE;
   return (
     <div className="flex flex-col gap-2 text-sm">
-      {cycle.summary ? <p className="break-words">{String(cycle.summary)}</p> : null}
+      {cycle.summary ? <p className="break-words"><LinkedText text={String(cycle.summary)} /></p> : null}
       {evidence.length ? <SignalList items={evidence} /> : null}
       {news.length ? (
         <div>

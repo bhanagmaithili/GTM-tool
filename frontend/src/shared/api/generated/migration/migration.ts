@@ -25,7 +25,6 @@ import type {
 
 import type {
   ApproveOlderAccounts,
-  AssignAgencyAccount,
   BodyImportRepSheet,
   BodyPreviewRepSheet,
   ExistingFolder,
@@ -220,78 +219,6 @@ export const useRetryMigrationAccount = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getRetryMigrationAccountMutationOptions(options);
-
-      return useMutation(mutationOptions, queryClient);
-    }
-    /**
- * @summary Assign Agency Account
- */
-export const getAssignAgencyAccountUrl = (rowId: string,) => {
-
-
-  
-
-  return `/api/v2/migration/agency/${rowId}/assign`
-}
-
-export const assignAgencyAccount = async (rowId: string,
-    assignAgencyAccount: AssignAgencyAccount, options?: RequestInit): Promise<void> => {
-  
-  return apiFetch<void>(getAssignAgencyAccountUrl(rowId),
-  {      
-    ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(
-      assignAgencyAccount,)
-  }
-);}
-
-
-
-
-export const getAssignAgencyAccountMutationOptions = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof assignAgencyAccount>>, TError,{rowId: string;data: AssignAgencyAccount}, TContext>, request?: SecondParameter<typeof apiFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof assignAgencyAccount>>, TError,{rowId: string;data: AssignAgencyAccount}, TContext> => {
-
-const mutationKey = ['assignAgencyAccount'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-      
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof assignAgencyAccount>>, {rowId: string;data: AssignAgencyAccount}> = (props) => {
-          const {rowId,data} = props ?? {};
-
-          return  assignAgencyAccount(rowId,data,requestOptions)
-        }
-
-        
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type AssignAgencyAccountMutationResult = NonNullable<Awaited<ReturnType<typeof assignAgencyAccount>>>
-    export type AssignAgencyAccountMutationBody = AssignAgencyAccount
-    export type AssignAgencyAccountMutationError = HTTPValidationError
-
-    /**
- * @summary Assign Agency Account
- */
-export const useAssignAgencyAccount = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof assignAgencyAccount>>, TError,{rowId: string;data: AssignAgencyAccount}, TContext>, request?: SecondParameter<typeof apiFetch>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof assignAgencyAccount>>,
-        TError,
-        {rowId: string;data: AssignAgencyAccount},
-        TContext
-      > => {
-
-      const mutationOptions = getAssignAgencyAccountMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }
