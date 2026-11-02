@@ -1,0 +1,88 @@
+import type { ReactNode } from "react";
+import { Link } from "react-router-dom";
+
+import type { useInboxActions } from "@/features/inbox/useInboxActions";
+import type { useMeetingActions } from "@/features/meetings/useMeetingActions";
+import type { TouchChannel, TouchProspect } from "@/features/sequences/LogTouchDialog";
+import type { TaskActions } from "@/features/tasks/useTaskActions";
+import type { AlertView, CloseDate, FollowUp, Meeting, PicklistOption, TaskItem } from "@/shared/api/generated/model";
+import { Button, MenuItem, type TagColor } from "@/shared/ui";
+import type { Dial } from "../buildQueue";
+import type { DealRow, QualifyRow, QueueKind } from "../types";
+
+export type Ink = "primary" | "secondary";
+
+export interface RowParts {
+  kind: QueueKind;
+  mark: ReactNode;
+  title: string;
+  /** Where the title goes: the record behind the row. */
+  href?: string;
+  subtitle?: ReactNode;
+  tag?: { label: string; color: TagColor };
+  agent?: string;
+  due?: { label: string; late?: boolean };
+  /** Drawn in ink on the focused row only, so there's one main action on the page. */
+  primary?: (ink: Ink) => ReactNode;
+  menu?: ReactNode;
+  /** How a screen reader says the row. */
+  label: string;
+}
+
+/** What rows need from the page: its clock, the existing actions, and the windows it owns. */
+export interface RowContext {
+  now: Date;
+  canAct: boolean;
+  morningHour: number;
+  actions: TaskActions;
+  inbox: ReturnType<typeof useInboxActions>;
+  meetingActions: ReturnType<typeof useMeetingActions>;
+  outcomes: PicklistOption[] | undefined;
+  channelLabel: (channel: string | null | undefined) => string;
+  call: (dial: Dial) => void;
+  /** Runs the dialler over this list. */
+  callAll: (dials: Dial[]) => void;
+  touch: (channel: TouchChannel, prospect: TouchProspect, taskId?: string, initial?: string) => void;
+  moveFollowUp: (followUp: FollowUp, at: Date | null) => void;
+  openTask: (task: TaskItem) => void;
+  openSteps: (tasks: TaskItem[]) => void;
+  openNotes: (meeting: { id: string; title: string }) => void;
+  openBrief: (meeting: Meeting) => void;
+  openQualify: (row: QualifyRow) => void;
+  openIntent: (alerts: AlertView[]) => void;
+  openDeals: (rows: DealRow[], title: string) => void;
+  openCloseDates: (deals: CloseDate[]) => void;
+  askUpdate: (dealId: string) => void;
+  resolveAlert: (id: string) => void;
+  snoozeAlert: (id: string) => void;
+  acceptSuggestion: (notificationId: string, hasOpenDeal: boolean) => void;
+  dismissSuggestion: (notificationId: string) => void;
+  skipCloseDatesThisWeek: () => void;
+  clearCloseDate: (deal: CloseDate) => void;
+  /** A sequence step that isn't a call or a touch; it moves the sequence on, so there's no undo. */
+  completeStep: (taskId: string) => void;
+  /** "Mark all done" and "Snooze all" on a group. */
+  allDone: (tasks: TaskItem[]) => void;
+  snoozeAll: (tasks: TaskItem[]) => void;
+}
+
+export function PrimaryLink({ to, ink, icon, children, tour, state }: { to: string; ink: Ink; icon?: ReactNode; children: ReactNode; tour?: string; state?: unknown }) {
+  return (
+    <Button asChild size="sm" variant={ink} data-tour={tour}>
+      <Link to={to} state={state}>
+        {icon}
+        {children}
+      </Link>
+    </Button>
+  );
+}
+
+export function MenuLink({ to, children, state }: { to: string; children: ReactNode; state?: unknown }) {
+  return (
+    <MenuItem asChild>
+      <Link to={to} state={state}>
+        {children}
+      </Link>
+    </MenuItem>
+  );
+}

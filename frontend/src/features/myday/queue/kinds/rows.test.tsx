@@ -1,0 +1,145 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { describe, expect, it, vi } from "vitest";
+
+import type { QueueItem } from "../types";
+import { QueueRow } from "../QueueRow";
+import { TooltipProvider } from "@/shared/ui";
+import { partsFor } from ".";
+import type { RowContext } from "./shared";
+
+vi.mock("@/features/meetings/IgnoreMeeting", () => ({ IgnoreMeetingItems: () => null }));
+vi.mock("@/features/meetings/OutcomeQuick", () => ({ OutcomeQuick: () => <button type="button">Held</button> }));
+vi.mock("@/features/zippy/ZippyMark", () => ({ ZippyMark: () => null }));
+
+const NOW = new Date("2026-11-02T15:00:00Z");
+const ctx = (over: Partial<RowContext> = {}): RowContext => ({ now: NOW, canAct: true, morningHour: 9, actions: {}, channelLabel: () => "", ...over }) as unknown as RowContext;
+
+function show(item: Partial<QueueItem>, context = ctx()) {
+  const full = { id: "x", verb: "do", bucket: 3, dueAt: null, overdue: false, ...item } as QueueItem;
+  return render(
+    <MemoryRouter>
+      <TooltipProvider>
+        <ul>
+          <QueueRow parts={partsFor(full, context)} id={full.id} canAct={context.canAct} focused={false} ink={false} />
+        </ul>
+      </TooltipProvider>
+    </MemoryRouter>,
+  );
+}
+
+const person = { id: "p1", name: "Jane Doe", phone: "+15550100", email: "jane@example.test" };
+const reply = (over = {}) => ({ activity_id: "r1", prospect: person, subject: "Re: hello", snippet: "", at: "2026-11-02T14:00:00Z", category: "question", summary: "Asks about data residency", on_review_send: true, ...over });
+
+describe("approving", () => {
+  it.each([
+    ["deal_drafts", { count: 3 }, "/review-send?tab=cycle"],
+    ["campaign_steps", { count: 2 }, "/review-send"],
+    ["pricing", { title: "Acme pricing", record: { name: "Acme" }, body: null }, "/review-send?tab=cycle"],
+  ])("sends %s to the page with the whole draft, and approves nothing here", (kind, source, href) => {
+    show({ kind, source } as never);
+    expect(screen.getByRole("link", { name: "Review" })).toHaveAttribute("href", href);
+    expect(screen.queryByRole("button", { name: /approve|send/i })).toBeNull();
+  });
+});
+
+describe("a reply", () => {
+  it("shows the Reply Agent's reading and goes to Review & send, not a blank email", () => {
+    show({ kind: "reply", source: reply() } as never);
+    expect(screen.getByText("Jane Doe replied")).toBeInTheDocument();
+    expect(screen.getByText("Question")).toBeInTheDocument();
+    expect(screen.getByText("Asks about data residency · campaign held")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Decide" })).toHaveAttribute("href", "/review-send");
+  });
+
+  it("keeps the email link when nothing's waiting on Review & send", () => {
+    show({ kind: "reply", source: reply({ on_review_send: false, category: null }) } as never);
+    expect(screen.getByRole("link", { name: "Reply" })).toHaveAttribute("href", expect.stringContaining("mail.google.com"));
+    expect(screen.queryByText("campaign held")).toBeNull();
+  });
+});
+
+describe("a booked meeting with no deal", () => {
+  const suggestion = (hasOpenDeal: boolean) => ({ notification_id: "n1", title: "Meeting booked with Jane Doe: create the deal?", body: "Initech · booked for Friday", at: "2026-11-02T10:00:00Z", has_open_deal: hasOpenDeal });
+
+  it("creates a deal when they have none", () => {
+    const acceptSuggestion = vi.fn();
+    show({ kind: "suggestion", source: suggestion(false) } as never, ctx({ acceptSuggestion }));
+    fireEvent.click(screen.getByRole("button", { name: "Create the deal" }));
+    expect(acceptSuggestion).toHaveBeenCalledWith("n1", false);
+  });
+
+  it("opens the deal they already have, without claiming to make one", () => {
+    const acceptSuggestion = vi.fn();
+    show({ kind: "suggestion", source: suggestion(true) } as never, ctx({ acceptSuggestion }));
+    fireEvent.click(screen.getByRole("button", { name: "Open the deal" }));
+    expect(acceptSuggestion).toHaveBeenCalledWith("n1", true);
+  });
+});
+
+describe("meetings", () => {
+  const meeting = { id: "m1", title: "Initech intro", at: "2026-11-02T10:00:00Z", account: null, deal: null, url: null };
+
+  it("asks to link a call with no account, and doesn't ask what happened", () => {
+    show({ kind: "link_account", source: meeting } as never);
+    expect(screen.getByRole("link", { name: "Link account" })).toHaveAttribute("href", "/meetings/m1?link=1");
+    expect(screen.getByText(/No account/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Held" })).toBeNull();
+  });
+
+  it("asks how one went", () => {
+    show({ kind: "log_outcome", source: { ...meeting, account: { id: "a1", name: "Initech" } } } as never);
+    expect(screen.getByText("How did Initech intro go?")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Held" })).toBeInTheDocument();
+  });
+
+  it("asks for the notes it couldn't find", () => {
+    const openNotes = vi.fn();
+    show({ kind: "missing_notes", source: { meeting_id: "m2", deal_id: "d2", deal_name: "Globex", title: "Globex call", scheduled_at: "2026-11-02T10:00:00Z" } } as never, ctx({ openNotes }));
+    expect(screen.getByText("No notes from Globex call")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Add notes" }));
+    expect(openNotes).toHaveBeenCalledWith({ id: "m2", title: "Globex call" });
+  });
+});
+
+describe("deals", () => {
+  const closeDate = { id: "d1", name: "Globex", close_date: "2026-10-15", stage_label: "Demo done", account: { id: "a1", name: "Globex Inc" }, value: 1000 };
+
+  it("asks for a new close date on a deal whose date has passed", () => {
+    show({ kind: "close_date", source: closeDate } as never);
+    expect(screen.getByRole("link", { name: /Globex · close date was/ })).toHaveAttribute("href", "/deals/d1?tab=cycle");
+    expect(screen.getByRole("button", { name: "Set date" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /More for Globex/ })).toBeInTheDocument();
+  });
+
+  it("says a deal has no close date rather than showing a blank", () => {
+    show({ kind: "close_date", source: { ...closeDate, close_date: null } } as never);
+    expect(screen.getByRole("link", { name: "Globex · no close date" })).toBeInTheDocument();
+  });
+
+  it("gives a deal one reason, in words, with the agent's next action under it", () => {
+    show({ kind: "deal_move", source: { id: "d2", name: "Acme", value: 10, stage: "demo_done", daysInStage: 40, reasons: ["waiting_on_us", "stalled"], nextStep: "Send pricing", nextStepDueAt: null, engagement: { state: "waiting_on_us", label: "Waiting on us" }, nextAction: "Send the pricing breakdown" } } as never);
+    expect(screen.getByText("Waiting on us")).toBeInTheDocument();
+    expect(screen.getByText("Next: Send the pricing breakdown")).toBeInTheDocument();
+    expect(screen.queryByText(/waiting_on_us/)).toBeNull();
+    expect(screen.getByRole("link", { name: "Open" })).toHaveAttribute("href", "/deals/d2?tab=cycle");
+  });
+});
+
+describe("campaign steps", () => {
+  const step = (type: string) => ({ id: "t1", title: "Step", status: "open", kind: "sequence", due_at: "2026-11-02T20:00:00Z", prospect: person, record: null, recommended_action: null, can_manage: true, step: { type, number: 2, total: 10, sequence_id: "s1", sequence_name: "Beacon 19-day", linkedin_category: null } });
+
+  it("can't send an email from here: it goes to the page that shows it", () => {
+    show({ kind: "step", source: step("email") } as never);
+    expect(screen.getByRole("link", { name: "Review" })).toHaveAttribute("href", "/tasks");
+  });
+
+  it("logs a LinkedIn touch, since a person made it", () => {
+    const touch = vi.fn();
+    show({ kind: "step", source: step("linkedin") } as never, ctx({ touch }));
+    expect(screen.getByText("LinkedIn · Jane Doe")).toBeInTheDocument();
+    expect(screen.getByText("Beacon 19-day · step 2 of 10")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Log LinkedIn" }));
+    expect(touch).toHaveBeenCalled();
+  });
+});

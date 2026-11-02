@@ -14,6 +14,7 @@ class MeRead(BaseModel):
     is_admin: bool
     impersonated_by: uuid.UUID | None
     capabilities: list[str]
+    personal_capabilities: list[str] = []
     flags: list[str]
 
 

@@ -1,0 +1,149 @@
+import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+
+import { snoozeTo } from "@/features/tasks/taskDue";
+import { usePreference } from "@/shared/session/preferences";
+import { Button, Segmented } from "@/shared/ui";
+import { anchors } from "./anchors";
+import { dialOf } from "./buildQueue";
+import { groupQueue } from "./group";
+import { partsFor } from "./kinds";
+import type { RowContext } from "./kinds/shared";
+import { QueueGroupRow } from "./QueueGroupRow";
+import { QueueRow } from "./QueueRow";
+import type { QueueItem, QueueVerb } from "./types";
+import { useLeavingRows } from "./useLeavingRows";
+import { useQueueKeys } from "./useQueueKeys";
+
+export const SHOWN = 10;
+
+type Tab = "all" | QueueVerb;
+const TABS: { value: Tab; label: string }[] = [
+  { value: "all", label: "All" },
+  { value: "approve", label: "Approve" },
+  { value: "decide", label: "Decide" },
+  { value: "do", label: "Do" },
+];
+
+interface Props {
+  items: QueueItem[];
+  ctx: RowContext;
+  tasksHref: string;
+  /** The Now card holds the page's ink until someone moves through the list. */
+  nowHoldsInk: boolean;
+  /** Set to send the queue to a tab from outside, the header's counts for one. */
+  asked?: { tab: Tab; at: number } | null;
+  onHelp: () => void;
+  onMoved: () => void;
+  moved: boolean;
+}
+
+/** One ranked list of what needs this person: approve, decide or do. */
+export function Queue({ items, ctx, tasksHref, nowHoldsInk, asked, onHelp, onMoved, moved }: Props) {
+  const [stored, setStored] = usePreference<Tab>("myday.queue_tab", "all");
+  const [all, setAll] = useState(false);
+  const [focusId, setFocusId] = useState<string | null>(null);
+  const entries = useMemo(() => groupQueue(items), [items]);
+  const counts = useMemo(() => {
+    const out: Record<Tab, number> = { all: entries.length, approve: 0, decide: 0, do: 0 };
+    for (const entry of entries) out[entry.verb] += 1;
+    return out;
+  }, [entries]);
+  const shownTabs = TABS.filter((tab) => tab.value === "all" || counts[tab.value] > 0);
+  const tab: Tab = counts[stored] ? stored : "all";
+  const visible = tab === "all" ? entries : entries.filter((entry) => entry.verb === tab);
+  const shown = all ? visible : visible.slice(0, SHOWN);
+  const more = visible.length - shown.length;
+  const rows = useLeavingRows(shown, entries);
+  const firstId = shown[0]?.id ?? null;
+  const focus = focusId && shown.some((entry) => entry.id === focusId) ? focusId : firstId;
+  const showFocus = moved || !nowHoldsInk;
+
+  useEffect(() => {
+    if (asked) setStored(asked.tab);
+    // Only when the header asks again.
+  }, [asked?.at]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const itemOf = (id: string) => {
+    const entry = entries.find((one) => one.id === id);
+    return entry?.type === "item" ? entry.item : null;
+  };
+  useQueueKeys(
+    {
+      ids: shown.map((entry) => entry.id),
+      focusId: focus,
+      onFocus: (id) => {
+        setFocusId(id);
+        onMoved();
+        document.querySelector(`[data-queue-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "nearest" });
+      },
+      onTab: (index) => {
+        const next = shownTabs[index];
+        if (next) setStored(next.value);
+      },
+      onHelp,
+      onCall: (id) => {
+        const item = itemOf(id);
+        const dial = item ? dialOf(item) : null;
+        if (dial) ctx.call(dial);
+      },
+      onEmail: (id) => {
+        const item = itemOf(id);
+        if (item?.callable?.email) ctx.touch("email", item.callable);
+      },
+      onDone: (id) => {
+        const item = itemOf(id);
+        if (item?.kind === "task" && item.source.can_manage) void ctx.actions.complete(item.source.id);
+        if (item?.kind === "commitment" && item.source.can_manage) void ctx.actions.complete(item.source.id);
+        if (item?.kind === "callback") ctx.moveFollowUp(item.source, null);
+      },
+      onSnooze: (id) => {
+        const item = itemOf(id);
+        const until = snoozeTo("tomorrow", ctx.now, ctx.morningHour);
+        if ((item?.kind === "task" || item?.kind === "commitment" || item?.kind === "step") && item.source.can_manage) void ctx.actions.reschedule(item.source.id, until, item.source.due_at);
+        if (item?.kind === "callback") ctx.moveFollowUp(item.source, until);
+      },
+    },
+    ctx.canAct,
+  );
+
+  const seen = new Set<string>();
+  const intentIndex = { at: 0 };
+  return (
+    <section aria-label="Your queue" data-tour="myday-queue" className="flex min-w-0 flex-col gap-3">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <h2 className="shrink-0 text-xs font-medium tracking-wide whitespace-nowrap text-fg-subtle uppercase">Your queue</h2>
+        {entries.length ? (
+          <div className="max-w-full min-w-0 overflow-x-auto [scrollbar-width:none]" data-tour="myday-queue-tabs">
+            <Segmented label="Show" options={shownTabs.map((one) => ({ value: one.value, label: `${one.label} ${counts[one.value]}` }))} value={tab} onChange={setStored} />
+          </div>
+        ) : null}
+      </div>
+      {shown.length ? (
+        <ul aria-label="Your queue" className="min-w-0 divide-y divide-line-subtle overflow-hidden rounded-lg border border-line">
+          {rows.map((entry) => {
+            const focused = showFocus && entry.id === focus;
+            const tours = anchors(entry, seen, intentIndex);
+            return entry.type === "group" ? (
+              <QueueGroupRow key={entry.id} group={entry} ctx={ctx} focused={focused} ink={focused} leaving={entry.leaving} onFocus={() => setFocusId(entry.id)} {...tours} />
+            ) : (
+              <QueueRow key={entry.id} id={entry.id} parts={partsFor(entry.item, ctx)} canAct={ctx.canAct} focused={focused} ink={focused} leaving={entry.leaving} onFocus={() => setFocusId(entry.id)} {...tours} />
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="text-sm text-fg-muted">
+          Nothing's waiting on you.{" "}
+          <Link to={tasksHref} className="text-accent hover:underline">
+            All tasks
+          </Link>
+        </p>
+      )}
+      {more > 0 ? (
+        <Button variant="ghost" size="sm" className="self-start" onClick={() => setAll(true)}>
+          Show {more} more
+        </Button>
+      ) : null}
+    </section>
+  );
+}

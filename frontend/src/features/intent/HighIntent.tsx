@@ -1,15 +1,12 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { useState, type MouseEvent } from "react";
 import { Link } from "react-router-dom";
 
-import { resolveIntentAlert, snoozeIntentAlert, useGetDealIntentAlert } from "@/shared/api/generated/intent/intent";
+import { useGetDealIntentAlert } from "@/shared/api/generated/intent/intent";
 import type { AlertView } from "@/shared/api/generated/model";
-import { isApiError } from "@/shared/api/http";
 import { cn } from "@/shared/lib/cn";
-import { Button, Dialog, ErrorState, Skeleton, Tag, Tooltip, toast } from "@/shared/ui";
+import { Button, Dialog, ErrorState, Skeleton, Tag, Tooltip } from "@/shared/ui";
+import { useAlertActions } from "./useAlertActions";
 
-const DEALS = /^\/api\/v2\/(deals|intent)/;
-const WEEK = 7 * 86_400_000;
 // Green for an opening, red for something at risk.
 const TONE: Record<string, string> = { buying_signal: "bg-success", deal_acceleration: "bg-success", deal_risk: "bg-danger", champion_moved: "bg-danger" };
 
@@ -82,29 +79,6 @@ export function AlertDetails({ alert }: { alert: AlertView }) {
       ) : null}
     </div>
   );
-}
-
-function useAlertActions(onDone: () => void) {
-  const queryClient = useQueryClient();
-  const [busy, setBusy] = useState(false);
-  const act = async (work: () => Promise<unknown>, done: string) => {
-    setBusy(true);
-    try {
-      await work();
-      void queryClient.invalidateQueries({ predicate: (query) => typeof query.queryKey[0] === "string" && DEALS.test(query.queryKey[0]) });
-      toast.success(done);
-      onDone();
-    } catch (error) {
-      toast.error(isApiError(error) ? error.message : "Couldn't update the alert");
-    } finally {
-      setBusy(false);
-    }
-  };
-  return {
-    busy,
-    resolve: (alertId: string) => act(() => resolveIntentAlert(alertId, {}), "Marked as dealt with"),
-    snooze: (alertId: string) => act(() => snoozeIntentAlert(alertId, { until: new Date(Date.now() + WEEK).toISOString().slice(0, 10) }), "Snoozed for a week"),
-  };
 }
 
 function AlertFooter({ alert, onClose }: { alert: AlertView | null | undefined; onClose: () => void }) {
