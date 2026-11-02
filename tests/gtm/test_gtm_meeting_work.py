@@ -48,6 +48,34 @@ async def _task(session, title, entity_type, entity_id, **columns):
     return await insert_row(session, "tasks", title=title, entity_type=entity_type, entity_id=entity_id, **values)
 
 
+async def test_a_slot_held_on_the_calendar_isnt_asked_about_and_stays_on_the_calendar(api, db_session):
+    rep = await make_user(db_session, role="ae")
+    account = await make_account(db_session, name="Initech")
+    ended, later = utc_now_naive() - timedelta(days=1), utc_now_naive() + timedelta(days=1)
+    held = ("HOLD - Initech with Beacon", "Temp Blocker: Initech and Beacon Stage 2", "Placeholder - Initech and Beacon", "Beacon <> Initech | Demo blocker", "Tentative: Initech reconnect", "[Initech] Hold: kickoff prep", "Initech / Block for prep")
+    real = ("Discuss blockers with Initech", "Initech stakeholder - review", "Threshold - Initech", "Initech project on hold")
+    ids = {title: await _meeting(db_session, title, ended, company_id=account, owner_user_id=rep) for title in (*held, *real)}
+    await _meeting(db_session, "Hold: logged as held", ended, company_id=account, owner_user_id=rep, status="completed")
+    await _meeting(db_session, "Placeholder - Initech next week", later, company_id=account, owner_user_id=rep)
+    await _meeting(db_session, "Placeholder - Hooli demo", ended, owner_user_id=rep)
+    await _meeting(db_session, "Hooli demo", ended, owner_user_id=rep)
+
+    assert await _titles(api, rep, view="needs_outcome") == sorted(real)
+    day = await _my_day(api, rep)
+    assert sorted(m["title"] for m in day["to_close"]) == sorted(real)
+    assert [m["title"] for m in day["to_link"]] == ["Hooli demo"]
+    # Still on the calendar, and not called hidden: it's only that nobody's asked.
+    past = await _list(api, rep, view="past")
+    assert {*held, *real, "Hold: logged as held"} <= {item["title"] for item in past["items"]} and past["counts"]["needs_outcome"] == len(real)
+    assert all(item["hidden"] is None for item in past["items"] if item["title"] in held)
+    assert await _titles(api, rep) == ["Placeholder - Initech next week"]
+
+    # Once the invite has a real name, it's an ordinary meeting.
+    await db_session.execute(text("UPDATE meetings SET title = 'Initech kickoff' WHERE id = :id"), {"id": ids["HOLD - Initech with Beacon"]})
+    await db_session.commit()
+    assert "Initech kickoff" in await _titles(api, rep, view="needs_outcome")
+
+
 async def test_with_no_account_or_deal_it_waits_in_the_queue_until_someone_links_it(api, db_session):
     rep = await make_user(db_session, role="ae")
     account = await make_account(db_session, name="Linked Co")

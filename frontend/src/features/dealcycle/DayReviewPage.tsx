@@ -82,7 +82,7 @@ export default function DayReviewPage() {
                     </span>
                     {row.update_answer ? (
                       <p className="break-words text-xs text-fg">
-                        {row.owner?.name ?? "The AE"} answered {formatRelative(row.update_answered_at)}: {row.update_answer}
+                        {row.owner?.name ?? "The AE"} answered {formatRelative(row.update_answered_at, now)}: {row.update_answer}
                       </p>
                     ) : null}
                     {row.note?.stands ? <p className="break-words text-xs text-fg-muted">{String(row.note.stands)}</p> : null}

@@ -66,6 +66,26 @@ describe("what the page leads with", () => {
     expect(shownByNow(state)("task:1")).toBe(true);
   });
 
+  const rowAbout = (at: string) => ({ type: "item", id: "link_account:m7", verb: "decide", item: { id: "link_account:m7", kind: "link_account", verb: "decide", dueAt: new Date(at), source: {} } }) as unknown as QueueEntry;
+
+  it("passes over a meeting that's over: it stays in the list, and the next row is up next", () => {
+    const state = nowState(day(), cycle(), [rowAbout(inMinutes(-14 * 24 * 60)), entry], NOW);
+    expect(state).toMatchObject({ kind: "next", entry: { id: "task:1" } });
+    expect(shownByNow(state)("link_account:m7")).toBe(false);
+  });
+
+  it("can still lift a row about a meeting later on", () => {
+    expect(nowState(day(), cycle(), [rowAbout(inMinutes(4 * 60)), entry], NOW)).toMatchObject({ kind: "next", entry: { id: "link_account:m7" } });
+  });
+
+  it("doesn't call you clear when only rows about past meetings are left", () => {
+    const state = nowState(day(), cycle(), [rowAbout(inMinutes(-3 * 24 * 60))], NOW);
+    expect(state).toEqual({ kind: "clear", next: null, waiting: true });
+    show(<NowCard state={state} ink={false} ctx={ctx()} />);
+    expect(screen.getByText("Nothing coming up.")).toBeInTheDocument();
+    expect(screen.queryByText("You're clear.")).toBeNull();
+  });
+
   it("is clear with nothing to do", () => {
     expect(nowState(day(), cycle(), [], NOW)).toEqual({ kind: "clear", next: null });
   });

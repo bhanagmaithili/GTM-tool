@@ -79,7 +79,7 @@ async def list_meetings(
     filters = [*scoped, wanted[hidden]]
 
     def in_view(name: MeetingView):
-        return and_(repo.view_filter(name, now), is_work) if name == "needs_outcome" and hidden == "exclude" else repo.view_filter(name, now)
+        return and_(repo.view_filter(name, now), is_work, m.c.id.not_in(work.hold_ids())) if name == "needs_outcome" and hidden == "exclude" else repo.view_filter(name, now)
 
     if rep == "unassigned":
         filters.append(repo.rep_column().is_(None))

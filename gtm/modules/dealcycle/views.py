@@ -16,7 +16,7 @@ from gtm.modules.dealcycle.schemas import (
 )  # fmt: skip
 from gtm.modules.dealcycle.vocabulary import ACTIVE_RUN_STATES, DOC_FAILED, DOC_PENDING, DOC_READY, MISSING, OPEN, OPEN_DRAFTS, PUSH_TAGS, SENT, SLOT, UNLISTED_PROMPTS
 from gtm.modules.deals import stages as pipeline_settings
-from gtm.modules.meetings.work import hidden_ids
+from gtm.modules.meetings.work import hidden_ids, hold_ids
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.meetings.repo import meetings
 from gtm.modules.prompts.versions import info_of
@@ -59,6 +59,11 @@ def _waiting_on(approvers: list[str], first_at: datetime | None, names: dict[str
 
 def _mine(actor_id: uuid.UUID):
     return or_(DealRecord.assigned_to_id == actor_id, DealRecord.sdr_id == actor_id)
+
+
+def _to_move(actor_id: uuid.UUID):
+    """The deal's AE, or its SDR when it has no AE: someone who's only the SDR on another AE's deal isn't chased for it."""
+    return func.coalesce(DealRecord.assigned_to_id, DealRecord.sdr_id) == actor_id
 
 
 async def page(session: AsyncSession, actor: Actor, *, rep_id: uuid.UUID | None, now: datetime) -> CyclePage:
@@ -151,10 +156,10 @@ async def mine(session: AsyncSession, actor: Actor, now: datetime) -> MyDealCycl
         .where(_mine(actor.user_id), s.scheduled_at > now, s.notes_state == "waiting", s.meeting_id.not_in(hidden_ids()), DealRecord.deleted_at.is_(None)).order_by(s.scheduled_at).limit(8)
     )).all()  # fmt: skip
     missing = (await session.execute(
-        select(s, DealRecord.name, meetings.c.title).join(DealRecord, DealRecord.id == s.deal_id).join(meetings, meetings.c.id == s.meeting_id).where(_mine(actor.user_id), s.notes_state == MISSING, s.meeting_id.not_in(hidden_ids()), DealRecord.deleted_at.is_(None)).order_by(s.scheduled_at.desc()).limit(10)
+        select(s, DealRecord.name, meetings.c.title).join(DealRecord, DealRecord.id == s.deal_id).join(meetings, meetings.c.id == s.meeting_id).where(_to_move(actor.user_id), s.notes_state == MISSING, s.meeting_id.not_in(hidden_ids()), s.meeting_id.not_in(hold_ids()), DealRecord.deleted_at.is_(None)).order_by(s.scheduled_at.desc()).limit(10)
     )).all()  # fmt: skip
-    pending = (await session.execute(select(DealStateRecord, DealRecord.name).join(DealRecord, DealRecord.id == DealStateRecord.deal_id).where(_mine(actor.user_id), DealStateRecord.qualified_status == "pending", DealRecord.deleted_at.is_(None)).order_by(DealStateRecord.qualified_due_at).limit(10))).all()
-    my_deals = list((await session.scalars(select(DealRecord).where(_mine(actor.user_id), DealRecord.deleted_at.is_(None)))).all())
+    pending = (await session.execute(select(DealStateRecord, DealRecord.name).join(DealRecord, DealRecord.id == DealStateRecord.deal_id).where(_to_move(actor.user_id), DealStateRecord.qualified_status == "pending", DealRecord.deleted_at.is_(None)).order_by(DealStateRecord.qualified_due_at).limit(10))).all()
+    my_deals = list((await session.scalars(select(DealRecord).where(_to_move(actor.user_id), DealRecord.deleted_at.is_(None)))).all())
     readings = await momentum.live(session, now, my_deals)
     to_push = sorted((deal for deal in my_deals if momentum.tag_of(readings[deal.id]) in PUSH_TAGS), key=lambda deal: PUSH_TAGS.index(momentum.tag_of(readings[deal.id])))[:10]
     notes = {row.deal_id: row.deal_note for row in (await session.scalars(select(DealStateRecord).where(DealStateRecord.deal_id.in_([deal.id for deal in to_push])))).all()}

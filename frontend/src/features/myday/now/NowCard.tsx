@@ -107,10 +107,10 @@ function EndedNow({ state, ink, ctx }: { state: Extract<NowState, { kind: "ended
   );
 }
 
-function Clear({ next }: { next: Meeting | null }) {
+function Clear({ next, waiting }: { next: Meeting | null; waiting?: boolean }) {
   return (
     <>
-      <p className="text-base font-semibold text-fg">You're clear.</p>
+      <p className="text-base font-semibold text-fg">{waiting ? "Nothing coming up." : "You're clear."}</p>
       {next ? <p className="text-sm text-fg-muted">Next meeting at {timeOf(next.at)}: {next.title}</p> : null}
     </>
   );
@@ -138,7 +138,7 @@ export function NowCard({ state, ink, ctx }: { state: NowState; ink: boolean; ct
   return (
     <section data-tour="myday-now" aria-label="Now" className={CARD}>
       <p className={LABEL}>Now</p>
-      {state.kind === "meeting" ? <MeetingNow state={state} ink={ink} ctx={ctx} /> : state.kind === "ended" ? <EndedNow state={state} ink={ink} ctx={ctx} /> : <Clear next={state.next} />}
+      {state.kind === "meeting" ? <MeetingNow state={state} ink={ink} ctx={ctx} /> : state.kind === "ended" ? <EndedNow state={state} ink={ink} ctx={ctx} /> : <Clear next={state.next} waiting={state.waiting} />}
     </section>
   );
 }

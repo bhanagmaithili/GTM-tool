@@ -46,7 +46,7 @@ interface Props {
 /** The one shape everything that needs you takes: what it is, why, when, and the one thing to do. */
 export function QueueRow({ parts, id, canAct, focused, ink, onFocus, tour, tourInner, lead, leaving }: Props) {
   const { title, href, subtitle, tag, agent, due, primary, menu, mark, label } = parts;
-  const titleClass = "truncate text-sm font-medium text-fg";
+  const titleClass = "truncate text-sm font-medium text-fg max-md:w-full";
   return (
     <li
       aria-label={label}
@@ -61,7 +61,7 @@ export function QueueRow({ parts, id, canAct, focused, ink, onFocus, tour, tourI
         {mark}
       </span>
       <div className="min-w-0 flex-1" data-tour={tourInner}>
-        <div className="flex min-w-0 items-center gap-2">
+        <div className="flex min-w-0 items-center gap-x-2 max-md:flex-wrap">
           {href ? (
             <Link to={href} state={{ backTo: "/my-day", backLabel: "My day" }} className={cn(titleClass, "hover:underline")}>
               {title}

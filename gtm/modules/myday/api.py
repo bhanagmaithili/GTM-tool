@@ -66,6 +66,9 @@ async def _deals(session, me: uuid.UUID, tz: str, now) -> list[DealAttention]:
     cards = (await board(session, DealFilters(mine_for=me, needs_attention=True), tz)).items
     ranked = []
     for card in cards:
+        # The AE moves the deal. Someone who's only its SDR still has it on Deals, but isn't chased for it here.
+        if card.owner and card.owner.id != me:
+            continue
         reasons = _reasons(card, now)
         # Reprospect and Marketing leads carry no marker: on those, only a client waiting on us asks for a move.
         if card.stage in NO_MOMENTUM_STAGES:

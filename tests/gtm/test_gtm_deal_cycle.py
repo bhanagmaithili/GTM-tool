@@ -14,7 +14,7 @@ from gtm.integrations.google_workspace import GoogleError
 from gtm.modules.dealcycle import calendar, commitments, dayreview, documents, drafts, guards, intake, ladder, meetings, mermaid, momentum, notes, payload, stages, store, views
 from gtm.modules.dealcycle.models import CommitmentRecord, DealDocumentRecord, DealDraftRecord, DealStateRecord, MeetingStateRecord, ReminderRecord
 from gtm.modules.dealcycle.vocabulary import (
-    APPROVED, BOOKED, DOC_APPROVED, DOC_READY, DRAFT, ENDED, FAILED, FOUND, INVITE, MISSING, NEEDS_PRICING, NO_SHOW, PASTED, ROI, SENT, SINGLE_SLOT, SKIPPED, SLOT, SLOWING, STALLED,
+    APPROVED, BOOKED, DOC_APPROVED, DOC_READY, DRAFT, ENDED, FAILED, FOUND, INVITE, ITEM_NOTES, MISSING, NEEDS_PRICING, NO_SHOW, PASTED, ROI, SENT, SINGLE_SLOT, SKIPPED, SLOT, SLOWING, STALLED,
 )  # fmt: skip
 from gtm.modules.deals.models import DealRecord, StageHistoryRecord
 from gtm.modules.deals.stage_notes import StageNoteRecord
@@ -2082,6 +2082,39 @@ async def test_my_day_stops_asking_about_a_meeting_the_rule_has_hidden(db_sessio
     state.notes_state, state.scheduled_at = MISSING, NOW - timedelta(days=1)
     await db_session.flush()
     assert (await views.mine(db_session, ae, NOW)).missing_notes == []
+
+
+async def test_a_slot_only_held_on_the_calendar_asks_nobody_for_notes(db_session):
+    ae, _, _, deal = await scene(db_session)
+    meeting_id, state = await held_meeting(db_session, deal, title="Temp Blocker: Acme and Beacon")
+    assert (await notes.check(db_session, FakeWorkspace(), NOW))["notes_asked"] == 0 and state.notes_state == "waiting"
+
+    # One asked about before this rule stops being listed and its clock stops.
+    state.notes_state = MISSING
+    await db_session.flush()
+    assert (await views.mine(db_session, ae, NOW)).missing_notes == []
+    assert (ITEM_NOTES, str(meeting_id)) not in await ladder._open_items(db_session)
+
+    await db_session.execute(text("UPDATE meetings SET title = 'Acme kickoff' WHERE id = :id"), {"id": meeting_id})
+    await db_session.flush()
+    assert [row.meeting_id for row in (await views.mine(db_session, ae, NOW)).missing_notes] == [meeting_id]
+    assert (ITEM_NOTES, str(meeting_id)) in await ladder._open_items(db_session)
+
+
+async def test_my_day_chases_the_deals_ae_and_only_briefs_someone_whos_its_sdr(db_session):
+    ae, sdr, _, deal = await scene(db_session, stage="demo_done")
+    upcoming = await meeting(db_session, deal)
+    await meetings.scan_booked(db_session, NOW)
+    _, state = await held_meeting(db_session, deal)
+    state.notes_state = MISSING
+    cycle = await db_session.get(DealStateRecord, deal.id)
+    cycle.qualified_status = "pending"
+    await db_session.flush()
+
+    theirs, mine = await views.mine(db_session, sdr, NOW), await views.mine(db_session, ae, NOW)
+    assert upcoming in [row.meeting_id for row in theirs.briefs]
+    assert theirs.missing_notes == [] and theirs.decisions == [] and theirs.deals == []
+    assert [row.deal_id for row in mine.missing_notes] == [deal.id] and [row.deal_id for row in mine.decisions] == [deal.id]
 
 
 async def test_the_agent_sees_the_contacts_history_from_before_the_deal_and_on_other_deals(db_session):
