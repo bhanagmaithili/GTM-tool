@@ -38,12 +38,21 @@ class MessageCheck(BaseModel):
     flags: list[str] = Field(description="What a person should look at. These never stop anything.")
     fixes: list[str] = Field(description="What's been tidied on a draft, or what taking fixed_text would tidy.")
     fixed_text: str | None = Field(None, description="A rep's own words with the fixes in, for them to take. Nothing changes until they do.")
+    tone_read: bool = Field(False, description="Whether the AI read has run on these words, with what it found already in flags.")
 
 
 class MessageToCheck(BaseModel):
     body: str = Field(max_length=50_000)
     channel: str = "email"
     prospect_id: uuid.UUID | None = None
+
+
+class ToneReadResult(BaseModel):
+    """The AI's read of how a message sounds. It only ever warns."""
+
+    ran: bool = Field(description="False when the AI was off, slow, failed or over its hourly cap. The rules still ran.")
+    flags: list[str] = Field(default_factory=list, description="What to change about how it sounds, in the same shape as the check's flags.")
+    note: str | None = Field(None, description="Why the read didn't run.")
 
 
 class SendingFrom(BaseModel):

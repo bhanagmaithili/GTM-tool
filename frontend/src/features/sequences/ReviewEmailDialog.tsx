@@ -6,6 +6,7 @@ import { MessageCheckBox } from "@/features/reach/MessageCheckBox";
 import { messageRows } from "@/features/reach/reach";
 import { SendingFrom } from "@/features/reach/SendingFrom";
 import { useMessageCheck } from "@/features/reach/useMessageCheck";
+import { useToneGate } from "@/features/reach/useToneGate";
 import { useGetProspect, useGetProspectReach } from "@/shared/api/generated/prospects/prospects";
 import {
   useDraftWithZippy,
@@ -84,8 +85,10 @@ export function ReviewEmailDialog({ prospectId, runId, taskId, onClose }: Props)
     if (!run?.id) return;
     try {
       if (dirty && !(await save())) return;
+      const read = await tone.pass(shownBody);
+      if (!read.go) return;
       await send.mutateAsync({ runId: run.id });
-      done("Sending", `It leaves ${enrollment?.sender ? `${enrollment.sender.name}'s` : "the sender's"} Gmail within a minute.`);
+      done("Sending", `It leaves ${enrollment?.sender ? `${enrollment.sender.name}'s` : "the sender's"} Gmail within a minute.${read.didntRun ? " The tone read didn't run." : ""}`);
       onClose();
     } catch {
       // The mutation's own handler said what went wrong.
@@ -131,6 +134,7 @@ export function ReviewEmailDialog({ prospectId, runId, taskId, onClose }: Props)
     );
   };
   const reads = useMessageCheck(shownBody, "email", prospectId, Boolean(run?.can_edit));
+  const tone = useToneGate("email", prospectId);
   const held = Boolean(reads?.stops.length);
   const busy = edit.isPending || send.isPending || skip.isPending || zippy.isPending || marking;
   const toEmail = prospect.data?.email;
@@ -166,7 +170,7 @@ export function ReviewEmailDialog({ prospectId, runId, taskId, onClose }: Props)
             ) : null}
             {run.can_send && !stopped ? (
               <Button variant={inGmail ? "secondary" : "primary"} loading={send.isPending} disabled={busy || held || !shownBody.trim() || (firstEmail && !shownSubject.trim())} onClick={() => void saveAndSend()}>
-                Send now
+                {tone.reading ? "Reading the tone…" : tone.anyway(shownBody) ? "Send anyway" : "Send now"}
               </Button>
             ) : null}
           </>
@@ -203,7 +207,7 @@ export function ReviewEmailDialog({ prospectId, runId, taskId, onClose }: Props)
             </Field>
             <MergeChips onInsert={insert} />
           </fieldset>
-          <MessageCheckBox check={reads} onTake={setBody} />
+          <MessageCheckBox check={reads} onTake={setBody} tone={{ reading: tone.reading, flags: tone.shown(shownBody)?.flags, note: tone.shown(shownBody)?.note }} />
           {canDraft ? (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line px-3 py-2 text-sm">
               <span className="text-fg-muted">Zippy writes this email for each person from the step&apos;s notes.</span>

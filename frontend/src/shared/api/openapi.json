@@ -23316,6 +23316,12 @@
             },
             "title": "Stops",
             "type": "array"
+          },
+          "tone_read": {
+            "default": false,
+            "description": "Whether the AI read has run on these words, with what it found already in flags.",
+            "title": "Tone Read",
+            "type": "boolean"
           }
         },
         "required": [
@@ -42428,6 +42434,41 @@
         "title": "ToneChange",
         "type": "object"
       },
+      "ToneReadResult": {
+        "description": "The AI's read of how a message sounds. It only ever warns.",
+        "properties": {
+          "flags": {
+            "description": "What to change about how it sounds, in the same shape as the check's flags.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Flags",
+            "type": "array"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the read didn't run.",
+            "title": "Note"
+          },
+          "ran": {
+            "description": "False when the AI was off, slow, failed or over its hourly cap. The rules still ran.",
+            "title": "Ran",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ran"
+        ],
+        "title": "ToneReadResult",
+        "type": "object"
+      },
       "TopDeal": {
         "properties": {
           "ae": {
@@ -57456,6 +57497,49 @@
         ]
       }
     },
+    "/api/v2/outreach/drafts/{draft_id}/tone-read": {
+      "post": {
+        "operationId": "read_outreach_draft_tone",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draft_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Draft Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToneReadResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Outreach Draft Tone",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
     "/api/v2/outreach/drafts/{draft_id}/unapprove": {
       "post": {
         "operationId": "unapprove_outreach_draft",
@@ -57904,6 +57988,48 @@
           }
         },
         "summary": "Check Message",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/message-tone": {
+      "post": {
+        "description": "The AI's read of a rep's own words, when they press Send. It can't stop the send, and it won't keep them long.",
+        "operationId": "read_message_tone",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MessageToCheck"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToneReadResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Message Tone",
         "tags": [
           "outreach"
         ]

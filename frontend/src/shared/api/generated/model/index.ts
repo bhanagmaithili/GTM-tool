@@ -2561,6 +2561,8 @@ export * from './timelinePageNextCursor';
 export * from './timelineSummary';
 export * from './toneChange';
 export * from './toneChangeTone';
+export * from './toneReadResult';
+export * from './toneReadResultNote';
 export * from './topDeal';
 export * from './topDealAe';
 export * from './topDealCloseDate';

@@ -13,6 +13,7 @@ import { Button, Dialog, Field, Segmented, Textarea, toast } from "@/shared/ui";
 import { GuardFooter } from "./GuardFooter";
 import { MessageCheckBox } from "./MessageCheckBox";
 import { useMessageCheck } from "./useMessageCheck";
+import { useToneGate } from "./useToneGate";
 import { CONNECT_LIMIT, messageRows, useCloseGuard, type LinkedInTarget } from "./reach";
 
 type Kind = "sent" | "inmail" | "follow_up";
@@ -58,11 +59,14 @@ export function LinkedInDialog({ target, onClose }: { target: LinkedInTarget; on
   const name = target.name ?? p?.name ?? "them";
   const reads = useMessageCheck(words, kind === "sent" ? "linkedin_connect" : "linkedin_message", id, !readOnly && !stopped);
   const held = Boolean(reads?.stops.length);
+  const tone = useToneGate(kind === "sent" ? "linkedin_connect" : "linkedin_message", id);
   const waiting = sentBefore.data?.steps.some((step) => WAITING.has(step.status));
 
   const copyAndOpen = () => {
     setCopied(true);
     if (!words.trim()) return;
+    // LinkedIn has to open from this press, so this doesn't hold it up: what it finds is here when they come back.
+    void tone.pass(words);
     void navigator.clipboard?.writeText(words).then(
       () => toast.success("Copied", { description: "Paste it into LinkedIn, send it, then mark it sent here." }),
       () => toast.warning("It didn't copy, so copy it by hand"),
@@ -156,7 +160,7 @@ export function LinkedInDialog({ target, onClose }: { target: LinkedInTarget; on
               <Textarea rows={messageRows(words, 7, 14)} value={words} onChange={(event) => setTyped(event.target.value)} />
             </Field>
           </fieldset>
-          <MessageCheckBox check={reads} onTake={setTyped} />
+          <MessageCheckBox check={reads} onTake={setTyped} tone={{ reading: tone.reading, flags: tone.shown(words)?.flags, note: tone.shown(words)?.note }} />
         </div>
       )}
     </Dialog>

@@ -162,3 +162,42 @@ def test_how_you_run_things_later_in_a_sentence_isnt_opening_on_a_job_title():
     assert not any("job title" in flag for flag in done.flags)
     assert any("job title" in flag for flag in check("You lead Federal Services at Avature, so this should matter.\n\nBest,\nSam").flags)
     assert any("job title" in flag for flag in check("Since you run delivery at Avature, this should matter.\n\nBest,\nSam").flags)
+
+
+INTRO_ON_ONE_LINE = """Hi Dana,
+
+Ahead of our scheduled introduction on Tue, Nov 10, three quick questions to help us prepare.
+
+1) Typical kickoff-to-go-live length: a) under 2 months b) 2–4 c) 4–6 d) 6–9 e) 9+ f) varies a lot
+2) Most manual phase: a) requirements/solutioning, b) configuration, c) testing/UAT, d) data migration, e) evenly spread
+3) Projects per year: a) under 20 b) 20–50 c) 50–100 d) 100+
+
+A reply like 1c, 2b, 3a is all we need.
+
+Best,
+Sam"""
+
+
+def test_an_intro_email_written_without_bold_gets_its_templates_shape():
+    done = check(INTRO_ON_ONE_LINE, first_name="Dana", sender_name="Sam Lee", bold_answers=True)
+    assert "**1)** Typical kickoff-to-go-live length\n**a)** under 2 months **b)** 2–4 **c)** 4–6 **d)** 6–9 **e)** 9+ **f)** varies a lot\n\n**2)** Most manual phase\n**a)** requirements/solutioning, **b)** configuration" in done.text
+    assert "\n\n**3)** Projects per year\n**a)** under 20 **b)** 20–50 **c)** 50–100 **d)** 100+\n\nA reply like 1c, 2b, 3a is all we need." in done.text
+    assert any("in bold" in fix for fix in done.fixes) and done.stops_after_fix == ()
+
+
+def test_an_intro_email_keeps_its_shape_when_read_again_and_bold_already_there_is_left():
+    once = check(INTRO_ON_ONE_LINE, first_name="Dana", sender_name="Sam Lee", bold_answers=True).text
+    twice = check(once, first_name="Dana", sender_name="Sam Lee", bold_answers=True)
+    assert twice.text == once and twice.fixes == ()
+    template = "Hi Dana,\n\n**1)** Length\n**a)** under 2 months  **b)** 2-4\n\n**2)** Phase\n**a)** testing  **b)** data\n\nBest,\nSam"
+    assert check(template, first_name="Dana", sender_name="Sam Lee", bold_answers=True).text == template
+
+
+def test_options_on_their_own_line_and_a_bare_numbered_list_are_handled_too():
+    apart = check("Hi Dana,\n\n1. Length\na) under 2 months b) 2-4\n2. Phase\na) testing b) data\n\nBest,\nSam", first_name="Dana", sender_name="Sam Lee", bold_answers=True)
+    assert "**1)** Length\n**a)** under 2 months **b)** 2-4\n\n**2)** Phase\n**a)** testing **b)** data" in apart.text
+
+
+def test_only_the_email_with_that_shape_gets_it():
+    assert check(INTRO_ON_ONE_LINE, first_name="Dana", sender_name="Sam Lee").text == INTRO_ON_ONE_LINE
+

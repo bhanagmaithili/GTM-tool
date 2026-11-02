@@ -12,9 +12,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.linkedin_send import queue as linkedin_queue
-from gtm.modules.outreach import draft_check, drafter, inbox_limits, linkedin_touch, making, own_mailbox, page, sender, system_tasks, touches
+from gtm.modules.outreach import draft_check, drafter, inbox_limits, linkedin_touch, making, own_mailbox, page, sender, system_tasks, tone_read, touches
 from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord
-from gtm.modules.outreach.schemas import BulkApprove, BulkResult, BulkSkipped, DraftCard, DraftDetail, DraftEdit, ManualSend, RegenerateDraft
+from gtm.modules.outreach.schemas import BulkApprove, BulkResult, BulkSkipped, DraftCard, DraftDetail, DraftEdit, ManualSend, RegenerateDraft, ToneReadResult
 from gtm.modules.outreach.vocabulary import CONNECT_NOTE_LIMIT, EMAIL_CHANNELS, LINKEDIN_CHANNELS, MAX_LINKS, REPLY_EMAIL, WRITTEN_CHANNELS, link_count
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences import actions as sequence_actions
@@ -102,6 +102,23 @@ async def open_draft(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, n
     draft.opened_at = draft.opened_at or now
     await session.commit()
     return await page.detail_of(session, draft.id, now)
+
+
+async def read_tone(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, now: datetime) -> ToneReadResult:
+    """Once per draft's words: its first opening, and again if they change. What's found stays on the draft, so it isn't paid for twice."""
+    draft, enrollment = await _draft(session, actor, draft_id)
+    checked = await draft_check.for_draft(session, draft, now, enrollment=enrollment) if draft.status == "draft" else None
+    if checked is None:
+        return ToneReadResult(ran=True)
+    shown = draft.body if draft.edited else checked.text
+    kept = draft_check.kept_tone(draft, shown)
+    if kept is not None:
+        return ToneReadResult(ran=True, flags=list(kept))
+    found = await tone_read.read(session, user_id=actor.user_id, words=shown, kind=draft_check.kind_of(draft.channel), known=checked.flags, wait=tone_read.WAIT_ON_CARD)
+    if found.ran:
+        draft_check.keep_tone(draft, shown, found.flags)
+    await session.commit()
+    return ToneReadResult(ran=found.ran, flags=list(found.flags), note=found.note)
 
 
 async def edit(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, body: DraftEdit, now: datetime) -> DraftCard:

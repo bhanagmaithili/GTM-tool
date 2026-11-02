@@ -386,7 +386,7 @@ async def test_the_check_endpoint_spends_nothing_and_says_what_it_found(db_sessi
     found = await api.post("/api/v2/outreach/message-check", json={"body": ONE_BLOCK, "channel": "email", "prospect_id": str(ana)}, headers=bearer(token_for(rep, "ae")))
     assert found.status_code == 200
     assert "long block" in found.json()["stops"][0] and found.json()["fixed_text"].startswith("Hi Ana,") and found.json()["fixed_text"].endswith("Best,\nPriya")
-    assert (await api.post("/api/v2/outreach/message-check", json={"body": "Hi Ana,\n\nGood to meet you.\n\nBest,\nPriya", "prospect_id": str(ana)}, headers=bearer(token_for(rep, "ae")))).json() == {"stops": [], "flags": [], "fixes": [], "fixed_text": None}
+    assert (await api.post("/api/v2/outreach/message-check", json={"body": "Hi Ana,\n\nGood to meet you.\n\nBest,\nPriya", "prospect_id": str(ana)}, headers=bearer(token_for(rep, "ae")))).json() == {"stops": [], "flags": [], "fixes": [], "fixed_text": None, "tone_read": False}
 
 
 async def test_view_as_cant_post_to_it(db_session, api):

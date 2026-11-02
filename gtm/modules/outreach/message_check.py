@@ -52,6 +52,9 @@ _PLACEHOLDERS = re.compile(
     re.I,
 )  # fmt: skip
 _HTML = re.compile(r"</?(?:p|br|div|span|a|b|i|u|strong|em|ul|ol|li|table|tr|td|html|body|h[1-6])\b[^<>]*>", re.I)
+_QUESTION = re.compile(r"^\s*(\d)[).]\s+(.+)$")
+_FIRST_OPTION = re.compile(r"(?<![\w*])a\)(?=\s)")
+_OPTION = re.compile(r"(?<![\w*])([a-h])\)(?=\s)")
 _MARKDOWN = re.compile(r"\*\*[^*\n]+\*\*|^#{1,6} |\[[^\]\n]+\]\(https?://|`[^`\n]+`", re.M)
 _OPENS_ON_ROLE = re.compile(r"^(?:as|for) (?:a|an|the)\s+(?:[\w&/'’-]+\s+){0,5}?(?:head|vp|svp|evp|vice president|director|manager|chief|ceo|cto|coo|cfo|cro|president|leader|lead|officer)\b|(?:^|\b(?:since|as|because|given that)\s+)you (?:lead|run|head|manage|oversee)\b", re.I)
 _SHOUTED = re.compile(r"\b[A-Z]{5,}\b")
@@ -180,6 +183,28 @@ def _stops(own: str, kind: Kind) -> list[str]:
     return found
 
 
+def _bold_answers(text: str) -> tuple[str, bool]:
+    """The shape the deal cycle's intro email is written to: **1)** the question on its line, **a)** its options on the next, a blank line between questions. The words stay as they are."""
+    done: list[str] = []
+    for line in text.split("\n"):
+        question = _QUESTION.match(line)
+        if question and (asked := _FIRST_OPTION.search(question[2])):
+            if done and done[-1].strip():
+                done.append("")
+            done.append(f"**{question[1]})** {question[2][:asked.start()].strip().rstrip(':').strip()}")
+            done.append(_OPTION.sub(r"**\1)**", question[2][asked.start():].strip()))
+        elif question:
+            if done and done[-1].strip():
+                done.append("")
+            done.append(f"**{question[1]})** {question[2].strip()}")
+        elif _FIRST_OPTION.match(line.strip()):
+            done.append(_OPTION.sub(r"**\1)**", line.strip()))
+        else:
+            done.append(line)
+    result = "\n".join(done)
+    return result, result != text
+
+
 def _sounds(own: str, kind: Kind, markdown_ok: bool, read_tone: Callable[[str], Iterable[str]] | None) -> list[str]:
     flags: list[str] = []
     if _HTML.search(own):
@@ -204,8 +229,13 @@ def _sounds(own: str, kind: Kind, markdown_ok: bool, read_tone: Callable[[str], 
     return flags
 
 
-def check(body: str | None, *, kind: Kind = "email", first_name: str | None = None, sender_name: str | None = None, signed: bool = False, markdown_ok: bool = False, read_tone: Callable[[str], Iterable[str]] | None = None) -> Checked:
-    """``signed``: something signs it off anyway, such as the inbox's own signature. ``markdown_ok``: the sender turns **bold** and [links](url) into formatting."""
+def own_words(body: str | None) -> str:
+    """What they wrote, without the email they're answering underneath it."""
+    return _tidy(_split_quoted(body or "")[0])
+
+
+def check(body: str | None, *, kind: Kind = "email", first_name: str | None = None, sender_name: str | None = None, signed: bool = False, markdown_ok: bool = False, bold_answers: bool = False, read_tone: Callable[[str], Iterable[str]] | None = None) -> Checked:
+    """``signed``: something signs it off anyway, such as the inbox's own signature. ``markdown_ok``: the sender turns **bold** and [links](url) into formatting. ``bold_answers``: it's an email of numbered questions and lettered options, which has a shape of its own."""
     typed, quoted = _split_quoted(body or "")
     own = _tidy(typed)
     if not own:
@@ -213,6 +243,10 @@ def check(body: str | None, *, kind: Kind = "email", first_name: str | None = No
     stops = _stops(own, kind)
     text, fixes = own, []
     name, sender_first = real_first_name(first_name), real_first_name(sender_name)
+    if bold_answers:
+        text, shaped = _bold_answers(text)
+        if shaped:
+            fixes.append("Put the questions and their options in bold, on their own lines")
     if kind != "linkedin_connect":
         # A greeting isn't asked of LinkedIn, but the lines are still handled the same way.
         text, moved = _greeting_apart(text, name if kind == "email" else None)

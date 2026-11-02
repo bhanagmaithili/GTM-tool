@@ -11,6 +11,9 @@ from gtm.modules.outreach.message_check import Checked, check
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.platform.identity import UserRecord
 
+# Written with numbered questions and lettered options. The writer often drops the bold its template asks for, so the check holds the shape.
+BOLD_ANSWERS = ("deal.intro_email",)
+
 
 async def first_names(session: AsyncSession, addresses: set[str]) -> dict[str, str | None]:
     """Who's at these addresses. Two people sharing one is no one to greet by name."""
@@ -28,14 +31,14 @@ def greeted(to: list[str] | None, names: dict[str, str | None]) -> str | None:
     return names.get(to[0].strip().lower()) if to and len(to) == 1 else None
 
 
-def check_body(body: str | None, first_name: str | None, sender_name: str | None) -> Checked:
+def check_body(body: str | None, first_name: str | None, sender_name: str | None, prompt_key: str | None = None) -> Checked:
     # The sender turns the deal cycle's **bold** and [links](url) into formatting, so they're not stray markup here.
-    return check(body, first_name=first_name, sender_name=sender_name, markdown_ok=True)
+    return check(body, first_name=first_name, sender_name=sender_name, markdown_ok=True, bold_answers=prompt_key in BOLD_ANSWERS)
 
 
 async def check_draft(session: AsyncSession, row: DealDraftRecord) -> Checked:
     names = await first_names(session, {row.to_emails[0].strip().lower()} if row.to_emails and len(row.to_emails) == 1 else set())
-    return check_body(row.body, greeted(row.to_emails, names), await sender_name(session, row.sender_id))
+    return check_body(row.body, greeted(row.to_emails, names), await sender_name(session, row.sender_id), row.prompt_key)
 
 
 async def sender_name(session: AsyncSession, sender_id: uuid.UUID | None) -> str | None:

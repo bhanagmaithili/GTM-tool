@@ -2,8 +2,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Check, CheckSquare, ExternalLink, FileText, Handshake, Mail, NotebookPen, UserRound, X } from "lucide-react";
 import { useState } from "react";
 
+import { MessageCheckBox } from "@/features/reach/MessageCheckBox";
 import { SendingFrom } from "@/features/reach/SendingFrom";
 import { useOwnMailbox } from "@/features/reach/useOwnMailbox";
+import { useToneGate } from "@/features/reach/useToneGate";
 import type { Card } from "@/shared/api/generated/model";
 import { decideZippyAction } from "@/shared/api/generated/assistant/assistant";
 import { isApiError } from "@/shared/api/http";
@@ -30,6 +32,7 @@ export function ActionCard({ card, onDecided, writing = false }: { card: Card; o
   const Icon = ICONS[card.kind] ?? Check;
   const done = status !== "pending" && status !== "failed";
   const mailbox = useOwnMailbox(email);
+  const tone = useToneGate("email", null);
 
   const decide = async (next: "applied" | "dismissed" | "failed", message?: string, produced?: Record<string, unknown>) => {
     setStatus(next);
@@ -40,11 +43,13 @@ export function ActionCard({ card, onDecided, writing = false }: { card: Card; o
     setBusy(true);
     setError(null);
     try {
+      const read = email ? await tone.pass(draft.body) : null;
+      if (read && !read.go) return;
       const produced = await applyCard(card, email ? draft : undefined);
       if (produced) setResult(produced);
       await decide("applied", undefined, produced);
       await Promise.all(touched(card).map((prefix) => queryClient.invalidateQueries({ predicate: (q) => String(q.queryKey[0]).startsWith(prefix) })));
-      toast.success(email ? "Email sent from your Gmail" : card.kind === "document" ? "Document created in your Drive" : "Done");
+      toast.success(email ? `Email sent from your Gmail${read?.didntRun ? ". The tone read didn't run" : ""}` : card.kind === "document" ? "Document created in your Drive" : "Done");
     } catch (failure) {
       const message = isApiError(failure) ? failure.message : failure instanceof Error ? failure.message : "That didn't work";
       setError(message);
@@ -86,6 +91,11 @@ export function ActionCard({ card, onDecided, writing = false }: { card: Card; o
           {email && done ? <li className="whitespace-pre-line text-fg-subtle">{draft.body.slice(0, 280)}</li> : null}
         </ul>
       )}
+      {email && !done ? (
+        <div className="px-3 pt-1.5">
+          <MessageCheckBox check={null} tone={{ reading: tone.reading, flags: tone.shown(draft.body)?.flags, note: tone.shown(draft.body)?.note }} />
+        </div>
+      ) : null}
       {error ? <p className="px-3 pt-1.5 text-xs text-danger">{error}</p> : null}
       {typeof result?.drive_url === "string" || typeof result?.url === "string" ? (
         <a
@@ -101,7 +111,7 @@ export function ActionCard({ card, onDecided, writing = false }: { card: Card; o
         {done ? null : (
           <>
             <Button size="xs" variant="primary" disabled={busy || writing} onClick={() => void apply()}>
-              <Check /> {busy ? "Working…" : status === "failed" ? "Try again" : (VERB[card.kind] ?? "Apply")}
+              <Check /> {tone.reading ? "Reading the tone…" : busy ? "Working…" : status === "failed" ? "Try again" : email && tone.anyway(draft.body) ? "Send anyway" : (VERB[card.kind] ?? "Apply")}
             </Button>
             <Button size="xs" variant="ghost" disabled={busy || writing} onClick={() => void decide("dismissed")}>
               <X /> Dismiss

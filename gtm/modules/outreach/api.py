@@ -5,10 +5,10 @@ import uuid
 
 from fastapi import APIRouter, status
 
-from gtm.modules.outreach import actions, campaign, draft_check, draft_now, page, replies
+from gtm.modules.outreach import actions, campaign, draft_check, draft_now, page, replies, tone_read
 from gtm.modules.outreach import settings as outreach_settings_module
 from gtm.modules.outreach.schemas import (
-    BulkApprove, BulkResult, DraftCard, DraftDetail, DraftEdit, DraftNow, FinishedChoice, MessageCheck, MessageToCheck, ReplyChoice, OutreachSettings, OutreachSettingsView, ManualSend, RegenerateDraft, ReviewCount, ReviewPage, StartCampaign, StartResult,
+    BulkApprove, BulkResult, DraftCard, DraftDetail, DraftEdit, DraftNow, FinishedChoice, MessageCheck, MessageToCheck, ToneReadResult, ReplyChoice, OutreachSettings, OutreachSettingsView, ManualSend, RegenerateDraft, ReviewCount, ReviewPage, StartCampaign, StartResult,
 )  # fmt: skip
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.platform.auth import CurrentActor
@@ -34,6 +34,17 @@ async def check_message(body: MessageToCheck, session: DbSession, actor: Current
     return draft_check.read_out(checked, body.body, edited=True)
 
 
+@router.post("/message-tone", response_model=ToneReadResult)
+async def read_message_tone(body: MessageToCheck, session: DbSession, actor: CurrentActor) -> ToneReadResult:
+    """The AI's read of a rep's own words, when they press Send. It can't stop the send, and it won't keep them long."""
+    contact = await session.get(ProspectRecord, body.prospect_id) if body.prospect_id else None
+    sender = await session.get(UserRecord, actor.user_id)
+    checked = draft_check.check_words(body.body, body.channel, contact.first_name if contact else None, sender.name if sender else None)
+    found = await tone_read.read(session, user_id=actor.user_id, words=body.body, kind=draft_check.kind_of(body.channel), known=checked.flags)
+    await session.commit()
+    return ToneReadResult(ran=found.ran, flags=list(found.flags), note=found.note)
+
+
 @router.get("/review/count", response_model=ReviewCount)
 async def get_review_count(session: DbSession, actor: CurrentActor, tz: str | None = None) -> ReviewCount:
     return ReviewCount(count=await page.count_for(session, actor, tz, utc_now_naive()))
@@ -43,6 +54,11 @@ async def get_review_count(session: DbSession, actor: CurrentActor, tz: str | No
 async def open_outreach_draft(draft_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> DraftDetail:
     """Read it. A draft has to have been opened before it can be bulk approved."""
     return await actions.open_draft(session, actor, draft_id, utc_now_naive())
+
+
+@router.post("/drafts/{draft_id}/tone-read", response_model=ToneReadResult)
+async def read_outreach_draft_tone(draft_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> ToneReadResult:
+    return await actions.read_tone(session, actor, draft_id, utc_now_naive())
 
 
 @router.patch("/drafts/{draft_id}", response_model=DraftCard)

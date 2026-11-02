@@ -6,7 +6,7 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.outreach import own_mailbox
+from gtm.modules.outreach import own_mailbox, tone_read
 from gtm.modules.outreach.message_check import Checked, Kind, check
 from gtm.modules.outreach.models import OutreachDraftRecord
 from gtm.modules.outreach.schemas import MessageCheck
@@ -15,6 +15,7 @@ from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences.models import EnrollmentRecord
 from gtm.platform.identity import UserRecord
 
+TONE_READ = "tone_read"
 _KINDS: dict[str, Kind] = {"email": "email", "reply_email": "email", "linkedin_connect": "linkedin_connect", "linkedin_message": "linkedin_message", "reply_linkedin": "linkedin_message"}
 
 
@@ -26,12 +27,23 @@ def check_words(body: str | None, channel: str, first_name: str | None, sender_n
     return check(body, kind=kind_of(channel), first_name=first_name, sender_name=sender_name, signed=signed)
 
 
-def read_out(checked: Checked, body: str | None, *, edited: bool) -> MessageCheck:
+def kept_tone(draft: OutreachDraftRecord, shown: str | None) -> tuple[str, ...] | None:
+    """What the AI read found on these words, or None if they haven't been read. A failed read keeps nothing, so it's tried again."""
+    kept = (draft.inputs or {}).get(TONE_READ)
+    return tuple(kept.get("flags") or ()) if isinstance(kept, dict) and kept.get("words") == tone_read.words_key(shown) else None
+
+
+def keep_tone(draft: OutreachDraftRecord, shown: str | None, flags: tuple[str, ...]) -> None:
+    draft.inputs = {**(draft.inputs or {}), TONE_READ: {"words": tone_read.words_key(shown), "flags": list(flags)}}
+
+
+def read_out(checked: Checked, body: str | None, *, edited: bool, tone: tuple[str, ...] | None = None) -> MessageCheck:
     """A rep's own words: what stops them as typed, and a fix to take. A draft: it's already tidied, and only what that couldn't fix is left."""
+    flags, was_read = [*checked.flags, *(tone or ())], tone is not None
     if edited:
         changed = checked.text.strip() != (body or "").strip()
-        return MessageCheck(stops=list(checked.stops), flags=list(checked.flags), fixes=list(checked.fixes), fixed_text=checked.text if changed else None)
-    return MessageCheck(stops=list(checked.stops_after_fix), flags=list(checked.flags), fixes=list(checked.fixes), fixed_text=None)
+        return MessageCheck(stops=list(checked.stops), flags=flags, fixes=list(checked.fixes), fixed_text=checked.text if changed else None, tone_read=was_read)
+    return MessageCheck(stops=list(checked.stops_after_fix), flags=flags, fixes=list(checked.fixes), fixed_text=None, tone_read=was_read)
 
 
 async def for_draft(session: AsyncSession, draft: OutreachDraftRecord, now: datetime, *, words: str | None = None, enrollment: EnrollmentRecord | None = None, contact: Any = None) -> Checked | None:

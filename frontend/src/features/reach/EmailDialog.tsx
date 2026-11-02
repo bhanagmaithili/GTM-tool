@@ -15,6 +15,7 @@ import { MessageCheckBox } from "./MessageCheckBox";
 import { SendingFrom } from "./SendingFrom";
 import { useOwnMailbox } from "./useOwnMailbox";
 import { useMessageCheck } from "./useMessageCheck";
+import { useToneGate } from "./useToneGate";
 import { messageRows, useCloseGuard, type EmailTarget } from "./reach";
 
 const list = (addresses: string) => addresses.split(",").map((address) => address.trim()).filter(Boolean);
@@ -46,6 +47,7 @@ export function EmailDialog({ target, onClose }: { target: EmailTarget; onClose:
   const stopped = reach.data && !reach.data.email.live ? reach.data.email.reason : null;
   const { connected, canSend } = mailbox;
   const reads = useMessageCheck(body, "email", target.prospectId, !readOnly && !stopped);
+  const tone = useToneGate("email", target.prospectId);
   const ready = to.trim() && subject.trim() && body.trim();
   const dirty = !opened && body !== (target.body ?? "") && Boolean(body.trim());
   const guard = useCloseGuard(dirty, onClose);
@@ -59,6 +61,11 @@ export function EmailDialog({ target, onClose }: { target: EmailTarget; onClose:
   const send = async () => {
     setSending(true);
     setFailed(null);
+    const read = await tone.pass(body);
+    if (!read.go) {
+      setSending(false);
+      return;
+    }
     const email: EmailSend = {
       to: to.trim(),
       subject: subject.trim(),
@@ -72,7 +79,7 @@ export function EmailDialog({ target, onClose }: { target: EmailTarget; onClose:
     };
     try {
       await sendEmail(email);
-      toast.success("Email sent", { description: `It went from your Gmail to ${to.trim()}, and it's on their timeline.` });
+      toast.success("Email sent", { description: `It went from your Gmail to ${to.trim()}, and it's on their timeline.${read.didntRun ? " The tone read didn't run." : ""}` });
       refresh({ prospectId: known ? prospectId : null, dealId: target.dealId });
       target.onSent?.();
       onClose();
@@ -145,7 +152,7 @@ export function EmailDialog({ target, onClose }: { target: EmailTarget; onClose:
       ) : null}
       {canSend ? (
         <Button variant="primary" disabled={!ready || refused || Boolean(reads?.stops.length) || (known && reach.isPending)} loading={sending} onClick={() => void send()}>
-          <Send /> Send
+          <Send /> {tone.reading ? "Reading the tone…" : tone.anyway(body) ? "Send anyway" : "Send"}
         </Button>
       ) : null}
     </>
@@ -213,7 +220,7 @@ export function EmailDialog({ target, onClose }: { target: EmailTarget; onClose:
               <Textarea rows={messageRows(body, 10)} value={body} onChange={(event) => setBody(event.target.value)} />
             </Field>
           </fieldset>
-          <MessageCheckBox check={reads} onTake={setBody} />
+          <MessageCheckBox check={reads} onTake={setBody} tone={{ reading: tone.reading, flags: tone.shown(body)?.flags, note: tone.shown(body)?.note }} />
         </div>
       )}
     </Dialog>

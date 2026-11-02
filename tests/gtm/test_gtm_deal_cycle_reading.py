@@ -85,3 +85,25 @@ async def test_bold_and_links_in_a_deal_draft_arent_stray_markup_because_they_go
     await intake.save_draft(db_session, None, deal, item("Hi Dana,\n\nThe **pilot** outline is [here](https://beacon.li/pilot).\n\nBest,\nAda"), NOW)
     card = await card_of(db_session, ae)
     assert not any("markdown" in flag for flag in card.message_check.flags)
+
+
+async def test_a_waiting_intro_email_reads_in_its_shape_and_takes_it_at_approve_with_nothing_written_before(db_session):
+    ae, _, _, deal = await scene(db_session, with_sdr=False)
+    stored = "Hi Dana,\n\n1) Length: a) under 2 months b) 2-4\n2) Phase: a) testing b) data\n\nBest,\nAda"
+    draft = await intake.save_draft(db_session, None, deal, {**item("Hi Dana,\n\nThanks.\n\nBest,\nAda"), "prompt_key": "deal.intro_email"}, NOW)
+    draft.body = draft.generated_body = stored
+    await db_session.flush()
+    card = await card_of(db_session, ae)
+    assert "**1)** Length\n**a)** under 2 months **b)** 2-4\n\n**2)** Phase" in card.body and draft.body == stored
+    await drafts.approve(db_session, ae, draft.id, NOW)
+    assert "**1)** Length" in draft.body
+
+
+async def test_a_new_intro_email_is_written_with_its_bold_but_another_draft_isnt_touched(db_session):
+    _, _, _, deal = await scene(db_session, with_sdr=False)
+    numbered = "Hi Dana,\n\n1) Length: a) under 2 months b) 2-4\n\nBest,\nAda"
+    intro = await intake.save_draft(db_session, None, deal, {**item(numbered), "prompt_key": "deal.intro_email"}, NOW)
+    assert "**1)** Length" in intro.body
+    other = await intake.save_draft(db_session, None, deal, item(numbered), NOW)
+    assert "**" not in other.body
+

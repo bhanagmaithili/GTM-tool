@@ -122,7 +122,7 @@ async def save_draft(session: AsyncSession, run: StudioRunRecord | None, deal: D
     if body and channel == EMAIL:
         to_people = _emails(item.get("to"))
         names = await reading.first_names(session, set(to_people[:1]))
-        body = reading.check_body(body, reading.greeted(to_people, names), await reading.sender_name(session, sender_for(deal, key))).text
+        body = reading.check_body(body, reading.greeted(to_people, names), await reading.sender_name(session, sender_for(deal, key)), key).text
     # Mail clients stack them, and an agent echoes what it was sent. One is enough, and Gmail keeps the thread either way.
     subject = f"Re: {_REPLY_PREFIX.sub('', subject)}" if subject and _REPLY_PREFIX.match(subject) else subject
     flags += guards.stray_links(body, attachments, {*items, *proof, *made_here})

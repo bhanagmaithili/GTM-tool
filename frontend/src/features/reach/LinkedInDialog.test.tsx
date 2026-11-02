@@ -31,7 +31,7 @@ vi.mock("@/shared/api/generated/linkedin-send/linkedin-send", () => ({
 vi.mock("@/shared/api/legacyCalls", () => ({ saveLinkedInStatus: state.saveLinkedInStatus, createActivity: state.createActivity }));
 vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: state.me }) }));
 vi.mock("@/features/calls/useRefreshTouches", () => ({ useRefreshTouches: () => state.refresh }));
-vi.mock("@/shared/api/generated/outreach/outreach", () => ({ checkMessage: state.check }));
+vi.mock("@/shared/api/generated/outreach/outreach", () => ({ checkMessage: state.check, readMessageTone: async () => ({ ran: true, flags: [], note: null }) }));
 
 const close = vi.fn();
 

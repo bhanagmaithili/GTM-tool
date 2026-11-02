@@ -6,7 +6,7 @@ import type { CampaignStart, DraftCard, ReviewPage } from "@/shared/api/generate
 import { TooltipProvider } from "@/shared/ui";
 import ReviewSendPage from "./ReviewSendPage";
 
-const api = vi.hoisted(() => ({
+const api = vi.hoisted(() => ({ tone: vi.fn(async () => ({ ran: true, flags: [], note: null })),
   data: null as unknown, manual: vi.fn(), retry: vi.fn(), open: vi.fn(), edit: vi.fn(), approve: vi.fn(), unapprove: vi.fn(), bulk: vi.fn(), regenerate: vi.fn(), skip: vi.fn(), discard: vi.fn(), markSent: vi.fn(), start: vi.fn(), dismiss: vi.fn(), finish: vi.fn(), setCall: vi.fn(), params: [] as unknown[],
 }));
 
@@ -23,7 +23,7 @@ vi.mock("@/shared/api/generated/outreach/outreach", () => ({
   },
   getGetReviewPageQueryKey: () => ["review"],
   getGetReviewCountQueryKey: () => ["count"],
-  openOutreachDraft: api.open,
+  openOutreachDraft: api.open, readOutreachDraftTone: api.tone,
   editOutreachDraft: api.edit,
   approveOutreachDraft: api.approve,
   unapproveOutreachDraft: api.unapprove,

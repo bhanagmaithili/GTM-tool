@@ -18,4 +18,6 @@ export interface MessageCheck {
   flags: string[];
   /** What keeps it from going until it's fixed. */
   stops: string[];
+  /** Whether the AI read has run on these words, with what it found already in flags. */
+  tone_read?: boolean;
 }

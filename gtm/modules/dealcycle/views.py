@@ -95,7 +95,7 @@ async def page(session: AsyncSession, actor: Actor, *, rep_id: uuid.UUID | None,
     def draft_card(row: DealDraftRecord, deal: DealRecord) -> CycleCard:
         is_email = row.channel == EMAIL
         # A stored draft reads as it will go, and takes that at Approve, so nothing's written just by looking.
-        checked = reading.check_body(row.body, reading.greeted(row.to_emails, greeted), names.get(row.sender_id)) if is_email and row.status in OPEN_DRAFTS and (row.body or "").strip() else None
+        checked = reading.check_body(row.body, reading.greeted(row.to_emails, greeted), names.get(row.sender_id), row.prompt_key) if is_email and row.status in OPEN_DRAFTS and (row.body or "").strip() else None
         shown = row.body if checked is None or row.edited else checked.text
         reads = draft_check.read_out(checked, row.body, edited=row.edited) if checked is not None else None
         address = mains.get(row.sender_id) if row.sender_id else None

@@ -6,10 +6,10 @@ import type { DraftCard } from "@/shared/api/generated/model";
 import { TooltipProvider } from "@/shared/ui";
 import { DraftPanel } from "./DraftPanel";
 
-const api = vi.hoisted(() => ({ edit: vi.fn(), approve: vi.fn(), open: vi.fn() }));
+const api = vi.hoisted(() => ({ edit: vi.fn(), approve: vi.fn(), open: vi.fn(), tone: vi.fn() }));
 
 vi.mock("@/shared/api/generated/outreach/outreach", () => ({
-  approveOutreachDraft: api.approve, discardOutreachDraft: vi.fn(), editOutreachDraft: api.edit, markOutreachDraftSent: vi.fn(), openOutreachDraft: api.open, regenerateOutreachDraft: vi.fn(), retryOutreachDraft: vi.fn(), skipOutreachDraft: vi.fn(), unapproveOutreachDraft: vi.fn(), sendOutreachDraftManually: vi.fn(),
+  approveOutreachDraft: api.approve, discardOutreachDraft: vi.fn(), editOutreachDraft: api.edit, markOutreachDraftSent: vi.fn(), openOutreachDraft: api.open, readOutreachDraftTone: api.tone, regenerateOutreachDraft: vi.fn(), retryOutreachDraft: vi.fn(), skipOutreachDraft: vi.fn(), unapproveOutreachDraft: vi.fn(), sendOutreachDraftManually: vi.fn(),
 })); // prettier-ignore
 vi.mock("./PauseCampaignButton", () => ({ PauseCampaignButton: () => null }));
 
@@ -34,6 +34,50 @@ describe("a card's sender and how it reads", () => {
     vi.clearAllMocks();
     api.open.mockResolvedValue({ card: card(), signals: [], touches: [], inputs: null });
     api.edit.mockResolvedValue(undefined);
+    api.approve.mockResolvedValue(undefined);
+    api.tone.mockResolvedValue({ ran: true, flags: [], note: null });
+  });
+
+  const checked = (fields = {}) => ({ stops: [], flags: [], fixes: [], fixed_text: null, tone_read: false, ...fields });
+
+  it("reads a draft's tone when it's first opened, and shows what it found beside the rules' flags", async () => {
+    api.tone.mockResolvedValue({ ran: true, flags: ["It sounds like a template."], note: null });
+    show(card({ message_check: checked({ flags: ["It opens on their job title."] }) }));
+    expect(await screen.findByText("It sounds like a template.")).toBeTruthy();
+    expect(screen.getByText("It opens on their job title.")).toBeTruthy();
+    expect(api.tone).toHaveBeenCalledTimes(1);
+    expect((screen.getByRole("button", { name: /Approve & next/ }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("doesn't read a draft that's already been read, or one that can't change", async () => {
+    show(card({ message_check: checked({ tone_read: true, flags: ["It sounds like a template."] }) }));
+    expect(screen.getByText("It sounds like a template.")).toBeTruthy();
+    expect(api.tone).not.toHaveBeenCalled();
+  });
+
+  it("says when the read didn't run, and Approve still works", async () => {
+    api.tone.mockResolvedValue({ ran: false, flags: [], note: "The tone read didn't run: the AI didn't answer. The rules above still ran." });
+    show(card({ message_check: checked() }));
+    expect(await screen.findByText(/The tone read didn't run/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Approve & next/ }));
+    await waitFor(() => expect(api.approve).toHaveBeenCalledWith("d1"));
+  });
+
+  it("an agent's draft with a flag is approved on the first press, since the rep's already seen it", async () => {
+    show(card({ message_check: checked({ tone_read: true, flags: ["It sounds like a template."] }) }));
+    fireEvent.click(screen.getByRole("button", { name: /Approve & next/ }));
+    await waitFor(() => expect(api.approve).toHaveBeenCalledWith("d1"));
+    expect(api.tone).not.toHaveBeenCalled();
+  });
+
+  it("holds a rep's own words once at Approve to show what it found, then lets them go", async () => {
+    api.tone.mockResolvedValue({ ran: true, flags: ["It sounds pushy."], note: null });
+    show(card({ edited: true, message_check: checked({ tone_read: true }) }));
+    fireEvent.click(screen.getByRole("button", { name: /Approve & next/ }));
+    expect(await screen.findByText("It sounds pushy.")).toBeTruthy();
+    expect(api.approve).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: /Approve anyway/ }));
+    await waitFor(() => expect(api.approve).toHaveBeenCalledWith("d1"));
   });
 
   it("shows where an email goes from, and whether it's their own or an outreach inbox", () => {

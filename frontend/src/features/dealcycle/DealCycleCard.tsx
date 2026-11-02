@@ -9,6 +9,7 @@ import type { CycleCard } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
 import { MessageCheckBox } from "@/features/reach/MessageCheckBox";
 import { messageRows } from "@/features/reach/reach";
+import { useToneGate } from "@/features/reach/useToneGate";
 import { SendingFrom } from "@/features/reach/SendingFrom";
 import { Badge, Button, Field, Input, Tag, Textarea, toast } from "@/shared/ui";
 
@@ -103,6 +104,14 @@ export function DealCycleCard({ card, tour, onChanged }: { card: CycleCard; tour
       setBusy(false);
     }
   };
+  const tone = useToneGate("email", null);
+  const approve = async () => {
+    if (card.type === "email") {
+      const read = await tone.pass(card.body ?? "");
+      if (!read.go) return;
+    }
+    await act(() => (isDoc ? approveDealDocument(card.id) : approveDealDraft(card.id)), isDoc ? "Approved" : "Approved. It goes within a minute.");
+  };
   const waitingOnPricing = card.pricing_required && !card.pricing_approved;
   const finished = FINISHED.has(card.status);
   return (
@@ -166,6 +175,7 @@ export function DealCycleCard({ card, tour, onChanged }: { card: CycleCard; tour
       {card.can_act && !finished && !editing ? (
         <MessageCheckBox
           check={card.message_check}
+          tone={{ reading: tone.reading, flags: tone.shown(card.body ?? "")?.flags, note: tone.shown(card.body ?? "")?.note }}
           onTake={(text) => {
             setBody(text);
             void act(() => editDealDraft(card.id, { subject, body: text }), "Saved");
@@ -206,8 +216,8 @@ export function DealCycleCard({ card, tour, onChanged }: { card: CycleCard; tour
                   Edit
                 </Button>
               )}
-              <Button size="sm" variant="primary" disabled={busy || waitingOnPricing || card.rewriting || card.status === "pending" || Boolean(card.message_check?.stops.length)} data-tour="cycle-approve" onClick={() => void act(() => (isDoc ? approveDealDocument(card.id) : approveDealDraft(card.id)), isDoc ? "Approved" : "Approved. It goes within a minute.")}>
-                {isDoc ? "Approve" : "Approve and send"}
+              <Button size="sm" variant="primary" disabled={busy || waitingOnPricing || card.rewriting || card.status === "pending" || Boolean(card.message_check?.stops.length)} data-tour="cycle-approve" onClick={() => void approve()}>
+                {tone.reading ? "Reading the tone…" : tone.anyway(card.body ?? "") ? "Send anyway" : isDoc ? "Approve" : "Approve and send"}
               </Button>
             </>
           )}

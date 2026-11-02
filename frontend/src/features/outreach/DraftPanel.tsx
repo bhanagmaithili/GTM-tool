@@ -3,103 +3,22 @@ import { useEffect, useState } from "react";
 
 import type { DraftCard, DraftDetail } from "@/shared/api/generated/model";
 import {
-  approveOutreachDraft, discardOutreachDraft, editOutreachDraft, markOutreachDraftSent, openOutreachDraft, regenerateOutreachDraft, retryOutreachDraft, skipOutreachDraft, unapproveOutreachDraft,
+  approveOutreachDraft, discardOutreachDraft, editOutreachDraft, markOutreachDraftSent, openOutreachDraft, readOutreachDraftTone, regenerateOutreachDraft, retryOutreachDraft, skipOutreachDraft, unapproveOutreachDraft,
 } from "@/shared/api/generated/outreach/outreach"; // prettier-ignore
 import { isApiError } from "@/shared/api/http";
-import { formatDateTime, formatRelative } from "@/shared/lib/format";
-import { Button, Field, Input, Kbd, Popover, PopoverContent, PopoverTrigger, Skeleton, Textarea, toast } from "@/shared/ui";
+import { formatDateTime } from "@/shared/lib/format";
+import { Button, Field, Input, Kbd, Textarea, toast } from "@/shared/ui";
 import { MessageCheckBox } from "@/features/reach/MessageCheckBox";
 import { CONNECT_LIMIT, messageRows } from "@/features/reach/reach";
 import { SendingFrom } from "@/features/reach/SendingFrom";
-import { EmailCheckBox } from "../prospects/EmailCheckBox";
+import { useToneGate } from "@/features/reach/useToneGate";
+import { Context, Regenerate } from "./DraftContext";
 import { PauseCampaignButton } from "./PauseCampaignButton";
-import { roleLabel } from "./roleLabel";
 import { SendManually } from "./SendManually";
+import { useDraftTone } from "./useDraftTone";
 
-const TOUCH_LABEL: Record<string, string> = { email: "Email", call: "Call", linkedin: "LinkedIn", whatsapp: "WhatsApp", sms: "Text" };
 const isLinkedIn = (channel: string) => channel === "linkedin_connect" || channel === "linkedin_message" || channel === "reply_linkedin";
 const typing = (target: EventTarget | null) => target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
-
-function Context({ card, detail, readOnly, onChanged, onSkipped }: { card: DraftCard; detail: DraftDetail | null; readOnly: boolean; onChanged: () => void; onSkipped: () => void }) {
-  const role = roleLabel(card.contact.buying_role);
-  const check = card.contact.email_check;
-  return (
-    <div className="flex min-w-0 flex-col gap-3 text-xs text-fg-muted md:w-64 md:shrink-0">
-      <div data-tour="draft-why">
-        <p className="font-medium text-fg">Who</p>
-        {role ? <p>{role}</p> : null}
-        {card.contact.why_this_person ? <p className="mt-0.5 break-words text-fg">{card.contact.why_this_person}</p> : null}
-        {card.contact.email ? <p className="mt-0.5 break-all">{card.contact.email}</p> : null}
-        {card.contact.email && !card.contact.email_sendable && !check?.doubts?.length ? <p className="text-danger">Do not send: not graded A or B, or it bounced.</p> : null}
-        {check ? <EmailCheckBox contactId={card.contact.id} check={check} sendable={card.contact.email_sendable} readOnly={readOnly} onChanged={onChanged} onSkipped={onSkipped} /> : null}
-      </div>
-      {card.goal ? (
-        <div>
-          <p className="font-medium text-fg">This step</p>
-          <p className="break-words">{card.goal}</p>
-          <p>{card.sequence_name}</p>
-        </div>
-      ) : null}
-      {detail === null ? <Skeleton className="h-16" /> : null}
-      {detail?.signals.length ? (
-        <div>
-          <p className="font-medium text-fg">Signals</p>
-          <ul className="flex flex-col gap-0.5">
-            {detail.signals.map((signal, index) => (
-              <li key={index} className="break-words">
-                {String(signal.detail ?? signal.type ?? "")}
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
-      {detail?.touches.length ? (
-        <div>
-          <p className="font-medium text-fg">Earlier touches</p>
-          <ul className="flex flex-col gap-0.5">
-            {detail.touches.map((touch, index) => (
-              <li key={index} className="break-words">
-                {TOUCH_LABEL[String(touch.channel)] ?? String(touch.channel)} {touch.direction === "in" ? "from them" : "from us"}
-                {touch.date ? `, ${formatRelative(String(touch.date), new Date())}` : ""}
-                {touch.subject ? `: ${String(touch.subject)}` : ""}
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-function Regenerate({ busy, onGo }: { busy: boolean; onGo: (instruction: string) => void }) {
-  const [open, setOpen] = useState(false);
-  const [instruction, setInstruction] = useState("");
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button size="sm" disabled={busy}>
-          <RefreshCw aria-hidden className="size-3.5" /> Regenerate
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent side="top" className="flex w-72 flex-col gap-2 p-3">
-        <Field label="What should change?" hint="For example: shorter, or mention their TSIA talk.">
-          <Input value={instruction} maxLength={1000} onChange={(event) => setInstruction(event.target.value)} />
-        </Field>
-        <Button
-          size="sm"
-          variant="primary"
-          onClick={() => {
-            setOpen(false);
-            onGo(instruction);
-            setInstruction("");
-          }}
-        >
-          Rewrite it
-        </Button>
-      </PopoverContent>
-    </Popover>
-  );
-}
 
 interface Props {
   card: DraftCard;
@@ -121,6 +40,9 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
   // What's typed but not saved yet is checked when it's saved, and again by the server at Approve.
   const held = !dirty && Boolean(card.message_check?.stops.length);
   const approvable = editable && !held && (card.channel === "linkedin_connect" || body.trim().length > 0);
+  const kept = useDraftTone(card, editable);
+  const gate = useToneGate(card.channel, card.contact.id, () => readOutreachDraftTone(card.id));
+  const toneNow = gate.shown(body) ?? kept.read;
 
   useEffect(() => {
     let live = true;
@@ -144,8 +66,7 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
   const act = async (work: () => Promise<unknown>, fallback: string, done: () => void = onChanged) => {
     setBusy(true);
     try {
-      await work();
-      done();
+      if ((await work()) !== false) done();
     } catch (error) {
       toast.error(isApiError(error) ? error.message : fallback);
     } finally {
@@ -159,7 +80,10 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
     act(
       async () => {
         await save();
+        // A rep's own words are read when they press, and it holds once to show what it found.
+        if ((dirty || card.edited) && !(await gate.pass(body)).go) return false;
         await approveOutreachDraft(card.id);
+        return true;
       },
       "It wasn't approved",
       onDone,
@@ -215,6 +139,7 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
             {editable && !dirty ? (
               <MessageCheckBox
                 check={card.message_check}
+                tone={{ reading: kept.reading || gate.reading, flags: toneNow?.flags, note: toneNow?.note }}
                 onTake={(text) => {
                   setBody(text);
                   void act(() => editOutreachDraft(card.id, { subject, body: text }), "Your changes didn't save");
@@ -230,7 +155,7 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
             {editable ? (
               <>
                 <Button size="sm" variant="primary" data-tour="draft-approve" disabled={busy || !approvable} onClick={() => void approve()}>
-                  {watchtowerOn && isLinkedIn(card.channel) ? "Approve: Watchtower sends it from your LinkedIn" : "Approve & next"} <Kbd>A</Kbd>
+                  {gate.anyway(body) ? "Approve anyway" : watchtowerOn && isLinkedIn(card.channel) ? "Approve: Watchtower sends it from your LinkedIn" : "Approve & next"} <Kbd>A</Kbd>
                 </Button>
                 <Regenerate busy={busy} onGo={(instruction) => void act(() => regenerateOutreachDraft(card.id, { instruction: instruction || null }), "It couldn't be rewritten")} />
               </>

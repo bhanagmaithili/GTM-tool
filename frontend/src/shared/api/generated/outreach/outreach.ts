@@ -53,7 +53,8 @@ import type {
   ReviewCount,
   ReviewPage,
   StartCampaign,
-  StartResult
+  StartResult,
+  ToneReadResult
 } from '.././model';
 
 import { apiFetch } from '../../http';
@@ -1060,6 +1061,76 @@ export const useSkipOutreachDraft = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * @summary Read Outreach Draft Tone
+ */
+export const getReadOutreachDraftToneUrl = (draftId: string,) => {
+
+
+  
+
+  return `/api/v2/outreach/drafts/${draftId}/tone-read`
+}
+
+export const readOutreachDraftTone = async (draftId: string, options?: RequestInit): Promise<ToneReadResult> => {
+  
+  return apiFetch<ToneReadResult>(getReadOutreachDraftToneUrl(draftId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getReadOutreachDraftToneMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof readOutreachDraftTone>>, TError,{draftId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof readOutreachDraftTone>>, TError,{draftId: string}, TContext> => {
+
+const mutationKey = ['readOutreachDraftTone'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof readOutreachDraftTone>>, {draftId: string}> = (props) => {
+          const {draftId} = props ?? {};
+
+          return  readOutreachDraftTone(draftId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReadOutreachDraftToneMutationResult = NonNullable<Awaited<ReturnType<typeof readOutreachDraftTone>>>
+    
+    export type ReadOutreachDraftToneMutationError = HTTPValidationError
+
+    /**
+ * @summary Read Outreach Draft Tone
+ */
+export const useReadOutreachDraftTone = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof readOutreachDraftTone>>, TError,{draftId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof readOutreachDraftTone>>,
+        TError,
+        {draftId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getReadOutreachDraftToneMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary Unapprove Outreach Draft
  */
 export const getUnapproveOutreachDraftUrl = (draftId: string,) => {
@@ -1866,6 +1937,78 @@ export const useCheckMessage = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getCheckMessageMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * The AI's read of a rep's own words, when they press Send. It can't stop the send, and it won't keep them long.
+ * @summary Read Message Tone
+ */
+export const getReadMessageToneUrl = () => {
+
+
+  
+
+  return `/api/v2/outreach/message-tone`
+}
+
+export const readMessageTone = async (messageToCheck: MessageToCheck, options?: RequestInit): Promise<ToneReadResult> => {
+  
+  return apiFetch<ToneReadResult>(getReadMessageToneUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      messageToCheck,)
+  }
+);}
+
+
+
+
+export const getReadMessageToneMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof readMessageTone>>, TError,{data: MessageToCheck}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof readMessageTone>>, TError,{data: MessageToCheck}, TContext> => {
+
+const mutationKey = ['readMessageTone'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof readMessageTone>>, {data: MessageToCheck}> = (props) => {
+          const {data} = props ?? {};
+
+          return  readMessageTone(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReadMessageToneMutationResult = NonNullable<Awaited<ReturnType<typeof readMessageTone>>>
+    export type ReadMessageToneMutationBody = MessageToCheck
+    export type ReadMessageToneMutationError = HTTPValidationError
+
+    /**
+ * @summary Read Message Tone
+ */
+export const useReadMessageTone = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof readMessageTone>>, TError,{data: MessageToCheck}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof readMessageTone>>,
+        TError,
+        {data: MessageToCheck},
+        TContext
+      > => {
+
+      const mutationOptions = getReadMessageToneMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

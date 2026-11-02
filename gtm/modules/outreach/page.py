@@ -56,7 +56,8 @@ def _reads(draft: OutreachDraftRecord, contact: ProspectRecord, enrollment: Enro
     if draft.channel not in WRITTEN_CHANNELS or draft.status not in OPEN_DRAFT or not (draft.body or "").strip():
         return draft.body, None
     checked = draft_check.check_words(draft.body, draft.channel, contact.first_name, names.get(enrollment.sender_id), signed=bool(route and route.signature))
-    return draft.body if draft.edited else checked.text, draft_check.read_out(checked, draft.body, edited=draft.edited)
+    shown = draft.body if draft.edited else checked.text
+    return shown, draft_check.read_out(checked, draft.body, edited=draft.edited, tone=draft_check.kept_tone(draft, shown))
 
 
 def _card(row: Any, totals: dict[uuid.UUID, int], sends: dict[uuid.UUID, tuple[str, str | None]] | None = None, checks: dict[uuid.UUID, EmailCheck] | None = None, going: tuple[dict[uuid.UUID, own_mailbox.Route], dict[uuid.UUID, str]] = ({}, {})) -> DraftCard:

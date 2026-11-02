@@ -16,6 +16,7 @@ const state = vi.hoisted(() => ({
   createActivity: vi.fn(),
   refresh: vi.fn(),
   check: vi.fn(),
+  tone: vi.fn(),
 }));
 
 vi.mock("@/shared/api/generated/prospects/prospects", () => ({
@@ -27,7 +28,7 @@ vi.mock("@/shared/api/legacyCalls", () => ({ saveEmailLog: state.saveEmailLog, c
 vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: state.me }) }));
 vi.mock("@/features/calls/useRefreshTouches", () => ({ useRefreshTouches: () => state.refresh }));
 vi.mock("@/features/prospects/EmailCheckBox", () => ({ EmailCheckBox: () => <p>Email may be wrong</p> }));
-vi.mock("@/shared/api/generated/outreach/outreach", () => ({ checkMessage: state.check }));
+vi.mock("@/shared/api/generated/outreach/outreach", () => ({ checkMessage: state.check, readMessageTone: state.tone }));
 
 const close = vi.fn();
 
@@ -56,6 +57,51 @@ describe("EmailDialog", () => {
     state.me = { id: "u1" };
     state.sendEmail.mockResolvedValue({ status: "sent" });
     state.check.mockResolvedValue({ stops: [], flags: [], fixes: [], fixed_text: null });
+    state.tone.mockResolvedValue({ ran: true, flags: [], note: null });
+  });
+
+  it("reads a rep's words when they press Send, not as they type, and shows what it found with Send anyway", async () => {
+    state.tone.mockResolvedValue({ ran: true, flags: ["It sounds like a template."], note: null });
+    show();
+    write();
+    await screen.findByText("rep@beacon.li", undefined, { timeout: 1000 }).catch(() => undefined);
+    expect(state.tone).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole("button", { name: "Send" }));
+    expect(await screen.findByText("It sounds like a template.")).toBeInTheDocument();
+    expect(state.sendEmail).not.toHaveBeenCalled();
+    expect(state.tone).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Send anyway" }));
+    await waitFor(() => expect(state.sendEmail).toHaveBeenCalledTimes(1));
+    expect(state.tone).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads again when the words change after a warning", async () => {
+    state.tone.mockResolvedValueOnce({ ran: true, flags: ["It sounds like a template."], note: null });
+    show();
+    write();
+    fireEvent.click(await screen.findByRole("button", { name: "Send" }));
+    await screen.findByRole("button", { name: "Send anyway" });
+    fireEvent.change(screen.getByLabelText("Message"), { target: { value: "Hi Ana, better words" } });
+    expect(screen.queryByText("It sounds like a template.")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await waitFor(() => expect(state.sendEmail).toHaveBeenCalledTimes(1));
+    expect(state.tone).toHaveBeenCalledTimes(2);
+  });
+
+  it("doesn't hold a send when the read didn't run", async () => {
+    state.tone.mockResolvedValue({ ran: false, flags: [], note: "The tone read didn't run: AI isn't set up here. The rules above still ran." });
+    show();
+    write();
+    fireEvent.click(await screen.findByRole("button", { name: "Send" }));
+    await waitFor(() => expect(state.sendEmail).toHaveBeenCalledTimes(1));
+  });
+
+  it("doesn't hold a send when the read can't be reached", async () => {
+    state.tone.mockRejectedValue(new Error("Offline"));
+    show();
+    write();
+    fireEvent.click(await screen.findByRole("button", { name: "Send" }));
+    await waitFor(() => expect(state.sendEmail).toHaveBeenCalledTimes(1));
   });
 
   it("says which inbox it goes from, sends on their timeline, and carries the thread", async () => {

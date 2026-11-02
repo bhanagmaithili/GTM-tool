@@ -13,7 +13,7 @@ import { AiSettingsCard } from "./AiSettingsCard";
 // A Zippy answer costs a fraction of a cent, so small amounts keep enough digits to tell apart.
 const usd = (value: number) => (value === 0 ? "$0" : value < 0.01 ? `$${value.toFixed(4)}` : value < 1 ? `$${value.toFixed(3)}` : `$${value.toFixed(2)}`);
 // Research and prep count toward the Zippy allowance but aren't Zippy conversations.
-const NAMED: Record<string, string> = { "zippy.research.account": "Account research", "zippy.prep.call": "Call prep", "zippy.prep.meeting": "Meeting prep", "meetings.attendance": "Who joined a meeting" };
+const NAMED: Record<string, string> = { "zippy.research.account": "Account research", "zippy.prep.call": "Call prep", "zippy.prep.meeting": "Meeting prep", "meetings.attendance": "Who joined a meeting", "outreach.tone_read": "Tone read" };
 const feature = (key: string) => NAMED[key] ?? (key === "zippy" ? "Zippy · questions" : key.replace(/^zippy\./, "Zippy · ").replace(/_/g, " "));
 const SUBJECT_PATH = { account: "/accounts/", prospect: "/prospects/", meeting: "/meetings/" } as const;
 // The chart counts cents so its axis ticks land on round amounts.
