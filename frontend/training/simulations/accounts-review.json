@@ -1,0 +1,51 @@
+{
+  "id": "accounts-review",
+  "title": "Fix ownership from Accounts",
+  "personas": ["admin", "annie"],
+  "feature": "accounts",
+  "spec_sections": ["accounts-redesign"],
+  "release": "v3.7",
+  "version": "v3.7",
+  "duration_min": 2,
+  "sandbox": "accounts_review_v1",
+  "routes": ["/accounts"],
+  "summary": "Your Accounts page opens on what needs fixing: no owner, no SDR, a live deal with no owner, thin accounts and bad domains.",
+  "learned": [
+    "Which view shows which gap",
+    "Assigning owners to many accounts at once",
+    "Where the other data issues are"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/accounts",
+      "target": "accounts-views",
+      "text": "You open on No owner. The other views show accounts with no SDR, a live deal with no owner, fewer than 3 people, or no real domain. Mine lists your own, so you can hand them over.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "accounts-row-0",
+      "text": "Tick the rows you want, then use the bar at the bottom to assign an AE or SDR to all of them at once. In Team, you can also click the avatars to set one account's owners.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "target": "accounts-data-issues",
+      "text": "Data issues is where the deeper checks are, such as duplicates.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "target": "accounts-row-0",
+      "text": "Open an account with no owner.",
+      "action": "click"
+    },
+    {
+      "id": "s5",
+      "target": "account-now-primary",
+      "text": "With no owner, the one thing to do here is Assign owners.",
+      "action": "next"
+    }
+  ]
+}

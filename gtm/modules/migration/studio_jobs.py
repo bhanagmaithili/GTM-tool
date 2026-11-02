@@ -22,9 +22,10 @@ from gtm.modules.notifications.vocabulary import MIGRATION_STOPPED
 from gtm.modules.prospect_runs import batches, queueing
 from gtm.modules.sourcing import pacing
 from gtm.modules.sourcing import ingest
+from gtm.modules.sourcing.answers import answer_in
 from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
 from gtm.modules.sourcing.names import root_domain
-from gtm.modules.sourcing.vocabulary import ACTIVE_RUN_STATES, RESEARCH_SLOT
+from gtm.modules.sourcing.vocabulary import ACTIVE_RUN_STATES
 
 logger = logging.getLogger(__name__)
 BASELINE_CAP = 400
@@ -127,13 +128,14 @@ async def _settle_intent(session: AsyncSession, job: MigrationJobRecord, run: St
 
 
 async def _settle_domains(session: AsyncSession, job: MigrationJobRecord, run: StudioRunRecord, now: datetime) -> None:
-    output = ingest.parse_output((run.output or {}).get("output")) if isinstance(run.output, dict) else None
+    output = ingest.parse_output(answer_in(run.output), many=True) if isinstance(run.output, dict) else None
     if output:
         batch = await _batch_of(session, job, "Unknown domains", now)
-        _bump(job, **await unknown_domains.take_output(session, batch, job, run, output, now))
+        tally = await unknown_domains.take_output(session, batch, job, run, output, now)
+        _bump(job, **tally)
         # A company with a real domain now, an owner and no deal is eligible on the next pass (spec 31.9).
         earlier = await session.get(_j, M5, with_for_update=True)
-        if earlier is not None and earlier.status == DONE:
+        if tally["domains_written"] and earlier is not None and earlier.status == DONE:
             earlier.status, earlier.finished_at, earlier.updated_at = NOT_STARTED, None, now
 
 
@@ -338,7 +340,7 @@ async def run_intent(session: AsyncSession, state: MigrationSettingsRecord, now:
 
 
 async def run_domains(session: AsyncSession, state: MigrationSettingsRecord, now: datetime) -> None:
-    """M8: Sourcing 1 looks up each placeholder domain."""
+    """M8: the Sourcing Qualifier's DOMAIN mode looks up each placeholder domain."""
     job = await session.get(_j, M8, populate_existing=True)
     first = await session.get(_j, M1, populate_existing=True)
     if first.status != DONE:
@@ -349,8 +351,8 @@ async def run_domains(session: AsyncSession, state: MigrationSettingsRecord, now
     if not _can_go(state.resourcing_started_at, job, now) or not await _budget_says_go(session, state, job, now):
         await session.commit()
         return
-    slot = await _ready_slot(session, RESEARCH_SLOT)
-    job.stop_reason = None if slot is not None else "Waiting: the sourcing slot has no webhook yet."
+    slot = await _ready_slot(session, unknown_domains.SLOT)
+    job.stop_reason = None if slot is not None else "Waiting: the re-research agent isn't connected yet."
     if slot is None:
         await session.commit()
         return
@@ -360,7 +362,7 @@ async def run_domains(session: AsyncSession, state: MigrationSettingsRecord, now
     active = await _active(session, M8)
     while left and active < MAX_RUNS_AT_ONCE:
         chosen, left = left[: unknown_domains.BATCH_SIZE], left[unknown_domains.BATCH_SIZE :]
-        unknown_domains.queue(session, slot, chosen, now, job=M8)
+        await unknown_domains.queue(session, slot, chosen, now, job=M8)
         sent |= {str(company.id) for company in chosen}
         active += 1
     job.cursor = {**cursor, "sent": sorted(sent)}

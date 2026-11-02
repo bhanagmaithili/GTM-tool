@@ -175,3 +175,19 @@ async def test_last_touch_comes_from_the_activity_log(api, db_session):
 
     # A comment isn't a touch, and stale per-channel dates don't win over the log.
     assert body["last_touch_at"].startswith("2026-10-20T09:30")
+
+
+async def test_searching_an_accounts_people_finds_them_by_name_or_title_and_stays_on_that_account(api, db_session):
+    token = token_for(await make_user(db_session))
+    here = await make_account(db_session, name="Here")
+    elsewhere = await make_account(db_session, name="Elsewhere")
+    buyer = await make_prospect(db_session, here, first_name="Jordan", last_name="Vale", title="VP Professional Services")
+    await make_prospect(db_session, here, first_name="Riley", last_name="Lund", title="Implementation Manager")
+    await make_prospect(db_session, elsewhere, first_name="Jordan", last_name="Ames", title="VP Professional Services")
+
+    async def found(q: str) -> set[str]:
+        return (await _ids(api, token, f"&account_id={here}&q={q}"))[0]
+
+    assert await found("jordan") == {str(buyer)}
+    assert await found("vp professional") == {str(buyer)}
+    assert await found("nobody") == set()

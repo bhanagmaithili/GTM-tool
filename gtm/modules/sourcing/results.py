@@ -14,16 +14,15 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.migration import unknown_domains
 from gtm.modules.sourcing import ingest, runs
+from gtm.modules.sourcing.answers import answer_in
 from gtm.modules.sourcing.models import StudioRunRecord
 from gtm.modules.sourcing.vocabulary import ACTIVE_RUN_STATES
 from gtm.platform.errors import NotFound, Unprocessable
 
 _FAILED = frozenset({"failed", "failure", "error", "errored", "cancelled"})
 _PARTIAL = frozenset({"partial"})
-# Where a runAgent callback may hold the agent's answer. Studio sends agent_response. The raw payload's kept too.
-_AGENT_ANSWER = "agent_response"
-_ANSWER_KEYS = ("output", _AGENT_ANSWER, "result", "response", "answer", "message", "content", "text")
 _TAKES_LATE = ("no_result", "failed_to_start")
 
 
@@ -34,26 +33,6 @@ class Incoming:
     answer: Any
     error: str | None
     usage: dict[str, Any] | None
-
-
-def _agents_words(value: Any) -> Any:
-    """An agent's answer is its text, or an object or content blocks holding the text. Studio's is {files, result, sessionId}. Anything else is the answer itself."""
-    if isinstance(value, list):
-        texts = [item["text"] for item in value if isinstance(item, dict) and isinstance(item.get("text"), str)]
-        return "\n".join(texts) if texts else value
-    if isinstance(value, dict):
-        for key in ("result", "output", "response", "answer", "message", "content", "text"):
-            if isinstance(value.get(key), (str, list, dict)) and value[key]:
-                return _agents_words(value[key])
-    return value
-
-
-def _answer_in(body: dict[str, Any]) -> Any:
-    for place in (body, body.get("data") if isinstance(body.get("data"), dict) else {}):
-        for key in _ANSWER_KEYS:
-            if place.get(key) not in (None, ""):
-                return _agents_words(place[key]) if key == _AGENT_ANSWER else place[key]
-    return None
 
 
 def read_body(body: dict[str, Any]) -> Incoming:
@@ -68,7 +47,7 @@ def read_body(body: dict[str, Any]) -> Incoming:
     error = str(body["error"]) if body.get("error") else None
     status = "failed" if said in _FAILED or (not said and error) else "partial" if said in _PARTIAL else "succeeded"
     usage = body.get("usage") if isinstance(body.get("usage"), dict) else None
-    return Incoming(run_id=run_id, status=status, answer=_answer_in(body), error=error, usage=usage)
+    return Incoming(run_id=run_id, status=status, answer=answer_in(body), error=error, usage=usage)
 
 
 def _digest(value: Any) -> str:
@@ -86,7 +65,8 @@ async def receive(session: AsyncSession, body: dict[str, Any], now: datetime) ->
     if run.status not in (*ACTIVE_RUN_STATES, *_TAKES_LATE):
         # It's already ended with a result. A second, different one doesn't overwrite what reps may already be working from.
         return {"ok": True, "ignored": True}
-    output = ingest.parse_output(incoming.answer)
+    # A domain look-up answers with a list of companies. Everything else answers with one object.
+    output = ingest.parse_output(incoming.answer, many=unknown_domains.is_lookup(run))
     run.output, run.output_hash = body, digest
     run.usage = (output or {}).get("usage") if isinstance((output or {}).get("usage"), dict) else incoming.usage
     run.next_attempt_at = None

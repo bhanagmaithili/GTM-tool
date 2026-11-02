@@ -18,7 +18,9 @@ from gtm.modules.dealcycle.vocabulary import (
 )  # fmt: skip
 from gtm.modules.deals.models import DealRecord, StageHistoryRecord
 from gtm.modules.deals.stage_notes import StageNoteRecord
+from gtm.modules.deals import files as deal_files
 from gtm.modules.notifications.models import NotificationSendRecord
+from gtm.modules.outreach.models import OutreachInboxRecord
 from gtm.modules.prompts import versions
 from gtm.modules.dealcycle import replies, views
 from gtm.modules.deals.models import DealContactRecord
@@ -30,6 +32,7 @@ from gtm.platform import account_check
 from gtm.platform.auth import Actor
 from gtm.platform.config import get_settings
 from gtm.platform.errors import Conflict, Forbidden, Unprocessable
+from gtm.platform.identity import UserRecord
 from tests.gtm.deal_cycle_helpers import FakeTokens, FakeWorkspace, full_google
 from tests.gtm.factories import add_activity, insert_row, link_stakeholder, make_account, make_deal, make_prospect, make_user
 from tests.gtm.test_gtm_outreach_sending import FakeGmail
@@ -664,6 +667,21 @@ async def test_nothing_sends_until_a_rep_approves_then_its_from_their_own_inbox_
     assert activity.source == "deal_cycle" and activity.email_from == sdr.email
 
 
+async def test_an_approved_draft_links_the_words_and_the_deal_keeps_text_a_person_can_read(db_session, monkeypatch):
+    ae, sdr, _, deal = await scene(db_session)
+    await connected(db_session, sdr)
+    await allow(monkeypatch, "dana@acme.example", ae.email.lower())
+    gmail = FakeGmail()
+    draft = await intake.save_draft(db_session, None, deal, {"prompt_key": "deal.intro_email", "to": ["dana@acme.example"], "subject": "Tuesday", "body": "See our [explainer video](https://x.example/v).", "attachments": []}, NOW)
+    await drafts.approve(db_session, sdr, draft.id, NOW)
+    await drafts.run_sends(db_session, gmail, FakeWorkspace(), FakeTokens(), NOW)
+    sent = gmail.sent[0]["message"]
+    assert '<a href="https://x.example/v">explainer video</a>' in sent.get_body(preferencelist=("html",)).get_content()
+    assert "explainer video (https://x.example/v)" in sent.get_body(preferencelist=("plain",)).get_content()
+    content = await db_session.scalar(text("SELECT content FROM activities WHERE deal_id = :id"), {"id": deal.id})
+    assert content == "See our explainer video (https://x.example/v)."
+
+
 async def test_outside_production_only_allowlisted_people_get_anything(db_session, monkeypatch):
     ae, _, _, deal = await scene(db_session, with_sdr=False)
     await connected(db_session, ae)
@@ -1257,6 +1275,26 @@ async def test_nothing_refreshes_before_the_day_before_or_once_the_meeting_has_s
     assert (await meetings.before_meetings(db_session, datetime(2026, 10, 29, 12, 0)))["refreshes"] == 0  # Thursday evening there.
     assert (await meetings.before_meetings(db_session, datetime(2026, 11, 2, 11, 0)))["refreshes"] == 0  # It started half an hour ago.
     assert state.evening_refresh_at is None
+
+
+@pytest.mark.parametrize("sender", ["rakesh@beaconli.com", "Sam <sam@beaconai.co>", "ada@trybeacon.co"])
+async def test_mail_from_any_alias_of_ours_doesnt_start_a_reply_run(db_session, sender):
+    _, _, _, deal = await scene(db_session)
+    rep = await db_session.scalar(select(UserRecord.id).limit(1))
+    now = NOW
+    db_session.add(OutreachInboxRecord(id=uuid.uuid4(), user_id=rep, email="ada@trybeacon.co", domain="trybeacon.co", status="active", warmup_started_at=now, created_at=now, updated_at=now))
+    await add_activity(db_session, deal_id=deal.id, type="email", email_from=sender, content="Ours", created_at=now)
+    assert await meetings.scan_inbound(db_session, now - timedelta(hours=1), now) == 0
+
+
+async def test_what_the_deal_cycle_sent_shows_on_the_deals_emails_tab_and_their_record(db_session):
+    ae, _, _, deal = await scene(db_session)
+    person = await make_prospect(db_session, deal.company_id, first_name="Dana", last_name="Tab", email="Dana.Tab@acme.example")
+    row = DealDraftRecord(id=uuid.uuid4(), deal_id=deal.id, prompt_key="deal.intro_email", to_emails=["dana.tab@acme.example"], cc_emails=[], subject="Your intro", body="Hello [there](https://x.example)", sender_id=ae.user_id)
+    await drafts._record(db_session, row, ae.email, "<sent-1@beacon.li>", "thread-1", NOW)
+    assert await db_session.scalar(text("SELECT contact_id FROM activities WHERE email_message_id = '<sent-1@beacon.li>'")) == person
+    threads = await deal_files.email_threads(db_session, deal.id)
+    assert [(thread.thread_id, thread.subject, [message.preview for message in thread.messages]) for thread in threads] == [("thread-1", "Your intro", ["Hello there (https://x.example)"])]
 
 
 async def test_a_new_email_from_outside_starts_a_run_and_our_own_doesnt(db_session):

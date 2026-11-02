@@ -1,9 +1,12 @@
 """Accounts module: the list population and filters, the record, edits, conflicts and history."""
 from __future__ import annotations
 
+import uuid
+from datetime import datetime
+
 from sqlalchemy import text
 
-from tests.gtm.factories import bearer, make_account, make_prospect, make_user, token_for
+from tests.gtm.factories import bearer, make_account, make_deal, make_prospect, make_user, token_for
 
 
 async def _ids(api, token: str, **params) -> set[str]:
@@ -64,6 +67,84 @@ async def test_owner_filters_support_unassigned_and_mine(api, db_session):
     assert str(nobody) not in await _ids(api, token, mine="true")
     unassigned = await _ids(api, token, sdr=["__unassigned__"])
     assert str(nobody) in unassigned and str(mine) not in unassigned
+
+
+async def test_an_open_deal_keeps_an_account_in_the_list_whatever_would_hide_it(api, db_session):
+    token = token_for(await make_user(db_session))
+    hidden = '{"clickup_import": {"hidden_from_account_sourcing": true}}'
+    hides = ({"lead_origin": "marketing"}, {"lead_origin": "marketing", "account_status": "not_a_fit"}, {"account_status": "dnd"}, {"enrichment_sources": hidden})
+    shown, kept_out = [], []
+    for hide in hides:
+        shown.append(str(await make_account(db_session, name="Live deal", **hide)))
+        await make_deal(db_session, uuid.UUID(shown[-1]), stage="demo_scheduled")
+        kept_out.append(str(await make_account(db_session, name="Live deal gone", **hide)))
+        await make_deal(db_session, uuid.UUID(kept_out[-1]), stage="demo_scheduled", deleted_at=datetime(2026, 1, 1))
+        for stage in ("closed_lost", "not_a_fit", "reprospect", "cold"):
+            kept_out.append(str(await make_account(db_session, name="Not open", **hide)))
+            await make_deal(db_session, uuid.UUID(kept_out[-1]), stage=stage)
+
+    listed = await _ids(api, token, limit=200)
+    summary = (await api.get("/api/v2/accounts/summary", headers=bearer(token))).json()
+
+    assert set(shown) <= listed
+    assert not set(kept_out) & listed
+    assert summary["total"] == len(listed)
+
+
+async def test_a_custom_open_stage_counts_as_an_open_deal(api, db_session):
+    token = token_for(await make_user(db_session))
+    marketing_lead = await make_account(db_session, name="Inbound lead", lead_origin="marketing")
+    await make_deal(db_session, marketing_lead, stage="new_stage_18")
+
+    assert str(marketing_lead) in await _ids(api, token)
+
+
+async def test_the_open_deal_filter_finds_deals_with_no_owner(api, db_session):
+    token = token_for(await make_user(db_session))
+    unowned = await make_account(db_session, name="Deal, no owner")
+    await make_deal(db_session, unowned)
+    parked_deal = await make_account(db_session, name="Reprospect, no owner")
+    await make_deal(db_session, parked_deal, stage="reprospect")
+
+    found = await _ids(api, token, open_deal="true", ae=["__unassigned__"])
+
+    assert str(unowned) in found and str(parked_deal) not in found
+
+
+async def test_a_live_won_deal_makes_an_account_a_customer(api, db_session):
+    token = token_for(await make_user(db_session))
+    won = await make_account(db_session, name="Won")
+    await make_deal(db_session, won, stage="closed_won")
+    undone = await make_account(db_session, name="Won then deleted")
+    await make_deal(db_session, undone, stage="closed_won", deleted_at=datetime(2026, 1, 1))
+    lost = await make_account(db_session, name="Lost")
+    await make_deal(db_session, lost, stage="closed_lost")
+
+    items = (await api.get("/api/v2/accounts", params={"limit": 200}, headers=bearer(token))).json()["items"]
+    customer = {item["id"]: item["is_customer"] for item in items}
+    detail = (await api.get(f"/api/v2/accounts/{won}", headers=bearer(token))).json()
+
+    assert customer[str(won)] is True and customer[str(undone)] is False and customer[str(lost)] is False
+    assert detail["is_customer"] is True
+
+
+async def test_mine_includes_the_accounts_of_my_open_deals(api, db_session):
+    rep = await make_user(db_session, role="ae")
+    token = token_for(rep, "ae")
+    other = await make_user(db_session, role="ae", email="other-rep@example.test")
+    as_ae = await make_account(db_session, name="My deal, their account", assigned_to_id=other)
+    await make_deal(db_session, as_ae, assigned_to_id=rep)
+    as_sdr = await make_account(db_session, name="My SDR deal", lead_origin="marketing")
+    await make_deal(db_session, as_sdr, sdr_id=rep)
+    closed = await make_account(db_session, name="My closed deal", assigned_to_id=other)
+    await make_deal(db_session, closed, stage="closed_lost", assigned_to_id=rep)
+    theirs = await make_account(db_session, name="Their deal", assigned_to_id=other)
+    await make_deal(db_session, theirs, assigned_to_id=other)
+
+    mine = await _ids(api, token, mine="true")
+
+    assert {str(as_ae), str(as_sdr)} <= mine
+    assert not {str(closed), str(theirs)} & mine
 
 
 async def test_summary_counts_the_filtered_population(api, db_session):

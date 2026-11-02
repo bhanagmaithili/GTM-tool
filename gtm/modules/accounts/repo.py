@@ -12,12 +12,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from gtm.modules.accounts.agents import LATEST_SCORE, LATEST_SOURCING, AgentView, fit_clause, intent_clause, view_of, with_agents
+from gtm.modules.accounts.customers import is_customer
 from gtm.modules.accounts.engagement import last_touch_subquery
 from gtm.modules.accounts.facets import apply_facets
 from gtm.modules.accounts.intent import intent_score_subquery, journey_subquery
 from gtm.modules.accounts.marketing import in_marketing_inbound, outside_marketing_only, owner_column
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.accounts.schemas import AccountSort
+from gtm.modules.dealcycle.vocabulary import CLOSED
 from gtm.modules.marketing.channels import channel_clause
 from gtm.modules.accounts.vocabulary import (
     EMPTY,
@@ -33,9 +35,11 @@ from gtm.platform.identity import UserRecord
 from gtm.platform.types import utc_now_naive
 
 # Other modules' tables, read only for counts and visibility.
-_deals = table("deals", column("id", UUID), column("company_id", UUID), column("deleted_at"))
+_deals = table("deals", column("id", UUID), column("company_id", UUID), column("deleted_at"), column("stage"), column("assigned_to_id", UUID), column("sdr_id", UUID))
 _contacts = table("contacts", column("id", UUID), column("company_id", UUID))
 _prospecting_plan = table("migration_account_plan", column("company_id", UUID), column("status"))
+# Reprospect is parked for later, so only a deal someone is working now counts as open here.
+_NOT_OPEN = (*CLOSED, "reprospect")
 
 
 @dataclass(frozen=True)
@@ -72,6 +76,8 @@ class AccountFilters:
     researched: bool | None = None
     # True: still on a placeholder domain; False: a real one.
     domain_unresolved: bool | None = None
+    # True: a live deal someone is working now.
+    open_deal: bool | None = None
     ids: tuple[uuid.UUID, ...] = field(default_factory=tuple)
 
 
@@ -84,7 +90,18 @@ class ListRow(NamedTuple):
     journey_stage: str | None = None
     last_touch_at: datetime | None = None
     held: bool = False
+    customer: bool = False
     agents: AgentView = AgentView()
+
+
+def _open_deal_accounts(*also) -> Select:
+    """The accounts with a live deal someone is working, as one uncorrelated IN list."""
+    return select(_deals.c.company_id).where(_deals.c.deleted_at.is_(None), _deals.c.stage.not_in(_NOT_OPEN), _deals.c.company_id.is_not(None), *also)
+
+
+def has_open_deal():
+    """An account with an open deal is someone's work, so no list rule may hide it, whatever its origin or status."""
+    return AccountRecord.id.in_(_open_deal_accounts())
 
 
 def visible_accounts() -> Select[tuple[AccountRecord]]:
@@ -92,7 +109,7 @@ def visible_accounts() -> Select[tuple[AccountRecord]]:
 
     Live accounts only, minus hidden ClickUp placeholders, and only accounts
     that came from sourcing, have a deal, or are owned by someone. Ownership
-    always wins: an assigned account is never hidden from its owner.
+    and an open deal always win: such an account is never hidden.
     """
     assigned = or_(AccountRecord.assigned_to_id.is_not(None), AccountRecord.sdr_id.is_not(None))
     hidden_clickup = AccountRecord.enrichment_sources.contains(
@@ -103,7 +120,7 @@ def visible_accounts() -> Select[tuple[AccountRecord]]:
     has_deal = exists().where(_deals.c.company_id == AccountRecord.id)
     return select(AccountRecord).where(
         AccountRecord.deleted_at.is_(None),
-        or_(AccountRecord.enrichment_sources.is_(None), and_(~hidden_clickup, ~hidden_backlog), assigned),
+        or_(AccountRecord.enrichment_sources.is_(None), and_(~hidden_clickup, ~hidden_backlog), assigned, has_open_deal()),
         or_(
             AccountRecord.sourcing_batch_id.is_not(None),
             AccountRecord.enrichment_sources.contains({"prospect_import_placeholder": {}}),
@@ -140,9 +157,9 @@ def apply_filters(stmt: Select, filters: AccountFilters) -> Select:
     term = (filters.q or "").strip()
     statuses = tuple(s.lower() for s in filters.statuses)
     shows_parked = any(s in INACTIVE_STATUSES for s in statuses)
-    # Parked accounts drop out of browsing but stay findable by search or filter.
+    # Parked accounts drop out of browsing but stay findable by search or filter, unless a deal is still open on them.
     if not shows_parked and not term and not filters.ids:
-        stmt = stmt.where(or_(a.account_status.is_(None), a.account_status.not_in(INACTIVE_STATUSES)))
+        stmt = stmt.where(or_(a.account_status.is_(None), a.account_status.not_in(INACTIVE_STATUSES), has_open_deal()))
     if term:
         like = f"%{term}%"
         stmt = stmt.where(
@@ -159,7 +176,9 @@ def apply_filters(stmt: Select, filters: AccountFilters) -> Select:
     # In Marketing Inbound, "mine" and the AE and SDR filters go by a shared account's marketing pair.
     ae, sdr = owner_column("ae", filters.origin == "marketing"), owner_column("sdr", filters.origin == "marketing")
     if filters.mine_for:
-        stmt = stmt.where(or_(ae == filters.mine_for, sdr == filters.mine_for))
+        # A rep's open deals bring their accounts along, even when the account's own owners are someone else.
+        on_deal = a.id.in_(_open_deal_accounts(or_(_deals.c.assigned_to_id == filters.mine_for, _deals.c.sdr_id == filters.mine_for)))
+        stmt = stmt.where(or_(ae == filters.mine_for, sdr == filters.mine_for, on_deal))
     for clause in (
         _ids_or_unassigned(ae, filters.ae_ids),
         _ids_or_unassigned(sdr, filters.sdr_ids),
@@ -186,11 +205,13 @@ def apply_filters(stmt: Select, filters: AccountFilters) -> Select:
             )
         )
     # Marketing Inbound has its own view (marketing-only and shared accounts), "all" is everything, and the default
-    # list leaves marketing-only accounts out, bar the old ones an SDR worked (see accounts/marketing.py).
+    # list leaves marketing-only accounts out, bar the old ones an SDR worked (see accounts/marketing.py) and any with an open deal.
     if filters.channels:
         stmt = stmt.where(channel_clause(a.marketing_channel, filters.channels))
     if filters.origin != "all":
-        stmt = stmt.where(in_marketing_inbound() if filters.origin == "marketing" else outside_marketing_only())
+        stmt = stmt.where(in_marketing_inbound() if filters.origin == "marketing" else or_(outside_marketing_only(), has_open_deal()))
+    if filters.open_deal is not None:
+        stmt = stmt.where(has_open_deal() if filters.open_deal else ~has_open_deal())
     if filters.batch_id:
         stmt = stmt.where(a.sourcing_batch_id == filters.batch_id)
     if filters.enriched is not None:
@@ -214,8 +235,8 @@ def apply_filters(stmt: Select, filters: AccountFilters) -> Select:
     return apply_facets(stmt, filters)
 
 
-# The list's own columns: the account, its two owners, prospects, intent, journey, last touch, and whether it's held. The agents' follow.
-_LIST_COLUMNS = 8
+# The list's own columns: the account, its two owners, prospects, intent, journey, last touch, whether it's held, and whether it's a customer. The agents' follow.
+_LIST_COLUMNS = 9
 
 
 def apply_sort(stmt: Select, sort: AccountSort) -> Select:
@@ -250,7 +271,7 @@ async def list_page(session: AsyncSession, filters: AccountFilters, sort: Accoun
     held = exists().where(_prospecting_plan.c.company_id == a, _prospecting_plan.c.status == "held")
     stmt = with_agents(
         apply_sort(filtered, sort)
-        .add_columns(owner, sdr, prospects, intent_score_subquery(a), journey_subquery(a), last_touch_subquery(a), held)
+        .add_columns(owner, sdr, prospects, intent_score_subquery(a), journey_subquery(a), last_touch_subquery(a), held, is_customer(a))
         .outerjoin(owner, owner.id == owner_column("ae", filters.origin == "marketing"))
         .outerjoin(sdr, sdr.id == owner_column("sdr", filters.origin == "marketing"))
     ).limit(limit).offset(offset)
@@ -258,10 +279,10 @@ async def list_page(session: AsyncSession, filters: AccountFilters, sort: Accoun
     return [ListRow(*row[:_LIST_COLUMNS], agents=AgentView(*row[_LIST_COLUMNS:])) for row in rows], int(total or 0)
 
 
-async def signals_for(session: AsyncSession, account_id: uuid.UUID) -> tuple[int | None, str | None, datetime | None, bool, AgentView]:
-    """One account's Recotap score, journey stage, last touch and agents' read, as the list shows them."""
-    row = (await session.execute(select(intent_score_subquery(account_id), journey_subquery(account_id), last_touch_subquery(account_id)))).one()
-    return row[0], row[1], row[2], False, await view_of(session, account_id)
+async def signals_for(session: AsyncSession, account_id: uuid.UUID) -> tuple[int | None, str | None, datetime | None, bool, bool, AgentView]:
+    """One account's Recotap score, journey stage, last touch, customer mark and agents' read, as the list shows them."""
+    row = (await session.execute(select(intent_score_subquery(account_id), journey_subquery(account_id), last_touch_subquery(account_id), is_customer(account_id)))).one()
+    return row[0], row[1], row[2], False, row[3], await view_of(session, account_id)
 
 
 async def get_with_people(

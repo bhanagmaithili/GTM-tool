@@ -9,10 +9,10 @@ import pytest
 from sqlalchemy import select, text, update
 
 from app.services.sequences import complete_cadence_step, skip_cadence_step
-from gtm.modules.sequences import engine, enroll as enroll_module, inbound, manage, sending, service
+from gtm.modules.sequences import engine, enroll as enroll_module, inbound, manage, rules, sending, service
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, SequenceRecord
 from gtm.platform.config import get_settings
-from tests.gtm.factories import add_activity, bearer, insert_row, make_account, make_deal, make_prospect, make_user, token_for
+from tests.gtm.factories import add_activity, bearer, insert_row, link_stakeholder, make_account, make_deal, make_prospect, make_user, token_for
 
 ALL_DAY = {"window_start": "00:00", "window_end": "23:59", "days": [0, 1, 2, 3, 4, 5, 6]}
 CALL = {"kind": "call", "wait_amount": 0, "wait_unit": "business_days", "title": "Call {{first_name}}", "notes": "Mention the email."}
@@ -83,6 +83,42 @@ async def test_only_its_owner_or_an_admin_changes_a_sequence(api, db_session):
     sequence_id = await live(api, owner, [CALL])
     assert (await api.get(f"/api/v2/sequences/{sequence_id}", headers=other)).json()["can_edit"] is False
     assert (await api.put(f"/api/v2/sequences/{sequence_id}/draft", json={"steps": [CALL]}, headers=other)).status_code == 403
+
+
+async def test_adding_everyone_at_an_account_leaves_out_people_on_its_open_deal(api, db_session):
+    rep_id = await make_user(db_session, role="ae")
+    rep = bearer(token_for(rep_id, "ae"))
+    sequence_id = await live(api, rep, [EMAIL])
+    account = await make_account(db_session, name="Dealing", assigned_to_id=rep_id)
+    deal = await make_deal(db_session, account, name="Dealing - Beacon", assigned_to_id=rep_id)
+    on_deal = await make_prospect(db_session, account, assigned_to_id=rep_id)
+    await link_stakeholder(db_session, deal, on_deal)
+    other = await make_prospect(db_session, account, assigned_to_id=rep_id, first_name="Other")
+    ids = [str(on_deal), str(other)]
+
+    # Picking the person by hand is the rep's call: only "everyone" leaves them out.
+    picked = (await api.post(f"/api/v2/sequences/{sequence_id}/enroll/check", json={"prospect_ids": ids}, headers=rep)).json()
+    everyone = (await api.post(f"/api/v2/sequences/{sequence_id}/enroll/check", json={"prospect_ids": ids, "everyone": True}, headers=rep)).json()
+    result = (await api.post(f"/api/v2/sequences/{sequence_id}/enroll", json={"prospect_ids": ids, "everyone": True}, headers=rep)).json()
+
+    assert [check["ok"] for check in picked] == [True, True]
+    assert everyone[0]["reason"] == "On an open deal (Dealing - Beacon)." and everyone[1]["ok"] is True
+    assert result["enrolled"] == 1 and result["skipped"][0]["prospect_id"] == str(on_deal)
+
+
+async def test_a_rep_can_pick_a_customer_but_nothing_automatic_does(api, db_session):
+    rep_id = await make_user(db_session, role="sdr")
+    rep = bearer(token_for(rep_id, "sdr"))
+    sequence_id = await live(api, rep, [EMAIL])
+    account = await make_account(db_session, name="Bought", sdr_id=rep_id)
+    await make_deal(db_session, account, stage="closed_won")
+    person = await make_prospect(db_session, account, sdr_id=rep_id)
+
+    by_hand = (await api.post(f"/api/v2/sequences/{sequence_id}/enroll/check", json={"prospect_ids": [str(person)]}, headers=rep)).json()
+    automatic = await rules.checks(db_session, actor_id=rep_id, is_admin=False, prospect_ids=[person], emails=False, settings={}, reviewed=True, automatic=True)
+
+    assert by_hand[0]["ok"] is True and by_hand[0]["note"] == "Their account is a customer."
+    assert automatic[0].ok is False and automatic[0].reason == "Their account is a customer."
 
 
 async def test_enroll_checks_say_why_someone_cant_join(api, db_session):

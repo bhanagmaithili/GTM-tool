@@ -1,13 +1,14 @@
 import type { ColumnDef } from "@tanstack/react-table";
 import { Link } from "react-router-dom";
 
+import { ChannelCell } from "@/features/marketing/ChannelCell";
 import type { AccountListItem, AccountOptions, TeamMember } from "@/shared/api/generated/model";
 import type { ColumnOption } from "@/shared/lib/columns";
 import { formatNumber, formatRelative } from "@/shared/lib/format";
 import { Avatar, Tag, Tooltip } from "@/shared/ui";
-import { ChannelCell } from "@/features/marketing/ChannelCell";
-import { FitTag, IntentCell, OwnerCell, StatusCell } from "./AccountCells";
+import { FitTag, IntentCell, PeopleCell, StatusCell, TeamCell } from "./AccountCells";
 import { dispositionColor, labelFor } from "./labels";
+import type { AccountsPersona } from "./persona";
 
 export interface ColumnContext {
   options: AccountOptions | undefined;
@@ -24,26 +25,33 @@ export interface ColumnContext {
   channelLabel: (value: string | null | undefined) => string;
 }
 
-/** Every column a person can show, in the default order. Ids that sort match the sort keys. */
+/** Every column a person can show. Few by default: working the account, not facts about the company. Ids that sort match the sort keys. */
 export const ACCOUNT_COLUMNS: ColumnOption[] = [
   { id: "name_asc", label: "Account", locked: true },
-  { id: "icp_desc", label: "ICP fit" },
-  { id: "channel", label: "Channel" },
+  { id: "channel", label: "Channel", defaultHidden: true },
   { id: "intent", label: "Intent" },
   { id: "status", label: "Status" },
-  { id: "ae", label: "AE" },
-  { id: "sdr", label: "SDR" },
-  { id: "prospects", label: "Prospects" },
+  { id: "team", label: "Team" },
+  { id: "prospects", label: "People" },
   { id: "touched", label: "Last touch" },
-  { id: "disposition", label: "Disposition" },
-  { id: "signals", label: "Signals" },
-  { id: "industry", label: "Industry" },
-  { id: "employees", label: "Employees" },
+  { id: "recent", label: "Added", defaultHidden: true },
+  { id: "icp_desc", label: "Fit", defaultHidden: true },
+  { id: "signals", label: "Signals", defaultHidden: true },
+  { id: "industry", label: "Industry", defaultHidden: true },
+  { id: "employees", label: "Employees", defaultHidden: true },
+  { id: "hq", label: "Headquarters", defaultHidden: true },
   { id: "funding", label: "Funding", defaultHidden: true },
-  { id: "hq", label: "Headquarters" },
-  { id: "recent", label: "Added" },
+  { id: "disposition", label: "Disposition", defaultHidden: true },
+  { id: "lane", label: "Lane", defaultHidden: true },
 ];
 
+/** The same columns, with what this persona sees before choosing anything. */
+export function columnsForPersona(persona: AccountsPersona): ColumnOption[] {
+  const shown = new Set(persona === "marketing" ? ["channel", "recent"] : persona === "ops" ? ["recent"] : []);
+  return ACCOUNT_COLUMNS.map((column) => (shown.has(column.id) ? { ...column, defaultHidden: false } : column));
+}
+
+const DESK = { className: "max-md:hidden" };
 const muted = (value: string | null | undefined) => (value ? <span className="block max-w-44 truncate text-fg-muted">{value}</span> : <span className="text-fg-subtle">—</span>);
 
 export function accountColumns(ctx: ColumnContext): ColumnDef<AccountListItem, unknown>[] {
@@ -53,122 +61,94 @@ export function accountColumns(ctx: ColumnContext): ColumnDef<AccountListItem, u
       header: "Account",
       enableSorting: true,
       meta: { sticky: true, className: "min-w-64" },
-      cell: ({ row: { original: a } }) => (
-        <Link to={`/accounts/${a.id}`} state={{ from: ctx.from }} className="flex min-w-0 items-center gap-2.5 py-1">
+      cell: ({ row: { original: a, index } }) => (
+        <Link to={`/accounts/${a.id}`} state={{ from: ctx.from }} data-tour={`accounts-row-${index}`} className="flex min-w-0 items-center gap-2.5">
           <Avatar name={a.name} shape="square" />
           <span className="min-w-0">
             <span className="flex min-w-0 items-center gap-1.5">
               <span className="truncate font-medium text-fg hover:underline">{a.name}</span>
               {ctx.marketing && a.shared ? (
                 <Tooltip content="Also in Accounts, where its sourcing AE and SDR work it. The owners here are its marketing AE and SDR.">
-                  <Tag color="blue">In Accounts</Tag>
+                  <span>
+                    <Tag color="blue">In Accounts</Tag>
+                  </span>
                 </Tooltip>
               ) : null}
+              {a.is_customer ? <Tag color="green">Customer</Tag> : null}
             </span>
-            <span className="block truncate text-xs text-fg-subtle">{a.domain_unresolved ? <span className="text-warning">No real domain yet</span> : a.domain}</span>
+            <span className="block truncate text-xs text-fg-subtle max-md:hidden">{a.domain_unresolved ? <span className="text-warning">No real domain</span> : a.domain}</span>
+            {/* On a phone the row is a two-line card, so nothing scrolls sideways. */}
+            <span className="block truncate text-xs text-fg-muted md:hidden">
+              {[labelFor(ctx.options?.statuses, a.account_status), a.agent_intent_score === null ? null : a.agent_intent_score >= 6 ? "High intent" : "Low intent", `${formatNumber(a.prospect_count)} ${a.prospect_count === 1 ? "person" : "people"}`, a.last_touch_at ? formatRelative(a.last_touch_at) : "Never touched"].filter(Boolean).join(" · ")}
+            </span>
           </span>
         </Link>
       ),
     },
     {
-      id: "icp_desc",
-      header: "ICP fit",
-      enableSorting: true,
-      cell: ({ row: { original: a } }) => <FitTag account={a} />,
-    },
-    {
       id: "channel",
       header: "Channel",
-      meta: { className: "max-w-56" },
+      meta: { className: "max-w-56 max-md:hidden" },
       cell: ({ row: { original: a } }) => <ChannelCell label={ctx.channelLabel(a.marketing_channel)} />,
     },
-    {
-      id: "intent",
-      header: "Intent",
-      enableSorting: true,
-      cell: ({ row: { original: a } }) => <IntentCell account={a} />,
-    },
+    { id: "intent", header: "Intent", enableSorting: true, meta: DESK, cell: ({ row: { original: a } }) => <IntentCell account={a} /> },
     {
       id: "status",
       header: "Status",
+      meta: DESK,
       cell: ({ row: { original: a } }) => (
-        <span className="flex flex-col items-start gap-1">
+        <span className="flex items-center gap-1.5 whitespace-nowrap">
           <StatusCell status={a.account_status} options={ctx.options} onEdit={ctx.canEdit(a) ? () => ctx.onStatus(a) : undefined} />
           {a.held_for_rep_data ? <Tag color="amber">held - waiting for rep data</Tag> : null}
         </span>
       ),
     },
-    {
-      id: "ae",
-      header: "AE",
-      meta: { className: "min-w-36" },
-      cell: ({ row: { original: a } }) => <OwnerCell accountId={a.id} role="ae" person={a.owner} team={ctx.team} canAssign={ctx.canAssign} marketing={ctx.marketing && a.shared} compact />,
-    },
-    {
-      id: "sdr",
-      header: "SDR",
-      meta: { className: "min-w-36" },
-      cell: ({ row: { original: a } }) => <OwnerCell accountId={a.id} role="sdr" person={a.sdr} team={ctx.team} canAssign={ctx.canAssign} marketing={ctx.marketing && a.shared} compact />,
-    },
-    {
-      id: "prospects",
-      header: "Prospects",
-      meta: { className: "text-right tabular-nums" },
-      cell: ({ row: { original: a } }) => (a.prospect_count ? formatNumber(a.prospect_count) : <span className="text-fg-subtle">0</span>),
-    },
+    { id: "team", header: "Team", meta: DESK, cell: ({ row: { original: a } }) => <TeamCell account={a} team={ctx.team} canAssign={ctx.canAssign} marketing={ctx.marketing && a.shared} /> },
+    { id: "prospects", header: "People", meta: { className: "tabular-nums max-md:hidden" }, cell: ({ row: { original: a } }) => <PeopleCell account={a} from={ctx.from} /> },
     {
       id: "touched",
       header: "Last touch",
       enableSorting: true,
-      cell: ({ row: { original: a } }) =>
-        a.last_touch_at ? (
-          <span className="whitespace-nowrap text-fg-muted">{formatRelative(a.last_touch_at)}</span>
-        ) : (
-          <span className="whitespace-nowrap text-warning">Never</span>
-        ),
+      meta: DESK,
+      cell: ({ row: { original: a } }) => <span className="whitespace-nowrap text-fg-muted">{a.last_touch_at ? formatRelative(a.last_touch_at) : "Never"}</span>,
     },
-    {
-      id: "disposition",
-      header: "Disposition",
-      cell: ({ row: { original: a } }) =>
-        a.disposition ? <Tag color={dispositionColor(a.disposition)}>{labelFor(ctx.options?.dispositions, a.disposition)}</Tag> : <span className="text-fg-subtle">—</span>,
-    },
-    {
-      id: "signals",
-      header: "Signals",
-      cell: ({ row: { original: a } }) => {
-        const tags = [...(a.lead_origin === "marketing" ? ["Marketing"] : []), ...(a.priority_tag ? [a.priority_tag] : []), ...a.events];
-        if (!tags.length) return <span className="text-fg-subtle">—</span>;
-        const shown = tags.slice(0, 2);
-        return (
-          <Tooltip content={tags.join(" · ")}>
-            <span className="flex max-w-52 items-center gap-1">
-              {shown.map((tag) => (
-                <Tag key={tag} color={tag === "Marketing" ? "green" : "purple"}>
-                  {tag}
-                </Tag>
-              ))}
-              {tags.length > shown.length ? <span className="text-xs text-fg-subtle">+{tags.length - shown.length}</span> : null}
-            </span>
-          </Tooltip>
-        );
-      },
-    },
-    { id: "industry", header: "Industry", cell: ({ row: { original: a } }) => muted(a.industry) },
-    {
-      id: "employees",
-      header: "Employees",
-      meta: { className: "text-right tabular-nums" },
-      cell: ({ row: { original: a } }) =>
-        a.employee_count === null ? <span className="text-fg-subtle">—</span> : <span className="text-fg-muted">{formatNumber(a.employee_count)}</span>,
-    },
-    { id: "funding", header: "Funding", cell: ({ row: { original: a } }) => muted(a.funding_stage) },
-    { id: "hq", header: "Headquarters", cell: ({ row: { original: a } }) => muted(a.headquarters) },
     {
       id: "recent",
       header: "Added",
       enableSorting: true,
+      meta: DESK,
       cell: ({ row: { original: a } }) => <span className="whitespace-nowrap text-fg-muted">{formatRelative(a.created_at)}</span>,
     },
+    { id: "icp_desc", header: "Fit", enableSorting: true, meta: DESK, cell: ({ row: { original: a } }) => <FitTag account={a} /> },
+    {
+      id: "signals",
+      header: "Signals",
+      meta: DESK,
+      cell: ({ row: { original: a } }) => {
+        const tags = [...(a.high_intent_title ? [a.high_intent_title] : []), ...a.events, ...(a.priority_tag ? [a.priority_tag] : []), ...(a.lead_origin === "marketing" ? ["Marketing"] : [])];
+        if (!tags.length) return <span className="text-fg-subtle">—</span>;
+        return (
+          <Tooltip content={tags.join(" · ")}>
+            <span className="block max-w-64 truncate text-fg-muted">{tags.join(" · ")}</span>
+          </Tooltip>
+        );
+      },
+    },
+    { id: "industry", header: "Industry", meta: DESK, cell: ({ row: { original: a } }) => muted(a.industry) },
+    {
+      id: "employees",
+      header: "Employees",
+      meta: { className: "tabular-nums max-md:hidden" },
+      cell: ({ row: { original: a } }) => (a.employee_count === null ? <span className="text-fg-subtle">—</span> : <span className="text-fg-muted">{formatNumber(a.employee_count)}</span>),
+    },
+    { id: "hq", header: "Headquarters", meta: DESK, cell: ({ row: { original: a } }) => muted(a.headquarters) },
+    { id: "funding", header: "Funding", meta: DESK, cell: ({ row: { original: a } }) => muted(a.funding_stage) },
+    {
+      id: "disposition",
+      header: "Disposition",
+      meta: DESK,
+      cell: ({ row: { original: a } }) => (a.disposition ? <Tag color={dispositionColor(a.disposition)}>{labelFor(ctx.options?.dispositions, a.disposition)}</Tag> : <span className="text-fg-subtle">—</span>),
+    },
+    { id: "lane", header: "Lane", meta: DESK, cell: ({ row: { original: a } }) => muted(labelFor(ctx.options?.lanes, a.recommended_outreach_lane)) },
   ];
 }

@@ -18,8 +18,9 @@ from gtm.modules.dealcycle.vocabulary import (
 )  # fmt: skip
 from gtm.modules.deals.models import DealRecord, StageHistoryRecord
 from gtm.modules.meetings.work import hidden_ids, series_of, settled_ids
+from gtm.modules.outreach.models import OutreachInboxRecord
 from gtm.modules.sourcing.models import StudioRunRecord
-from gtm.platform.domains import is_test_prospect
+from gtm.platform.domains import is_ours, is_test_prospect
 from gtm.platform.identity import UserRecord
 
 _s = MeetingStateRecord
@@ -261,13 +262,15 @@ async def scan_inbound(session: AsyncSession, started_at: datetime | None, now: 
     """A new email from outside on a live deal: a run reads it. Our own mail isn't a reason for one."""
     if started_at is None:
         return 0
+    # Our people's own domains, our outreach inboxes' and every alias of Beacon's, the same as engagement counts as us: an alias's mail mustn't start a draft answering ourselves.
     domains = {email.rsplit("@", 1)[-1].lower() for email in (await session.scalars(select(UserRecord.email).where(UserRecord.is_active.is_(True)))).all() if "@" in email}
+    domains |= {domain.lower() for domain in (await session.scalars(select(OutreachInboxRecord.domain).distinct())).all() if domain}
     a = _activities.c
     since = max(started_at, now - timedelta(days=2))
     rows = (await session.execute(select(a.deal_id, a.email_from, func.max(a.created_at)).where(a.type == "email", a.deal_id.is_not(None), a.created_at >= since, a.email_from.is_not(None)).group_by(a.deal_id, a.email_from))).all()
     newest: dict[uuid.UUID, datetime] = {}
     for deal_id, sender, at in rows:
-        if is_test_prospect(sender) or str(sender).rsplit("@", 1)[-1].strip(" >").lower() not in domains:
+        if is_test_prospect(sender) or not (is_ours(sender) or str(sender).rsplit("@", 1)[-1].strip(" >").lower() in domains):
             newest[deal_id] = max(newest.get(deal_id, at), at)
     queued = 0
     for deal_id, at in newest.items():

@@ -91,6 +91,7 @@ def account_filters(
     verdict: Annotated[list[Literal["target", "watch", "exclude", "__empty__"]], Query(description="The research's verdict, else the imported file's.")] = [],
     researched: bool | None = None,
     domain_unresolved: bool | None = None,
+    open_deal: Annotated[bool | None, Query(description="True: a live deal someone is working now; Reprospect doesn't count.")] = None,
 ) -> AccountFilters:
     return AccountFilters(
         q=q,
@@ -117,6 +118,7 @@ def account_filters(
         verdicts=tuple(verdict),
         researched=researched,
         domain_unresolved=domain_unresolved,
+        open_deal=open_deal,
     )
 
 

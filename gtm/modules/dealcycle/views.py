@@ -14,7 +14,7 @@ from gtm.modules.dealcycle.models import CommitmentRecord, DealDocumentRecord, D
 from gtm.modules.dealcycle.schemas import (
     CommitmentView, CycleAttachment, CycleCard, CyclePage, DealCycleView, MeetingView, MyDeal, MyDealCycle, MyDecision, MyMeeting, MyMissingNotes, SuggestedUpdate,
 )  # fmt: skip
-from gtm.modules.dealcycle.vocabulary import ACTIVE_RUN_STATES, DOC_FAILED, DOC_PENDING, DOC_READY, MISSING, OPEN, OPEN_DRAFTS, PUSH_TAGS, SENT, SLOT
+from gtm.modules.dealcycle.vocabulary import ACTIVE_RUN_STATES, DOC_FAILED, DOC_PENDING, DOC_READY, MISSING, OPEN, OPEN_DRAFTS, PUSH_TAGS, SENT, SLOT, UNLISTED_PROMPTS
 from gtm.modules.deals import stages as pipeline_settings
 from gtm.modules.meetings.work import hidden_ids
 from gtm.modules.deals.models import DealRecord
@@ -34,6 +34,8 @@ DOC_OPEN = (DOC_PENDING, DOC_READY, DOC_FAILED)
 
 
 def _title(key: str) -> str:
+    if key in UNLISTED_PROMPTS:
+        return UNLISTED_PROMPTS[key][0]
     info = info_of(key)
     return info.title if info else key
 

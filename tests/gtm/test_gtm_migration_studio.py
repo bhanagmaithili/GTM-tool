@@ -18,12 +18,12 @@ from gtm.modules.migration.schemas import MigrationSettingsChange, SnapshotConfi
 from gtm.modules.notifications.models import NotificationSendRecord
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sourcing import results, runs
-from gtm.modules.sourcing.models import SourcingAccountRecord, StudioRunRecord
+from gtm.modules.sourcing.models import SourcingAccountRecord, StudioJobSlotRecord, StudioRunRecord
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Forbidden, NotFound, Unprocessable
 from tests.gtm.migration_helpers import everything_started
 from tests.gtm.factories import make_account, make_deal, make_prospect, make_user
-from tests.gtm.sourcing_helpers import FakeStudio
+from tests.gtm.sourcing_helpers import FakeStudio, wire_agents
 
 NOW = datetime(2026, 11, 1, 22, 0)
 PROSPECTING = "prospecting"
@@ -515,56 +515,133 @@ async def test_ignore_and_revisit(db_session):
 # M8
 
 
-async def test_a_domain_is_written_only_at_high_confidence_and_undo_takes_it_back(db_session):
+async def _lookup_run(session, *companies: uuid.UUID) -> tuple[FakeStudio, StudioRunRecord]:
+    slot = await session.get(StudioJobSlotRecord, "sourcing.rework")
+    slot.studio_id, slot.enabled = "agent-qualifier", True
+    await wire_agents(session)
+    await session.commit()
+    await tick(session)
+    studio = FakeStudio()
+    await runs.tick(session, studio, NOW)
+    return studio, (await queued_runs(session, "M8"))[0]
+
+
+async def _answer(session, run: StudioRunRecord, answer: list[dict[str, Any]] | str, when: datetime = NOW) -> None:
+    """As Studio posts an agent's answer: its words inside agent_response, with the run's ID in the metadata."""
+    words = answer if isinstance(answer, str) else json.dumps(answer, indent=2)
+    await results.receive(session, {"metadata": {"crm_run_id": str(run.id), "job": "sourcing.rework"}, "agent_response": {"files": [], "result": words, "sessionId": "s1"}}, when)
+
+
+async def test_a_look_up_goes_to_the_re_research_agent_as_its_domain_mode_with_hints(db_session):
+    await start(db_session)
+    lost = await make_account(db_session, name="Ramco Aviation", domain="ramco-aviation.unknown", headquarters="Chennai", region="India")
+    await make_account(db_session, name="Ramco Systems", domain="ramco.com")
+    await make_account(db_session, name="Unrelated Co", domain="unrelated.com")
+    await make_prospect(db_session, lost, first_name="Ana", last_name="One", email="ana@ramco.com")
+    await make_prospect(db_session, lost, first_name="Bob", last_name="Two", email="bob@gmail.com")
+    await make_prospect(db_session, lost, first_name="Eve", last_name="Three", email="eve@beacon.li")
+    studio, run = await _lookup_run(db_session, lost)
+    assert run.job_slot == "sourcing.rework"
+    target, sent = next(item for item in studio.started if item[1].get("mode") == "DOMAIN")
+    assert sent["data"].startswith("DOMAIN: [")
+    assert studio.agent_calls[-1]["metadata"]["crm_run_id"] == str(run.id)
+    item = next(account for account in sent["accounts"] if account["company_id"] == str(lost))
+    assert item["name"] == "Ramco Aviation"
+    assert item["hints"]["contact_emails_domains"] == ["ramco.com"] and item["hints"]["country"] == "India"
+    assert item["hints"]["related_accounts"] == [{"name": "Ramco Systems", "domain": "ramco.com"}]
+
+
+async def test_a_look_up_sends_ten_companies_at_a_time(db_session):
+    await start(db_session)
+    for number in range(12):
+        await make_account(db_session, name=f"Lost {number:02d}", domain=f"lost{number}.unknown")
+    await _lookup_run(db_session)
+    sizes = sorted(len(run.request["accounts"]) for run in await queued_runs(db_session, "M8"))
+    assert sizes == [2, 10]
+
+
+async def test_a_domain_is_written_only_when_its_sure_and_undo_takes_it_back(db_session):
     admin = await start(db_session)
     sure = await make_account(db_session, name="Sure Co", domain="sure.unknown")
     unsure = await make_account(db_session, name="Unsure Co", domain="unsure.unknown")
     taken = await make_account(db_session, name="Taken Co", domain="taken.unknown")
+    twin = await make_account(db_session, name="Finquery Formerly", domain="twin.unknown")
+    child = await make_account(db_session, name="Ramco Aviation", domain="child.unknown")
     await make_account(db_session, name="Holder", domain="holder.com")
-    await db_session.commit()
-    await tick(db_session)
-    studio = FakeStudio()
-    await runs.tick(db_session, studio, NOW)
-    sent = json.loads(next(item for _, item in studio.started if json.loads(item["data"]).get("mode") == "REWORK")["data"])
-    assert {item["company"] for item in sent["accounts"]} == {"Sure Co", "Unsure Co", "Taken Co"} and sent["find"] == ["domain", "linkedin_company_url"]
-    run = (await queued_runs(db_session, "M8"))[0]
-    research = {"verdict": "Target", "tier": "A", "icp_fit": 8, "intent": 6, "reason": "Found it"}
-    await end_with(db_session, studio, run, {"accounts": [
-        {"company_id": str(sure), "company": "Sure Co", "domain": "sure-real.com", "confidence": "high", **research},
-        {"company_id": str(unsure), "company": "Unsure Co", "domain": "unsure-real.com", "confidence": "medium", **research},
-        {"company_id": str(taken), "company": "Taken Co", "domain": "holder.com", "confidence": "high", **research},
-    ], "cross_routed": [], "others": []})  # fmt: skip
+    _, run = await _lookup_run(db_session)
+    await _answer(db_session, run, [
+        {"company_id": str(sure), "name": "Sure Co", "domain": "sure-real.com", "confidence": "high", "parent_name": None, "duplicate_of": None, "evidence_url": "https://sure-real.com/about", "usage": {"exa_searches": 2}},
+        {"company_id": str(unsure), "name": "Unsure Co", "domain": "unsure-real.com", "confidence": "medium", "evidence_url": "https://unsure-real.com", "note": "Two companies share this name.", "usage": {"exa_searches": 2}},
+        {"company_id": str(taken), "name": "Taken Co", "domain": "holder.com", "confidence": "high", "usage": {"exa_searches": 1}},
+        {"company_id": str(twin), "name": "Finquery Formerly", "domain": "finquery.com", "confidence": "high", "duplicate_of": "FinQuery", "evidence_url": "https://finquery.com"},
+        {"company_id": str(child), "name": "Ramco Aviation", "domain": "ramco.com", "confidence": "high", "parent_name": "Ramco Systems", "evidence_url": "https://ramco.com"},
+    ])  # fmt: skip
+    assert run.status == "succeeded" and run.usage == {"exa_searches": 5}
     await tick(db_session, NOW + timedelta(minutes=3))
     assert (await db_session.get(AccountRecord, sure, populate_existing=True)).domain == "sure-real.com"
-    assert (await db_session.get(AccountRecord, unsure, populate_existing=True)).domain == "unsure.unknown"
-    assert (await db_session.get(AccountRecord, taken, populate_existing=True)).domain == "taken.unknown"
+    for company, placeholder in ((unsure, "unsure.unknown"), (taken, "taken.unknown"), (twin, "twin.unknown"), (child, "child.unknown")):
+        assert (await db_session.get(AccountRecord, company, populate_existing=True)).domain == placeholder
     state = await job(db_session, "M8")
-    assert (state.counts["domains_written"], state.counts["waiting_for_annie"], state.status) == (1, 2, "done")
-    assert {item["domain"]: item["reason"] for item in state.report["waiting"]} == {"unsure-real.com": "Confidence is medium", "holder.com": "Another company already has that domain"}
-    placed = await db_session.scalar(select(SourcingAccountRecord).where(SourcingAccountRecord.domain == "sure-real.com"))
-    assert placed.status == "pending_review" and placed.company_id == sure
+    assert (state.counts["domains_written"], state.counts["waiting_for_annie"], state.status) == (1, 4, "done")
+    assert state.credits.get("exa_searches") == 5
+    assert {item["domain"]: item["reason"] for item in state.report["waiting"]} == {
+        "unsure-real.com": "Confidence is medium", "holder.com": "Another company already has that domain", "finquery.com": "It may be a duplicate of FinQuery", "ramco.com": "Its parent may be Ramco Systems",
+    }  # fmt: skip
+    view = await service.overview(db_session, admin)
+    shown = next(item for item in view.waiting_domains if item.domain == "unsure-real.com")
+    assert shown.evidence_url == "https://unsure-real.com" and shown.note == "Two companies share this name."
+    # A look-up brings no research, so nothing lands on Account Research.
+    assert await db_session.scalar(select(SourcingAccountRecord).where(SourcingAccountRecord.domain == "sure-real.com")) is None
 
     # Annie says the unsure one's right.
     await service.accept_domain(db_session, admin, unsure, NOW)
     assert (await db_session.get(AccountRecord, unsure, populate_existing=True)).domain == "unsure-real.com"
-    assert (await job(db_session, "M5")).status == "done" or (await job(db_session, "M5")).status == "not_started"
 
     for batch in (await db_session.execute(text("SELECT id FROM migration_batch WHERE job_key = 'M8'"))).scalars().all():
         await service.undo_batch(db_session, admin, batch, NOW)
     assert (await db_session.get(AccountRecord, sure, populate_existing=True)).domain == "sure.unknown"
     assert (await db_session.get(AccountRecord, unsure, populate_existing=True)).domain == "unsure.unknown"
-    assert await db_session.scalar(select(SourcingAccountRecord).where(SourcingAccountRecord.domain == "sure-real.com")) is None
+
+
+async def test_a_written_domain_runs_eligibility_again_and_none_written_doesnt(db_session):
+    await start(db_session)
+    sure = await make_account(db_session, name="Sure Co", domain="sure.unknown")
+    _, run = await _lookup_run(db_session)
+    await _answer(db_session, run, [{"company_id": str(sure), "domain": "", "confidence": "low"}, {"company_id": str(uuid.uuid4()), "domain": "stranger.com", "confidence": "high"}])
+    before = (await job(db_session, "M5")).status
+    await tick(db_session, NOW + timedelta(minutes=3))
+    assert (await job(db_session, "M8")).counts["not_found"] == 1
+    assert before == "done" and (await job(db_session, "M5")).status == "done"
+    # Nobody asked about that stranger.
+    assert await db_session.scalar(text("SELECT count(*) FROM companies WHERE domain = 'stranger.com'")) == 0
+
+
+async def test_one_company_comes_back_the_same_as_many(db_session):
+    await start(db_session)
+    sure = await make_account(db_session, name="Sure Co", domain="sure.unknown")
+    _, run = await _lookup_run(db_session)
+    await _answer(db_session, run, "Here you go:\n" + json.dumps([{"company_id": str(sure), "domain": "sure-real.com", "confidence": "high"}]))
+    assert run.status == "succeeded"
+    await tick(db_session, NOW + timedelta(minutes=3))
+    assert (await db_session.get(AccountRecord, sure, populate_existing=True)).domain == "sure-real.com"
+    assert (await job(db_session, "M5")).status in ("not_started", "running", "done")
+
+
+async def test_a_look_up_that_fails_doesnt_touch_a_reviewers_row(db_session):
+    await start(db_session)
+    await make_account(db_session, name="Lost Co", domain="lost.unknown")
+    _, run = await _lookup_run(db_session)
+    await results.receive(db_session, {"metadata": {"crm_run_id": str(run.id)}, "agent_response": {"result": "Something went wrong please try again later"}}, NOW)
+    assert run.status == "failed"
+    await tick(db_session, NOW + timedelta(minutes=3))
+    assert (await job(db_session, "M8")).counts["runs_failed"] == 1
 
 
 async def test_a_domain_nobody_found_stays_a_placeholder(db_session):
     await start(db_session)
     company = await make_account(db_session, name="Lost Co", domain="lost.unknown")
-    await db_session.commit()
-    await tick(db_session)
-    studio = FakeStudio()
-    await runs.tick(db_session, studio, NOW)
-    run = (await queued_runs(db_session, "M8"))[0]
-    await end_with(db_session, studio, run, {"accounts": [{"company_id": str(company), "company": "Lost Co", "domain": "", "confidence": "low"}]})
+    _, run = await _lookup_run(db_session)
+    await _answer(db_session, run, [{"company_id": str(company), "name": "Lost Co", "domain": None, "confidence": "low"}, {"company_id": "other", "domain": None}])
     await tick(db_session, NOW + timedelta(minutes=3))
     assert (await job(db_session, "M8")).counts["not_found"] == 1
     assert (await db_session.get(AccountRecord, company, populate_existing=True)).domain == "lost.unknown"

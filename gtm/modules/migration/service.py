@@ -11,7 +11,7 @@ from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.migration import baseline, done_means, eligibility, estimates, existing_import, guards, journal, sheets, starts, unknown_domains
 from gtm.modules.migration.models import MigrationAccountPlanRecord, MigrationBatchRecord, MigrationChangeRecord, MigrationJobRecord, MigrationSettingsRecord, MigrationUnmatchedRowRecord
 from gtm.modules.migration.schemas import BatchView, DoneCheckView, ExistingFolder, ExistingImport, FailedAccount, HeldAccount, JobView, LinkedInSetup, MigrationOverview, MigrationSettingsChange, ProspectingEstimate, RepSheets, SnapshotConfirm, StartRun, UnmatchedView, WaitingDomain
-from gtm.modules.migration.vocabulary import DONE, DRY_RUN_DONE, JOBS, M0, M1, M2, M2B, M5, M8, M10, NOT_STARTED, PAUSED_BUDGET, PROSPECTING, RESOURCING, RUNNING, SHEETS_DUE, STOPPED, STUDIO_STARTERS
+from gtm.modules.migration.vocabulary import DONE, DRY_RUN_DONE, JOBS, M0, M1, M2, M2B, M5, M8, M10, NOT_STARTED, PAUSED_BUDGET, PROSPECTING, RUNNING, SHEETS_DUE, STOPPED, STUDIO_STARTERS
 from gtm.integrations.google_workspace import file_id_of
 from gtm.modules.notifications import service as notifications
 from gtm.modules.notifications.events import crm_url
@@ -98,7 +98,7 @@ async def overview(session: AsyncSession, actor: Actor) -> MigrationOverview:
     return MigrationOverview(
         done_means=[DoneCheckView(key=check.key, label=check.label, ok=check.ok, detail=check.detail) for check in checks], heyreach_key_set=bool(row.heyreach_key_sealed),
         failed_accounts=[FailedAccount(company_id=plan.company_id, company=name, error=plan.error, tries=plan.tries) for plan, name in failed],
-        waiting_domains=[WaitingDomain(company_id=item["company_id"], company=item.get("company") or "", domain=item["domain"], reason=item.get("reason")) for item in waiting],
+        waiting_domains=[WaitingDomain(company_id=item["company_id"], company=item.get("company") or "", domain=item["domain"], reason=item.get("reason"), evidence_url=item.get("evidence_url"), note=item.get("note")) for item in waiting],
         budgets=guards.budgets_of(row),
         reps=await _reps(session), unmatched=unmatched, unmatched_total=unmatched_total, sheets_in_at=row.sheets_in_at, first_pass_over=row.sheets_in_at is not None or utc_now_naive() >= SHEETS_DUE,
         jobs=views, batches=batch_views, last_tick_at=row.last_tick_at, snapshot_confirmed_at=row.snapshot_confirmed_at, snapshot_confirmed_by=await _person(session, row.snapshot_confirmed_by), snapshot_note=row.snapshot_note, starts=starts.buttons(row, jobs, actor.email), estimate=estimate, hold_choices=await starts.hold_choices(session), held_users=await starts.held_people(session, row), release_held=starts.release_button(jobs, actor.email, estimate.held.accounts), held_accounts=[HeldAccount(company_id=plan.company_id, company=company, owner=owner or "Unassigned", mode=plan.mode, status=eligibility.HELD_LABEL) for plan, company, owner in held], existing_folder_link=row.existing_folder_link, existing_fields=list(sheets.EXISTING_FIELDS),
@@ -136,8 +136,6 @@ async def start_run(session: AsyncSession, actor: Actor, which: str, now: dateti
     row = await settings_of(session)
     if row.snapshot_confirmed_at is None:
         raise Conflict("Confirm the snapshot first.")
-    if which == RESOURCING:
-        raise Conflict(starts.RESOURCING_NOT_READY)
     if which == PROSPECTING:
         jobs = {job.key: job for job in (await session.scalars(select(_j))).all()}
         blocker = starts.prospecting_blocker(jobs)

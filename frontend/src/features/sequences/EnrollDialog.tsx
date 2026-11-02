@@ -67,6 +67,8 @@ export function EnrollDialog({ sequence, prospectIds, resolve, account, onClose,
   const live = (sequences.data ?? []).filter((s) => s.status === "active" && s.version);
   const name = sequence?.name ?? live.find((s) => s.id === sequenceId)?.name ?? "the sequence";
 
+  // Everyone at an account leaves out people on its open deals; picking them by hand is the rep's call.
+  const everyone = Boolean(account);
   const { mutate: runCheck, data: checks, variables, isPending: checking, error: checkError } = useCheckEnrollment();
   // Whose mailbox sends changes who can join: a teammate's recent touch blocks someone, the sender's own doesn't.
   const key = sequenceId && ids?.length && ids.length <= MAX ? `${sequenceId}|${sendAs}|${ids.join(",")}` : "";
@@ -74,8 +76,8 @@ export function EnrollDialog({ sequence, prospectIds, resolve, account, onClose,
   useEffect(() => {
     if (!settled) return;
     const [sequenceToCheck, sender, list] = settled.split("|");
-    runCheck({ sequenceId: sequenceToCheck, data: { prospect_ids: list.split(","), send_as: sender === "owner" ? "owner" : "me" } });
-  }, [settled, runCheck]);
+    runCheck({ sequenceId: sequenceToCheck, data: { prospect_ids: list.split(","), send_as: sender === "owner" ? "owner" : "me", everyone } });
+  }, [settled, runCheck, everyone]);
   const fresh = variables && key === `${variables.sequenceId}|${variables.data.send_as}|${variables.data.prospect_ids.join(",")}` ? checks : undefined;
   const ok = fresh?.filter((row) => row.ok).length ?? 0;
   const blocked = fresh?.filter((row) => !row.ok) ?? [];
@@ -86,7 +88,7 @@ export function EnrollDialog({ sequence, prospectIds, resolve, account, onClose,
     try {
       const result = await enroll.mutateAsync({
         sequenceId,
-        data: { prospect_ids: ids, send_as: sendAs, start_at: later && start ? new Date(start).toISOString() : null, stagger_days: ids.length > 1 ? stagger : 0, as_account: together },
+        data: { prospect_ids: ids, send_as: sendAs, start_at: later && start ? new Date(start).toISOString() : null, stagger_days: ids.length > 1 ? stagger : 0, as_account: together, everyone },
       });
       const reasons = [...new Set(result.skipped.map((row) => row.reason).filter(Boolean))].slice(0, 2).join("; ");
       const waiting = result.queued ? `${people(result.queued)} waiting for room in the day.` : "";
