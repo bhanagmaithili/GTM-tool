@@ -1,12 +1,11 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
 
 import { EngagementPanel } from "@/features/engagement/EngagementPanel";
+import { MeetingsView } from "@/features/meetings/RecordMeetings";
 import { useGetProspectEngagement, useGetProspectMeetings } from "@/shared/api/generated/prospects/prospects";
-import { formatDateTime } from "@/shared/lib/format";
 import { ProspectActivity } from "./ProspectActivity";
 
-/** What's coming up, how it's going, and everything that happened, newest first. */
+/** Their meetings and what was said at each, how it's going, and everything that happened, newest first. */
 export function ActivityTab({ prospectId, canComment, now, meetingsFirst = false }: { prospectId: string; canComment: boolean; now: Date; meetingsFirst?: boolean }) {
   const engagement = useGetProspectEngagement(prospectId);
   const meetings = useGetProspectMeetings(prospectId);
@@ -16,21 +15,7 @@ export function ActivityTab({ prospectId, canComment, now, meetingsFirst = false
   const small = !e || e.state === "not_started" || touches < 3;
   return (
     <div className="flex flex-col gap-5">
-      {meetings.data?.upcoming.length ? (
-        <section>
-          <h2 className="mb-1 text-xs font-medium tracking-wide text-fg-subtle uppercase">Coming up</h2>
-          <ul className="flex flex-col gap-1 text-sm">
-            {meetings.data.upcoming.map((meeting) => (
-              <li key={meeting.id}>
-                <span className="text-fg-muted">{meeting.scheduled_at ? formatDateTime(meeting.scheduled_at) : "No date yet"} · </span>
-                <Link to={`/meetings/${meeting.id}`} className="font-medium text-fg hover:underline">
-                  {meeting.title}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
+      {meetings.data?.upcoming.length || meetings.data?.past.length ? <MeetingsView data={meetings.data} loading={false} failed={false} scope="prospect" now={now} /> : null}
       {small && !chart ? (
         e ? (
           <p className="flex flex-wrap items-center gap-x-2 text-sm text-fg-muted">

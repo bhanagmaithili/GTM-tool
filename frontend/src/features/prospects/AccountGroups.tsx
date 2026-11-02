@@ -10,6 +10,7 @@ import { Avatar, Skeleton } from "@/shared/ui";
 import { CampaignCell } from "./CampaignCell";
 import { BuyingRoleTag, TopFlag } from "./ProspectFlags";
 import { OptionTag } from "./ProspectCells";
+import { ProspectReviewActions } from "./ProspectReviewActions";
 import { ReachCell } from "./ReachCell";
 
 function summaryOf(rows: ProspectListItem[]): string {
@@ -27,10 +28,12 @@ interface Props {
   now: Date;
   linkState: object;
   onCall?: (p: ProspectListItem) => void;
+  /** On the list of who's waiting: the buttons take the place of the campaign and last touch, as in the table. */
+  review?: boolean;
 }
 
-/** An AE's people under each account, with the account's story in one line. */
-export function AccountGroups({ rows, options, now, linkState, onCall }: Props) {
+/** People under each account, with the account's story in one line. */
+export function AccountGroups({ rows, options, now, linkState, onCall, review = false }: Props) {
   const accountIds = useMemo(() => [...new Set((rows ?? []).flatMap((row) => (row.account ? [row.account.id] : [])))], [rows]);
   // Everyone at each account, as on its People tab, not just who's on this page. Until it's in, the page's own count stands in.
   const summaries = useGetCampaignTimelineSummaries({ account_id: accountIds }, { query: { enabled: accountIds.length > 0, placeholderData: keepPreviousData, staleTime: 60_000 } });
@@ -55,7 +58,7 @@ export function AccountGroups({ rows, options, now, linkState, onCall }: Props) 
             </header>
             <ul className="divide-y divide-line-subtle">
               {people.map((p) => (
-                <li key={p.id} className="grid items-center gap-x-4 px-4 py-1.5 text-sm md:grid-cols-[minmax(0,2fr)_9rem_10rem_10rem_9rem_6rem] md:px-6">
+                <li key={p.id} className={`grid items-center gap-x-4 px-4 py-1.5 text-sm md:px-6 ${review ? "md:grid-cols-[minmax(0,2fr)_9rem_10rem_9rem_14rem]" : "md:grid-cols-[minmax(0,2fr)_9rem_10rem_10rem_9rem_6rem]"}`}>
                   <Link to={`/prospects/${p.id}`} state={linkState} className="flex min-w-0 items-center gap-2.5">
                     <Avatar name={p.name} />
                     <span className="min-w-0">
@@ -70,11 +73,17 @@ export function AccountGroups({ rows, options, now, linkState, onCall }: Props) 
                   <span className="max-md:hidden">
                     <ReachCell p={p} now={now} onCall={onCall} />
                   </span>
-                  <span className="max-md:hidden">
-                    <CampaignCell p={p} />
-                  </span>
+                  {review ? null : (
+                    <span className="max-md:hidden">
+                      <CampaignCell p={p} />
+                    </span>
+                  )}
                   <span className="whitespace-nowrap max-md:hidden">{p.call_disposition ? <OptionTag options={options?.call_outcomes} value={p.call_disposition} /> : <span className="text-fg-subtle">Not called</span>}</span>
-                  <span className="whitespace-nowrap text-fg-muted max-md:hidden">{p.last_touch_at ? formatRelative(p.last_touch_at, now) : "Never"}</span>
+                  {review ? (
+                    <span className="flex justify-end max-md:hidden">{p.prospect_status === "pending_review" ? <ProspectReviewActions prospectId={p.id} sdrId={p.sdr?.id} ownerId={p.owner?.id} /> : null}</span>
+                  ) : (
+                    <span className="whitespace-nowrap text-fg-muted max-md:hidden">{p.last_touch_at ? formatRelative(p.last_touch_at, now) : "Never"}</span>
+                  )}
                 </li>
               ))}
             </ul>
