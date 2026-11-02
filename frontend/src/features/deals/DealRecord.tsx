@@ -126,7 +126,7 @@ export function DealRecord({ deal, options, team, me, back, panel }: Props) {
         </TabsContent>
       ) : null}
       <TabsContent value="cycle" className="py-5">
-        <DealCyclePanel dealId={deal.id} />
+        <DealCyclePanel dealId={deal.id} stages={options?.stages} />
       </TabsContent>
       <TabsContent value="meddpicc">
         <DealMeddpicc deal={deal} options={options} canEdit={canEdit} save={save} />
