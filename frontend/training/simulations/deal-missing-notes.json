@@ -9,7 +9,7 @@
     "33.6"
   ],
   "release": "v2.6",
-  "version": "v2.6",
+  "version": "v3.8",
   "duration_min": 2,
   "sandbox": "deal_notes_v1",
   "routes": [
@@ -26,7 +26,7 @@
       "id": "s1",
       "route": "/my-day",
       "target": "myday-missing-notes",
-      "text": "Two hours after the meeting, nothing's arrived from Gemini or tl;dv. You're told on your dashboard and by email.",
+      "text": "Two hours after the meeting, nothing's arrived from Gemini or tl;dv. It's near the top of your queue, and you're told by email.",
       "action": "next"
     },
     {

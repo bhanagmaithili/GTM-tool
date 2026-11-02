@@ -1,0 +1,81 @@
+{
+  "me": {
+    "role": "admin",
+    "is_admin": true,
+    "capabilities": [
+      "review_sales_sourcing",
+      "review_partner_sourcing"
+    ],
+    "personal_capabilities": [
+      "review_sales_sourcing",
+      "review_partner_sourcing"
+    ]
+  },
+  "reads": {
+    "/api/v2/my-day": {
+      "person": {
+        "id": "00000000-0000-4000-8000-000000000002",
+        "name": "Riley Review"
+      },
+      "date": "2026-11-03",
+      "counts": {
+        "overdue": 0,
+        "due_today": 0,
+        "meetings": 0,
+        "upcoming_week": 0
+      },
+      "catch_up": {
+        "tasks": 0,
+        "followups": 0,
+        "oldest": null
+      }
+    },
+    "/api/v2/sourcing/overview": {
+      "motions": [
+        {
+          "motion": "M1",
+          "pending_review": 19,
+          "resubmitted": 2,
+          "possible_duplicates": 1,
+          "test_rows": 0,
+          "active_run": null,
+          "last_run": null
+        },
+        {
+          "motion": "M2",
+          "pending_review": 20,
+          "resubmitted": 1,
+          "possible_duplicates": 0,
+          "test_rows": 0,
+          "active_run": null,
+          "last_run": null
+        },
+        {
+          "motion": "M4",
+          "pending_review": 18,
+          "resubmitted": 0,
+          "possible_duplicates": 0,
+          "test_rows": 0,
+          "active_run": null,
+          "last_run": null
+        }
+      ]
+    },
+    "/api/v2/sourcing/backlog/overview": {
+      "unassigned": 12,
+      "action_items": [],
+      "thin_accounts": []
+    },
+    "/api/v2/sourcing/queue": {
+      "items": [],
+      "total": 6
+    },
+    "/api/v2/migration/older-accounts": {
+      "items": []
+    },
+    "/api/v2/prospects": {
+      "items": [],
+      "total": 14
+    }
+  }
+}

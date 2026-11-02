@@ -1,0 +1,90 @@
+{
+  "id": "my-day-home",
+  "title": "Your new My day",
+  "personas": [
+    "ae",
+    "sdr",
+    "admin",
+    "annie"
+  ],
+  "feature": "my_day",
+  "spec_sections": [
+    "My Day v2"
+  ],
+  "release": "v3.8",
+  "version": "v3.8",
+  "duration_min": 4,
+  "sandbox": "my_day_v1",
+  "routes": [
+    "/my-day"
+  ],
+  "summary": "My day is now one ranked list of what needs you, with your next meeting on top and your plan beside it.",
+  "learned": [
+    "What the Now card shows",
+    "The difference between Approve, Decide and Do",
+    "Where a draft actually gets approved",
+    "How repeats collapse into one row",
+    "The keyboard shortcuts"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/my-day",
+      "target": "myday-queue",
+      "text": "My day is everything that needs you today, in one ranked list: drafts to approve, things only you can decide, and calls and follow-ups to do.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "myday-now",
+      "text": "The Now card holds your next meeting. After a meeting it asks how it went. With no meeting, it shows the first thing to do.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "target": "myday-queue-tabs",
+      "text": "All is the whole list, most urgent first. Approve, Decide and Do narrow it, and the page remembers which you left on.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "target": "myday-row-deal_drafts",
+      "text": "Nothing is approved here. Review opens Review & send, where you read the whole draft and its recipients before it goes.",
+      "action": "next"
+    },
+    {
+      "id": "s5",
+      "target": "myday-row-qualify",
+      "text": "Decide rows are calls only you can make, each with its due date. When one is late, the row says who's been asked: the Head of Sales at day 7, the CEO at day 10.",
+      "action": "next"
+    },
+    {
+      "id": "s6",
+      "target": "myday-row-task",
+      "text": "Repeats collapse. These follow-ups are one row with the names on it. Call dials the people with numbers, and the arrow opens the whole list.",
+      "action": "next"
+    },
+    {
+      "id": "s7",
+      "text": "The keyboard works too. j and k move, Enter does the row's main thing, 1 to 4 switch tabs, c calls, e emails, d marks done and s snoozes. Press ? for the list.",
+      "action": "next"
+    },
+    {
+      "id": "s8",
+      "target": "myday-plan",
+      "text": "Your plan comes from the same numbers as the Sales plan, so the two always agree.",
+      "action": "next"
+    },
+    {
+      "id": "s9",
+      "target": "myday-open-brief",
+      "text": "Open the brief for your next meeting.",
+      "action": "click"
+    },
+    {
+      "id": "s10",
+      "text": "The brief opens beside your list, with who's joining and what to get out of the call. Your queue is still there when you close it.",
+      "action": "next"
+    }
+  ]
+}

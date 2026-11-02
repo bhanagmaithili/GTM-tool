@@ -13,8 +13,8 @@ function filesIn(folder, wanted) {
   });
 }
 
-const source = filesIn(join(root, "src"), /\.tsx$/).filter((path) => !path.endsWith(".test.tsx")).map((path) => readFileSync(path, "utf8")).join("\n");
-const exact = new Set([...source.matchAll(/(?:data-tour|tour)="([^"]+)"/g)].map((match) => match[1]));
+const source = filesIn(join(root, "src"), /\.tsx?$/).filter((path) => !/\.test\.tsx?$/.test(path)).map((path) => readFileSync(path, "utf8")).join("\n");
+const exact = new Set([...source.matchAll(/(?:data-tour|tour|tourInner)(?:=|: )"([^"]+)"/g)].map((match) => match[1]));
 // Rows number their targets, like `draft-row-${index}`, and some pass them through a helper.
 const prefixes = [...source.matchAll(/`([a-z][a-z-]*-)\$\{/g)].map((match) => match[1]);
 const hasTarget = (name) => exact.has(name) || prefixes.some((prefix) => name.startsWith(prefix) && /^[a-z0-9_-]+$/.test(name.slice(prefix.length)));

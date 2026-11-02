@@ -11,16 +11,16 @@
     "31.3"
   ],
   "release": "v2.4",
-  "version": "v2.4",
+  "version": "v3.8",
   "duration_min": 3,
   "sandbox": "dashboard_v1",
   "routes": [
     "/my-day"
   ],
-  "summary": "The intent agent checks your accounts overnight. Alerts show up on your dashboard with what to do about them.",
+  "summary": "The intent agent checks your accounts overnight. What it finds shows up in your queue on My day, with what to do about it.",
   "learned": [
     "Where alerts appear",
-    "What the Silent label means",
+    "What silent mode means",
     "What each kind of alert means"
   ],
   "steps": [
@@ -33,19 +33,19 @@
     },
     {
       "id": "s2",
-      "target": "intent-panel",
-      "text": "High intent lists your accounts where something just changed.",
+      "target": "myday-queue",
+      "text": "Alerts are rows in your queue, under Decide, each with the next step on the row. Several buying signals become one row. Deal risks never do.",
       "action": "next"
     },
     {
       "id": "s3",
-      "target": "intent-alert-0",
-      "text": "The grey Silent label means it was found while silent mode is on, so nobody was emailed. It's still yours to act on. Open it.",
+      "target": "intent-review",
+      "text": "Open it. Silent mode is on, so nobody was emailed: this is the only place you'd see it. It's still yours to act on.",
       "action": "click"
     },
     {
       "id": "s4",
-      "text": "Each alert says why now and what to do next. Buying signal: something suggests they're looking. Deal risk: something threatens a live deal. Acceleration: a reason to move faster. Champion moved: someone you know changed company.",
+      "text": "Each alert says why now and what to do next. Buying signal: something suggests they're looking. Deal risk: something threatens a live deal. Acceleration: a reason to move faster. Champion moved: someone you know changed company. Resolve or snooze it when you've dealt with it.",
       "action": "next"
     },
     {

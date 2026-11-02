@@ -10,7 +10,7 @@
     "33.2"
   ],
   "release": "v2.6",
-  "version": "v2.6",
+  "version": "v3.8",
   "duration_min": 3,
   "sandbox": "deal_brief_v1",
   "routes": [
@@ -29,7 +29,7 @@
       "id": "s1",
       "route": "/my-day",
       "target": "myday-briefs",
-      "text": "A meeting with Acme Payroll was just booked. Within an hour your dashboard has the highlights: who's coming, how senior they are, and the one thing to get out of it.",
+      "text": "A meeting with Acme Payroll was just booked. Within an hour it's on your Today list, and the Now card shows it as it gets close. Open brief has who's coming, how senior they are, and the one thing to get out of it.",
       "action": "next",
       "after": {
         "notify": {
