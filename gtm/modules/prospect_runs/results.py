@@ -45,6 +45,10 @@ class Tally:
     skipped: list[dict[str, Any]] = field(default_factory=list)
 
 
+# Studio says why it came back with no address; "unknown" would lose that.
+NO_EMAIL_REASONS = frozenset({"not_found", "cut_off", "unsupported_linkedin", "lookup_skip"})
+
+
 def _text(value: Any) -> str | None:
     text = str(value).strip() if isinstance(value, (str, int, float)) else ""
     return text or None
@@ -203,6 +207,8 @@ async def _write_person(session: AsyncSession, fields: _Fields, item: dict[str, 
             if "email" in fields.changed or contact.email_status != "bounced":
                 contact.email_status = "valid" if grade in SENDABLE_GRADES else "unknown"
                 contact.email_verified = grade in SENDABLE_GRADES
+    elif not contact.email and _text(item.get("email_status")) in NO_EMAIL_REASONS:
+        contact.email_status = _text(item.get("email_status"))
     phone = _text(item.get("phone"))
     if phone and fields.take("phone", phone):
         contact.phone_type, contact.phone_source = _one_of(item.get("phone_type"), PHONE_TYPES), _text(item.get("phone_source"))

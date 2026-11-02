@@ -5,13 +5,15 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query
 
+from pydantic import BaseModel
+
 from gtm.modules.engagement import service as engagement_service
 from gtm.modules.engagement import store as engagement_store
 from gtm.modules.engagement.schemas import EngagementDetail
 from gtm.modules.meetings import records as meeting_records
 from gtm.modules.meetings.records import RecordMeetings
 from gtm.modules.prospect_runs.schemas import FindStarted
-from gtm.modules.prospects import commands, history, intel, more_contacts, service
+from gtm.modules.prospects import commands, decide, history, intel, more_contacts, service
 from gtm.modules.prospects.repo import ProspectFilters
 from gtm.modules.prospects.schemas import (
     DeletedProspect,
@@ -164,6 +166,22 @@ async def ask_for_more_contacts(account_id: uuid.UUID, session: DbSession, actor
     """Run the Prospecting Agent on this account again, leaving out the people it already has. Spends MoltSets credits,
     and starts within a minute. New people arrive ready or waiting for review, like any prospecting result."""
     return await more_contacts.ask(session, actor, account_id, utc_now_naive())
+
+
+class ProspectReview(BaseModel):
+    decision: Literal["approve", "reject", "replace"]
+
+
+@router.post("/{prospect_id}/review", response_model=FindStarted)
+async def review_prospect(prospect_id: uuid.UUID, body: ProspectReview, session: DbSession, actor: CurrentActor) -> FindStarted:
+    """Answer "Waiting for review". Replace rejects them and looks for someone else at the account, which spends MoltSets credits."""
+    return await decide.review(session, actor, prospect_id, body.decision, utc_now_naive())
+
+
+@router.post("/{prospect_id}/find-email", response_model=FindStarted, status_code=202)
+async def find_prospect_email(prospect_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> FindStarted:
+    """Ask the Contact Fixer for this person's email. Spends MoltSets credits."""
+    return await decide.find_email(session, actor, prospect_id, utc_now_naive())
 
 
 @router.get("/{prospect_id}/history", response_model=list[ProspectHistoryEntry])

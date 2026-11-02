@@ -1,5 +1,6 @@
 import type { ProspectListItem } from "@/shared/api/generated/model";
 import type { TagColor } from "@/shared/ui";
+import { noEmailReason } from "./noEmail";
 
 /** The buying roles the Prospecting Agent and the migration's title rule give someone (spec 20.4). */
 export const BUYING_ROLES: { value: string; label: string; color: TagColor }[] = [
@@ -54,7 +55,7 @@ type EmailFields = Pick<ProspectListItem, "email" | "email_grade" | "email_statu
 /** What the page says about an address, in step with what a campaign will do with it. */
 export function emailState(p: EmailFields): EmailState {
   const sendable = p.email_sendable;
-  if (!p.email) return { label: "None", hint: "No address yet", sendable };
+  if (!p.email) return { label: noEmailReason(p.email_status) ?? "None", hint: "No address yet", sendable };
   if (p.do_not_contact) return { label: "Do not contact", hint: "They're marked do not contact, so nothing goes to them", sendable };
   if (p.email_status === "bounced") return { label: "Bounced", hint: "This address bounced, so campaigns won't email it", sendable };
   if (p.email_status === EMAIL_ELSEWHERE) return { label: "Another company", hint: "This address is at another company, so campaigns won't email it", sendable };
