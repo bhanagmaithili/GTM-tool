@@ -228,7 +228,8 @@ async def apply(session: AsyncSession, run: StudioRunRecord, deal: DealRecord, o
         state.watched_key = request["watch_key"]
     alerts = [item for item in reading.alerts if isinstance(item, (dict, str))]
     if alerts:
-        state.alerts = [*[{"text": item} if isinstance(item, str) else item for item in alerts], *(state.alerts or [])][:MAX_ALERTS]
+        # What the agent flags now is the current list, so an old flag doesn't outlive what it was about.
+        state.alerts = [{"text": item} if isinstance(item, str) else item for item in alerts][:MAX_ALERTS]
     made_commitments = await commitments.take_in(session, deal, reading.commitments, request, now)
     meeting_state = await _meeting_of(session, request)
     drafted = 0

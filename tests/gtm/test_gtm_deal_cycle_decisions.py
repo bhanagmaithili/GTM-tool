@@ -631,3 +631,13 @@ async def test_a_test_prospect_is_marked_as_a_stand_in_and_the_meeting_source_go
 def test_a_loss_review_reads_evidence_sent_as_objects():
     text = contract.loss_text({"reason": "Timing", "evidence": [{"source": "Stage note", "quote_or_fact": "Lost on timing", "date": "2026-11-01"}, "Plain line"], "lessons": [{"lesson": "Ask sooner"}]})
     assert "- Lost on timing (Stage note, 2026-11-01)" in text and "- Plain line" in text and "- Ask sooner" in text and "{" not in text
+
+
+async def test_a_new_run_s_alerts_replace_the_old_ones_and_a_run_with_none_leaves_them(db_session):
+    _, _, _, deal = await scene(db_session)
+    await finish(db_session, await fake_run(db_session, deal, event=WATCH), {"alerts": ["No meeting booked", "Library is empty"]})
+    await finish(db_session, await fake_run(db_session, deal, event=WATCH), {"alerts": ["Budget not confirmed"]})
+    state = await db_session.get(DealStateRecord, deal.id)
+    assert state.alerts == [{"text": "Budget not confirmed"}]
+    await finish(db_session, await fake_run(db_session, deal, event=WATCH), {"deal_note": "Quiet"})
+    assert (await db_session.get(DealStateRecord, deal.id)).alerts == [{"text": "Budget not confirmed"}]
