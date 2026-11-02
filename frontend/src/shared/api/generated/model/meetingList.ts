@@ -11,6 +11,8 @@ import type { MeetingListNext } from './meetingListNext';
 export interface MeetingList {
   counts: MeetingCounts;
   items: MeetingListItem[];
+  /** In the next 24 hours, with no account yet. */
+  needs_account_soon?: number;
   /** Your next meeting (or the one happening now). */
   next: MeetingListNext;
   /** Client meetings in the next 24 hours missing an account or deal. */

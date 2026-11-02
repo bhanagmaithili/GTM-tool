@@ -51,9 +51,9 @@ class MeetingPrep(BaseModel):
 
 
 class MeetingHidden(BaseModel):
-    """Why a meeting isn't anyone's work: a customer's call, or someone ignored it."""
+    """Why a meeting isn't anyone's work: a customer's call, someone ignored it, nobody outside Beacon is on it, it has no account yet, or it's an event with several companies."""
 
-    kind: Literal["customer", "ignored"]
+    kind: Literal["customer", "ignored", "internal", "no_account", "many_companies"]
     until: UtcDatetime | None = Field(None, description="When its repeats come back. None with kind ignored means for good.")
     by: PersonRef | None = None
     at: UtcDatetime | None = None
@@ -97,6 +97,7 @@ class MeetingCounts(BaseModel):
 
 
 class MeetingList(BaseModel):
+    needs_account_soon: int = Field(0, description="In the next 24 hours, with no account yet.")
     items: list[MeetingListItem]
     total: int
     counts: MeetingCounts

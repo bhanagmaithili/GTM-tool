@@ -10,6 +10,7 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.meetings.work import is_customer_only
 from gtm.modules.migration import journal
 from gtm.modules.migration.models import MigrationBatchRecord
 from gtm.modules.outreach.vocabulary import TASK_SOURCE
@@ -133,7 +134,7 @@ def outcome_of(contact: Any, fact: Facts) -> str:
 
 async def _follow_up_task(session: AsyncSession, batch: MigrationBatchRecord, contact: Any, activity_id: uuid.UUID, now: datetime) -> bool:
     key = f"migration:follow-up:{contact.id}"
-    if await session.scalar(text("SELECT 1 FROM tasks WHERE system_key = :key LIMIT 1"), {"key": key}):
+    if await session.scalar(text("SELECT 1 FROM tasks WHERE system_key = :key LIMIT 1"), {"key": key}) or await is_customer_only(session, "contact", contact.id):
         return False
     name = " ".join(part for part in (contact.first_name, contact.last_name) if part) or contact.email or "this contact"
     owner = contact.sdr_id or contact.assigned_to_id

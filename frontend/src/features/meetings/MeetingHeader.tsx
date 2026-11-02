@@ -6,6 +6,7 @@ import { colorOf, labelOf } from "@/shared/lib/picklists";
 import { Button, InlineEdit, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger, Tag, toast } from "@/shared/ui";
 import { HiddenTag, IgnoreMeeting, StopIgnoring } from "./IgnoreMeeting";
 import { JoinButton, OutcomeTag, SeniorityTag } from "./MeetingBits";
+import { canIgnore } from "./meetingHidden";
 import { countdown, dayLabel, phaseOf, timeOf } from "./meetingTime";
 import { MeetingZippyMenu } from "./MeetingZippyMenu";
 import type { MeetingActions } from "./useMeetingActions";
@@ -103,7 +104,7 @@ export function MeetingHeader({ meeting: m, options, actions, canEdit, now, back
             </Button>
           ) : null}
           <JoinButton meeting={m} now={now} />
-          {canEdit && !m.hidden ? <IgnoreMeeting meetingId={m.id} /> : null}
+          {canEdit && canIgnore(m.hidden) ? <IgnoreMeeting meetingId={m.id} /> : null}
           {canEdit && m.hidden?.kind === "ignored" ? <StopIgnoring meetingId={m.id} /> : null}
           <Menu>
             <MenuTrigger asChild>

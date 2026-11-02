@@ -10,6 +10,7 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
+from gtm.modules.meetings.work import customer_only_accounts
 from gtm.modules.outreach.vocabulary import TASK_SOURCE
 from gtm.modules.tasks.schemas import TaskComment, TaskItem, TaskProspect, TaskRecord, TaskStep
 from gtm.platform.auth import Actor
@@ -23,7 +24,7 @@ tasks = table(
     column("title", String), column("description", Text), column("status", String), column("priority", String),
     column("source", String), column("recommended_action", String), column("due_at"), column("assigned_to_id", UUID),
     column("created_by_id", UUID), column("completed_at"), column("created_at"), column("updated_at"),
-    column("enrollment_id", UUID), column("step_id", UUID),
+    column("enrollment_id", UUID), column("step_id", UUID), column("system_key", String),
 )  # fmt: skip
 comments = table("task_comments", column("id", UUID), column("task_id", UUID), column("body", Text), column("created_by_id", UUID), column("created_at"))
 _contacts = table(
@@ -47,15 +48,28 @@ PRIORITY_RANK = case((tasks.c.priority == "high", 0), (tasks.c.priority == "medi
 # What the agents and the migration leave for a person, which no other page lists: a commitment made on a deal, someone
 # to follow up personally, an agency account to revisit. A campaign's own decisions stay on Review & send.
 FOR_A_PERSON = ("deal_commitment", "follow_up_personally", "revisit_agency_account")
+POST_SALE_KEY = "deal_closed_won"
 
 
 def for_a_person():
     return and_(tasks.c.task_type == "system", tasks.c.source == TASK_SOURCE, tasks.c.recommended_action.in_(FOR_A_PERSON))
 
 
+def _system_sales_task_on_a_customer():
+    """Something the system raised to move a sale along, on an account that's won with nothing open. A won deal's own handoff is delivery, and a sequence step is one someone enrolled."""
+    customers = customer_only_accounts()
+    about_one = or_(
+        and_(tasks.c.entity_type.in_(("company", "account")), tasks.c.entity_id.in_(customers)),
+        and_(tasks.c.entity_type == "deal", tasks.c.entity_id.in_(select(_deals.c.id).where(_deals.c.company_id.in_(customers)))),
+        and_(tasks.c.entity_type == "contact", tasks.c.entity_id.in_(select(_contacts.c.id).where(_contacts.c.company_id.in_(customers)))),
+    )
+    return and_(tasks.c.task_type == "system", tasks.c.enrollment_id.is_(None), func.coalesce(tasks.c.system_key, "").not_like(f"{POST_SALE_KEY}%"), about_one)
+
+
 def listed():
-    """The tasks the lists show: with the old auto-generated tasks switched off, the ones people made and the ones left for a person."""
-    return true() if get_settings().enable_system_tasks else or_(tasks.c.task_type == "manual", for_a_person())
+    """The tasks the lists show: with the old auto-generated tasks switched off, the ones people made and the ones left for a person. Never the system's push on a customer's sale that's over."""
+    shown = true() if get_settings().enable_system_tasks else or_(tasks.c.task_type == "manual", for_a_person())
+    return and_(shown, ~_system_sales_task_on_a_customer())
 
 
 def workable():

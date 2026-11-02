@@ -1,12 +1,13 @@
-import { Mic } from "lucide-react";
+import { Link2, Mic } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import type { MeetingListItem, MeetingOptions } from "@/shared/api/generated/model";
 import { cn } from "@/shared/lib/cn";
 import { colorOf, labelOf } from "@/shared/lib/picklists";
-import { Tag, Tooltip } from "@/shared/ui";
+import { Button, Tag, Tooltip } from "@/shared/ui";
 import { HiddenTag, IgnoreMeeting, StopIgnoring } from "./IgnoreMeeting";
 import { AttendeeAvatars, JoinButton, OutcomeTag, PrepTag, SeniorityTag } from "./MeetingBits";
+import { canIgnore, needsAccount } from "./meetingHidden";
 import { countdown, phaseOf, timeOf } from "./meetingTime";
 import { OutcomeQuick } from "./OutcomeQuick";
 import type { MeetingActions } from "./useMeetingActions";
@@ -98,6 +99,13 @@ export function MeetingRow({ meeting: m, view, now, options, stageLabel, actions
           <>
             {open && !late ? <JoinButton meeting={m} now={now} /> : null}
             {canAct && m.hidden.kind === "ignored" ? <StopIgnoring meetingId={m.id} /> : null}
+            {canAct && needsAccount(m.hidden) ? (
+              <Button asChild size="sm">
+                <Link to={`/meetings/${m.id}?link=1`} state={{ from }}>
+                  <Link2 /> Link account
+                </Link>
+              </Button>
+            ) : null}
           </>
         ) : view === "past" || !open ? (
           <OutcomeTag status={m.status} outcomes={options?.outcomes} />
@@ -109,7 +117,7 @@ export function MeetingRow({ meeting: m, view, now, options, stageLabel, actions
             <JoinButton meeting={m} now={now} />
           </>
         )}
-        {canAct && !m.hidden ? <IgnoreMeeting meetingId={m.id} /> : null}
+        {canAct && canIgnore(m.hidden) ? <IgnoreMeeting meetingId={m.id} /> : null}
       </div>
     </li>
   );

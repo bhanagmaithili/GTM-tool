@@ -17,6 +17,7 @@ from gtm.modules.dealcycle.vocabulary import (
 )  # fmt: skip
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.meetings.repo import meetings
+from gtm.modules.meetings.work import hidden_ids
 from gtm.modules.prompts.deal_catalog import DEAL_PROMPTS
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sales_library import service as library
@@ -195,7 +196,7 @@ async def _agreed_next(session: AsyncSession, deal: DealRecord, state: DealState
     following, invite = reading.next_meeting, reading.invite
     if not (following.get("agreed") if "agreed" in following else invite):
         return
-    booked = await session.scalar(select(meetings.c.id).where(meetings.c.deal_id == deal.id, meetings.c.scheduled_at > now, meetings.c.status != "cancelled").limit(1))
+    booked = await session.scalar(select(meetings.c.id).where(meetings.c.deal_id == deal.id, meetings.c.scheduled_at > now, meetings.c.status != "cancelled", meetings.c.id.not_in(hidden_ids())).limit(1))
     drafted = await session.scalar(select(_d.id).where(_d.deal_id == deal.id, _d.prompt_key == NEXT_MEETING_KEY, _d.channel == INVITE, _d.status.in_(OPEN_DRAFTS)).limit(1))
     if booked or drafted:
         return

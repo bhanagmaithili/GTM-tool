@@ -17,7 +17,7 @@ from gtm.modules.dealcycle.vocabulary import (
     BELL_NUDGE, BOOKED, BRIEF_REFRESH, CLOSED, FIRST_DEAL_STAGE, FOLLOWUP, IMPORTED_SOURCE, MISSING, NO_SHOW, REPLY, SLOT, WAITING, WATCH_TIMEZONE, WON_STAGE,
 )  # fmt: skip
 from gtm.modules.deals.models import DealRecord, StageHistoryRecord
-from gtm.modules.meetings.work import hidden_ids, series_of
+from gtm.modules.meetings.work import hidden_ids, series_of, settled_ids
 from gtm.modules.sourcing.models import StudioRunRecord
 from gtm.platform.domains import is_test_prospect
 from gtm.platform.identity import UserRecord
@@ -126,7 +126,7 @@ async def scan_booked(session: AsyncSession, now: datetime) -> int:
     """
     known = select(_s.meeting_id)
     rows = (await session.execute(
-        select(_m.c.id, _m.c.title, _m.c.company_id, _m.c.deal_id, _m.c.scheduled_at, _m.c.ends_at, _m.c.attendees, _m.c.external_source_id).where(_m.c.id.not_in(known), _m.c.external_source == "google_calendar", _m.c.status == "scheduled", _m.c.scheduled_at > now, func.coalesce(_m.c.is_internal, False).is_(False), _m.c.id.not_in(hidden_ids())).order_by(_m.c.scheduled_at)
+        select(_m.c.id, _m.c.title, _m.c.company_id, _m.c.deal_id, _m.c.scheduled_at, _m.c.ends_at, _m.c.attendees, _m.c.external_source_id).where(_m.c.id.not_in(known), _m.c.external_source == "google_calendar", _m.c.status == "scheduled", _m.c.scheduled_at > now, func.coalesce(_m.c.is_internal, False).is_(False), _m.c.id.not_in(settled_ids())).order_by(_m.c.scheduled_at)
     )).all()  # fmt: skip
     tracked = await _series_already_tracked(session)
     accounts = await _ae_accounts(session) if rows else []

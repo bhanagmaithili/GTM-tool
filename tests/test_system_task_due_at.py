@@ -15,7 +15,7 @@ async def test_refresh_keeps_an_existing_system_task_deadline(monkeypatch):
                     status="open", system_key="k", due_at=deadline)
     monkeypatch.setattr(system_task_store, "_resolve_task_assignee", AsyncMock(return_value=(None, None)))
     monkeypatch.setattr(system_task_store, "_find_open_system_task", AsyncMock(return_value=existing))
-    session = SimpleNamespace(add=lambda _o: None, get=AsyncMock(return_value=None))
+    session = SimpleNamespace(add=lambda _o: None, get=AsyncMock(return_value=None), scalar=AsyncMock(return_value=False))
 
     await system_task_store._upsert_system_task(
         session, entity_type="contact", entity_id=existing.entity_id, system_key="k", title="New",

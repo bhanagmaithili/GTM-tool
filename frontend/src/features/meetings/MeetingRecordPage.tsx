@@ -45,7 +45,8 @@ function MeetingRecord({ meeting: m }: { meeting: MeetingDetail }) {
   const { data: team } = useListTeamMembers({ query: { staleTime: FIVE_MINUTES } });
   const actions = useMeetingActions();
   const refresh = useRefreshMeetings();
-  const [linking, setLinking] = useState(false);
+  // ?link=1 comes from a prompt to link it: My day, or the Needs an account list.
+  const [linking, setLinking] = useState(params.get("link") === "1");
   const [deleting, setDeleting] = useState(false);
   const [outcomeFocus, setOutcomeFocus] = useState(0);
   // The whole team works every meeting; view-as is read-only. The fallback prep needs its own permission.
@@ -130,7 +131,7 @@ function MeetingRecord({ meeting: m }: { meeting: MeetingDetail }) {
           <MeetingDetailsPanel meeting={m} options={options} actions={actions} canEdit={canEdit} now={now} stageLabel={stageLabel} onLink={() => setLinking(true)} />
         </aside>
       </div>
-      {linking ? <LinkRecordsDialog meeting={m} actions={actions} onClose={() => setLinking(false)} /> : null}
+      {linking && canEdit ? <LinkRecordsDialog meeting={m} actions={actions} onClose={() => setLinking(false)} /> : null}
       <Dialog
         open={deleting}
         onOpenChange={setDeleting}

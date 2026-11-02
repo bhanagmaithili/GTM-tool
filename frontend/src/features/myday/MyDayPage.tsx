@@ -27,6 +27,7 @@ import { DoNow } from "./DoNow";
 import { FirstMeetingsToMark } from "./FirstMeetingsToMark";
 import { MailboxNudge } from "./MailboxNudge";
 import { MeetingsToClose } from "./MeetingsToClose";
+import { MeetingsToLink } from "./MeetingsToLink";
 import { LeaderHome } from "./leaders/LeaderHome";
 import { MyNumbers } from "./MyNumbers";
 import { DealsNeedingYou, NewLeads, Replies } from "./WorkLists";
@@ -230,6 +231,11 @@ export function MyDayPage() {
             {d.to_close.length ? (
               <Panel title="Log what happened" count={d.to_close.length} className="order-1">
                 <MeetingsToClose meetings={d.to_close} now={now} canAct={canAct} />
+              </Panel>
+            ) : null}
+            {d.to_link?.length ? (
+              <Panel title="Link to an account" count={d.to_link.length} className="order-1">
+                <MeetingsToLink meetings={d.to_link} now={now} canAct={canAct} />
               </Panel>
             ) : null}
             {d.suggestions.length ? (
