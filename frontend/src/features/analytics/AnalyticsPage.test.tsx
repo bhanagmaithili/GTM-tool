@@ -4,21 +4,30 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { salesDashboard } from "@/shared/api/legacyDashboard";
 import { TooltipProvider } from "@/shared/ui";
 import { AnalyticsPage } from "./AnalyticsPage";
 
-vi.mock("@/shared/api/legacyDashboard", () => ({
-  salesDashboard: vi.fn(() => new Promise(() => undefined)),
-  listPods: vi.fn().mockResolvedValue([]),
+const h = vi.hoisted(() => ({
+  me: { id: "me", role: "sales_head", flags: [], capabilities: [] as string[] },
+  scope: undefined as unknown,
+  view:
+    (name: string) =>
+    ({ scope }: { scope: unknown }) => {
+      h.scope = scope;
+      return `${name} view`;
+    },
 }));
+
+vi.mock("@/shared/api/legacyDashboard", () => ({ listPods: vi.fn().mockResolvedValue([]) }));
 vi.mock("@/shared/api/generated/team/team", () => ({ useListTeamMembers: () => ({ data: [] }) }));
-vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: { id: "me", role: "admin", flags: [] } }) }));
-vi.mock("./OverviewTab", () => ({ OverviewTab: () => <div>overview view</div> }));
-vi.mock("./PipelineTab", () => ({ PipelineTab: () => <div>pipeline view</div> }));
-vi.mock("./ForecastTab", () => ({ ForecastTab: () => <div>forecast view</div> }));
-vi.mock("./FunnelTab", () => ({ FunnelTab: () => <div>funnel view</div> }));
-vi.mock("./TeamTab", () => ({ TeamTab: () => <div>team view</div> }));
+vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: h.me }) }));
+vi.mock("./journey/FunnelView", () => ({ FunnelView: h.view("funnel") }));
+vi.mock("./journey/SourcingView", () => ({ SourcingView: h.view("sourcing") }));
+vi.mock("./journey/AccountsView", () => ({ AccountsView: h.view("accounts") }));
+vi.mock("./journey/ProspectingView", () => ({ ProspectingView: h.view("prospecting") }));
+vi.mock("./journey/ActivityView", () => ({ ActivityView: h.view("activity") }));
+vi.mock("./journey/DealsView", () => ({ DealsView: h.view("deals") }));
+vi.mock("./journey/MyNumbers", () => ({ MyNumbers: h.view("my numbers") }));
 
 let search = "";
 let path = "";
@@ -51,15 +60,16 @@ function renderAt(url: string) {
   );
 }
 
-const lastScope = () => vi.mocked(salesDashboard).mock.lastCall?.[0];
-
 describe("AnalyticsPage", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    h.me = { id: "me", role: "sales_head", flags: [], capabilities: [] };
+  });
 
   it("applies a custom range only once both dates are in, and keeps it in the URL", async () => {
     renderAt("/sales-analytics");
-    await waitFor(() => expect(salesDashboard).toHaveBeenCalledTimes(1));
-    expect(lastScope()).toMatchObject({ windowDays: 7, from: "", to: "" });
+    await screen.findByText("funnel view");
+    expect(h.scope).toMatchObject({ windowDays: 7, from: "", to: "" });
 
     await userEvent.click(screen.getByRole("button", { name: /Custom/ }));
     fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-10-01" } });
@@ -67,7 +77,7 @@ describe("AnalyticsPage", () => {
     fireEvent.change(screen.getByLabelText("To"), { target: { value: "2026-10-15" } });
     await userEvent.click(screen.getByRole("button", { name: "Apply" }));
 
-    await waitFor(() => expect(lastScope()).toMatchObject({ from: "2026-10-01", to: "2026-10-15" }));
+    await waitFor(() => expect(h.scope).toMatchObject({ from: "2026-10-01", to: "2026-10-15" }));
     expect(search).toContain("from=2026-10-01");
     expect(search).toContain("to=2026-10-15");
   });
@@ -82,17 +92,47 @@ describe("AnalyticsPage", () => {
     expect(screen.getByRole("button", { name: "Apply" })).toBeDisabled();
   });
 
-  it("doesn't fetch the heavy dashboard on views that don't read it", async () => {
-    renderAt("/sales-analytics/forecast");
-    expect(await screen.findByText("forecast view")).toBeInTheDocument();
-    expect(salesDashboard).not.toHaveBeenCalled();
+  it("opens a manager on the whole funnel, with a tab for each stage", async () => {
+    renderAt("/sales-analytics");
+    expect(await screen.findByText("funnel view")).toBeInTheDocument();
+    for (const name of ["Funnel", "Sourcing", "Accounts", "Prospecting", "Activity", "Deals"]) expect(screen.getByRole("link", { name })).toBeInTheDocument();
   });
 
-  it("sends the classic tab paths to their new homes, filters kept", async () => {
+  it("opens a reviewer on what's waiting on them, and they can still reach the funnel", async () => {
+    h.me = { id: "me", role: "admin", flags: [], capabilities: ["review_sales_sourcing"] };
+    renderAt("/sales-analytics");
+    expect(await screen.findByText("sourcing view")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("link", { name: "Funnel" }));
+    expect(await screen.findByText("funnel view")).toBeInTheDocument();
+  });
+
+  it("shows a rep their own numbers and nothing of the team's, whatever the link says", async () => {
+    h.me = { id: "me", role: "sdr", flags: [], capabilities: [] };
+    renderAt("/sales-analytics/accounts");
+    expect(await screen.findByText("my numbers view")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "My numbers" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Funnel" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Reps/ })).not.toBeInTheDocument();
+  });
+
+  it("gives a rep the team's view when they've been given everyone's scorecards", async () => {
+    h.me = { id: "me", role: "ae", flags: [], capabilities: ["view_team_scorecards"] };
+    renderAt("/sales-analytics");
+    expect(await screen.findByText("funnel view")).toBeInTheDocument();
+  });
+
+  it("sends the old tab paths to their new homes, filters kept", async () => {
     renderAt("/sales-analytics/outreach-analysis?window=30");
-    expect(await screen.findByText("team view")).toBeInTheDocument();
-    expect(path).toBe("/sales-analytics/team");
+    expect(await screen.findByText("activity view")).toBeInTheDocument();
+    expect(path).toBe("/sales-analytics/activity");
     expect(search).toBe("?window=30");
+  });
+
+  it("keeps old links to forecast, attainment and funnel on the right Deals view", async () => {
+    renderAt("/sales-analytics/funnel?window=30");
+    expect(await screen.findByText("deals view")).toBeInTheDocument();
+    expect(path).toBe("/sales-analytics/deals");
+    expect(search).toBe("?window=30&view=conversion");
   });
 
   it("sends the retired incentive board to the team plan, whose points replaced it", async () => {

@@ -10,7 +10,7 @@ import { Card, CardHeader, EmptyState, Skeleton, Tag, Tooltip, type TagColor } f
 import { compactMoney } from "./charts/delta";
 import { stageLabel, tidyCaps } from "./labels";
 
-const COLORS: Record<string, TagColor> = { unanswered: "orange", stuck: "amber", overdue: "red", no_close_date: "gray", quiet: "blue", pushed: "purple" };
+const COLORS: Record<string, TagColor> = { unanswered: "orange", stuck: "amber", overdue: "red", no_close_date: "gray", no_next_meeting: "red", quiet: "blue", pushed: "purple" };
 
 function Row({ deal }: { deal: RiskDeal }) {
   return (

@@ -1,0 +1,98 @@
+import type { ReactNode } from "react";
+
+import { cn } from "@/shared/lib/cn";
+import { formatNumber } from "@/shared/lib/format";
+import { Tooltip } from "@/shared/ui";
+
+export interface Column<Row> {
+  key: string;
+  label: string;
+  /** What the column counts, shown on hover. */
+  hint?: string;
+  value: (row: Row) => number | string | null;
+  /** A second line under the number, e.g. "5% connected". */
+  sub?: (row: Row) => string;
+  /** Marks a cell that needs someone. */
+  alert?: (row: Row) => boolean;
+  /** Rates don't add up across rows. */
+  noTotal?: boolean;
+  /** The records behind the number. */
+  open?: (row: Row) => void;
+}
+
+interface Props<Row> {
+  rows: Row[];
+  columns: Column<Row>[];
+  first: { label: string; value: (row: Row) => ReactNode };
+  rowKey: (row: Row) => string;
+  /** A last row adding every column up. */
+  total?: boolean;
+  emptyText?: string;
+}
+
+const shown = (value: number | string | null) => (value === null ? "—" : typeof value === "number" ? formatNumber(value) : value);
+
+/** Rows by columns of numbers, one hover definition per column. Scrolls sideways inside itself on a phone, with the name pinned. */
+export function NumberTable<Row>({ rows, columns, first, rowKey, total, emptyText = "Nothing to show" }: Props<Row>) {
+  if (!rows.length) return <p className="px-4 py-6 text-center text-sm text-fg-muted">{emptyText}</p>;
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="border-b border-line-subtle text-xs text-fg-muted">
+            <th className="sticky left-0 z-[1] bg-surface px-4 py-2 text-left font-medium">{first.label}</th>
+            {columns.map((column) => (
+              <th key={column.key} className="px-2 py-2 text-right font-medium whitespace-nowrap last:pr-4">
+                {column.hint ? (
+                  <Tooltip content={column.hint}>
+                    <span className="cursor-help border-b border-dotted border-line">{column.label}</span>
+                  </Tooltip>
+                ) : (
+                  column.label
+                )}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-line-subtle">
+          {rows.map((row) => (
+            <tr key={rowKey(row)}>
+              <th scope="row" className="sticky left-0 z-[1] max-w-44 truncate bg-surface px-4 py-2 text-left font-normal text-fg">
+                {first.value(row)}
+              </th>
+              {columns.map((column) => {
+                const value = column.value(row);
+                const sub = column.sub?.(row);
+                const number = cn("font-medium tabular-nums", column.alert?.(row) ? "text-danger" : "text-fg");
+                return (
+                  <td key={column.key} className="px-2 py-2 text-right align-top whitespace-nowrap last:pr-4">
+                    {column.open && value ? (
+                      <button type="button" onClick={() => column.open?.(row)} className={cn(number, "hover:underline")}>
+                        {shown(value)}
+                      </button>
+                    ) : (
+                      <span className={number}>{shown(value)}</span>
+                    )}
+                    {sub ? <span className="block text-xs text-fg-muted tabular-nums">{sub}</span> : null}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+          {total ? (
+            <tr className="border-t-2 border-line font-medium">
+              <th scope="row" className="sticky left-0 z-[1] bg-surface px-4 py-2 text-left font-medium text-fg">
+                Total
+              </th>
+              {columns.map((column) => (
+                <td key={column.key} className="px-2 py-2 text-right tabular-nums last:pr-4">
+                  {column.noTotal ? "" : formatNumber(rows.reduce((sum, row) => sum + (Number(column.value(row)) || 0), 0))}
+                </td>
+              ))}
+            </tr>
+          ) : null}
+        </tbody>
+      </table>
+    </div>
+  );
+}

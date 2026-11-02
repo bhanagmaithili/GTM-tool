@@ -2138,6 +2138,65 @@
         "title": "AccountResearchView",
         "type": "object"
       },
+      "AccountRow": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "never": {
+            "title": "Never",
+            "type": "integer"
+          },
+          "no_people": {
+            "title": "No People",
+            "type": "integer"
+          },
+          "open_deal": {
+            "title": "Open Deal",
+            "type": "integer"
+          },
+          "parked": {
+            "title": "Parked",
+            "type": "integer"
+          },
+          "quiet_30": {
+            "title": "Quiet 30",
+            "type": "integer"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "w_alerts": {
+            "title": "W Alerts",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "role",
+          "n",
+          "parked",
+          "no_people",
+          "never",
+          "quiet_30",
+          "open_deal",
+          "w_alerts"
+        ],
+        "title": "AccountRow",
+        "type": "object"
+      },
       "AccountSignals": {
         "properties": {
           "intent": {
@@ -2328,6 +2387,79 @@
         "title": "AccountSummary",
         "type": "object"
       },
+      "AccountsAnswer": {
+        "properties": {
+          "aes": {
+            "items": {
+              "$ref": "#/components/schemas/AccountRow"
+            },
+            "title": "Aes",
+            "type": "array"
+          },
+          "alerts": {
+            "items": {
+              "$ref": "#/components/schemas/NamedCount"
+            },
+            "title": "Alerts",
+            "type": "array"
+          },
+          "no_owner": {
+            "title": "No Owner",
+            "type": "integer"
+          },
+          "no_owner_parked": {
+            "title": "No Owner Parked",
+            "type": "integer"
+          },
+          "sdr_live": {
+            "title": "Sdr Live",
+            "type": "integer"
+          },
+          "sdr_quiet": {
+            "title": "Sdr Quiet",
+            "type": "integer"
+          },
+          "sdrs": {
+            "items": {
+              "$ref": "#/components/schemas/AccountRow"
+            },
+            "title": "Sdrs",
+            "type": "array"
+          },
+          "status": {
+            "items": {
+              "$ref": "#/components/schemas/NamedCount"
+            },
+            "title": "Status",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "watch": {
+            "items": {
+              "$ref": "#/components/schemas/NamedCount"
+            },
+            "title": "Watch",
+            "type": "array"
+          }
+        },
+        "required": [
+          "aes",
+          "sdrs",
+          "total",
+          "no_owner",
+          "no_owner_parked",
+          "sdr_live",
+          "sdr_quiet",
+          "status",
+          "watch",
+          "alerts"
+        ],
+        "title": "AccountsAnswer",
+        "type": "object"
+      },
       "ActionDecision": {
         "properties": {
           "error": {
@@ -2485,6 +2617,54 @@
           "suggested_ae"
         ],
         "title": "ActionItem",
+        "type": "object"
+      },
+      "ActivityAnswer": {
+        "properties": {
+          "ae_targets": {
+            "$ref": "#/components/schemas/WeeklyTargets"
+          },
+          "aes": {
+            "items": {
+              "$ref": "#/components/schemas/RepActivity"
+            },
+            "title": "Aes",
+            "type": "array"
+          },
+          "campaign": {
+            "$ref": "#/components/schemas/Campaigns"
+          },
+          "no_rep": {
+            "$ref": "#/components/schemas/NoRep"
+          },
+          "others": {
+            "items": {
+              "$ref": "#/components/schemas/RepActivity"
+            },
+            "title": "Others",
+            "type": "array"
+          },
+          "sdr_targets": {
+            "$ref": "#/components/schemas/WeeklyTargets"
+          },
+          "sdrs": {
+            "items": {
+              "$ref": "#/components/schemas/RepActivity"
+            },
+            "title": "Sdrs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sdrs",
+          "aes",
+          "others",
+          "no_rep",
+          "sdr_targets",
+          "ae_targets",
+          "campaign"
+        ],
+        "title": "ActivityAnswer",
         "type": "object"
       },
       "ActivityGoal": {
@@ -3086,6 +3266,67 @@
         "title": "AeDeal",
         "type": "object"
       },
+      "AeDeals": {
+        "properties": {
+          "demo": {
+            "title": "Demo",
+            "type": "integer"
+          },
+          "early": {
+            "title": "Early",
+            "type": "integer"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "no_value": {
+            "title": "No Value",
+            "type": "integer"
+          },
+          "open": {
+            "title": "Open",
+            "type": "integer"
+          },
+          "qualified": {
+            "title": "Qualified",
+            "type": "integer"
+          },
+          "qualified_value": {
+            "title": "Qualified Value",
+            "type": "number"
+          },
+          "stalled": {
+            "title": "Stalled",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "open",
+          "qualified",
+          "qualified_value",
+          "demo",
+          "early",
+          "stalled",
+          "no_value"
+        ],
+        "title": "AeDeals",
+        "type": "object"
+      },
       "AgentAccessChange": {
         "properties": {
           "api_key": {
@@ -3201,6 +3442,54 @@
         "title": "AgentIntent",
         "type": "object"
       },
+      "AgentProgress": {
+        "properties": {
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "exa": {
+            "title": "Exa",
+            "type": "integer"
+          },
+          "moltsets": {
+            "title": "Moltsets",
+            "type": "integer"
+          },
+          "older": {
+            "title": "Older",
+            "type": "integer"
+          },
+          "planned": {
+            "title": "Planned",
+            "type": "integer"
+          },
+          "runs_no_result": {
+            "title": "Runs No Result",
+            "type": "integer"
+          },
+          "runs_ok": {
+            "title": "Runs Ok",
+            "type": "integer"
+          },
+          "skipped": {
+            "title": "Skipped",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "done",
+          "planned",
+          "older",
+          "skipped",
+          "runs_ok",
+          "runs_no_result",
+          "moltsets",
+          "exa"
+        ],
+        "title": "AgentProgress",
+        "type": "object"
+      },
       "AgentResearch": {
         "description": "What the agents found about a meeting's account: the read the Deal Assistant is sent.",
         "properties": {
@@ -3266,6 +3555,49 @@
           "events"
         ],
         "title": "AgentResearch",
+        "type": "object"
+      },
+      "AgentRun": {
+        "properties": {
+          "exa": {
+            "title": "Exa",
+            "type": "integer"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "moltsets": {
+            "title": "Moltsets",
+            "type": "integer"
+          },
+          "no_result": {
+            "title": "No Result",
+            "type": "integer"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "integer"
+          },
+          "slot": {
+            "title": "Slot",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slot",
+          "label",
+          "ok",
+          "failed",
+          "no_result",
+          "exa",
+          "moltsets"
+        ],
+        "title": "AgentRun",
         "type": "object"
       },
       "AiSettingsRead": {
@@ -4202,6 +4534,44 @@
           "open"
         ],
         "title": "AttainmentRow",
+        "type": "object"
+      },
+      "Attention": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "to": {
+            "title": "To",
+            "type": "string"
+          },
+          "tone": {
+            "enum": [
+              "bad",
+              "warn",
+              "default"
+            ],
+            "title": "Tone",
+            "type": "string"
+          },
+          "who": {
+            "title": "Who",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "tone",
+          "text",
+          "who",
+          "to"
+        ],
+        "title": "Attention",
         "type": "object"
       },
       "BackfillPreview": {
@@ -6420,6 +6790,48 @@
           "templates"
         ],
         "title": "CampaignStart",
+        "type": "object"
+      },
+      "Campaigns": {
+        "properties": {
+          "by_rep": {
+            "items": {
+              "$ref": "#/components/schemas/DraftsWaiting"
+            },
+            "title": "By Rep",
+            "type": "array"
+          },
+          "inboxes": {
+            "title": "Inboxes",
+            "type": "integer"
+          },
+          "manual_linkedin": {
+            "title": "Manual Linkedin",
+            "type": "integer"
+          },
+          "older": {
+            "items": {
+              "$ref": "#/components/schemas/OlderCampaign"
+            },
+            "title": "Older",
+            "type": "array"
+          },
+          "sequences": {
+            "items": {
+              "$ref": "#/components/schemas/SequenceRow"
+            },
+            "title": "Sequences",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sequences",
+          "by_rep",
+          "inboxes",
+          "manual_linkedin",
+          "older"
+        ],
+        "title": "Campaigns",
         "type": "object"
       },
       "Card": {
@@ -10210,6 +10622,121 @@
         "title": "DealOptions",
         "type": "object"
       },
+      "DealOutcome": {
+        "properties": {
+          "lost": {
+            "title": "Lost",
+            "type": "integer"
+          },
+          "win_rate": {
+            "$ref": "#/components/schemas/Rate"
+          },
+          "won": {
+            "title": "Won",
+            "type": "integer"
+          },
+          "won_value": {
+            "title": "Won Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "won",
+          "won_value",
+          "lost",
+          "win_rate"
+        ],
+        "title": "DealOutcome",
+        "type": "object"
+      },
+      "DealsAnswer": {
+        "properties": {
+          "by_ae": {
+            "items": {
+              "$ref": "#/components/schemas/AeDeals"
+            },
+            "title": "By Ae",
+            "type": "array"
+          },
+          "deals_total": {
+            "title": "Deals Total",
+            "type": "integer"
+          },
+          "demo": {
+            "$ref": "#/components/schemas/MoneyGroup"
+          },
+          "early": {
+            "$ref": "#/components/schemas/MoneyGroup"
+          },
+          "first_meetings_marked": {
+            "title": "First Meetings Marked",
+            "type": "integer"
+          },
+          "import_day": {
+            "title": "Import Day",
+            "type": "integer"
+          },
+          "meetings_unmarked": {
+            "title": "Meetings Unmarked",
+            "type": "integer"
+          },
+          "on_track": {
+            "title": "On Track",
+            "type": "integer"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/DealOutcome"
+          },
+          "qualified": {
+            "$ref": "#/components/schemas/MoneyGroup"
+          },
+          "slowing": {
+            "title": "Slowing",
+            "type": "integer"
+          },
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/StageRow"
+            },
+            "title": "Stages",
+            "type": "array"
+          },
+          "stalled": {
+            "title": "Stalled",
+            "type": "integer"
+          },
+          "top": {
+            "items": {
+              "$ref": "#/components/schemas/TopDeal"
+            },
+            "title": "Top",
+            "type": "array"
+          },
+          "with_acv": {
+            "title": "With Acv",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "qualified",
+          "demo",
+          "early",
+          "outcome",
+          "on_track",
+          "slowing",
+          "stalled",
+          "stages",
+          "by_ae",
+          "top",
+          "deals_total",
+          "import_day",
+          "with_acv",
+          "meetings_unmarked",
+          "first_meetings_marked"
+        ],
+        "title": "DealsAnswer",
+        "type": "object"
+      },
       "Decision": {
         "properties": {
           "account_id": {
@@ -11290,6 +11817,30 @@
           "steps"
         ],
         "title": "DraftSave",
+        "type": "object"
+      },
+      "DraftsWaiting": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "waiting"
+        ],
+        "title": "DraftsWaiting",
         "type": "object"
       },
       "DueCount": {
@@ -14610,6 +15161,42 @@
         "title": "ForecastRow",
         "type": "object"
       },
+      "FunnelAnswer": {
+        "properties": {
+          "attention": {
+            "items": {
+              "$ref": "#/components/schemas/Attention"
+            },
+            "title": "Attention",
+            "type": "array"
+          },
+          "by_rep": {
+            "items": {
+              "$ref": "#/components/schemas/RepFunnel"
+            },
+            "title": "By Rep",
+            "type": "array"
+          },
+          "people": {
+            "$ref": "#/components/schemas/PeopleReached"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/JourneyStep"
+            },
+            "title": "Steps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "steps",
+          "people",
+          "attention",
+          "by_rep"
+        ],
+        "title": "FunnelAnswer",
+        "type": "object"
+      },
       "FunnelBucket": {
         "properties": {
           "count": {
@@ -17174,6 +17761,74 @@
           "count"
         ],
         "title": "JourneyCount",
+        "type": "object"
+      },
+      "JourneyStep": {
+        "properties": {
+          "count": {
+            "description": "Accounts, once each, that passed this step in the period.",
+            "title": "Count",
+            "type": "integer"
+          },
+          "group": {
+            "title": "Group",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "now": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What's sitting at this step right now, in a phrase.",
+            "title": "Now"
+          },
+          "to": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To"
+          },
+          "trust": {
+            "enum": [
+              "solid",
+              "partial",
+              "new"
+            ],
+            "title": "Trust",
+            "type": "string"
+          },
+          "trust_note": {
+            "description": "How far the number can be leaned on, and why.",
+            "title": "Trust Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "group",
+          "count",
+          "trust",
+          "trust_note"
+        ],
+        "title": "JourneyStep",
         "type": "object"
       },
       "KeepPausedBody": {
@@ -22079,6 +22734,120 @@
         "title": "MigrationSettingsChange",
         "type": "object"
       },
+      "MineAnswer": {
+        "properties": {
+          "accounts": {
+            "title": "Accounts",
+            "type": "integer"
+          },
+          "accounts_parked": {
+            "title": "Accounts Parked",
+            "type": "integer"
+          },
+          "accounts_with_deal": {
+            "title": "Accounts With Deal",
+            "type": "integer"
+          },
+          "activity": {
+            "$ref": "#/components/schemas/RepActivity"
+          },
+          "attainment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MyAttainment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "deals": {
+            "items": {
+              "$ref": "#/components/schemas/StageRow"
+            },
+            "title": "Deals",
+            "type": "array"
+          },
+          "people": {
+            "title": "People",
+            "type": "integer"
+          },
+          "people_mailable": {
+            "title": "People Mailable",
+            "type": "integer"
+          },
+          "people_phone": {
+            "title": "People Phone",
+            "type": "integer"
+          },
+          "people_verified": {
+            "title": "People Verified",
+            "type": "integer"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/JourneyStep"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "targets": {
+            "$ref": "#/components/schemas/WeeklyTargets"
+          },
+          "waiting": {
+            "items": {
+              "$ref": "#/components/schemas/Waiting"
+            },
+            "title": "Waiting",
+            "type": "array"
+          }
+        },
+        "required": [
+          "role",
+          "steps",
+          "activity",
+          "accounts",
+          "accounts_parked",
+          "accounts_with_deal",
+          "people",
+          "people_mailable",
+          "people_verified",
+          "people_phone",
+          "waiting",
+          "deals",
+          "attainment",
+          "targets"
+        ],
+        "title": "MineAnswer",
+        "type": "object"
+      },
+      "MoneyGroup": {
+        "properties": {
+          "deals": {
+            "title": "Deals",
+            "type": "integer"
+          },
+          "no_value": {
+            "title": "No Value",
+            "type": "integer"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "deals",
+          "value",
+          "no_value"
+        ],
+        "title": "MoneyGroup",
+        "type": "object"
+      },
       "MotionChange": {
         "properties": {
           "enabled": {
@@ -22267,6 +23036,64 @@
         "title": "MotionOverview",
         "type": "object"
       },
+      "MotionRow": {
+        "properties": {
+          "agency": {
+            "title": "Agency",
+            "type": "integer"
+          },
+          "approved": {
+            "title": "Approved",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "motion": {
+            "title": "Motion",
+            "type": "string"
+          },
+          "needs": {
+            "title": "Needs",
+            "type": "integer"
+          },
+          "non": {
+            "title": "Non",
+            "type": "integer"
+          },
+          "none": {
+            "title": "None",
+            "type": "integer"
+          },
+          "researched": {
+            "title": "Researched",
+            "type": "integer"
+          },
+          "target": {
+            "title": "Target",
+            "type": "integer"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "motion",
+          "label",
+          "researched",
+          "target",
+          "needs",
+          "non",
+          "none",
+          "waiting",
+          "agency",
+          "approved"
+        ],
+        "title": "MotionRow",
+        "type": "object"
+      },
       "MotionSettings": {
         "properties": {
           "enabled": {
@@ -22394,6 +23221,58 @@
           "items"
         ],
         "title": "MovementBucket",
+        "type": "object"
+      },
+      "MyAttainment": {
+        "properties": {
+          "attainment": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attainment"
+          },
+          "closed": {
+            "title": "Closed",
+            "type": "number"
+          },
+          "coverage": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage"
+          },
+          "pipeline": {
+            "title": "Pipeline",
+            "type": "number"
+          },
+          "pipeline_goal": {
+            "title": "Pipeline Goal",
+            "type": "number"
+          },
+          "quota": {
+            "title": "Quota",
+            "type": "number"
+          }
+        },
+        "required": [
+          "quota",
+          "closed",
+          "attainment",
+          "pipeline",
+          "pipeline_goal",
+          "coverage"
+        ],
+        "title": "MyAttainment",
         "type": "object"
       },
       "MyDay": {
@@ -22767,6 +23646,29 @@
         "title": "MyMissingNotes",
         "type": "object"
       },
+      "NamedCount": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "other": {
+            "default": 0,
+            "title": "Other",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "n"
+        ],
+        "title": "NamedCount",
+        "type": "object"
+      },
       "NeverLogCreate": {
         "properties": {
           "everyone": {
@@ -22979,6 +23881,29 @@
           "change_note"
         ],
         "title": "NewVersion",
+        "type": "object"
+      },
+      "NoRep": {
+        "properties": {
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "emails": {
+            "title": "Emails",
+            "type": "integer"
+          },
+          "linkedin": {
+            "title": "Linkedin",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "emails",
+          "calls",
+          "linkedin"
+        ],
+        "title": "NoRep",
         "type": "object"
       },
       "NotetakerNote": {
@@ -23339,6 +24264,34 @@
         "title": "OlderAccountsApproved",
         "type": "object"
       },
+      "OlderCampaign": {
+        "properties": {
+          "bounced": {
+            "title": "Bounced",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "replied": {
+            "title": "Replied",
+            "type": "integer"
+          },
+          "sent": {
+            "title": "Sent",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "sent",
+          "replied",
+          "bounced"
+        ],
+        "title": "OlderCampaign",
+        "type": "object"
+      },
       "OlderDeal": {
         "properties": {
           "name": {
@@ -23355,6 +24308,34 @@
           "stage"
         ],
         "title": "OlderDeal",
+        "type": "object"
+      },
+      "OlderWaiting": {
+        "properties": {
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "planned": {
+            "title": "Planned",
+            "type": "integer"
+          },
+          "skipped": {
+            "title": "Skipped",
+            "type": "integer"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "waiting",
+          "done",
+          "planned",
+          "skipped"
+        ],
+        "title": "OlderWaiting",
         "type": "object"
       },
       "Option": {
@@ -24417,6 +25398,108 @@
         "title": "PeoplePage",
         "type": "object"
       },
+      "PeopleReached": {
+        "properties": {
+          "negative": {
+            "title": "Negative",
+            "type": "integer"
+          },
+          "positive": {
+            "title": "Positive",
+            "type": "integer"
+          },
+          "reached": {
+            "title": "Reached",
+            "type": "integer"
+          },
+          "responded": {
+            "title": "Responded",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "reached",
+          "responded",
+          "positive",
+          "negative"
+        ],
+        "title": "PeopleReached",
+        "type": "object"
+      },
+      "PeopleRow": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "li": {
+            "title": "Li",
+            "type": "integer"
+          },
+          "mailable": {
+            "title": "Mailable",
+            "type": "integer"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "neg": {
+            "title": "Neg",
+            "type": "integer"
+          },
+          "phone": {
+            "title": "Phone",
+            "type": "integer"
+          },
+          "pos": {
+            "title": "Pos",
+            "type": "integer"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "touched": {
+            "title": "Touched",
+            "type": "integer"
+          },
+          "verified": {
+            "title": "Verified",
+            "type": "integer"
+          },
+          "w_role": {
+            "title": "W Role",
+            "type": "integer"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "role",
+          "n",
+          "mailable",
+          "verified",
+          "phone",
+          "li",
+          "waiting",
+          "w_role",
+          "touched",
+          "pos",
+          "neg"
+        ],
+        "title": "PeopleRow",
+        "type": "object"
+      },
       "PeopleSearchRequest": {
         "additionalProperties": false,
         "properties": {
@@ -24528,6 +25611,84 @@
           "per_page"
         ],
         "title": "PeopleSearchResult",
+        "type": "object"
+      },
+      "PeopleTotals": {
+        "properties": {
+          "bounced": {
+            "title": "Bounced",
+            "type": "integer"
+          },
+          "by_agent": {
+            "title": "By Agent",
+            "type": "integer"
+          },
+          "cooldown": {
+            "title": "Cooldown",
+            "type": "integer"
+          },
+          "dnc": {
+            "title": "Dnc",
+            "type": "integer"
+          },
+          "li": {
+            "title": "Li",
+            "type": "integer"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "phone": {
+            "title": "Phone",
+            "type": "integer"
+          },
+          "ready": {
+            "title": "Ready",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "integer"
+          },
+          "unknown": {
+            "title": "Unknown",
+            "type": "integer"
+          },
+          "verified": {
+            "title": "Verified",
+            "type": "integer"
+          },
+          "w_email": {
+            "title": "W Email",
+            "type": "integer"
+          },
+          "w_role": {
+            "title": "W Role",
+            "type": "integer"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "n",
+          "w_email",
+          "verified",
+          "unknown",
+          "bounced",
+          "phone",
+          "li",
+          "title",
+          "w_role",
+          "dnc",
+          "cooldown",
+          "waiting",
+          "ready",
+          "by_agent"
+        ],
+        "title": "PeopleTotals",
         "type": "object"
       },
       "PermissionInfo": {
@@ -28716,6 +29877,46 @@
         "title": "ProspectSummary",
         "type": "object"
       },
+      "ProspectingAnswer": {
+        "properties": {
+          "aes": {
+            "items": {
+              "$ref": "#/components/schemas/PeopleRow"
+            },
+            "title": "Aes",
+            "type": "array"
+          },
+          "agent": {
+            "$ref": "#/components/schemas/AgentProgress"
+          },
+          "outcome": {
+            "items": {
+              "$ref": "#/components/schemas/NamedCount"
+            },
+            "title": "Outcome",
+            "type": "array"
+          },
+          "sdrs": {
+            "items": {
+              "$ref": "#/components/schemas/PeopleRow"
+            },
+            "title": "Sdrs",
+            "type": "array"
+          },
+          "total": {
+            "$ref": "#/components/schemas/PeopleTotals"
+          }
+        },
+        "required": [
+          "total",
+          "outcome",
+          "sdrs",
+          "aes",
+          "agent"
+        ],
+        "title": "ProspectingAnswer",
+        "type": "object"
+      },
       "ProspectingEstimate": {
         "description": "What Rakesh reads before Start prospecting and Release held accounts (spec 31.16, 31.17). The spend is a ceiling, from the per-account guards in 31.10.",
         "properties": {
@@ -30502,6 +31703,105 @@
         "title": "ReleaseView",
         "type": "object"
       },
+      "RepActivity": {
+        "properties": {
+          "accepted": {
+            "title": "Accepted",
+            "type": "integer"
+          },
+          "booked": {
+            "title": "Booked",
+            "type": "integer"
+          },
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "connected": {
+            "title": "Connected",
+            "type": "integer"
+          },
+          "demos": {
+            "title": "Demos",
+            "type": "integer"
+          },
+          "drafts": {
+            "title": "Drafts",
+            "type": "integer"
+          },
+          "emails": {
+            "title": "Emails",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "linkedin": {
+            "title": "Linkedin",
+            "type": "integer"
+          },
+          "meetings": {
+            "title": "Meetings",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "negative": {
+            "title": "Negative",
+            "type": "integer"
+          },
+          "overdue": {
+            "title": "Overdue",
+            "type": "integer"
+          },
+          "positive": {
+            "title": "Positive",
+            "type": "integer"
+          },
+          "qualified": {
+            "title": "Qualified",
+            "type": "integer"
+          },
+          "reached": {
+            "title": "Reached",
+            "type": "integer"
+          },
+          "responded": {
+            "title": "Responded",
+            "type": "integer"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "role",
+          "reached",
+          "responded",
+          "positive",
+          "negative",
+          "calls",
+          "connected",
+          "emails",
+          "linkedin",
+          "accepted",
+          "meetings",
+          "booked",
+          "demos",
+          "qualified",
+          "overdue",
+          "drafts"
+        ],
+        "title": "RepActivity",
+        "type": "object"
+      },
       "RepEstimate": {
         "properties": {
           "enrich": {
@@ -30553,6 +31853,60 @@
           "name"
         ],
         "title": "RepEstimate",
+        "type": "object"
+      },
+      "RepFunnel": {
+        "properties": {
+          "demo_done": {
+            "title": "Demo Done",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "meeting": {
+            "title": "Meeting",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "qualified": {
+            "title": "Qualified",
+            "type": "integer"
+          },
+          "reached": {
+            "title": "Reached",
+            "type": "integer"
+          },
+          "responded": {
+            "title": "Responded",
+            "type": "integer"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "won": {
+            "title": "Won",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "role",
+          "reached",
+          "responded",
+          "meeting",
+          "demo_done",
+          "qualified",
+          "won"
+        ],
+        "title": "RepFunnel",
         "type": "object"
       },
       "RepSheets": {
@@ -31972,6 +33326,7 @@
               "stuck",
               "overdue",
               "no_close_date",
+              "no_next_meeting",
               "quiet",
               "pushed"
             ],
@@ -34804,6 +36159,59 @@
         "title": "SequencePatch",
         "type": "object"
       },
+      "SequenceRow": {
+        "properties": {
+          "accepted": {
+            "title": "Accepted",
+            "type": "integer"
+          },
+          "active": {
+            "title": "Active",
+            "type": "integer"
+          },
+          "bounced": {
+            "title": "Bounced",
+            "type": "integer"
+          },
+          "connected": {
+            "title": "Connected",
+            "type": "integer"
+          },
+          "meetings": {
+            "title": "Meetings",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "positive": {
+            "title": "Positive",
+            "type": "integer"
+          },
+          "replied": {
+            "title": "Replied",
+            "type": "integer"
+          },
+          "sent": {
+            "title": "Sent",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "active",
+          "sent",
+          "replied",
+          "positive",
+          "meetings",
+          "accepted",
+          "connected",
+          "bounced"
+        ],
+        "title": "SequenceRow",
+        "type": "object"
+      },
       "SequenceSettings": {
         "description": "A sequence's own rules; empty ones use the workspace's (Settings \u2192 Sequences).",
         "properties": {
@@ -35592,6 +37000,34 @@
         "title": "SourceRef",
         "type": "object"
       },
+      "SourceRow": {
+        "properties": {
+          "fallback": {
+            "title": "Fallback",
+            "type": "integer"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "targets": {
+            "title": "Targets",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "source",
+          "n",
+          "targets",
+          "fallback"
+        ],
+        "title": "SourceRow",
+        "type": "object"
+      },
       "SourcedAccountDetail": {
         "properties": {
           "category": {
@@ -36290,6 +37726,50 @@
         "title": "SourcedAccountDetail",
         "type": "object"
       },
+      "SourcingAnswer": {
+        "properties": {
+          "batches": {
+            "$ref": "#/components/schemas/Uploads"
+          },
+          "motions": {
+            "items": {
+              "$ref": "#/components/schemas/MotionRow"
+            },
+            "title": "Motions",
+            "type": "array"
+          },
+          "older": {
+            "$ref": "#/components/schemas/OlderWaiting"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/AgentRun"
+            },
+            "title": "Runs",
+            "type": "array"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceRow"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "tiles": {
+            "$ref": "#/components/schemas/SourcingTiles"
+          }
+        },
+        "required": [
+          "tiles",
+          "motions",
+          "sources",
+          "runs",
+          "older",
+          "batches"
+        ],
+        "title": "SourcingAnswer",
+        "type": "object"
+      },
       "SourcingBadges": {
         "description": "Backlog accounts needing an owner on priority, per section this person may see.",
         "properties": {
@@ -36363,6 +37843,39 @@
           "windows"
         ],
         "title": "SourcingSettingsView",
+        "type": "object"
+      },
+      "SourcingTiles": {
+        "properties": {
+          "agency": {
+            "title": "Agency",
+            "type": "integer"
+          },
+          "approved": {
+            "title": "Approved",
+            "type": "integer"
+          },
+          "researched": {
+            "title": "Researched",
+            "type": "integer"
+          },
+          "test_left_out": {
+            "title": "Test Left Out",
+            "type": "integer"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "waiting",
+          "agency",
+          "approved",
+          "researched",
+          "test_left_out"
+        ],
+        "title": "SourcingTiles",
         "type": "object"
       },
       "SpaceBody": {
@@ -36772,6 +38285,65 @@
           "built_in"
         ],
         "title": "StageRead",
+        "type": "object"
+      },
+      "StageRow": {
+        "properties": {
+          "deals": {
+            "title": "Deals",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "med_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Med Days"
+          },
+          "no_value": {
+            "title": "No Value",
+            "type": "integer"
+          },
+          "on_track": {
+            "title": "On Track",
+            "type": "integer"
+          },
+          "slowing": {
+            "title": "Slowing",
+            "type": "integer"
+          },
+          "stalled": {
+            "title": "Stalled",
+            "type": "integer"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "deals",
+          "value",
+          "no_value",
+          "on_track",
+          "slowing",
+          "stalled"
+        ],
+        "title": "StageRow",
         "type": "object"
       },
       "StageTile": {
@@ -39062,6 +40634,79 @@
         "title": "ToneChange",
         "type": "object"
       },
+      "TopDeal": {
+        "properties": {
+          "ae": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ae"
+          },
+          "close_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Close Date"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "momentum": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Momentum"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "stage",
+          "value",
+          "close_date",
+          "ae",
+          "momentum"
+        ],
+        "title": "TopDeal",
+        "type": "object"
+      },
       "TrainingHome": {
         "properties": {
           "has_new": {
@@ -39443,6 +41088,55 @@
         "title": "UnmatchedView",
         "type": "object"
       },
+      "Uploads": {
+        "properties": {
+          "created": {
+            "title": "Created",
+            "type": "integer"
+          },
+          "first": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First"
+          },
+          "last": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "rows": {
+            "title": "Rows",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "n",
+          "rows",
+          "created",
+          "first",
+          "last"
+        ],
+        "title": "Uploads",
+        "type": "object"
+      },
       "UsageReport": {
         "properties": {
           "by_day": {
@@ -39821,6 +41515,34 @@
         "title": "VersionView",
         "type": "object"
       },
+      "Waiting": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "to": {
+            "title": "To",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "text",
+          "count",
+          "to"
+        ],
+        "title": "Waiting",
+        "type": "object"
+      },
       "WaitingDomain": {
         "properties": {
           "company": {
@@ -40028,6 +41750,56 @@
           "keep_watching"
         ],
         "title": "WatchingChange",
+        "type": "object"
+      },
+      "WeeklyTargets": {
+        "properties": {
+          "calls_connected": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calls Connected"
+          },
+          "demos_booked": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Demos Booked"
+          },
+          "demos_done": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Demos Done"
+          },
+          "emails_sent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Emails Sent"
+          }
+        },
+        "title": "WeeklyTargets",
         "type": "object"
       },
       "WindowsChange": {
@@ -42522,6 +44294,232 @@
         ]
       }
     },
+    "/api/v2/analytics/accounts": {
+      "get": {
+        "description": "Who holds which accounts now and how many are being worked; the period doesn't apply.",
+        "operationId": "get_analytics_accounts",
+        "parameters": [
+          {
+            "description": "The last N days, today included, in the workspace's time zone.",
+            "in": "query",
+            "name": "window_days",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "description": "The last N days, today included, in the workspace's time zone.",
+              "maximum": 36500,
+              "minimum": 1,
+              "title": "Window Days",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From Date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To Date"
+            }
+          },
+          {
+            "description": "AEs: deals they own.",
+            "in": "query",
+            "name": "rep_id",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "AEs: deals they own.",
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "title": "Rep Id",
+              "type": "array"
+            }
+          },
+          {
+            "description": "America, Rest of the World or unassigned.",
+            "in": "query",
+            "name": "geography",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "America, Rest of the World or unassigned.",
+              "items": {
+                "type": "string"
+              },
+              "title": "Geography",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountsAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Analytics Accounts",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
+    "/api/v2/analytics/activity": {
+      "get": {
+        "description": "What each SDR and AE did in the period and what came back, then the campaigns.",
+        "operationId": "get_analytics_activity",
+        "parameters": [
+          {
+            "description": "The last N days, today included, in the workspace's time zone.",
+            "in": "query",
+            "name": "window_days",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "description": "The last N days, today included, in the workspace's time zone.",
+              "maximum": 36500,
+              "minimum": 1,
+              "title": "Window Days",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From Date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To Date"
+            }
+          },
+          {
+            "description": "AEs: deals they own.",
+            "in": "query",
+            "name": "rep_id",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "AEs: deals they own.",
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "title": "Rep Id",
+              "type": "array"
+            }
+          },
+          {
+            "description": "America, Rest of the World or unassigned.",
+            "in": "query",
+            "name": "geography",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "America, Rest of the World or unassigned.",
+              "items": {
+                "type": "string"
+              },
+              "title": "Geography",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Analytics Activity",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
     "/api/v2/analytics/cohorts": {
       "get": {
         "description": "Deals by the month they were created, followed to every stage they reached; the period filter doesn't apply.",
@@ -42642,6 +44640,119 @@
           }
         },
         "summary": "Get Analytics Cohorts",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
+    "/api/v2/analytics/deals": {
+      "get": {
+        "description": "The open pipeline now by how real it is, its momentum, and the period's wins and losses.",
+        "operationId": "get_analytics_deals",
+        "parameters": [
+          {
+            "description": "The last N days, today included, in the workspace's time zone.",
+            "in": "query",
+            "name": "window_days",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "description": "The last N days, today included, in the workspace's time zone.",
+              "maximum": 36500,
+              "minimum": 1,
+              "title": "Window Days",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From Date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To Date"
+            }
+          },
+          {
+            "description": "AEs: deals they own.",
+            "in": "query",
+            "name": "rep_id",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "AEs: deals they own.",
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "title": "Rep Id",
+              "type": "array"
+            }
+          },
+          {
+            "description": "America, Rest of the World or unassigned.",
+            "in": "query",
+            "name": "geography",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "America, Rest of the World or unassigned.",
+              "items": {
+                "type": "string"
+              },
+              "title": "Geography",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DealsAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Analytics Deals",
         "tags": [
           "analytics"
         ]
@@ -42785,6 +44896,232 @@
           }
         },
         "summary": "Get Analytics Forecast",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
+    "/api/v2/analytics/funnel": {
+      "get": {
+        "description": "Sourcing to won: how many accounts passed each step in the period, what's sitting there now, and who's moving what.",
+        "operationId": "get_analytics_funnel",
+        "parameters": [
+          {
+            "description": "The last N days, today included, in the workspace's time zone.",
+            "in": "query",
+            "name": "window_days",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "description": "The last N days, today included, in the workspace's time zone.",
+              "maximum": 36500,
+              "minimum": 1,
+              "title": "Window Days",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From Date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To Date"
+            }
+          },
+          {
+            "description": "AEs: deals they own.",
+            "in": "query",
+            "name": "rep_id",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "AEs: deals they own.",
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "title": "Rep Id",
+              "type": "array"
+            }
+          },
+          {
+            "description": "America, Rest of the World or unassigned.",
+            "in": "query",
+            "name": "geography",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "America, Rest of the World or unassigned.",
+              "items": {
+                "type": "string"
+              },
+              "title": "Geography",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FunnelAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Analytics Funnel",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
+    "/api/v2/analytics/mine": {
+      "get": {
+        "description": "The signed-in person's own numbers. Nobody else's.",
+        "operationId": "get_analytics_mine",
+        "parameters": [
+          {
+            "description": "The last N days, today included, in the workspace's time zone.",
+            "in": "query",
+            "name": "window_days",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "description": "The last N days, today included, in the workspace's time zone.",
+              "maximum": 36500,
+              "minimum": 1,
+              "title": "Window Days",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From Date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To Date"
+            }
+          },
+          {
+            "description": "AEs: deals they own.",
+            "in": "query",
+            "name": "rep_id",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "AEs: deals they own.",
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "title": "Rep Id",
+              "type": "array"
+            }
+          },
+          {
+            "description": "America, Rest of the World or unassigned.",
+            "in": "query",
+            "name": "geography",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "America, Rest of the World or unassigned.",
+              "items": {
+                "type": "string"
+              },
+              "title": "Geography",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MineAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Analytics Mine",
         "tags": [
           "analytics"
         ]
@@ -43016,6 +45353,119 @@
         ]
       }
     },
+    "/api/v2/analytics/prospecting": {
+      "get": {
+        "description": "Whether the people behind the accounts are there, reachable and reviewed now; the period doesn't apply.",
+        "operationId": "get_analytics_prospecting",
+        "parameters": [
+          {
+            "description": "The last N days, today included, in the workspace's time zone.",
+            "in": "query",
+            "name": "window_days",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "description": "The last N days, today included, in the workspace's time zone.",
+              "maximum": 36500,
+              "minimum": 1,
+              "title": "Window Days",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From Date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To Date"
+            }
+          },
+          {
+            "description": "AEs: deals they own.",
+            "in": "query",
+            "name": "rep_id",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "AEs: deals they own.",
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "title": "Rep Id",
+              "type": "array"
+            }
+          },
+          {
+            "description": "America, Rest of the World or unassigned.",
+            "in": "query",
+            "name": "geography",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "America, Rest of the World or unassigned.",
+              "items": {
+                "type": "string"
+              },
+              "title": "Geography",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProspectingAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Analytics Prospecting",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
     "/api/v2/analytics/risks": {
       "get": {
         "description": "Open deals flagged stuck, past their date, without one, untouched or pushed, each with its reasons.",
@@ -43124,6 +45574,119 @@
           }
         },
         "summary": "Get Analytics Risks",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
+    "/api/v2/analytics/sourcing": {
+      "get": {
+        "description": "What the Sourcing agent found in the period, where from and what it cost, and what's waiting on the reviewers now.",
+        "operationId": "get_analytics_sourcing",
+        "parameters": [
+          {
+            "description": "The last N days, today included, in the workspace's time zone.",
+            "in": "query",
+            "name": "window_days",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "description": "The last N days, today included, in the workspace's time zone.",
+              "maximum": 36500,
+              "minimum": 1,
+              "title": "Window Days",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From Date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To Date"
+            }
+          },
+          {
+            "description": "AEs: deals they own.",
+            "in": "query",
+            "name": "rep_id",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "AEs: deals they own.",
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "title": "Rep Id",
+              "type": "array"
+            }
+          },
+          {
+            "description": "America, Rest of the World or unassigned.",
+            "in": "query",
+            "name": "geography",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "America, Rest of the World or unassigned.",
+              "items": {
+                "type": "string"
+              },
+              "title": "Geography",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourcingAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Analytics Sourcing",
         "tags": [
           "analytics"
         ]

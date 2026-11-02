@@ -1,0 +1,101 @@
+import { keepPreviousData } from "@tanstack/react-query";
+import { ArrowRight, Layers, Route, Sparkles } from "lucide-react";
+import { Link } from "react-router-dom";
+
+import { useGetAnalyticsMine } from "@/shared/api/generated/analytics/analytics";
+import { cn } from "@/shared/lib/cn";
+import { formatNumber } from "@/shared/lib/format";
+import { Button, Card, CardHeader, ErrorState, Skeleton } from "@/shared/ui";
+import { compactMoney } from "../charts/delta";
+import { StatTile } from "../charts/StatTile";
+import { stageLabel } from "../labels";
+import { scopeLabel, v2Params, type AnalyticsScope } from "../useAnalyticsScope";
+import { CardTitle } from "./CardTitle";
+import { FunnelRows } from "./FunnelRows";
+import { MomentumBar } from "./MomentumBar";
+
+const WEEK = 7;
+
+/** One rep's own page: what they did, what came back, what's waiting on them, and where their deals stand. Nobody else's numbers. */
+export function MyNumbers({ scope }: { scope: AnalyticsScope }) {
+  const mine = useGetAnalyticsMine(v2Params(scope), { query: { placeholderData: keepPreviousData } });
+  if (mine.isLoading) return <Skeleton className="h-96" />;
+  if (mine.error || !mine.data) return <ErrorState title="Couldn't load your numbers" />;
+  const d = mine.data;
+  const me = d.activity;
+  const ae = d.role === "ae";
+  // Targets are weekly, so they only sit beside a week's numbers.
+  const weekly = scope.windowDays === WEEK && !scope.from ? d.targets : null;
+  return (
+    <div data-tour="analytics-mine" className={cn("flex flex-col gap-5 transition-opacity", mine.isPlaceholderData && "opacity-60")}>
+      {d.attainment ? (
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <StatTile label="Quota this quarter" value={compactMoney(d.attainment.quota)} detail={`${compactMoney(d.attainment.closed)} closed`} />
+          <StatTile label="Attainment" value={`${Math.round(d.attainment.attainment ?? 0)}%`} />
+          <StatTile label="Qualified pipeline" value={compactMoney(d.attainment.pipeline)} detail={`of ${compactMoney(d.attainment.pipeline_goal)} goal`} />
+          <StatTile label="Coverage" value={`${Math.round(d.attainment.coverage ?? 0)}%`} />
+        </div>
+      ) : null}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+        <StatTile label="People reached" value={formatNumber(me.reached)} detail={scopeLabel(scope).toLowerCase()} />
+        <StatTile label="Calls" value={formatNumber(me.calls)} detail={`${formatNumber(me.connected)} connected`} />
+        <StatTile label="Emails" value={formatNumber(me.emails)} detail={weekly?.emails_sent ? `Weekly target ${weekly.emails_sent}` : undefined} />
+        <StatTile label="Responded" value={formatNumber(me.responded)} detail={`${me.positive} positive · ${me.negative} negative`} />
+        {ae ? (
+          <StatTile label="Demos held" value={formatNumber(me.demos)} detail={weekly?.demos_done ? `Weekly target ${weekly.demos_done}` : undefined} />
+        ) : (
+          <StatTile label="Meetings booked" value={formatNumber(me.booked)} detail={weekly?.demos_booked ? `Weekly target ${weekly.demos_booked}` : undefined} />
+        )}
+      </div>
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <Card className="min-w-0">
+          <CardHeader title={<CardTitle icon={<Route aria-hidden className="size-4 text-fg-muted" />}>Your accounts · {scopeLabel(scope)}</CardTitle>} />
+          <div className="pb-2">
+            <FunnelRows steps={d.steps} showNow={false} />
+          </div>
+        </Card>
+        <div className="flex min-w-0 flex-col gap-5">
+          <Card>
+            <CardHeader
+              title={<CardTitle icon={<Sparkles aria-hidden className="size-4 text-fg-muted" />}>Waiting on you</CardTitle>}
+              actions={
+                <Button asChild size="sm" variant="ghost">
+                  <Link to="/my-day">
+                    My day <ArrowRight />
+                  </Link>
+                </Button>
+              }
+            />
+            <ul className="divide-y divide-line-subtle text-sm">
+              {d.waiting.map((item) => (
+                <li key={item.key}>
+                  <Link to={item.to} className="flex items-center justify-between gap-2 px-4 py-2 text-fg transition-colors hover:bg-surface-raised">
+                    {item.text} <ArrowRight aria-hidden className="size-3.5 shrink-0 text-fg-subtle" />
+                  </Link>
+                </li>
+              ))}
+              {!d.waiting.length ? <li className="px-4 py-3 text-fg-muted">Nothing waiting</li> : null}
+            </ul>
+          </Card>
+          <Card>
+            <CardHeader title={<CardTitle icon={<Layers aria-hidden className="size-4 text-fg-muted" />}>{ae ? "Your open deals" : "Open deals you sourced"}</CardTitle>} />
+            <ul className="divide-y divide-line-subtle text-sm">
+              {d.deals.map((row) => (
+                <li key={row.id} className="flex items-center gap-3 px-4 py-1.5">
+                  <span className="min-w-0 flex-1 truncate text-fg">{stageLabel(row.label)}</span>
+                  <span className="font-medium tabular-nums">{row.deals}</span>
+                  <span className="w-12 text-right text-xs text-fg-muted tabular-nums">{row.value ? compactMoney(row.value) : ""}</span>
+                  <MomentumBar row={row} />
+                </li>
+              ))}
+              {!d.deals.length ? <li className="px-4 py-3 text-fg-muted">No open deals</li> : null}
+            </ul>
+          </Card>
+        </div>
+      </div>
+      <p className="text-xs text-fg-muted">
+        You hold {formatNumber(d.accounts)} accounts ({formatNumber(d.accounts_parked)} parked, {formatNumber(d.accounts_with_deal)} with an open deal) and {formatNumber(d.people)} people: {formatNumber(d.people_mailable)} can be emailed, {formatNumber(d.people_verified)} verified, {formatNumber(d.people_phone)} with a phone.
+      </p>
+    </div>
+  );
+}

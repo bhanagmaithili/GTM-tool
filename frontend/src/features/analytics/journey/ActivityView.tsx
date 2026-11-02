@@ -1,0 +1,80 @@
+import { keepPreviousData } from "@tanstack/react-query";
+import { Briefcase, Headset, UserRound } from "lucide-react";
+import { useState, type ReactNode } from "react";
+
+import { useGetAnalyticsActivity } from "@/shared/api/generated/analytics/analytics";
+import type { RepActivity } from "@/shared/api/generated/model";
+import type { ActivityMetric } from "@/shared/api/legacyDrilldowns";
+import { cn } from "@/shared/lib/cn";
+import { formatNumber } from "@/shared/lib/format";
+import { Card, CardHeader, ErrorState, Skeleton } from "@/shared/ui";
+import { ActivitySheet, type ActivityDrill } from "../ActivitySheet";
+import { v2Params, type AnalyticsScope } from "../useAnalyticsScope";
+import { CampaignCard } from "./CampaignCard";
+import { CardTitle } from "./CardTitle";
+import { NumberTable, type Column } from "./NumberTable";
+import { share } from "./share";
+
+type Open = (row: RepActivity, metric: ActivityMetric, title: string) => void;
+
+function columns(open: Open, ae: boolean): Column<RepActivity>[] {
+  return [
+    { key: "reached", label: "People reached", hint: "Different people they called, emailed or logged a LinkedIn touch on.", value: (r) => r.reached },
+    { key: "calls", label: "Calls", hint: "Calls logged. Connected is what the rep logged: talk time isn't recorded.", value: (r) => r.calls, sub: (r) => share(r.connected, r.calls, "connected"), open: (r) => open(r, "calls", "Calls") },
+    { key: "emails", label: "Emails", hint: "Emails sent, each once. Imported history is left out.", value: (r) => r.emails, open: (r) => open(r, "emails", "Emails") },
+    { key: "linkedin", label: "LinkedIn", hint: "LinkedIn touches logged; accepted is what the rep logged.", value: (r) => r.linkedin, sub: (r) => (r.accepted ? `${formatNumber(r.accepted)} accepted` : ""), open: (r) => open(r, "linkedin_reachouts", "LinkedIn") },
+    { key: "responded", label: "Responded", hint: "Different people whose call connected or who emailed back. Positive and negative are their latest outcome.", value: (r) => r.responded, sub: (r) => (r.responded ? `${r.positive} pos · ${r.negative} neg` : "") },
+    ae
+      ? { key: "meetings", label: "Meetings", hint: "Meetings with prospects on their calendar or tl;dv. Customer calls and ignored meetings are left out.", value: (r) => r.meetings, open: (r) => open(r, "meetings", "Meetings") }
+      : { key: "booked", label: "Meetings booked", hint: "Accounts reaching Demo scheduled for the first time, on deals they sourced.", value: (r) => r.booked, open: (r) => open(r, "demos_scheduled", "Meetings booked") },
+    { key: "demos", label: "Demos held", hint: ae ? "Accounts reaching Demo done for the first time, on deals they own." : "Accounts reaching Demo done for the first time, on deals they sourced.", value: (r) => r.demos, open: (r) => open(r, ae ? "ae_demos_done" : "demos_done", "Demos held") },
+    { key: "qualified", label: "Qualified", value: (r) => r.qualified, open: (r) => open(r, ae ? "ae_demos_converted" : "demos_converted", "Qualified") },
+    { key: "overdue", label: "Overdue tasks", value: (r) => r.overdue, alert: (r) => r.overdue > 10 },
+    { key: "drafts", label: "Drafts waiting", hint: "Campaign drafts waiting for their approval.", value: (r) => r.drafts },
+  ];
+}
+
+function Section({ icon, title, hint, children }: { icon: ReactNode; title: string; hint?: string; children: ReactNode }) {
+  return (
+    <Card className="min-w-0">
+      <CardHeader title={<CardTitle icon={icon} hint={hint}>{title}</CardTitle>} />
+      {children}
+    </Card>
+  );
+}
+
+/** What each SDR and AE did and what came back, then the campaigns. Everyone on the plan has a row, even at zero. */
+export function ActivityView({ scope }: { scope: AnalyticsScope }) {
+  const activity = useGetAnalyticsActivity(v2Params(scope), { query: { placeholderData: keepPreviousData } });
+  const [drill, setDrill] = useState<ActivityDrill | null>(null);
+  if (activity.isLoading) return <Skeleton className="h-96" />;
+  if (activity.error || !activity.data) return <ErrorState title="Couldn't load activity" />;
+  const { sdrs, aes, others, no_rep: noRep, sdr_targets: targets, campaign } = activity.data;
+  const open: Open = (row, metric, title) => setDrill({ metric, repId: row.id, repName: row.name, title });
+  const targetLine = [
+    targets.emails_sent ? `${targets.emails_sent} emails` : "",
+    targets.demos_booked ? `${targets.demos_booked} meetings booked` : "",
+    targets.calls_connected ? `${targets.calls_connected} calls connected` : "",
+  ].filter(Boolean).join(", ");
+  return (
+    <div data-tour="analytics-activity" className={cn("flex flex-col gap-5 transition-opacity", activity.isPlaceholderData && "opacity-60")}>
+      <Section icon={<Headset aria-hidden className="size-4 text-fg-muted" />} title="SDRs">
+        <NumberTable rows={sdrs} columns={columns(open, false)} total rowKey={(r) => r.id} first={{ label: "SDR", value: (r) => r.name }} />
+        {targetLine ? <p className="border-t border-line-subtle px-4 py-2 text-xs text-fg-muted">Weekly targets: {targetLine}.</p> : null}
+      </Section>
+      <Section icon={<Briefcase aria-hidden className="size-4 text-fg-muted" />} title="AEs">
+        <NumberTable rows={aes} columns={columns(open, true)} total rowKey={(r) => r.id} first={{ label: "AE", value: (r) => r.name }} />
+      </Section>
+      <Section icon={<UserRound aria-hidden className="size-4 text-fg-muted" />} title="Also selling" hint="They hold deals or reached out but aren't on the sales plan, so the plan's measures don't apply.">
+        <NumberTable rows={others} columns={columns(open, true)} rowKey={(r) => r.id} first={{ label: "Person", value: (r) => r.name }} emptyText="Nobody else in this period" />
+        {noRep.emails || noRep.calls || noRep.linkedin ? (
+          <p className="border-t border-line-subtle px-4 py-2 text-xs text-fg-muted">
+            No current rep: {formatNumber(noRep.emails)} emails, {formatNumber(noRep.calls)} calls and {formatNumber(noRep.linkedin)} LinkedIn touches from mailboxes and people no longer in the CRM. They count in the team's work, not on anyone's row.
+          </p>
+        ) : null}
+      </Section>
+      <CampaignCard campaign={campaign} />
+      {drill ? <ActivitySheet drill={drill} scope={scope} onClose={() => setDrill(null)} /> : null}
+    </div>
+  );
+}
