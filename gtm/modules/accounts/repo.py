@@ -75,6 +75,8 @@ class AccountFilters:
     researched: bool | None = None
     # True: still on a placeholder domain; False: a real one.
     domain_unresolved: bool | None = None
+    # True: a live deal someone is working now.
+    open_deal: bool | None = None
     ids: tuple[uuid.UUID, ...] = field(default_factory=tuple)
 
 
@@ -206,6 +208,8 @@ def apply_filters(stmt: Select, filters: AccountFilters) -> Select:
         stmt = stmt.where(channel_clause(a.marketing_channel, filters.channels))
     if filters.origin != "all":
         stmt = stmt.where(in_marketing_inbound() if filters.origin == "marketing" else or_(outside_marketing_only(), has_open_deal()))
+    if filters.open_deal is not None:
+        stmt = stmt.where(has_open_deal() if filters.open_deal else ~has_open_deal())
     if filters.batch_id:
         stmt = stmt.where(a.sourcing_batch_id == filters.batch_id)
     if filters.enriched is not None:

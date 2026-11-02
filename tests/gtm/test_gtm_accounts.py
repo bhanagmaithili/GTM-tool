@@ -99,6 +99,18 @@ async def test_a_custom_open_stage_counts_as_an_open_deal(api, db_session):
     assert str(marketing_lead) in await _ids(api, token)
 
 
+async def test_the_open_deal_filter_finds_deals_with_no_owner(api, db_session):
+    token = token_for(await make_user(db_session))
+    unowned = await make_account(db_session, name="Deal, no owner")
+    await make_deal(db_session, unowned)
+    parked_deal = await make_account(db_session, name="Reprospect, no owner")
+    await make_deal(db_session, parked_deal, stage="reprospect")
+
+    found = await _ids(api, token, open_deal="true", ae=["__unassigned__"])
+
+    assert str(unowned) in found and str(parked_deal) not in found
+
+
 async def test_mine_includes_the_accounts_of_my_open_deals(api, db_session):
     rep = await make_user(db_session, role="ae")
     token = token_for(rep, "ae")
