@@ -99,12 +99,14 @@ def queue(
         tokens = _tokens_for(details, chat=False, tags=[], settings=settings)
         subject = render.subject_of(rule.email_subject, tokens)
         body = render.fill(rule.email_template, tokens)
+        # What the sender has laid out for email and made safe itself, so its markup stands.
+        shaped_body = render.laid_out(rule.email_template, tokens, details.get("email_tokens") or {})
         if not people:
             session.add(_s(id=uuid.uuid4(), rule_id=rule.id, rule_name=rule.name, event=rule.event, channel="email", recipients=[], subject=subject, body=body, payload=payload, dedupe_key=key, status="skipped", error="The rule has nobody to send to.", is_test=test, created_at=now))
             return queued
         for email, why in people.items():
             session.add(_s(
-                id=uuid.uuid4(), rule_id=rule.id, rule_name=rule.name, event=rule.event, channel="email", recipients=[email], subject=f"[Test] {subject}" if test else subject, body=render.email_text(body, url, why), html=render.email_html(body, url, why),
+                id=uuid.uuid4(), rule_id=rule.id, rule_name=rule.name, event=rule.event, channel="email", recipients=[email], subject=f"[Test] {subject}" if test else subject, body=render.email_text(body, url, why), html=render.email_html(body, url, why, shaped_body=shaped_body),
                 payload=payload, dedupe_key=key, status=status, is_test=test, followup_due_at=followup_due, created_at=now,
             ))  # fmt: skip
             followup_due = None
