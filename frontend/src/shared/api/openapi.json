@@ -8498,6 +8498,17 @@
             ],
             "title": "Invite"
           },
+          "message_check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MessageCheck"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How the words read, while they can still change."
+          },
           "pricing_approved": {
             "default": false,
             "title": "Pricing Approved",
@@ -8557,6 +8568,17 @@
                 "type": "null"
               }
             ]
+          },
+          "sending_from": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SendingFrom"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For an email: where it goes from. Always the sender's own mailbox."
           },
           "stage": {
             "title": "Stage",
@@ -11622,6 +11644,17 @@
             "description": "The outreach inbox it goes, or went, from.",
             "title": "Inbox Email"
           },
+          "message_check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MessageCheck"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How the words read, while they can still change."
+          },
           "opened": {
             "title": "Opened",
             "type": "boolean"
@@ -11672,6 +11705,17 @@
             ],
             "description": "gmail_api goes from an outreach inbox. personal is sent by hand from the rep's main mailbox.",
             "title": "Send Via"
+          },
+          "sending_from": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SendingFrom"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For an email: where it goes from."
           },
           "sent_at": {
             "anyOf": [
@@ -13398,6 +13442,18 @@
                 "type": "null"
               }
             ]
+          },
+          "sender_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The sender's own mailbox, which this sequence's email goes from.",
+            "title": "Sender Email"
           },
           "sequence_id": {
             "format": "uuid",
@@ -23155,6 +23211,85 @@
           "last_active_at"
         ],
         "title": "MemberPresence",
+        "type": "object"
+      },
+      "MessageCheck": {
+        "description": "How the words read, from the one check on everything that goes out.",
+        "properties": {
+          "fixed_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A rep's own words with the fixes in, for them to take. Nothing changes until they do.",
+            "title": "Fixed Text"
+          },
+          "fixes": {
+            "description": "What's been tidied on a draft, or what taking fixed_text would tidy.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Fixes",
+            "type": "array"
+          },
+          "flags": {
+            "description": "What a person should look at. These never stop anything.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Flags",
+            "type": "array"
+          },
+          "stops": {
+            "description": "What keeps it from going until it's fixed.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Stops",
+            "type": "array"
+          }
+        },
+        "required": [
+          "stops",
+          "flags",
+          "fixes"
+        ],
+        "title": "MessageCheck",
+        "type": "object"
+      },
+      "MessageToCheck": {
+        "properties": {
+          "body": {
+            "maxLength": 50000,
+            "title": "Body",
+            "type": "string"
+          },
+          "channel": {
+            "default": "email",
+            "title": "Channel",
+            "type": "string"
+          },
+          "prospect_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prospect Id"
+          }
+        },
+        "required": [
+          "body"
+        ],
+        "title": "MessageToCheck",
         "type": "object"
       },
       "MessageView": {
@@ -37199,6 +37334,49 @@
           "label"
         ],
         "title": "SenderOption",
+        "type": "object"
+      },
+      "SendingFrom": {
+        "description": "Where an email goes from, as the sender will really do it.",
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The address, or None when there's nothing that can send it yet.",
+            "title": "Email"
+          },
+          "kind": {
+            "enum": [
+              "own",
+              "outreach"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why there's no address.",
+            "title": "Note"
+          }
+        },
+        "required": [
+          "kind",
+          "email"
+        ],
+        "title": "SendingFrom",
         "type": "object"
       },
       "SendingSettings": {
@@ -57619,6 +57797,48 @@
           }
         },
         "summary": "Waive Outreach Inbox Warmup",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/message-check": {
+      "post": {
+        "description": "How a rep's own typing reads, from their own mailbox, which adds no signature. It spends nothing and changes nothing: the fix is theirs to take.",
+        "operationId": "check_message",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MessageToCheck"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageCheck"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Message",
         "tags": [
           "outreach"
         ]

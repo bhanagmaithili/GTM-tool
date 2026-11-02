@@ -173,3 +173,22 @@ async def test_a_failed_send_says_so_and_logs_nothing(db_session, gmail):
     with pytest.raises(ValidationError, match="Gmail is down"):
         await send_personal_email(db_session, user, {"to": "ana@initech.example", "subject": "Hello", "body": "Hi"})
     assert (await db_session.scalars(select(Activity).where(Activity.created_by_id == user.id))).first() is None
+
+
+LONG_BLOCK = "We spoke about how the team runs implementations and where the delay sits, since most of it comes from configuration work that repeats on every project. Beacon takes that repeatable work off the consultants so they can spend their time with the customer instead. Teams usually see the difference in the first few projects they run this way. Would it be worth a short call next week?"
+
+
+@pytest.mark.parametrize(("body", "says"), [(LONG_BLOCK, "one long block"), ("Hi Ana,\n\nSee you on {{meeting_date}}.\n\nBest,\nRep", "placeholder")])
+async def test_a_rep_is_told_before_a_message_that_cant_be_read_goes_and_nothing_leaves(db_session, gmail, body, says):
+    user = await _gmail_user(db_session)
+    await db_session.commit()
+    with pytest.raises(ValidationError, match=says):
+        await send_personal_email(db_session, user, {"to": "ana@initech.example", "subject": "Hello", "body": body})
+    assert gmail.sent == []
+
+
+async def test_a_rep_sends_their_own_words_exactly_as_typed(db_session, gmail):
+    user = await _gmail_user(db_session)
+    await db_session.commit()
+    await send_personal_email(db_session, user, {"to": "ana@initech.example", "subject": "Hello", "body": "quick one, are you free thursday?"})
+    assert gmail.sent[0]["body"] == "quick one, are you free thursday?"

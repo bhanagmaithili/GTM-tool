@@ -11,7 +11,9 @@ import { createActivity, saveLinkedInStatus } from "@/shared/api/legacyCalls";
 import { useMe } from "@/shared/session/me";
 import { Button, Dialog, Field, Segmented, Textarea, toast } from "@/shared/ui";
 import { GuardFooter } from "./GuardFooter";
-import { CONNECT_LIMIT, useCloseGuard, type LinkedInTarget } from "./reach";
+import { MessageCheckBox } from "./MessageCheckBox";
+import { useMessageCheck } from "./useMessageCheck";
+import { CONNECT_LIMIT, messageRows, useCloseGuard, type LinkedInTarget } from "./reach";
 
 type Kind = "sent" | "inmail" | "follow_up";
 
@@ -54,7 +56,8 @@ export function LinkedInDialog({ target, onClose }: { target: LinkedInTarget; on
   const stopped = reach.data && !reach.data.linkedin.live ? reach.data.linkedin.reason : null;
   const profile = safeLinkedIn(p?.linkedin_url);
   const name = target.name ?? p?.name ?? "them";
-  const over = kind === "sent" && words.length > CONNECT_LIMIT;
+  const reads = useMessageCheck(words, kind === "sent" ? "linkedin_connect" : "linkedin_message", id, !readOnly && !stopped);
+  const held = Boolean(reads?.stops.length);
   const waiting = sentBefore.data?.steps.some((step) => WAITING.has(step.status));
 
   const copyAndOpen = () => {
@@ -99,7 +102,11 @@ export function LinkedInDialog({ target, onClose }: { target: LinkedInTarget; on
       <Button variant="ghost" className="mr-auto max-sm:hidden" onClick={guard.close}>
         Cancel
       </Button>
-      {profile ? (
+      {profile && held ? (
+        <Button variant="primary" disabled>
+          <Copy aria-hidden /> Copy and open in LinkedIn
+        </Button>
+      ) : profile ? (
         <Button asChild variant={copied ? "secondary" : "primary"}>
           <a href={profile} target="_blank" rel="noreferrer" onClick={copyAndOpen}>
             {words.trim() ? (
@@ -145,10 +152,11 @@ export function LinkedInDialog({ target, onClose }: { target: LinkedInTarget; on
           {p && !profile ? <p className="text-fg-muted">There's no LinkedIn profile on file for them yet.</p> : null}
           <fieldset disabled={readOnly || saving} className="flex flex-col gap-3">
             <Segmented label="What you're sending" options={KINDS} value={kind} onChange={setKind} className="self-start" />
-            <Field label="Message" hint={kind === "sent" ? `${words.length}/${CONNECT_LIMIT} for a connection request` : undefined} error={over ? `LinkedIn may cut this at ${CONNECT_LIMIT} characters.` : undefined}>
-              <Textarea rows={7} value={words} onChange={(event) => setTyped(event.target.value)} />
+            <Field label="Message" hint={kind === "sent" ? `${words.length}/${CONNECT_LIMIT} for a connection request` : undefined}>
+              <Textarea rows={messageRows(words, 7, 14)} value={words} onChange={(event) => setTyped(event.target.value)} />
             </Field>
           </fieldset>
+          <MessageCheckBox check={reads} onTake={setTyped} />
         </div>
       )}
     </Dialog>

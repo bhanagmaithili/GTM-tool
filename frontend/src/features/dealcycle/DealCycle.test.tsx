@@ -60,6 +60,15 @@ describe("a card on the Deal cycle tab", () => {
     expect(screen.getByText(/From Ada's own inbox to dana@acme.example/)).toBeInTheDocument();
   });
 
+  it("shows it goes from their own email at the top, and holds Approve until what stops it is fixed", () => {
+    show(<DealCycleCard card={card({ sending_from: { kind: "own", email: "ada@beacon.li" }, message_check: { stops: ["It still has a placeholder in it: {{date}}. Fill that in first."], flags: [], fixes: [], fixed_text: null } })} onChanged={vi.fn()} />);
+    expect(screen.getByText("Sending from")).toBeInTheDocument();
+    expect(screen.getByText("ada@beacon.li")).toBeInTheDocument();
+    expect(screen.getByText("Own email")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("placeholder");
+    expect(screen.getByRole("button", { name: "Approve and send" })).toBeDisabled();
+  });
+
   it("shows a draft's links on their words, and only web addresses become links", () => {
     show(<DealCycleCard card={card({ body: "Here's our [explainer video](https://x.example/v) and [bad](javascript:alert(1))." })} onChanged={vi.fn()} />);
     expect(screen.getByRole("link", { name: "explainer video" })).toHaveAttribute("href", "https://x.example/v");

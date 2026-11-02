@@ -679,7 +679,7 @@ async def test_an_approved_draft_links_the_words_and_the_deal_keeps_text_a_perso
     assert '<a href="https://x.example/v">explainer video</a>' in sent.get_body(preferencelist=("html",)).get_content()
     assert "explainer video (https://x.example/v)" in sent.get_body(preferencelist=("plain",)).get_content()
     content = await db_session.scalar(text("SELECT content FROM activities WHERE deal_id = :id"), {"id": deal.id})
-    assert content == "See our explainer video (https://x.example/v)."
+    assert "See our explainer video (https://x.example/v)." in content
 
 
 async def test_outside_production_only_allowlisted_people_get_anything(db_session, monkeypatch):
@@ -1945,7 +1945,7 @@ async def test_regenerating_needs_the_agent_and_marks_it_being_rewritten(db_sess
     run = await db_session.get(StudioRunRecord, draft.drafting_run_id)
     assert run.job_slot == SINGLE_SLOT and run.request["instruction"] == "Shorter"
     await intake.finish(db_session, run, status="succeeded", output={"subject": "Hi again", "body": "Shorter words"}, error=None, now=NOW)
-    assert draft.body == "Shorter words" and draft.drafting_run_id is None and draft.edited is False and draft.status == DRAFT
+    assert "Shorter words" in draft.body and draft.drafting_run_id is None and draft.edited is False and draft.status == DRAFT
 
 
 async def test_skipped_drafts_are_final_and_cant_be_sent(db_session):

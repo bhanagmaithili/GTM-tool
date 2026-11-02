@@ -17,7 +17,8 @@ from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.gmail import Gmail, GmailError, build_raw
-from gtm.modules.outreach import inbox_health, inbox_limits as limits
+from gtm.integrations.google_workspace import GoogleError
+from gtm.modules.outreach import draft_check, inbox_health, inbox_limits as limits, own_mailbox
 from gtm.modules.outreach import touches
 from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord
 from gtm.modules.outreach.vocabulary import BOUNCE_HOLD, CLAIM_STALE_MINUTES, ELSEWHERE_HOLD, EMAIL_CHANNELS, GRADE_HOLD, INBOX_ACTIVE, INBOX_WARMING, MAX_LINKS, MAX_SEND_ATTEMPTS, REPLY_EMAIL, SEND_GAP_MINUTES, link_count
@@ -44,7 +45,8 @@ _AVERAGE_GAP = timedelta(minutes=sum(SEND_GAP_MINUTES) / 2)
 @dataclass
 class SendJob:
     draft_id: uuid.UUID
-    inbox_id: uuid.UUID
+    # None: it goes from the rep's own mailbox (own_mailbox).
+    inbox_id: uuid.UUID | None
     run_id: uuid.UUID | None
     contact_id: uuid.UUID
     sender_id: uuid.UUID | None
@@ -118,11 +120,12 @@ async def plan(session: AsyncSession, now: datetime) -> int:
     today, tomorrow = limits.today_of(conf, now), limits.tomorrow_starts(conf, now)
     inboxes = {inbox.id: inbox for inbox in (await session.scalars(select(_i))).all()}
     # What's been placed and can no longer go when it said comes back to be placed again.
-    placed = (await session.scalars(select(_d).where(_d.status == "scheduled", _d.claimed_at.is_(None), _d.channel.in_(EMAIL_CHANNELS)))).all()
+    placed = (await session.scalars(select(_d).where(_d.status == "scheduled", _d.claimed_at.is_(None), _d.channel.in_(EMAIL_CHANNELS), or_(_d.send_via.is_(None), _d.send_via != own_mailbox.OWN)))).all()
+    moved_on = await own_mailbox.on_live_deals(session, [draft.contact_id for draft in placed])
     for draft in placed:
         inbox = inboxes.get(draft.outreach_inbox_id)
         late = draft.scheduled_for is None or draft.scheduled_for <= now
-        if inbox is None or inbox.status != INBOX_ACTIVE or (late and limits.room(inbox, outreach, now, today) <= 0):
+        if draft.contact_id in moved_on or inbox is None or inbox.status != INBOX_ACTIVE or (late and limits.room(inbox, outreach, now, today) <= 0):
             draft.status, draft.updated_at = "approved", now
     taken = dict((await session.execute(
         select(_d.outreach_inbox_id, func.count()).where(_d.status == "scheduled", _d.scheduled_for < tomorrow, _d.channel.in_(EMAIL_CHANNELS)).group_by(_d.outreach_inbox_id)
@@ -138,12 +141,18 @@ async def plan(session: AsyncSession, now: datetime) -> int:
     # Follow-ups go first: someone who's already heard from us ahead of someone new (spec 21.4).
     # An answer to a reply goes from the inbox they wrote to, as that's where the thread is.
     found = [(row, _inbox_it_answers(row[0]) or await sticky_inbox(session, row[0].contact_id)) for row in rows]
+    live = await own_mailbox.on_live_deals(session, [row[0].contact_id for row in rows])
+    mains = await own_mailbox.main_addresses(session, [row[1].sender_id for row in rows])
     placed_count = 0
     for (draft, enrollment, sequence, run), sticky in sorted(found, key=lambda item: item[1] is None):
         if draft.thread == "reply" and draft.channel != REPLY_EMAIL and await last_sent(session, enrollment.id) is None:
             # What it was to follow never went out. A new thread needs a subject, so a rep has to look.
             draft.status, draft.thread, draft.approved_at, draft.approved_by, draft.updated_at = "draft", "new", None, None, now
             draft.error = "There's no earlier email for this to follow, so it needs a subject of its own."
+            continue
+        if draft.contact_id in live:
+            own_mailbox.place(draft, enrollment, sequence, run, mains.get(enrollment.sender_id), conf, now)
+            placed_count += draft.status == "scheduled"
             continue
         if sticky is not None:
             inbox = inboxes.get(sticky)
@@ -178,8 +187,13 @@ def _hold(draft: OutreachDraftRecord, reason: str, now: datetime) -> None:
     draft.status, draft.hold_reason, draft.scheduled_for, draft.updated_at = "held", reason, None, now
 
 
-async def _prepare(session: AsyncSession, inbox: OutreachInboxRecord, draft: OutreachDraftRecord, conf: dict[str, Any], now: datetime) -> SendJob | None:
+def _back_to_the_rep(draft: OutreachDraftRecord, why: str, now: datetime) -> None:
+    draft.status, draft.approved_by, draft.approved_at, draft.scheduled_for, draft.error, draft.updated_at = "draft", None, None, None, why, now
+
+
+async def _prepare(session: AsyncSession, inbox: OutreachInboxRecord | own_mailbox.OwnSender, draft: OutreachDraftRecord, conf: dict[str, Any], now: datetime) -> SendJob | None:
     """Every check, one last time. None: this one can't go now, so the inbox looks at the next."""
+    own = inbox.id is None
     enrollment = await session.get(_e, draft.enrollment_id)
     # An answer to a reply isn't a campaign step. Their campaign can be waiting or over, and the rep has still chosen to send it.
     answering = draft.channel == REPLY_EMAIL
@@ -196,6 +210,10 @@ async def _prepare(session: AsyncSession, inbox: OutreachInboxRecord, draft: Out
     if not may_reach(contact.email):
         _hold(draft, BLOCKED_NOTE, now)
         return None
+    if not own and await own_mailbox.on_live_deals(session, [contact.id]):
+        # They've reached a live deal since this was placed, so it's placed again, on their own mailbox.
+        draft.status, draft.outreach_inbox_id, draft.scheduled_for, draft.updated_at = "approved", None, None, now
+        return None
     sequence = await session.get(SequenceRecord, enrollment.sequence_id)
     tz = timing.zone(enrollment.timezone, conf["workspace_timezone"])
     window = engine.window_of(conf, sequence, enrollment.timezone)
@@ -209,30 +227,37 @@ async def _prepare(session: AsyncSession, inbox: OutreachInboxRecord, draft: Out
     if link_count(words) > MAX_LINKS:
         _hold(draft, "A campaign email can have one link at most.", now)
         return None
+    owner = await session.get(UserRecord, inbox.user_id)
+    checked = draft_check.check_words(words, draft.channel, contact.first_name, owner.name if owner else None, signed=bool(inbox.signature))
+    if stops := (checked.stops if draft.edited else checked.stops_after_fix):
+        _back_to_the_rep(draft, stops[0], now)
+        return None
+    if not draft.edited:
+        words = draft.body = draft.generated_body = checked.text
     subject = (draft.subject or "").strip()
     in_reply_to = references = thread_id = None
     if answering:
         answers = (draft.inputs or {}).get("answers") or {}
-        if answers.get("inbox_id") != str(inbox.id):
+        if not own and answers.get("inbox_id") != str(inbox.id):
             _hold(draft, "It has to go from the inbox they wrote to.", now)
             return None
-        subject, thread_id, in_reply_to = subject_of_answer(draft), answers.get("thread_id"), answers.get("rfc")
-        earlier = (await session.scalars(select(_d.rfc_message_id).where(_d.contact_id == draft.contact_id, _d.gmail_thread_id == thread_id, _d.rfc_message_id.is_not(None)).order_by(_d.sent_at))).all()
+        # A Gmail thread belongs to one mailbox. From their own, the headers keep it in the conversation on the other side.
+        subject, thread_id, in_reply_to = subject_of_answer(draft), None if own else answers.get("thread_id"), answers.get("rfc")
+        earlier = (await session.scalars(select(_d.rfc_message_id).where(_d.contact_id == draft.contact_id, _d.gmail_thread_id == answers.get("thread_id"), _d.rfc_message_id.is_not(None)).order_by(_d.sent_at))).all()
         references = " ".join(item for item in (*earlier, in_reply_to) if item) or None
     elif draft.thread == "reply":
         last = await last_sent(session, enrollment.id)
-        if last is None or last.outreach_inbox_id != inbox.id:
+        if last is None or (not own and last.outreach_inbox_id != inbox.id):
             _hold(draft, "There's no earlier email from this inbox for it to follow.", now)
             return None
         original = (last.subject or "").strip()
         subject = original if original.lower().startswith("re:") else f"Re: {original}"
-        thread_id, in_reply_to = last.gmail_thread_id, last.rfc_message_id
-        earlier = (await session.scalars(select(_d.rfc_message_id).where(_d.enrollment_id == enrollment.id, _d.gmail_thread_id == thread_id, _d.rfc_message_id.is_not(None)).order_by(_d.sent_at))).all()
+        thread_id, in_reply_to = last.gmail_thread_id if last.outreach_inbox_id == inbox.id else None, last.rfc_message_id
+        earlier = (await session.scalars(select(_d.rfc_message_id).where(_d.enrollment_id == enrollment.id, _d.gmail_thread_id == last.gmail_thread_id, _d.rfc_message_id.is_not(None)).order_by(_d.sent_at))).all()
         references = " ".join(earlier) or None
     elif not subject:
         _hold(draft, "A new thread needs a subject.", now)
         return None
-    owner = await session.get(UserRecord, inbox.user_id)
     run = await session.get(RunRecord, draft.run_id) if draft.run_id else None
     gap = random.randint(*SEND_GAP_MINUTES)
     draft.claimed_at, draft.send_attempts, draft.subject, draft.updated_at = now, draft.send_attempts + 1, subject, now
@@ -281,11 +306,14 @@ async def _failed(session: AsyncSession, job: SendJob, draft: OutreachDraftRecor
         run.status, run.attention, run.error, run.updated_at = "attention", error, error[:2000], now
 
 
-async def _not_sent(session: AsyncSession, job: SendJob, inbox: OutreachInboxRecord | None, draft: OutreachDraftRecord, error: GmailError, now: datetime) -> None:
+async def _not_sent(session: AsyncSession, job: SendJob, inbox: OutreachInboxRecord | None, draft: OutreachDraftRecord, error: GmailError | GoogleError, now: datetime) -> None:
     await _give_back(session, job, inbox, draft, now)
     if inbox is not None:
         inbox.last_error = str(error)
-    if error.reconnect and inbox is not None:
+    if job.inbox_id is None and (isinstance(error, GoogleError) or error.reconnect):
+        # Their own Gmail can't be used right now, so it waits for that. It doesn't go from anywhere else.
+        draft.status, draft.send_via, draft.send_note, draft.scheduled_for = "approved", None, own_mailbox.NO_OWN_GMAIL, None
+    elif error.reconnect and inbox is not None:
         limits.mark_disconnected(inbox, str(error), now)
         draft.status = "approved"
     elif error.limited and inbox is not None:
@@ -302,31 +330,32 @@ async def _record(session: AsyncSession, job: SendJob, draft: OutreachDraftRecor
     draft.gmail_message_id, draft.gmail_thread_id, draft.rfc_message_id = sent.get("gmail_id"), sent.get("thread_id"), sent.get("message_id")
     activity_id = await touches.log_email(
         session, contact_id=job.contact_id, by=job.sender_id, source="campaign", content=job.body, subject=job.subject, sender=job.from_email, to=job.to, message_id=sent.get("message_id"),
-        metadata={"event": "email_sent", "step_index": draft.step_index, "draft_id": str(draft.id), "inbox_id": str(job.inbox_id), "gmail_id": sent.get("gmail_id"), "thread_id": sent.get("thread_id")}, now=now,
+        metadata={"event": "email_sent", "step_index": draft.step_index, "draft_id": str(draft.id), "inbox_id": str(job.inbox_id) if job.inbox_id else None, "gmail_id": sent.get("gmail_id"), "thread_id": sent.get("thread_id")}, now=now,
     )  # fmt: skip
     if job.run_id:
         await sending.record_sent(session, job.run_id, message_id=sent.get("message_id"), gmail_thread_id=sent.get("thread_id"), sender_email=job.from_email, activity_id=activity_id)
 
 
-async def deliver(sessions: Any, gmail: Gmail, job: SendJob, now: datetime) -> bool:
+async def deliver(sessions: Any, gmail: Gmail, job: SendJob, now: datetime, tokens: Any = None) -> bool:
     """Send one, in its own session. A failure before Gmail takes it can be tried again. One after is recorded as sent regardless."""
     async with sessions() as session:
-        inbox = await session.get(_i, job.inbox_id, with_for_update=True)
+        inbox = await session.get(_i, job.inbox_id, with_for_update=True) if job.inbox_id else None
         draft = await session.get(_d, job.draft_id)
         if draft is None:
             return False
         try:
-            token = await limits.access_token(session, gmail, inbox, now)
+            token = await limits.access_token(session, gmail, inbox, now) if job.inbox_id else await tokens(session).access_token(job.sender_id)
             raw = build_raw(from_email=job.from_email, from_name=job.from_name, to=job.to, subject=job.subject, body=job.body, in_reply_to=job.in_reply_to, references=job.references)
             taken = await gmail.send(token, raw, job.thread_id)
-        except GmailError as error:
+        except (GmailError, GoogleError) as error:
             await _not_sent(session, job, inbox, draft, error, now)
             await session.commit()
             return False
         job.delivered = {"gmail_id": taken.get("id"), "thread_id": taken.get("threadId"), "message_id": await gmail.rfc_message_id(token, str(taken.get("id")))}
         try:
             await _record(session, job, draft, job.delivered, now)
-            inbox.last_error = None
+            if inbox is not None:
+                inbox.last_error = None
             await session.commit()
             return True
         except Exception:
@@ -341,8 +370,8 @@ async def deliver(sessions: Any, gmail: Gmail, job: SendJob, now: datetime) -> b
     return False
 
 
-async def run_sends(sessions: Any, gmail: Gmail, now: datetime) -> dict[str, int]:
-    """The minute's work: place what's approved, take what's due, send it."""
+async def run_sends(sessions: Any, gmail: Gmail, now: datetime, tokens: Any = None) -> dict[str, int]:
+    """The minute's work: place what's approved, take what's due, send it. ``tokens`` makes the reader of a rep's own Gmail, for those on a live deal."""
     async with sessions() as session:
         expired = await _expire_claims(session, now)
         await _release_fixed(session, now)
@@ -351,9 +380,11 @@ async def run_sends(sessions: Any, gmail: Gmail, now: datetime) -> dict[str, int
         await session.commit()
     async with sessions() as session:
         jobs = await claim(session, now)
+        if tokens is not None:
+            jobs += await own_mailbox.claim(session, now, _prepare)
         await session.commit()
     sent = 0
     for job in jobs:
-        sent += await deliver(sessions, gmail, job, now)
+        sent += await deliver(sessions, gmail, job, now, tokens)
     return {"expired": expired, "placed": placed, "claimed": len(jobs), "sent": sent}
 

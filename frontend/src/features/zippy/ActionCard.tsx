@@ -2,6 +2,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Check, CheckSquare, ExternalLink, FileText, Handshake, Mail, NotebookPen, UserRound, X } from "lucide-react";
 import { useState } from "react";
 
+import { SendingFrom } from "@/features/reach/SendingFrom";
+import { useOwnMailbox } from "@/features/reach/useOwnMailbox";
 import type { Card } from "@/shared/api/generated/model";
 import { decideZippyAction } from "@/shared/api/generated/assistant/assistant";
 import { isApiError } from "@/shared/api/http";
@@ -27,6 +29,7 @@ export function ActionCard({ card, onDecided, writing = false }: { card: Card; o
   const [draft, setDraft] = useState({ to: String(card.payload.to ?? ""), subject: String(card.payload.subject ?? ""), body: String(card.payload.body ?? "") });
   const Icon = ICONS[card.kind] ?? Check;
   const done = status !== "pending" && status !== "failed";
+  const mailbox = useOwnMailbox(email);
 
   const decide = async (next: "applied" | "dismissed" | "failed", message?: string, produced?: Record<string, unknown>) => {
     setStatus(next);
@@ -60,6 +63,7 @@ export function ActionCard({ card, onDecided, writing = false }: { card: Card; o
         <p className="min-w-0 flex-1 font-medium text-fg">{card.title}</p>
         {status === "applied" ? <Tag color="green">Applied</Tag> : status === "dismissed" ? <Tag>Dismissed</Tag> : null}
       </div>
+      {email && !done && mailbox.from ? <SendingFrom from={mailbox.from} className="px-3 pt-1" /> : null}
       {email && !done ? (
         <div className="flex flex-col gap-1.5 px-3 pt-2">
           <Input aria-label="To" value={draft.to} onChange={(event) => setDraft({ ...draft, to: event.target.value })} className="h-7 text-xs" />
@@ -105,7 +109,7 @@ export function ActionCard({ card, onDecided, writing = false }: { card: Card; o
             {writing ? (
               <span className="ml-auto text-[11px] text-fg-subtle">Ready once Zippy finishes</span>
             ) : email ? (
-              <span className="ml-auto text-[11px] text-fg-subtle">From your Gmail, logged on the record</span>
+              <span className="ml-auto text-[11px] text-fg-subtle">Logged on the record</span>
             ) : null}
           </>
         )}

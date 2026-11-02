@@ -15,6 +15,7 @@ const state = vi.hoisted(() => ({
   saveEmailLog: vi.fn(),
   createActivity: vi.fn(),
   refresh: vi.fn(),
+  check: vi.fn(),
 }));
 
 vi.mock("@/shared/api/generated/prospects/prospects", () => ({
@@ -26,6 +27,7 @@ vi.mock("@/shared/api/legacyCalls", () => ({ saveEmailLog: state.saveEmailLog, c
 vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: state.me }) }));
 vi.mock("@/features/calls/useRefreshTouches", () => ({ useRefreshTouches: () => state.refresh }));
 vi.mock("@/features/prospects/EmailCheckBox", () => ({ EmailCheckBox: () => <p>Email may be wrong</p> }));
+vi.mock("@/shared/api/generated/outreach/outreach", () => ({ checkMessage: state.check }));
 
 const close = vi.fn();
 
@@ -53,11 +55,14 @@ describe("EmailDialog", () => {
     state.gmail = { connected: true, has_send_scope: true, email_address: "rep@beacon.li" };
     state.me = { id: "u1" };
     state.sendEmail.mockResolvedValue({ status: "sent" });
+    state.check.mockResolvedValue({ stops: [], flags: [], fixes: [], fixed_text: null });
   });
 
   it("says which inbox it goes from, sends on their timeline, and carries the thread", async () => {
     show({ prospectId: "p1", name: "Ana Lee", dealId: "d1", threadId: "t1", inReplyTo: "<m@x>", reply: true, subject: "Re: Hello" });
-    expect(await screen.findByText(/From your Gmail: rep@beacon.li/)).toBeInTheDocument();
+    expect((await screen.findAllByText("rep@beacon.li")).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Sending from").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Own email").length).toBeGreaterThan(0);
     expect(screen.getByText("Reply to Ana Lee")).toBeInTheDocument();
     expect(screen.getByLabelText("To")).toHaveValue("ana@initech.example");
     fireEvent.change(screen.getByLabelText("Message"), { target: { value: "Thanks" } });
@@ -128,6 +133,39 @@ describe("EmailDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     await waitFor(() => expect(state.sendEmail).toHaveBeenCalledTimes(2));
     expect(state.sendEmail.mock.calls[1][0]).not.toHaveProperty("contact_id");
+  });
+
+  it("says it can't send yet when there's no Gmail, with no address to name", async () => {
+    state.gmail = { connected: false };
+    show();
+    expect((await screen.findAllByText("no address yet")).length).toBeGreaterThan(0);
+  });
+
+  it("holds a long block until they take the fix, and never changes their words by itself", async () => {
+    const block = "One long line of words. ".repeat(20).trim();
+    const tidy = "Hi Ana,\n\nOne long line of words.\n\nBest,\nRep";
+    state.check.mockResolvedValue({ stops: ["It's one long block with no line breaks"], flags: ["It opens on their job title."], fixes: ["Split the long block into short paragraphs"], fixed_text: tidy });
+    show();
+    await screen.findByRole("button", { name: "Send" });
+    fireEvent.change(screen.getByLabelText("Subject"), { target: { value: "Hello" } });
+    fireEvent.change(screen.getByLabelText("Message"), { target: { value: block } });
+    expect(await screen.findByText(/one long block/)).toBeInTheDocument();
+    expect(screen.getByText("It opens on their job title.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Message")).toHaveValue(block);
+    expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+    state.check.mockResolvedValue({ stops: [], flags: [], fixes: [], fixed_text: null });
+    fireEvent.click(screen.getByRole("button", { name: "Use this" }));
+    expect(screen.getByLabelText("Message")).toHaveValue(tidy);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Send" })).toBeEnabled());
+  });
+
+  it("warns on tone without stopping the send", async () => {
+    state.check.mockResolvedValue({ stops: [], flags: ['Stock phrase: "circle back". Say it in your own words.'], fixes: [], fixed_text: null });
+    show();
+    await screen.findByRole("button", { name: "Send" });
+    write();
+    expect(await screen.findByText(/Stock phrase/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Send" })).toBeEnabled();
   });
 
   it("asks before closing with words in it", async () => {

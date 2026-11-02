@@ -54,3 +54,9 @@ export function useCloseGuard(dirty: boolean, onClose: () => void) {
   const [asking, setAsking] = useState(false);
   return { asking, keep: () => setAsking(false), close: () => (dirty ? setAsking(true) : onClose()), discard: onClose };
 }
+
+/** Tall enough to read the whole message without scrolling, up to a point. Long lines wrap at about this many characters. */
+export function messageRows(text: string | null | undefined, least: number, most = 18): number {
+  const lines = (text ?? "").split("\n").reduce((total, line) => total + Math.max(1, Math.ceil(line.length / 85)), 0);
+  return Math.min(most, Math.max(least, lines + 1));
+}

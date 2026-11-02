@@ -70,7 +70,7 @@ async def test_a_reply_holds_the_campaign_and_the_agent_gets_the_thread(db_sessi
     assert studio.agent_calls[0]["agent_id"] == f"agent-{REPLY_SLOT}"
     sent = studio.started[0][1]
     assert sent["mode"] == "reply" and sent["channel"] == "email" and sent["reply_text"] == "Tell me more" and sent["subject"] == "Re: Quick question" and sent["crm_run_id"] == str(run.id)
-    assert [item["subject"] for item in sent["thread"]] == ["Quick question"] and sent["thread"][0]["body"] == "Hello Dana" and sent["context"]
+    assert [item["subject"] for item in sent["thread"]] == ["Quick question"] and "Hello Dana" in sent["thread"][0]["body"] and sent["context"]
 
 
 async def test_with_no_agent_a_reply_ends_the_campaign_as_before(db_session, gmail, monkeypatch):  # noqa: F811
@@ -189,7 +189,7 @@ async def test_meeting_booked_ends_it_and_the_answer_goes_in_their_thread(db_ses
     # It's still on the page, as the one thing left to do, and goes only once the rep says.
     view = await page.build(db_session, rep, None, "UTC", moment(hour=16))
     [card] = view.replies
-    assert card.channel == "reply_email" and card.body == "Tuesday works" and view.reply_decisions == []
+    assert card.channel == "reply_email" and "Tuesday works" in card.body and view.reply_decisions == []
     assert await page.count_for(db_session, rep, "UTC", moment(hour=16)) == 1
     before = len(gmail.sent)
     await tick(db_session, gmail, moment(hour=16))
@@ -237,7 +237,7 @@ async def test_a_rewrite_of_an_answer_still_knows_what_it_answers(db_session, gm
     draft.drafting_run_id = rewrite.id
     await db_session.flush()
     await drafter.finish(db_session, rewrite, status="succeeded", output={"body": "A better answer", "inputs": {"touches": ["a"]}}, error=None, now=moment(hour=16))
-    assert draft.body == "A better answer" and draft.inputs["answers"]["rfc"] == "<r1@x>" and draft.inputs["touches"] == ["a"]
+    assert "A better answer" in draft.body and draft.inputs["answers"]["rfc"] == "<r1@x>" and draft.inputs["touches"] == ["a"]
 
 
 async def test_a_referral_adds_the_person_and_prospecting_checks_them(db_session, gmail):  # noqa: F811
@@ -289,7 +289,7 @@ async def test_writing_again_replaces_what_was_waiting(db_session, gmail):  # no
     [latest] = await decisions(db_session, rep)
     assert latest.task_id != first.task_id and latest.category == "interested" and latest.excerpt == "And another thing"
     [card] = (await page.build(db_session, rep, None, "UTC", moment(hour=16))).replies
-    assert card.body == "Second answer"
+    assert "Second answer" in card.body
 
 
 async def test_colleagues_wait_with_them_and_carry_on_with_them(db_session, gmail):  # noqa: F811

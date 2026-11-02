@@ -9,9 +9,11 @@ import pytest
 from sqlalchemy import select, text, update
 
 from app.services.sequences import complete_cadence_step, skip_cadence_step
-from gtm.modules.sequences import engine, enroll as enroll_module, inbound, manage, rules, sending, service
+from gtm.modules.sequences import actions as sequence_actions, engine, enroll as enroll_module, inbound, manage, rules, sending, service
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, SequenceRecord
+from gtm.platform.auth import Actor
 from gtm.platform.config import get_settings
+from gtm.platform.errors import Unprocessable
 from tests.gtm.factories import add_activity, bearer, insert_row, link_stakeholder, make_account, make_deal, make_prospect, make_user, token_for
 
 ALL_DAY = {"window_start": "00:00", "window_end": "23:59", "days": [0, 1, 2, 3, 4, 5, 6]}
@@ -161,6 +163,30 @@ async def test_a_call_becomes_a_task_and_logging_it_moves_on_to_the_email(api, d
     assert await complete_cadence_step(db_session, task_id=call.task_id, contact_id=prospect) is False  # a double save moves once
     call, email = await runs_of(db_session, prospect)
     assert call.status == "done" and email.status == "scheduled" and email.kind == "email"
+
+
+async def test_a_steps_own_template_is_tidied_as_it_goes_but_a_reps_words_come_back_to_them(api, db_session):
+    block = "We spoke about how the team runs implementations and where the delay sits, since most of it comes from configuration work that repeats on every project. Beacon takes that repeatable work off the consultants so they can spend their time with the customer instead. Teams usually see the difference in the first few projects they run this way. Would it be worth a short call next week?"
+    rep_id = await make_user(db_session, role="sdr", name="Jacob Rao")
+    rep = bearer(token_for(rep_id, "sdr"))
+    sequence_id = await live(api, rep, [{**EMAIL, "body": block}])
+    ada = await make_prospect(db_session, await make_account(db_session, name="Acme"), first_name="Ada", sdr_id=rep_id)
+    await api.post(f"/api/v2/sequences/{sequence_id}/enroll", json={"prospect_ids": [str(ada)]}, headers=rep)
+    await due_now(db_session)
+    job, = await sending.claim_due(db_session)
+    assert job.body.startswith("Hi Ada,\n\nWe spoke about") and job.body.endswith("Best,\nJacob") and "\n\nWould it be worth a short call next week?\n\n" in job.body
+
+    bea = await make_prospect(db_session, await make_account(db_session, name="Globex"), first_name="Bea", sdr_id=rep_id)
+    await api.post(f"/api/v2/sequences/{sequence_id}/enroll", json={"prospect_ids": [str(bea)]}, headers=rep)
+    await due_now(db_session)
+    run, = await runs_of(db_session, bea)
+    run.subject, run.body = "Hello", block
+    await db_session.flush()
+    actor = Actor(user_id=rep_id, email="jacob@beacon.li", name="Jacob Rao", role="sdr")
+    with pytest.raises(Unprocessable, match="one long block"):
+        await sequence_actions.send(db_session, actor, run.id)
+    assert await sending.claim_due(db_session) == []
+    assert run.status == "attention" and "one long block" in run.attention and run.body == block
 
 
 async def test_emails_are_claimed_once_filled_in_and_follow_ups_reply_in_the_thread(api, db_session):

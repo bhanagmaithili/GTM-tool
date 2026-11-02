@@ -15,6 +15,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.outreach import message_check
 from gtm.modules.sequences import engine, rules, timing
 from gtm.modules.sequences.merge import label, render
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, SequenceRecord, SettingsRecord, StepRecord
@@ -144,6 +145,12 @@ async def claim_due(session: AsyncSession, *, limit: int = 25) -> list[SendJob]:
             if not body.strip():
                 await needs_you(session, run, enrollment, "The email is empty.")
                 continue
+            # Words a rep wrote or checked for this person aren't changed for them. A step's own template takes the safe fixes.
+            checked = message_check.check(body, first_name=contact.first_name, sender_name=sender.name if sender else None)
+            if stops := (checked.stops if run.body else checked.stops_after_fix):
+                await needs_you(session, run, enrollment, stops[0])
+                continue
+            body = body if run.body else checked.text
             job.subject, job.body = subject.strip(), body.strip()
             run.subject, run.body = job.subject, job.body
             busy.add(sender_id)

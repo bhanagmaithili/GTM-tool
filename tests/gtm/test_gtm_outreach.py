@@ -186,7 +186,7 @@ async def test_a_step_with_its_own_words_arrives_written_and_a_later_email_repli
     assert first.subject == "About Globex" and first.body == "Hi Dana" and first.thread == "new" and first.generated_body == "Hi Dana"
     await actions.skip(db_session, rep, first.id, now())
     second = await draft_of(db_session, contact)
-    assert second.subject is None and second.thread == "reply" and second.body == "Following up"
+    assert second.subject is None and second.thread == "reply" and "Following up" in second.body
 
 
 async def test_a_call_step_is_a_task_with_a_card_and_logging_it_moves_on(db_session):
@@ -398,7 +398,7 @@ async def test_drafts_due_now_are_written_and_what_studio_is_told(db_session, st
     studio.finish(run.execution_id, {"drafts": [{"draft_id": str(draft.id), "subject": "Quick question", "body": "Hello Dana", "inputs": {"signal_ids": ["s1"]}}]})
     await runs.tick(db_session, studio, soon() + timedelta(minutes=1))
     await db_session.refresh(draft)
-    assert draft.body == "Hello Dana" and draft.generated_body == "Hello Dana" and draft.subject == "Quick question" and draft.drafting_run_id is None and draft.inputs == {"signal_ids": ["s1"]} and draft.generated_at is not None
+    assert draft.body == draft.generated_body == "Hello Dana\n\nBest,\nAda" and draft.subject == "Quick question" and draft.drafting_run_id is None and draft.inputs == {"signal_ids": ["s1"]} and draft.generated_at is not None
 
 
 @pytest.mark.parametrize("has_slot,allowed", [(False, True), (True, False)])
@@ -498,7 +498,7 @@ async def test_a_draft_a_rep_edited_isnt_overwritten_unless_they_asked(db_sessio
     studio.finish(run.execution_id, {"drafts": [{"draft_id": str(draft.id), "body": "Shorter words", "subject": "S"}]})
     await runs.tick(db_session, studio, soon() + timedelta(minutes=3))
     await db_session.refresh(draft)
-    assert draft.body == "Shorter words" and draft.edited is False and draft.edit_distance is None
+    assert "Shorter words" in draft.body and draft.edited is False and draft.edit_distance is None
 
 
 async def test_when_studio_fails_the_card_says_so_and_a_rep_can_write_their_own(db_session, studio):
@@ -740,7 +740,7 @@ async def test_a_strong_signal_rewrites_the_draft_thats_waiting(db_session):
     await drafter.finish(db_session, run, status="succeeded", output={"drafts": [{"draft_id": str(draft.id), "subject": "Congrats", "body": "Saw the news"}]}, error=None, now=soon())
     await db_session.flush()
     await db_session.refresh(draft)
-    assert draft.body == "Saw the news" and draft.updated_with_signal is True and draft.needs_refresh is False
+    assert "Saw the news" in draft.body and draft.updated_with_signal is True and draft.needs_refresh is False
 
 
 async def test_with_nothing_waiting_a_signal_becomes_a_touch_outside_the_schedule(db_session):

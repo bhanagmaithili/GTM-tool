@@ -250,6 +250,7 @@ async def send_personal_email(
         )
 
     from app.clients.gmail_sender import send_gmail_email
+    from gtm.modules.outreach import message_check
     from gtm.modules.prospects import reach
 
     cc = (payload.get("cc") or "").strip() or None
@@ -262,6 +263,10 @@ async def send_personal_email(
     refusal = await reach.send_refusal(session, recipients)
     if refusal:
         raise ValidationError(refusal)
+    # A rep's own words aren't changed for them. What can't be read comes back for them to fix.
+    unreadable = message_check.check(body).stops
+    if unreadable:
+        raise ValidationError(unreadable[0])
 
     async def send_in(thread: str | None) -> tuple[dict, dict]:
         return await send_gmail_email(

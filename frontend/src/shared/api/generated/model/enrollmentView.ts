@@ -11,6 +11,7 @@ import type { EnrollmentViewRepliedAt } from './enrollmentViewRepliedAt';
 import type { EnrollmentViewReplyTone } from './enrollmentViewReplyTone';
 import type { RunView } from './runView';
 import type { EnrollmentViewSender } from './enrollmentViewSender';
+import type { EnrollmentViewSenderEmail } from './enrollmentViewSenderEmail';
 import type { EnrollmentViewStopLabel } from './enrollmentViewStopLabel';
 import type { EnrollmentViewStopReason } from './enrollmentViewStopReason';
 import type { EnrollmentViewVersion } from './enrollmentViewVersion';
@@ -26,6 +27,8 @@ export interface EnrollmentView {
   reviewed?: boolean;
   runs: RunView[];
   sender: EnrollmentViewSender;
+  /** The sender's own mailbox, which this sequence's email goes from. */
+  sender_email?: EnrollmentViewSenderEmail;
   sequence_id: string;
   sequence_name: string;
   status: string;

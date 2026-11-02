@@ -31,6 +31,29 @@ class DraftAccount(BaseModel):
     domain: str | None
 
 
+class MessageCheck(BaseModel):
+    """How the words read, from the one check on everything that goes out."""
+
+    stops: list[str] = Field(description="What keeps it from going until it's fixed.")
+    flags: list[str] = Field(description="What a person should look at. These never stop anything.")
+    fixes: list[str] = Field(description="What's been tidied on a draft, or what taking fixed_text would tidy.")
+    fixed_text: str | None = Field(None, description="A rep's own words with the fixes in, for them to take. Nothing changes until they do.")
+
+
+class MessageToCheck(BaseModel):
+    body: str = Field(max_length=50_000)
+    channel: str = "email"
+    prospect_id: uuid.UUID | None = None
+
+
+class SendingFrom(BaseModel):
+    """Where an email goes from, as the sender will really do it."""
+
+    kind: Literal["own", "outreach"]
+    email: str | None = Field(description="The address, or None when there's nothing that can send it yet.")
+    note: str | None = Field(None, description="Why there's no address.")
+
+
 class DraftCard(BaseModel):
     id: uuid.UUID
     enrollment_id: uuid.UUID
@@ -65,6 +88,8 @@ class DraftCard(BaseModel):
     watchtower_detail: str | None = Field(None, description="Why it failed.")
     contact: DraftContact
     account: DraftAccount | None
+    sending_from: SendingFrom | None = Field(None, description="For an email: where it goes from.")
+    message_check: MessageCheck | None = Field(None, description="How the words read, while they can still change.")
 
 
 class DraftDetail(BaseModel):

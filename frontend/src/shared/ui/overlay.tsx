@@ -28,9 +28,11 @@ interface DialogProps {
   footer?: ReactNode;
   side?: "center" | "right";
   className?: string;
+  /** At the top right, beside the close button. On a phone it drops under the title. */
+  aside?: ReactNode;
 }
 
-export function Dialog({ open, onOpenChange, title, description, children, footer, side = "center", className }: DialogProps) {
+export function Dialog({ open, onOpenChange, title, description, children, footer, side = "center", className, aside }: DialogProps) {
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
@@ -45,12 +47,14 @@ export function Dialog({ open, onOpenChange, title, description, children, foote
           )}
         >
           <div className="flex items-start justify-between gap-3 px-5 pt-4 pb-3">
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <DialogPrimitive.Title className="text-base font-semibold tracking-tight text-balance">{title}</DialogPrimitive.Title>
               {description ? (
                 <DialogPrimitive.Description className="mt-1 text-sm text-pretty text-fg-muted">{description}</DialogPrimitive.Description>
               ) : null}
+              {aside ? <div className="mt-1.5 sm:hidden">{aside}</div> : null}
             </div>
+            {aside ? <div className="max-w-[55%] shrink-0 pt-0.5 max-sm:hidden">{aside}</div> : null}
             <DialogPrimitive.Close
               className="-mt-0.5 -mr-1.5 grid size-7 shrink-0 place-items-center rounded-md text-fg-muted motion-press hover:bg-surface-overlay hover:text-fg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               aria-label="Close"

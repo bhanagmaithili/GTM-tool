@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.prospects.models import ProspectRecord
+from gtm.modules.outreach import message_check
 from gtm.modules.sequences import engine, rules
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, SequenceRecord
 from gtm.modules.sequences.schemas import EnrollmentView, RunEdit
@@ -108,6 +109,8 @@ async def send(session: AsyncSession, actor: Actor, run_id: uuid.UUID) -> Enroll
         raise Unprocessable("This email has already gone or can't be sent.")
     if enrollment.status != "active":
         raise Unprocessable("Resume their sequence first.")
+    if run.body and (stops := message_check.check(run.body).stops):
+        raise Unprocessable(stops[0])
     run.status, run.due_at, run.attention = "queued", engine.now_utc(), None
     return await _done(session, enrollment)
 

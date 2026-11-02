@@ -7,6 +7,9 @@ import {
 } from "@/shared/api/generated/deal-cycle/deal-cycle"; // prettier-ignore
 import type { CycleCard } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
+import { MessageCheckBox } from "@/features/reach/MessageCheckBox";
+import { messageRows } from "@/features/reach/reach";
+import { SendingFrom } from "@/features/reach/SendingFrom";
 import { Badge, Button, Field, Input, Tag, Textarea, toast } from "@/shared/ui";
 
 const ICON = { email: Mail, invite: CalendarPlus, doc: FileText, roi_model: Sheet };
@@ -118,7 +121,8 @@ export function DealCycleCard({ card, tour, onChanged }: { card: CycleCard; tour
             {card.prompt_version ? `, prompt version ${card.prompt_version}` : ""}
           </p>
         </div>
-        <span className="flex flex-wrap items-center gap-1.5">
+        <span className="flex flex-wrap items-center justify-end gap-1.5">
+          {card.sending_from ? <SendingFrom from={card.sending_from} /> : null}
           {card.edited ? <Badge tone="info">Edited</Badge> : null}
           {waitingOnPricing ? <Badge tone="warning">{card.pricing_waiting_on ? `Pricing: waiting on ${card.pricing_waiting_on}` : "Pricing needs approving"}</Badge> : null}
           {STATUS[card.status] ? <Badge tone={card.status === "failed" ? "danger" : "neutral"}>{STATUS[card.status]}</Badge> : null}
@@ -145,7 +149,7 @@ export function DealCycleCard({ card, tour, onChanged }: { card: CycleCard; tour
             <Input value={subject} onChange={(event) => setSubject(event.target.value)} />
           </Field>
           <Field label="Message">
-            <Textarea rows={8} value={body} onChange={(event) => setBody(event.target.value)} />
+            <Textarea rows={messageRows(body, 8)} value={body} onChange={(event) => setBody(event.target.value)} />
           </Field>
         </div>
       ) : (
@@ -159,6 +163,15 @@ export function DealCycleCard({ card, tour, onChanged }: { card: CycleCard; tour
           {card.rewriting ? <p className="text-fg-muted">Being rewritten…</p> : <p className="whitespace-pre-wrap break-words text-fg" data-tour="cycle-body"><DraftText text={card.body ?? ""} /></p>}
         </div>
       )}
+      {card.can_act && !finished && !editing ? (
+        <MessageCheckBox
+          check={card.message_check}
+          onTake={(text) => {
+            setBody(text);
+            void act(() => editDealDraft(card.id, { subject, body: text }), "Saved");
+          }}
+        />
+      ) : null}
       <Attachments card={card} />
       <Warnings card={card} />
       {card.can_approve_pricing ? (
@@ -193,7 +206,7 @@ export function DealCycleCard({ card, tour, onChanged }: { card: CycleCard; tour
                   Edit
                 </Button>
               )}
-              <Button size="sm" variant="primary" disabled={busy || waitingOnPricing || card.rewriting || card.status === "pending"} data-tour="cycle-approve" onClick={() => void act(() => (isDoc ? approveDealDocument(card.id) : approveDealDraft(card.id)), isDoc ? "Approved" : "Approved. It goes within a minute.")}>
+              <Button size="sm" variant="primary" disabled={busy || waitingOnPricing || card.rewriting || card.status === "pending" || Boolean(card.message_check?.stops.length)} data-tour="cycle-approve" onClick={() => void act(() => (isDoc ? approveDealDocument(card.id) : approveDealDraft(card.id)), isDoc ? "Approved" : "Approved. It goes within a minute.")}>
                 {isDoc ? "Approve" : "Approve and send"}
               </Button>
             </>

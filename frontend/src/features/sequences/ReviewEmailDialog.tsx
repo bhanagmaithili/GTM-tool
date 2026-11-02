@@ -2,6 +2,10 @@ import { AlertTriangle, ExternalLink, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { gmailDraft } from "@/features/prospects/links";
+import { MessageCheckBox } from "@/features/reach/MessageCheckBox";
+import { messageRows } from "@/features/reach/reach";
+import { SendingFrom } from "@/features/reach/SendingFrom";
+import { useMessageCheck } from "@/features/reach/useMessageCheck";
 import { useGetProspect, useGetProspectReach } from "@/shared/api/generated/prospects/prospects";
 import {
   useDraftWithZippy,
@@ -126,6 +130,8 @@ export function ReviewEmailDialog({ prospectId, runId, taskId, onClose }: Props)
       },
     );
   };
+  const reads = useMessageCheck(shownBody, "email", prospectId, Boolean(run?.can_edit));
+  const held = Boolean(reads?.stops.length);
   const busy = edit.isPending || send.isPending || skip.isPending || zippy.isPending || marking;
   const toEmail = prospect.data?.email;
 
@@ -134,8 +140,9 @@ export function ReviewEmailDialog({ prospectId, runId, taskId, onClose }: Props)
       open
       onOpenChange={(open) => !open && !busy && onClose()}
       title={run ? `Step ${run.number}: email` : "Email"}
-      description={enrollment ? `${enrollment.sequence_name} · from ${enrollment.sender?.name ?? "the sender"}'s Gmail` : undefined}
-      className="w-[min(40rem,calc(100vw-2rem))]"
+      description={enrollment?.sequence_name}
+      aside={enrollment ? <SendingFrom from={{ kind: "own", email: enrollment.sender_email ?? null, note: enrollment.sender_email ? null : `${enrollment.sender?.name ?? "The sender"}'s Gmail isn't connected.` }} /> : null}
+      className="w-[min(44rem,calc(100vw-2rem))]"
       footer={
         run?.can_edit ? (
           <>
@@ -158,7 +165,7 @@ export function ReviewEmailDialog({ prospectId, runId, taskId, onClose }: Props)
               </Button>
             ) : null}
             {run.can_send && !stopped ? (
-              <Button variant={inGmail ? "secondary" : "primary"} loading={send.isPending} disabled={busy || !shownBody.trim() || (firstEmail && !shownSubject.trim())} onClick={() => void saveAndSend()}>
+              <Button variant={inGmail ? "secondary" : "primary"} loading={send.isPending} disabled={busy || held || !shownBody.trim() || (firstEmail && !shownSubject.trim())} onClick={() => void saveAndSend()}>
                 Send now
               </Button>
             ) : null}
@@ -192,10 +199,11 @@ export function ReviewEmailDialog({ prospectId, runId, taskId, onClose }: Props)
               <Input {...bind("subject")} value={shownSubject} onChange={(event) => setSubject(event.target.value)} />
             </Field>
             <Field label="Email">
-              <Textarea {...bind("body")} rows={12} value={shownBody} onChange={(event) => setBody(event.target.value)} />
+              <Textarea {...bind("body")} rows={messageRows(shownBody, 12)} value={shownBody} onChange={(event) => setBody(event.target.value)} />
             </Field>
             <MergeChips onInsert={insert} />
           </fieldset>
+          <MessageCheckBox check={reads} onTake={setBody} />
           {canDraft ? (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line px-3 py-2 text-sm">
               <span className="text-fg-muted">Zippy writes this email for each person from the step&apos;s notes.</span>

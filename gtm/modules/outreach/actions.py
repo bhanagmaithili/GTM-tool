@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.linkedin_send import queue as linkedin_queue
-from gtm.modules.outreach import drafter, inbox_limits, linkedin_touch, making, page, sender, system_tasks, touches
+from gtm.modules.outreach import draft_check, drafter, inbox_limits, linkedin_touch, making, own_mailbox, page, sender, system_tasks, touches
 from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord
 from gtm.modules.outreach.schemas import BulkApprove, BulkResult, BulkSkipped, DraftCard, DraftDetail, DraftEdit, ManualSend, RegenerateDraft
 from gtm.modules.outreach.vocabulary import CONNECT_NOTE_LIMIT, EMAIL_CHANNELS, LINKEDIN_CHANNELS, MAX_LINKS, REPLY_EMAIL, WRITTEN_CHANNELS, link_count
@@ -64,6 +64,19 @@ def _approvable(draft: OutreachDraftRecord, contact: ProspectRecord | None) -> s
     return None
 
 
+async def _reads_right(session: AsyncSession, draft: OutreachDraftRecord, now: datetime) -> str | None:
+    """Why the words can't go, or None. A stored draft takes its fixes here, so what's approved is what the card showed. A rep's own words are never changed for them."""
+    checked = await draft_check.for_draft(session, draft, now)
+    if checked is None:
+        return None
+    stops = checked.stops if draft.edited else checked.stops_after_fix
+    if stops:
+        return stops[0]
+    if not draft.edited:
+        draft.body = draft.generated_body = checked.text
+    return None
+
+
 async def _approve(session: AsyncSession, actor: Actor, draft: OutreachDraftRecord, now: datetime) -> None:
     draft.status, draft.approved_by, draft.approved_at, draft.updated_at = "approved", actor.user_id, now, now
     draft.opened_at = draft.opened_at or now
@@ -97,7 +110,9 @@ async def edit(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, body: D
         raise Unprocessable("Only a draft waiting for review can change.")
     draft.subject = None if draft.thread == "reply" else (body.subject or "").strip() or None
     draft.body = body.body
-    draft.edited = draft.generated_body is None or body.body != draft.generated_body
+    # Saving what the card showed, which was the draft tidied, isn't a rep changing it.
+    tidied = await draft_check.for_draft(session, draft, now, words=draft.generated_body) if draft.generated_body else None
+    draft.edited = draft.generated_body is None or (body.body != draft.generated_body and (tidied is None or body.body.strip() != tidied.text.strip()))
     draft.edit_distance = distance(draft.generated_body, body.body) if draft.edited else None
     draft.updated_at, draft.error = now, None
     card = await _card(session, draft)
@@ -107,7 +122,7 @@ async def edit(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, body: D
 
 async def approve(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, now: datetime) -> DraftCard:
     draft, _ = await _draft(session, actor, draft_id)
-    if reason := _approvable(draft, await session.get(ProspectRecord, draft.contact_id)):
+    if reason := _approvable(draft, await session.get(ProspectRecord, draft.contact_id)) or await _reads_right(session, draft, now):
         raise Unprocessable(reason)
     await _approve(session, actor, draft, now)
     card = await _card(session, draft)
@@ -123,7 +138,7 @@ async def bulk_approve(session: AsyncSession, actor: Actor, body: BulkApprove, n
     approved = 0
     skipped = []
     for draft in drafts:
-        reason = "Open it first." if draft.opened_at is None else _approvable(draft, await session.get(ProspectRecord, draft.contact_id))
+        reason = "Open it first." if draft.opened_at is None else _approvable(draft, await session.get(ProspectRecord, draft.contact_id)) or await _reads_right(session, draft, now)
         if reason:
             skipped.append(BulkSkipped(id=draft.id, reason=reason))
             continue
@@ -243,7 +258,8 @@ async def send_manually(session: AsyncSession, actor: Actor, draft_id: uuid.UUID
         original = (last.subject or "").strip() if last is not None else ""
         subject = original if original.lower().startswith("re:") else f"Re: {original}" if original else None
     words = "\n\n".join(part for part in ((draft.body or "").strip(), draft.ps_line) if part)
-    if draft.send_via == sender.PERSONAL:
+    # Someone on a live deal never hears from an outreach inbox, even by hand.
+    if draft.send_via == sender.PERSONAL or await own_mailbox.on_live_deals(session, [draft.contact_id]):
         draft.manual_opened_at, draft.updated_at = now, now
         await session.commit()
         return ManualSend(url=_compose_url("0", contact.email, subject, words), inbox_email=None)

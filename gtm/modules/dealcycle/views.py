@@ -9,16 +9,18 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
-from gtm.modules.dealcycle import contract, momentum, qualification, store
+from gtm.modules.dealcycle import contract, momentum, qualification, reading, store
 from gtm.modules.dealcycle.models import CommitmentRecord, DealDocumentRecord, DealDraftRecord, DealStateRecord, MeetingStateRecord
 from gtm.modules.dealcycle.schemas import (
     CommitmentView, CycleAttachment, CycleCard, CyclePage, DealCycleView, MeetingView, MyDeal, MyDealCycle, MyDecision, MyMeddpicc, MyMeeting, MyMissingNotes, SuggestedUpdate,
 )  # fmt: skip
-from gtm.modules.dealcycle.vocabulary import ACTIVE_RUN_STATES, DOC_FAILED, DOC_PENDING, DOC_READY, MISSING, OPEN, OPEN_DRAFTS, PUSH_TAGS, SENT, SLOT, UNLISTED_PROMPTS
+from gtm.modules.dealcycle.vocabulary import ACTIVE_RUN_STATES, DOC_FAILED, DOC_PENDING, DOC_READY, EMAIL, MISSING, OPEN, OPEN_DRAFTS, PUSH_TAGS, SENT, SLOT, UNLISTED_PROMPTS
 from gtm.modules.deals import stages as pipeline_settings
 from gtm.modules.meetings.work import hidden_ids, hold_ids
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.meetings.repo import meetings
+from gtm.modules.outreach import draft_check, own_mailbox
+from gtm.modules.outreach.schemas import SendingFrom
 from gtm.modules.prompts.versions import info_of
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
@@ -87,11 +89,20 @@ async def page(session: AsyncSession, actor: Actor, *, rep_id: uuid.UUID | None,
     accounts = dict((await session.execute(select(AccountRecord.id, AccountRecord.name).where(AccountRecord.id.in_(companies)))).tuples().all()) if companies else {}
     people = {row.sender_id for rows in (drafts, failed, sent) for row, _ in rows if row.sender_id}
     names = dict((await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_(people | {person})))).tuples().all())
+    mains = await own_mailbox.main_addresses(session, people)
+    greeted = await reading.first_names(session, {row.to_emails[0].strip().lower() for rows in (drafts, failed) for row, _ in rows if row.to_emails and len(row.to_emails) == 1})
 
     def draft_card(row: DealDraftRecord, deal: DealRecord) -> CycleCard:
+        is_email = row.channel == EMAIL
+        # A stored draft reads as it will go, and takes that at Approve, so nothing's written just by looking.
+        checked = reading.check_body(row.body, reading.greeted(row.to_emails, greeted), names.get(row.sender_id)) if is_email and row.status in OPEN_DRAFTS and (row.body or "").strip() else None
+        shown = row.body if checked is None or row.edited else checked.text
+        reads = draft_check.read_out(checked, row.body, edited=row.edited) if checked is not None else None
+        address = mains.get(row.sender_id) if row.sender_id else None
         return CycleCard(
+            sending_from=SendingFrom(kind=own_mailbox.OWN_KIND, email=address, note=None if address else "That person's Gmail isn't connected, so this can't go yet.") if is_email else None, message_check=reads,
             id=row.id, type=row.channel, deal_id=deal.id, deal_name=deal.name, stage=deal.stage, stage_label=pipeline.label(deal.stage), account=accounts.get(deal.company_id), why=row.why, prompt_key=row.prompt_key, prompt_title=_title(row.prompt_key), prompt_version=row.prompt_version, status=row.status,
-            sender=PersonRef(id=row.sender_id, name=names.get(row.sender_id, "Former teammate")) if row.sender_id else None, to=row.to_emails or [], cc=row.cc_emails or [], subject=row.subject, body=row.body, edited=row.edited, attachments=[CycleAttachment(**item) for item in row.attachments or []],
+            sender=PersonRef(id=row.sender_id, name=names.get(row.sender_id, "Former teammate")) if row.sender_id else None, to=row.to_emails or [], cc=row.cc_emails or [], subject=row.subject, body=shown, edited=row.edited, attachments=[CycleAttachment(**item) for item in row.attachments or []],
             ae_checklist=row.ae_checklist or [], flags=row.flags or [], invite=row.invite, error=row.error, rewriting=row.drafting_run_id is not None, pricing_required=row.pricing_required, pricing_approved=row.pricing_approved_at is not None, pricing_first_approved=row.pricing_first_at is not None, pricing_waiting_on=_waiting_on(approvers, row.pricing_first_at, approver_names) if row.status == "needs_pricing" else None, can_approve_pricing=row.status == "needs_pricing" and _yours_to_approve(email, approvers, row.pricing_first_at),
             can_act=actor.is_admin or actor.user_id in (deal.assigned_to_id, deal.sdr_id, row.sender_id), created_at=row.created_at,
         )  # fmt: skip

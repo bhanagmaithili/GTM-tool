@@ -17,7 +17,7 @@ from gtm.integrations.gmail import MailMessage
 from gtm.integrations.studio import StudioError
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.context import service as context_service
-from gtm.modules.outreach import pauses, system_tasks, touches
+from gtm.modules.outreach import draft_check, pauses, system_tasks, touches
 from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord
 from gtm.modules.outreach.schemas import PauseBody, ReplyChoice, ReplyDecision
 from gtm.modules.outreach.system_tasks import tasks
@@ -228,9 +228,12 @@ async def _for_the_rep(session: AsyncSession, contact: ProspectRecord, enrollmen
     if answer and enrollment is not None:
         on_linkedin = request.get("channel") == "linkedin"
         answers = {"rfc": request.get("rfc"), "thread_id": request.get("thread_id"), "subject": request.get("subject"), "inbox_id": request.get("inbox_id")}
-        session.add(_d(
+        draft = _d(
             id=uuid.uuid4(), enrollment_id=enrollment.id, contact_id=contact.id, account_company_id=contact.company_id, channel="reply_linkedin" if on_linkedin else REPLY_EMAIL, thread=None if on_linkedin else "reply", body=answer, generated_body=answer, generated_at=now, inputs={"answers": answers}, status="draft", created_at=now, updated_at=now,
-        ))  # fmt: skip
+        )  # fmt: skip
+        checked = await draft_check.for_draft(session, draft, now, enrollment=enrollment, contact=contact)
+        draft.body = draft.generated_body = checked.text if checked is not None else answer
+        session.add(draft)
 
 
 async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, output: dict[str, Any] | None, error: str | None, now: datetime, partial: bool = False) -> None:

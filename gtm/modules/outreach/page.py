@@ -11,10 +11,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.context import service as context_service
 from gtm.modules.linkedin_send import settings as linkedin_settings, views as linkedin_views
-from gtm.modules.outreach import campaign, capacity, pauses, replies
+from gtm.modules.outreach import campaign, capacity, draft_check, own_mailbox, pauses, replies
 from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord
-from gtm.modules.outreach.schemas import DraftAccount, DraftCard, DraftContact, DraftDetail, ReviewPage
-from gtm.modules.outreach.vocabulary import CHANNEL_LABELS, EMAIL_CHANNELS, OPEN_DRAFT, REPLY_CHANNELS, REPLY_KEY, SHOWN_UPCOMING
+from gtm.modules.outreach.schemas import DraftAccount, DraftCard, DraftContact, DraftDetail, MessageCheck, ReviewPage, SendingFrom
+from gtm.modules.outreach.vocabulary import CHANNEL_LABELS, EMAIL_CHANNELS, OPEN_DRAFT, REPLY_CHANNELS, REPLY_KEY, SHOWN_UPCOMING, WRITTEN_CHANNELS
 from gtm.modules.prospect_runs import email_views
 from gtm.modules.prospect_runs.email_schemas import EmailCheck
 from gtm.modules.prospects.models import ProspectRecord
@@ -44,12 +44,30 @@ async def _email_checks(session: AsyncSession, rows: list[Any], rep: uuid.UUID |
     return await email_views.for_people(session, [(row[2], row[3]) for row in rows if row[0].channel in EMAIL_CHANNELS], rep, now)
 
 
-def _card(row: Any, totals: dict[uuid.UUID, int], sends: dict[uuid.UUID, tuple[str, str | None]] | None = None, checks: dict[uuid.UUID, EmailCheck] | None = None) -> DraftCard:
+async def _how_it_goes(session: AsyncSession, rows: list[Any], now: datetime) -> tuple[dict[uuid.UUID, own_mailbox.Route], dict[uuid.UUID, str]]:
+    """Where each email goes from, and who'd sign it."""
+    routes = await own_mailbox.routes_for(session, [(row[0], row[1]) for row in rows], now)
+    senders = {row[1].sender_id for row in rows if row[1].sender_id}
+    return routes, dict((await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_(senders)))).tuples().all()) if senders else {}
+
+
+def _reads(draft: OutreachDraftRecord, contact: ProspectRecord, enrollment: EnrollmentRecord, route: own_mailbox.Route | None, names: dict[uuid.UUID, str]) -> tuple[str | None, MessageCheck | None]:
+    """What the card shows, and how it reads. A stored draft reads as it will go, and takes that at Approve, so nothing's written just by looking. A rep's own words are left as they typed them."""
+    if draft.channel not in WRITTEN_CHANNELS or draft.status not in OPEN_DRAFT or not (draft.body or "").strip():
+        return draft.body, None
+    checked = draft_check.check_words(draft.body, draft.channel, contact.first_name, names.get(enrollment.sender_id), signed=bool(route and route.signature))
+    return draft.body if draft.edited else checked.text, draft_check.read_out(checked, draft.body, edited=draft.edited)
+
+
+def _card(row: Any, totals: dict[uuid.UUID, int], sends: dict[uuid.UUID, tuple[str, str | None]] | None = None, checks: dict[uuid.UUID, EmailCheck] | None = None, going: tuple[dict[uuid.UUID, own_mailbox.Route], dict[uuid.UUID, str]] = ({}, {})) -> DraftCard:
     draft, enrollment, contact, account, run, step, sequence, inbox_email = row
     watchtower, why = (sends or {}).get(draft.id, (None, None))
+    routes, names = going
+    route = routes.get(draft.id)
+    body, reads = _reads(draft, contact, enrollment, route, names)
     return DraftCard(
         id=draft.id, enrollment_id=draft.enrollment_id, channel=draft.channel, channel_label=CHANNEL_LABELS.get(draft.channel, draft.channel), step_index=draft.step_index, step_total=totals.get(enrollment.version_id, 0), goal=step.goal if step is not None else None, sequence_name=sequence.name, status=draft.status,
-        thread=draft.thread, subject=draft.subject, body=draft.body, ps_line=draft.ps_line, edited=draft.edited, updated_with_signal=draft.updated_with_signal, drafting=draft.drafting_run_id is not None, error=draft.error, opened=draft.opened_at is not None,
+        thread=draft.thread, subject=draft.subject, body=body, ps_line=draft.ps_line, edited=draft.edited, updated_with_signal=draft.updated_with_signal, drafting=draft.drafting_run_id is not None, error=draft.error, opened=draft.opened_at is not None,
         due_at=run.due_at if run is not None else draft.created_at, approved_at=draft.approved_at, scheduled_for=draft.scheduled_for, sent_at=draft.sent_at, hold_reason=draft.hold_reason, task_id=run.task_id if run is not None else None,
         send_via=draft.send_via, inbox_email=inbox_email, capacity_wait=draft.capacity_wait, send_note=draft.send_note, bounced=draft.bounced_at is not None, watchtower=watchtower, watchtower_detail=why,
         contact=DraftContact(
@@ -57,6 +75,7 @@ def _card(row: Any, totals: dict[uuid.UUID, int], sends: dict[uuid.UUID, tuple[s
             why_this_person=contact.why_this_person, email_check=(checks or {}).get(contact.id) if draft.channel in EMAIL_CHANNELS else None,
         ),
         account=DraftAccount(id=account.id, name=account.name, domain=account.domain) if account is not None else None,
+        sending_from=SendingFrom(kind=route.kind, email=route.email, note=route.note) if route is not None else None, message_check=reads,
     )  # fmt: skip
 
 
@@ -71,7 +90,8 @@ async def card_of(session: AsyncSession, draft_id: uuid.UUID) -> DraftCard:
     row = (await session.execute(_select().where(_d.id == draft_id))).first()
     if row is None:
         raise NotFound("That draft isn't there any more.")
-    return _card(row, await _totals(session, [row]), await linkedin_views.statuses_for(session, [draft_id]), await _email_checks(session, [row], row[1].sender_id, utc_now_naive()))
+    now = utc_now_naive()
+    return _card(row, await _totals(session, [row]), await linkedin_views.statuses_for(session, [draft_id]), await _email_checks(session, [row], row[1].sender_id, now), await _how_it_goes(session, [row], now))
 
 
 async def detail_of(session: AsyncSession, draft_id: uuid.UUID, now: datetime) -> DraftDetail:
@@ -105,9 +125,10 @@ async def build(session: AsyncSession, actor: Actor, rep_id: uuid.UUID | None, t
     totals = await _totals(session, [*rows, *sent])
     sends = await linkedin_views.statuses_for(session, [row[0].id for row in [*rows, *sent]])
     checks = await _email_checks(session, rows, rep, now)
+    going = await _how_it_goes(session, [*rows, *sent], now)
     groups: dict[str, list[DraftCard]] = {"replies": [], "due_today": [], "overdue": [], "approved": [], "upcoming": [], "watchtower": []}
     for row in rows:
-        card = _card(row, totals, sends, checks)
+        card = _card(row, totals, sends, checks, going)
         due = row[4].due_at if row[4] is not None else row[0].created_at
         if card.status == "approved" and card.watchtower == "Waiting":
             groups["watchtower"].append(card)
@@ -127,7 +148,7 @@ async def build(session: AsyncSession, actor: Actor, rep_id: uuid.UUID | None, t
     return ReviewPage(
         paused=await pauses.open_for_rep(session, rep), reply_decisions=await replies.for_rep(session, rep),
         rep=PersonRef(id=person.id, name=person.name), can_choose_rep=actor.is_admin, starts=await campaign.starts_for(session, actor, rep), finished=await campaign.finished_for(session, rep), replies=groups["replies"], due_today=groups["due_today"], overdue=groups["overdue"],
-        approved=groups["approved"], upcoming=groups["upcoming"][:SHOWN_UPCOMING], sent_today=[_card(row, totals, sends) for row in sent], waiting_for_watchtower=groups["watchtower"], watchtower_on=await linkedin_settings.sending_on(session, rep), waiting_for_room=waiting, inbox_note=None if able else "None of these inboxes can send today, so emails and new campaigns wait. Connect one or check its warm-up in Settings → My outreach inboxes.",
+        approved=groups["approved"], upcoming=groups["upcoming"][:SHOWN_UPCOMING], sent_today=[_card(row, totals, sends, None, going) for row in sent], waiting_for_watchtower=groups["watchtower"], watchtower_on=await linkedin_settings.sending_on(session, rep), waiting_for_room=waiting, inbox_note=None if able else "None of these inboxes can send today, so emails and new campaigns wait. Connect one or check its warm-up in Settings → My outreach inboxes.",
     )  # fmt: skip
 
 

@@ -7,6 +7,7 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 from gtm.modules.engagement.schemas import EngagementBrief
+from gtm.modules.outreach.schemas import MessageCheck, SendingFrom
 from gtm.platform.schemas import PersonRef
 from gtm.platform.types import UtcDatetime
 
@@ -20,6 +21,8 @@ class CycleAttachment(BaseModel):
 class CycleCard(BaseModel):
     """One thing on the Deal cycle tab: a message, an invite or a document."""
 
+    sending_from: SendingFrom | None = Field(None, description="For an email: where it goes from. Always the sender's own mailbox.")
+    message_check: MessageCheck | None = Field(None, description="How the words read, while they can still change.")
     id: uuid.UUID
     type: str = Field(description="email, invite, doc or roi_model")
     deal_id: uuid.UUID

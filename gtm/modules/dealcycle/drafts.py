@@ -9,16 +9,17 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from pydantic import BaseModel, Field
-from sqlalchemy import Boolean, String, Text, column, func, select, table
+from sqlalchemy import String, Text, column, func, select, table
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.gmail import Gmail, GmailError, build_raw, plain_links
 from gtm.integrations.google_workspace import GoogleError, TokenSource, Workspace
-from gtm.modules.dealcycle import guards, intake, ladder, singles, store, tell
+from gtm.modules.dealcycle import guards, intake, ladder, reading, singles, store, tell
 from gtm.modules.dealcycle.models import DealDocumentRecord, DealDraftRecord
 from gtm.modules.dealcycle.vocabulary import APPROVED, DOC_APPROVED, DOC_PENDING, DOC_READY, DOC_SKIPPED, DRAFT, EMAIL, FAILED, INVITE, ITEM_DRAFT, NEEDS_PRICING, OPEN_DRAFTS, SENDING, SENT, SKIPPED
 from gtm.modules.deals.models import DealRecord
+from gtm.modules.outreach import own_mailbox
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sourcing.models import StudioRunRecord
 from gtm.platform.auth import Actor
@@ -30,7 +31,6 @@ logger = logging.getLogger(__name__)
 _d = DealDraftRecord
 _doc = DealDocumentRecord
 _AGENT_SAID_PRICING = re.compile(r"contains_pricing\W+true", re.I)
-_connections = table("user_email_connections", column("user_id", UUID(as_uuid=True)), column("email_address", String), column("is_active", Boolean))
 _activities = table(
     "activities", column("id", UUID(as_uuid=True)), column("deal_id", UUID(as_uuid=True)), column("type", String), column("source", String), column("medium", String), column("content", Text), column("email_message_id", String), column("email_subject", String),
     column("email_from", String), column("email_to", Text), column("email_cc", Text), column("created_at"), column("metadata", JSONB), column("created_by_id", UUID(as_uuid=True)), column("contact_id", UUID(as_uuid=True)),
@@ -80,7 +80,9 @@ async def edit(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, body: C
     if body.subject is not None:
         row.subject = body.subject.strip() or None
     if body.body is not None:
-        row.edited = row.edited or body.body != row.body
+        # Saving what the card showed, which was the draft tidied, isn't a rep changing it.
+        shown = (await reading.check_draft(session, row)).text
+        row.edited = row.edited or body.body.strip() not in ((row.body or "").strip(), shown.strip())
         row.body = body.body
     if body.to is not None:
         row.to_emails = [email.strip().lower() for email in body.to if "@" in email]
@@ -154,6 +156,15 @@ async def approve_pricing(session: AsyncSession, actor: Actor, draft_id: uuid.UU
     return row
 
 
+async def _reads_right(session: AsyncSession, row: DealDraftRecord) -> None:
+    """A stored draft takes the safe fixes. A rep's own words are never changed for them, and what stops them comes back to fix."""
+    checked = await reading.check_draft(session, row)
+    if stops := (checked.stops if row.edited else checked.stops_after_fix):
+        raise Unprocessable(stops[0])
+    if not row.edited:
+        row.body = row.generated_body = checked.text
+
+
 async def approve(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, now: datetime) -> DealDraftRecord:
     """A rep's click is the only thing that sends anything (rule 1). The worker sends it within a minute, from their own inbox."""
     row, _ = await _draft(session, actor, draft_id)
@@ -165,6 +176,8 @@ async def approve(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, now:
         raise Conflict("It's still being rewritten, so what's showing is about to change.")
     if row.channel == EMAIL and (not row.to_emails or not (row.body or "").strip()):
         raise Unprocessable("It needs someone to go to, and some words.")
+    if row.channel == EMAIL:
+        await _reads_right(session, row)
     row.status, row.approved_by_id, row.approved_at, row.error, row.updated_at = APPROVED, actor.user_id, now, None, now
     await ladder.resolve(session, ITEM_DRAFT, str(row.id), now)
     await session.commit()
@@ -278,10 +291,16 @@ async def _record(session: AsyncSession, row: DealDraftRecord, sender: str, mess
 
 
 async def _send_email(session: AsyncSession, row: DealDraftRecord, gmail: Gmail, tokens: TokenSource, now: datetime) -> None:
-    sender = await session.scalar(select(_connections.c.email_address).where(_connections.c.user_id == row.sender_id, _connections.c.is_active.is_(True)).limit(1))
+    # Their main mailbox, the same one the token below is for. Never an outreach inbox.
+    sender = (await own_mailbox.main_addresses(session, [row.sender_id])).get(row.sender_id)
     name = await session.scalar(select(UserRecord.name).where(UserRecord.id == row.sender_id))
     if not sender:
         raise GoogleError("They have no Google inbox connected. Connect it in Settings, then approve this again.")
+    checked = await reading.check_draft(session, row)
+    if stops := (checked.stops if row.edited else checked.stops_after_fix):
+        raise GoogleError(stops[0])
+    if not row.edited:
+        row.body = checked.text
     raw = build_raw(from_email=sender, from_name=name, to=", ".join(row.to_emails), cc=", ".join(row.cc_emails or []) or None, subject=row.subject or "", body=_with_attachments(row), in_reply_to=row.in_reply_to, formatted=True)
     token = await tokens.access_token(row.sender_id)
     sent = await gmail.send(token, raw, row.thread_id)

@@ -8,7 +8,9 @@ import {
 import { isApiError } from "@/shared/api/http";
 import { formatDateTime, formatRelative } from "@/shared/lib/format";
 import { Button, Field, Input, Kbd, Popover, PopoverContent, PopoverTrigger, Skeleton, Textarea, toast } from "@/shared/ui";
-import { CONNECT_LIMIT } from "@/features/reach/reach";
+import { MessageCheckBox } from "@/features/reach/MessageCheckBox";
+import { CONNECT_LIMIT, messageRows } from "@/features/reach/reach";
+import { SendingFrom } from "@/features/reach/SendingFrom";
 import { EmailCheckBox } from "../prospects/EmailCheckBox";
 import { PauseCampaignButton } from "./PauseCampaignButton";
 import { roleLabel } from "./roleLabel";
@@ -116,7 +118,9 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
   const [busy, setBusy] = useState(false);
   const editable = !readOnly && card.status === "draft" && card.channel !== "call_task" && !card.drafting;
   const dirty = subject !== (card.subject ?? "") || body !== (card.body ?? "");
-  const approvable = editable && (card.channel === "linkedin_connect" || body.trim().length > 0);
+  // What's typed but not saved yet is checked when it's saved, and again by the server at Approve.
+  const held = !dirty && Boolean(card.message_check?.stops.length);
+  const approvable = editable && !held && (card.channel === "linkedin_connect" || body.trim().length > 0);
 
   useEffect(() => {
     let live = true;
@@ -184,6 +188,7 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
     <div className="flex flex-col gap-4 border-t border-line-subtle bg-surface px-4 py-3 md:flex-row">
       <Context card={card} detail={detail} readOnly={readOnly} onChanged={onChanged} onSkipped={onDone} />
       <div className="flex min-w-0 flex-1 flex-col gap-2">
+        {card.sending_from ? <SendingFrom from={card.sending_from} /> : null}
         {card.error ? <p className="text-xs break-words text-danger">{card.error}</p> : null}
         {card.status === "held" && card.hold_reason ? <p className="text-xs break-words text-warning">{card.hold_reason}</p> : null}
         {card.drafting ? <p className="text-sm text-fg-muted">Studio's writing this. It appears here when it's done.</p> : null}
@@ -205,8 +210,17 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
               <p className="text-xs text-fg-muted">Replies in the same thread.</p>
             ) : null}
             <Field label={card.channel === "linkedin_connect" ? `Connection note (${body.length}/${CONNECT_LIMIT})` : "Message"} hint={card.body === null && !card.drafting && editable ? "No draft yet. Studio writes it the night before it's due, or you can write your own." : undefined}>
-              <Textarea data-tour="draft-body" rows={8} value={body} readOnly={!editable} onChange={(event) => setBody(event.target.value)} onBlur={() => void act(save, "Your changes didn't save")} />
+              <Textarea data-tour="draft-body" rows={messageRows(body, 8)} value={body} readOnly={!editable} onChange={(event) => setBody(event.target.value)} onBlur={() => void act(save, "Your changes didn't save")} />
             </Field>
+            {editable && !dirty ? (
+              <MessageCheckBox
+                check={card.message_check}
+                onTake={(text) => {
+                  setBody(text);
+                  void act(() => editOutreachDraft(card.id, { subject, body: text }), "Your changes didn't save");
+                }}
+              />
+            ) : null}
             {card.ps_line ? <p className="text-sm break-words text-fg-muted">{card.ps_line}</p> : null}
             {card.status === "draft" && card.send_note ? <p className="rounded-md border border-line bg-surface-overlay px-3 py-2 text-sm text-fg">{card.send_note}</p> : null}
           </>
@@ -244,7 +258,7 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
                 ) : (
                   <>
                     <span className="text-xs text-fg-muted">
-                      {card.status === "scheduled" && card.scheduled_for ? `Goes ${formatDateTime(card.scheduled_for)}${card.inbox_email ? ` from ${card.inbox_email}` : ""}.` : (card.send_note ?? "Finding it a slot.")}
+                      {card.status === "scheduled" && card.scheduled_for ? `Goes ${formatDateTime(card.scheduled_for)}${(card.sending_from?.email ?? card.inbox_email) ? ` from ${card.sending_from?.email ?? card.inbox_email}` : ""}.` : (card.send_note ?? "Finding it a slot.")}
                     </span>
                     {card.capacity_wait ? <span data-tour="draft-send-manually"><SendManually card={card} onOpened={onChanged} /></span> : null}
                   </>

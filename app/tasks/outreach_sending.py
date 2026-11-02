@@ -30,9 +30,13 @@ async def _with_sessions(work) -> dict:
 
 @celery_app.task(name="app.tasks.outreach_sending.send_outreach_email", bind=True, soft_time_limit=50, time_limit=58)
 def send_outreach_email(self) -> dict:
+    from app.tasks.deal_cycle import ConnectionTokens
     from gtm.modules.outreach.sender import run_sends
 
-    return _run_async_task(_with_sessions(run_sends))
+    async def work(sessions, gmail, now) -> dict:
+        return await run_sends(sessions, gmail, now, tokens=ConnectionTokens)
+
+    return _run_async_task(_with_sessions(work))
 
 
 @celery_app.task(name="app.tasks.outreach_sending.sync_outreach_inboxes", bind=True, soft_time_limit=150, time_limit=170)

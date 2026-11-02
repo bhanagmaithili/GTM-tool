@@ -1,4 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
 import { ExternalLink, Send } from "lucide-react";
 import { useState } from "react";
 
@@ -8,11 +7,15 @@ import { EmailCheckBox } from "@/features/prospects/EmailCheckBox";
 import { gmailDraft, MAX_GMAIL_BODY } from "@/features/prospects/links";
 import { useGetProspect, useGetProspectReach } from "@/shared/api/generated/prospects/prospects";
 import { createActivity, saveEmailLog } from "@/shared/api/legacyCalls";
-import { gmailConnectUrl, gmailStatus, sendEmail, type EmailSend } from "@/shared/api/legacyWork";
+import { gmailConnectUrl, sendEmail, type EmailSend } from "@/shared/api/legacyWork";
 import { useMe } from "@/shared/session/me";
 import { Button, Dialog, Field, Input, Textarea, toast } from "@/shared/ui";
 import { GuardFooter } from "./GuardFooter";
-import { useCloseGuard, type EmailTarget } from "./reach";
+import { MessageCheckBox } from "./MessageCheckBox";
+import { SendingFrom } from "./SendingFrom";
+import { useOwnMailbox } from "./useOwnMailbox";
+import { useMessageCheck } from "./useMessageCheck";
+import { messageRows, useCloseGuard, type EmailTarget } from "./reach";
 
 const list = (addresses: string) => addresses.split(",").map((address) => address.trim()).filter(Boolean);
 const message = (error: unknown, fallback: string) => (error instanceof Error && error.message ? error.message : fallback);
@@ -25,7 +28,7 @@ export function EmailDialog({ target, onClose }: { target: EmailTarget; onClose:
   const { data: me } = useMe();
   const prospect = useGetProspect(prospectId, { query: { enabled: known } });
   const reach = useGetProspectReach(prospectId, { query: { enabled: known, staleTime: 30_000 } });
-  const gmail = useQuery({ queryKey: ["gmail-status"], queryFn: gmailStatus, staleTime: 5 * 60_000 });
+  const mailbox = useOwnMailbox();
   const refresh = useRefreshTouches();
   const p = prospect.data;
   const [typedTo, setTo] = useState<string | null>(null);
@@ -41,8 +44,8 @@ export function EmailDialog({ target, onClose }: { target: EmailTarget; onClose:
 
   const readOnly = Boolean(me?.impersonated_by);
   const stopped = reach.data && !reach.data.email.live ? reach.data.email.reason : null;
-  const connected = Boolean(gmail.data?.connected);
-  const canSend = connected && Boolean(gmail.data?.has_send_scope);
+  const { connected, canSend } = mailbox;
+  const reads = useMessageCheck(body, "email", target.prospectId, !readOnly && !stopped);
   const ready = to.trim() && subject.trim() && body.trim();
   const dirty = !opened && body !== (target.body ?? "") && Boolean(body.trim());
   const guard = useCloseGuard(dirty, onClose);
@@ -51,11 +54,7 @@ export function EmailDialog({ target, onClose }: { target: EmailTarget; onClose:
   const flagged = Boolean(check && includes(to, p?.email) && (check.doubts?.length || (check.state && check.state !== "none")));
   const name = target.name ?? p?.name;
   const title = target.reply ? (name ? `Reply to ${name}` : "Reply") : name ? `Email ${name}` : "New email";
-  const description = readOnly
-    ? "You're viewing as someone else, so this is read-only."
-    : canSend && !stopped
-      ? `From your Gmail: ${gmail.data?.email_address ?? "your own address"}. It goes on their timeline.`
-      : undefined;
+  const description = readOnly ? "You're viewing as someone else, so this is read-only." : canSend && !stopped ? "It goes on their timeline." : undefined;
 
   const send = async () => {
     setSending(true);
@@ -139,13 +138,13 @@ export function EmailDialog({ target, onClose }: { target: EmailTarget; onClose:
       <Button variant="ghost" onClick={guard.close}>
         {opened ? "Close" : "Cancel"}
       </Button>
-      {opened && gmail.data && !connected && known ? (
+      {opened && mailbox.loaded && !connected && known ? (
         <Button variant={canSend ? "secondary" : "primary"} loading={sending} onClick={() => void markSent()}>
           Mark sent
         </Button>
       ) : null}
       {canSend ? (
-        <Button variant="primary" disabled={!ready || refused || (known && reach.isPending)} loading={sending} onClick={() => void send()}>
+        <Button variant="primary" disabled={!ready || refused || Boolean(reads?.stops.length) || (known && reach.isPending)} loading={sending} onClick={() => void send()}>
           <Send /> Send
         </Button>
       ) : null}
@@ -153,7 +152,7 @@ export function EmailDialog({ target, onClose }: { target: EmailTarget; onClose:
   );
 
   return (
-    <Dialog open onOpenChange={(next) => !next && !sending && guard.close()} title={title} description={description} className="w-[min(40rem,calc(100vw-2rem))]" footer={footer}>
+    <Dialog open onOpenChange={(next) => !next && !sending && guard.close()} title={title} description={description} aside={mailbox.from && !stopped && !readOnly ? <SendingFrom from={mailbox.from} /> : null} className="w-[min(44rem,calc(100vw-2rem))]" footer={footer}>
       {stopped ? (
         <p role="alert" className="rounded-md bg-warning-soft px-3 py-2 text-sm text-fg">
           {stopped} Nothing can be sent to them from the CRM.
@@ -161,7 +160,7 @@ export function EmailDialog({ target, onClose }: { target: EmailTarget; onClose:
       ) : (
         <div className="flex flex-col gap-3">
           {reach.data?.note ? <p className="rounded-md bg-surface-overlay px-3 py-2 text-sm text-fg-muted">{reach.data.note}</p> : null}
-          {gmail.data && !canSend && !readOnly ? (
+          {mailbox.loaded && !canSend && !readOnly ? (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-surface-overlay px-3 py-2 text-sm text-fg">
               <span>{connected ? "Your Gmail isn't allowed to send from the CRM yet." : "Your Gmail isn't connected, so this can't send from here."} You can still open it in Gmail.</span>
               <Button size="xs" onClick={() => void connect()}>
@@ -211,9 +210,10 @@ export function EmailDialog({ target, onClose }: { target: EmailTarget; onClose:
               <Input value={subject} onChange={(event) => setSubject(event.target.value)} />
             </Field>
             <Field label="Message">
-              <Textarea rows={10} value={body} onChange={(event) => setBody(event.target.value)} />
+              <Textarea rows={messageRows(body, 10)} value={body} onChange={(event) => setBody(event.target.value)} />
             </Field>
           </fieldset>
+          <MessageCheckBox check={reads} onTake={setBody} />
         </div>
       )}
     </Dialog>

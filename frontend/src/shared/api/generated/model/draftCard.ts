@@ -13,10 +13,12 @@ import type { DraftCardError } from './draftCardError';
 import type { DraftCardGoal } from './draftCardGoal';
 import type { DraftCardHoldReason } from './draftCardHoldReason';
 import type { DraftCardInboxEmail } from './draftCardInboxEmail';
+import type { DraftCardMessageCheck } from './draftCardMessageCheck';
 import type { DraftCardPsLine } from './draftCardPsLine';
 import type { DraftCardScheduledFor } from './draftCardScheduledFor';
 import type { DraftCardSendNote } from './draftCardSendNote';
 import type { DraftCardSendVia } from './draftCardSendVia';
+import type { DraftCardSendingFrom } from './draftCardSendingFrom';
 import type { DraftCardSentAt } from './draftCardSentAt';
 import type { DraftCardStepIndex } from './draftCardStepIndex';
 import type { DraftCardSubject } from './draftCardSubject';
@@ -46,6 +48,8 @@ export interface DraftCard {
   id: string;
   /** The outreach inbox it goes, or went, from. */
   inbox_email?: DraftCardInboxEmail;
+  /** How the words read, while they can still change. */
+  message_check?: DraftCardMessageCheck;
   opened: boolean;
   ps_line: DraftCardPsLine;
   scheduled_for: DraftCardScheduledFor;
@@ -53,6 +57,8 @@ export interface DraftCard {
   send_note?: DraftCardSendNote;
   /** gmail_api goes from an outreach inbox. personal is sent by hand from the rep's main mailbox. */
   send_via?: DraftCardSendVia;
+  /** For an email: where it goes from. */
+  sending_from?: DraftCardSendingFrom;
   sent_at: DraftCardSentAt;
   sequence_name: string;
   status: string;

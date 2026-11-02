@@ -201,6 +201,7 @@ class EnrollmentView(BaseModel):
     reviewed: bool = False
     campaign_pause_id: uuid.UUID | None = None
     sender: PersonRef | None
+    sender_email: str | None = Field(None, description="The sender's own mailbox, which this sequence's email goes from.")
     enrolled_at: UtcDatetime
     replied_at: UtcDatetime | None
     reply_tone: str | None

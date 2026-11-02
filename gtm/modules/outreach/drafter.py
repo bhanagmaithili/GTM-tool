@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.studio import StudioError
 from gtm.modules.context import service as context_service
+from gtm.modules.outreach import draft_check
 from gtm.modules.outreach import settings as outreach_settings_module
 from gtm.modules.outreach.models import OutreachDraftRecord
 from gtm.modules.outreach.vocabulary import DRAFT_BATCH, DRAFTER_SLOT, REPLY_CHANNELS, STYLE_EXAMPLES, WRITTEN_CHANNELS
@@ -192,6 +193,8 @@ async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, ou
             draft.error = error or (f"Not written: {said}" if said else "Studio didn't write this one. Regenerate it, or write your own.")
             continue
         draft.subject = None if draft.thread == "reply" else _text(item.get("subject")) if item else None
+        checked = await draft_check.for_draft(session, draft, now, words=body) if body else None
+        body = checked.text if checked is not None else body
         draft.body, draft.generated_body, draft.generated_at = body or "", body or "", now
         draft.edited, draft.edit_distance, draft.error = False, None, None
         draft.prompt_key = prompt_key(draft)

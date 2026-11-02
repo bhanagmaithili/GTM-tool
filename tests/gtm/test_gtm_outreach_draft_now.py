@@ -66,7 +66,7 @@ async def test_one_draft_is_written_at_any_hour_with_no_inbox_and_nothing_goes(d
     answer = {"agent_response": {"files": [], "result": '{"subject": "Quick question", "body": "Hello Test", "inputs": {"touches": []}}', "sessionId": "s1"}, "metadata": {"crm_run_id": studio.agent_calls[0]["metadata"]["crm_run_id"], "job": DRAFTER_SLOT}}
     assert await results.receive(db_session, answer, NIGHT + timedelta(seconds=5)) == {"ok": True}
     draft = await _draft(db_session)
-    assert draft.status == "draft" and draft.subject == "Quick question" and draft.body == "Hello Test" and draft.drafting_run_id is None
+    assert draft.status == "draft" and draft.subject == "Quick question" and "Hello Test" in draft.body and draft.drafting_run_id is None
     # Nothing goes: it isn't approved, and there's no inbox.
     await sender.run_sends(sessions_of(db_session), gmail, NIGHT + timedelta(hours=8))
     assert gmail.sent == [] and (await _draft(db_session)).status == "draft"

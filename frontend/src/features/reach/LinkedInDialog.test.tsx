@@ -14,6 +14,7 @@ const state = vi.hoisted(() => ({
   saveLinkedInStatus: vi.fn(),
   createActivity: vi.fn(),
   refresh: vi.fn(),
+  check: vi.fn(),
 }));
 
 vi.mock("@/shared/api/generated/prospects/prospects", () => ({
@@ -30,6 +31,7 @@ vi.mock("@/shared/api/generated/linkedin-send/linkedin-send", () => ({
 vi.mock("@/shared/api/legacyCalls", () => ({ saveLinkedInStatus: state.saveLinkedInStatus, createActivity: state.createActivity }));
 vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: state.me }) }));
 vi.mock("@/features/calls/useRefreshTouches", () => ({ useRefreshTouches: () => state.refresh }));
+vi.mock("@/shared/api/generated/outreach/outreach", () => ({ checkMessage: state.check }));
 
 const close = vi.fn();
 
@@ -52,6 +54,25 @@ describe("LinkedInDialog", () => {
     state.me = { id: "u1" };
     state.url = "https://www.linkedin.com/in/ana";
     Object.assign(navigator, { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } });
+    state.check.mockResolvedValue({ stops: [], flags: [], fixes: [], fixed_text: null });
+  });
+
+  it("holds Copy and open until a long block or a placeholder is fixed, and can still be marked sent", async () => {
+    state.check.mockResolvedValue({ stops: ["It still has a placeholder in it: {{company}}. Fill that in first."], flags: [], fixes: [], fixed_text: null });
+    show();
+    fireEvent.change(screen.getByLabelText(/Message/), { target: { value: "Hello {{company}}" } });
+    expect(await screen.findByText(/placeholder/)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Copy and open in LinkedIn/ })).toBeNull();
+    expect(screen.getByRole("button", { name: /Copy and open in LinkedIn/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Mark sent" })).toBeEnabled();
+  });
+
+  it("checks a connection request as one and a message as the other", async () => {
+    show();
+    fireEvent.change(screen.getByLabelText(/Message/), { target: { value: "Hello there" } });
+    await waitFor(() => expect(state.check).toHaveBeenCalledWith(expect.objectContaining({ channel: "linkedin_connect", body: "Hello there" })));
+    fireEvent.click(screen.getByRole("radio", { name: "Message" }));
+    await waitFor(() => expect(state.check).toHaveBeenCalledWith(expect.objectContaining({ channel: "linkedin_message" })));
   });
 
   it("says plainly the CRM can't send, and has no Send button", () => {

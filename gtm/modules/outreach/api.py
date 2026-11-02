@@ -5,13 +5,15 @@ import uuid
 
 from fastapi import APIRouter, status
 
-from gtm.modules.outreach import actions, campaign, draft_now, page, replies
+from gtm.modules.outreach import actions, campaign, draft_check, draft_now, page, replies
 from gtm.modules.outreach import settings as outreach_settings_module
 from gtm.modules.outreach.schemas import (
-    BulkApprove, BulkResult, DraftCard, DraftDetail, DraftEdit, DraftNow, FinishedChoice, ReplyChoice, OutreachSettings, OutreachSettingsView, ManualSend, RegenerateDraft, ReviewCount, ReviewPage, StartCampaign, StartResult,
+    BulkApprove, BulkResult, DraftCard, DraftDetail, DraftEdit, DraftNow, FinishedChoice, MessageCheck, MessageToCheck, ReplyChoice, OutreachSettings, OutreachSettingsView, ManualSend, RegenerateDraft, ReviewCount, ReviewPage, StartCampaign, StartResult,
 )  # fmt: skip
+from gtm.modules.prospects.models import ProspectRecord
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
+from gtm.platform.identity import UserRecord
 from gtm.platform.types import utc_now_naive
 
 router = APIRouter(prefix="/outreach", tags=["outreach"])
@@ -21,6 +23,15 @@ router = APIRouter(prefix="/outreach", tags=["outreach"])
 async def get_review_page(session: DbSession, actor: CurrentActor, tz: str | None = None, rep_id: uuid.UUID | None = None) -> ReviewPage:
     """One rep's Review & send: yours, or for an admin, anyone's."""
     return await page.build(session, actor, rep_id, tz, utc_now_naive())
+
+
+@router.post("/message-check", response_model=MessageCheck)
+async def check_message(body: MessageToCheck, session: DbSession, actor: CurrentActor) -> MessageCheck:
+    """How a rep's own typing reads, from their own mailbox, which adds no signature. It spends nothing and changes nothing: the fix is theirs to take."""
+    contact = await session.get(ProspectRecord, body.prospect_id) if body.prospect_id else None
+    sender = await session.get(UserRecord, actor.user_id)
+    checked = draft_check.check_words(body.body, body.channel, contact.first_name if contact else None, sender.name if sender else None)
+    return draft_check.read_out(checked, body.body, edited=True)
 
 
 @router.get("/review/count", response_model=ReviewCount)

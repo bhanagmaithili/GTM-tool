@@ -8,6 +8,7 @@ from typing import Any
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.outreach import message_check
 from gtm.modules.outreach.models import OutreachDraftRecord
 from gtm.modules.outreach.vocabulary import OPEN_DRAFT
 from gtm.modules.sequences.merge import render
@@ -34,6 +35,10 @@ def blank_draft(enrollment: EnrollmentRecord, run: RunRecord, step: StepRecord, 
     if channel != "call_task" and not step.ai_draft:
         words = step.body if step.kind == "email" else step.notes
         body = render(words, values)[0] if words else None
+        if body:
+            # Whether the inbox signs it isn't known yet, so a sign-off waits for when it's read or approved.
+            kind = "email" if channel == "email" else channel
+            body = message_check.check(body, kind=kind, first_name=values.get("first_name"), sender_name=values.get("sender_name"), signed=True).text  # type: ignore[arg-type]
         subject = render(step.subject, values)[0] or None if step.kind == "email" and thread == "new" and step.subject else None
     return _d(
         id=uuid.uuid4(), enrollment_id=enrollment.id, run_id=run.id, contact_id=contact_id, account_company_id=company_id, step_index=run.step_number, channel=channel, thread=thread if channel == "email" else None, subject=subject, body=body,

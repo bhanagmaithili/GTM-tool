@@ -40,6 +40,8 @@ import type {
   KeepPausedBody,
   ListCampaignPausesParams,
   ManualSend,
+  MessageCheck,
+  MessageToCheck,
   OutreachSettings,
   OutreachSettingsView,
   PauseAllResult,
@@ -1792,6 +1794,78 @@ export const useWaiveOutreachInboxWarmup = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getWaiveOutreachInboxWarmupMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * How a rep's own typing reads, from their own mailbox, which adds no signature. It spends nothing and changes nothing: the fix is theirs to take.
+ * @summary Check Message
+ */
+export const getCheckMessageUrl = () => {
+
+
+  
+
+  return `/api/v2/outreach/message-check`
+}
+
+export const checkMessage = async (messageToCheck: MessageToCheck, options?: RequestInit): Promise<MessageCheck> => {
+  
+  return apiFetch<MessageCheck>(getCheckMessageUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      messageToCheck,)
+  }
+);}
+
+
+
+
+export const getCheckMessageMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkMessage>>, TError,{data: MessageToCheck}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof checkMessage>>, TError,{data: MessageToCheck}, TContext> => {
+
+const mutationKey = ['checkMessage'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof checkMessage>>, {data: MessageToCheck}> = (props) => {
+          const {data} = props ?? {};
+
+          return  checkMessage(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CheckMessageMutationResult = NonNullable<Awaited<ReturnType<typeof checkMessage>>>
+    export type CheckMessageMutationBody = MessageToCheck
+    export type CheckMessageMutationError = HTTPValidationError
+
+    /**
+ * @summary Check Message
+ */
+export const useCheckMessage = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkMessage>>, TError,{data: MessageToCheck}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof checkMessage>>,
+        TError,
+        {data: MessageToCheck},
+        TContext
+      > => {
+
+      const mutationOptions = getCheckMessageMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

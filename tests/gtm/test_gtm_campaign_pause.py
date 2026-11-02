@@ -181,11 +181,12 @@ async def test_resuming_writes_held_drafts_again_and_they_need_approving_again(d
 async def test_a_steps_own_fixed_words_are_kept(db_session):
     rep, _, contact, enrollment = await scene(db_session, email_step(ai_draft=False, subject="Hello", body="Fixed words"))
     draft = await draft_of(db_session, contact)
-    assert draft.body == "Fixed words"
+    # The step's words stay. It only gets what the one check on everything that goes out adds.
+    assert draft.body == "Hi Dana,\n\nFixed words"
     view = await pauses.pause_one(db_session, rep, enrollment.id, body(), now())
     await pauses.resume(db_session, rep, view.id, ResumeBody(comment="Carry on"), now())
     await db_session.refresh(draft)
-    assert draft.status == "draft" and draft.body == "Fixed words"
+    assert draft.status == "draft" and draft.body == "Hi Dana,\n\nFixed words"
 
 
 async def test_a_resume_date_makes_a_task_and_keeping_it_paused_moves_it(db_session):

@@ -9,9 +9,11 @@ import type { CycleAttachment } from './cycleAttachment';
 import type { CycleCardBody } from './cycleCardBody';
 import type { CycleCardError } from './cycleCardError';
 import type { CycleCardInvite } from './cycleCardInvite';
+import type { CycleCardMessageCheck } from './cycleCardMessageCheck';
 import type { CycleCardPricingWaitingOn } from './cycleCardPricingWaitingOn';
 import type { CycleCardPromptVersion } from './cycleCardPromptVersion';
 import type { CycleCardSender } from './cycleCardSender';
+import type { CycleCardSendingFrom } from './cycleCardSendingFrom';
 import type { CycleCardSubject } from './cycleCardSubject';
 import type { CycleCardUrl } from './cycleCardUrl';
 import type { CycleCardWhy } from './cycleCardWhy';
@@ -35,6 +37,8 @@ export interface CycleCard {
   flags?: string[];
   id: string;
   invite?: CycleCardInvite;
+  /** How the words read, while they can still change. */
+  message_check?: CycleCardMessageCheck;
   pricing_approved?: boolean;
   pricing_first_approved?: boolean;
   pricing_required?: boolean;
@@ -44,6 +48,8 @@ export interface CycleCard {
   prompt_version: CycleCardPromptVersion;
   rewriting?: boolean;
   sender: CycleCardSender;
+  /** For an email: where it goes from. Always the sender's own mailbox. */
+  sending_from?: CycleCardSendingFrom;
   stage: string;
   stage_label: string;
   status: string;

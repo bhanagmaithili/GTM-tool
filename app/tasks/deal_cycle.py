@@ -28,7 +28,7 @@ class ConnectionTokens:
         from app.models.user_email_connection import UserEmailConnection
         from gtm.integrations.google_workspace import GoogleError
 
-        row = (await self._session.execute(select(UserEmailConnection).where(UserEmailConnection.user_id == user_id, UserEmailConnection.is_active.is_(True)).limit(1))).scalar_one_or_none()
+        row = (await self._session.execute(select(UserEmailConnection).where(UserEmailConnection.user_id == user_id, UserEmailConnection.is_active.is_(True)).order_by(UserEmailConnection.connected_at.asc().nullslast(), UserEmailConnection.id.asc()).limit(1))).scalar_one_or_none()
         if row is None:
             raise GoogleError("No Google account is connected for the person this runs as. They can connect one in Settings.")
         try:
