@@ -30,6 +30,7 @@ import type { AccountDetailMarketingChannel } from './accountDetailMarketingChan
 import type { AccountDetailMarketingOwner } from './accountDetailMarketingOwner';
 import type { AccountDetailMarketingSdr } from './accountDetailMarketingSdr';
 import type { AccountDetailOutboundSummary } from './accountDetailOutboundSummary';
+import type { AccountDetailOutreach } from './accountDetailOutreach';
 import type { AccountDetailOwner } from './accountDetailOwner';
 import type { AccountDetailOwnershipStage } from './accountDetailOwnershipStage';
 import type { AccountDetailPeInvestors } from './accountDetailPeInvestors';
@@ -94,6 +95,8 @@ export interface AccountDetail {
   marketing_sdr: AccountDetailMarketingSdr;
   name: string;
   outbound_summary: AccountDetailOutboundSummary;
+  /** How its campaigns are going. On the list only, and None with nobody in a campaign. */
+  outreach?: AccountDetailOutreach;
   /** The AE; in the Marketing Inbound list (origin=marketing), a shared account's marketing AE. */
   owner: AccountDetailOwner;
   ownership_stage: AccountDetailOwnershipStage;

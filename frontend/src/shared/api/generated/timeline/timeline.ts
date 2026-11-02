@@ -20,7 +20,9 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  CampaignTimeline,
   GetAccountTimelineParams,
+  GetCampaignTimelineParams,
   GetDealTimelineParams,
   GetProspectTimelineParams,
   HTTPValidationError,
@@ -31,6 +33,122 @@ import { apiFetch } from '../../http';
 
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+
+
+/**
+ * Every touch per person, oldest first, for everyone at an account or for the people named.
+ * @summary Get Campaign Timeline
+ */
+export const getGetCampaignTimelineUrl = (params?: GetCampaignTimelineParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ["prospect_id"];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : v.toString());
+      });
+      return;
+    }
+      
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/campaign-timeline?${stringifiedParams}` : `/api/v2/campaign-timeline`
+}
+
+export const getCampaignTimeline = async (params?: GetCampaignTimelineParams, options?: RequestInit): Promise<CampaignTimeline> => {
+  
+  return apiFetch<CampaignTimeline>(getGetCampaignTimelineUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetCampaignTimelineQueryKey = (params?: GetCampaignTimelineParams,) => {
+    return [
+    `/api/v2/campaign-timeline`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getGetCampaignTimelineQueryOptions = <TData = Awaited<ReturnType<typeof getCampaignTimeline>>, TError = HTTPValidationError>(params?: GetCampaignTimelineParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCampaignTimeline>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCampaignTimelineQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCampaignTimeline>>> = ({ signal }) => getCampaignTimeline(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCampaignTimeline>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetCampaignTimelineQueryResult = NonNullable<Awaited<ReturnType<typeof getCampaignTimeline>>>
+export type GetCampaignTimelineQueryError = HTTPValidationError
+
+
+export function useGetCampaignTimeline<TData = Awaited<ReturnType<typeof getCampaignTimeline>>, TError = HTTPValidationError>(
+ params: undefined |  GetCampaignTimelineParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCampaignTimeline>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCampaignTimeline>>,
+          TError,
+          Awaited<ReturnType<typeof getCampaignTimeline>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetCampaignTimeline<TData = Awaited<ReturnType<typeof getCampaignTimeline>>, TError = HTTPValidationError>(
+ params?: GetCampaignTimelineParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCampaignTimeline>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCampaignTimeline>>,
+          TError,
+          Awaited<ReturnType<typeof getCampaignTimeline>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetCampaignTimeline<TData = Awaited<ReturnType<typeof getCampaignTimeline>>, TError = HTTPValidationError>(
+ params?: GetCampaignTimelineParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCampaignTimeline>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Campaign Timeline
+ */
+
+export function useGetCampaignTimeline<TData = Awaited<ReturnType<typeof getCampaignTimeline>>, TError = HTTPValidationError>(
+ params?: GetCampaignTimelineParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCampaignTimeline>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetCampaignTimelineQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
 
 
 

@@ -1,4 +1,5 @@
 import { ChevronDown, Linkedin, Mail, Phone } from "lucide-react";
+import { useEffect, useRef } from "react";
 
 import type { DraftCard } from "@/shared/api/generated/model";
 import { cn } from "@/shared/lib/cn";
@@ -21,6 +22,8 @@ function whenText(card: DraftCard, now: Date): string | null {
 interface Props {
   card: DraftCard;
   open: boolean;
+  /** A link was sent to this one, so it's brought into view. */
+  focused?: boolean;
   selected: boolean;
   readOnly: boolean;
   onToggle: () => void;
@@ -33,12 +36,16 @@ interface Props {
 }
 
 /** One step for one person, in a line, opening to everything you need to approve it. */
-export function DraftRow({ card, open, selected, readOnly, onToggle, onTick, onDone, onChanged, onCall, tour, watchtowerOn }: Props) {
+export function DraftRow({ card, open, focused = false, selected, readOnly, onToggle, onTick, onDone, onChanged, onCall, tour, watchtowerOn }: Props) {
   const now = useNow();
   const Icon = ICON[card.channel] ?? Mail;
+  const row = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (focused) row.current?.scrollIntoView?.({ block: "start" });
+  }, [focused]);
   const canTick = !readOnly && card.status === "draft" && card.channel !== "call_task" && card.opened && !card.drafting && card.body !== null;
   return (
-    <li>
+    <li ref={row}>
       <div className={cn("flex items-center gap-2 px-3 py-2.5", open && "bg-surface-overlay")}>
         {!readOnly && card.status === "draft" && card.channel !== "call_task" ? (
           <Tooltip content={card.opened ? "Select to approve together" : "Open it first"}>

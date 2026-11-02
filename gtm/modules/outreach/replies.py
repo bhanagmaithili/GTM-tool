@@ -21,7 +21,7 @@ from gtm.modules.outreach import pauses, system_tasks
 from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord
 from gtm.modules.outreach.schemas import PauseBody, ReplyChoice, ReplyDecision
 from gtm.modules.outreach.system_tasks import tasks
-from gtm.modules.outreach.vocabulary import OPEN_DRAFT, OPTED_OUT_ACTION, PAUSE_REASONS, REPLY_ACTIONS, REPLY_CATEGORIES, REPLY_CHANNELS, REPLY_EMAIL, REPLY_HOLD, REPLY_KEY, REPLY_SLOT, TASK_SOURCE
+from gtm.modules.outreach.vocabulary import OPEN_DRAFT, OPTED_OUT_ACTION, PAUSE_REASONS, REPLY_ACTIONS, REPLY_CATEGORIES, REPLY_CHANNELS, REPLY_EMAIL, REPLY_HOLD, REPLY_KEY, REPLY_SLOT, TASK_SOURCE, TOUCH_OUTCOMES
 from gtm.modules.prospect_runs import queueing
 from gtm.modules.prospects.commands import PersonFacts, create_prospects
 from gtm.modules.prospects.models import ProspectRecord
@@ -244,7 +244,7 @@ async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, ou
     if reading is None:
         await _could_not_read(session, contact, enrollment, request, now)
     else:
-        await _note_on_activity(session, request["activity_id"], {"reply_category": reading["category"], "reply_summary": reading["summary"], "reply_confidence": reading["confidence"], "reply_suggested_action": reading["suggested_action"]})
+        await _note_on_activity(session, request["activity_id"], {"reply_category": reading["category"], "reply_summary": reading["summary"], "reply_confidence": reading["confidence"], "reply_suggested_action": reading["suggested_action"], "touch_outcome": TOUCH_OUTCOMES.get(reading["category"]) or "none"})
         if reading["category"] == "opt_out":
             await _opted_out(session, contact, enrollment, request, reading, now)
         else:

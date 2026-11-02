@@ -8,6 +8,7 @@ import { useSearchDraft } from "@/shared/lib/useSearchDraft";
 import { Button, Dialog, MultiSelect, Popover, PopoverContent, PopoverTrigger, SearchInput, SelectChip, Toolbar } from "@/shared/ui";
 import { INTENT_LABELS, coloured, dispositionColor, intentColor, statusColor, tierColor } from "./labels";
 import { ProspectCountFilter } from "./ProspectCountFilter";
+import { OUTREACH_FILTERS } from "./outreach";
 import type { AccountListState } from "./useAccountListState";
 
 const SOURCES = [
@@ -93,6 +94,7 @@ export function AccountsToolbar({ state, update, reset, hasFilters, options, sum
       {!marketing ? channel : null}
       {!marketing ? source : null}
       <ProspectCountFilter value={{ pmin: state.pmin, pmax: state.pmax }} onChange={(range) => update(range)} />
+      <SelectChip label="Outreach" options={[{ value: "", label: "Any" }, ...OUTREACH_FILTERS]} value={state.outreach} onChange={(outreach) => update({ outreach: outreach as AccountListState["outreach"] })} />
       <MultiSelect label="HQ" options={[...(options?.continents ?? []), { value: "__empty__", label: "No headquarters" }]} value={state.hq} onChange={(hq) => update({ hq })} />
       <MultiSelect label="Event" options={(options?.events ?? []).map((event) => ({ value: event, label: event }))} value={state.event} onChange={(event) => update({ event })} />
       <MultiSelect label="Disposition" options={[{ value: "__empty__", label: "Unreviewed" }, ...coloured(options?.dispositions, dispositionColor)]} value={state.disposition} onChange={(disposition) => update({ disposition })} />
@@ -106,6 +108,7 @@ export function AccountsToolbar({ state, update, reset, hasFilters, options, sum
     ...MORE_KEYS.filter((key) => state[key].length).map((key) => ({ key, label: `${MORE_LABELS[key]}: ${state[key].length}`, clear: { [key]: [] } })),
     ...(!marketing && state.channel.length ? [{ key: "channel", label: `Channel: ${state.channel.length}`, clear: { channel: [] } }] : []),
     ...(!marketing && state.origin ? [{ key: "origin", label: `Source: ${SOURCES.find((option) => option.value === state.origin)?.label ?? state.origin}`, clear: { origin: "" as const } }] : []),
+    ...(state.outreach && state.view !== "late" ? [{ key: "outreach", label: `Outreach: ${OUTREACH_FILTERS.find((option) => option.value === state.outreach)?.label}`, clear: { outreach: "" as const } }] : []),
     ...((state.pmin || state.pmax) && state.view !== "thin" ? [{ key: "people", label: `Prospects: ${state.pmin || 0} to ${state.pmax || "any"}`, clear: { pmin: "", pmax: "" } }] : []),
   ];
 
