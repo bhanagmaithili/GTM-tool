@@ -50,8 +50,12 @@ DEAL_PROMPTS: dict[str, DealPrompt] = {
     ),
     "deal.intro_email": DealPrompt(
         "SDR intro email", "Confirms the meeting and introduces the AE, with three pre-call questions.", "Pre-meeting: SDR intro", "email", "SDR, AE in copy",
-        f"Confirm the meeting. Introduce the AE as the solution expert. Ask 3 pre-call questions, numbered. Link the explainer video and the package one-pager from sales_library. Under 120 words. {_RULES}",
-        "Hi Dana, looking forward to Tuesday. Ada leads our work with teams like yours and will join. Three quick questions so we use the time well: ...",
+        "Write it in this order, each part its own short paragraph, and nothing else. 1. Confirm the meeting and its day, in one line. 2. Say who joins from Beacon, in one line: the AE by name, as the solution expert. If the AE is also the sender, say you'll join. "
+        "3. Ask 3 pre-call questions: one line saying a reply like 1c, 2b, 3a is all that's needed, then the questions, numbered, one to a line, each with lettered options. "
+        "4. Link the explainer video and the package one-pager from sales_library, in one line, each written as [words](url) so the words are the link, never a bare address. 5. Say to reply with a better time if this one no longer works, in one line. "
+        f"Sign off with the sender's first name. Leave out research about their company, signals and why they might fit: those belong in the brief. Under 120 words. {_RULES}",
+        "Hi Dana,\n\nLooking forward to our introduction on Tuesday, November 10.\n\nAda leads our work with teams like yours and will join as your solution expert.\n\nThree quick questions so we use the time well. A reply like 1c, 2b, 3a is all we need:\n\n1) ...\n2) ...\n3) ...\n\n"
+        "Before we meet, here's a short [explainer video](https://example.com/video) and our [implementation overview](https://example.com/overview).\n\nIf the time no longer works, reply with a better one.\n\nSam",
     ),
     "deal.thanks_answers": DealPrompt(
         "Thanks for answering", "They answered the pre-call questions.", "Pre-meeting: replies", "email", "SDR, AE in copy",

@@ -61,6 +61,13 @@ describe("a card on the Deal cycle tab", () => {
     expect(screen.getByText(/From Ada's own inbox to dana@acme.example/)).toBeInTheDocument();
   });
 
+  it("shows a draft's links on their words, and only web addresses become links", () => {
+    show(<DealCycleCard card={card({ body: "Here's our [explainer video](https://x.example/v) and [bad](javascript:alert(1))." })} onChanged={vi.fn()} />);
+    expect(screen.getByRole("link", { name: "explainer video" })).toHaveAttribute("href", "https://x.example/v");
+    expect(screen.queryByRole("link", { name: "bad" })).not.toBeInTheDocument();
+    expect(screen.getByText(/\[bad\]\(javascript:alert\(1\)\)/)).toBeInTheDocument();
+  });
+
   it("approves, edits and skips", async () => {
     const changed = vi.fn();
     show(<DealCycleCard card={card()} onChanged={changed} />);
