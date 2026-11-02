@@ -1,7 +1,7 @@
 import { keepPreviousData } from "@tanstack/react-query";
 import type { ColumnDef, SortingState } from "@tanstack/react-table";
 import { UsersRound } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 
 import type { ColumnLayout } from "@/shared/lib/columns";
@@ -30,6 +30,7 @@ import { prospectsCsv } from "./exportCsv";
 import { UploadProspectsDialog } from "./UploadProspectsDialog";
 import { columnsForPersona, prospectColumns } from "./prospectColumns";
 import { ProspectBulkBar } from "./ProspectBulkBar";
+import { ProspectSavedViews } from "./ProspectSavedViews";
 import { ProspectStats } from "./ProspectStats";
 import { ProspectStatusDialog } from "./ProspectStatusDialog";
 import { ProspectsToolbar } from "./ProspectsToolbar";
@@ -37,9 +38,8 @@ import { ProspectReviewActions } from "./ProspectReviewActions";
 import { ProspectsActions } from "./ProspectsActions";
 import { fetchMatching, useProspectSelection } from "./useProspectSelection";
 import { PAGE_SIZE, PROSPECT_SORTS, useProspectListState, type ProspectSort } from "./useProspectListState";
-import { useViewCounts } from "./useViewCounts";
+import { useProspectViews } from "./useProspectViews";
 import { ViewTabs } from "./ViewTabs";
-import { applyView, isEdited, viewsFor, type View } from "./views";
 
 const SORT_FOR_COLUMN: Record<string, (desc: boolean) => ProspectSort> = {
   name_asc: (desc) => (desc ? "name_desc" : "name_asc"),
@@ -69,23 +69,7 @@ export function ProspectsPage() {
   const canSales = useCan("review_sales_sourcing");
   const canPartner = useCan("review_partner_sourcing");
   const reviewer = usesReviewerViews(persona, canSales, canPartner);
-  const views = useMemo(() => viewsFor(persona, reviewer), [persona, reviewer]);
-  const [savedView, saveView] = usePreference<string | null>("prospects.view_preset", null);
-  const counts = useViewCounts(views, Boolean(me));
-  const currentView = views.find((view) => view.id === state.view);
-  const pickView = useCallback(
-    (view: View) => {
-      saveView(view.id);
-      update(applyView(state, view));
-    },
-    [saveView, state, update],
-  );
-  // Opening /prospects with nothing in the URL starts on the person's view. A link with filters keeps exactly those.
-  useEffect(() => {
-    if (!me || state.view || location.search) return;
-    const start = views.find((view) => view.id === savedView) ?? views[0];
-    if (start) update(applyView(state, start));
-  }, [location.search, me, savedView, state, update, views]);
+  const { views, counts, currentView, pickView, edited, offerSave, resetView, saved, openSaved, saveCurrent, savedActiveId } = useProspectViews({ me, persona, reviewer, state, update });
   const { data: options } = useGetProspectOptions({ query: { staleTime: FIVE_MINUTES } });
   const { data: team } = useListTeamMembers({ query: { staleTime: FIVE_MINUTES } });
   // Wait for /me so reps don't load everyone's prospects before switching to theirs.
@@ -179,10 +163,6 @@ export function ProspectsPage() {
   };
 
   const everyone = views.find((view) => view.id === "everyone" || view.id === "all");
-  const edited = isEdited(state, currentView);
-  const resetView = () => {
-    if (currentView) update(applyView({ ...state, status: [], call: [], linkedin: [], event: [], channel: [], sequence: [], ae: [], sdr: [], q: "" }, currentView));
-  };
   const empty =
     state.view === "waiting_review" ? (
       <EmptyState title="Nobody is waiting for review." />
@@ -195,7 +175,7 @@ export function ProspectsPage() {
         action={everyone ? <Button onClick={() => pickView(everyone)}>See everyone's</Button> : undefined}
       />
     ) : (
-      <EmptyState title="No people match." action={<Button onClick={resetView}>Clear filters</Button>} />
+      <EmptyState title="No people match." action={edited ? <Button onClick={resetView}>Clear filters</Button> : undefined} />
     );
 
   return (
@@ -224,7 +204,9 @@ export function ProspectsPage() {
           />
         }
       />
-      <ViewTabs views={views} counts={counts} active={state.view} edited={edited} onPick={pickView} onReset={resetView} />
+      <ViewTabs views={views} counts={counts} active={state.view} edited={edited} onPick={pickView} onReset={resetView}>
+        <ProspectSavedViews views={saved.views} activeId={savedActiveId} onOpen={openSaved} onSave={saveCurrent} onDelete={saved.remove} offerSave={offerSave} readOnly={Boolean(me?.impersonated_by)} />
+      </ViewTabs>
       <ProspectsToolbar state={state} update={update} reset={resetView} hasFilters={edited} options={options} team={team} marketing={persona === "marketing"} view={currentView} />
       <ProspectStats
         summary={summary.data}

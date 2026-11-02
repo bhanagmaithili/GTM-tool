@@ -43,7 +43,7 @@ class ProspectListItem(BaseModel):
     persona: str | None
     seniority: str | None
     timezone: str | None
-    status: str | None
+    status: str | None = Field(description="Where they stand: a person's decision, else worked out from deals, meetings and touches.")
     sequence_status: str | None
     call_disposition: str | None
     linkedin_status: str | None

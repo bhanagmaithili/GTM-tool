@@ -17,6 +17,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
+from gtm.modules.migration import titles
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.prospects.persona import classify_persona
 from gtm.modules.prospects.schemas import ProspectDetail, ProspectPatch
@@ -70,9 +71,17 @@ async def email_taken(session: AsyncSession, email: str, *, except_id: uuid.UUID
 
 
 def refresh_derived(p: ProspectRecord, account: AccountRecord | None, changed: set[str], explicit_timezone: bool) -> None:
-    """Re-derive persona and time zone the way the legacy update does."""
+    """Re-derive what follows from the record: persona and time zone as the legacy update does, a role the title says, and whether the phone is known wrong."""
     if changed & {"title", "seniority"}:
         p.persona = classify_persona(p.title, p.seniority)
+    # Nobody should have to pick a role the title already says.
+    if (p.title or "").strip() and not (p.buying_role or "").strip() and "buying_role" not in changed:
+        match, role = titles.read(p.title)
+        p.buying_role, p.persona_match = role, p.persona_match or match
+        mark_provenance(p, ["buying_role", "persona_match"], TITLE_RULE)
+    # A new number hasn't been shown to be wrong.
+    if "phone" in changed:
+        p.phone_status = "unknown"
     if not explicit_timezone and ("phone" in changed or not p.timezone):
         inferred = infer_timezone(
             phone=p.phone,

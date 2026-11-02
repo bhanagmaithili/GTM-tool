@@ -44,14 +44,9 @@ describe("ProspectStatusDialog", () => {
     expect(setAccountStatus).not.toHaveBeenCalled();
   });
 
-  it("moves the account too for statuses flagged updates_account", async () => {
+  it("offers only what a person decides, as the CRM works out the rest", () => {
     open();
-    await userEvent.click(screen.getByRole("radio", { name: /Meeting Booked/ }));
-    expect(screen.getByText(/Acme moves to Meeting Booked as well/)).toBeInTheDocument();
-
-    await userEvent.click(screen.getByRole("button", { name: "Save status" }));
-
-    expect(setProspectStatus).toHaveBeenCalledWith("p1", "meeting_booked", null);
-    expect(setAccountStatus).toHaveBeenCalledWith("a1", "meeting_booked");
+    expect(screen.queryByRole("radio", { name: /Meeting Booked/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /DND/ })).toBeInTheDocument();
   });
 });
