@@ -155,7 +155,7 @@ export function ProspectDetailsPanel({ prospect: p, options, team, canEdit, canA
             value={p.linkedin_url}
             display={
               linkedin ? (
-                <a href={linkedin} target="_blank" rel="noreferrer" className="truncate text-accent hover:underline" onClick={(event) => event.stopPropagation()}>
+                <a href={linkedin} target="_blank" rel="noreferrer" className="block truncate text-accent hover:underline" onClick={(event) => event.stopPropagation()}>
                   {linkedin.replace(/^https?:\/\/(www\.)?/, "")}
                 </a>
               ) : undefined

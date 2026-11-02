@@ -10,6 +10,7 @@ import { OptionTag } from "../ProspectCells";
 import { ProspectReviewActions } from "../ProspectReviewActions";
 import { primaryAction } from "./nextStep";
 
+const STEP_WORDS: Record<string, string> = { linkedin: "LinkedIn", whatsapp: "WhatsApp" };
 const touch = (t: EngagementTouch | null | undefined, now: Date) => (t ? `${t.label} ${formatRelative(t.at, now)}` : null);
 
 interface Props {
@@ -66,7 +67,7 @@ export function NowCard({ prospect: p, options, now, canCall, canEdit, isOwner, 
       </Button>
     ) : action?.kind === "step" ? (
       <Button size="sm" variant="primary" data-tour="prospect-now-primary" onClick={() => (action.channel === "call" ? onCallStep(action.taskId) : onTouchStep(action.channel as TouchChannel, action.taskId))}>
-        Do the step: {humanize(action.channel)}
+        Do the step: {STEP_WORDS[action.channel] ?? humanize(action.channel)}
       </Button>
     ) : action?.kind === "sequence" ? (
       <Button size="sm" variant="primary" data-tour="prospect-now-primary" onClick={onSequence}>
@@ -94,7 +95,7 @@ export function NowCard({ prospect: p, options, now, canCall, canEdit, isOwner, 
         </div>
         {button}
       </div>
-      {!untouched ? (
+      {!untouched && e?.state !== "not_started" ? (
         <p className="text-sm text-fg-muted">
           {us ? `Us: ${us}` : "Nothing from us yet"} · {them ? `Them: ${them}` : "Nothing from them yet"}
         </p>
