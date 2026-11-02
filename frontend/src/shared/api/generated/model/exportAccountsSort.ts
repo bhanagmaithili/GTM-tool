@@ -20,4 +20,5 @@ export const ExportAccountsSort = {
   intent_desc: 'intent_desc',
   touched_asc: 'touched_asc',
   touched_desc: 'touched_desc',
+  late_desc: 'late_desc',
 } as const;

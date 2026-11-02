@@ -34,6 +34,10 @@ event?: string[];
  */
 channel?: string[];
 account_id?: string | null;
+/**
+ * late: a campaign step more than a working day past due and not done.
+ */
+outreach?: 'late' | null;
 origin?: 'marketing' | 'all' | null;
 followup?: 'today' | 'overdue' | 'week' | null;
 calls?: 'never' | '3plus' | null;

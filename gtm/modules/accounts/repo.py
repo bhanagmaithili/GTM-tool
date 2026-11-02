@@ -21,6 +21,8 @@ from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.accounts.schemas import AccountSort
 from gtm.modules.dealcycle.vocabulary import CLOSED
 from gtm.modules.marketing.channels import channel_clause
+from gtm.modules.timeline.pace import late_before
+from gtm.modules.timeline.rollup import account_rollup
 from gtm.modules.accounts.vocabulary import (
     EMPTY,
     INACTIVE_STATUSES,
@@ -78,6 +80,8 @@ class AccountFilters:
     domain_unresolved: bool | None = None
     # True: a live deal someone is working now.
     open_deal: bool | None = None
+    # How its campaigns are going: late, on_time, not_started, finished, or none.
+    outreach: str | None = None
     ids: tuple[uuid.UUID, ...] = field(default_factory=tuple)
 
 
@@ -150,6 +154,15 @@ def _values_or_empty(col, values: tuple[str, ...]):
     return or_(*clauses) if clauses else None
 
 
+def _outreach_clause(status: str):
+    """Not started counts as on time: nothing's overdue on it either."""
+    accounts = account_rollup(late_before(utc_now_naive())).subquery()
+    if status == "none":
+        return AccountRecord.id.not_in(select(accounts.c.company_id))
+    wanted = ("on_time", "not_started") if status == "on_time" else (status,)
+    return AccountRecord.id.in_(select(accounts.c.company_id).where(accounts.c.status.in_(wanted)))
+
+
 def apply_filters(stmt: Select, filters: AccountFilters) -> Select:
     a = AccountRecord
     if filters.ids:
@@ -212,6 +225,8 @@ def apply_filters(stmt: Select, filters: AccountFilters) -> Select:
         stmt = stmt.where(in_marketing_inbound() if filters.origin == "marketing" else or_(outside_marketing_only(), has_open_deal()))
     if filters.open_deal is not None:
         stmt = stmt.where(has_open_deal() if filters.open_deal else ~has_open_deal())
+    if filters.outreach:
+        stmt = stmt.where(_outreach_clause(filters.outreach))
     if filters.batch_id:
         stmt = stmt.where(a.sourcing_batch_id == filters.batch_id)
     if filters.enriched is not None:
@@ -241,6 +256,9 @@ _LIST_COLUMNS = 9
 
 def apply_sort(stmt: Select, sort: AccountSort) -> Select:
     a = AccountRecord
+    if sort == "late_desc":
+        accounts = account_rollup(late_before(utc_now_naive())).subquery()
+        return stmt.outerjoin(accounts, accounts.c.company_id == a.id).order_by(func.coalesce(accounts.c.late, 0).desc(), func.lower(a.name), a.id)
     order = {
         "recent": (a.created_at.desc(),),
         "updated": (a.updated_at.desc(),),

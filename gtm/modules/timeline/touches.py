@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
 
+from gtm.modules.outreach.linkedin_rules import WAITING_ACCEPT
 from gtm.modules.outreach.vocabulary import REPLY_CATEGORIES, TOUCH_OUTCOMES
 from gtm.modules.sequences.vocabulary import ENROLLMENT_STATUSES, MANUAL_TASK, OPEN_ENROLLMENT, OPEN_RUN, STOP_REASONS
 from gtm.platform.domains import is_ours
@@ -39,6 +40,7 @@ _LINKEDIN_ANSWERS = (("linkedin connect accepted", POSITIVE), ("meeting rejected
 _STATUS_OUTCOMES = {"interested": POSITIVE, "not_interested": NEGATIVE, "wrong_person": NEGATIVE, "meeting_booked": MEETING, "bounced": NEGATIVE}
 _HISTORY_STATUSES = frozenset({"sent", "replied", *_STATUS_OUTCOMES})
 ACCEPTED_LINK = frozenset({"connected", "messaged", "replied"})
+ACCEPTED_LABEL, BOUNCED_LABEL = "Accepted on LinkedIn", "Bounced"
 _ACCEPTED_LOGGED = frozenset({"accepted", "follow_up"})
 _LOGGED_OUTCOMES = {"meeting_booked": MEETING, "meeting_rejected": NEGATIVE}
 _STOPPED_FOR_GOOD = frozenset({"unsubscribed", "do_not_contact", "not_interested", "bounced"})
@@ -75,6 +77,7 @@ class PersonRow:
     touches: list[Touch] = field(default_factory=list)
     earlier: int = 0
     current: Current | None = None
+    pace: Any = None
 
 
 def _meta(row: Any, key: str) -> Any:
@@ -157,7 +160,7 @@ def _from_activities(activities: list[Any], email: str | None, names: dict[uuid.
             if read == "bounce":
                 _answer(touches, NEGATIVE, row, "email")
                 if (touch := _last_of(touches, "email")) is not None:
-                    touch.reply_label = "Bounced"
+                    touch.reply_label = BOUNCED_LABEL
             elif read == "answer":
                 _answer(touches, _outcome_of_answer(row), row)
             elif read == "touch":
@@ -203,7 +206,7 @@ def _apply_linkedin(touches: list[Touch], contact: Any, link: Any | None) -> Non
         touches.sort(key=lambda touch: touch.at or datetime.min)
         linkedin = [touch for touch in touches if touch.channel == "linkedin"]
     if accepted and linkedin and linkedin[0].state == SENT:
-        linkedin[0].state, linkedin[0].reply_label = POSITIVE, "Accepted on LinkedIn"
+        linkedin[0].state, linkedin[0].reply_label = POSITIVE, ACCEPTED_LABEL
     if logged in _LOGGED_OUTCOMES and linkedin and linkedin[-1].state == SENT:
         linkedin[-1].state, linkedin[-1].reply_label = _LOGGED_OUTCOMES[logged], logged.replace("_", " ").capitalize()
 
@@ -223,8 +226,8 @@ def _apply_contact_marks(touches: list[Touch], contact: Any) -> None:
         last.state, last.reply_label = outcome, {POSITIVE: "Positive reply", NEGATIVE: "Not interested", MEETING: "Meeting booked"}[outcome]
 
 
-def _apply_campaign(touches: list[Touch], enrollment: Any, steps: list[Any], runs: list[Any], tasks: dict[Any, Any], summary_of: Any) -> Current:
-    """Where a campaign's steps add to what's already logged: the step's name on what it sent, and what's still to come. Manual LinkedIn steps follow their task."""
+def _apply_campaign(touches: list[Touch], enrollment: Any, steps: list[Any], runs: list[Any], tasks: dict[Any, Any], summary_of: Any, link: Any | None = None) -> Current:
+    """Where a campaign's steps add to what's already logged: the step's name on what it sent, and what's still to come. Manual LinkedIn steps follow their task, and a message waiting for an acceptance is still to come until they accept."""
     by_activity = {touch.activity_id: touch for touch in touches if touch.activity_id}
     by_number = {run.step_number: run for run in runs}
     names = {index + 1: summary_of(step, index == 0) for index, step in enumerate(steps)}
@@ -249,8 +252,10 @@ def _apply_campaign(touches: list[Touch], enrollment: Any, steps: list[Any], run
                 touches.append(Touch(channel=channel, at=task.completed_at, step_name=name))
         elif side and (task is None or task.status == "open"):
             coming.append(Touch(channel=channel, at=run.due_at, state=PLANNED, step_name=name))
+        elif run and run.outcome == WAITING_ACCEPT and open_ and not (link and link.status in ACCEPTED_LINK):
+            coming.append(Touch(channel=channel, at=None, state=PLANNED, step_name=name))
         elif run and run.status == "bounced":
-            touches.append(Touch(channel=channel, at=run.done_at, state=NEGATIVE, step_name=name, reply_label="Bounced"))
+            touches.append(Touch(channel=channel, at=run.done_at, state=NEGATIVE, step_name=name, reply_label=BOUNCED_LABEL))
         elif run and run.status in ("sent", "done"):
             touches.append(Touch(channel=channel, at=run.done_at, step_name=name))
         elif run and run.status in OPEN_RUN:
@@ -290,7 +295,7 @@ def build(contact: Any, activities: list[Any], names: dict[uuid.UUID, str], *, l
     _apply_linkedin(touches, contact, link)
     current = None
     if enrollment is not None:
-        current = _apply_campaign(touches, enrollment, steps or [], runs or [], tasks or {}, summary_of or (lambda _step, _first: None))
+        current = _apply_campaign(touches, enrollment, steps or [], runs or [], tasks or {}, summary_of or (lambda _step, _first: None), link)
     _apply_contact_marks(touches, contact)
     earlier = max(0, len(touches) - MOST_TOUCHES)
     return PersonRow(touches=touches[-MOST_TOUCHES:], earlier=earlier, current=current)

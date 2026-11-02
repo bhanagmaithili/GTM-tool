@@ -20,6 +20,9 @@ from gtm.modules.accounts.intent import intent_score_subquery, journey_subquery
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.accounts.repo import AccountFilters, apply_filters, visible_accounts
 from gtm.modules.accounts.vocabulary import ENGAGED_DISPOSITIONS, INTENT_HOT, INTENT_WARM, JOURNEY_STAGES, UNRESOLVED_DOMAIN_SUFFIX
+from gtm.modules.timeline.pace import late_before
+from gtm.modules.timeline.rollup import account_rollup
+from gtm.platform.types import utc_now_naive
 
 _contacts = table("contacts", column("company_id", UUID))
 
@@ -68,7 +71,20 @@ async def summarize(session: AsyncSession, filters: AccountFilters) -> dict:
         "watch": watch,
         **await _recotap_counts(session, filters),
         **await _agent_counts(session, filters),
+        **await _outreach_counts(session, filters),
     }
+
+
+async def _outreach_counts(session: AsyncSession, filters: AccountFilters) -> dict:
+    by_outreach = _filtered(replace(filters, outreach=None)).subquery()
+    accounts = account_rollup(late_before(utc_now_naive())).subquery()
+    late, on_time, none = (
+        await session.execute(
+            select(_n(accounts.c.status == "late"), _n(accounts.c.status.in_(("on_time", "not_started"))), _n(accounts.c.company_id.is_(None)))
+            .select_from(by_outreach.outerjoin(accounts, accounts.c.company_id == by_outreach.c.id))
+        )
+    ).one()
+    return {"outreach_late": int(late or 0), "outreach_on_time": int(on_time or 0), "outreach_none": int(none or 0)}
 
 
 async def _agent_counts(session: AsyncSession, filters: AccountFilters) -> dict:

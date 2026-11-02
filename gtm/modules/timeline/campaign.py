@@ -10,17 +10,19 @@ from sqlalchemy import String, Text, column, func, select, table
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.outreach.models import ContactLinkedInLinkRecord
+from gtm.modules.outreach.models import ContactLinkedInLinkRecord, OutreachDraftRecord
+from gtm.modules.outreach.vocabulary import OPEN_DRAFT
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences import engine
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, StepRecord
 from gtm.modules.sequences.service import summarize as step_summary
+from gtm.modules.timeline import pace as pacing
 from gtm.modules.timeline import touches as builder
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import BadRequest
 from gtm.platform.identity import UserRecord
-from gtm.platform.types import UtcDatetime
+from gtm.platform.types import UtcDatetime, utc_now_naive
 
 router = APIRouter(prefix="/campaign-timeline", tags=["timeline"])
 
@@ -33,6 +35,7 @@ _a = table(
 )  # fmt: skip
 _l = ContactLinkedInLinkRecord
 _e = EnrollmentRecord
+_d = OutreachDraftRecord
 
 
 class TouchOut(BaseModel):
@@ -56,6 +59,24 @@ class CampaignState(BaseModel):
     next_at: UtcDatetime | None
 
 
+class PaceStep(BaseModel):
+    run_id: uuid.UUID
+    kind: str
+    number: int
+    of: int | None
+    name: str | None
+    due_at: UtcDatetime | None
+    draft_id: uuid.UUID | None = Field(description="Its draft on Review & send, for a reviewed campaign's email or LinkedIn message.")
+    sender_id: uuid.UUID | None = Field(description="Whose Review & send it's on.")
+
+
+class PersonPace(BaseModel):
+    state: Literal["late", "on_time", "not_started", "positive", "negative", "replied", "bounced", "meeting", "paused", "finished", "none"]
+    late_days: int | None = Field(description="Working days past due, on the oldest step not done.")
+    step: PaceStep | None = Field(description="The oldest step still to do.")
+    act: Literal["step", "response"] | None = Field(description="What's waiting on the rep: that step, or a response to read.")
+
+
 class PersonTouches(BaseModel):
     prospect_id: uuid.UUID
     name: str
@@ -63,6 +84,7 @@ class PersonTouches(BaseModel):
     touches: list[TouchOut]
     earlier: int = Field(description="Older touches left off the row.")
     current: CampaignState | None = Field(description="Their latest campaign. None if they've never been in one.")
+    pace: PersonPace = Field(description="How it's going with them, and what's waiting on the rep.")
 
 
 class TimelineSummary(BaseModel):
@@ -110,6 +132,7 @@ async def read(session: AsyncSession, people: list[ProspectRecord]) -> list[tupl
     runs: dict[uuid.UUID, list[RunRecord]] = {}
     tasks: dict[Any, Any] = {}
     steps_by_version: dict[uuid.UUID, list[StepRecord]] = {}
+    drafts: dict[uuid.UUID, uuid.UUID] = {}
     if picked:
         for run in await session.scalars(select(RunRecord).where(RunRecord.enrollment_id.in_([e.id for e in picked]))):
             runs.setdefault(run.enrollment_id, []).append(run)
@@ -118,6 +141,7 @@ async def read(session: AsyncSession, people: list[ProspectRecord]) -> list[tupl
             tasks[(row.enrollment_id, row.step_id)] = row
         for version in {e.version_id for e in picked if e.version_id}:
             steps_by_version[version] = await engine.steps_of(session, version)
+        drafts = dict((await session.execute(select(_d.run_id, _d.id).where(_d.enrollment_id.in_([e.id for e in picked]), _d.run_id.is_not(None), _d.status.in_(OPEN_DRAFT)))).all())
     links: dict[uuid.UUID, Any] = {}
     for link in await session.scalars(select(_l).where(_l.contact_id.in_(ids))):
         # Any rep's acceptance counts, as the person has accepted someone at Beacon.
@@ -126,14 +150,23 @@ async def read(session: AsyncSession, people: list[ProspectRecord]) -> list[tupl
     authors = {row.created_by_id for rows in activities.values() for row in rows if row.created_by_id}
     names = dict((await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_(authors)))).all()) if authors else {}
     out = []
+    now = utc_now_naive()
     for person in people:
         enrollment = enrollments.get(person.id)
-        row = builder.build(
-            person, activities.get(person.id, []), names, link=links.get(person.id), enrollment=enrollment,
-            steps=steps_by_version.get(enrollment.version_id, []) if enrollment and enrollment.version_id else [], runs=runs.get(enrollment.id, []) if enrollment else [], tasks=tasks, summary_of=step_summary,
-        )  # fmt: skip
+        steps = steps_by_version.get(enrollment.version_id, []) if enrollment and enrollment.version_id else []
+        taken = runs.get(enrollment.id, []) if enrollment else []
+        row = builder.build(person, activities.get(person.id, []), names, link=links.get(person.id), enrollment=enrollment, steps=steps, runs=taken, tasks=tasks, summary_of=step_summary)
+        row.pace = pacing.read(row.touches, enrollment, steps, taken, tasks, drafts, step_summary, now)
         out.append((person, row))
     return out
+
+
+def _pace_out(pace: pacing.Pace) -> PersonPace:
+    step = pace.step
+    return PersonPace(
+        state=pace.state, late_days=pace.late_days, act=pace.act,  # type: ignore[arg-type]
+        step=PaceStep(run_id=step.run_id, kind=step.kind, number=step.number, of=step.of, name=step.name, due_at=step.due_at, draft_id=step.draft_id, sender_id=step.sender_id) if step else None,
+    )  # fmt: skip
 
 
 def _touch_out(touch: builder.Touch, number: int) -> TouchOut:
@@ -147,6 +180,7 @@ async def timeline_for(session: AsyncSession, people: list[ProspectRecord]) -> C
             prospect_id=person.id, name=person.name, title=person.title, earlier=row.earlier,
             touches=[_touch_out(touch, index) for index, touch in enumerate(row.touches, start=row.earlier + 1)],
             current=CampaignState(label=row.current.label, step=row.current.step, of=row.current.of, next_label=row.current.next_label, next_at=row.current.next_at) if row.current else None,
+            pace=_pace_out(row.pace),
         )
         for person, row in built
     ]  # fmt: skip

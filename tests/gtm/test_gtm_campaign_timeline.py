@@ -141,7 +141,7 @@ async def test_a_long_history_keeps_its_latest_touches_and_says_how_many_came_be
 
 async def test_a_campaign_shows_whats_to_come_and_where_it_stands(api, db_session):
     rep = await rep_actor(db_session)
-    await db_session.execute(text("UPDATE users SET heyreach_sender_id = NULL WHERE id = :id"), {"id": rep.user_id})
+    await db_session.execute(text("UPDATE linkedin_send_rep SET enabled = false WHERE user_id = :id"), {"id": rep.user_id})
     company = await company_for(db_session, rep)
     contact = await person(db_session, rep, company, "Dana")
     sequence = await sequence_with(db_session, rep, [connect_step(), email_step(), call_step(1), message_step(1, condition="linkedin_connected"), email_step(2)])

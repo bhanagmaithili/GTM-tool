@@ -1,7 +1,7 @@
 import type { AccountsPersona } from "./persona";
 import type { AccountListState } from "./useAccountListState";
 
-export type ViewId = "mine" | "high_intent" | "quiet" | "never" | "thin" | "everyone" | "no_owner" | "no_sdr" | "no_domain" | "deal_no_owner" | "all" | "marketing" | "marketing_all";
+export type ViewId = "mine" | "high_intent" | "quiet" | "never" | "thin" | "everyone" | "no_owner" | "no_sdr" | "no_domain" | "deal_no_owner" | "late" | "all" | "marketing" | "marketing_all";
 
 export interface View {
   id: ViewId;
@@ -11,13 +11,14 @@ export interface View {
 }
 
 // What a view decides. Everything else (search, a status picked by hand) is the person's.
-const OWNED = { mine: false, sort: "recent", agent_intent: [], touched: "", pmin: "", pmax: "", ae: [], sdr: [], unresolved: "", origin: "", open_deal: "" } satisfies Partial<AccountListState>;
+const OWNED = { mine: false, sort: "recent", agent_intent: [], touched: "", pmin: "", pmax: "", ae: [], sdr: [], unresolved: "", origin: "", open_deal: "", outreach: "" } satisfies Partial<AccountListState>;
 
 const MINE: View = { id: "mine", label: "Mine", patch: { mine: true, sort: "intent_desc" } };
 const HIGH_MINE: View = { id: "high_intent", label: "High intent", patch: { mine: true, agent_intent: ["high"], sort: "intent_desc" } };
 const NEVER_MINE: View = { id: "never", label: "Never touched", patch: { mine: true, touched: "never", sort: "intent_desc" } };
 const THIN_MINE: View = { id: "thin", label: "Thin", patch: { mine: true, pmax: "2", sort: "intent_desc" } };
 const QUIET_MINE: View = { id: "quiet", label: "Quiet", patch: { mine: true, touched: "quiet", sort: "intent_desc" } };
+const LATE_MINE: View = { id: "late", label: "Late", patch: { mine: true, outreach: "late", sort: "late_desc" }, hideWhenZero: true };
 const EVERYONE: View = { id: "everyone", label: "Everyone's", patch: {} };
 const NO_OWNER: View = { id: "no_owner", label: "No owner", patch: { ae: ["__unassigned__"] } };
 
@@ -35,10 +36,11 @@ export function viewsFor(persona: AccountsPersona, reviewer: boolean): View[] {
   if (reviewer) return REVIEWER;
   switch (persona) {
     case "ae":
-      return [MINE, HIGH_MINE, QUIET_MINE, NEVER_MINE, EVERYONE];
+      return [MINE, LATE_MINE, HIGH_MINE, QUIET_MINE, NEVER_MINE, EVERYONE];
     case "lead":
       return [
         { id: "high_intent", label: "High intent", patch: { agent_intent: ["high"], sort: "intent_desc" } },
+        { id: "late", label: "Late", patch: { outreach: "late", sort: "late_desc" }, hideWhenZero: true },
         { id: "quiet", label: "Quiet", patch: { touched: "quiet", sort: "intent_desc" } },
         NO_OWNER,
         { id: "all", label: "All", patch: {} },
@@ -49,7 +51,7 @@ export function viewsFor(persona: AccountsPersona, reviewer: boolean): View[] {
         { id: "marketing_all", label: "All", patch: { origin: "all" } },
       ];
     default:
-      return [MINE, HIGH_MINE, NEVER_MINE, THIN_MINE, EVERYONE];
+      return [MINE, LATE_MINE, HIGH_MINE, NEVER_MINE, THIN_MINE, EVERYONE];
   }
 }
 

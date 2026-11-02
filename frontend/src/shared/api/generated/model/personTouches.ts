@@ -5,6 +5,7 @@
  * OpenAPI spec version: 2
  */
 import type { PersonTouchesCurrent } from './personTouchesCurrent';
+import type { PersonPace } from './personPace';
 import type { PersonTouchesTitle } from './personTouchesTitle';
 import type { TouchOut } from './touchOut';
 
@@ -14,6 +15,8 @@ export interface PersonTouches {
   /** Older touches left off the row. */
   earlier: number;
   name: string;
+  /** How it's going with them, and what's waiting on the rep. */
+  pace: PersonPace;
   prospect_id: string;
   title: PersonTouchesTitle;
   touches: TouchOut[];

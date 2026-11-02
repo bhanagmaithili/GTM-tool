@@ -11,7 +11,7 @@ import { TouchRow } from "./TouchCircles";
 
 const show = (element: ReactElement) => render(element, { wrapper: ({ children }) => <MemoryRouter><TooltipProvider>{children}</TooltipProvider></MemoryRouter> });
 const touch = (number: number, patch: Partial<TouchOut> = {}): TouchOut => ({ number, channel: "email", state: "sent", at: "2026-10-12T09:00:00Z", step_name: null, by: null, first_line: null, reply_label: null, reply_summary: null, activity_id: null, ...patch });
-const row = (touches: TouchOut[], patch: Partial<PersonTouches> = {}): PersonTouches => ({ prospect_id: "p1", name: "Jordan Vale", title: null, touches, earlier: 0, current: null, ...patch });
+const row = (touches: TouchOut[], patch: Partial<PersonTouches> = {}): PersonTouches => ({ prospect_id: "p1", name: "Jordan Vale", title: null, touches, earlier: 0, current: null, pace: { state: "none", late_days: null, step: null, act: null }, ...patch });
 
 describe("TouchRow", () => {
   it("says who hasn't been contacted", () => {

@@ -8,6 +8,7 @@ import { canAssignProspect, canEditProspect } from "@/features/prospects/access"
 import { ProspectBulkBar } from "@/features/prospects/ProspectBulkBar";
 import { prospectColumns } from "@/features/prospects/prospectColumns";
 import { ProspectStatusDialog } from "@/features/prospects/ProspectStatusDialog";
+import { PersonPaceCell } from "@/features/timeline/PersonPaceCell";
 import { summaryLine } from "@/features/timeline/summaryLine";
 import { TouchKey, TouchRow } from "@/features/timeline/TouchCircles";
 import { useProspectSelection } from "@/features/prospects/useProspectSelection";
@@ -44,15 +45,17 @@ export function AccountProspects({ account, onSequence }: Props) {
     setQ(value);
     setOffset(0);
   });
+  const [lateOnly, setLateOnly] = useState(false);
   const [statusFor, setStatusFor] = useState<ProspectListItem | null>(null);
   const { data: options } = useGetProspectOptions({ query: { staleTime: FIVE_MINUTES } });
   const { data: team } = useListTeamMembers({ query: { staleTime: FIVE_MINUTES } });
-  const filters = useMemo(() => ({ account_id: account.id, ...(q ? { q } : {}) }), [account.id, q]);
+  const filters = useMemo(() => ({ account_id: account.id, ...(q ? { q } : {}), ...(lateOnly ? { outreach: "late" as const } : {}) }), [account.id, lateOnly, q]);
   const prospects = useListProspects({ ...filters, limit: PAGE, offset }, { query: { placeholderData: keepPreviousData } });
   const total = prospects.data?.total ?? 0;
   const selection = useProspectSelection(prospects.data?.items, total, filters);
   const timeline = useGetCampaignTimeline({ account_id: account.id });
   const byPerson = useMemo(() => new Map((timeline.data?.rows ?? []).map((row) => [row.prospect_id, row])), [timeline.data]);
+  const late = useMemo(() => (timeline.data?.rows ?? []).filter((row) => row.pace.state === "late").length, [timeline.data]);
   const back = useMemo(() => ({ backTo: `${location.pathname}?tab=prospects`, backLabel: account.name }), [account.name, location.pathname]);
 
   const columns = useMemo(() => {
@@ -67,8 +70,9 @@ export function AccountProspects({ account, onSequence }: Props) {
       now,
     }).filter((column) => column.id && SHOWN.includes(column.id));
     const touches: ColumnDef<ProspectListItem, unknown> = { id: "touches", header: "Touches", cell: ({ row: { original: p } }) => <TouchRow row={byPerson.get(p.id)} back={back} /> };
+    const outreach: ColumnDef<ProspectListItem, unknown> = { id: "outreach", header: "Outreach", cell: ({ row: { original: p } }) => <PersonPaceCell row={byPerson.get(p.id)} back={back} viewer={{ id: me?.id, isAdmin: me?.is_admin, canAct: canEditProspect(me, p) }} /> };
     // Who they are, then how it's gone with them, before the ways to reach them.
-    return [...shown.slice(0, 1), touches, ...shown.slice(1)];
+    return [...shown.slice(0, 1), touches, outreach, ...shown.slice(1)];
   }, [back, byPerson, me, now, options, team]);
 
   return (
@@ -91,7 +95,25 @@ export function AccountProspects({ account, onSequence }: Props) {
       </div>
       {timeline.data?.summary.reached ? (
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-          <p className="text-sm text-fg">{summaryLine(timeline.data.summary)}</p>
+          <p className="text-sm text-fg">
+            {summaryLine(timeline.data.summary)}
+            {late || lateOnly ? (
+              <>
+                {" · "}
+                <button
+                  type="button"
+                  aria-pressed={lateOnly}
+                  className="font-medium text-warning hover:underline"
+                  onClick={() => {
+                    setLateOnly(!lateOnly);
+                    setOffset(0);
+                  }}
+                >
+                  {lateOnly ? "Show everyone" : `${formatNumber(late)} running late`}
+                </button>
+              </>
+            ) : null}
+          </p>
           <TouchKey />
         </div>
       ) : null}

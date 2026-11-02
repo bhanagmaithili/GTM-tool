@@ -9,7 +9,18 @@ from gtm.modules.engagement.schemas import EngagementDetail
 from gtm.platform.schemas import FieldSource, PersonRef
 from gtm.platform.types import UtcDatetime
 
-AccountSort = Literal["recent", "icp_desc", "name_asc", "name_desc", "enriched_first", "unenriched_first", "updated", "intent_desc", "touched_asc", "touched_desc"]
+AccountSort = Literal["recent", "icp_desc", "name_asc", "name_desc", "enriched_first", "unenriched_first", "updated", "intent_desc", "touched_asc", "touched_desc", "late_desc"]
+OutreachStatus = Literal["late", "on_time", "not_started", "finished", "none"]
+
+
+class AccountOutreach(BaseModel):
+    status: OutreachStatus
+    total: int = Field(description="Touches planned across everyone in a campaign here. Steps that can't run for someone aren't counted.")
+    done: int
+    late: int = Field(description="Past due by more than a working day, and not done.")
+    positive: int = Field(description="People whose latest answer was positive, as on the People tab.")
+    negative: int = Field(description="People whose latest answer was negative, as on the People tab.")
+    late_detail: str | None = Field(description='"2 calls, 1 LinkedIn task · oldest 4 days"')
 
 
 class AccountListItem(BaseModel):
@@ -46,6 +57,7 @@ class AccountListItem(BaseModel):
     intent: Literal["hot", "warm", "cold"] | None
     journey_stage: str | None = Field(description="Recotap journey stage (a live deal's stage first).")
     last_touch_at: UtcDatetime | None = Field(description="The team's latest call, email, LinkedIn or WhatsApp touch or meeting.")
+    outreach: AccountOutreach | None = Field(default=None, description="How its campaigns are going. On the list only, and None with nobody in a campaign.")
     held_for_rep_data: bool = Field(default=False, description="The migration's prospecting is holding it until its rep's data is in (spec 31.17).")
     is_customer: bool = Field(default=False, description="A live deal is at Closed Won. Worked out from the deals, not a status.")
 
@@ -73,6 +85,9 @@ class AccountSummary(BaseModel):
     tier_a: int = Field(description="Sourcing 1 put them in tier A.")
     tier_b: int = Field(description="Sourcing 1 put them in tier B.")
     intent_high: int = Field(description="Intent 1's latest score is 6 or more.")
+    outreach_late: int = Field(description="A campaign step is more than a working day past due and not done.")
+    outreach_on_time: int = Field(description="In a campaign, with nothing overdue.")
+    outreach_none: int = Field(description="Nobody here is in a campaign.")
 
 
 class AccountDetail(AccountListItem):
