@@ -7,6 +7,7 @@
 import type { SendingFromEmail } from './sendingFromEmail';
 import type { SendingFromKind } from './sendingFromKind';
 import type { SendingFromNote } from './sendingFromNote';
+import type { SendingFromSignature } from './sendingFromSignature';
 
 /**
  * Where an email goes from, as the sender will really do it.
@@ -17,4 +18,6 @@ export interface SendingFrom {
   kind: SendingFromKind;
   /** Why there's no address. */
   note?: SendingFromNote;
+  /** What goes under the words from this address. */
+  signature?: SendingFromSignature;
 }

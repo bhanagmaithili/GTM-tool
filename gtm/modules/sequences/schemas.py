@@ -212,6 +212,7 @@ class EnrollmentView(BaseModel):
     campaign_pause_id: uuid.UUID | None = None
     sender: PersonRef | None
     sender_email: str | None = Field(None, description="The sender's own mailbox, which this sequence's email goes from.")
+    sender_signature: str | None = Field(None, description="What goes under the words from that mailbox.")
     enrolled_at: UtcDatetime
     replied_at: UtcDatetime | None
     reply_tone: str | None

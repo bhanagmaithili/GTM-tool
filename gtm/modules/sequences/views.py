@@ -117,6 +117,7 @@ async def enrollment_view(session: AsyncSession, enrollment: EnrollmentRecord) -
         campaign_pause_id=await session.scalar(select(CampaignPauseRecord.id).where(CampaignPauseRecord.enrollment_id == enrollment.id, CampaignPauseRecord.resumed_at.is_(None)).limit(1)),
         sender=PersonRef(id=sender.id, name=sender.name) if sender else None, enrolled_at=enrollment.enrolled_at,
         sender_email=await session.scalar(select(connections.c.email_address).where(connections.c.user_id == sender.id, connections.c.is_active.is_(True)).order_by(connections.c.connected_at.asc().nulls_last()).limit(1)) if sender else None,
+        sender_signature=await session.scalar(select(connections.c.signature).where(connections.c.user_id == sender.id, connections.c.is_active.is_(True)).order_by(connections.c.connected_at.asc().nulls_last()).limit(1)) if sender else None,
         replied_at=enrollment.replied_at, reply_tone=enrollment.reply_tone, runs=views,
     )  # fmt: skip
 

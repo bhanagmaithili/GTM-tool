@@ -31,6 +31,7 @@ async def _send_email(session, job) -> None:
     from app.models.activity import Activity
     from app.models.user import User
     from app.services.email_connections import primary_connection_stmt
+    from gtm.integrations.gmail import with_signature
     from gtm.modules.sequences import sending
     from gtm.platform.outbound import BLOCKED_NOTE, may_reach
 
@@ -45,7 +46,7 @@ async def _send_email(session, job) -> None:
     sender = await session.get(User, job.sender_id)
     result, token = await send_gmail_email(
         token_data=connection.token_data, from_email=connection.email_address, from_name=(sender.name if sender else None) or connection.email_address,
-        to=job.to, subject=job.subject, body=job.body, in_reply_to=job.in_reply_to, references=job.in_reply_to, thread_id=job.gmail_thread_id,
+        to=job.to, subject=job.subject, body=with_signature(job.body, connection.signature), in_reply_to=job.in_reply_to, references=job.in_reply_to, thread_id=job.gmail_thread_id,
         include_footer=False, as_person=True, want_message_id=True,
     )  # fmt: skip
     if token != connection.token_data:

@@ -5,7 +5,7 @@ import uuid
 
 from fastapi import APIRouter, status
 
-from gtm.modules.outreach import actions, campaign, draft_check, draft_now, page, replies, tone_read
+from gtm.modules.outreach import actions, campaign, draft_check, draft_now, own_mailbox, page, replies, tone_read
 from gtm.modules.outreach import settings as outreach_settings_module
 from gtm.modules.outreach.schemas import (
     BulkApprove, BulkResult, DraftCard, DraftDetail, DraftEdit, DraftNow, FinishedChoice, MessageCheck, MessageToCheck, ToneReadResult, ReplyChoice, OutreachSettings, OutreachSettingsView, ManualSend, RegenerateDraft, ReviewCount, ReviewPage, StartCampaign, StartResult,
@@ -27,10 +27,11 @@ async def get_review_page(session: DbSession, actor: CurrentActor, tz: str | Non
 
 @router.post("/message-check", response_model=MessageCheck)
 async def check_message(body: MessageToCheck, session: DbSession, actor: CurrentActor) -> MessageCheck:
-    """How a rep's own typing reads, from their own mailbox, which adds no signature. It spends nothing and changes nothing: the fix is theirs to take."""
+    """How a rep's own typing reads, from their own mailbox. It spends nothing and changes nothing: the fix is theirs to take."""
     contact = await session.get(ProspectRecord, body.prospect_id) if body.prospect_id else None
     sender = await session.get(UserRecord, actor.user_id)
-    checked = draft_check.check_words(body.body, body.channel, contact.first_name if contact else None, sender.name if sender else None)
+    signs = await own_mailbox.main_signatures(session, [actor.user_id])
+    checked = draft_check.check_words(body.body, body.channel, contact.first_name if contact else None, sender.name if sender else None, signed=actor.user_id in signs)
     return draft_check.read_out(checked, body.body, edited=True)
 
 

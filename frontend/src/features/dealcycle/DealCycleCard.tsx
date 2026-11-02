@@ -9,7 +9,7 @@ import type { CycleCard } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
 import { MessageCheckBox } from "@/features/reach/MessageCheckBox";
 import { useToneGate } from "@/features/reach/useToneGate";
-import { SendingFrom } from "@/features/reach/SendingFrom";
+import { SendingFrom, SignedWith } from "@/features/reach/SendingFrom";
 import { Badge, Button, Field, Input, MessageEditor, MessageText, Tag, toast } from "@/shared/ui";
 
 const ICON = { email: Mail, invite: CalendarPlus, doc: FileText, roi_model: Sheet };
@@ -150,6 +150,7 @@ export function DealCycleCard({ card, tour, onChanged }: { card: CycleCard; tour
           {card.rewriting ? <p className="text-fg-muted">Being rewritten…</p> : <p className="whitespace-pre-wrap break-words text-fg" data-tour="cycle-body"><MessageText text={card.body ?? ""} /></p>}
         </div>
       )}
+      <SignedWith signature={card.sending_from?.signature} />
       {card.can_act && !finished && !editing ? (
         <MessageCheckBox
           check={card.message_check}

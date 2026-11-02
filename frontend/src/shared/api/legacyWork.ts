@@ -89,11 +89,22 @@ export interface GmailStatus {
   connected: boolean;
   has_send_scope?: boolean;
   email_address?: string | null;
+  signature?: string | null;
 }
 
 /** Whether your Gmail is connected and allowed to send (no tokens leave the server). */
 export function gmailStatus() {
   return apiFetch<GmailStatus>("/api/v1/personal-email-sync/status");
+}
+
+/** What goes under everything sent from your main mailbox. */
+export function saveMainSignature(signature: string) {
+  return apiFetch<{ signature: string | null }>("/api/v1/personal-email-sync/signature", { method: "PUT", body: JSON.stringify({ signature }) });
+}
+
+/** A marked test to your own address, from your main mailbox. */
+export function sendMainTestMail() {
+  return apiFetch<{ to: string; sent_from: string }>("/api/v1/personal-email-sync/test-mail", { method: "POST" });
 }
 
 /** Google's consent page for connecting (or re-granting) your Gmail. */

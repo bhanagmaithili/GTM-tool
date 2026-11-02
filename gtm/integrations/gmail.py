@@ -121,6 +121,12 @@ def _html_line(line: str) -> str:
     return "".join(parts)
 
 
+def with_signature(body: str, signature: str | None) -> str:
+    """What goes out from a mailbox with a signature. Words that already end with it aren't signed twice."""
+    words = (signature or "").strip()
+    return body if not words or body.rstrip().endswith(words) else f"{body.rstrip()}\n\n{words}"
+
+
 def has_formatting(text: str) -> bool:
     """Bold, a link on words or a list. A bare address isn't: every mail reader makes that a link."""
     return bool(_MARKDOWN_LINK.search(text) or _BOLD.search(text) or any(_BULLET_LINE.match(line) or _NUMBER_LINE.match(line) for line in text.splitlines()))

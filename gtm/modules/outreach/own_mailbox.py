@@ -67,6 +67,15 @@ async def main_addresses(session: AsyncSession, user_ids: Iterable[uuid.UUID | N
     return dict(rows.tuples().all())
 
 
+async def main_signatures(session: AsyncSession, user_ids: Iterable[uuid.UUID | None]) -> dict[uuid.UUID, str]:
+    """What each person's main mailbox signs with. The same mailbox main_addresses says sends."""
+    wanted = list({user_id for user_id in user_ids if user_id})
+    if not wanted:
+        return {}
+    rows = await session.execute(select(_connections.c.user_id, _connections.c.signature).where(_connections.c.user_id.in_(wanted), _connections.c.is_active.is_(True)).order_by(_connections.c.connected_at.desc()))
+    return {user_id: signature for user_id, signature in rows.tuples().all() if (signature or "").strip()}
+
+
 @dataclass(frozen=True)
 class Route:
     """Where an email is going from, as the sender will do it."""
@@ -109,13 +118,14 @@ async def routes_for(session: AsyncSession, pairs: list[tuple[OutreachDraftRecor
     contacts = [draft.contact_id for draft, _ in emails]
     live = await on_live_deals(session, contacts)
     mains = await main_addresses(session, [enrollment.sender_id for _, enrollment in emails])
+    signs = await main_signatures(session, [enrollment.sender_id for _, enrollment in emails])
     inboxes = {inbox.id: inbox for inbox in (await session.scalars(select(_i))).all()}
     sticky = await _last_inboxes(session, contacts)
     conf = await engine.settings(session)
     outreach, today = outreach_settings(conf), limits.today_of(conf, now)
     routes: dict[uuid.UUID, Route] = {}
     for draft, enrollment in emails:
-        own = Route(OWN_KIND, mains.get(enrollment.sender_id), note=None if mains.get(enrollment.sender_id) else NO_OWN_GMAIL)
+        own = Route(OWN_KIND, mains.get(enrollment.sender_id), signs.get(enrollment.sender_id), note=None if mains.get(enrollment.sender_id) else NO_OWN_GMAIL)
         # What's gone stays as it went. Up to then, the rule for a live deal comes first, ahead of the inbox they wrote to.
         went_from_own = draft.sent_at is not None and draft.outreach_inbox_id is None
         if went_from_own or (draft.sent_at is None and (draft.send_via in (PERSONAL, OWN) or draft.contact_id in live)):
@@ -150,13 +160,14 @@ async def claim(session: AsyncSession, now: datetime, prepare: Callable[[AsyncSe
     conf = await engine.settings(session)
     enrollments = {row.id: row for row in (await session.scalars(select(EnrollmentRecord).where(EnrollmentRecord.id.in_({draft.enrollment_id for draft in due})))).all()}
     mains = await main_addresses(session, [enrollment.sender_id for enrollment in enrollments.values()])
+    signs = await main_signatures(session, [enrollment.sender_id for enrollment in enrollments.values()])
     jobs = []
     busy: set[uuid.UUID] = set()
     for draft in due:
         rep = enrollments[draft.enrollment_id].sender_id if draft.enrollment_id in enrollments else None
         if rep is None or rep not in mains:
             draft.status, draft.send_via, draft.scheduled_for, draft.send_note, draft.updated_at = "approved", None, None, NO_OWN_GMAIL, now
-        elif rep not in busy and (job := await prepare(session, OwnSender(rep, mains[rep]), draft, conf, now)):
+        elif rep not in busy and (job := await prepare(session, OwnSender(rep, mains[rep], signature=signs.get(rep)), draft, conf, now)):
             busy.add(rep)
             jobs.append(job)
     return jobs

@@ -11,10 +11,10 @@ from urllib.parse import urlencode, urlparse
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.integrations.gmail import SCOPES, Gmail, GmailError
+from gtm.integrations.gmail import SCOPES, Gmail, GmailError, build_raw, with_signature
 from gtm.modules.outreach import inbox_limits as limits
 from gtm.modules.outreach.models import InboxConnectRecord, OutreachInboxRecord
-from gtm.modules.outreach.schemas import InboxChange, InboxesOverview, InboxView
+from gtm.modules.outreach.schemas import InboxChange, InboxesOverview, InboxSignature, InboxView, TestMailSent
 from gtm.modules.outreach.settings import PROTECTED_DOMAIN
 from gtm.modules.outreach.vocabulary import INBOX_ACTIVE, INBOX_DISCONNECTED, INBOX_PAUSED, INBOX_WARMING
 from gtm.modules.sequences import engine
@@ -24,6 +24,7 @@ from gtm.platform.auth import Actor
 from gtm.platform.config import get_settings
 from gtm.platform.errors import Conflict, Forbidden, NotFound, Unprocessable
 from gtm.platform.identity import UserRecord
+from gtm.platform.outbound import BLOCKED_NOTE, may_reach
 from gtm.platform.schemas import PersonRef
 from gtm.platform.secrets import seal, unseal
 
@@ -232,6 +233,48 @@ async def refresh_signature(session: AsyncSession, actor: Actor, gmail: Gmail, i
         raise Unprocessable(str(error)) from None
     await session.commit()
     return await overview(session, actor, now)
+
+
+async def change_signature(session: AsyncSession, actor: Actor, inbox_id: uuid.UUID, body: InboxSignature, now: datetime) -> InboxesOverview:
+    """Theirs to write. Refresh still takes what's in Gmail, when they ask for it."""
+    inbox = await _inbox(session, actor, inbox_id)
+    inbox.signature, inbox.updated_at = body.signature.strip() or None, now
+    await session.commit()
+    return await overview(session, actor, now)
+
+
+def test_mail(sent_from: str, first_name: str | None, signature: str | None) -> tuple[str, str]:
+    """(subject, body): marked as a test, and it shows what goes out, signature and all."""
+    hello = f"Hi {first_name}," if first_name else "Hello,"
+    note = "" if signature else "\n\nYou have no signature set for this address yet."
+    return f"[Test] How your email looks from {sent_from}", with_signature(f"{hello}\n\nThis is a **test** from the CRM, to show how your email looks from {sent_from}. Only you got it.{note}", signature)
+
+
+async def send_test(session: AsyncSession, actor: Actor, gmail: Gmail, inbox_id: uuid.UUID, now: datetime) -> TestMailSent:
+    """Only to their own address, and none of an inbox's counts move: it's no draft and no campaign, and the sync only counts mail about someone in the CRM."""
+    inbox = await _inbox(session, actor, inbox_id)
+    if inbox.user_id != actor.user_id:
+        raise Forbidden("A test goes to whoever's inbox it is, so only they can send one.")
+    if inbox.status == INBOX_WARMING:
+        ready = limits.ready_from(inbox)
+        raise Unprocessable(f"It's warming up, so nothing goes from it through the CRM until {ready:%b} {ready.day}.")
+    if inbox.status != INBOX_ACTIVE or not unseal(inbox.oauth_refresh_token):
+        raise Unprocessable("It can't send right now. Connect it again, or ask an admin to resume it.")
+    owner = await session.get(UserRecord, inbox.user_id)
+    to = owner.email if owner else actor.email
+    if not may_reach(to):
+        raise Unprocessable(BLOCKED_NOTE)
+    subject, words = test_mail(inbox.email, (owner.name or "").split(" ")[0] if owner else None, inbox.signature)
+    try:
+        token = await limits.access_token(session, gmail, inbox, now)
+        await gmail.send(token, build_raw(from_email=inbox.email, from_name=owner.name if owner else None, to=to, subject=subject, body=words), None)
+    except GmailError as error:
+        if error.reconnect:
+            limits.mark_disconnected(inbox, str(error), now)
+            await session.commit()
+        raise Unprocessable(str(error)) from None
+    await session.commit()
+    return TestMailSent(to=to, sent_from=inbox.email)
 
 
 async def disconnect(session: AsyncSession, actor: Actor, inbox_id: uuid.UUID, now: datetime) -> InboxesOverview:

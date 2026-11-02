@@ -12,7 +12,7 @@ import { useMe } from "@/shared/session/me";
 import { Button, Dialog, Field, Input, MessageEditor, toast } from "@/shared/ui";
 import { GuardFooter } from "./GuardFooter";
 import { MessageCheckBox } from "./MessageCheckBox";
-import { SendingFrom } from "./SendingFrom";
+import { SendingFrom, SignedWith } from "./SendingFrom";
 import { useOwnMailbox } from "./useOwnMailbox";
 import { useMessageCheck } from "./useMessageCheck";
 import { useToneGate } from "./useToneGate";
@@ -219,6 +219,7 @@ export function EmailDialog({ target, onClose }: { target: EmailTarget; onClose:
             <Field label="Message">
               <MessageEditor minRows={10} aria-label="Message" value={body} onChange={setBody} />
             </Field>
+              <SignedWith signature={mailbox.from?.signature} />
           </fieldset>
           <MessageCheckBox check={reads} onTake={setBody} tone={{ reading: tone.reading, flags: tone.shown(body)?.flags, note: tone.shown(body)?.note }} />
         </div>

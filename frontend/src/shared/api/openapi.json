@@ -13520,6 +13520,18 @@
             "description": "The sender's own mailbox, which this sequence's email goes from.",
             "title": "Sender Email"
           },
+          "sender_signature": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What goes under the words from that mailbox.",
+            "title": "Sender Signature"
+          },
           "sequence_id": {
             "format": "uuid",
             "title": "Sequence Id",
@@ -17236,6 +17248,21 @@
           "name"
         ],
         "title": "InboxRecord",
+        "type": "object"
+      },
+      "InboxSignature": {
+        "properties": {
+          "signature": {
+            "description": "Kept as a message's words are: line breaks, **bold**, [words](url). Empty for none.",
+            "maxLength": 4000,
+            "title": "Signature",
+            "type": "string"
+          }
+        },
+        "required": [
+          "signature"
+        ],
+        "title": "InboxSignature",
         "type": "object"
       },
       "InboxView": {
@@ -37441,6 +37468,18 @@
             ],
             "description": "Why there's no address.",
             "title": "Note"
+          },
+          "signature": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What goes under the words from this address.",
+            "title": "Signature"
           }
         },
         "required": [
@@ -42078,6 +42117,25 @@
           "name"
         ],
         "title": "TemplateOption",
+        "type": "object"
+      },
+      "TestMailSent": {
+        "properties": {
+          "sent_from": {
+            "title": "Sent From",
+            "type": "string"
+          },
+          "to": {
+            "description": "Their own address, the only place a test goes.",
+            "title": "To",
+            "type": "string"
+          }
+        },
+        "required": [
+          "to",
+          "sent_from"
+        ],
+        "title": "TestMailSent",
         "type": "object"
       },
       "ThinAccount": {
@@ -57908,6 +57966,102 @@
         ]
       }
     },
+    "/api/v2/outreach/inboxes/{inbox_id}/signature": {
+      "put": {
+        "operationId": "change_outreach_inbox_signature",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "inbox_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Inbox Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InboxSignature"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboxesOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Outreach Inbox Signature",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/inboxes/{inbox_id}/test-mail": {
+      "post": {
+        "operationId": "send_outreach_inbox_test_mail",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "inbox_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Inbox Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestMailSent"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send Outreach Inbox Test Mail",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
     "/api/v2/outreach/inboxes/{inbox_id}/waive-warmup": {
       "post": {
         "operationId": "waive_outreach_inbox_warmup",
@@ -57953,7 +58107,7 @@
     },
     "/api/v2/outreach/message-check": {
       "post": {
-        "description": "How a rep's own typing reads, from their own mailbox, which adds no signature. It spends nothing and changes nothing: the fix is theirs to take.",
+        "description": "How a rep's own typing reads, from their own mailbox. It spends nothing and changes nothing: the fix is theirs to take.",
         "operationId": "check_message",
         "requestBody": {
           "content": {

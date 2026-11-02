@@ -12,6 +12,7 @@ import type { EnrollmentViewReplyTone } from './enrollmentViewReplyTone';
 import type { RunView } from './runView';
 import type { EnrollmentViewSender } from './enrollmentViewSender';
 import type { EnrollmentViewSenderEmail } from './enrollmentViewSenderEmail';
+import type { EnrollmentViewSenderSignature } from './enrollmentViewSenderSignature';
 import type { EnrollmentViewStopLabel } from './enrollmentViewStopLabel';
 import type { EnrollmentViewStopReason } from './enrollmentViewStopReason';
 import type { EnrollmentViewVersion } from './enrollmentViewVersion';
@@ -29,6 +30,8 @@ export interface EnrollmentView {
   sender: EnrollmentViewSender;
   /** The sender's own mailbox, which this sequence's email goes from. */
   sender_email?: EnrollmentViewSenderEmail;
+  /** What goes under the words from that mailbox. */
+  sender_signature?: EnrollmentViewSenderSignature;
   sequence_id: string;
   sequence_name: string;
   status: string;

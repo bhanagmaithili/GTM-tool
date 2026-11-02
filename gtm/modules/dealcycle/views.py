@@ -90,17 +90,18 @@ async def page(session: AsyncSession, actor: Actor, *, rep_id: uuid.UUID | None,
     people = {row.sender_id for rows in (drafts, failed, sent) for row, _ in rows if row.sender_id}
     names = dict((await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_(people | {person})))).tuples().all())
     mains = await own_mailbox.main_addresses(session, people)
+    signs = await own_mailbox.main_signatures(session, people)
     greeted = await reading.first_names(session, {row.to_emails[0].strip().lower() for rows in (drafts, failed) for row, _ in rows if row.to_emails and len(row.to_emails) == 1})
 
     def draft_card(row: DealDraftRecord, deal: DealRecord) -> CycleCard:
         is_email = row.channel == EMAIL
         # A stored draft reads as it will go, and takes that at Approve, so nothing's written just by looking.
-        checked = reading.check_body(row.body, reading.greeted(row.to_emails, greeted), names.get(row.sender_id), row.prompt_key) if is_email and row.status in OPEN_DRAFTS and (row.body or "").strip() else None
+        checked = reading.check_body(row.body, reading.greeted(row.to_emails, greeted), names.get(row.sender_id), row.prompt_key, signed=row.sender_id in signs) if is_email and row.status in OPEN_DRAFTS and (row.body or "").strip() else None
         shown = row.body if checked is None or row.edited else checked.text
         reads = draft_check.read_out(checked, row.body, edited=row.edited) if checked is not None else None
         address = mains.get(row.sender_id) if row.sender_id else None
         return CycleCard(
-            sending_from=SendingFrom(kind=own_mailbox.OWN_KIND, email=address, note=None if address else "That person's Gmail isn't connected, so this can't go yet.") if is_email else None, message_check=reads,
+            sending_from=SendingFrom(kind=own_mailbox.OWN_KIND, email=address, note=None if address else "That person's Gmail isn't connected, so this can't go yet.", signature=signs.get(row.sender_id)) if is_email else None, message_check=reads,
             id=row.id, type=row.channel, deal_id=deal.id, deal_name=deal.name, stage=deal.stage, stage_label=pipeline.label(deal.stage), account=accounts.get(deal.company_id), why=row.why, prompt_key=row.prompt_key, prompt_title=_title(row.prompt_key), prompt_version=row.prompt_version, status=row.status,
             sender=PersonRef(id=row.sender_id, name=names.get(row.sender_id, "Former teammate")) if row.sender_id else None, to=row.to_emails or [], cc=row.cc_emails or [], subject=row.subject, body=shown, edited=row.edited, attachments=[CycleAttachment(**item) for item in row.attachments or []],
             ae_checklist=row.ae_checklist or [], flags=row.flags or [], invite=row.invite, error=row.error, rewriting=row.drafting_run_id is not None, pricing_required=row.pricing_required, pricing_approved=row.pricing_approved_at is not None, pricing_first_approved=row.pricing_first_at is not None, pricing_waiting_on=_waiting_on(approvers, row.pricing_first_at, approver_names) if row.status == "needs_pricing" else None, can_approve_pricing=row.status == "needs_pricing" and _yours_to_approve(email, approvers, row.pricing_first_at),

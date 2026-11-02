@@ -88,6 +88,7 @@ async def get_personal_email_status(session: DBSession, current_user: CurrentUse
         selected_drive_folder_id=connection.selected_drive_folder_id,
         selected_drive_folder_name=connection.selected_drive_folder_name,
         is_admin_folder=connection.is_admin_folder,
+        signature=connection.signature,
     )
 
 
@@ -206,6 +207,47 @@ async def trigger_personal_email_sync(session: DBSession, current_user: CurrentU
     }
 
 
+@router.put("/signature")
+async def save_personal_signature(session: DBSession, current_user: CurrentUser, payload: dict):
+    """What goes under everything sent from their main mailbox. Kept as a message's words are; empty for none."""
+    result = await session.execute(primary_connection_stmt(current_user.id, active_only=True))
+    connection = result.scalars().first()
+    if not connection:
+        raise ValidationError("Connect your Gmail first.")
+    words = str(payload.get("signature") or "").strip()
+    if len(words) > 4000:
+        raise ValidationError("That signature's too long.")
+    connection.signature, connection.updated_at = words or None, datetime.utcnow()
+    session.add(connection)
+    await session.commit()
+    return {"signature": connection.signature}
+
+
+@router.post("/test-mail")
+async def send_personal_test_mail(session: DBSession, current_user: CurrentUser):
+    """A marked test to their own address, from their main mailbox. It's on nobody's timeline, and counts toward nothing."""
+    from app.clients.gmail_sender import send_gmail_email
+    from gtm.modules.outreach.inboxes import test_mail
+    from gtm.platform.outbound import BLOCKED_NOTE, may_reach
+
+    result = await session.execute(primary_connection_stmt(current_user.id, active_only=True))
+    connection = result.scalars().first()
+    if not connection:
+        raise ValidationError("Connect your Gmail first.")
+    to = connection.email_address
+    if not may_reach(to):
+        raise ValidationError(BLOCKED_NOTE)
+    subject, words = test_mail(to, (current_user.name or "").split(" ")[0] or None, connection.signature)
+    sent, updated_token = await send_gmail_email(token_data=connection.token_data, from_email=to, from_name=current_user.name or to, to=to, subject=subject, body=words, include_footer=False, as_person=True)
+    if updated_token != connection.token_data:
+        connection.token_data, connection.updated_at = updated_token, datetime.utcnow()
+        session.add(connection)
+        await session.commit()
+    if sent.get("status") != "sent":
+        raise ValidationError(sent.get("error") or "Gmail send failed")
+    return {"to": to, "sent_from": to}
+
+
 @router.post("/send")
 async def send_personal_email(
     session: DBSession,
@@ -250,7 +292,7 @@ async def send_personal_email(
         )
 
     from app.clients.gmail_sender import send_gmail_email
-    from gtm.integrations.gmail import plain_links
+    from gtm.integrations.gmail import plain_links, with_signature
     from gtm.modules.outreach import message_check
     from gtm.modules.prospects import reach
 
@@ -276,7 +318,7 @@ async def send_personal_email(
             from_name=current_user.name or connection.email_address,
             to=to,
             subject=subject,
-            body=body,
+            body=with_signature(body, connection.signature),
             cc=cc,
             in_reply_to=in_reply_to,
             references=references,

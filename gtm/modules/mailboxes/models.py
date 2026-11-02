@@ -23,7 +23,7 @@ class NeverLogRecord(Base):
 
 # Every column the mailbox views read, and deliberately not token_data (live OAuth tokens).
 connections = table(
-    "user_email_connections", column("id", UUID(as_uuid=True)), column("user_id", UUID(as_uuid=True)), column("email_address", String),
+    "user_email_connections", column("id", UUID(as_uuid=True)), column("user_id", UUID(as_uuid=True)), column("email_address", String), column("signature", Text),
     column("last_sync_epoch", Integer), column("backfill_completed", Boolean), column("last_error", Text), column("is_active", Boolean),
     column("connected_at", DateTime), column("updated_at", DateTime),
 )  # fmt: skip

@@ -10,7 +10,7 @@ from fastapi.responses import RedirectResponse
 from gtm.integrations.gmail import Gmail, gmail_client
 from gtm.modules.outreach import inboxes
 from gtm.modules.outreach.inboxes import CONNECT_COOKIE, STATE_TTL
-from gtm.modules.outreach.schemas import ConnectLink, InboxChange, InboxesOverview
+from gtm.modules.outreach.schemas import ConnectLink, InboxChange, InboxesOverview, InboxSignature, TestMailSent
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.types import utc_now_naive
@@ -58,6 +58,16 @@ async def waive_outreach_inbox_warmup(inbox_id: uuid.UUID, session: DbSession, a
 @router.post("/{inbox_id}/resume", response_model=InboxesOverview)
 async def resume_outreach_inbox(inbox_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> InboxesOverview:
     return await inboxes.resume(session, actor, inbox_id, utc_now_naive())
+
+
+@router.put("/{inbox_id}/signature", response_model=InboxesOverview)
+async def change_outreach_inbox_signature(inbox_id: uuid.UUID, body: InboxSignature, session: DbSession, actor: CurrentActor) -> InboxesOverview:
+    return await inboxes.change_signature(session, actor, inbox_id, body, utc_now_naive())
+
+
+@router.post("/{inbox_id}/test-mail", response_model=TestMailSent)
+async def send_outreach_inbox_test_mail(inbox_id: uuid.UUID, session: DbSession, actor: CurrentActor, gmail: GoogleMail) -> TestMailSent:
+    return await inboxes.send_test(session, actor, gmail, inbox_id, utc_now_naive())
 
 
 @router.post("/{inbox_id}/refresh-signature", response_model=InboxesOverview)

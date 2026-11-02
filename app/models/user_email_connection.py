@@ -45,6 +45,8 @@ class UserEmailConnection(SQLModel, table=True):
 
     # Health
     last_error: Optional[str] = Field(default=None, sa_column=Column(Text, nullable=True))
+    # What goes under everything sent from this mailbox, kept as a message's words are: line breaks, **bold**, [words](url).
+    signature: Optional[str] = Field(default=None, sa_column=Column(Text, nullable=True))
     is_active: bool = Field(default=True)
 
     # Google Drive folder selection
@@ -89,3 +91,4 @@ class UserEmailConnectionStatus(SQLModel):
     selected_drive_folder_id: Optional[str] = None
     selected_drive_folder_name: Optional[str] = None
     is_admin_folder: bool = False
+    signature: Optional[str] = None

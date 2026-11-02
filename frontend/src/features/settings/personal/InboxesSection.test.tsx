@@ -4,9 +4,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { InboxesOverview, InboxView, MeRead } from "@/shared/api/generated/model";
 import { InboxesSection } from "./InboxesSection";
 
-const api = vi.hoisted(() => ({ data: null as unknown, connect: vi.fn(), change: vi.fn(), disconnect: vi.fn(), refresh: vi.fn(), resume: vi.fn(), waive: vi.fn(), setQueryData: vi.fn() }));
+const api = vi.hoisted(() => ({ data: null as unknown, connect: vi.fn(), change: vi.fn(), disconnect: vi.fn(), refresh: vi.fn(), resume: vi.fn(), waive: vi.fn(), signature: vi.fn(), testMail: vi.fn(), setQueryData: vi.fn() }));
 
-vi.mock("@tanstack/react-query", async (load) => ({ ...(await load<object>()), useQueryClient: () => ({ setQueryData: api.setQueryData }) }));
+vi.mock("@tanstack/react-query", async (load) => ({ ...(await load<object>()), useQueryClient: () => ({ setQueryData: api.setQueryData, invalidateQueries: vi.fn() }) }));
+vi.mock("./MainMailboxCard", () => ({ MainMailboxCard: () => null }));
 vi.mock("@/shared/api/generated/outreach/outreach", () => ({
   useGetOutreachInboxes: () => ({ data: api.data, isLoading: false, error: null }),
   getGetOutreachInboxesQueryKey: () => ["inboxes"],
@@ -14,6 +15,8 @@ vi.mock("@/shared/api/generated/outreach/outreach", () => ({
   changeOutreachInbox: api.change,
   disconnectOutreachInbox: api.disconnect,
   refreshOutreachInboxSignature: api.refresh,
+  changeOutreachInboxSignature: api.signature,
+  sendOutreachInboxTestMail: api.testMail,
   resumeOutreachInbox: api.resume,
   waiveOutreachInboxWarmup: api.waive,
 }));
@@ -27,7 +30,7 @@ const page = () => render(<InboxesSection canEdit me={{ id: "me" } as MeRead} />
 
 describe("Settings: My outreach inboxes", () => {
   beforeEach(() => {
-    for (const mock of [api.connect, api.change, api.disconnect, api.refresh, api.resume, api.waive, api.setQueryData]) mock.mockReset();
+    for (const mock of [api.connect, api.change, api.disconnect, api.refresh, api.resume, api.waive, api.signature, api.testMail, api.setQueryData]) mock.mockReset();
     api.data = overview();
   });
 
@@ -40,6 +43,42 @@ describe("Settings: My outreach inboxes", () => {
     expect(screen.queryByLabelText(/Warm-up start/)).toBeNull();
     expect(screen.queryByLabelText(/Cap for/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Resume" })).toBeNull();
+  });
+
+  it("lets someone write their own signature, and keeps it only when they save", async () => {
+    api.signature.mockResolvedValue(overview());
+    page();
+    const box = screen.getByLabelText("Signature for ada@trybeacon.co") as HTMLTextAreaElement;
+    expect(box.value).toBe("Ada Rep\nBeacon");
+    expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(box, { target: { value: "**Ada** Rep" } });
+    expect(api.signature).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(api.signature).toHaveBeenCalledWith("i1", { signature: "**Ada** Rep" }));
+  });
+
+  it("sends a test to its owner, keeping what's on the screen first, and shows that it went", async () => {
+    api.signature.mockResolvedValue(overview());
+    api.testMail.mockResolvedValue({ to: "ada.rep@beacon.li", sent_from: "ada@trybeacon.co" });
+    page();
+    fireEvent.change(screen.getByLabelText("Signature for ada@trybeacon.co"), { target: { value: "New one" } });
+    fireEvent.click(screen.getByRole("button", { name: /Send test mail/ }));
+    expect((await screen.findByRole("status")).textContent).toMatch(/Test sent to ada\.rep@beacon\.li from ada@trybeacon\.co/);
+    expect(api.signature).toHaveBeenCalledWith("i1", { signature: "New one" });
+    expect(api.testMail).toHaveBeenCalledWith("i1");
+  });
+
+  it("doesn't offer a test from a warming inbox, and says why", () => {
+    api.data = overview({ inboxes: [inbox({ status: "warming" })] });
+    page();
+    expect((screen.getByRole("button", { name: /Send test mail/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getAllByText(/nothing goes from it through the CRM/).length).toBeGreaterThan(0);
+  });
+
+  it("doesn't offer a test from someone else's inbox", () => {
+    api.data = overview({ is_admin: true, inboxes: [inbox({ owner: { id: "other", name: "Bo" } })] });
+    page();
+    expect(screen.queryByRole("button", { name: /Send test mail/ })).toBeNull();
   });
 
   it("says why connecting isn't possible", () => {

@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 
 import { gmailDraft } from "@/features/prospects/links";
 import { MessageCheckBox } from "@/features/reach/MessageCheckBox";
-import { SendingFrom } from "@/features/reach/SendingFrom";
+import { SendingFrom, SignedWith } from "@/features/reach/SendingFrom";
 import { useMessageCheck } from "@/features/reach/useMessageCheck";
 import { useToneGate } from "@/features/reach/useToneGate";
 import { useGetProspect, useGetProspectReach } from "@/shared/api/generated/prospects/prospects";
@@ -206,6 +206,7 @@ export function ReviewEmailDialog({ prospectId, runId, taskId, onClose }: Props)
             </Field>
             <MergeChips onInsert={insert} />
           </fieldset>
+          <SignedWith signature={enrollment?.sender_signature} />
           <MessageCheckBox check={reads} onTake={setBody} tone={{ reading: tone.reading, flags: tone.shown(shownBody)?.flags, note: tone.shown(shownBody)?.note }} />
           {canDraft ? (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line px-3 py-2 text-sm">

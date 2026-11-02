@@ -3,7 +3,7 @@ import { Check, CheckSquare, ExternalLink, FileText, Handshake, Mail, NotebookPe
 import { useState } from "react";
 
 import { MessageCheckBox } from "@/features/reach/MessageCheckBox";
-import { SendingFrom } from "@/features/reach/SendingFrom";
+import { SendingFrom, SignedWith } from "@/features/reach/SendingFrom";
 import { useOwnMailbox } from "@/features/reach/useOwnMailbox";
 import { useToneGate } from "@/features/reach/useToneGate";
 import type { Card } from "@/shared/api/generated/model";
@@ -74,6 +74,7 @@ export function ActionCard({ card, onDecided, writing = false }: { card: Card; o
           <Input aria-label="To" value={draft.to} onChange={(event) => setDraft({ ...draft, to: event.target.value })} className="h-7 text-xs" />
           <Input aria-label="Subject" value={draft.subject} onChange={(event) => setDraft({ ...draft, subject: event.target.value })} className="h-7 text-xs" />
           <MessageEditor aria-label="Email" minRows={6} value={draft.body} onChange={(body) => setDraft({ ...draft, body })} />
+          <SignedWith signature={mailbox.from?.signature} />
         </div>
       ) : (
         <ul className={cn("flex flex-col gap-0.5 px-3 pt-1.5 text-xs", done ? "text-fg-subtle" : "text-fg-muted")}>

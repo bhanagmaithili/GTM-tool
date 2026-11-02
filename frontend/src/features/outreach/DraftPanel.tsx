@@ -10,7 +10,7 @@ import { formatDateTime } from "@/shared/lib/format";
 import { Button, Field, Input, Kbd, MessageEditor, Textarea, toast } from "@/shared/ui";
 import { MessageCheckBox } from "@/features/reach/MessageCheckBox";
 import { CONNECT_LIMIT, messageRows } from "@/features/reach/reach";
-import { SendingFrom } from "@/features/reach/SendingFrom";
+import { SendingFrom, SignedWith } from "@/features/reach/SendingFrom";
 import { useToneGate } from "@/features/reach/useToneGate";
 import { Context, Regenerate } from "./DraftContext";
 import { PauseCampaignButton } from "./PauseCampaignButton";
@@ -140,6 +140,7 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
                 <MessageEditor data-tour="draft-body" aria-label="Message" value={body} readOnly={!editable} onChange={setBody} onBlur={() => void act(save, "Your changes didn't save")} />
               )}
             </Field>
+            <SignedWith signature={card.sending_from?.signature} />
             {editable && !dirty ? (
               <MessageCheckBox
                 check={card.message_check}

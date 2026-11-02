@@ -36,6 +36,7 @@ import type {
   GetReviewPageParams,
   HTTPValidationError,
   InboxChange,
+  InboxSignature,
   InboxesOverview,
   KeepPausedBody,
   ListCampaignPausesParams,
@@ -54,6 +55,7 @@ import type {
   ReviewPage,
   StartCampaign,
   StartResult,
+  TestMailSent,
   ToneReadResult
 } from '.././model';
 
@@ -1799,6 +1801,148 @@ export const useResumeOutreachInbox = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * @summary Change Outreach Inbox Signature
+ */
+export const getChangeOutreachInboxSignatureUrl = (inboxId: string,) => {
+
+
+  
+
+  return `/api/v2/outreach/inboxes/${inboxId}/signature`
+}
+
+export const changeOutreachInboxSignature = async (inboxId: string,
+    inboxSignature: InboxSignature, options?: RequestInit): Promise<InboxesOverview> => {
+  
+  return apiFetch<InboxesOverview>(getChangeOutreachInboxSignatureUrl(inboxId),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      inboxSignature,)
+  }
+);}
+
+
+
+
+export const getChangeOutreachInboxSignatureMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeOutreachInboxSignature>>, TError,{inboxId: string;data: InboxSignature}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof changeOutreachInboxSignature>>, TError,{inboxId: string;data: InboxSignature}, TContext> => {
+
+const mutationKey = ['changeOutreachInboxSignature'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof changeOutreachInboxSignature>>, {inboxId: string;data: InboxSignature}> = (props) => {
+          const {inboxId,data} = props ?? {};
+
+          return  changeOutreachInboxSignature(inboxId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChangeOutreachInboxSignatureMutationResult = NonNullable<Awaited<ReturnType<typeof changeOutreachInboxSignature>>>
+    export type ChangeOutreachInboxSignatureMutationBody = InboxSignature
+    export type ChangeOutreachInboxSignatureMutationError = HTTPValidationError
+
+    /**
+ * @summary Change Outreach Inbox Signature
+ */
+export const useChangeOutreachInboxSignature = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeOutreachInboxSignature>>, TError,{inboxId: string;data: InboxSignature}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof changeOutreachInboxSignature>>,
+        TError,
+        {inboxId: string;data: InboxSignature},
+        TContext
+      > => {
+
+      const mutationOptions = getChangeOutreachInboxSignatureMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Send Outreach Inbox Test Mail
+ */
+export const getSendOutreachInboxTestMailUrl = (inboxId: string,) => {
+
+
+  
+
+  return `/api/v2/outreach/inboxes/${inboxId}/test-mail`
+}
+
+export const sendOutreachInboxTestMail = async (inboxId: string, options?: RequestInit): Promise<TestMailSent> => {
+  
+  return apiFetch<TestMailSent>(getSendOutreachInboxTestMailUrl(inboxId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getSendOutreachInboxTestMailMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendOutreachInboxTestMail>>, TError,{inboxId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof sendOutreachInboxTestMail>>, TError,{inboxId: string}, TContext> => {
+
+const mutationKey = ['sendOutreachInboxTestMail'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof sendOutreachInboxTestMail>>, {inboxId: string}> = (props) => {
+          const {inboxId} = props ?? {};
+
+          return  sendOutreachInboxTestMail(inboxId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SendOutreachInboxTestMailMutationResult = NonNullable<Awaited<ReturnType<typeof sendOutreachInboxTestMail>>>
+    
+    export type SendOutreachInboxTestMailMutationError = HTTPValidationError
+
+    /**
+ * @summary Send Outreach Inbox Test Mail
+ */
+export const useSendOutreachInboxTestMail = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendOutreachInboxTestMail>>, TError,{inboxId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof sendOutreachInboxTestMail>>,
+        TError,
+        {inboxId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getSendOutreachInboxTestMailMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary Waive Outreach Inbox Warmup
  */
 export const getWaiveOutreachInboxWarmupUrl = (inboxId: string,) => {
@@ -1869,7 +2013,7 @@ export const useWaiveOutreachInboxWarmup = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * How a rep's own typing reads, from their own mailbox, which adds no signature. It spends nothing and changes nothing: the fix is theirs to take.
+ * How a rep's own typing reads, from their own mailbox. It spends nothing and changes nothing: the fix is theirs to take.
  * @summary Check Message
  */
 export const getCheckMessageUrl = () => {

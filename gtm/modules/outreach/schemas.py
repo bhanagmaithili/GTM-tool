@@ -61,6 +61,7 @@ class SendingFrom(BaseModel):
     kind: Literal["own", "outreach"]
     email: str | None = Field(description="The address, or None when there's nothing that can send it yet.")
     note: str | None = Field(None, description="Why there's no address.")
+    signature: str | None = Field(None, description="What goes under the words from this address.")
 
 
 class DraftCard(BaseModel):
@@ -281,6 +282,15 @@ class InboxesOverview(BaseModel):
     domains: list[str]
     is_admin: bool
     inboxes: list[InboxView]
+
+
+class InboxSignature(BaseModel):
+    signature: str = Field(max_length=4000, description="Kept as a message's words are: line breaks, **bold**, [words](url). Empty for none.")
+
+
+class TestMailSent(BaseModel):
+    to: str = Field(description="Their own address, the only place a test goes.")
+    sent_from: str
 
 
 class InboxChange(BaseModel):

@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import type { InboxesOverview, InboxView } from "@/shared/api/generated/model";
 import {
-  changeOutreachInbox, connectOutreachInbox, disconnectOutreachInbox, getGetOutreachInboxesQueryKey, refreshOutreachInboxSignature, resumeOutreachInbox, useGetOutreachInboxes, waiveOutreachInboxWarmup,
+  changeOutreachInbox, changeOutreachInboxSignature, connectOutreachInbox, disconnectOutreachInbox, getGetOutreachInboxesQueryKey, refreshOutreachInboxSignature, resumeOutreachInbox, sendOutreachInboxTestMail, useGetOutreachInboxes, waiveOutreachInboxWarmup,
 } from "@/shared/api/generated/outreach/outreach"; // prettier-ignore
 import { isApiError } from "@/shared/api/http";
 import { formatDate, formatRelative } from "@/shared/lib/format";
@@ -13,6 +13,8 @@ import { Badge, Button, Dialog, ErrorState, Input, Skeleton, toast } from "@/sha
 import type { SectionProps } from "@/features/settings/sectionProps";
 import { NumberField } from "@/features/settings/ui/fields";
 import { SettingRow, SettingsCard } from "@/features/settings/ui/SettingsCard";
+import { MainMailboxCard } from "./MainMailboxCard";
+import { SignatureEditor } from "./SignatureEditor";
 
 const STATUS: Record<string, { label: string; tone: "success" | "info" | "warning" | "neutral" }> = {
   active: { label: "Sending", tone: "success" },
@@ -91,15 +93,19 @@ function InboxCard({ inbox, isAdmin, showOwner, defaultCap, onChange }: { inbox:
         </span>
       </SettingRow>
       {connected ? (
-        <SettingRow label="Signature" description={inbox.last_synced_at ? `Mail last read ${formatRelative(inbox.last_synced_at, now)}.` : "From Gmail's settings for this inbox."} stacked>
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <p className="min-w-0 flex-1 text-sm break-words whitespace-pre-line text-fg">{inbox.signature || "None set in Gmail."}</p>
-            {inbox.can_change ? (
-              <Button size="sm" variant="ghost" disabled={busy} onClick={() => void act(() => refreshOutreachInboxSignature(inbox.id), "Signature refreshed")}>
-                <RefreshCw aria-hidden className="size-3.5" /> Refresh
-              </Button>
-            ) : null}
-          </div>
+        <SettingRow label="Signature" description={`Goes under everything from this inbox.${inbox.last_synced_at ? ` Mail last read ${formatRelative(inbox.last_synced_at, now)}.` : ""}`} stacked>
+          <SignatureEditor
+            label={`Signature for ${inbox.email}`}
+            value={inbox.signature}
+            canEdit={inbox.can_change}
+            onSave={async (signature) => onChange(await changeOutreachInboxSignature(inbox.id, { signature }))}
+            onTest={showOwner ? undefined : () => sendOutreachInboxTestMail(inbox.id)}
+            testBlocked={warming ? `It's warming up, so nothing goes from it through the CRM until ${formatDate(inbox.can_send_from)}.` : inbox.status === "paused" ? "It's paused, so nothing goes from it." : null}
+          >
+            <Button size="sm" variant="ghost" disabled={busy} onClick={() => void act(() => refreshOutreachInboxSignature(inbox.id), "Signature taken from Gmail")}>
+              <RefreshCw aria-hidden className="size-3.5" /> Use Gmail's
+            </Button>
+          </SignatureEditor>
         </SettingRow>
       ) : null}
       <Dialog
@@ -154,6 +160,7 @@ export function InboxesSection({ me }: SectionProps) {
         </Button>
       </div>
       {blocked ? <p className="text-sm text-fg-muted">{blocked}</p> : null}
+      <MainMailboxCard />
       {mine.map((inbox) => card(inbox, false))}
       {!mine.length && !others.length ? <p className="text-sm text-fg-muted">No inboxes connected yet.</p> : null}
       {others.length ? <h2 className="pt-2 text-sm font-medium text-fg">Everyone else's</h2> : null}
