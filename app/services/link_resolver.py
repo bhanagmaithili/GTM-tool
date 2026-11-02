@@ -107,7 +107,7 @@ async def _accounts_for(session, emails: list[str], domains: list[str]) -> set[u
         rows = (await session.execute(
             select(Contact.company_id, host).where(Contact.company_id.is_not(None), host.in_(domains)).group_by(Contact.company_id, host).having(func.count() >= IN_USE)
         )).all()  # fmt: skip
-        found.update(company_id for company_id, _ in rows)  # in use by its own contacts, whoever else owns the domain
+        found.update(company_id for company_id, d in rows if owner_of(d, owners) in (None, company_id))  # a domain someone owns links to its owner
     if emails:  # a contact we know, filed under an account, unless their address is another account's
         for company_id, email in (await session.execute(
             select(Contact.company_id, func.lower(Contact.email)).where(Contact.company_id.is_not(None), func.lower(Contact.email).in_(emails))

@@ -48,6 +48,10 @@ async def test_people_filed_under_an_account_find_it_and_a_domain_that_is_anothe
     assert await link_resolver.resolve(db_session, ["x@renamed.example"]) == link_resolver.Link(hub, deal)
     assert await link_resolver.resolve(db_session, ["sam@lone.example"]) == link_resolver.Link(hub, deal)
     assert await link_resolver.resolve(db_session, ["vic@otherwise.example"]) == link_resolver.Link(other, other_deal)
+    # Two of the hub's contacts use the other account's domain: they belong to the hub on a screen, but a call with that domain is still the owner's.
+    await make_prospect(db_session, hub, email="w1@otherwise.example")
+    await make_prospect(db_session, hub, email="w2@otherwise.example")
+    assert await link_resolver.resolve(db_session, ["new@otherwise.example"]) == link_resolver.Link(other, other_deal)
 
 
 async def test_a_customer_with_an_advisor_links_but_an_event_of_three_companies_or_a_title_naming_another_does_not(db_session):
