@@ -45,4 +45,5 @@ export {
   Tooltip,
   TooltipProvider,
 } from "./overlay";
+export { SavedViewsMenu } from "./saved-views-menu";
 export { toast } from "sonner";

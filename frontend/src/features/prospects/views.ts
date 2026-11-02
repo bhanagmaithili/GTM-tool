@@ -11,7 +11,7 @@ export interface View {
 }
 
 // What a view decides. Everything else (search, a status picked by hand) is the person's.
-const OWNED = { mine: false, sort: "recent", calls: "", followup: "", role: [], prospect_status: [], email: [], phone: "", owner: [], account_status: [], origin: "", meetings: false, needs_data: false, campaign: "" } satisfies Partial<ProspectListState>;
+const OWNED = { mine: false, sort: "recent", calls: "", followup: "", role: [], prospect_status: [], email: [], phone: "", owner: [], account_status: [], origin: "", meetings: false, needs_data: false, campaign: "", open_deal: false } satisfies Partial<ProspectListState>;
 
 const WAITING: View = { id: "waiting_review", label: "Waiting for review", patch: { prospect_status: ["pending_review"] } };
 const NO_OWNER: View = { id: "no_owner", label: "No owner", patch: { owner: ["__unassigned__"] } };
@@ -31,7 +31,7 @@ export function viewsFor(persona: AccountsPersona, reviewer: boolean): View[] {
     case "ae":
       return [
         { id: "mine", label: "Mine", patch: { mine: true, sort: "touched" } },
-        { id: "at_deals", label: "At my deals", patch: { mine: true, account_status: ["meeting_booked", "meeting_done", "in_pipeline"], sort: "touched" } },
+        { id: "at_deals", label: "At my deals", patch: { mine: true, open_deal: true, sort: "touched" } },
         { id: "buyers", label: "Buyers & champions", patch: { mine: true, role: ["economic_buyer", "champion"], sort: "touched" } },
         { id: "never_called", label: "Never called", patch: { mine: true, calls: "never", sort: "touched_asc" } },
         { ...WAITING, patch: { ...WAITING.patch, mine: true }, hideWhenZero: true },
@@ -62,7 +62,7 @@ export function viewsFor(persona: AccountsPersona, reviewer: boolean): View[] {
 }
 
 /** The state a view means: its own filters and sort, keeping the search and anything else picked by hand. */
-export function applyView(state: ProspectListState, view: View): ProspectListState {
+export function applyView(state: ProspectListState, view: Pick<View, "patch"> & { id: string }): ProspectListState {
   return { ...state, ...OWNED, ...view.patch, view: view.id, page: 0 } as ProspectListState;
 }
 
@@ -71,5 +71,5 @@ export function isEdited(state: ProspectListState, view: View | undefined): bool
   if (!view) return false;
   const clean = applyView({ ...state, status: [], call: [], linkedin: [], event: [], channel: [], sequence: [], ae: [], sdr: [], q: "" }, view);
   const keys = ["status", "call", "linkedin", "event", "channel", "sequence", "ae", "sdr", "role", "prospect_status", "email", "account_status", "owner"] as const;
-  return Boolean(state.q) || keys.some((key) => state[key].join() !== clean[key].join()) || state.phone !== clean.phone || state.calls !== clean.calls || state.followup !== clean.followup || state.origin !== clean.origin || state.needs_data !== clean.needs_data;
+  return Boolean(state.q) || keys.some((key) => state[key].join() !== clean[key].join()) || state.phone !== clean.phone || state.calls !== clean.calls || state.followup !== clean.followup || state.origin !== clean.origin || state.needs_data !== clean.needs_data || state.open_deal !== clean.open_deal;
 }

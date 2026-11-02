@@ -19,8 +19,9 @@ from gtm.modules.accounts.marketing import MARKETING, outside_marketing_only
 from gtm.modules.accounts.models import AccountRecord as A
 from gtm.modules.accounts.vocabulary import INACTIVE_STATUSES
 from gtm.modules.marketing.channels import channel_clause
-from gtm.modules.prospects import followups
+from gtm.modules.prospects import followups, lifecycle
 from gtm.modules.prospects.models import ProspectRecord as P
+from gtm.modules.prospects.search import search as _search
 from gtm.modules.prospects.vocabulary import (
     GENERIC_LAST_NAME_TOKENS,
     MANUAL_SOURCES,
@@ -29,9 +30,7 @@ from gtm.modules.prospects.vocabulary import (
     ROLE_EMAIL_PATTERNS,
     UNREVIEWED,
 )
-from gtm.modules.sequences.models import EnrollmentRecord
 from gtm.modules.sequences.rules import EMAIL_ELSEWHERE, SENDABLE_GRADES, UNSENDABLE_EMAIL_STATUSES
-from gtm.modules.sequences.vocabulary import OPEN_ENROLLMENT
 from gtm.modules.timeline.pace import late_before
 from gtm.modules.timeline.rollup import late_people
 from gtm.platform.domains import PERSONAL_MAIL
@@ -40,7 +39,6 @@ from gtm.platform.types import utc_now_naive
 
 UNASSIGNED = "__unassigned__"
 EMPTY = "__empty__"
-UNSET = "unset"
 NO_ACCOUNT_STATUS = "none"
 NO_ROLE = "none"
 NOT_PROSPECTED = "none"
@@ -58,7 +56,7 @@ class ProspectFilters:
     owner_ids: tuple[str, ...] = ()  # either slot, AE or SDR
     ae_ids: tuple[str, ...] = ()
     sdr_ids: tuple[str, ...] = ()
-    statuses: tuple[str, ...] = ()  # the prospect's own status
+    statuses: tuple[str, ...] = ()  # the prospect's own status, worked out (lifecycle.py)
     account_statuses: tuple[str, ...] = ()  # the account's status
     personas: tuple[str, ...] = ()
     buying_roles: tuple[str, ...] = ()
@@ -74,8 +72,9 @@ class ProspectFilters:
     outreach: str | None = None
     origin: str | None = None  # None: sales only; "marketing"; "all"
     followup: str | None = None  # "today" | "overdue" | "week"
-    calls: str | None = None  # "never" | "3plus"
+    calls: str | None = None  # "never": nobody ever | "not_since_sdr" | "3plus"
     phone: str | None = None  # "has" | "missing"
+    open_deal: bool = False  # on a live deal someone is working
     needs_data: bool = False
     campaign: str | None = None  # "in"
     meetings_booked: bool = False
@@ -156,46 +155,6 @@ def _hygiene():
     return or_(manual, real)
 
 
-def _search(q: str):
-    """Broad search over name, email, phone, title and company, with a relevance rank."""
-    lowered = " ".join(q.lower().split())
-    escaped = lowered.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-    digits = re.sub(r"\D+", "", q)
-    tokens = [t for t in re.findall(r"[a-z0-9@.+'-]+", lowered) if t]
-    first, last = func.lower(func.coalesce(P.first_name, "")), func.lower(func.coalesce(P.last_name, ""))
-    email, title = func.lower(func.coalesce(P.email, "")), func.lower(func.coalesce(P.title, ""))
-    company = func.lower(func.coalesce(A.name, ""))
-    full = func.lower(func.trim(func.concat(func.coalesce(P.first_name, ""), " ", func.coalesce(P.last_name, ""))))
-    reverse = func.lower(func.trim(func.concat(func.coalesce(P.last_name, ""), " ", func.coalesce(P.first_name, ""))))
-    phone = func.regexp_replace(func.coalesce(P.phone, ""), r"[^0-9]", "", "g")
-    blob = func.concat_ws(" ", first, last, email, func.lower(func.coalesce(P.phone, "")), title, company)
-
-    exact_name = or_(full == lowered, reverse == lowered)
-    email_exact = email == lowered if "@" in lowered else false()
-    email_prefix = email.like(f"{escaped}%", escape="\\")
-    phone_match = phone.like(f"%{digits}%") if len(digits) >= 4 else false()
-    first_last = (
-        and_(first.like(f"{tokens[0]}%"), last.like(f"{tokens[-1]}%")) if len(tokens) >= 2 else false()
-    )
-    every_token = and_(*[blob.like(f"%{t}%") for t in tokens]) if tokens else false()
-    matches = or_(exact_name, email_exact, phone_match, first_last, email_prefix, every_token)
-    rank = case(
-        (exact_name, 0),
-        (email_exact, 1),
-        (phone == digits if len(digits) >= 4 else false(), 2),
-        (first_last, 3),
-        (full.like(f"{escaped}%", escape="\\"), 4),
-        (email_prefix, 5),
-        (company.like(f"{escaped}%", escape="\\"), 6),
-        else_=9,
-    )
-    return matches, rank
-
-
-def _in_campaign():
-    return P.id.in_(select(EnrollmentRecord.contact_id).where(EnrollmentRecord.status.in_(OPEN_ENROLLMENT)))
-
-
 def _has(column):
     return and_(column.is_not(None), column != "")
 
@@ -262,7 +221,6 @@ def apply_filters(stmt: Select, f: ProspectFilters) -> Select:
         stmt = stmt.where(or_(P.assigned_to_id == f.mine_for, P.sdr_id == f.mine_for))
 
     for values, col, empty, empties in (
-        (f.statuses, P.account_status, UNSET, ("",)),
         (f.personas, P.persona, "unknown", ("", "unknown")),
         (f.buying_roles, P.buying_role, NO_ROLE, ("",)),
         (f.call_outcomes, P.call_disposition, UNREVIEWED, ("",)),
@@ -271,6 +229,8 @@ def apply_filters(stmt: Select, f: ProspectFilters) -> Select:
         clause = _with_empty(tuple(values), col, empty, empties) if values else None
         if clause is not None:
             stmt = stmt.where(clause)
+    if f.statuses:
+        stmt = stmt.where(lifecycle.status_clause(f.statuses))
     if f.prospect_statuses:
         stmt = stmt.where(_prospecting_clause(f.prospect_statuses))
     if f.sequence_statuses:
@@ -316,19 +276,23 @@ def apply_filters(stmt: Select, f: ProspectFilters) -> Select:
         if window is not None:
             stmt = stmt.where(window, ~followups.handled(P.__table__, datetime.utcnow()))
     if f.phone == "has":
-        stmt = stmt.where(_has(P.phone))
+        stmt = stmt.where(lifecycle.usable_phone())
     elif f.phone == "missing":
-        stmt = stmt.where(~_has(P.phone))
+        stmt = stmt.where(~lifecycle.usable_phone())
+    if f.open_deal:
+        stmt = stmt.where(lifecycle.on_open_deal())
     if f.needs_data:
         stmt = stmt.where(P.do_not_contact.is_(False), or_(~_has(P.email), ~_has(P.linkedin_url), ~_has(P.title)))
     if f.campaign == "in":
-        stmt = stmt.where(_in_campaign())
+        stmt = stmt.where(lifecycle.in_campaign())
     if f.calls == "never":
-        stmt = stmt.where(call_attempts() == 0)
+        stmt = stmt.where(~lifecycle.ever_called())
+    elif f.calls == "not_since_sdr":
+        stmt = stmt.where(lifecycle.ever_called(), call_attempts() == 0)
     elif f.calls == "3plus":
         stmt = stmt.where(call_attempts() >= 3)
     if f.meetings_booked:
-        stmt = stmt.where(P.sequence_status == "meeting_booked")
+        stmt = stmt.where(lifecycle.has_meeting())
     if f.emails_opened:
         stmt = stmt.where(P.email_open_count > 0)
     return stmt
@@ -358,7 +322,7 @@ async def list_page(session: AsyncSession, f: ProspectFilters, sort: str, limit:
         order = (_search(f.q.strip())[1].asc(), *order)
     owner, sdr = aliased(UserRecord), aliased(UserRecord)
     stmt = (
-        filtered.add_columns(A.name, A.domain, A.additional_domains, A.account_status, owner, sdr, call_attempts(), last_touch())
+        filtered.add_columns(A.name, A.domain, A.additional_domains, A.account_status, owner, sdr, call_attempts(), last_touch(), lifecycle.worked_out_status())
         .outerjoin(owner, owner.id == P.assigned_to_id)
         .outerjoin(sdr, sdr.id == P.sdr_id)
         .order_by(*order)
@@ -372,7 +336,8 @@ async def summarize(session: AsyncSession, f: ProspectFilters) -> dict[str, int]
     start, end = day_bounds(f.tz)
     sub = (
         visible(f)
-        .with_only_columns(P.id, P.next_followup_at, P.sequence_status, P.email_open_count, P.email, P.prospect_status, _in_campaign().label("in_campaign"), call_attempts().label("calls"),
+        .with_only_columns(P.id, P.next_followup_at, P.email_open_count, P.email, P.prospect_status, lifecycle.in_campaign().label("in_campaign"), call_attempts().label("calls"),
+                           lifecycle.ever_called().label("ever_called"), lifecycle.has_meeting().label("has_meeting"),
                            # Checked only where there's a follow-up: a met one isn't due or overdue.
                            case((P.next_followup_at.is_(None), false()), else_=followups.handled(P.__table__, datetime.utcnow())).label("followup_done"))
         .order_by(None)
@@ -384,9 +349,9 @@ async def summarize(session: AsyncSession, f: ProspectFilters) -> dict[str, int]
                 func.count(),
                 func.count().filter(and_(sub.c.next_followup_at >= start, sub.c.next_followup_at < end, ~sub.c.followup_done)),
                 func.count().filter(and_(sub.c.next_followup_at < start, ~sub.c.followup_done)),
-                func.count().filter(sub.c.calls == 0),
+                func.count().filter(~sub.c.ever_called),
                 func.count().filter(sub.c.calls >= 3),
-                func.count().filter(sub.c.sequence_status == "meeting_booked"),
+                func.count().filter(sub.c.has_meeting),
                 func.count().filter(sub.c.email_open_count > 0),
                 func.count().filter(or_(sub.c.email.is_(None), sub.c.email == "")),
                 func.count().filter(sub.c.in_campaign),

@@ -8,9 +8,10 @@ import type { Preference } from "@/shared/api/generated/model";
  * A setting that belongs to the signed-in person (a table layout, a saved
  * view), kept on the server so it follows them to every device. Until the
  * server answers, the fallback is used; a change shows at once and saves in
- * the background.
+ * the background. The third value says the server has answered, for what can't
+ * be decided on the fallback.
  */
-export function usePreference<T>(key: string, fallback: T): [T, (value: T) => void] {
+export function usePreference<T>(key: string, fallback: T): [T, (value: T) => void, boolean] {
   const queryClient = useQueryClient();
   const queryKey = getGetMyPreferenceQueryKey(key);
   const stored = useGetMyPreference(key, { query: { staleTime: Infinity, retry: false } });
@@ -26,5 +27,5 @@ export function usePreference<T>(key: string, fallback: T): [T, (value: T) => vo
     },
     [key, mutate, queryClient],
   );
-  return [value === null || value === undefined ? fallback : (value as T), set];
+  return [value === null || value === undefined ? fallback : (value as T), set, stored.isFetched];
 }

@@ -29,7 +29,7 @@
       "id": "s1",
       "route": "/prospects",
       "target": "prospects-views",
-      "text": "You start on your own people. Never called, Try another channel and Everyone's are one click away, each with its count. These are fixed, so you don't have to set anything up.",
+      "text": "You start on your own people. Never called, Try another channel and Everyone's are one click away, each with its count. These are fixed, and Views beside them holds any lists you save yourself: set some filters and press Save as view.",
       "action": "next"
     },
     {
@@ -47,7 +47,7 @@
     {
       "id": "s4",
       "target": "prospects-filters",
-      "text": "The filters you use most stay in this row. The rest are under More, and anything you turn on shows here as a chip, so nothing is ever hidden. Press ? on this page for the keyboard shortcuts.",
+      "text": "The filters you use most stay in this row. The rest are under More, and anything you turn on shows here as a chip, so nothing is ever hidden. Status works itself out from deals, meetings and touches, so you only set it for a decision like DND. Press ? on this page for the keyboard shortcuts.",
       "action": "next"
     },
     {

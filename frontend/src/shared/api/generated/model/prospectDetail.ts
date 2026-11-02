@@ -136,6 +136,7 @@ export interface ProspectDetail {
   sequence_status: ProspectDetailSequenceStatus;
   /** Where the record came from, such as whose sheet it was on. */
   source_detail: ProspectDetailSourceDetail;
+  /** Where they stand: a person's decision, else worked out from deals, meetings and touches. */
   status: ProspectDetailStatus;
   status_reason: ProspectDetailStatusReason;
   talking_points: string[];

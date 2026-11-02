@@ -58,11 +58,12 @@ def prospect_filters(
     outreach: Annotated[Literal["late"] | None, Query(description="late: a campaign step more than a working day past due and not done.")] = None,
     origin: Literal["marketing", "all"] | None = None,
     followup: Literal["today", "overdue", "week"] | None = None,
-    calls: Literal["never", "3plus"] | None = None,
-    meetings_booked: bool = False,
+    calls: Annotated[Literal["never", "not_since_sdr", "3plus"] | None, Query(description="never: nobody has ever called them. not_since_sdr: called, but not since their current SDR took them. 3plus: three or more calls since then.")] = None,
+    meetings_booked: Annotated[bool, Query(description="Has a real meeting, coming up or held.")] = False,
+    open_deal: Annotated[bool, Query(description="On a live deal someone is working now; Reprospect doesn't count.")] = False,
     emails_opened: bool = False,
     tz: Annotated[str, Query(max_length=64, description="Your time zone, for 'today' and 'overdue'.")] = "UTC",
-    phone: Annotated[Literal["has", "missing"] | None, Query(description="Has a phone number, or doesn't.")] = None,
+    phone: Annotated[Literal["has", "missing"] | None, Query(description="Has a number we don't know to be wrong, or doesn't.")] = None,
     needs_data: Annotated[bool, Query(description="Missing an email, LinkedIn or title, and not marked do not contact.")] = False,
     campaign: Annotated[Literal["in"] | None, Query(description="In a sequence right now.")] = None,
 ) -> ProspectFilters:
@@ -93,6 +94,7 @@ def prospect_filters(
         emails_opened=emails_opened,
         tz=tz,
         phone=phone,
+        open_deal=open_deal,
         needs_data=needs_data,
         campaign=campaign,
     )

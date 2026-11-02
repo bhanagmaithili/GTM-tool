@@ -19,7 +19,8 @@ const FOLLOWUPS = [
 ];
 const CALLS = [
   { value: "", label: "Any" },
-  { value: "never", label: "Never called" },
+  { value: "never", label: "Never called by anyone" },
+  { value: "not_since_sdr", label: "Not since this SDR" },
   { value: "3plus", label: "3 or more" },
 ];
 const SOURCES = [
@@ -30,7 +31,7 @@ const SOURCES = [
 const PHONES = [
   { value: "", label: "Any" },
   { value: "has", label: "Has a phone" },
-  { value: "missing", label: "No phone" },
+  { value: "missing", label: "No usable phone" },
 ];
 const EMAIL_STATES = [
   { value: "has_email", label: "Has email" },
@@ -39,8 +40,11 @@ const EMAIL_STATES = [
   { value: "elsewhere", label: "May have left" },
   { value: "do_not_send", label: "Do not send" },
 ];
+// Retiring with Instantly. These never hold anyone any more, so they aren't offered.
+const EMPTY_SEQUENCE_STATUSES = new Set(["queued_instantly", "no_response", "meeting_completed", "unsubscribed", "completed", "closed"]);
 const ROLES = [...BUYING_ROLES.map(({ value, label }) => ({ value, label })), { value: "none", label: "No role yet" }];
-const PROSPECTING = [...PROSPECT_STATES, { value: "do_not_contact", label: "Do not contact" }, { value: "none", label: "Not prospected yet" }];
+// Nothing ever writes Suppressed: a rejected person is suppressed for a while, and still reads Rejected.
+const PROSPECTING = [...PROSPECT_STATES.filter((state) => state.value !== "suppressed"), { value: "do_not_contact", label: "Do not contact" }, { value: "none", label: "Not prospected yet" }];
 
 type MoreKey = "account_status" | "prospect_status" | "email" | "phone" | "followup" | "calls" | "linkedin" | "event" | "sequence" | "origin" | "channel" | "call";
 const MORE_LABELS: Record<MoreKey, string> = { account_status: "Account status", prospect_status: "Prospecting", email: "Email", phone: "Phone", followup: "Follow-up", calls: "Calls", linkedin: "LinkedIn", event: "Event", sequence: "Old sequence status", origin: "Source", channel: "Channel", call: "Last call" };
@@ -75,7 +79,7 @@ export function ProspectsToolbar({ state, update, reset, hasFilters, options, te
     />
   );
   const source = <SelectChip label="Source" options={SOURCES} value={state.origin} onChange={(origin) => update({ origin: origin as ProspectListState["origin"] })} />;
-  const lastCall = <MultiSelect label="Last call" options={[{ value: "unreviewed", label: "Not called yet" }, ...filterOptions(options?.call_outcomes)]} value={state.call} onChange={(call) => update({ call })} />;
+  const lastCall = <MultiSelect label="Last call" options={filterOptions(options?.call_outcomes)} value={state.call} onChange={(call) => update({ call })} />;
 
   const visible = (
     <>
@@ -102,8 +106,8 @@ export function ProspectsToolbar({ state, update, reset, hasFilters, options, te
       <SelectChip label="Follow-up" options={FOLLOWUPS} value={state.followup} onChange={(followup) => update({ followup: followup as ProspectListState["followup"] })} />
       <SelectChip label="Calls" options={CALLS} value={state.calls} onChange={(calls) => update({ calls: calls as ProspectListState["calls"] })} />
       <MultiSelect label="LinkedIn" options={[{ value: "not_contacted", label: "Not contacted" }, ...filterOptions(options?.linkedin_statuses)]} value={state.linkedin} onChange={(linkedin) => update({ linkedin })} />
-      <MultiSelect label="Event" options={[{ value: "__empty__", label: "No event" }, ...(options?.events ?? []).map((event) => ({ value: event, label: event }))]} value={state.event} onChange={(event) => update({ event })} />
-      <MultiSelect label="Old sequence status" options={filterOptions(options?.sequence_statuses)} value={state.sequence} onChange={(sequence) => update({ sequence })} />
+      <MultiSelect label="Event" options={[{ value: "__empty__", label: "No event" }, ...(options?.events ?? []).map((event) => ({ value: event, label: event }))]} value={state.event} onChange={(event) => update({ event, ...(event.length && !state.origin ? { origin: "all" } : {}) })} />
+      <MultiSelect label="Old sequence status" options={filterOptions(options?.sequence_statuses).filter((option) => !EMPTY_SEQUENCE_STATUSES.has(option.value))} value={state.sequence} onChange={(sequence) => update({ sequence })} />
       {marketing ? null : source}
       {marketing ? null : channel}
     </>

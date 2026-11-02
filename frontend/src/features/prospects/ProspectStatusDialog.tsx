@@ -12,6 +12,8 @@ import { Button, Dialog, Field, Tag, Textarea, toast } from "@/shared/ui";
 import { useRefreshProspects } from "./useRefreshProspects";
 
 const REASON_MIN_LENGTH = 5;
+// What a person decides. Everything else is worked out from deals, meetings and touches, so nobody tags it by hand.
+const DECISIONS = new Set(["cold", "not_the_right_prospect", "dnd", "reach_out_later", "not_interested"]);
 
 interface Props {
   prospect: { id: string; name: string; status: string | null; account: AccountRef | null };
@@ -28,17 +30,18 @@ interface Props {
 export function ProspectStatusDialog({ prospect, options, open, onOpenChange }: Props) {
   const queryClient = useQueryClient();
   const refresh = useRefreshProspects();
-  const [status, setStatus] = useState(prospect.status ?? "");
+  const decided = DECISIONS.has(prospect.status ?? "") ? (prospect.status ?? "") : "";
+  const [status, setStatus] = useState(decided);
   const [reason, setReason] = useState("");
 
   useEffect(() => {
     if (open) {
-      setStatus(prospect.status ?? "");
+      setStatus(decided);
       setReason("");
     }
-  }, [open, prospect.status]);
+  }, [decided, open]);
 
-  const changed = status !== (prospect.status ?? "");
+  const changed = status !== decided;
   const needsReason = changed && hasFlag(options, status, "requires_reason");
   const reasonTooShort = needsReason && reason.trim().length < REASON_MIN_LENGTH;
   const movesAccount = changed && Boolean(prospect.account) && hasFlag(options, status, "updates_account");
@@ -61,14 +64,14 @@ export function ProspectStatusDialog({ prospect, options, open, onOpenChange }: 
     onError: (error) => toast.error(isApiError(error) ? error.message : "Couldn't change the status"),
   });
 
-  const choices = [{ value: "", label: "No status", color: "gray" as const }, ...(options ?? [])];
+  const choices = [{ value: "", label: "No decision", color: "gray" as const }, ...(options ?? []).filter((option) => DECISIONS.has(option.value))];
 
   return (
     <Dialog
       open={open}
       onOpenChange={onOpenChange}
       title="Change status"
-      description={prospect.name}
+      description={`${prospect.name}. The CRM works out the rest from deals, meetings and touches.`}
       footer={
         <>
           <Button onClick={() => onOpenChange(false)}>Cancel</Button>

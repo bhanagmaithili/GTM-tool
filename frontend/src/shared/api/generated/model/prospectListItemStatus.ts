@@ -5,4 +5,7 @@
  * OpenAPI spec version: 2
  */
 
+/**
+ * Where they stand: a person's decision, else worked out from deals, meetings and touches.
+ */
 export type ProspectListItemStatus = string | null;

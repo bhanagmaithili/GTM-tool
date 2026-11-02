@@ -14,6 +14,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.activity import Activity
@@ -68,6 +69,7 @@ async def apply_contact_update(
     previous_call_disposition = contact.call_disposition
     previous_sdr_id = contact.sdr_id
     previous_ae_id = contact.assigned_to_id
+    previous_phone = contact.phone
     status_reason = resolve_contact_status_reason(update_data, contact.account_status)
 
     # A per-prospect SDR change is a handoff, exactly like the assignment
@@ -88,6 +90,9 @@ async def apply_contact_update(
         setattr(contact, key, value)
     if "title" in update_data or "seniority" in update_data:
         contact.persona = classify_persona(contact)
+    # A new number hasn't been shown to be wrong. The classic model has no phone_status field.
+    if contact.phone != previous_phone:
+        await session.execute(text("UPDATE contacts SET phone_status = 'unknown' WHERE id = :id"), {"id": contact.id})
 
     company = await _contact_company(session, user, contact)
     # If the rep updated the phone (or the contact still has no timezone),
