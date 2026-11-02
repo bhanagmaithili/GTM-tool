@@ -11,6 +11,7 @@ from datetime import datetime
 from typing import Any
 
 from sqlalchemy import select, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.studio import StudioError
@@ -30,7 +31,8 @@ _DOMAINS_SHOWN = 5
 _SHORTEST_WORD = 4
 _UNKNOWN = text("SELECT id, name, domain, headquarters, region FROM companies WHERE deleted_at IS NULL AND lower(domain) LIKE :like ORDER BY name")
 _REAL = text("SELECT name, domain FROM companies WHERE deleted_at IS NULL AND domain IS NOT NULL AND lower(domain) NOT LIKE :like")
-_TAKEN = text("SELECT id FROM companies WHERE deleted_at IS NULL AND lower(domain) = :domain AND id <> :id LIMIT 1")
+# Deleted companies count too: they keep their domain, and the unique index covers them.
+_TAKEN = text("SELECT deleted_at IS NOT NULL AS deleted FROM companies WHERE lower(domain) = :domain AND id <> :id ORDER BY deleted_at IS NOT NULL LIMIT 1")
 _WORD = re.compile(r"[a-z0-9]+")
 
 
@@ -106,9 +108,15 @@ def message(run: StudioRunRecord) -> str:
 
 async def write_domain(session: AsyncSession, batch: MigrationBatchRecord, company_id: uuid.UUID, domain: str, now: datetime) -> str | None:
     """Why it can't be written, or None once it has been. No two companies share a domain (spec 31.14)."""
-    if await session.scalar(_TAKEN, {"domain": domain, "id": company_id}):
+    holder = (await session.execute(_TAKEN, {"domain": domain, "id": company_id})).first()
+    if holder is not None:
+        return "A deleted company still has that domain" if holder.deleted else "Another company already has that domain"
+    try:
+        # One domain that won't fit waits for a person. It mustn't take down the tick, and every other job's work with it.
+        async with session.begin_nested():
+            await journal.update_row(session, batch, "companies", {"id": str(company_id)}, {"domain": domain, "migration_batch_id": str(batch.id), "updated_at": now.isoformat()}, now)
+    except IntegrityError:
         return "Another company already has that domain"
-    await journal.update_row(session, batch, "companies", {"id": str(company_id)}, {"domain": domain, "migration_batch_id": str(batch.id), "updated_at": now.isoformat()}, now)
     return None
 
 
