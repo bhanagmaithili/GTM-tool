@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The one way the daily agent and the deploy check talk to the Feedback board. Python's standard library only.
+"""The one way a build session and the deploy check talk to the Feedback board. Python's standard library only.
 
     feedback_agent.py tasks                         the approved work to build next (build key)
     feedback_agent.py building ID                   started on it

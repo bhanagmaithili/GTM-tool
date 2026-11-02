@@ -1,4 +1,4 @@
-"""The keys and the routes machines use: what the daily agent can see and say, and marking something live."""
+"""The keys and the routes machines use: what a build session can see and say, and marking something live."""
 from __future__ import annotations
 
 import uuid
@@ -202,7 +202,7 @@ async def test_started_then_built_with_who_and_when(api, db_session, people):
     row = await _row(db_session, task)
     assert row.built_at is not None and row.what_changed == "It stays."
     history = (await db_session.scalars(select(FeedbackActivityRecord).where(FeedbackActivityRecord.feedback_id == task).order_by(FeedbackActivityRecord.created_at))).all()
-    assert [(entry.actor_label, entry.to_stage) for entry in history] == [("Daily agent", "building"), ("Daily agent", "built")]
+    assert [(entry.actor_label, entry.to_stage) for entry in history] == [("Build session", "building"), ("Build session", "built")]
     assert await _sends(db_session, FEEDBACK_LIVE) == []
 
 

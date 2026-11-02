@@ -37,6 +37,6 @@ PRIORITY_HOURS = 24
 BUILD_KEY = "build"
 LIVE_KEY = "live"
 FeedbackKeyScope = Literal["build", "live"]
-AGENT_LABEL = "Daily agent"
+BUILD_LABEL = "Build session"
 LIVE_LABEL = "Deploy check"
 MAX_TASKS_A_RUN = 3
