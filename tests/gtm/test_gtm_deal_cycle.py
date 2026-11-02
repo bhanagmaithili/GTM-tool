@@ -22,7 +22,7 @@ from gtm.modules.deals import files as deal_files
 from gtm.modules.notifications.models import NotificationSendRecord
 from gtm.modules.outreach.models import OutreachInboxRecord
 from gtm.modules.prompts import versions
-from gtm.modules.dealcycle import replies, views
+from gtm.modules.dealcycle import replies
 from gtm.modules.deals.models import DealContactRecord
 from gtm.modules.meetings import work
 from gtm.modules.prospects.models import ProspectRecord
@@ -1285,6 +1285,18 @@ async def test_mail_from_any_alias_of_ours_doesnt_start_a_reply_run(db_session, 
     db_session.add(OutreachInboxRecord(id=uuid.uuid4(), user_id=rep, email="ada@trybeacon.co", domain="trybeacon.co", status="active", warmup_started_at=now, created_at=now, updated_at=now))
     await add_activity(db_session, deal_id=deal.id, type="email", email_from=sender, content="Ours", created_at=now)
     assert await meetings.scan_inbound(db_session, now - timedelta(hours=1), now) == 0
+
+
+async def test_a_reply_goes_with_the_next_meeting_thats_still_on(db_session):
+    _, _, _, deal = await scene(db_session)
+    cancelled, live = uuid.uuid4(), uuid.uuid4()
+    for meeting_id, status, days in ((cancelled, "cancelled", 2), (live, "scheduled", 5)):
+        await insert_row(db_session, "meetings", id=meeting_id, title="Intro", deal_id=deal.id, scheduled_at=NOW + timedelta(days=days), status=status, meeting_type="discovery", is_internal=False, manually_linked=False)
+        db_session.add(MeetingStateRecord(meeting_id=meeting_id, deal_id=deal.id, scheduled_at=NOW + timedelta(days=days), ends_at=NOW + timedelta(days=days, hours=1)))
+    await add_activity(db_session, deal_id=deal.id, type="email", email_from="dana@acme.example", content="Answers", created_at=NOW)
+    assert await meetings.scan_inbound(db_session, NOW - timedelta(hours=1), NOW) == 1
+    run = await db_session.scalar(select(StudioRunRecord).where(StudioRunRecord.request["event"].astext == "reply_received").order_by(StudioRunRecord.queued_at.desc()).limit(1))
+    assert run.request["meeting_id"] == str(live)
 
 
 async def test_what_the_deal_cycle_sent_shows_on_the_deals_emails_tab_and_their_record(db_session):

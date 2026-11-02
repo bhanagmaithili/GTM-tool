@@ -16,7 +16,7 @@ from gtm.integrations.google_workspace import GoogleError
 from gtm.integrations.mermaid_cli import MermaidError
 from gtm.modules.accounts.models import AccountRecord
 from gtm.integrations.gmail import build_raw, plain_links
-from gtm.modules.dealcycle import calendar, contract, documents, drafts, guards, intake, meetings, mermaid, momentum, payload, replies, store, views, zones
+from gtm.modules.dealcycle import tell, calendar, contract, documents, drafts, guards, intake, meetings, mermaid, momentum, payload, replies, store, views, zones
 from gtm.modules.dealcycle.models import CommitmentRecord, DealDocumentRecord, DealStateRecord, MeetingStateRecord
 from gtm.modules.dealcycle.vocabulary import BOOKED, DRAFT, ENDED, INVITE, LOST, NEEDS_PRICING, REPLY, SINGLE_SLOT, WATCH
 from gtm.modules.notifications import delivery
@@ -151,6 +151,49 @@ async def test_what_the_agent_wants_the_ae_to_know_reaches_them_once(db_session)
         await finish(db_session, await fake_run(db_session, deal, event=REPLY), {"reply": reply})
     bells = (await db_session.execute(text("SELECT title, body FROM notifications WHERE user_id = :id AND body = :body"), {"id": ae.user_id, "body": reply["ae_alert"]})).all()
     assert [row.title for row in bells] == [f"From their reply: {deal.name}"]
+
+
+async def test_answers_with_the_runs_own_reply_dont_ask_for_a_second_thank_you(db_session):
+    _, _, _, deal = await scene(db_session)
+    meeting_id = await meeting(db_session, deal)
+    reply = {"classification": "answered_questions", "answers": [{"question": "Team size?", "choice": "b", "text": "40"}], "drafts": [{"prompt_key": "deal.reply", "to": ["dana@acme.example"], "subject": "Thanks", "body": "Thanks Dana."}]}
+    await finish(db_session, await fake_run(db_session, deal, event=REPLY, meeting_id=str(meeting_id)), {"reply": reply})
+    assert await db_session.scalar(select(_d.id).where(_d.deal_id == deal.id, _d.prompt_key == "deal.reply")) is not None
+    assert await db_session.scalar(select(StudioRunRecord).where(StudioRunRecord.job_slot == SINGLE_SLOT)) is None
+
+
+@pytest.mark.parametrize("output", [
+    {"subject": "Thanks", "body": "Thanks Dana."},
+    {"drafts": [{"prompt_key": "deal.thanks_answers", "subject": "Thanks", "body": "Thanks Dana."}]},
+    {"drafts": [{"prompt_key": "something.else", "subject": "Thanks", "body": "Thanks Dana."}]},
+], ids=["flat", "in a list", "in a list under another key"])
+async def test_a_single_run_is_read_however_it_hands_back_its_draft(db_session, output):
+    _, _, _, deal = await scene(db_session)
+    run = await fake_run(db_session, deal, event=REPLY)
+    run.job_slot, run.request = SINGLE_SLOT, {"deal_id": str(deal.id), "prompt_key": "deal.thanks_answers", "to": ["dana@acme.example"]}
+    await db_session.flush()
+    await finish(db_session, run, output)
+    row = await db_session.scalar(select(_d).where(_d.deal_id == deal.id, _d.prompt_key == "deal.thanks_answers"))
+    assert row is not None and row.body == "Thanks Dana." and row.to_emails == ["dana@acme.example"]
+
+
+async def test_a_single_run_with_no_draft_in_it_says_so(db_session):
+    _, _, _, deal = await scene(db_session)
+    run = await fake_run(db_session, deal, event=REPLY)
+    run.job_slot, run.request = SINGLE_SLOT, {"deal_id": str(deal.id), "prompt_key": "deal.thanks_answers"}
+    await db_session.flush()
+    await finish(db_session, run, {"drafts": []})
+    assert await db_session.scalar(select(_d.id).where(_d.deal_id == deal.id)) is None
+
+
+async def test_writing_the_intro_clears_the_bell_that_said_there_wasnt_one(db_session):
+    ae, _, _, deal = await scene(db_session)
+    await tell.bell(db_session, ae.user_id, "deal_cycle", f"No intro yet: {deal.name}", "It needs something.", deal.id, NOW, dedupe=f"intro_missing:{deal.id}")
+    run = await fake_run(db_session, deal, event=REPLY)
+    run.job_slot, run.request = SINGLE_SLOT, {"deal_id": str(deal.id), "prompt_key": "deal.intro_email", "to": ["dana@acme.example"]}
+    await db_session.flush()
+    await finish(db_session, run, {"subject": "Hello", "body": "Looking forward to it."})
+    assert await db_session.scalar(text("SELECT dismissed_at FROM notifications WHERE dedup_key = :key"), {"key": f"intro_missing:{deal.id}"}) is not None
 
 
 async def test_a_reply_saying_something_else_only_saves_its_draft(db_session):

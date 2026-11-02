@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.dealcycle import contract, singles, store, tell
 from gtm.modules.dealcycle.models import DealDraftRecord, DealStateRecord, MeetingStateRecord
-from gtm.modules.dealcycle.vocabulary import BELL_NUDGE, BRIEF_REFRESH, OPEN_DRAFTS, SENT
+from gtm.modules.dealcycle.vocabulary import BELL_NUDGE, BRIEF_REFRESH, OPEN_DRAFTS, SENT, UNLISTED_PROMPTS
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.deals.stakeholders import add_stakeholder
 from gtm.modules.dealcycle.payload import _activities as a
@@ -117,7 +117,8 @@ async def handle(session: AsyncSession, deal: DealRecord, state: DealStateRecord
         state.answers = [*(state.answers or []), *answers]
         if meeting is not None:
             meeting.answered_at = now
-        if not await session.scalar(select(_d.id).where(_d.deal_id == deal.id, _d.prompt_key == THANKS_KEY, _d.status.in_(OPEN_DRAFTS)).limit(1)):
+        # The run's own answer may be under either key, and they shouldn't get two thank-yous.
+        if not await session.scalar(select(_d.id).where(_d.deal_id == deal.id, _d.prompt_key.in_((THANKS_KEY, *UNLISTED_PROMPTS)), _d.status.in_(OPEN_DRAFTS)).limit(1)):
             sender = await _sender_of_last_reply(session, deal.id)
             await singles.queue(session, deal, THANKS_KEY, now, extra={"meeting_id": meeting_id, "to": [sender] if sender else []})
     elif kind == contract.RESCHEDULE:

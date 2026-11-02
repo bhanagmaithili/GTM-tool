@@ -281,7 +281,7 @@ async def scan_inbound(session: AsyncSession, started_at: datetime | None, now: 
         if deal is None or deal.deleted_at is not None or deal.stage in CLOSED:
             state.emails_seen_until = at
             continue
-        next_meeting = await session.scalar(select(_s.meeting_id).where(_s.deal_id == deal_id, _s.scheduled_at > now).order_by(_s.scheduled_at).limit(1))
+        next_meeting = await session.scalar(select(_s.meeting_id).join(_m, _m.c.id == _s.meeting_id).where(_s.deal_id == deal_id, _s.scheduled_at > now, _m.c.status != "cancelled").order_by(_s.scheduled_at).limit(1))
         if await store.queue_run(session, deal, REPLY, now, meeting_id=next_meeting) is not None:
             state.emails_seen_until = at
             queued += 1

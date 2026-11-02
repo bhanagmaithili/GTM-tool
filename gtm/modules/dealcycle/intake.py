@@ -44,6 +44,9 @@ def _emails(value: Any) -> list[str]:
     return list(dict.fromkeys(item.strip().lower() for item in addresses if isinstance(item, str) and "@" in item))
 
 
+INTRO_KEY = "deal.intro_email"
+
+
 def _list_of_text(value: Any) -> list[str]:
     return [item.strip() for item in value if isinstance(item, str) and item.strip()] if isinstance(value, list) else []
 
@@ -154,6 +157,8 @@ async def save_draft(session: AsyncSession, run: StudioRunRecord | None, deal: D
     await session.flush()
     if pricing:
         await _pricing_needed(session, deal, f'"{subject or key}"', now, f"pricing:{row.id}")
+    if key == INTRO_KEY:
+        await tell.clear_bells(session, f"intro_missing:{deal.id}", now)
     return row
 
 
@@ -262,7 +267,7 @@ async def apply(session: AsyncSession, run: StudioRunRecord, deal: DealRecord, o
     documents = await _save_documents(session, run, deal, reading.documents, now)
     if reading.intro_missing and not drafted:
         # The invite brings another run, which writes the intro. Until then whoever sends it should know why there isn't one.
-        await tell.bell(session, sender_for(deal, "deal.intro_email"), BELL_NUDGE, f"No intro yet: {deal.name}", f"The agent couldn't write the intro. It still needs: {reading.intro_missing}." + ("" if request.get("meeting_id") else " It'll write one when the invite is on the deal."), deal.id, now, dedupe=f"intro_missing:{deal.id}")
+        await tell.bell(session, sender_for(deal, INTRO_KEY), BELL_NUDGE, f"No intro yet: {deal.name}", f"The agent couldn't write the intro. It still needs: {reading.intro_missing}." + ("" if request.get("meeting_id") else " It'll write one when the invite is on the deal."), deal.id, now, dedupe=f"intro_missing:{deal.id}")
     brief, highlights = reading.brief, reading.highlights
     if brief or highlights:
         state.brief, state.highlights, state.brief_at = brief or state.brief, highlights or state.highlights, now
@@ -284,10 +289,19 @@ async def apply(session: AsyncSession, run: StudioRunRecord, deal: DealRecord, o
     return {"drafts": drafted, "documents": documents, "commitments": made_commitments}
 
 
+def _the_one_written(output: dict[str, Any], key: str) -> dict[str, Any]:
+    """An agent asked for one draft may still hand it back inside a list of them."""
+    if output.get("body") is not None or not isinstance(output.get("drafts"), list):
+        return output
+    drafts = [item for item in output["drafts"] if isinstance(item, dict) and item.get("body") is not None]
+    return next((item for item in drafts if item.get("prompt_key") == key), drafts[0] if drafts else output)
+
+
 async def _apply_single(session: AsyncSession, run: StudioRunRecord, deal: DealRecord, output: dict[str, Any], now: datetime) -> dict[str, int]:
     """One draft or one document rewritten by an agent (spec 33.11)."""
     request = run.request or {}
     key = str(request.get("prompt_key") or "")
+    output = _the_one_written(output, key)
     draft = await session.get(_d, uuid.UUID(request["draft_id"])) if request.get("draft_id") else None
     document = await session.get(_doc, uuid.UUID(request["document_id"])) if request.get("document_id") else None
     if document is not None or output.get("content_markdown") or output.get("roi_model"):
@@ -297,7 +311,7 @@ async def _apply_single(session: AsyncSession, run: StudioRunRecord, deal: DealR
         if draft is not None:
             draft.drafting_run_id, draft.error = None, "The agent didn't write this one. Regenerate it, or write your own."
         return {"drafts": 0}
-    item = {"to": draft.to_emails if draft is not None else request.get("to"), "cc": draft.cc_emails if draft is not None else request.get("cc"), "prompt_key": key, **output}
+    item = {"to": draft.to_emails if draft is not None else request.get("to"), "cc": draft.cc_emails if draft is not None else request.get("cc"), **output, "prompt_key": key}
     if request.get("invite"):
         item.setdefault("invite", request.get("invite"))
     meeting_id = uuid.UUID(str(request["meeting_id"])) if request.get("meeting_id") else None

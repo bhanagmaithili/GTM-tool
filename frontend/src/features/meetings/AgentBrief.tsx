@@ -16,7 +16,9 @@ function say(value: unknown): string {
 
 /** Stored JSON sorts its keys, so a question and its answer are put back in that order. */
 function answerLine(item: Record<string, unknown>): string {
-  return item.answer ? [item.question, item.answer].map(say).filter(Boolean).join(" ") : say(item);
+  // Studio sends {question, choice, text}: the words they picked, with its letter only when there are no words.
+  const answer = item.answer || item.text || item.choice;
+  return answer ? [item.question, answer].map(say).filter(Boolean).join(" ") : say(item);
 }
 
 function Person({ person }: { person: Record<string, unknown> }) {
