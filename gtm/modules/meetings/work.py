@@ -40,6 +40,8 @@ _SELLING = "intro|introduction|introductory|discovery|demo|poc|pov|pilot|proposa
 _SALE_WORDS = rf"\m({_SELLING})\M"
 # Enough to keep a one-off with no account in front of its owner, though not to call a customer's repeating call a sale.
 _LINK_WORDS = rf"\m({_SELLING}|walkthrough|deep[ -]?dive|evaluation|presentation)\M"
+# The words reps use for a slot they've blocked. "Hold" needs its colon or dash, as it's an ordinary word in a title otherwise.
+_HOLD_WORDS = r"\m(placeholder|place holder|blocker|tentative|block for)\M|\mhold\s*[:–—-]"
 MANY_COMPANIES = 3
 # Everyone on the invite with an address, leaving out meeting rooms and shared calendars, which are Google's and nobody's.
 # Every name below is qualified, as an unqualified one can reach out to a table of whichever query this is added to.
@@ -140,6 +142,11 @@ def to_link_ids():
     """A one-off with one or two companies whose title sounds like a sale. Most of these turn out to be real meetings on a company nobody's linked yet, so they stay in front of the owner, asking to be linked. Some aren't, so the title alone never counts: no outcome, brief or credit until someone links it."""
     one_off = func.coalesce(_m.c.external_source_id, "").op("!~")(_REPEATS_SQL)
     return needs_account_ids().where(func.coalesce(_m.c.title, "").op("~*")(_LINK_WORDS), one_off, func.coalesce(_OUTSIDE_COMPANIES, 0) < MANY_COMPANIES)
+
+
+def hold_ids():
+    """A slot held on the calendar with nothing logged, which may never have been a meeting, so nobody's asked how it went. It stays on the calendar and in the counts, and logging or renaming it makes it an ordinary meeting."""
+    return select(_m.c.id).where(func.coalesce(_m.c.status, "scheduled") == "scheduled", func.coalesce(_m.c.title, "").op("~*")(_HOLD_WORDS))
 
 
 def customer_only_accounts():

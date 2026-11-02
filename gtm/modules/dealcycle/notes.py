@@ -20,7 +20,7 @@ from gtm.modules.deals.models import DealRecord
 from gtm.modules.meetings.notetaker import notes_table
 from gtm.modules.meetings.recordings import notes as recording_notes
 from gtm.modules.meetings.repo import meetings
-from gtm.modules.meetings.work import hidden_ids
+from gtm.modules.meetings.work import hidden_ids, hold_ids
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Conflict, Forbidden, NotFound, Unprocessable
 from gtm.platform.identity import UserRecord
@@ -131,8 +131,8 @@ async def check(session: AsyncSession, google: Workspace, now: datetime) -> dict
         if notes is not None:
             await take(session, state, deal, notes[0], notes[1], notes[2], now)
             found += 1
-        elif status == _RESCHEDULED:
-            # Nobody's asked about a time the rep says moved. It stays waiting, so a transcript still counts and keep_in_step follows the invite if it moves.
+        elif status == _RESCHEDULED or await session.scalar(select(meetings.c.id).where(meetings.c.id == state.meeting_id, meetings.c.id.in_(hold_ids()))):
+            # Nobody's asked about a time the rep says moved, or a slot that was only held. It stays waiting, so a transcript still counts and keep_in_step follows the invite if it moves.
             if state.notes_state == MISSING:
                 state.notes_state, state.missing_told_at = WAITING, None
                 await ladder.resolve(session, ITEM_NOTES, str(state.meeting_id), now)

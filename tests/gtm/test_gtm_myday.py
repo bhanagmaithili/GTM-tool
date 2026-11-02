@@ -297,6 +297,19 @@ async def test_deals_that_need_a_move_say_why_the_most_pressing_first(api, db_se
     assert deals[0]["reasons"][0] == "next_step_overdue" and deals[1]["reasons"][0] == "no_next_step" and deals[0]["next_step"] == "Send the proposal"
 
 
+async def test_a_deal_asks_its_ae_for_a_move_not_someone_whos_only_its_sdr(api, db_session):
+    me = await make_user(db_session, role="ae")
+    other = await make_user(db_session, role="ae")
+    account = await make_account(db_session, name="Deal Co")
+    await make_deal(db_session, account, name="Mine", assigned_to_id=me, sdr_id=other)
+    await make_deal(db_session, account, name="Both", assigned_to_id=me, sdr_id=me)
+    await make_deal(db_session, account, name="No AE yet", sdr_id=me)
+    await make_deal(db_session, account, name="Theirs", assigned_to_id=other, sdr_id=me)
+
+    assert sorted(d["name"] for d in (await _my_day(api, me, "ae")).json()["deals"]) == ["Both", "Mine", "No AE yet"]
+    assert [d["name"] for d in (await _my_day(api, other, "ae")).json()["deals"]] == ["Theirs"]
+
+
 async def test_reprospect_and_marketing_leads_ask_for_a_move_only_when_a_client_is_waiting(api, db_session):
     me = await make_user(db_session, role="ae")
     account = await make_account(db_session, name="Lane Co")

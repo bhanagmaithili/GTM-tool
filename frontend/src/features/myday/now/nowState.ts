@@ -1,8 +1,11 @@
 import { LIVE_MS } from "@/features/meetings/meetingTime";
 import type { Meeting, MyDay, MyDealCycle, MyMeeting } from "@/shared/api/generated/model";
 import type { QueueEntry } from "../queue/group";
+import type { QueueKind } from "../queue/types";
 
 const HOUR = 3_600_000;
+// Rows about a meeting. Once it's over they're still waiting on an answer, so they stay in the list, but they aren't what's next.
+const ABOUT_A_MEETING = new Set<QueueKind>(["missing_notes", "log_outcome", "link_account"]);
 
 export interface EndedMeeting {
   id: string;
@@ -16,11 +19,12 @@ export type NowState =
   | { kind: "meeting"; meeting: Meeting; brief: MyMeeting | null; soon: boolean }
   | { kind: "ended"; meeting: EndedMeeting }
   | { kind: "next"; entry: QueueEntry }
-  | { kind: "clear"; next: Meeting | null };
+  | { kind: "clear"; next: Meeting | null; waiting?: boolean };
 
 /**
  * What the page leads with: the meeting within three hours or under way, then the one that's just finished, then the top of
- * the queue. Calls with no account yet are real ones too (today's list leaves them out until they're linked).
+ * the queue, passing over rows about a meeting that's over. Calls with no account yet are real ones too (today's list leaves
+ * them out until they're linked).
  */
 export function nowState(day: MyDay, cycle: MyDealCycle | undefined, entries: QueueEntry[], now: Date): NowState {
   const at = now.getTime();
@@ -46,8 +50,10 @@ export function nowState(day: MyDay, cycle: MyDealCycle | undefined, entries: Qu
   const unlogged = day.to_close.find((m) => justEnded(m.at));
   if (unlogged) return { kind: "ended", meeting: { id: unlogged.id, title: unlogged.title, at: unlogged.at, noNotes: false } };
 
-  if (entries.length) return { kind: "next", entry: entries[0] };
-  return { kind: "clear", next: open[0] ?? null };
+  const isOver = (entry: QueueEntry) => entry.type === "item" && ABOUT_A_MEETING.has(entry.item.kind) && (entry.item.dueAt?.getTime() ?? Infinity) < at;
+  const lifted = entries.find((entry) => !isOver(entry));
+  if (lifted) return { kind: "next", entry: lifted };
+  return { kind: "clear", next: open[0] ?? null, ...(entries.length ? { waiting: true } : {}) };
 }
 
 /** The row the Now card is already showing, so the list below doesn't say it again. */
