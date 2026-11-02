@@ -13,6 +13,8 @@ export interface MessageView {
   cards?: Card[];
   cost_usd: MessageViewCostUsd;
   created_at: string;
+  /** Those of the steps that broke, tried twice. */
+  failed_steps?: string[];
   id: string;
   /** App path -> the record, for the links in text. */
   records?: MessageViewRecords;

@@ -89,7 +89,7 @@ def _view(message: MessageRecord, actions: dict[str, ActionRecord]) -> MessageVi
         action = actions.get(card["id"])
         cards.append(Card.model_validate({**card, "status": action.status if action else card.get("status", "pending"), "result": action.result if action else None}))
     return MessageView(
-        id=message.id, role="user" if message.role == "user" else "zippy", text=display.get("text", ""), steps=display.get("steps", []),
+        id=message.id, role="user" if message.role == "user" else "zippy", text=display.get("text", ""), steps=display.get("steps", []), failed_steps=[failure["label"] for failure in display.get("failures", [])],
         cards=cards, records=display.get("records", {}), status=message.status, cost_usd=float(message.cost_usd) if message.cost_usd is not None else None,
         created_at=message.created_at,
     )  # fmt: skip

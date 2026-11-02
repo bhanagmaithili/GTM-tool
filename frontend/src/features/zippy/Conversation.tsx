@@ -31,7 +31,7 @@ export function Conversation({ threadId, messages, live }: Props) {
           <ZippyBubble
             key={message.id}
             text={message.text}
-            steps={(message.steps ?? []).map((label) => ({ label }))}
+            steps={(message.steps ?? []).map((label) => ({ label, error: (message.failed_steps ?? []).includes(label) }))}
             cards={message.cards ?? []}
             records={message.records}
             cost={message.cost_usd ?? 0}

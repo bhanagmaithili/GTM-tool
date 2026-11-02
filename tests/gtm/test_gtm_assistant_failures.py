@@ -68,6 +68,8 @@ async def test_a_tool_that_keeps_breaking_is_named_and_the_answer_goes_on(api, d
     assert done["status"] == "ok" and "Zellis is on track" in done["text"]
     stored = await db_session.scalar(select(MessageRecord).where(MessageRecord.role == "zippy", MessageRecord.thread_id == thread))
     assert stored.display["failures"] == [{"tool": "list_team", "label": step["label"], "error": "KeyError: 'boom'"}]
+    detail = (await api.get(f"/api/v2/assistant/threads/{thread}", headers=bearer(token))).json()
+    assert detail["messages"][-1]["failed_steps"] == [step["label"]]  # it still shows as failed when the conversation is reopened
 
 
 async def test_a_tool_that_breaks_once_is_not_a_failure(api, db_session, claude, broken_list):

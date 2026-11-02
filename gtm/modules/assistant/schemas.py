@@ -46,6 +46,7 @@ class MessageView(BaseModel):
     role: Literal["user", "zippy"]
     text: str
     steps: list[str] = []
+    failed_steps: list[str] = Field(default_factory=list, description="Those of the steps that broke, tried twice.")
     cards: list[Card] = []
     records: dict[str, RecordLink] = Field(default_factory=dict, description="App path -> the record, for the links in text.")
     status: str
