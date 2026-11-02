@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from gtm.modules.accounts.agents import LATEST_SCORE, LATEST_SOURCING, AgentView, fit_clause, intent_clause, view_of, with_agents
+from gtm.modules.accounts.customers import is_customer
 from gtm.modules.accounts.engagement import last_touch_subquery
 from gtm.modules.accounts.facets import apply_facets
 from gtm.modules.accounts.intent import intent_score_subquery, journey_subquery
@@ -89,6 +90,7 @@ class ListRow(NamedTuple):
     journey_stage: str | None = None
     last_touch_at: datetime | None = None
     held: bool = False
+    customer: bool = False
     agents: AgentView = AgentView()
 
 
@@ -233,8 +235,8 @@ def apply_filters(stmt: Select, filters: AccountFilters) -> Select:
     return apply_facets(stmt, filters)
 
 
-# The list's own columns: the account, its two owners, prospects, intent, journey, last touch, and whether it's held. The agents' follow.
-_LIST_COLUMNS = 8
+# The list's own columns: the account, its two owners, prospects, intent, journey, last touch, whether it's held, and whether it's a customer. The agents' follow.
+_LIST_COLUMNS = 9
 
 
 def apply_sort(stmt: Select, sort: AccountSort) -> Select:
@@ -269,7 +271,7 @@ async def list_page(session: AsyncSession, filters: AccountFilters, sort: Accoun
     held = exists().where(_prospecting_plan.c.company_id == a, _prospecting_plan.c.status == "held")
     stmt = with_agents(
         apply_sort(filtered, sort)
-        .add_columns(owner, sdr, prospects, intent_score_subquery(a), journey_subquery(a), last_touch_subquery(a), held)
+        .add_columns(owner, sdr, prospects, intent_score_subquery(a), journey_subquery(a), last_touch_subquery(a), held, is_customer(a))
         .outerjoin(owner, owner.id == owner_column("ae", filters.origin == "marketing"))
         .outerjoin(sdr, sdr.id == owner_column("sdr", filters.origin == "marketing"))
     ).limit(limit).offset(offset)
@@ -277,10 +279,10 @@ async def list_page(session: AsyncSession, filters: AccountFilters, sort: Accoun
     return [ListRow(*row[:_LIST_COLUMNS], agents=AgentView(*row[_LIST_COLUMNS:])) for row in rows], int(total or 0)
 
 
-async def signals_for(session: AsyncSession, account_id: uuid.UUID) -> tuple[int | None, str | None, datetime | None, bool, AgentView]:
-    """One account's Recotap score, journey stage, last touch and agents' read, as the list shows them."""
-    row = (await session.execute(select(intent_score_subquery(account_id), journey_subquery(account_id), last_touch_subquery(account_id)))).one()
-    return row[0], row[1], row[2], False, await view_of(session, account_id)
+async def signals_for(session: AsyncSession, account_id: uuid.UUID) -> tuple[int | None, str | None, datetime | None, bool, bool, AgentView]:
+    """One account's Recotap score, journey stage, last touch, customer mark and agents' read, as the list shows them."""
+    row = (await session.execute(select(intent_score_subquery(account_id), journey_subquery(account_id), last_touch_subquery(account_id), is_customer(account_id)))).one()
+    return row[0], row[1], row[2], False, row[3], await view_of(session, account_id)
 
 
 async def get_with_people(

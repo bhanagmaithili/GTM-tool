@@ -504,6 +504,12 @@
             "description": "Recotap's intent score, 1-100: one input to Intent 1, not its answer. None until Recotap scores the account.",
             "title": "Intent Score"
           },
+          "is_customer": {
+            "default": false,
+            "description": "A live deal is at Closed Won. Worked out from the deals, not a status.",
+            "title": "Is Customer",
+            "type": "boolean"
+          },
           "journey_stage": {
             "anyOf": [
               {
@@ -1228,6 +1234,12 @@
             ],
             "description": "Recotap's intent score, 1-100: one input to Intent 1, not its answer. None until Recotap scores the account.",
             "title": "Intent Score"
+          },
+          "is_customer": {
+            "default": false,
+            "description": "A live deal is at Closed Won. Worked out from the deals, not a status.",
+            "title": "Is Customer",
+            "type": "boolean"
           },
           "journey_stage": {
             "anyOf": [
@@ -12217,6 +12229,12 @@
       },
       "EnrollCheckIn": {
         "properties": {
+          "everyone": {
+            "default": false,
+            "description": "Everyone at an account at once: people on its open deals stay out, so a campaign never cuts across a live conversation.",
+            "title": "Everyone",
+            "type": "boolean"
+          },
           "prospect_ids": {
             "items": {
               "format": "uuid",
@@ -12256,6 +12274,12 @@
             "default": false,
             "description": "Enrolled together: a reply from one pauses the others.",
             "title": "As Account",
+            "type": "boolean"
+          },
+          "everyone": {
+            "default": false,
+            "description": "Everyone at an account at once: people on its open deals stay out, so a campaign never cuts across a live conversation.",
+            "title": "Everyone",
             "type": "boolean"
           },
           "prospect_ids": {
@@ -40396,6 +40420,24 @@
             }
           },
           {
+            "description": "True: a live deal someone is working now; Reprospect doesn't count.",
+            "in": "query",
+            "name": "open_deal",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "True: a live deal someone is working now; Reprospect doesn't count.",
+              "title": "Open Deal"
+            }
+          },
+          {
             "in": "query",
             "name": "limit",
             "required": false,
@@ -40866,6 +40908,24 @@
               ],
               "title": "Domain Unresolved"
             }
+          },
+          {
+            "description": "True: a live deal someone is working now; Reprospect doesn't count.",
+            "in": "query",
+            "name": "open_deal",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "True: a live deal someone is working now; Reprospect doesn't count.",
+              "title": "Open Deal"
+            }
           }
         ],
         "requestBody": {
@@ -41322,6 +41382,24 @@
                 }
               ],
               "title": "Domain Unresolved"
+            }
+          },
+          {
+            "description": "True: a live deal someone is working now; Reprospect doesn't count.",
+            "in": "query",
+            "name": "open_deal",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "True: a live deal someone is working now; Reprospect doesn't count.",
+              "title": "Open Deal"
             }
           }
         ],

@@ -58,7 +58,7 @@ async def starts_for(session: AsyncSession, actor: Actor, rep_id: uuid.UUID) -> 
         found.append(CampaignStart(
             task_id=task.id, company_id=company.id, company_name=company.name, template=TemplateOption(id=template.id, name=template.name), templates=templates,
             contacts=[
-                StartContact(id=person.id, name=person.name, title=person.title, buying_role=person.buying_role, ticked=checks[person.id].ok and person.buying_role in _PRESELECTED, ok=checks[person.id].ok, reason=checks[person.id].reason, note=checks[person.id].note)
+                StartContact(id=person.id, name=person.name, title=person.title, buying_role=person.buying_role, ticked=checks[person.id].ok and not checks[person.id].customer and person.buying_role in _PRESELECTED, ok=checks[person.id].ok, reason=checks[person.id].reason, note=checks[person.id].note)
                 for person in people
             ],
         ))  # fmt: skip
