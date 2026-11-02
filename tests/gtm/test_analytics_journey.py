@@ -6,6 +6,7 @@ from datetime import date, datetime, timedelta
 
 from sqlalchemy import text
 
+from gtm.modules.analytics.sourcing_view import agent_label
 from gtm.modules.analytics.vocabulary import IMPORT_DAY
 from gtm.modules.reports import mail
 from gtm.platform.types import utc_now_naive
@@ -219,6 +220,37 @@ async def test_reps_get_their_own_numbers_and_not_the_teams(api, db_session):
     assert "people" not in {item["key"] for item in other["waiting"]} and [row["id"] for row in other["deals"]] == ["demo_done"]
     assert "assigned" not in {step["key"] for step in other["steps"]}
     assert other["activity"]["calls"] == 0
+
+
+async def test_an_account_set_aside_before_research_is_not_research_and_nothing_set_aside_is_approved(api, db_session):
+    team = await _team(db_session)
+    token = token_for(team["admin"], role="admin")
+    now = utc_now_naive()
+    row = dict(section="sales", motion="M1", company_name="S", created_at=now - RECENT, updated_at=now - RECENT, is_test=False)
+    tag = uuid.uuid4().hex[:6]
+    before = await _get(api, token, "sourcing", window_days=7)
+    await insert_row(db_session, "sourcing_accounts", **row, domain=f"a{tag}.example", status="pending_review", verdict="Target")
+    await insert_row(db_session, "sourcing_accounts", **row, domain=f"b{tag}.example", status="rework_requested", verdict="Target")
+    await insert_row(db_session, "sourcing_accounts", **row, domain=f"c{tag}.example", status="approved", verdict="Target")
+    await insert_row(db_session, "sourcing_accounts", **row, domain=f"d{tag}.example", status="ignored", verdict="Non-target")
+    await insert_row(db_session, "sourcing_accounts", **row, domain=f"e{tag}.example", status="ignored", verdict=None)
+
+    source = await _get(api, token, "sourcing", window_days=7)
+    moved = {key: source["tiles"][key] - before["tiles"][key] for key in source["tiles"]}
+    assert moved == {"waiting": 2, "agency": 0, "approved": 1, "set_aside": 2, "researched": 4, "set_aside_unresearched": 1, "test_left_out": 0}
+    motion = next(line for line in source["motions"] if line["motion"] == "M1")
+    assert motion["researched"] == motion["waiting"] + motion["agency"] + motion["approved"]
+
+    funnel = await _get(api, token, "funnel", window_days=7)
+    line = next(item for item in funnel["attention"] if item["key"] == "sourced")
+    assert f"{source['tiles']['approved']} approved, {source['tiles']['set_aside']} set aside" in line["text"]
+    assert next(step for step in funnel["steps"] if step["key"] == "sourced")["count"] == source["tiles"]["researched"]
+
+
+def test_an_agent_with_no_name_of_its_own_still_reads_like_a_name():
+    assert agent_label("prospecting.fix") == "Prospecting fixes"
+    assert agent_label("partner.research") == "Partner research"
+    assert agent_label("new_agent") == "New agent"
 
 
 async def test_sourcing_prospecting_and_accounts_read_what_is_there(api, db_session):

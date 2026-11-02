@@ -38747,6 +38747,14 @@
             "title": "Researched",
             "type": "integer"
           },
+          "set_aside": {
+            "title": "Set Aside",
+            "type": "integer"
+          },
+          "set_aside_unresearched": {
+            "title": "Set Aside Unresearched",
+            "type": "integer"
+          },
           "test_left_out": {
             "title": "Test Left Out",
             "type": "integer"
@@ -38760,7 +38768,9 @@
           "waiting",
           "agency",
           "approved",
+          "set_aside",
           "researched",
+          "set_aside_unresearched",
           "test_left_out"
         ],
         "title": "SourcingTiles",

@@ -5,17 +5,22 @@ the demo (the number leaves them out) and dropped calls to unmatched numbers
 (the number keeps them); with a rep picked, lists ignored the region, and the
 region itself required the rep to own the record, so their own calls on a
 teammate's accounts vanished; the Qualified list paged the whole team's
-conversions before picking the rep's; and demo lists skipped deals with no account.
+conversions before picking the rep's; demo lists skipped deals with no account, then
+showed deleted ones; and someone under Also selling opened an empty list.
 """
 from __future__ import annotations
 
 import uuid
-from datetime import timedelta
+from datetime import timedelta, timezone
 from unittest.mock import AsyncMock
 
 import pytest
 
 from app.api.v1.endpoints import analytics
+from gtm.modules.analytics.facts import deal_facts
+from gtm.modules.analytics.meeting_counts import counts as meeting_number
+from gtm.modules.analytics.vocabulary import load_stages
+from gtm.modules.analytics.window import resolve
 from gtm.platform.types import utc_now_naive
 from tests.gtm.factories import add_activity, insert_row, make_account, make_deal, make_prospect, make_user
 
@@ -152,3 +157,107 @@ async def test_a_simulations_deal_is_on_no_stage_list(db_session):
     rows = await performance.get_pipeline_stage_deals(session=db_session, current_user=None, stage="demo_done", rep_id=[], geography=[])
 
     assert [str(row.deal_id) for row in rows] == [str(real)]
+
+
+async def _moved(db_session, deal, *stages):
+    for stage in stages:
+        await insert_row(db_session, "deal_stage_history", deal_id=deal, from_stage="reprospect", to_stage=stage, changed_at=utc_now_naive() - timedelta(hours=1))
+
+
+@pytest.mark.parametrize(
+    ("metric", "who", "stage"),
+    [
+        ("demos_scheduled", "sdr", "demo_scheduled"), ("demos_done", "sdr", "demo_done"), ("demos_converted", "sdr", "qualified_lead"),
+        ("ae_demos_done", "ae", "demo_done"), ("ae_demos_converted", "ae", "qualified_lead"),
+    ],
+)  # fmt: skip
+async def test_a_deleted_or_simulated_deal_is_on_no_demo_list(db_session, metric, who, stage):
+    w = await _people(db_session)
+    account = await make_account(db_session, name="Duplicate Co")
+    owners = dict(sdr_id=w["sdr"], assigned_to_id=w["ae"], stage=stage)
+    live = await make_deal(db_session, account, name="The real one", **owners)
+    deleted = await make_deal(db_session, account, name="The duplicate", deleted_at=utc_now_naive(), **owners)
+    simulated = await make_deal(db_session, account, name="[TEST] A simulation", **owners)
+    for deal in (live, deleted, simulated):
+        await _moved(db_session, deal, stage)
+
+    rows = (await _drill(db_session, metric, w[who])).rows
+
+    assert [row.deal_id for row in rows] == [str(live)]
+
+
+async def test_anyone_with_a_number_has_a_list_behind_it(db_session):
+    w = await _people(db_session)
+    lead = await make_user(db_session, role="admin", name=f"Head {w['tag']}", email=f"head.{w['tag']}@beacon.li")
+    account = await make_account(db_session, name="Their Co", sdr_id=lead)
+    when = utc_now_naive() - timedelta(hours=2)
+    await add_activity(db_session, type="call", medium="call", source="manual", created_at=when, created_by_id=lead)
+    await insert_row(
+        db_session, "meetings", company_id=account, owner_user_id=lead, status="completed", external_source="tldv", is_internal=False, meeting_type="demo",
+        manually_linked=False, created_at=when, updated_at=when, title="Intro", scheduled_at=when,
+    )  # fmt: skip
+    # They own one and sourced the other, on the deal and through its account.
+    owned = await make_deal(db_session, account, stage="demo_done", assigned_to_id=lead, sdr_id=w["sdr"])
+    sourced = await make_deal(db_session, account, stage="demo_done", assigned_to_id=w["ae"])
+    theirs_not = await make_deal(db_session, None, stage="demo_done", assigned_to_id=w["ae"], sdr_id=w["sdr"])
+    for deal in (owned, sourced, theirs_not):
+        await _moved(db_session, deal, "demo_done")
+
+    assert (await _drill(db_session, "calls", lead)).returned_count == 1
+    assert (await _drill(db_session, "meetings", lead)).returned_count == 1
+    assert {row.deal_id for row in (await _drill(db_session, "either_demos_done", lead)).rows} == {str(owned), str(sourced)}
+
+
+async def _meeting(db_session, owner, *, account=None, deal=None):
+    when = utc_now_naive() - timedelta(hours=2)
+    await insert_row(
+        db_session, "meetings", company_id=account, deal_id=deal, owner_user_id=owner, status="completed", external_source="tldv", is_internal=False, meeting_type="demo",
+        manually_linked=False, created_at=when, updated_at=when, title="A call", scheduled_at=when,
+    )  # fmt: skip
+
+
+async def test_the_meetings_number_and_list_use_one_rule(db_session):
+    w = await _people(db_session)
+    rep = w["ae"]
+    # Nothing yet: a fresh prospect. Counts.
+    await _meeting(db_session, rep, account=await make_account(db_session, name="Fresh Co"))
+    # The only deal left the pipeline, which doesn't make the account late. Counts.
+    gone = await make_account(db_session, name="Gone Co")
+    await make_deal(db_session, gone, stage="not_a_fit", assigned_to_id=rep)
+    await _meeting(db_session, rep, account=gone)
+    # The same, with a deleted deal still sitting in Demo scheduled, which says nothing. Counts once.
+    deleted = await make_account(db_session, name="Deleted Co")
+    await make_deal(db_session, deleted, stage="not_a_fit", assigned_to_id=rep)
+    await make_deal(db_session, deleted, stage="demo_scheduled", assigned_to_id=rep, deleted_at=utc_now_naive())
+    await _meeting(db_session, rep, account=deleted)
+    # Past the demo: a customer's syncs. Doesn't count.
+    late = await make_account(db_session, name="Late Co")
+    await make_deal(db_session, late, stage="poc_wip", assigned_to_id=rep)
+    await _meeting(db_session, rep, account=late)
+    # Past the demo, but with a live deal still early. Counts.
+    both = await make_account(db_session, name="Both Co")
+    await make_deal(db_session, both, stage="poc_wip", assigned_to_id=rep)
+    await make_deal(db_session, both, stage="demo_scheduled", assigned_to_id=rep)
+    await _meeting(db_session, rep, account=both)
+    # On a deal that's Not a fit, or past the demo. Neither counts.
+    for stage in ("not_a_fit", "poc_wip"):
+        account = await make_account(db_session, name=f"Linked {stage}")
+        await _meeting(db_session, rep, account=account, deal=await make_deal(db_session, account, stage=stage, assigned_to_id=rep))
+
+    stages = await load_stages(db_session)
+    number = (await meeting_number(db_session, resolve(7, None, None, timezone.utc), await deal_facts(db_session, stages, reps=[], geographies=set()), stages))[rep]
+
+    assert number == 4
+    assert (await _drill(db_session, "meetings", rep)).returned_count == number
+
+
+async def test_work_on_a_test_address_is_on_no_list(db_session):
+    w = await _people(db_session)
+    account = await make_account(db_session, name="Tested Co")
+    real = await make_prospect(db_session, account, email=f"real.{w['tag']}@tested.example")
+    tested = await make_prospect(db_session, account, email="rakesh+tp1@beacon.li")
+    call = dict(type="call", medium="call", source="manual", created_at=utc_now_naive() - timedelta(hours=2), created_by_id=w["sdr"])
+    await add_activity(db_session, **call, contact_id=real)
+    await add_activity(db_session, **call, contact_id=tested)
+
+    assert (await _drill(db_session, "calls", w["sdr"])).returned_count == 1

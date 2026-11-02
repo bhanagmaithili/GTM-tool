@@ -17,7 +17,12 @@ import { many, share } from "./share";
 
 type Open = (row: RepActivity, metric: ActivityMetric, title: string) => void;
 
-function columns(open: Open, ae: boolean): Column<RepActivity>[] {
+/** Whose deals a person's number counts: an AE's own, an SDR's sourced, anyone else's either. */
+function dealList(row: RepActivity, ae: ActivityMetric, sdr: ActivityMetric, either: ActivityMetric): ActivityMetric {
+  return row.role === "ae" ? ae : row.role === "sdr" ? sdr : either;
+}
+
+function columns(open: Open, ae: boolean, others = false): Column<RepActivity>[] {
   return [
     { key: "reached", label: "People reached", hint: "Different people they called, emailed or logged a LinkedIn touch on.", value: (r) => r.reached },
     { key: "calls", label: "Calls", hint: "Calls logged, one per call, leaving out calls on deals past the demo. Connected is what the rep logged: talk time isn't recorded.", value: (r) => r.calls, sub: (r) => share(r.connected, r.calls, "connected"), open: (r) => open(r, "calls", "Calls") },
@@ -27,8 +32,8 @@ function columns(open: Open, ae: boolean): Column<RepActivity>[] {
     ae
       ? { key: "meetings", label: "Meetings", hint: "Meetings with prospects on their calendar or tl;dv. Customer calls and ignored meetings are left out.", value: (r) => r.meetings, open: (r) => open(r, "meetings", "Meetings") }
       : { key: "booked", label: "Meetings booked", hint: "Deals they sourced reaching Demo scheduled in the period, each once.", value: (r) => r.booked, open: (r) => open(r, "demos_scheduled", "Meetings booked") },
-    { key: "demos", label: "Demos held", hint: ae ? "Deals they own reaching Demo done in the period, each once." : "Deals they sourced reaching Demo done in the period, each once.", value: (r) => r.demos, open: (r) => open(r, ae ? "ae_demos_done" : "demos_done", "Demos held") },
-    { key: "qualified", label: "Qualified", value: (r) => r.qualified, open: (r) => open(r, ae ? "ae_demos_converted" : "demos_converted", "Qualified") },
+    { key: "demos", label: "Demos held", hint: others ? "Deals they own or sourced reaching Demo done in the period, each once." : ae ? "Deals they own reaching Demo done in the period, each once." : "Deals they sourced reaching Demo done in the period, each once.", value: (r) => r.demos, open: (r) => open(r, dealList(r, "ae_demos_done", "demos_done", "either_demos_done"), "Demos held") },
+    { key: "qualified", label: "Qualified", value: (r) => r.qualified, open: (r) => open(r, dealList(r, "ae_demos_converted", "demos_converted", "either_demos_converted"), "Qualified") },
     { key: "overdue", label: "Overdue tasks", value: (r) => r.overdue, alert: (r) => r.overdue > 10 },
     { key: "drafts", label: "Drafts waiting", hint: "Campaign drafts waiting for their approval.", value: (r) => r.drafts },
   ];
@@ -66,7 +71,7 @@ export function ActivityView({ scope }: { scope: AnalyticsScope }) {
         <NumberTable rows={aes} columns={columns(open, true)} total rowKey={(r) => r.id} first={{ label: "AE", value: (r) => r.name }} />
       </Section>
       <Section icon={<UserRound aria-hidden className="size-4 text-fg-muted" />} title="Also selling" hint="They hold deals or reached out but aren't on the sales plan, so the plan's measures don't apply.">
-        <NumberTable rows={others} columns={columns(open, true)} rowKey={(r) => r.id} first={{ label: "Person", value: (r) => r.name }} emptyText="Nobody else in this period" />
+        <NumberTable rows={others} columns={columns(open, true, true)} rowKey={(r) => r.id} first={{ label: "Person", value: (r) => r.name }} emptyText="Nobody else in this period" />
         {noRep.emails || noRep.calls || noRep.linkedin ? (
           <p className="border-t border-line-subtle px-4 py-2 text-xs text-fg-muted">
             No current rep: {many(noRep.emails, "email")}, {many(noRep.calls, "call")} and {many(noRep.linkedin, "LinkedIn touch", "LinkedIn touches")} from mailboxes and people no longer in the CRM. They count in the team's work, not on anyone's row.

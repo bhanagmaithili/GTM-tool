@@ -235,6 +235,7 @@ def _is_rep(rep_id, rep_user_ids) -> bool:
 # here; both surfaces must agree on what a meeting IS.
 from zoneinfo import ZoneInfo  # noqa: E402
 
+from gtm.platform.domains import is_test_prospect  # noqa: E402
 from app.services.metric_definitions import (  # noqa: E402
     EmailSendCounter,
     INSTANTLY_DOMAINS,  # noqa: F401 - re-exported for callers of this module
@@ -255,6 +256,7 @@ from app.services.metric_definitions import (  # noqa: E402
     manual_email_dedupe_key,
     meeting_rep_ids as _meeting_rep_ids,
     normalized_email_subject,
+    real_deal,
     reported_email_from,
     slim_event_metadata,
     workspace_today,
@@ -598,6 +600,20 @@ def _meeting_reporting_timestamp(row, *, window_end: datetime) -> datetime:
     return row.created_at or row.scheduled_at
 
 
+_OWNED_DEAL_LISTS = {
+    "ae_demos_scheduled": "demo_scheduled",
+    "ae_demos_done": "demo_done",
+    "ae_demos_converted": "qualified_lead",
+    "either_demos_done": "demo_done",
+    "either_demos_converted": "qualified_lead",
+}
+
+
+def _counted_deals() -> tuple:
+    """The deals a rep's number can count: in the deal pipeline, not deleted, not a simulation's."""
+    return (Deal.pipeline_type == "deal", Deal.deleted_at.is_(None), real_deal())
+
+
 async def _build_meeting_stage_gate(session, stage_settings, meetings=None):
     """Return a predicate `gate(meeting_row) -> bool` keeping only early-funnel
     meetings (deal at or before `demo_done`).
@@ -614,9 +630,12 @@ async def _build_meeting_stage_gate(session, stage_settings, meetings=None):
     ordered = [s["id"] for s in stage_settings if s.get("group") != "closed"]
     if "demo_done" in ordered:
         early = set(ordered[: ordered.index("demo_done") + 1])
+        late = {*ordered[ordered.index("demo_done") + 1 :], "closed_won"}
     else:
         early = {"reprospect", "demo_scheduled", "demo_done"}
-    stmt = select(Deal.id, Deal.stage, Deal.company_id)
+        late = set(ordered) - early | {"closed_won"}
+    # A deleted deal or a simulation's says nothing about where an account is.
+    stmt = select(Deal.id, Deal.stage, Deal.company_id).where(*_counted_deals())
     rows: list = []
     if meetings is None:
         rows = (await session.execute(stmt)).all()
@@ -640,18 +659,13 @@ async def _build_meeting_stage_gate(session, stage_settings, meetings=None):
     def gate(row) -> bool:
         if row.id in hidden:
             return False
-        if row.deal_id is not None:
-            stage = deal_stage.get(row.deal_id)
-            # Unknown deal (shouldn't happen) → keep rather than silently drop.
-            return stage in early if stage is not None else True
-        if row.company_id is not None:
-            stages = company_stages.get(row.company_id)
-            # No deal yet = fresh prospect (keep); deals exist but none early =
-            # a customer/late account doing syncs (drop).
-            if not stages:
-                return True
-            return any(s in early for s in stages)
-        return True
+        if row.deal_id in deal_stage:
+            return deal_stage[row.deal_id] in early
+        # No deal yet = fresh prospect (keep). A deal past the demo with none
+        # early = a customer/late account doing syncs (drop). A deal that left
+        # the pipeline doesn't make the account late (keep).
+        stages = company_stages.get(row.company_id, set())
+        return bool(stages & early) or not stages & late
 
     return gate
 
@@ -668,7 +682,7 @@ def _ae_demo_funnel_deal_conditions(rep_id: UUID | None = None) -> list:
     Shared by the dashboard aggregate and the drilldown so the pill and the list
     it opens can never disagree.
     """
-    conditions = [Deal.assigned_to_id.isnot(None)]
+    conditions = [Deal.assigned_to_id.isnot(None), *_counted_deals()]
     if rep_id is not None:
         conditions.append(Deal.assigned_to_id == rep_id)
     return conditions
@@ -1090,6 +1104,7 @@ async def sales_activity_drilldown(
             "emails", "manual_emails", "instantly_emails", "email_replies", "calls", "connected_calls", "live_calls",
             "linkedin_reachouts", "meetings", "total", "demos_scheduled", "demos_done",
             "demos_converted", "ae_demos_scheduled", "ae_demos_done", "ae_demos_converted",
+            "either_demos_done", "either_demos_converted",
         ],
         Query(description="Activity metric to inspect"),
     ],
@@ -1114,8 +1129,11 @@ async def sales_activity_drilldown(
     # (shared with the scorecard and reports: users + user_aliases).
     alias_rows = (await session.execute(select(UserAlias.user_id, UserAlias.email))).all()
     rep_id_by_local = build_sender_index(user_rows, alias_rows)
-    # AE/SDR users plus any admins explicitly configured for Sales Analytics.
+    # AE/SDR users plus any admins explicitly configured for Sales Analytics,
+    # and whoever's list this is: anyone with a number on the page has a list.
     rep_user_ids = _sales_analytics_rep_user_ids(user_rows, analytics_settings)
+    if rep_id:
+        rep_user_ids.add(rep_id)
 
     advanced_stage_ids = _advanced_stage_ids(await get_configured_deal_stages(session))
 
@@ -1166,6 +1184,9 @@ async def sales_activity_drilldown(
                 {row.contact_id for row in window_rows if row.contact_id},
             )
         }
+        # Someone's test address is nobody's work, as on the number.
+        tested = {contact.id for contact in contact_info.values() if is_test_prospect(contact.email)}
+        window_rows = [row for row in window_rows if row.contact_id not in tested]
         if filter_geographies:
             region_deal_ids = {
                 deal.id
@@ -1301,7 +1322,7 @@ async def sales_activity_drilldown(
         if meeting_deal_ids:
             detail_deals = (
                 await session.execute(
-                    select(Deal.id, Deal.name, Deal.assigned_to_id, Deal.company_id).where(Deal.id.in_(meeting_deal_ids))
+                    select(Deal.id, Deal.name, Deal.assigned_to_id, Deal.company_id).where(Deal.id.in_(meeting_deal_ids), *_counted_deals())
                 )
             ).all()
             for row in detail_deals:
@@ -1399,7 +1420,7 @@ async def sales_activity_drilldown(
                 for dr in (
                     await session.execute(
                         select(Deal.id, Deal.name, Deal.company_id, Deal.sdr_id, Deal.assigned_to_id).where(
-                            Deal.id.in_(sched_deal_ids_dd)
+                            Deal.id.in_(sched_deal_ids_dd), *_counted_deals()
                         )
                     )
                 ).all():
@@ -1501,7 +1522,7 @@ async def sales_activity_drilldown(
                         # below; without it this drilldown could only see
                         # Company.sdr_id and disagreed with the tile it opens.
                         select(Deal.id, Deal.name, Deal.company_id, Deal.sdr_id).where(
-                            Deal.id.in_(done_deal_ids_dd)
+                            Deal.id.in_(done_deal_ids_dd), *_counted_deals()
                         )
                     )
                 ).all():
@@ -1593,7 +1614,7 @@ async def sales_activity_drilldown(
             conv_dd_deal_rows = (
                 await session.execute(
                     select(Deal.id, Deal.name, Deal.company_id, Deal.sdr_id).where(
-                        Deal.id.in_(conv_dd_deal_ids)
+                        Deal.id.in_(conv_dd_deal_ids), *_counted_deals()
                     )
                 )
             ).all()
@@ -1650,20 +1671,27 @@ async def sales_activity_drilldown(
     # ── AE demo funnel drilldowns ────────────────────────────────────────────────
     # Every deal this AE owns, whoever sourced it. Must stay in lockstep with the
     # dashboard's `_bump_ae_demo` scope or the pill and the list it opens disagree.
-    if metric in {"ae_demos_scheduled", "ae_demos_done", "ae_demos_converted"} and rep_id:
-        stage_map = {
-            "ae_demos_scheduled": "demo_scheduled",
-            "ae_demos_done": "demo_done",
-            "ae_demos_converted": "qualified_lead",
-        }
-        target_stage = stage_map[metric]
+    # The either_ lists are for someone who's neither an AE nor an SDR: their
+    # number credits them on deals they own or sourced, so the list does too.
+    if metric in _OWNED_DEAL_LISTS and rep_id:
+        target_stage = _OWNED_DEAL_LISTS[metric]
+        owned_or_sourced = or_(
+            Deal.assigned_to_id == rep_id,
+            Deal.sdr_id == rep_id,
+            and_(Deal.sdr_id.is_(None), Deal.company_id.in_(select(Company.id).where(Company.sdr_id == rep_id))),
+        )
         ae_self_rows = (
             await session.execute(
                 select(Deal.id, Deal.name, Deal.company_id, Deal.sdr_id, Deal.assigned_to_id).where(
-                    *_ae_demo_funnel_deal_conditions(rep_id)
+                    *(
+                        (owned_or_sourced, *_counted_deals())
+                        if metric.startswith("either_")
+                        else _ae_demo_funnel_deal_conditions(rep_id)
+                    )
                 )
             )
         ).all()
+        ae_self_owner: dict[UUID, UUID | None] = {r.id: r.assigned_to_id for r in ae_self_rows}
         ae_self_ids = {r.id for r in ae_self_rows}
         ae_self_name: dict[UUID, str | None] = {r.id: r.name for r in ae_self_rows}
         ae_self_company: dict[UUID, UUID | None] = {r.id: r.company_id for r in ae_self_rows}
@@ -1712,7 +1740,7 @@ async def sales_activity_drilldown(
                     deal_name=ae_self_name.get(hist_row.deal_id),
                     deal_id=str(hist_row.deal_id),
                     company_id=str(cid) if cid else None,
-                    ae_name=users.get(rep_id),
+                    ae_name=users.get(ae_self_owner.get(hist_row.deal_id)),
                     sdr_name=users.get(sdr_uid_ae) if sdr_uid_ae else None,
                 )
             )
@@ -1722,7 +1750,7 @@ async def sales_activity_drilldown(
     # Every list was paginated on its own counted list above.
     if metric == "meetings":
         has_more = meeting_has_more
-    elif metric in {"demos_scheduled", "demos_done", "demos_converted", "ae_demos_scheduled", "ae_demos_done", "ae_demos_converted"}:
+    elif metric in {"demos_scheduled", "demos_done", "demos_converted", *_OWNED_DEAL_LISTS}:
         has_more = demo_has_more
     else:
         has_more = activity_has_more

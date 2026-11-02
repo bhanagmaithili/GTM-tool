@@ -21,7 +21,9 @@ export type ActivityMetric =
   | "demos_converted"
   | "ae_demos_scheduled"
   | "ae_demos_done"
-  | "ae_demos_converted";
+  | "ae_demos_converted"
+  | "either_demos_done"
+  | "either_demos_converted";
 
 export interface ActivityRow {
   id: string;

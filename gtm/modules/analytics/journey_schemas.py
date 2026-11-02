@@ -59,7 +59,9 @@ class SourcingTiles(BaseModel):
     waiting: int
     agency: int
     approved: int
+    set_aside: int
     researched: int
+    set_aside_unresearched: int
     test_left_out: int
 
 

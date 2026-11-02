@@ -14,6 +14,7 @@ from gtm.modules.analytics.journey_schemas import Attention, FunnelAnswer, Journ
 from gtm.modules.analytics.journey_tables import account_plan, accounts, drafts, inboxes, people, sourcing, users
 from gtm.modules.analytics.reach import Reach
 from gtm.modules.analytics.risks import risks
+from gtm.modules.analytics.sourcing_view import review_counts, was_researched
 from gtm.modules.analytics.vocabulary import WON, Stages, geography_of
 from gtm.modules.analytics.window import Window
 
@@ -79,8 +80,7 @@ async def _now(session: AsyncSession, facts: list[DealFact], stages: Stages, tz:
     with_agency = sum(n for sdr, n in held if role_of.get(sdr) == "agency")
     with_sdr = sum(n for _sdr, n in held) - with_agency
     src = dict((await session.execute(select(sourcing.c.status, func.count()).where(sourcing.c.is_test.is_(False)).group_by(sourcing.c.status))).all())
-    waiting_src, agency_src = src.get("pending_review", 0), src.get("agency_review", 0)
-    approved = sum(n for status, n in src.items() if status not in ("pending_review", "agency_review"))
+    waiting_src, agency_src, approved, set_aside = review_counts(src)
     older = dict((await session.execute(select(account_plan.c.status, func.count()).group_by(account_plan.c.status))).all()).get("older_review", 0)
     waiting_people = await session.scalar(select(func.count()).select_from(people).where(people.c.prospect_status == "pending_review")) or 0
     waiting_drafts = await session.scalar(select(func.count()).select_from(drafts).where(drafts.c.status == "draft")) or 0
@@ -110,7 +110,7 @@ async def _now(session: AsyncSession, facts: list[DealFact], stages: Stages, tz:
     attention = [
         Attention(key="inboxes", tone="bad" if not connected and waiting_drafts else "default", text=f"{many(connected, 'sending inbox', 'sending inboxes')} connected, with {many(waiting_drafts, 'draft')} waiting for approval", who="Reps", to=f"{_ANALYTICS}/activity"),
         Attention(key="people", tone="warn" if waiting_people else "default", text=f"{waiting_people:,} people waiting for review before they can be worked", who="SDRs, reviewers", to=f"{_ANALYTICS}/prospecting"),
-        Attention(key="sourced", tone="warn" if waiting_src else "default", text=f"{many(waiting_src, 'researched account')} waiting for review, {approved:,} approved", who="Reviewers", to=f"{_ANALYTICS}/sourcing"),
+        Attention(key="sourced", tone="warn" if waiting_src else "default", text=f"{many(waiting_src, 'researched account')} waiting for review, {approved:,} approved, {set_aside:,} set aside", who="Reviewers", to=f"{_ANALYTICS}/sourcing"),
         Attention(key="older", tone="warn" if older else "default", text=f"{many(older, 'older account')} waiting for a decision on prospecting", who="Reviewers", to=f"{_ANALYTICS}/sourcing"),
         Attention(key="amounts", tone="warn" if no_amount else "default", text=f"{no_amount:,} of {len(open_facts):,} open deals have no amount, so pipeline reads low", who="AEs", to=f"{_ANALYTICS}/deals"),
         Attention(key="owner", tone="default", text=f"{many(no_owner, 'account')} with no owner, {no_owner_parked:,} of them parked", who="Reviewers", to=f"{_ANALYTICS}/accounts"),
@@ -127,7 +127,8 @@ async def funnel(session: AsyncSession, facts: list[DealFact], window: Window, s
     now: dict[str, str] = {}
     attention: list[Attention] = []
     if not reps:
-        sourced = await session.scalar(select(func.count()).select_from(sourcing).where(sourcing.c.is_test.is_(False), sourcing.c.created_at >= window.start, sourcing.c.created_at < window.end)) or 0
+        in_period = (await session.execute(select(sourcing.c.status, sourcing.c.verdict).where(sourcing.c.is_test.is_(False), sourcing.c.created_at >= window.start, sourcing.c.created_at < window.end))).all()
+        sourced = sum(was_researched(row) for row in in_period)
         now, attention = await _now(session, facts, stages, tz)
     rows = build_steps(
         counted=await _account_counts(session, window, reps, geographies), sourced=sourced, reach=reach, reps=reps, items=items, window=window,

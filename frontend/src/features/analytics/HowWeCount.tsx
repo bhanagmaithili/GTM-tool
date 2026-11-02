@@ -94,7 +94,7 @@ const SECTIONS: { title: string; items: [string, string][] }[] = [
       ],
       [
         "Who gets credit",
-        "Calls and LinkedIn: whoever logged them. Meetings booked: the deal's SDR. Demos: the deal's SDR on the SDR table and its AE on the AE table.",
+        "Calls and LinkedIn: whoever logged them. Meetings booked: the deal's SDR. Demos: the deal's SDR on the SDR table, its AE on the AE table, and either under Also selling.",
       ],
       [
         "Campaigns",
