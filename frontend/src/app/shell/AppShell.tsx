@@ -17,7 +17,7 @@ import { ZippyProvider } from "@/features/zippy/ZippyProvider";
 import { Notifications } from "./Notifications";
 import { QuickCreate } from "./QuickCreate";
 import { Sidebar } from "./Sidebar";
-import { ViewAsBanner } from "./ViewAs";
+import { ViewAsChip } from "./ViewAs";
 import { PageHelp, TrainingBanner, WhatsNew } from "@/features/training/TrainingPrompts";
 import { TrainingProvider } from "@/features/training/TrainingProvider";
 
@@ -110,6 +110,8 @@ export default function AppShell() {
           </header>
 
           <main className="relative flex min-h-0 flex-1 flex-col">
+            {/* Its own row rather than laid over the page, so it never sits on a page's Add or Export. */}
+            <ViewAsChip />
             <TrainingBanner />
             <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto">
               <Suspense fallback={<PageLoading />}>
@@ -141,7 +143,6 @@ export default function AppShell() {
 
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
       <GiveFeedbackDialog open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
-      <ViewAsBanner />
       <WhatsNew />
     </ReachProvider>
     </ZippyProvider>

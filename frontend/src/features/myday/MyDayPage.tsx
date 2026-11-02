@@ -15,7 +15,6 @@ import { LinkedInNudge } from "./LinkedInNudge";
 import { DayHeader, type HeaderPrimary } from "./header/DayHeader";
 import { FirstSteps } from "./header/FirstSteps";
 import { HeaderAlert } from "./header/HeaderAlert";
-import { PersonSwitch } from "./header/PersonSwitch";
 import { ShortcutsDialog } from "./header/ShortcutsDialog";
 import { NowCard } from "./now/NowCard";
 import { nowHoldsInk, nowState, shownByNow } from "./now/nowState";
@@ -54,8 +53,9 @@ export function MyDayPage() {
   const now = useNow();
   const { data: me } = useMe();
   const { data: team } = useListTeamMembers({ query: { staleTime: 5 * 60_000 } });
-  const [params, setParams] = useSearchParams();
-  const person = me?.is_admin ? params.get("person") : null;
+  const [params] = useSearchParams();
+  // A link to someone's day. Inside a view-as session the session already answers whose day this is.
+  const person = me?.is_admin && !me.impersonated_by ? params.get("person") : null;
   const data = useDayData(person, team?.find((member) => member.id === person)?.role);
   const { day, isMe, persona, config } = data;
   const canAct = isMe && !me?.impersonated_by;
@@ -131,10 +131,6 @@ export function MyDayPage() {
           stepCount={steps.length}
           tasksHref={tasksHref}
           canAct={canAct}
-          isMe={isMe}
-          personName={d?.person.name ?? null}
-          impersonating={Boolean(me?.impersonated_by)}
-          personSwitch={me?.is_admin && team ? <PersonSwitch team={team} meId={me.id} personId={person ?? me.id} onPick={(id) => setParams(id === me.id ? {} : { person: id }, { replace: true })} /> : null}
           alert={<HeaderAlert meId={me?.id} />}
           onShowTab={(tab) => setAsked({ tab, at: Date.now() })}
           onNewTask={() => setNewTask(true)}
