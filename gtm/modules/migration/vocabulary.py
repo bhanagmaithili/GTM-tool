@@ -56,7 +56,7 @@ JOBS: tuple[JobInfo, ...] = (
     JobInfo(M5, "Prospecting eligibility", "Which accounts prospecting runs for, and what it does on each.", (M4,)),
     JobInfo(M6, "Intent baselines", "Agency triage and baseline checks, silent.", (M1,), studio=True),
     JobInfo(M7, "Prospecting runs", "Finds what's missing on eligible accounts.", (M2B, M5), studio=True),
-    JobInfo(M8, "Unknown domains", "Finds the real domain for companies that don't have one.", (M1,), studio=True),
+    JobInfo(M8, "Unknown domains", "Finds the real domain for companies that don't have one, ten at a time.", (M1,), studio=True),
     JobInfo(M9, "LinkedIn mapping", "Each rep's existing connections, from HeyReach.", (M1,)),
     JobInfo(M10, "Monday's drafts", "Campaign drafts waiting for each rep's approval.", (M4, M7)),
 )
