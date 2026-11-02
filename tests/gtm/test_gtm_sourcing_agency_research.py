@@ -26,6 +26,8 @@ async def test_it_shows_the_score_its_intent_check_left_in_the_history(db_sessio
     row = await _waiting(db_session)
     await db_session.execute(text("INSERT INTO intent_score_history (id, domain, score, trend, checked_at, created_at) VALUES (:id, :domain, 6, 'up', '2026-11-01', :at)"), {"id": uuid.uuid4(), "domain": row.domain, "at": NOW})
     assert (await queue.detail(db_session, row.id)).intent == 6
+    row.intent = 2  # company research has its own view, and the check that sent the account here is what's shown
+    assert (await queue.detail(db_session, row.id)).intent == 6
 
 
 async def test_research_comes_back_to_the_same_decision(db_session):

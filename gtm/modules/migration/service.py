@@ -11,7 +11,7 @@ from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.migration import baseline, done_means, eligibility, estimates, existing_import, guards, journal, sheets, starts, unknown_domains
 from gtm.modules.migration.models import MigrationAccountPlanRecord, MigrationBatchRecord, MigrationChangeRecord, MigrationJobRecord, MigrationSettingsRecord, MigrationUnmatchedRowRecord
 from gtm.modules.migration.schemas import BatchView, DoneCheckView, ExistingFolder, ExistingImport, FailedAccount, HeldAccount, JobView, LinkedInSetup, MigrationOverview, MigrationSettingsChange, ProspectingEstimate, RepSheets, SnapshotConfirm, StartRun, UnmatchedView, WaitingDomain
-from gtm.modules.migration.vocabulary import DONE, DRY_RUN_DONE, JOBS, M0, M1, M2, M2B, M5, M8, NOT_STARTED, PAUSED_BUDGET, PROSPECTING, RESOURCING, RUNNING, SHEETS_DUE, STOPPED, STUDIO_STARTERS
+from gtm.modules.migration.vocabulary import DONE, DRY_RUN_DONE, JOBS, M0, M1, M2, M2B, M5, M8, M10, NOT_STARTED, PAUSED_BUDGET, PROSPECTING, RESOURCING, RUNNING, SHEETS_DUE, STOPPED, STUDIO_STARTERS
 from gtm.integrations.google_workspace import file_id_of
 from gtm.modules.notifications import service as notifications
 from gtm.modules.notifications.events import crm_url
@@ -24,6 +24,7 @@ from gtm.platform.secrets import seal
 from gtm.platform.types import utc_now_naive
 
 _j = MigrationJobRecord
+_NOT_YET = (NOT_STARTED, DRY_RUN_DONE)
 _b = MigrationBatchRecord
 _u = MigrationUnmatchedRowRecord
 _SHOWN_ROWS = 200
@@ -76,7 +77,7 @@ async def overview(session: AsyncSession, actor: Actor) -> MigrationOverview:
         job = jobs[info.key]
         views.append(JobView(
             key=info.key, phase=(job.cursor or {}).get("phase") if info.key == M2B else None, label=info.label, what=info.what, needs=list(info.needs), studio=info.studio, status=job.status, counts=job.counts or {}, report=job.report or {}, credits=job.credits or {}, stop_reason=job.stop_reason, started_at=job.started_at, finished_at=job.finished_at,
-            can_stop=job.status in (RUNNING, PAUSED_BUDGET) and info.key != M2, can_resume=job.status == STOPPED,
+            can_stop=(job.status in (RUNNING, PAUSED_BUDGET) and info.key != M2) or (info.key == M10 and job.status in _NOT_YET), can_resume=job.status == STOPPED,
         ))  # fmt: skip
     # A batch that changed nothing has nothing to undo. Jobs in one tick share a time, so the later job goes first: that's the order to undo them in.
     found = (await session.execute(
@@ -228,7 +229,8 @@ async def stop(session: AsyncSession, actor: Actor, key: str, now: datetime) -> 
     job = await session.get(_j, key, with_for_update=True)
     if job is None:
         raise NotFound("There's no such job.")
-    if job.status not in (RUNNING, PAUSED_BUDGET):
+    # Monday's drafts start by themselves at their time, so someone can hold them before that.
+    if job.status not in (RUNNING, PAUSED_BUDGET) and not (key == M10 and job.status in _NOT_YET):
         raise Conflict("It isn't running.")
     job.status, job.stop_reason, job.updated_at = STOPPED, f"Stopped by {actor.name}.", now
     await session.commit()

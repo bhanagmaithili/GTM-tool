@@ -18,6 +18,7 @@ from gtm.modules.deals import stages
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences.models import EnrollmentRecord, SequenceRecord
 from gtm.modules.sequences.vocabulary import OPEN_ENROLLMENT, outreach_settings
+from gtm.platform.domains import is_personal_mail
 from gtm.platform.identity import UserRecord
 
 _deals = table("deals", column("id", UUID), column("name", String), column("company_id", UUID), column("stage", String),
@@ -106,9 +107,9 @@ UNSENDABLE_EMAIL_STATUSES = frozenset({"bounced", EMAIL_ELSEWHERE})
 
 
 def can_be_emailed(contact: Any) -> bool:
-    """A campaign only emails an address graded A or B that hasn't bounced (spec 20.5). An email from before grades has none, and counts as B."""
+    """A campaign only emails a work address graded A or B that hasn't bounced (spec 20.5). An email from before grades has none, and counts as B."""
     good = contact.email_grade is None or contact.email_grade in SENDABLE_GRADES
-    return bool((contact.email or "").strip()) and good and contact.email_status not in UNSENDABLE_EMAIL_STATUSES and not contact.do_not_contact
+    return bool((contact.email or "").strip()) and not is_personal_mail(contact.email) and good and contact.email_status not in UNSENDABLE_EMAIL_STATUSES and not contact.do_not_contact
 
 
 def history_hold(contact: Any, now: datetime) -> str | None:

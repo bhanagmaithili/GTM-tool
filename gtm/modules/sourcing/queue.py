@@ -17,7 +17,7 @@ from gtm.modules.sourcing.known import add_months
 from gtm.modules.sourcing.queue_fields import text_list
 from gtm.modules.sourcing.models import ReviewCommentRecord, SourcingAccountRecord, StudioRunRecord
 from gtm.modules.sourcing.schemas import GateDelivery, HealthIssue, MotionOverview, QueueFacets, QueueRow, QueueSort, ReviewComment, RunRead, SectionOverview, SourcedAccountDetail
-from gtm.modules.sourcing.vocabulary import ACTIVE_RUN_STATES, MOTION_LABELS, OPEN_STATUSES, SECTION_LABELS, SECTION_OF, SHOWN_STATUSES, TEST_RUN_DEFAULTS
+from gtm.modules.sourcing.vocabulary import ACTIVE_RUN_STATES, AGENCY_REVIEW, MOTION_LABELS, OPEN_STATUSES, SECTION_LABELS, SECTION_OF, SHOWN_STATUSES, TEST_RUN_DEFAULTS
 from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import PersonRef
 from gtm.platform.types import utc_now_naive
@@ -141,8 +141,8 @@ def ordered(stmt: Select, sort: QueueSort) -> Select:
 
 
 async def _checked_scores(session: AsyncSession, rows: list[SourcingAccountRecord]) -> dict[str, int]:
-    """An intent check that ran before the row existed left its score in the history, as for Agency accounts sent for review."""
-    domains = [row.domain for row in rows if row.intent is None]
+    """An intent check that ran before the row existed left its score in the history, as for Agency accounts sent for review, where it's the check that sent them that counts."""
+    domains = [row.domain for row in rows if row.intent is None or row.status == AGENCY_REVIEW]
     if not domains:
         return {}
     found = await session.execute(select(IntentScoreRecord.domain, IntentScoreRecord.score).where(IntentScoreRecord.domain.in_(domains), IntentScoreRecord.score.is_not(None)).order_by(IntentScoreRecord.created_at))
@@ -150,8 +150,7 @@ async def _checked_scores(session: AsyncSession, rows: list[SourcingAccountRecor
 
 
 def _shown_fields(row: SourcingAccountRecord, scores: dict[str, int]) -> dict[str, Any]:
-    fields = row_fields(row)
-    return {**fields, "intent": fields["intent"] if fields["intent"] is not None else scores.get(row.domain)}
+    return {**row_fields(row), "intent": scores.get(row.domain, row.intent)}
 
 
 async def list_queue(session: AsyncSession, filters: QueueFilters, sort: QueueSort, limit: int, offset: int) -> tuple[list[QueueRow], int]:
