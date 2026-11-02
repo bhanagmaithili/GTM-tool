@@ -1,0 +1,46 @@
+{
+  "id": "analytics-my-numbers",
+  "title": "My numbers",
+  "personas": [
+    "ae",
+    "sdr"
+  ],
+  "feature": "analytics",
+  "spec_sections": [
+    "Analytics"
+  ],
+  "release": "v4.1",
+  "version": "v4.1",
+  "duration_min": 2,
+  "sandbox": "analytics_mine_v1",
+  "routes": [
+    "/sales-analytics"
+  ],
+  "summary": "Analytics is now your own numbers: what you did, what came back, what's waiting on you and where your deals stand.",
+  "learned": [
+    "What the tiles count",
+    "What Responded means",
+    "Where to act on what's waiting"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sales-analytics",
+      "target": "analytics-mine",
+      "text": "This page is yours: nobody else's numbers are on it. Pick a period above and everything follows it.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "analytics-mine",
+      "text": "People reached counts different people you called, emailed or touched on LinkedIn. Responded means a call connected or someone emailed back. Weekly targets show when you're looking at one week.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "target": "analytics-mine",
+      "text": "Waiting on you lists what only you can move, each with a link to where you do it. Your open deals show the deal assistant's read: on track, slowing or stalled.",
+      "action": "next"
+    }
+  ]
+}

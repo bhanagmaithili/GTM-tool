@@ -1,0 +1,376 @@
+"""What the sourcing-to-won views answer with."""
+from __future__ import annotations
+
+import uuid
+from datetime import date
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+from gtm.modules.analytics.schemas import Rate
+
+
+class JourneyStep(BaseModel):
+    key: str
+    label: str
+    group: str
+    count: int = Field(description="Accounts, once each, that passed this step in the period.")
+    trust: Literal["solid", "partial", "new"]
+    trust_note: str = Field(description="How far the number can be leaned on, and why.")
+    now: str | None = Field(default=None, description="What's sitting at this step right now, in a phrase.")
+    to: str | None = None
+
+
+class Attention(BaseModel):
+    key: str
+    tone: Literal["bad", "warn", "default"]
+    text: str
+    who: str
+    to: str
+
+
+class RepFunnel(BaseModel):
+    id: uuid.UUID
+    name: str
+    role: str
+    reached: int
+    responded: int
+    meeting: int
+    demo_done: int
+    qualified: int
+    won: int
+
+
+class PeopleReached(BaseModel):
+    reached: int
+    responded: int
+    positive: int
+    negative: int
+
+
+class FunnelAnswer(BaseModel):
+    steps: list[JourneyStep]
+    people: PeopleReached
+    attention: list[Attention]
+    by_rep: list[RepFunnel]
+
+
+class SourcingTiles(BaseModel):
+    waiting: int
+    agency: int
+    approved: int
+    researched: int
+    test_left_out: int
+
+
+class MotionRow(BaseModel):
+    motion: str
+    label: str
+    researched: int
+    target: int
+    needs: int
+    non: int
+    none: int
+    waiting: int
+    agency: int
+    approved: int
+
+
+class SourceRow(BaseModel):
+    source: str
+    n: int
+    targets: int
+    fallback: int
+
+
+class AgentRun(BaseModel):
+    slot: str
+    label: str
+    ok: int
+    failed: int
+    no_result: int
+    exa: int
+    moltsets: int
+
+
+class OlderWaiting(BaseModel):
+    waiting: int
+    done: int
+    planned: int
+    skipped: int
+
+
+class Uploads(BaseModel):
+    n: int
+    rows: int
+    created: int
+    first: date | None
+    last: date | None
+
+
+class SourcingAnswer(BaseModel):
+    tiles: SourcingTiles
+    motions: list[MotionRow]
+    sources: list[SourceRow]
+    runs: list[AgentRun]
+    older: OlderWaiting
+    batches: Uploads
+
+
+class AccountRow(BaseModel):
+    id: uuid.UUID
+    name: str
+    role: str
+    n: int
+    parked: int
+    no_people: int
+    never: int
+    quiet_30: int
+    open_deal: int
+    w_alerts: int
+
+
+class NamedCount(BaseModel):
+    key: str
+    n: int
+    other: int = 0
+
+
+class AccountsAnswer(BaseModel):
+    aes: list[AccountRow]
+    sdrs: list[AccountRow]
+    total: int
+    no_owner: int
+    no_owner_parked: int
+    sdr_live: int
+    sdr_quiet: int
+    status: list[NamedCount]
+    watch: list[NamedCount]
+    alerts: list[NamedCount]
+
+
+class PeopleRow(BaseModel):
+    id: uuid.UUID
+    name: str
+    role: str
+    n: int
+    mailable: int
+    verified: int
+    phone: int
+    li: int
+    waiting: int
+    w_role: int
+    touched: int
+    pos: int
+    neg: int
+
+
+class PeopleTotals(BaseModel):
+    n: int
+    w_email: int
+    verified: int
+    unknown: int
+    bounced: int
+    phone: int
+    li: int
+    title: int
+    w_role: int
+    dnc: int
+    cooldown: int
+    waiting: int
+    ready: int
+    by_agent: int
+
+
+class AgentProgress(BaseModel):
+    done: int
+    planned: int
+    older: int
+    skipped: int
+    runs_ok: int
+    runs_no_result: int
+    moltsets: int
+    exa: int
+
+
+class ProspectingAnswer(BaseModel):
+    total: PeopleTotals
+    outcome: list[NamedCount]
+    sdrs: list[PeopleRow]
+    aes: list[PeopleRow]
+    agent: AgentProgress
+
+
+class RepActivity(BaseModel):
+    id: uuid.UUID
+    name: str
+    role: str
+    reached: int
+    responded: int
+    positive: int
+    negative: int
+    calls: int
+    connected: int
+    emails: int
+    linkedin: int
+    accepted: int
+    meetings: int
+    booked: int
+    demos: int
+    qualified: int
+    overdue: int
+    drafts: int
+
+
+class NoRep(BaseModel):
+    emails: int
+    calls: int
+    linkedin: int
+
+
+class WeeklyTargets(BaseModel):
+    emails_sent: float | None = None
+    calls_connected: float | None = None
+    demos_booked: float | None = None
+    demos_done: float | None = None
+
+
+class SequenceRow(BaseModel):
+    name: str
+    active: int
+    sent: int
+    replied: int
+    positive: int
+    meetings: int
+    accepted: int
+    connected: int
+    bounced: int
+
+
+class DraftsWaiting(BaseModel):
+    id: uuid.UUID
+    name: str
+    waiting: int
+
+
+class OlderCampaign(BaseModel):
+    name: str
+    sent: int
+    replied: int
+    bounced: int
+
+
+class Campaigns(BaseModel):
+    sequences: list[SequenceRow]
+    by_rep: list[DraftsWaiting]
+    inboxes: int
+    manual_linkedin: int
+    older: list[OlderCampaign]
+
+
+class ActivityAnswer(BaseModel):
+    sdrs: list[RepActivity]
+    aes: list[RepActivity]
+    others: list[RepActivity]
+    no_rep: NoRep
+    sdr_targets: WeeklyTargets
+    ae_targets: WeeklyTargets
+    campaign: Campaigns
+
+
+class MoneyGroup(BaseModel):
+    deals: int
+    value: float
+    no_value: int
+
+
+class StageRow(BaseModel):
+    id: str
+    label: str
+    deals: int
+    value: float
+    no_value: int
+    med_days: int | None = None
+    on_track: int
+    slowing: int
+    stalled: int
+
+
+class AeDeals(BaseModel):
+    id: uuid.UUID | None
+    name: str
+    open: int
+    qualified: int
+    qualified_value: float
+    demo: int
+    early: int
+    stalled: int
+    no_value: int
+
+
+class TopDeal(BaseModel):
+    id: uuid.UUID
+    name: str
+    stage: str
+    value: float | None
+    close_date: date | None
+    ae: str | None
+    momentum: str | None
+
+
+class DealOutcome(BaseModel):
+    won: int
+    won_value: float
+    lost: int
+    win_rate: Rate
+
+
+class DealsAnswer(BaseModel):
+    qualified: MoneyGroup
+    demo: MoneyGroup
+    early: MoneyGroup
+    outcome: DealOutcome
+    on_track: int
+    slowing: int
+    stalled: int
+    stages: list[StageRow]
+    by_ae: list[AeDeals]
+    top: list[TopDeal]
+    deals_total: int
+    import_day: int
+    with_acv: int
+    meetings_unmarked: int
+    first_meetings_marked: int
+
+
+class MyAttainment(BaseModel):
+    quota: float
+    closed: float
+    attainment: float | None
+    pipeline: float
+    pipeline_goal: float
+    coverage: float | None
+
+
+class Waiting(BaseModel):
+    key: str
+    text: str
+    count: int
+    to: str
+
+
+class MineAnswer(BaseModel):
+    role: str
+    steps: list[JourneyStep]
+    activity: RepActivity
+    accounts: int
+    accounts_parked: int
+    accounts_with_deal: int
+    people: int
+    people_mailable: int
+    people_verified: int
+    people_phone: int
+    waiting: list[Waiting]
+    deals: list[StageRow]
+    attainment: MyAttainment | None
+    targets: WeeklyTargets

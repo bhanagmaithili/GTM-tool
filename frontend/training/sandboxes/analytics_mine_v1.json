@@ -1,0 +1,209 @@
+{
+  "me": {
+    "role": "sdr",
+    "is_admin": false,
+    "capabilities": []
+  },
+  "reads": {
+    "/api/v2/analytics/mine": {
+      "role": "sdr",
+      "steps": [
+        {
+          "key": "assigned",
+          "label": "Given to an SDR",
+          "group": "Accounts",
+          "count": 30,
+          "trust": "partial",
+          "trust_note": "When an SDR was set on the account.",
+          "now": null,
+          "to": "/sales-analytics/accounts"
+        },
+        {
+          "key": "prospected",
+          "label": "Prospected",
+          "group": "Prospecting",
+          "count": 24,
+          "trust": "new",
+          "trust_note": "Accounts the Prospecting agent finished.",
+          "now": null,
+          "to": "/sales-analytics/prospecting"
+        },
+        {
+          "key": "reached",
+          "label": "Reached",
+          "group": "Outreach",
+          "count": 160,
+          "trust": "solid",
+          "trust_note": "Accounts where someone on the team called, emailed or logged a LinkedIn touch.",
+          "now": null,
+          "to": "/sales-analytics/activity"
+        },
+        {
+          "key": "responded",
+          "label": "Responded",
+          "group": "Outreach",
+          "count": 38,
+          "trust": "partial",
+          "trust_note": "Accounts with a connected call or an email back. LinkedIn replies aren't recorded yet.",
+          "now": null,
+          "to": "/sales-analytics/activity"
+        },
+        {
+          "key": "meeting",
+          "label": "Meeting booked",
+          "group": "Deals",
+          "count": 9,
+          "trust": "solid",
+          "trust_note": "First time the account's deal reached Demo scheduled.",
+          "now": null,
+          "to": "/sales-analytics/deals"
+        },
+        {
+          "key": "demo_done",
+          "label": "Demo held",
+          "group": "Deals",
+          "count": 6,
+          "trust": "solid",
+          "trust_note": "First time the account's deal reached Demo done.",
+          "now": null,
+          "to": "/sales-analytics/deals"
+        },
+        {
+          "key": "qualified",
+          "label": "Qualified",
+          "group": "Deals",
+          "count": 3,
+          "trust": "solid",
+          "trust_note": "First time the account's deal reached Qualified.",
+          "now": null,
+          "to": "/sales-analytics/deals"
+        },
+        {
+          "key": "poc",
+          "label": "POC",
+          "group": "Deals",
+          "count": 1,
+          "trust": "solid",
+          "trust_note": "First time the account's deal agreed, ran or finished a POC.",
+          "now": null,
+          "to": "/sales-analytics/deals"
+        },
+        {
+          "key": "commercial",
+          "label": "Commercial",
+          "group": "Deals",
+          "count": 1,
+          "trust": "solid",
+          "trust_note": "First time the account's deal reached Commercial or Workshop / MSA.",
+          "now": null,
+          "to": "/sales-analytics/deals"
+        },
+        {
+          "key": "won",
+          "label": "Won",
+          "group": "Deals",
+          "count": 1,
+          "trust": "solid",
+          "trust_note": "First win on the account, on its real close date when it has one.",
+          "now": null,
+          "to": "/sales-analytics/deals"
+        }
+      ],
+      "activity": {
+        "id": "00000000-0000-4000-8000-000000000002",
+        "name": "Sam Rivera",
+        "role": "sdr",
+        "reached": 180,
+        "responded": 14,
+        "positive": 8,
+        "negative": 3,
+        "calls": 240,
+        "connected": 14,
+        "emails": 120,
+        "linkedin": 40,
+        "accepted": 9,
+        "meetings": 0,
+        "booked": 4,
+        "demos": 2,
+        "qualified": 1,
+        "overdue": 2,
+        "drafts": 20
+      },
+      "accounts": 120,
+      "accounts_parked": 10,
+      "accounts_with_deal": 14,
+      "people": 900,
+      "people_mailable": 760,
+      "people_verified": 120,
+      "people_phone": 600,
+      "waiting": [
+        {
+          "key": "drafts",
+          "text": "20 campaign drafts to approve",
+          "count": 20,
+          "to": "/review"
+        },
+        {
+          "key": "overdue",
+          "text": "2 overdue tasks",
+          "count": 2,
+          "to": "/my-day"
+        },
+        {
+          "key": "people",
+          "text": "30 people waiting for your review",
+          "count": 30,
+          "to": "/prospects"
+        },
+        {
+          "key": "quiet",
+          "text": "24 of your accounts had no touch in 30 days",
+          "count": 24,
+          "to": "/accounts"
+        }
+      ],
+      "deals": [
+        {
+          "id": "demo_scheduled",
+          "label": "DEMO SCHEDULED",
+          "deals": 4,
+          "value": 0,
+          "no_value": 4,
+          "med_days": 9,
+          "on_track": 3,
+          "slowing": 1,
+          "stalled": 0
+        },
+        {
+          "id": "demo_done",
+          "label": "DEMO DONE",
+          "deals": 2,
+          "value": 0,
+          "no_value": 2,
+          "med_days": 20,
+          "on_track": 0,
+          "slowing": 1,
+          "stalled": 1
+        },
+        {
+          "id": "qualified_lead",
+          "label": "QUALIFIED LEAD",
+          "deals": 1,
+          "value": 50000,
+          "no_value": 0,
+          "med_days": 25,
+          "on_track": 0,
+          "slowing": 1,
+          "stalled": 0
+        }
+      ],
+      "attainment": null,
+      "targets": {
+        "emails_sent": 150,
+        "calls_connected": null,
+        "demos_booked": 5,
+        "demos_done": null
+      }
+    }
+  }
+}

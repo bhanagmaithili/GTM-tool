@@ -1,0 +1,613 @@
+{
+  "me": {
+    "role": "sales_head",
+    "is_admin": true,
+    "capabilities": [
+      "review_sales_sourcing",
+      "review_partner_sourcing",
+      "view_team_scorecards"
+    ]
+  },
+  "reads": {
+    "/api/v2/analytics/funnel": {
+      "steps": [
+        {
+          "key": "new_accounts",
+          "label": "New accounts",
+          "group": "Sourcing",
+          "count": 42,
+          "trust": "partial",
+          "trust_note": "Accounts created in the period by any route.",
+          "now": "120 have no owner, 40 of them parked",
+          "to": "/sales-analytics/accounts"
+        },
+        {
+          "key": "sourced",
+          "label": "Researched",
+          "group": "Sourcing",
+          "count": 18,
+          "trust": "new",
+          "trust_note": "Rows from the Sourcing agent, test rows left out.",
+          "now": "6 waiting for review, 2 in agency review",
+          "to": "/sales-analytics/sourcing"
+        },
+        {
+          "key": "assigned",
+          "label": "Given to an SDR",
+          "group": "Accounts",
+          "count": 30,
+          "trust": "partial",
+          "trust_note": "When an SDR was set on the account.",
+          "now": "310 with an SDR, 20 with Agency",
+          "to": "/sales-analytics/accounts"
+        },
+        {
+          "key": "prospected",
+          "label": "Prospected",
+          "group": "Prospecting",
+          "count": 24,
+          "trust": "new",
+          "trust_note": "Accounts the Prospecting agent finished.",
+          "now": "90 people waiting for review, 12 older accounts waiting for a decision",
+          "to": "/sales-analytics/prospecting"
+        },
+        {
+          "key": "reached",
+          "label": "Reached",
+          "group": "Outreach",
+          "count": 160,
+          "trust": "solid",
+          "trust_note": "Accounts where someone on the team called, emailed or logged a LinkedIn touch.",
+          "now": "40 drafts waiting for approval, 12 sent",
+          "to": "/sales-analytics/activity"
+        },
+        {
+          "key": "responded",
+          "label": "Responded",
+          "group": "Outreach",
+          "count": 38,
+          "trust": "partial",
+          "trust_note": "Accounts with a connected call or an email back. LinkedIn replies aren't recorded yet.",
+          "now": "3 deals waiting on our reply",
+          "to": "/sales-analytics/activity"
+        },
+        {
+          "key": "meeting",
+          "label": "Meeting booked",
+          "group": "Deals",
+          "count": 9,
+          "trust": "solid",
+          "trust_note": "First time the account's deal reached Demo scheduled.",
+          "now": "6 deals in Demo scheduled",
+          "to": "/sales-analytics/deals"
+        },
+        {
+          "key": "demo_done",
+          "label": "Demo held",
+          "group": "Deals",
+          "count": 6,
+          "trust": "solid",
+          "trust_note": "First time the account's deal reached Demo done.",
+          "now": "5 deals in Demo done",
+          "to": "/sales-analytics/deals"
+        },
+        {
+          "key": "qualified",
+          "label": "Qualified",
+          "group": "Deals",
+          "count": 3,
+          "trust": "solid",
+          "trust_note": "First time the account's deal reached Qualified.",
+          "now": "4 deals in Qualified",
+          "to": "/sales-analytics/deals"
+        },
+        {
+          "key": "poc",
+          "label": "POC",
+          "group": "Deals",
+          "count": 1,
+          "trust": "solid",
+          "trust_note": "First time the account's deal agreed, ran or finished a POC.",
+          "now": "1 deals in POC",
+          "to": "/sales-analytics/deals"
+        },
+        {
+          "key": "commercial",
+          "label": "Commercial",
+          "group": "Deals",
+          "count": 1,
+          "trust": "solid",
+          "trust_note": "First time the account's deal reached Commercial or Workshop / MSA.",
+          "now": "1 deals in Commercial or MSA",
+          "to": "/sales-analytics/deals"
+        },
+        {
+          "key": "won",
+          "label": "Won",
+          "group": "Deals",
+          "count": 1,
+          "trust": "solid",
+          "trust_note": "First win on the account, on its real close date when it has one.",
+          "now": "12 won so far, $640,000",
+          "to": "/sales-analytics/deals"
+        }
+      ],
+      "people": {
+        "reached": 640,
+        "responded": 70,
+        "positive": 44,
+        "negative": 11
+      },
+      "attention": [
+        {
+          "key": "inboxes",
+          "tone": "warn",
+          "text": "2 sending inboxes connected, with 40 drafts waiting for approval",
+          "who": "Reps",
+          "to": "/sales-analytics/activity"
+        },
+        {
+          "key": "people",
+          "tone": "warn",
+          "text": "90 people waiting for review before they can be worked",
+          "who": "SDRs, reviewers",
+          "to": "/sales-analytics/prospecting"
+        },
+        {
+          "key": "amounts",
+          "tone": "warn",
+          "text": "20 of 30 open deals have no amount, so pipeline reads low",
+          "who": "AEs",
+          "to": "/sales-analytics/deals"
+        }
+      ],
+      "by_rep": [
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "name": "Sam Rivera",
+          "role": "sdr",
+          "reached": 60,
+          "responded": 7,
+          "meeting": 4,
+          "demo_done": 2,
+          "qualified": 1,
+          "won": 0
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000003",
+          "name": "Jo Park",
+          "role": "sdr",
+          "reached": 43,
+          "responded": 5,
+          "meeting": 3,
+          "demo_done": 2,
+          "qualified": 1,
+          "won": 0
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000004",
+          "name": "Ada Moss",
+          "role": "ae",
+          "reached": 20,
+          "responded": 6,
+          "meeting": 3,
+          "demo_done": 3,
+          "qualified": 1,
+          "won": 0
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000005",
+          "name": "Ben Hale",
+          "role": "ae",
+          "reached": 0,
+          "responded": 0,
+          "meeting": 0,
+          "demo_done": 0,
+          "qualified": 0,
+          "won": 0
+        }
+      ]
+    },
+    "/api/v2/analytics/sourcing": {
+      "tiles": {
+        "waiting": 6,
+        "agency": 2,
+        "approved": 10,
+        "researched": 18,
+        "test_left_out": 0
+      },
+      "motions": [
+        {
+          "motion": "M1",
+          "label": "M1 Enterprise",
+          "researched": 12,
+          "target": 8,
+          "needs": 2,
+          "non": 2,
+          "none": 0,
+          "waiting": 4,
+          "agency": 2,
+          "approved": 6
+        },
+        {
+          "motion": "M2",
+          "label": "M2 Mid-market & SMB",
+          "researched": 6,
+          "target": 4,
+          "needs": 1,
+          "non": 1,
+          "none": 0,
+          "waiting": 2,
+          "agency": 0,
+          "approved": 4
+        }
+      ],
+      "sources": [
+        {
+          "source": "m1_analyst",
+          "n": 8,
+          "targets": 5,
+          "fallback": 2
+        },
+        {
+          "source": "m2_g2_procurement",
+          "n": 6,
+          "targets": 4,
+          "fallback": 6
+        }
+      ],
+      "runs": [
+        {
+          "slot": "sourcing.research",
+          "label": "Sourcing research",
+          "ok": 4,
+          "failed": 0,
+          "no_result": 0,
+          "exa": 120,
+          "moltsets": 0
+        },
+        {
+          "slot": "prospecting",
+          "label": "Prospecting",
+          "ok": 24,
+          "failed": 0,
+          "no_result": 1,
+          "exa": 30,
+          "moltsets": 900
+        }
+      ],
+      "older": {
+        "waiting": 12,
+        "done": 40,
+        "planned": 6,
+        "skipped": 3
+      },
+      "batches": {
+        "n": 20,
+        "rows": 400,
+        "created": 160,
+        "first": "2026-04-24",
+        "last": "2026-10-30"
+      }
+    },
+    "/api/v2/analytics/activity": {
+      "sdrs": [
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "name": "Sam Rivera",
+          "role": "sdr",
+          "reached": 180,
+          "responded": 14,
+          "positive": 8,
+          "negative": 3,
+          "calls": 240,
+          "connected": 14,
+          "emails": 120,
+          "linkedin": 40,
+          "accepted": 9,
+          "meetings": 0,
+          "booked": 4,
+          "demos": 2,
+          "qualified": 1,
+          "overdue": 2,
+          "drafts": 20
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000003",
+          "name": "Jo Park",
+          "role": "sdr",
+          "reached": 130,
+          "responded": 10,
+          "positive": 6,
+          "negative": 2,
+          "calls": 190,
+          "connected": 9,
+          "emails": 90,
+          "linkedin": 22,
+          "accepted": 4,
+          "meetings": 0,
+          "booked": 3,
+          "demos": 2,
+          "qualified": 1,
+          "overdue": 0,
+          "drafts": 20
+        }
+      ],
+      "aes": [
+        {
+          "id": "00000000-0000-4000-8000-000000000004",
+          "name": "Ada Moss",
+          "role": "ae",
+          "reached": 60,
+          "responded": 12,
+          "positive": 9,
+          "negative": 1,
+          "calls": 30,
+          "connected": 3,
+          "emails": 110,
+          "linkedin": 8,
+          "accepted": 2,
+          "meetings": 9,
+          "booked": 3,
+          "demos": 3,
+          "qualified": 1,
+          "overdue": 6,
+          "drafts": 10
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000005",
+          "name": "Ben Hale",
+          "role": "ae",
+          "reached": 0,
+          "responded": 0,
+          "positive": 0,
+          "negative": 0,
+          "calls": 0,
+          "connected": 0,
+          "emails": 0,
+          "linkedin": 0,
+          "accepted": 0,
+          "meetings": 2,
+          "booked": 0,
+          "demos": 0,
+          "qualified": 0,
+          "overdue": 1,
+          "drafts": 0
+        }
+      ],
+      "others": [
+        {
+          "id": "00000000-0000-4000-8000-000000000006",
+          "name": "Lee Chan",
+          "role": "admin",
+          "reached": 12,
+          "responded": 2,
+          "positive": 1,
+          "negative": 0,
+          "calls": 0,
+          "connected": 0,
+          "emails": 10,
+          "linkedin": 2,
+          "accepted": 0,
+          "meetings": 1,
+          "booked": 0,
+          "demos": 0,
+          "qualified": 0,
+          "overdue": 1,
+          "drafts": 0
+        }
+      ],
+      "no_rep": {
+        "emails": 14,
+        "calls": 0,
+        "linkedin": 0
+      },
+      "sdr_targets": {
+        "emails_sent": 150,
+        "calls_connected": null,
+        "demos_booked": 5,
+        "demos_done": null
+      },
+      "ae_targets": {
+        "emails_sent": 150,
+        "calls_connected": null,
+        "demos_booked": 5,
+        "demos_done": 3
+      },
+      "campaign": {
+        "sequences": [
+          {
+            "name": "Beacon 19-day",
+            "active": 60,
+            "sent": 12,
+            "replied": 3,
+            "positive": 1,
+            "meetings": 1,
+            "accepted": 2,
+            "connected": 1,
+            "bounced": 0
+          }
+        ],
+        "by_rep": [
+          {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "Sam Rivera",
+            "waiting": 20
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000003",
+            "name": "Jo Park",
+            "waiting": 20
+          }
+        ],
+        "inboxes": 2,
+        "manual_linkedin": 6,
+        "older": [
+          {
+            "name": "Webinar follow-up",
+            "sent": 300,
+            "replied": 9,
+            "bounced": 12
+          }
+        ]
+      }
+    },
+    "/api/v2/analytics/deals": {
+      "qualified": {
+        "deals": 5,
+        "value": 300000,
+        "no_value": 1
+      },
+      "demo": {
+        "deals": 11,
+        "value": 40000,
+        "no_value": 10
+      },
+      "early": {
+        "deals": 14,
+        "value": 60000,
+        "no_value": 12
+      },
+      "outcome": {
+        "won": 1,
+        "won_value": 60000,
+        "lost": 2,
+        "win_rate": {
+          "hits": 1,
+          "of": 3,
+          "pct": 33.3
+        }
+      },
+      "on_track": 7,
+      "slowing": 9,
+      "stalled": 14,
+      "stages": [
+        {
+          "id": "reprospect",
+          "label": "REPROSPECT",
+          "deals": 14,
+          "value": 60000,
+          "no_value": 12,
+          "med_days": 70,
+          "on_track": 1,
+          "slowing": 2,
+          "stalled": 11
+        },
+        {
+          "id": "demo_scheduled",
+          "label": "DEMO SCHEDULED",
+          "deals": 6,
+          "value": 0,
+          "no_value": 6,
+          "med_days": 9,
+          "on_track": 4,
+          "slowing": 1,
+          "stalled": 1
+        },
+        {
+          "id": "demo_done",
+          "label": "DEMO DONE",
+          "deals": 5,
+          "value": 40000,
+          "no_value": 4,
+          "med_days": 20,
+          "on_track": 1,
+          "slowing": 3,
+          "stalled": 1
+        },
+        {
+          "id": "qualified_lead",
+          "label": "QUALIFIED LEAD",
+          "deals": 4,
+          "value": 210000,
+          "no_value": 1,
+          "med_days": 25,
+          "on_track": 1,
+          "slowing": 2,
+          "stalled": 1
+        },
+        {
+          "id": "commercial_negotiation",
+          "label": "COMMERCIAL NEGOTIATION",
+          "deals": 1,
+          "value": 90000,
+          "no_value": 0,
+          "med_days": 18,
+          "on_track": 0,
+          "slowing": 1,
+          "stalled": 0
+        }
+      ],
+      "by_ae": [
+        {
+          "id": "00000000-0000-4000-8000-000000000004",
+          "name": "Ada Moss",
+          "open": 18,
+          "qualified": 4,
+          "qualified_value": 240000,
+          "demo": 6,
+          "early": 8,
+          "stalled": 8,
+          "no_value": 11
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000005",
+          "name": "Ben Hale",
+          "open": 12,
+          "qualified": 1,
+          "qualified_value": 60000,
+          "demo": 5,
+          "early": 6,
+          "stalled": 6,
+          "no_value": 8
+        }
+      ],
+      "top": [
+        {
+          "id": "00000000-0000-4000-8000-000000000010",
+          "name": "Northwind",
+          "stage": "COMMERCIAL NEGOTIATION",
+          "value": 90000,
+          "close_date": "2026-12-15",
+          "ae": "Ada Moss",
+          "momentum": "slowing"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000011",
+          "name": "Globex",
+          "stage": "QUALIFIED LEAD",
+          "value": 60000,
+          "close_date": "2026-12-20",
+          "ae": "Ben Hale",
+          "momentum": "on_track"
+        }
+      ],
+      "deals_total": 120,
+      "import_day": 40,
+      "with_acv": 0,
+      "meetings_unmarked": 80,
+      "first_meetings_marked": 0
+    },
+    "/api/v2/analytics/movement": {
+      "buckets": []
+    },
+    "/api/v2/analytics/risks": {
+      "deals": [],
+      "counts": [],
+      "open_deals": 16,
+      "quiet_days": 14
+    },
+    "/api/v1/performance/deal-health": {
+      "total_stuck": 0,
+      "red_alert_buckets": {},
+      "red_alert_deals": {},
+      "red_alert_limits": {}
+    },
+    "/api/v1/performance/pipeline-buckets": {
+      "low_value_late_stage_count": 0,
+      "low_value_late_stage_deals": [],
+      "small_avg_count": 0,
+      "small_avg_deals": []
+    }
+  }
+}

@@ -90,10 +90,12 @@ interface Props {
   asOf?: string;
   refreshing?: boolean;
   onRefresh?: () => void;
+  /** A rep's own page: the period is the only thing to choose. */
+  periodOnly?: boolean;
 }
 
 /** One row of filters above everything they scope: period, people, geography. */
-export function ScopeBar({ scope, update, asOf, refreshing, onRefresh }: Props) {
+export function ScopeBar({ scope, update, asOf, refreshing, onRefresh, periodOnly }: Props) {
   const { data: me } = useMe();
   const superadmin = isOwner(me?.role);
   const { data: team } = useListTeamMembers({ query: { staleTime: FIVE_MINUTES } });
@@ -118,6 +120,8 @@ export function ScopeBar({ scope, update, asOf, refreshing, onRefresh }: Props) 
       />
       {!preset && !isCustom(scope) ? <span className="text-sm text-fg-muted">{scope.windowDays >= ALL_TIME ? "All" : `${scope.windowDays}d`}</span> : null}
       <CustomRange scope={scope} update={update} />
+      {periodOnly ? null : (
+        <>
       <span aria-hidden className="mx-1 hidden h-5 w-px bg-line sm:block" />
       <SelectChip
         label="Team"
@@ -132,6 +136,8 @@ export function ScopeBar({ scope, update, asOf, refreshing, onRefresh }: Props) 
         onChange={(ids) => update({ reps: ids })}
       />
       <MultiSelect label="Geography" options={GEOGRAPHIES} value={scope.geo} onChange={(geo) => update({ geo })} />
+        </>
+      )}
       <div className="ml-auto flex items-center gap-2 text-xs text-fg-subtle">
         {asOf ? <span className="max-sm:hidden">As of {formatDateTime(utc(asOf))}</span> : null}
         {onRefresh ? (

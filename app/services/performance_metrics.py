@@ -42,6 +42,7 @@ from app.services.metric_definitions import (
     email_event_kind,
     email_reply_rep_id,
     email_row_columns,
+    real_deal,
     email_send_rep_id,
     is_outbound_send,
     linkedin_touch_filter,
@@ -752,7 +753,7 @@ async def stage_move_rows(
             hist.c.to_stage == to_stage,
             hist.c.moved_at >= period.start,
             hist.c.moved_at < period.end,
-            Deal.deleted_at.is_(None),
+            Deal.deleted_at.is_(None), real_deal(),
             Deal.pipeline_type == "deal",
             _deal_rep_filter(rep_id),
         )
@@ -790,7 +791,7 @@ async def spilled_pipeline_rows(
             hist.c.to_stage.in_(to_stages),
             hist.c.moved_at >= period.start,
             hist.c.moved_at < period.end,
-            Deal.deleted_at.is_(None),
+            Deal.deleted_at.is_(None), real_deal(),
             Deal.pipeline_type == "deal",
             _deal_rep_filter(rep_id),
         )
@@ -825,7 +826,7 @@ async def exit_stage_counts(
             DealStageHistory.from_stage.in_(from_stages) if from_stages is not None else true(),
             DealStageHistory.changed_at >= period.start,
             DealStageHistory.changed_at < period.end,
-            Deal.deleted_at.is_(None),
+            Deal.deleted_at.is_(None), real_deal(),
             Deal.pipeline_type == "deal",
             _deal_rep_filter(rep_id),
         )
@@ -876,7 +877,7 @@ async def stage_occupancy_at(
         .join(Deal, Deal.id == stage_at.c.deal_id)
         .where(
             stage_at.c.stage_at == stage,
-            Deal.deleted_at.is_(None),
+            Deal.deleted_at.is_(None), real_deal(),
             Deal.pipeline_type == "deal",
             _deal_rep_filter(rep_id),
         )
@@ -977,7 +978,7 @@ async def stuck_deals(
         .outerjoin(latest, latest.c.deal_id == Deal.id)
         .where(
             Deal.stage.in_(list(stuck_thresholds_days.keys())),
-            Deal.deleted_at.is_(None),
+            Deal.deleted_at.is_(None), real_deal(),
             _deal_rep_filter(rep_id),
         )
     )

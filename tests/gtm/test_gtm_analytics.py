@@ -80,7 +80,8 @@ async def test_risks_name_the_rule_behind_every_flag(api, db_session):
     body = (await api.get("/api/v2/analytics/risks", headers=bearer(token))).json()
 
     stuck = next(deal for deal in body["deals"] if deal["id"] == str(ids["stuck"]))
-    assert {reason["code"] for reason in stuck["reasons"]} >= {"stuck", "overdue", "quiet", "pushed"}
+    # Qualified, with a date of meeting but no real close date, which is what counts from Qualified on.
+    assert {reason["code"] for reason in stuck["reasons"]} >= {"stuck", "no_close_date", "quiet", "pushed"}
     assert stuck["pushes"] == 2
     counts = {count["code"]: count["deals"] for count in body["counts"]}
     assert counts["pushed"] == 1 and counts["stuck"] >= 1

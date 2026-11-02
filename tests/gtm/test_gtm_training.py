@@ -173,3 +173,9 @@ async def test_the_api_needs_a_session_and_the_report_is_for_admins(api, db_sess
     assert saved.status_code == 204
     assert await db_session.scalar(select(TrainingProgressRecord.simulation_id).where(TrainingProgressRecord.user_id == user)) == "rep-replies"
     assert (await api.get("/api/v2/training/report", headers=token)).status_code == 403
+
+
+async def test_the_analytics_release_says_what_changed_for_each_persona_and_isnt_required(db_session):
+    release = await db_session.scalar(select(ReleaseRecord).where(ReleaseRecord.version == "v4.1-analytics"))
+    assert release.required is False and set(release.notes_by_persona) == {"ae", "sdr", "admin", "annie"}
+    assert release.simulation_personas == {"analytics-home": ["admin", "annie"], "analytics-my-numbers": ["ae", "sdr"]}

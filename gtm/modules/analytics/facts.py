@@ -4,21 +4,23 @@ A deal's outcome is its current stage: won once it sits in Closed Won, lost in
 a stage flagged ``counts_as_lost``, or in one flagged ``lost_after_qualified``
 if it had reached Qualified first (before that it was disqualified, not lost).
 Anything else that isn't an open stage (On Hold, Backlog, Churned) is left out
-of win rates. The moment a deal ended is when it last moved into that stage.
+of win rates. The moment a deal ended is when it last moved into that stage, except
+that a win dates from its real close date when it has one, as the sales plan's
+attainment does. Test deals aren't facts at all.
 """
 from __future__ import annotations
 
 import uuid
 from collections import defaultdict
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import date, datetime, time
 from typing import Literal
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.analytics.tables import deals, history
-from gtm.modules.analytics.vocabulary import QUALIFIED, WON, Stages, geography_of
+from gtm.modules.analytics.vocabulary import IMPORT_DAY, QUALIFIED, WON, Stages, geography_of, is_test_deal
 
 Outcome = Literal["open", "won", "lost", "disqualified", "parked"]
 
@@ -45,12 +47,27 @@ class DealFact:
     created_at: datetime
     stage: str
     stage_entered_at: datetime | None
+    # The date of meeting (deals.close_date_est), which the views have always called the close date.
     close_date: date | None
     next_step: str | None
+    # The real close date, set by hand.
+    real_close_date: date | None = None
     moves: list[Move] = field(default_factory=list)
     outcome: Outcome = "open"
     # When it last moved into its current stage: the win, the loss, or the parking.
     ended_at: datetime | None = None
+
+    @property
+    def imported(self) -> bool:
+        """Its created date says nothing about when it began: the import's day, or logged after it had already closed."""
+        return self.created_at.date() == IMPORT_DAY or (self.ended_at is not None and self.ended_at < self.created_at)
+
+    @property
+    def cycle_days(self) -> float | None:
+        """Creation to end, when the created date means something."""
+        if self.imported or self.ended_at is None:
+            return None
+        return (self.ended_at - self.created_at).total_seconds() / 86400
 
     def reached_before(self, stages: Stages, moment: datetime | None = None) -> int:
         """The furthest open stage (by rank) the deal had reached, up to a moment."""
@@ -70,6 +87,8 @@ def _classify(fact: DealFact, stages: Stages) -> None:
     fact.ended_at = entered
     if fact.stage == WON:
         fact.outcome = "won"
+        # Noon, so the day holds in any workspace time zone.
+        fact.ended_at = datetime.combine(fact.real_close_date, time(12)) if fact.real_close_date else entered
     elif fact.stage in stages.lost:
         fact.outcome = "lost"
     elif fact.stage in stages.lost_after_qualified:
@@ -87,6 +106,8 @@ async def deal_facts(session: AsyncSession, stages: Stages, *, reps: list[uuid.U
         stmt = stmt.where(d.c.assigned_to_id.in_(reps))
     facts: dict[uuid.UUID, DealFact] = {}
     for row in (await session.execute(stmt)).all():
+        if is_test_deal(row.name):
+            continue
         geography = geography_of(row.geography)
         if geographies and geography not in geographies:
             continue
@@ -95,7 +116,7 @@ async def deal_facts(session: AsyncSession, stages: Stages, *, reps: list[uuid.U
             geography=geography, source=row.source, marketing=bool(row.is_marketing_lead),
             value=float(row.value) if row.value is not None else None, currency=(row.currency_code or "USD").upper(),
             created_at=row.created_at, stage=row.stage, stage_entered_at=row.stage_entered_at, close_date=row.close_date_est,
-            next_step=row.next_step,
+            next_step=row.next_step, real_close_date=row.close_date,
         )  # fmt: skip
     if facts:
         moves: dict[uuid.UUID, list[Move]] = defaultdict(list)

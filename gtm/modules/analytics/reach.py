@@ -1,0 +1,145 @@
+"""Who did what to whom in a period: calls, emails and LinkedIn per person, and which people they reached and heard back from.
+
+Calls and emails are counted by the rules the reports use (gtm.modules.reports). Responded means a call connected or
+someone emailed back: inbox sync stores mail received with no event, so a reply is any synced mail from outside us on a
+known person. LinkedIn replies aren't recorded yet. Test prospects count for nobody.
+"""
+from __future__ import annotations
+
+import uuid
+from collections import defaultdict
+from dataclasses import dataclass, field
+from datetime import datetime
+
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.modules.analytics.journey_tables import accounts, people, touches
+from gtm.modules.analytics.tables import deals
+from gtm.modules.analytics.vocabulary import WON, Stages, geography_of
+from gtm.modules.reports import calls as call_rules
+from gtm.modules.reports import mail
+from gtm.platform.domains import is_test_prospect
+
+# What a rep's log of a LinkedIn touch says once the person has accepted, as the classic scorecard reads it.
+ACCEPTED_WORDS = ("meeting booked via linkedin", "follow-up", "follow_up", "accepted")
+
+
+@dataclass
+class Work:
+    calls: int = 0
+    connected: int = 0
+    emails: int = 0
+    linkedin: int = 0
+    accepted: int = 0
+    reached: set[uuid.UUID] = field(default_factory=set)
+    responded: set[uuid.UUID] = field(default_factory=set)
+
+
+@dataclass(frozen=True)
+class Person:
+    account: uuid.UUID | None
+    sdr: uuid.UUID | None
+    ae: uuid.UUID | None
+    outcome: str | None
+
+
+@dataclass
+class Reach:
+    by_rep: dict[uuid.UUID | None, Work]
+    people: dict[uuid.UUID, Person]
+
+    def accounts_of(self, contact_ids: set[uuid.UUID]) -> set[uuid.UUID]:
+        return {account for contact in contact_ids if (account := self.people[contact].account)}
+
+    def positive(self, contact_ids: set[uuid.UUID]) -> int:
+        return sum(self.people[contact].outcome == "replied_positive" for contact in contact_ids)
+
+    def negative(self, contact_ids: set[uuid.UUID]) -> int:
+        return sum(self.people[contact].outcome in ("replied_negative", "opted_out") for contact in contact_ids)
+
+    def everyone(self, reps: list[uuid.UUID]) -> Work:
+        """The work of these reps, or the whole team's. A person two reps reached counts once."""
+        total = Work()
+        for rep, work in self.by_rep.items():
+            if reps and rep not in reps:
+                continue
+            total.calls, total.connected = total.calls + work.calls, total.connected + work.connected
+            total.emails, total.linkedin, total.accepted = total.emails + work.emails, total.linkedin + work.linkedin, total.accepted + work.accepted
+            total.reached |= work.reached
+            total.responded |= work.responded
+        return total
+
+
+async def load(session: AsyncSession, start: datetime, end: datetime, stages: Stages, geographies: set[str] | None = None) -> Reach:
+    rows = (await session.execute(select(people.c.id, people.c.company_id, people.c.sdr_id, people.c.assigned_to_id, people.c.history_outcome, people.c.email))).all()
+    known = {row.id: Person(row.company_id, row.sdr_id, row.assigned_to_id, row.history_outcome) for row in rows if not is_test_prospect(row.email)}
+    tested = {row.id for row in rows if row.id not in known}
+    deal_rows = (await session.execute(select(deals.c.id, deals.c.stage, deals.c.geography))).all()
+    # A call on a deal past the demo is the AE working an opportunity, not prospecting, as the lists behind these numbers say.
+    past_demo = {*stages.qualified, WON}
+    advanced = {row.id for row in deal_rows if row.stage in past_demo}
+    # Work counts where it happened, whoever owns the record.
+    region_deals = {row.id for row in deal_rows if geography_of(row.geography) in geographies} if geographies else set()
+    region_accounts = {row.id for row in (await session.execute(select(accounts.c.id, accounts.c.region))).all() if geography_of(row.region) in geographies} if geographies else set()
+
+    def counts(contact_id: uuid.UUID | None, deal_id: uuid.UUID | None) -> bool:
+        if contact_id in tested:
+            return False
+        if not geographies:
+            return True
+        person = known.get(contact_id) if contact_id else None
+        return deal_id in region_deals or bool(person and person.account in region_accounts)
+
+    by_rep: dict[uuid.UUID | None, Work] = defaultdict(Work)
+    for call in await call_rules.load(session, start, end):
+        if not counts(call.contact_id, call.deal_id) or call.deal_id in advanced:
+            continue
+        work = by_rep[call.rep_id]
+        work.calls += 1
+        work.connected += call.connected
+        if call.contact_id in known:
+            work.reached.add(call.contact_id)
+            if call.connected:
+                work.responded.add(call.contact_id)
+
+    await _emails(session, start, end, known, by_rep, counts)
+
+    channel = func.coalesce(func.nullif(func.lower(touches.c.medium), ""), func.lower(touches.c.type))
+    logged = await session.execute(
+        select(touches.c.created_by_id, touches.c.contact_id, touches.c.deal_id, touches.c.content)
+        .where(channel == "linkedin", touches.c.created_at >= start, touches.c.created_at < end)
+    )  # fmt: skip
+    for row in logged.all():
+        if not counts(row.contact_id, row.deal_id):
+            continue
+        # An old log with nobody on it is the person's owner's.
+        person = known.get(row.contact_id) if row.contact_id else None
+        work = by_rep[row.created_by_id or (person.ae or person.sdr if person else None)]
+        work.linkedin += 1
+        work.accepted += any(word in (row.content or "").lower() for word in ACCEPTED_WORDS)
+        if row.contact_id in known:
+            work.reached.add(row.contact_id)
+    return Reach(dict(by_rep), known)
+
+
+async def _emails(session: AsyncSession, start: datetime, end: datetime, known: dict[uuid.UUID, Person], by_rep: dict, counts) -> None:
+    rows = await mail.load_rows(session, start, end)
+    if not rows:
+        return
+    index = await mail.index_of(session)
+    seen_ids: dict[str, set[str]] = defaultdict(set)
+    seen_manual: set[tuple] = set()
+    for row in rows:
+        if not counts(row.contact_id, row.deal_id):
+            continue
+        kind = mail.kind(row)
+        if kind == "send" and mail.is_send(row, index):
+            rep = mail.send_rep(row, index)
+            if mail.first_time(row, rep, seen_ids, seen_manual):
+                by_rep[rep].emails += 1
+                if row.contact_id in known:
+                    by_rep[rep].reached.add(row.contact_id)
+        elif row.contact_id in known and (kind == "reply" or mail.received(row)):
+            person = known[row.contact_id]
+            by_rep[mail.reply_rep(row, index) or person.sdr or person.ae].responded.add(row.contact_id)

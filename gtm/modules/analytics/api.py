@@ -10,16 +10,25 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.analytics import cohorts as cohort_view
+from gtm.modules.analytics.accounts_view import accounts_view
+from gtm.modules.analytics.activity_view import activity_view
+from gtm.modules.analytics.deals_view import deals_view
 from gtm.modules.analytics.facts import DealFact, deal_facts
 from gtm.modules.analytics.forecast import forecast
+from gtm.modules.analytics.funnel import funnel
+from gtm.modules.analytics.journey_schemas import AccountsAnswer, ActivityAnswer, DealsAnswer, FunnelAnswer, MineAnswer, ProspectingAnswer, SourcingAnswer
+from gtm.modules.analytics.mine import mine
 from gtm.modules.analytics.movement import movement
 from gtm.modules.analytics.outcomes import outcomes
+from gtm.modules.analytics.prospecting_view import prospecting_view
 from gtm.modules.analytics.risks import risks
 from gtm.modules.analytics.schemas import Cohorts, Forecast, ForecastPeriod, Movement, Outcomes, Risks
+from gtm.modules.analytics.sourcing_view import sourcing_view
 from gtm.modules.analytics.vocabulary import Stages, load_stages, wanted_geographies
 from gtm.modules.analytics.window import Window, analytics_settings, resolve, zone
-from gtm.platform.auth import CurrentActor
+from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.db import DbSession
+from gtm.platform.errors import Forbidden
 
 router = APIRouter(prefix="/analytics", tags=["analytics"])
 
@@ -50,6 +59,16 @@ async def scope(
 
 
 InScope = Annotated[Scope, Depends(scope)]
+
+
+async def team_viewer(actor: CurrentActor) -> Actor:
+    """AEs and SDRs see their own numbers (My numbers), unless they've been given everyone's scorecards."""
+    if actor.role in {"ae", "sdr", "agency"} and not actor.can("view_team_scorecards"):
+        raise Forbidden("Your role sees your own numbers, not the team's.")
+    return actor
+
+
+TeamViewer = Annotated[Actor, Depends(team_viewer)]
 
 
 @router.get("/outcomes", response_model=Outcomes)
@@ -86,3 +105,49 @@ async def get_analytics_forecast(
     """Won so far, then the open deals closing in a calendar week, month or quarter by forecast category, by AE and by stage."""
     return await forecast(session, await s.facts(session), s.stages, period=period, offset=offset,
                           reps=[str(r) for r in s.reps], geographies=s.geographies, tz=s.tz)  # fmt: skip
+
+
+@router.get("/funnel", response_model=FunnelAnswer)
+async def get_analytics_funnel(session: DbSession, s: InScope, _viewer: TeamViewer) -> FunnelAnswer:
+    """Sourcing to won: how many accounts passed each step in the period, what's sitting there now, and who's moving what."""
+    facts = await deal_facts(session, s.stages, reps=[], geographies=s.geographies)
+    return await funnel(session, facts, s.window, s.stages, reps=s.reps, geographies=s.geographies, tz=s.tz)
+
+
+@router.get("/sourcing", response_model=SourcingAnswer)
+async def get_analytics_sourcing(session: DbSession, s: InScope, _viewer: TeamViewer) -> SourcingAnswer:
+    """What the Sourcing agent found in the period, where from and what it cost, and what's waiting on the reviewers now."""
+    return await sourcing_view(session, s.window)
+
+
+@router.get("/accounts", response_model=AccountsAnswer)
+async def get_analytics_accounts(session: DbSession, s: InScope, _viewer: TeamViewer) -> AccountsAnswer:
+    """Who holds which accounts now and how many are being worked; the period doesn't apply."""
+    return await accounts_view(session, s.stages, reps=s.reps, geographies=s.geographies)
+
+
+@router.get("/prospecting", response_model=ProspectingAnswer)
+async def get_analytics_prospecting(session: DbSession, s: InScope, _viewer: TeamViewer) -> ProspectingAnswer:
+    """Whether the people behind the accounts are there, reachable and reviewed now; the period doesn't apply."""
+    return await prospecting_view(session, reps=s.reps, geographies=s.geographies)
+
+
+@router.get("/activity", response_model=ActivityAnswer)
+async def get_analytics_activity(session: DbSession, s: InScope, _viewer: TeamViewer) -> ActivityAnswer:
+    """What each SDR and AE did in the period and what came back, then the campaigns."""
+    facts = await deal_facts(session, s.stages, reps=[], geographies=s.geographies)
+    return await activity_view(session, facts, s.window, s.stages, reps=s.reps, geographies=s.geographies)
+
+
+@router.get("/deals", response_model=DealsAnswer)
+async def get_analytics_deals(session: DbSession, s: InScope, _viewer: TeamViewer) -> DealsAnswer:
+    """The open pipeline now by how real it is, its momentum, and the period's wins and losses."""
+    facts = await deal_facts(session, s.stages, reps=[], geographies=s.geographies)
+    return await deals_view(session, facts, s.window, s.stages, reps=s.reps)
+
+
+@router.get("/mine", response_model=MineAnswer)
+async def get_analytics_mine(session: DbSession, s: InScope, actor: CurrentActor) -> MineAnswer:
+    """The signed-in person's own numbers. Nobody else's."""
+    facts = await deal_facts(session, s.stages, reps=[], geographies=set())
+    return await mine(session, facts, s.window, s.stages, me=actor.user_id)

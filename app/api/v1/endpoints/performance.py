@@ -26,6 +26,7 @@ from app.core.dependencies import CurrentUser, DBSession
 from app.core.exceptions import ForbiddenError
 from app.core.pods import get_pod, pod_ae_emails, pod_keys
 from app.models.user import User
+from app.services.metric_definitions import real_deal
 from app.services.permissions import user_has_permission
 from app.services import performance_metrics as pm
 from app.services.analytics_settings import get_analytics_settings, update_analytics_settings
@@ -329,7 +330,7 @@ def _funnel_snapshot_stmt(rep_id: Optional[UUID]):
 
     stmt = (
         select(Deal.stage, func.count(Deal.id), func.coalesce(func.sum(Deal.value), 0))
-        .where(Deal.pipeline_type == "deal", Deal.deleted_at.is_(None))
+        .where(Deal.pipeline_type == "deal", Deal.deleted_at.is_(None), real_deal())
         .group_by(Deal.stage)
     )
     if rep_id:
@@ -500,7 +501,7 @@ async def _stage_move_deals(
             hist.c.to_stage == to_stage,
             hist.c.moved_at >= p.start,
             hist.c.moved_at < p.end,
-            Deal.deleted_at.is_(None),
+            Deal.deleted_at.is_(None), real_deal(),
             Deal.pipeline_type == "deal",
         )
     )
@@ -721,7 +722,7 @@ async def _open_close_date_deal_rows(
         .outerjoin(SdrUser, SdrUser.id == Deal.sdr_id)
         .where(
             Deal.pipeline_type == "deal",
-            Deal.deleted_at.is_(None),
+            Deal.deleted_at.is_(None), real_deal(),
             Deal.stage.in_(open_stage_ids) if open_stage_ids else Deal.id.is_(None),
             Deal.close_date.isnot(None),
         )
@@ -939,7 +940,7 @@ async def get_deal_health(
         .outerjoin(AeUser, AeUser.id == Deal.assigned_to_id)
         .outerjoin(SdrUser, SdrUser.id == Deal.sdr_id)
         # Live deals only, like every other pipeline number on the page.
-        .where(Deal.stage.in_(_all_alert_stages), rep_filter, Deal.pipeline_type == "deal", Deal.deleted_at.is_(None))
+        .where(Deal.stage.in_(_all_alert_stages), rep_filter, Deal.pipeline_type == "deal", Deal.deleted_at.is_(None), real_deal())
     )
     alert_rows = (await session.execute(alert_stmt)).all()
     now_dt = datetime.utcnow()
@@ -1020,7 +1021,7 @@ async def get_pipeline_stage_deals(
         .where(
             Deal.stage == stage,
             Deal.pipeline_type == "deal",
-            Deal.deleted_at.is_(None),
+            Deal.deleted_at.is_(None), real_deal(),
         )
     )
     filter_rep_ids = [r for r in rep_id if r]
@@ -1099,7 +1100,7 @@ async def get_pipeline_buckets(session: DBSession, current_user: CurrentUser):
             Deal.stage.in_(_LATE_STAGE_STAGES),
             Deal.value < 750_000,
             Deal.pipeline_type == "deal",
-            Deal.deleted_at.is_(None),
+            Deal.deleted_at.is_(None), real_deal(),
         )
         .order_by(Deal.value.asc())
     )
@@ -1124,7 +1125,7 @@ async def get_pipeline_buckets(session: DBSession, current_user: CurrentUser):
             Deal.stage.in_(_ALL_ACTIVE_STAGES),
             Deal.value <= 100_000,
             Deal.pipeline_type == "deal",
-            Deal.deleted_at.is_(None),
+            Deal.deleted_at.is_(None), real_deal(),
         )
         .order_by(Deal.value.asc())
     )

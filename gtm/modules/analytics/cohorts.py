@@ -65,11 +65,13 @@ def cohorts(facts: list[DealFact], stages: Stages, tz: ZoneInfo, months: int = 6
 
     steps = steps_of(stages)
     wins = [f for f in facts if f.outcome == "won" and f.ended_at and now - f.ended_at <= timedelta(days=365)]
-    cycles = [(f.ended_at - f.created_at).total_seconds() / 86400 for f in wins if f.ended_at]
+    cycles = [days for f in wins if (days := f.cycle_days) is not None]
     typical = round(statistics.median(cycles), 1) if cycles else None
 
     grouped: dict[str, list[DealFact]] = {key: [] for key in keys}
     for fact in facts:
+        if fact.imported:
+            continue
         key = local(fact.created_at).strftime("%Y-%m")
         if key in grouped:
             grouped[key].append(fact)

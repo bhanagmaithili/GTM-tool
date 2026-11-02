@@ -14,6 +14,7 @@ export const RiskReasonCode = {
   stuck: 'stuck',
   overdue: 'overdue',
   no_close_date: 'no_close_date',
+  no_next_meeting: 'no_next_meeting',
   quiet: 'quiet',
   pushed: 'pushed',
 } as const;

@@ -11,40 +11,25 @@ const SECTIONS: { title: string; items: [string, string][] }[] = [
         "Period",
         'Days in the workspace\'s time zone. "Last 30 days" counts today as day one; a custom range runs from midnight to midnight; All reaches back three years. Changes compare with the same length just before.',
       ],
-      ["Rep filter", "On deal numbers it means the deal's AE; on activity numbers, whoever did the work. Pods are the US and Rest-of-World rosters the pod reports use."],
+      [
+        "Rep filter",
+        "On deal numbers it means the deal's AE or SDR; on activity numbers, whoever did the work. Pods are the US and India rosters the pod reports use.",
+      ],
       [
         "Geography",
-        "America (US, Canada, Latin America and the like), Rest of the World (everything else), or No geography. Activity counts in its deal's or contact's region, whoever owns them.",
+        "America, Rest of the World or No geography. Activity counts in its deal's or contact's region, whoever owns them.",
       ],
-      ["Small samples", "Below ten, a change shows as a count (+2) rather than a percentage, and rates are greyed: three deals can't carry a trend."],
-    ],
-  },
-  {
-    title: "Overview",
-    items: [
-      ["New pipeline", "The amount of every deal created in the period."],
-      ["Stage milestones", "Companies reaching a stage for the first time in the period; each company counts once. Closed won counts deals and their amounts."],
       [
-        "Win rate",
-        "Won ÷ (won + lost) among deals that ended in the period. Lost is Closed Lost, or Not a Fit, Cold or Nurture after the deal reached Qualified; earlier, it's a disqualification and stays out. On Hold, Backlog and Churned are parked and stay out too.",
+        "Small samples",
+        "Below ten, a change shows as a count (+2) rather than a percentage, and rates are greyed: three deals can't carry a trend.",
       ],
-      ["Sales cycle", "Days from a deal's creation to its win, for the period's wins: the median, with the slowest quarter (75th percentile) beside it."],
-      ["What changed", "New deals, deals that moved forward, wins, losses, dates of meeting pushed later, and amounts raised or cut in the period, read from each deal's history."],
-      ["Meetings booked", "Demos first scheduled in the period, by when the meeting is (as of today) and who it's with. Direct SQL means booked with a VP, SVP or Head/Chief."],
-    ],
-  },
-  {
-    title: "Pipeline and forecast",
-    items: [
-      ["Open pipeline", "Live deals in an open stage right now. Weighted multiplies each amount by its stage's probability (Settings → Pipeline)."],
       [
-        "Deals at risk",
-        "Stuck: longer in the stage than its business-day limit (Settings → Pipeline), as on the Deals board. Date passed or No date: the date of meeting. No touch: nothing from our side in 14 days. Date pushed: the date of meeting moved later twice or more.",
+        "Left out everywhere",
+        "Test deals, test sourcing rows and test contacts. Instantly history imported by the migration stays on the timeline and under Older campaigns, and counts in nobody's activity.",
       ],
-      ["Red alerts", "Fixed calendar-day limits per stage, the ones the classic pipeline view used."],
       [
-        "Forecast",
-        "Won so far, then open deals whose real close date (set by the AE) falls in the period. Commit, Best case and Pipeline are the deal's MEDDPICC forecast category, as its page shows; AE committed is the rep's own call.",
+        "Solid, Partial, Since 1 Nov",
+        "How far a number can be leaned on. Solid: recorded as it happens. Partial: some of it isn't recorded, and the hover says what. Since 1 Nov: new work, with no history before that.",
       ],
     ],
   },
@@ -52,27 +37,105 @@ const SECTIONS: { title: string; items: [string, string][] }[] = [
     title: "Funnel",
     items: [
       [
-        "Conversion by month created",
-        "Deals grouped by the month they were created and followed to every stage they've reached; a skipped stage counts as passed. This is the real conversion rate. Young months haven't had time to finish.",
+        "Each row",
+        "Accounts, once each, that passed the step in the period. They're different accounts from row to row, so it shows flow. Conversion under Deals follows one group over time.",
       ],
-      ["Stage moves in the period", "Each step's moves in the period against the deals in its first stage when the period began. It measures flow, so it can pass 100%."],
-      ["Left the pipeline", "Deals that moved from a pipeline stage into an exit stage in the period."],
+      [
+        "Reached",
+        "Someone on the team called, emailed or logged a LinkedIn touch on anyone at the account.",
+      ],
+      [
+        "Responded",
+        "A call there connected, or someone there emailed back. LinkedIn replies aren't recorded yet.",
+      ],
+      ["Meeting booked to Won", "The first time the account's deal reached that stage, each account once. A person's numbers count deals instead: each deal they own or sourced that moved into the stage in the period, once."],
     ],
   },
   {
-    title: "Team",
+    title: "Sourcing, accounts and prospecting",
     items: [
-      ["Touches", "Calls + emails sent + LinkedIn touches. Meetings are counted separately."],
-      ["Calls", "One per call, early-stage deals only. Connected uses the call's outcome, or a talk time of a minute or more."],
-      ["Emails", "Each message once, manual or Instantly; credited to the mailbox that sent it. Replies are per email received."],
+      [
+        "Researched",
+        "Rows from the Sourcing agent. There's no history before 1 Nov; older accounts came from file uploads.",
+      ],
+      ["Parked", "Account status Not a fit, Cold or Do not contact."],
+      [
+        "Quiet 30 days",
+        "Not parked, and nobody at the account was touched in 30 days.",
+      ],
+      [
+        "Waiting for review",
+        "People from the Prospecting agent that nobody has accepted yet.",
+      ],
+      [
+        "Verified",
+        "The address was checked and is good. Everything else reads unknown, whatever its old grade.",
+      ],
+    ],
+  },
+  {
+    title: "Activity and campaigns",
+    items: [
+      [
+        "People reached",
+        "Different people called, emailed or touched on LinkedIn by this person in the period.",
+      ],
+      [
+        "Calls",
+        "One per call, early-stage deals only. Connected is the outcome the rep logged; talk time isn't recorded.",
+      ],
+      [
+        "Emails",
+        "Each message once, manual or Instantly; credited to the mailbox that sent it.",
+      ],
+      [
+        "Responded",
+        "Different people whose call connected or who emailed back. Positive and negative are their latest outcome.",
+      ],
       [
         "Who gets credit",
-        "Calls and LinkedIn: whoever logged them. Email opens: the deal's or contact's owner. Demos: the deal's SDR (or the account's), and its AE on the AE board.",
+        "Calls and LinkedIn: whoever logged them. Meetings booked: the deal's SDR. Demos: the deal's SDR on the SDR table and its AE on the AE table.",
       ],
-      ["Meetings", "Meetings with prospects from the calendar, tl;dv or logged by hand, duplicates merged. Cancelled ones are left out; no-shows still count."],
       [
-        "SDR points",
-        "The sales plan counts them: qualified first meetings by motion, against the monthly quota. My plan and Team plan show them; the old SQL incentive board was retired for them.",
+        "Campaigns",
+        "Sent, replied, positive, meetings, LinkedIn accepted, calls connected and bounced. There is no open or click tracking.",
+      ],
+    ],
+  },
+  {
+    title: "Deals",
+    items: [
+      [
+        "Qualified pipeline",
+        "Open deals in Qualified or later, the same as the sales plan.",
+      ],
+      [
+        "In demo stage, Early",
+        "Demo scheduled and Demo done; Reprospect and Marketing lead. Early isn't counted as pipeline.",
+      ],
+      [
+        "Momentum",
+        "The deal assistant's read of each open deal: on track, slowing or stalled.",
+      ],
+      [
+        "Win rate",
+        "Won ÷ (won + lost) among deals that ended in the period. Lost is Closed Lost, or Not a Fit, Cold or Nurture after the deal reached Qualified; earlier, it's a disqualification and stays out. On Hold, Backlog and Churned are parked and stay out too.",
+      ],
+      [
+        "Deals at risk",
+        "Stuck: longer in the stage than its business-day limit (Settings → Pipeline). Date passed or No date: the date of meeting. No touch: nothing from our side in 14 days. Date pushed: the date of meeting moved later twice or more.",
+      ],
+      [
+        "Forecast",
+        "Won so far, then open deals whose real close date (set by the AE) falls in the period, by the deal's MEDDPICC forecast category.",
+      ],
+      [
+        "Attainment",
+        "First-year ACV won in the quarter against quota; open qualified pipeline against three times quota.",
+      ],
+      [
+        "Conversion",
+        "Deals grouped by the month they were created and followed to every stage they've reached. Deals carrying the 20 Feb import date are left out.",
       ],
     ],
   },
@@ -93,7 +156,7 @@ export function HowWeCount() {
           className="w-[min(36rem,100vw)]"
           onOpenChange={(next) => !next && setOpen(false)}
           title="How we count"
-          description="Overview milestones and the Team numbers use the same definitions as the daily pod report and the weekly report."
+          description="Activity and milestones use the same definitions as the daily pod report and the weekly report."
         >
           <div className="flex flex-col gap-5">
             {SECTIONS.map((section) => (

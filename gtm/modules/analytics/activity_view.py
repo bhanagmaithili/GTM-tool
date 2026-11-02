@@ -1,0 +1,75 @@
+"""What each SDR and AE did and what came back, then the campaigns. Everyone on the plan has a row, even at zero."""
+from __future__ import annotations
+
+import uuid
+from collections import Counter
+
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.modules.analytics import meeting_counts, reach as reach_rules
+from gtm.modules.analytics import milestones as steps
+from gtm.modules.analytics import roster as team
+from gtm.modules.analytics.campaigns import campaigns
+from gtm.modules.analytics.facts import DealFact
+from gtm.modules.analytics.journey_schemas import ActivityAnswer, RepActivity, NoRep, WeeklyTargets
+from gtm.modules.analytics.journey_tables import drafts, enrollments, tasks
+from gtm.modules.analytics.reach import Reach
+from gtm.modules.analytics.vocabulary import Stages
+from gtm.modules.analytics.window import Window
+from gtm.modules.reports import settings as report_settings
+from gtm.platform.types import utc_now_naive
+
+METRICS = ("emails_sent", "calls_connected", "demos_booked", "demos_done")
+
+
+async def weekly_targets(session: AsyncSession) -> dict[str, WeeklyTargets]:
+    targets = await report_settings.targets(session)
+    return {role: WeeklyTargets(**{metric: targets.weekly_target(None, role, metric) for metric in METRICS}) for role in ("sdr", "ae")}
+
+
+async def overdue_tasks(session: AsyncSession) -> Counter[uuid.UUID]:
+    rows = await session.execute(select(tasks.c.assigned_to_id, func.count()).where(tasks.c.status == "open", tasks.c.due_at < utc_now_naive()).group_by(tasks.c.assigned_to_id))
+    return Counter(dict(rows.all()))
+
+
+async def waiting_drafts(session: AsyncSession) -> Counter[uuid.UUID]:
+    rows = await session.execute(
+        select(enrollments.c.sender_id, func.count()).select_from(drafts.join(enrollments, enrollments.c.id == drafts.c.enrollment_id))
+        .where(drafts.c.status == "draft").group_by(enrollments.c.sender_id)
+    )  # fmt: skip
+    return Counter(dict(rows.all()))
+
+
+def activity_row(member: team.Member, reach: Reach, items: list[steps.Milestone], window: Window, meetings: Counter, overdue: Counter, waiting: Counter) -> RepActivity:
+    work = reach.by_rep.get(member.id) or reach_rules.Work()
+    one = [(member.id, member.role)]
+    return RepActivity(
+        id=member.id, name=member.name, role=member.role, reached=len(work.reached), responded=len(work.responded), positive=reach.positive(work.responded),
+        negative=reach.negative(work.responded), calls=work.calls, connected=work.connected, emails=work.emails, linkedin=work.linkedin, accepted=work.accepted,
+        meetings=meetings[member.id], booked=steps.count(items, "meeting", window, one), demos=steps.count(items, "demo_done", window, one),
+        qualified=steps.count(items, "qualified", window, one), overdue=overdue[member.id], drafts=waiting[member.id],
+    )  # fmt: skip
+
+
+async def activity_view(session: AsyncSession, facts: list[DealFact], window: Window, stages: Stages, *, reps: list[uuid.UUID], geographies: set[str]) -> ActivityAnswer:
+    reach = await reach_rules.load(session, window.start, window.end, stages, geographies)
+    roster = await team.load(session, reach, stages)
+    items = await steps.milestones(session, facts)
+    meetings = await meeting_counts.counts(session, window, facts, stages)
+    overdue, waiting = await overdue_tasks(session), await waiting_drafts(session)
+
+    def rows(members: list[team.Member]) -> list[RepActivity]:
+        chosen = [member for member in members if not reps or member.id in reps]
+        return sorted((activity_row(member, reach, items, window, meetings, overdue, waiting) for member in chosen), key=lambda row: (-row.reached, row.name))
+
+    gone = [work for rep, work in reach.by_rep.items() if rep is None or rep in roster.inactive]
+    targets = await weekly_targets(session)
+    return ActivityAnswer(
+        sdrs=rows([member for member in roster.plan if member.role == "sdr"]),
+        aes=rows([member for member in roster.plan if member.role == "ae"]),
+        others=rows(roster.others),
+        no_rep=NoRep(emails=sum(work.emails for work in gone), calls=sum(work.calls for work in gone), linkedin=sum(work.linkedin for work in gone)),
+        sdr_targets=targets["sdr"], ae_targets=targets["ae"],
+        campaign=await campaigns(session, reps=reps),
+    )  # fmt: skip
