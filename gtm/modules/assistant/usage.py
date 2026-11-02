@@ -5,7 +5,8 @@ Amounts only: what people asked stays in their own conversations.
 from __future__ import annotations
 
 import re
-from datetime import UTC, datetime, timedelta
+from collections import Counter
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 
 from sqlalchemy import Date, cast, func, select
@@ -13,12 +14,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.assistant.models import MessageRecord, ThreadRecord
 from gtm.modules.assistant.playbooks import BY_KEY
-from gtm.modules.assistant.schemas import CallRow, CostLine, DayCost, PersonUsage, UsageReport
+from gtm.modules.assistant.schemas import CallRow, CostLine, DayCost, HealthDay, HealthTool, PersonUsage, UsageReport, ZippyHealth
 from gtm.modules.research.views import audit as research_audit
 from gtm.platform.ai import AiCall
 from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import PersonRef
 
+FAILED = ("error", "truncated", "stopped")  # a refusal is an answer
 
 PROVIDERS = {"serper": "Serper", "tinyfish": "TinyFish", "crawl4ai": "Crawl4AI"}
 
@@ -57,6 +59,26 @@ def feature_label(key: str) -> str:
     if playbook is None:
         return f"Zippy · {rest.replace('_', ' ')}"
     return f"Zippy · {playbook.label}" + (f" ({playbook.where})" if playbook.where != "home" else "")
+
+
+async def health(session: AsyncSession, days: int = 7) -> ZippyHealth:
+    """Failed turns per day for System health. Counts and tool names only: what people asked stays in their own conversations."""
+    today = datetime.now(UTC).date()
+    window = [today - timedelta(days=days - 1 - back) for back in range(days)]
+    day = cast(func.timezone("UTC", MessageRecord.created_at), Date)
+    rows = (await session.execute(
+        select(day, MessageRecord.status, MessageRecord.display["failures"])
+        .where(MessageRecord.role == "zippy", MessageRecord.created_at >= datetime.combine(window[0], time.min, tzinfo=UTC))
+    )).all()  # fmt: skip
+    answers: Counter[date] = Counter()
+    failed: Counter[date] = Counter()
+    tools: Counter[str] = Counter()
+    for when, status, failures in rows:
+        answers[when] += 1
+        if failures or status in FAILED:
+            failed[when] += 1
+        tools.update(failure.get("tool", "unknown") for failure in failures or [])
+    return ZippyHealth(days=[HealthDay(day=d, answers=answers[d], failed=failed[d]) for d in window], tools=[HealthTool(tool=tool, failures=n) for tool, n in tools.most_common()])
 
 
 async def report(session: AsyncSession, days: int) -> UsageReport:

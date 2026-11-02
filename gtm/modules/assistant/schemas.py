@@ -147,6 +147,22 @@ class CallRow(BaseModel):
     outcome: str
 
 
+class HealthDay(BaseModel):
+    day: date
+    answers: int
+    failed: int = Field(description="Answers where a part broke or none could be finished.")
+
+
+class HealthTool(BaseModel):
+    tool: str
+    failures: int
+
+
+class ZippyHealth(BaseModel):
+    days: list[HealthDay] = Field(description="Oldest first, days with no answers included.")
+    tools: list[HealthTool] = Field(description="What broke over those days, most often first. Counts only, never what was asked.")
+
+
 class UsageReport(BaseModel):
     days: int
     total_usd: float

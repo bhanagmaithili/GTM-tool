@@ -19,6 +19,7 @@ from gtm.modules.assistant.schemas import (
     ThreadSummary,
     ThreadUpdate,
     UsageReport,
+    ZippyHealth,
     ZippyStatus,
 )
 from gtm.modules.knowledge import retrieval as team_knowledge
@@ -139,6 +140,13 @@ async def get_ai_usage(session: DbSession, actor: CurrentActor, days: Annotated[
     """Admins: AI spend by person, feature, model and day, and the latest calls. Amounts only, never what was asked."""
     _admin(actor)
     return await usage.report(session, days)
+
+
+@router.get("/health", response_model=ZippyHealth)
+async def get_zippy_health(session: DbSession, actor: CurrentActor) -> ZippyHealth:
+    """Admins: answers and failed turns per day this past week, and what broke. Counts only, never what was asked."""
+    _admin(actor)
+    return await usage.health(session)
 
 
 @router.get("/settings", response_model=AiSettingsRead)
