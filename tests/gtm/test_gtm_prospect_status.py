@@ -136,6 +136,23 @@ async def test_meetings_and_at_my_deals_read_what_really_happened(api, db_sessio
     assert summary["meetings_booked"] == 2
 
 
+async def test_an_accounts_status_on_prospects_is_the_one_worked_out_on_accounts(api, db_session):
+    token = token_for(await make_user(db_session, role="admin"))
+    won = await make_account(db_session, name="Won", domain="won.com")
+    stale = await make_account(db_session, name="Stale", domain="stale.com", account_status="meeting_booked")
+    await make_deal(db_session, won, stage="closed_won")
+    customer = await make_prospect(db_session, won, first_name="Cora", email="cora@won.com")
+    await make_prospect(db_session, stale, first_name="Sam", email="sam@stale.com")
+    await db_session.commit()
+
+    assert set(await listed(api, token, account_status="customer")) == {"Cora"}
+    assert not await listed(api, token, account_status="meeting_booked")
+    items = (await api.get("/api/v2/prospects", params={"limit": 200, "origin": "all", "tz": "UTC", "account_status": "customer"}, headers=bearer(token))).json()["items"]
+    assert items[0]["account"]["status"] == "customer"
+    detail = (await api.get(f"/api/v2/prospects/{customer}", headers=bearer(token))).json()
+    assert detail["account"]["status"] == "customer"
+
+
 async def test_never_called_means_nobody_ever_and_a_new_sdr_has_their_own_filter(api, db_session):
     admin = await make_user(db_session, role="admin")
     token = token_for(admin)

@@ -14,7 +14,7 @@ from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.sql.elements import ColumnElement
 
 from gtm.modules.accounts.customers import is_customer
-from gtm.modules.dealcycle.vocabulary import CLOSED
+from gtm.modules.accounts.lifecycle import NOT_OPEN
 from gtm.modules.prospects.models import ProspectRecord as P
 from gtm.modules.prospects.vocabulary import CUSTOMER_STATUS, DECISION_STATUSES, INVALID_PHONE, NO_ANSWER, REACH_OUT_LATER
 from gtm.modules.sequences.models import EnrollmentRecord
@@ -23,8 +23,6 @@ from gtm.modules.sequences.vocabulary import OPEN_ENROLLMENT
 from gtm.platform.types import utc_now_naive
 
 UNSET = "unset"
-# Reprospect is parked for later, so only a deal someone is working now counts as open, as on Accounts.
-NOT_OPEN = (*CLOSED, "reprospect")
 WORKED_WITHIN = timedelta(days=90)
 
 _deals = table("deals", column("id", UUID), column("company_id", UUID), column("stage", String), column("deleted_at"))

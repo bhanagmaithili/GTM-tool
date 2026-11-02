@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from gtm.modules.accounts.marketing import MARKETING, outside_marketing_only
+from gtm.modules.accounts import lifecycle as account_lifecycle
 from gtm.modules.accounts.models import AccountRecord as A
 from gtm.modules.accounts.vocabulary import INACTIVE_STATUSES
 from gtm.modules.marketing.channels import channel_clause
@@ -199,9 +200,10 @@ def apply_filters(stmt: Select, f: ProspectFilters) -> Select:
     account_statuses = tuple(s.lower() for s in f.account_statuses)
     if account_statuses:
         named = [s for s in account_statuses if s != NO_ACCOUNT_STATUS]
-        clauses = [A.account_status.in_(named)] if named else []
+        worked_out = account_lifecycle.worked_out_status()
+        clauses = [worked_out.in_(named)] if named else []
         if NO_ACCOUNT_STATUS in account_statuses:
-            clauses.append(and_(P.company_id.is_not(None), A.account_status.is_(None)))
+            clauses.append(and_(P.company_id.is_not(None), worked_out.is_(None)))
         stmt = stmt.where(or_(*clauses))
     if not f.account_id:
         # Marketing leads live on their own list; "all" shows both.
@@ -322,7 +324,7 @@ async def list_page(session: AsyncSession, f: ProspectFilters, sort: str, limit:
         order = (_search(f.q.strip())[1].asc(), *order)
     owner, sdr = aliased(UserRecord), aliased(UserRecord)
     stmt = (
-        filtered.add_columns(A.name, A.domain, A.additional_domains, A.account_status, owner, sdr, call_attempts(), last_touch(), lifecycle.worked_out_status())
+        filtered.add_columns(A.name, A.domain, A.additional_domains, account_lifecycle.worked_out_status(), owner, sdr, call_attempts(), last_touch(), lifecycle.worked_out_status())
         .outerjoin(owner, owner.id == P.assigned_to_id)
         .outerjoin(sdr, sdr.id == P.sdr_id)
         .order_by(*order)

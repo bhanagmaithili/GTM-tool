@@ -9,6 +9,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
+from gtm.modules.accounts import lifecycle as account_lifecycle
 from gtm.modules.accounts.marketing import MARKETING, is_marketing_role
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.prospect_runs import email_views
@@ -196,7 +197,7 @@ async def get_prospect(session: AsyncSession, prospect_id: uuid.UUID) -> Prospec
     owner, sdr = aliased(UserRecord), aliased(UserRecord)
     row = (
         await session.execute(
-            select(ProspectRecord, AccountRecord, owner, sdr, repo.call_attempts(), repo.last_touch(), lifecycle.worked_out_status())
+            select(ProspectRecord, AccountRecord, owner, sdr, repo.call_attempts(), repo.last_touch(), lifecycle.worked_out_status(), account_lifecycle.worked_out_status())
             .outerjoin(AccountRecord, AccountRecord.id == ProspectRecord.company_id)
             .outerjoin(owner, owner.id == ProspectRecord.assigned_to_id)
             .outerjoin(sdr, sdr.id == ProspectRecord.sdr_id)
@@ -205,10 +206,10 @@ async def get_prospect(session: AsyncSession, prospect_id: uuid.UUID) -> Prospec
     ).first()
     if row is None:
         raise NotFound("This prospect doesn't exist or was deleted.")
-    p, a, owner_user, sdr_user, calls, touched, worked_out = row
+    p, a, owner_user, sdr_user, calls, touched, worked_out, account_status = row
     account = None
     if a is not None and a.deleted_at is None:
-        account = AccountRef(id=a.id, name=a.name, domain=a.domain, status=a.account_status)
+        account = AccountRef(id=a.id, name=a.name, domain=a.domain, status=account_status)
     mismatch = domain_mismatch(p.email, a.domain, a.additional_domains) if account else False
     phones = [
         PhoneNumber(number=str(item.get("number")), label=item.get("label"))
