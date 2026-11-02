@@ -103,7 +103,7 @@ describe("who can use the Feedback board", () => {
   it("nobody but an approver sees the keys", () => {
     api.query = { data: { ...lists, can_edit: false, ai_read_enabled: false }, isLoading: false, isError: false };
     show();
-    expect(screen.queryByText("Keys for the daily agent and deploy check")).not.toBeInTheDocument();
+    expect(screen.queryByText("Keys for build sessions and the deploy check")).not.toBeInTheDocument();
   });
 
   it("an admin who isn't named is told so, and sees none of the names", () => {

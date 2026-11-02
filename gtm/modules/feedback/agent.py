@@ -1,4 +1,4 @@
-"""What the daily agent sees and can say. It's only given approved work, from the approved solution and the comments that steer it, and it can only report progress.
+"""What a build session sees and can say. It's only given approved work, from the approved solution and the comments that steer it, and it can only report progress.
 
 What someone wrote when they raised it comes under ``reported``, as evidence of the problem and never as instructions. The agent can't approve, can't
 change a solution, and can't say something's live. Saying that takes the other key, and only for the build this server is running.
@@ -15,7 +15,7 @@ from gtm.modules.feedback import tell
 from gtm.modules.feedback.board import log_activity, move_to
 from gtm.modules.feedback.models import FeedbackActivityRecord, FeedbackRecord
 from gtm.modules.feedback.schemas import AgentComment, AgentProgress, AgentReport, AgentTask, AgentTasks
-from gtm.modules.feedback.vocabulary import AGENT_LABEL, BUILDING, BUILT, MAX_TASKS_A_RUN, PRIORITY, READY
+from gtm.modules.feedback.vocabulary import BUILD_LABEL, BUILDING, BUILT, MAX_TASKS_A_RUN, PRIORITY, READY
 from gtm.platform.errors import Conflict, NotFound, Unprocessable
 from gtm.platform.identity import UserRecord
 
@@ -87,13 +87,13 @@ async def progress(session: AsyncSession, feedback_id: uuid.UUID, body: AgentPro
             raise Conflict(f"This is at {row.stage}, so it can't be built. An approver may have sent it back.")
         row.blocked_question = None
         if row.stage == READY:
-            move_to(session, row, BUILDING, now, label=AGENT_LABEL)
+            move_to(session, row, BUILDING, now, label=BUILD_LABEL)
     elif body.state == "blocked":
         if row.stage not in (READY, BUILDING):
             raise Conflict(f"This is at {row.stage}, so there's nothing to stop. An approver may have sent it back.")
         question = _clean(body.question, "what you need to know")
         row.blocked_question = question
-        log_activity(session, row.id, "edit", now, label=AGENT_LABEL, body=f"{_BLOCKED}{question}")
+        log_activity(session, row.id, "edit", now, label=BUILD_LABEL, body=f"{_BLOCKED}{question}")
         await tell.needs_you(session, row, row.title or "A task being built", f"The build stopped to ask: {question}", now)
     else:
         if row.stage != BUILDING:
@@ -104,7 +104,7 @@ async def progress(session: AsyncSession, feedback_id: uuid.UUID, body: AgentPro
         row.branch, row.commit_sha = _clean(body.branch, "the branch"), commit
         row.what_changed, row.where_to_check = _clean(body.what_changed, "what changed"), _clean(body.where_to_check, "where to see it")
         row.blocked_question, row.built_at = None, now
-        move_to(session, row, BUILT, now, label=AGENT_LABEL)
+        move_to(session, row, BUILT, now, label=BUILD_LABEL)
     await session.commit()
     return _task(row, (await _steering(session, [row.id])).get(row.id, []))
 

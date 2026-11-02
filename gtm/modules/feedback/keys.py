@@ -1,4 +1,4 @@
-"""Keys for the machines around the board. "build" lets the daily agent read approved work and report progress. "live" lets whoever checks a deploy mark what it carried.
+"""Keys for the machines around the board. "build" lets a build session read approved work and report progress. "live" lets whoever checks a deploy mark what it carried.
 
 They're separate so whoever builds can't say it's live. An approver makes them, each is shown once and only its SHA-256 is kept, a new one replaces the old, and each change goes in the access log.
 """

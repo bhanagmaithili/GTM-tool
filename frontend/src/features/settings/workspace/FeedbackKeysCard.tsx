@@ -11,7 +11,7 @@ import { Button, Dialog, Skeleton, Tag, toast } from "@/shared/ui";
 import { SettingRow, SettingsCard } from "../ui/SettingsCard";
 
 const SCOPES: { scope: FeedbackKeyNewScope; label: string; does: string }[] = [
-  { scope: "build", label: "Build key", does: "For the daily agent: read approved tasks and say how the work's going. It can't approve, or say anything's live." },
+  { scope: "build", label: "Build key", does: "For a Claude build session: read approved tasks and say how the work's going. It can't approve, or say anything's live." },
   { scope: "live", label: "Live key", does: "For whoever checks a deploy: mark what it carried as live, which emails whoever raised it. It can't build, and the server refuses a build it isn't running." },
 ];
 
@@ -25,7 +25,7 @@ function ShownOnce({ made, onClose }: { made: FeedbackKeyCreated; onClose: () =>
       open
       onOpenChange={(open) => !open && onClose()}
       title={`New ${made.scope} key`}
-      description="Copy it now and save it where the steps in docs/feedback-daily-agent.md say. It won't be shown again, and anything using the old key has stopped working."
+      description="Copy it now and save it where the steps in docs/feedback-build-session.md say. It won't be shown again, and anything using the old key has stopped working."
       footer={
         <Button variant="primary" onClick={onClose}>
           Done
@@ -69,7 +69,7 @@ export function FeedbackKeysCard() {
     },
   });
   return (
-    <SettingsCard title="Keys for the daily agent and deploy check" icon={<KeyRound aria-hidden className="size-4 text-fg-muted" />} description="Only approvers see these. Making one or revoking one goes in the access log.">
+    <SettingsCard title="Keys for build sessions and the deploy check" icon={<KeyRound aria-hidden className="size-4 text-fg-muted" />} description="Only approvers see these. Making one or revoking one goes in the access log.">
       {keys.isLoading ? <Skeleton className="m-4 h-16" /> : null}
       {keys.data
         ? SCOPES.map(({ scope, label, does }) => {
