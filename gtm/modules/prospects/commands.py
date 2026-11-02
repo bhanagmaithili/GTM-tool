@@ -34,7 +34,9 @@ _LINKEDIN = re.compile(r"^(https?://)?([a-z0-9-]+\.)*linkedin\.com/\S+$", re.IGN
 TRACKED = ("first_name", "last_name", "title", "seniority", "email", "phone", "linkedin_url", "timezone")
 # Enrichment fills these when empty, or refreshes values a provider set before.
 ENRICHABLE = ("email", "phone", "title", "seniority", "linkedin_url", "timezone")
-ENRICHMENT_SOURCES = frozenset({"apollo", "demo", "hunter", "prospeo", "studio"})
+# A guess from someone's title: prospecting's answer replaces it, as it does any lookup's.
+TITLE_RULE = "title_rule"
+ENRICHMENT_SOURCES = frozenset({"apollo", "demo", "hunter", "prospeo", "studio", TITLE_RULE})
 
 
 def is_email(value: str) -> bool:
