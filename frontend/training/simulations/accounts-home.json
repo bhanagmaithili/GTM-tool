@@ -65,7 +65,7 @@
     {
       "id": "s8",
       "target": "account-tabs",
-      "text": "There are five tabs now. Past meetings are in Activity under the Meetings filter, and change history is in the ... menu at the top. Old links still work.",
+      "text": "There are five tabs now. People has a search bar for finding someone by name or job title. Past meetings are in Activity under the Meetings filter, and change history is in the ... menu at the top. Old links still work.",
       "action": "next"
     },
     {
