@@ -1,7 +1,7 @@
 """LinkedIn sending through Watchtower (spec 36): the queue, each rep's switch, what's been read back, and the rule that emails a rep and Annie when LinkedIn warns them.
 
-Revision ID: 215
-Revises: 214
+Revision ID: 216
+Revises: 215
 
 Nothing changes until someone turns it on: the global switch starts off, and every rep starts off. Until then a campaign's LinkedIn steps stay the manual tasks they are today, and the
 manual tasks already made stay as they are.
@@ -16,8 +16,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 
-revision = "215"
-down_revision = "214"
+revision = "216"
+down_revision = "215"
 branch_labels = None
 depends_on = None
 
