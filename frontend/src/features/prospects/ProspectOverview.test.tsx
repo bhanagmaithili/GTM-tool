@@ -69,8 +69,13 @@ describe("the prospect's overview", () => {
   });
 
   it("is brief when the role only comes from their title", () => {
-    show({ buying_role: "champion" });
+    show({ buying_role: "champion", title: "VP Services" });
     expect(screen.getByText("Role from their title.")).toBeTruthy();
+  });
+
+  it("doesn't credit a title they don't have", () => {
+    show({ buying_role: "adjacent", title: null });
+    expect(screen.queryByText("Role from their title.")).toBeNull();
   });
 
   it("says when prospecting checked them", () => {

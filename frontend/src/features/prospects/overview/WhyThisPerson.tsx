@@ -11,7 +11,7 @@ export function WhyThisPerson({ prospect: p }: { prospect: ProspectDetail }) {
   const [open, setOpen] = useState(false);
   const why = p.why_this_person?.trim();
   const facts = [p.persona_match === "core" ? "Core role" : p.persona_match === "adjacent" ? "Adjacent role" : null, p.rank && p.account ? `ranked ${p.rank} at ${p.account.name}` : null, p.role_verified_at ? `role checked ${formatRelative(p.role_verified_at)}` : null].filter(Boolean).join(" · ");
-  const quiet = p.prospected_at ? `Prospecting checked their details on ${formatDate(p.prospected_at)}.` : roleOf(p.buying_role) ? "Role from their title." : null;
+  const quiet = p.prospected_at ? `Prospecting checked their details on ${formatDate(p.prospected_at)}.` : roleOf(p.buying_role) && p.title?.trim() ? "Role from their title." : null;
   if (!why && !quiet) return null;
   return (
     <section data-tour="prospect-why" className="flex flex-col gap-1">

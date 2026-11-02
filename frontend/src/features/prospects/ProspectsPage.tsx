@@ -146,7 +146,7 @@ export function ProspectsPage() {
     if (!waitingView) return picked;
     // Deciding needs the person, their reach and their team, and room for the buttons.
     const review: ColumnDef<ProspectListItem, unknown> = { id: "review", header: "Review", meta: { className: "max-md:hidden" }, cell: ({ row: { original: p } }) => (p.prospect_status === "pending_review" ? <ProspectReviewActions prospectId={p.id} sdrId={p.sdr?.id} ownerId={p.owner?.id} /> : null) };
-    return [...picked.filter((column) => column.id !== "recent" && column.id !== "touched"), review];
+    return [...picked.filter((column) => column.id !== "recent" && column.id !== "touched" && column.id !== "campaign"), review];
   }, [calls, channelLabel, location.search, me, now, openCall, options, resolved, reviewer, team, waitingView]);
   const openRow = useCallback((prospect: ProspectListItem) => navigate(`/prospects/${prospect.id}`, { state: { from: location.search } }), [location.search, navigate]);
   const focused = useListKeys({
