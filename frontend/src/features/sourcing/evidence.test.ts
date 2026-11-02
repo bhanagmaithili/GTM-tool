@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { asSignal, ownershipLine, revenueLine, scoreColor, signalsOf, verdictTint, webUrl } from "./evidence";
+import { asSignal, moneyLine, ownershipLine, revenueLine, scoreColor, signalsOf, verdictTint, webUrl } from "./evidence";
 
 describe("evidence helpers", () => {
   it("colours scores as the spec says", () => {
@@ -31,5 +31,18 @@ describe("evidence helpers", () => {
     expect(webUrl("ftp://x")).toBeNull();
     expect(signalsOf({ positive_signals: { hiring: [{ detail: "Yes" }, {}] } }, "positive_signals", "hiring")).toHaveLength(1);
     expect(signalsOf({}, "negative_signals", "anything")).toEqual([]);
+  });
+});
+
+describe("moneyLine", () => {
+  it("shows the figure that put it in the band", () => {
+    expect(moneyLine({ money_band: "Funding ≥ $50M", revenue_best_usd: 12_000_000, funding_total_usd: 95_000_000 })).toMatch(/^Funding ≥ \$50M · \$95/);
+    expect(moneyLine({ money_band: "Revenue ≥ $50M", revenue_best_usd: 120_000_000, funding_total_usd: null })).toMatch(/^Revenue ≥ \$50M · \$120/);
+    expect(moneyLine({ money_band: "Below M1 bar", revenue_best_usd: 46_600_000, funding_total_usd: null })).toMatch(/^Below M1 bar · Revenue \$46/);
+  });
+
+  it("says only the band when there are no numbers, and nothing without a band", () => {
+    expect(moneyLine({ money_band: "Revenue ≥ $50M", revenue_best_usd: null, funding_total_usd: null })).toBe("Revenue ≥ $50M");
+    expect(moneyLine({ money_band: null, revenue_best_usd: 1, funding_total_usd: null })).toBeNull();
   });
 });

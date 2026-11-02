@@ -38,6 +38,18 @@ async def ignore_sourced_accounts(body: IgnoreAccounts, session: DbSession, acto
     return result_of(await review.ignore(session, actor.user_id, allowed_sections(actor), body.ids, body.reason, body.review_after, body.comment, utc_now_naive()))
 
 
+@router.post("/queue/{row_id}/merge-duplicate", response_model=ReviewResult)
+async def merge_sourced_duplicate(row_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> ReviewResult:
+    """It's the account already in the CRM: close this row on that account."""
+    return result_of(await review.settle_duplicate(session, actor.user_id, allowed_sections(actor), row_id, True, utc_now_naive()))
+
+
+@router.post("/queue/{row_id}/not-duplicate", response_model=ReviewResult)
+async def clear_sourced_duplicate(row_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> ReviewResult:
+    """It's a different company: take the flag off."""
+    return result_of(await review.settle_duplicate(session, actor.user_id, allowed_sections(actor), row_id, False, utc_now_naive()))
+
+
 @router.post("/queue/comment", response_model=ReviewResult)
 async def comment_on_sourced_accounts(body: CommentOnAccounts, session: DbSession, actor: CurrentActor) -> ReviewResult:
     """Ask Studio to look at these again, with what should change."""
