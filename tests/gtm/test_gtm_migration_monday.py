@@ -335,6 +335,16 @@ async def test_someone_contacted_lately_on_any_channel_waits(db_session):
     assert (await job(db_session, "M10")).report["skipped_reasons"]["Contacted in the last 30 days."] == 1
 
 
+async def test_a_manual_linkedin_task_comes_due_in_working_hours(db_session):
+    await started(db_session)
+    rep, ids, _ = await _eligible(db_session, people=1)
+    await _ready_jobs(db_session)
+    sunday = DRAFTS_AT + timedelta(minutes=5)
+    await monday_drafts.run_drafts(db_session, await service.settings_of(db_session), sunday)
+    due = (await db_session.execute(text("SELECT due_at FROM tasks WHERE entity_id = :id AND title LIKE 'LinkedIn (manual):%'"), {"id": ids[0]})).scalars().all()
+    assert due and all(when > sunday and when.weekday() == 0 for when in due)
+
+
 async def test_who_gets_a_draft_and_who_doesnt(db_session):
     await started(db_session)
     rep, ok, company = await _eligible(db_session, people=1)

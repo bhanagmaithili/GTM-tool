@@ -145,7 +145,8 @@ async def schedule_next(session: AsyncSession, enrollment: EnrollmentRecord, *, 
             continue
         if by_hand:
             # A task on the side, so it doesn't hold up the emails after it: a rep with no HeyReach sender would otherwise have no drafts at all (spec 31.13).
-            side = RunRecord(id=uuid.uuid4(), enrollment_id=enrollment.id, step_id=step.id, step_number=number, kind=step.kind, status="skipped", outcome="manual_task", due_at=base, done_at=base, created_at=now, updated_at=now)
+            # It comes due in working hours like any step, so nobody starts the week overdue.
+            side = RunRecord(id=uuid.uuid4(), enrollment_id=enrollment.id, step_id=step.id, step_number=number, kind=step.kind, status="skipped", outcome="manual_task", due_at=timing.due_after(base, step.wait_amount, step.wait_unit, tz, window), done_at=base, created_at=now, updated_at=now)
             session.add(side)
             await session.flush()
             await task_for(session, enrollment, step, side, now, manual_linkedin=True)
