@@ -34,7 +34,7 @@ geography?: string[];
 tag?: string[];
 source?: string[];
 /**
- * Channels; __any__ for every marketing lead, __none__ for none.
+ * Channels; __any__ for every marketing lead, __none__ for none, __junk__ for those the MQL gate marked junk.
  */
 marketing?: string[];
 event?: string[];
@@ -54,11 +54,11 @@ engagement?: ListDealsEngagementItem[];
 contacts?: ListDealsContactsItem[];
 committed?: boolean;
 /**
- * Open deals whose real close date is in the past.
+ * Open deals in stages that show a close date, whose close date is in the past.
  */
 close_passed?: boolean;
 /**
- * Open deals with no next step or contact, an overdue next step, a client waiting on us, or no touch in 14 days.
+ * Open deals with a client waiting on us or an overdue next step.
  */
 needs_attention?: boolean;
 stalled?: boolean;

@@ -10,7 +10,7 @@ import { DealViews } from "./DealViews";
 import { secondaryCount, type DealListState } from "./useDealListState";
 
 const CLOSE = [
-  { value: "overdue", label: "Overdue" },
+  { value: "overdue", label: "In the past" },
   { value: "this_week", label: "This week" },
   { value: "next_30", label: "Next 30 days" },
   { value: "missing", label: "No date" },
@@ -45,7 +45,7 @@ export function DealsToolbar({ state, update, reset, hasFilters, options, team, 
   const [more, setMore] = useState(hidden > 0);
   const people = [{ value: "__unassigned__", label: "Unassigned" }, ...(team ?? []).map((member) => ({ value: member.id, label: member.name }))];
   const stages = (options?.stages ?? []).map((stage) => ({ value: stage.id, label: stage.label, color: stage.color as TagColor }));
-  const marketing = [{ value: "__any__", label: "Any marketing lead" }, { value: "__none__", label: "Not a marketing lead" }, ...filterOptions(options?.marketing_sources)];
+  const marketing = [{ value: "__any__", label: "Any marketing lead" }, { value: "__none__", label: "Not a marketing lead" }, { value: "__junk__", label: "Marked junk" }, ...filterOptions(options?.marketing_sources)];
   const showEvents = state.marketing.includes("events") || state.marketing.includes("__any__") || state.event.length > 0;
 
   return (
@@ -72,7 +72,7 @@ export function DealsToolbar({ state, update, reset, hasFilters, options, team, 
       />
       <MultiSelect label="Stage" options={stages} value={state.stage} onChange={(stage) => update({ stage })} />
       <MultiSelect label="AE" options={people} value={state.owner} onChange={(owner) => update({ owner })} />
-      <MultiSelect label="Priority" options={filterOptions(options?.priorities)} value={state.priority} onChange={(priority) => update({ priority })} />
+      <MultiSelect label="Priority" options={[...filterOptions(options?.priorities), { value: "unassigned", label: "Not set" }]} value={state.priority} onChange={(priority) => update({ priority })} />
       <MultiSelect label="Engagement" options={ENGAGEMENT} value={state.engagement} onChange={(engagement) => update({ engagement })} />
       <MultiSelect label="Date of meeting" options={CLOSE} value={state.close} onChange={(close) => update({ close })} />
       {more ? (
@@ -84,12 +84,13 @@ export function DealsToolbar({ state, update, reset, hasFilters, options, team, 
             value={state.geography}
             onChange={(geography) => update({ geography })}
           />
-          <MultiSelect label="Source" options={filterOptions(options?.sources)} value={state.source} onChange={(source) => update({ source })} />
+          <MultiSelect label="Source" options={[...filterOptions(options?.sources), { value: "unknown", label: "Unknown" }]} value={state.source} onChange={(source) => update({ source })} />
           <MultiSelect label="Marketing" options={marketing} value={state.marketing} onChange={(value) => update({ marketing: value, ...(value.length ? {} : { event: [] }) })} />
           {showEvents ? (
             <MultiSelect label="Event" options={(options?.events ?? []).map((event) => ({ value: event, label: event }))} value={state.event} onChange={(event) => update({ event })} />
           ) : null}
-          <MultiSelect label="Tags" options={(options?.tags ?? []).map((tag) => ({ value: tag, label: tag }))} value={state.tag} onChange={(tag) => update({ tag })} />
+          {/* Tags aren't typed any more, so this only shows for an old link or saved view that still filters on one. */}
+          {state.tag.length ? <MultiSelect label="Tags" options={(options?.tags ?? []).map((tag) => ({ value: tag, label: tag }))} value={state.tag} onChange={(tag) => update({ tag })} /> : null}
           <MultiSelect label="Next step" options={HAS} value={state.next_step} onChange={(next_step) => update({ next_step })} />
           <MultiSelect label="Activity" options={ACTIVITY} value={state.activity} onChange={(activity) => update({ activity })} />
           <MultiSelect label="Contacts" options={HAS} value={state.contacts} onChange={(contacts) => update({ contacts })} />

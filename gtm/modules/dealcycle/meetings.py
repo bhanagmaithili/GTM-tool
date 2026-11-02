@@ -17,6 +17,8 @@ from gtm.modules.dealcycle.vocabulary import (
     BELL_NUDGE, BOOKED, BRIEF_REFRESH, CLOSED, FIRST_DEAL_STAGE, FOLLOWUP, IMPORTED_SOURCE, MISSING, NO_SHOW, REPLY, SLOT, WAITING, WATCH_TIMEZONE, WON_STAGE,
 )  # fmt: skip
 from gtm.modules.deals.models import DealRecord, StageHistoryRecord
+from gtm.modules.deals.origin import source_of
+from gtm.modules.meetings import deal_date
 from gtm.modules.meetings.work import hidden_ids, series_of, settled_ids
 from gtm.modules.outreach.models import OutreachInboxRecord
 from gtm.modules.sourcing.models import StudioRunRecord
@@ -110,12 +112,13 @@ async def _deal_for(session: AsyncSession, row: Any, accounts: list[tuple[uuid.U
         if owner is None or owner.role not in ("ae", "sales_head"):
             return None
         deal_id = uuid.uuid4()
-        deal = DealRecord(id=deal_id, company_id=account.id, name=f"{account.name} - Beacon", pipeline_type="deal", stage=FIRST_DEAL_STAGE, assigned_to_id=owner.id, sdr_id=account.sdr_id, stage_entered_at=now, days_in_stage=0, source="deal_cycle", email_cc_alias=f"deal-{deal_id.hex[:12]}", tags=[], use_case=[], created_at=now, updated_at=now)
+        deal = DealRecord(id=deal_id, company_id=account.id, name=f"{account.name} - Beacon", pipeline_type="deal", stage=FIRST_DEAL_STAGE, assigned_to_id=owner.id, sdr_id=account.sdr_id, stage_entered_at=now, days_in_stage=0, source=source_of(marketing=account.lead_origin == "marketing", channel=account.marketing_channel), email_cc_alias=f"deal-{deal_id.hex[:12]}", tags=[], use_case=[], created_at=now, updated_at=now)
         session.add(deal)
         await session.flush()
         session.add(StageHistoryRecord(id=uuid.uuid4(), deal_id=deal.id, from_stage=None, to_stage=FIRST_DEAL_STAGE, changed_by_id=None, changed_at=now, reason="A meeting was booked with this account.", source="deal_cycle"))
         await tell.nudge(session, owner.id, BELL_NUDGE, f"New deal: {deal.name}", f"Created because of the meeting \"{row.title}\".", deal, now, dedupe=f"deal-created:{deal.id}")
     await session.execute(update(_m).where(_m.c.id == row.id).values(deal_id=deal.id, company_id=account.id))
+    await deal_date.refresh(session, [deal.id], now)
     return deal
 
 

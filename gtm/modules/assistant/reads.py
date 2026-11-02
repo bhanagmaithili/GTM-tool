@@ -94,7 +94,7 @@ class DealListParams(BaseModel):
     owner: str = Field("me", description='"me", "anyone", or a teammate\'s name: deals where they are the AE or the SDR.')
     stages: list[str] = Field(default_factory=list, description="Stage names or ids; empty means every open stage.")
     include_closed: bool = Field(False, description="Include won, lost and other closed deals.")
-    needs_attention: bool = Field(False, description="No next step, an overdue one, no contact, or no touch in 14 days.")
+    needs_attention: bool = Field(False, description="A client waiting on us, or an overdue next step.")
     over_stage_limit: bool = Field(False, description="Longer in its stage than the limit set for it.")
     closing: Literal["overdue", "this_week", "next_30", "missing"] | None = Field(None, description="Filter by date of meeting.")
     quiet_for: Literal["7d", "14d", "30d", "none"] | None = Field(None, description="No touch for 7+, 14+, 30+ days, or never touched.")

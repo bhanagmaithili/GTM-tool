@@ -32,6 +32,7 @@ from app.models.contact import Contact
 from app.models.meeting import Meeting
 from app.services.call_levels import apply_auto_call_level
 from gtm.modules.deals.stakeholders import add_stakeholder
+from gtm.modules.meetings import deal_date
 from app.services.link_resolver import company_name_candidates as load_name_candidates
 from app.services.link_resolver import resolve as resolve_link
 from app.services.zippy_tagging import BEACON_SENDING_DOMAINS
@@ -148,6 +149,17 @@ def _naive_utc(dt: datetime) -> datetime:
     return dt
 
 
+async def _follow_the_calendar(session: AsyncSession, deal_ids: set[UUID | None]) -> None:
+    """Best effort, in its own savepoint: a deal's date must never cost the sync everything it just read."""
+    if not any(deal_ids):
+        return
+    try:
+        async with session.begin_nested():
+            await deal_date.refresh(session, deal_ids, datetime.utcnow())
+    except Exception:
+        logger.exception("calendar_sync: couldn't update the date of meeting on %d deals", len(deal_ids))
+
+
 async def sync_calendar_events(
     session: AsyncSession,
     events: list[CalendarEvent],
@@ -170,6 +182,8 @@ async def sync_calendar_events(
     # analytics skip it. These used to be dropped before the sync saw them, so
     # a cancelled call stayed "scheduled" and still got a paid brief.
     active_events: list[CalendarEvent] = []
+    # Deals whose calendar really changed: only these get their Date of meeting looked at again.
+    moved: set[UUID | None] = set()
     for event in events:
         if not event.is_inactive:
             active_events.append(event)
@@ -179,6 +193,7 @@ async def sync_calendar_events(
             if existing is not None and should_cancel_meeting(existing, owner_user_id):
                 now = datetime.utcnow()
                 existing.status = "cancelled"
+                moved.add(existing.deal_id)
                 existing.updated_at = now
                 existing.synced_at = now
                 session.add(existing)
@@ -192,6 +207,7 @@ async def sync_calendar_events(
     events = active_events
     if not events:
         await session.flush()
+        await _follow_the_calendar(session, moved)
         return stats
 
     # Pre-load company names for the title check
@@ -281,6 +297,7 @@ async def sync_calendar_events(
             if existing:
                 changed = False
                 if scheduled_at and existing.scheduled_at != scheduled_at:
+                    moved.add(existing.deal_id)
                     existing.scheduled_at = scheduled_at
                     reopen_if_moved_ahead(existing, scheduled_at, now)
                     changed = True
@@ -322,6 +339,7 @@ async def sync_calendar_events(
                         existing.company_id = matched_company_id
                         changed = True
                     if matched_deal_id is not None and existing.deal_id != matched_deal_id:
+                        moved |= {existing.deal_id, matched_deal_id}
                         existing.deal_id = matched_deal_id
                         changed = True
                 # Attendees: prefer the richer list. If the new sync produced
@@ -382,6 +400,7 @@ async def sync_calendar_events(
                         session.add(meeting)
                         await session.flush()
                     stats["meetings_created"] += 1
+                    moved.add(matched_deal_id)
                 except IntegrityError:
                     stats["meetings_deduped"] = stats.get("meetings_deduped", 0) + 1
                     logger.info(
@@ -406,4 +425,5 @@ async def sync_calendar_events(
             stats["skipped"] += 1
 
     await session.flush()
+    await _follow_the_calendar(session, moved)
     return stats

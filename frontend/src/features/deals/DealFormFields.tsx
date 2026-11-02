@@ -6,6 +6,7 @@ import { CURRENCIES } from "@/shared/lib/money";
 import { canOwn } from "@/shared/lib/owners";
 import { Field, Input, Select } from "@/shared/ui";
 import { isMqlStage, type DealForm } from "./dealForm";
+import { chosenSources } from "./dealSignals";
 
 interface Props {
   form: DealForm;
@@ -84,6 +85,11 @@ export function DealFormFields({ form, setForm, options, team, tried, stageLabel
       <Field label={mql ? "Meeting booked from (optional)" : "Meeting booked from"} error={error(!mql && !form.meetingFrom)}>
         <Select value={form.meetingFrom} onChange={(event) => set({ meetingFrom: event.target.value })}>
           <Choices values={options?.meeting_from} empty="The channel" />
+        </Select>
+      </Field>
+      <Field label="Referral or partner" hint="Only if that's how it came. The CRM works out any other source.">
+        <Select value={form.source} onChange={(event) => set({ source: event.target.value })}>
+          <Choices values={chosenSources(options?.sources)} empty="Neither" />
         </Select>
       </Field>
       <Field label="Value">

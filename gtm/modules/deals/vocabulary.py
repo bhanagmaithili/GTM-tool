@@ -44,7 +44,7 @@ SOURCES = register(ENTITY, "source", [
     O(value="event", label="Event"),
     O(value="cold_call", label="Cold Call"),
     O(value="linkedin", label="LinkedIn"),
-], FieldMeta(title="Deal sources", description="Where a deal came from. Sales Analytics shows win rate by source."))  # fmt: skip
+], FieldMeta(title="Deal sources", description="Where a deal came from. The CRM sets it when the deal is created; reps pick only Referral and Partner. Sales Analytics shows win rate by source."))  # fmt: skip
 
 # The channel list Marketing Inbound leads and marketing deals share, kept where the legacy app keeps it (see
 # gtm/modules/marketing/channels.py). Each channel can have its own options, stored as "<key>:<option>";

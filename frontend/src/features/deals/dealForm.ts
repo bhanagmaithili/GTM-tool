@@ -15,6 +15,8 @@ export interface DealForm {
   meetingDate: string;
   meetingWith: string;
   meetingFrom: string;
+  /** Only Referral or Partner: the CRM works out any other source. */
+  source: string;
   marketing: boolean;
   /** Stored as "<channel>", "<channel>:<its option>", "events:<event>" or "other:<text>". */
   marketingSource: string;
@@ -34,6 +36,7 @@ export function emptyDealForm(me: MeRead | undefined, stage?: string, account?: 
     meetingDate: "",
     meetingWith: "",
     meetingFrom: "",
+    source: "",
     marketing: false,
     marketingSource: "",
   };

@@ -6,6 +6,22 @@ export function showsCloseDate(stageRules: PicklistOption[] | undefined, stage: 
   return hasFlag(stageRules, stage, "shows_close_date");
 }
 
+/** The two sources a rep says. The CRM works out every other one when the deal's created. */
+const CHOSEN_SOURCES = ["referral", "partner"];
+
+export function chosenSources(sources: PicklistOption[] | undefined): PicklistOption[] {
+  return (sources ?? []).filter((option) => CHOSEN_SOURCES.includes(option.value));
+}
+
+export function isChosenSource(value: string | null | undefined): boolean {
+  return CHOSEN_SOURCES.includes(value ?? "");
+}
+
+/** A source that's not on the list (an old import's name, or none at all) isn't a source: it reads as Unknown. */
+export function sourceLabel(sources: PicklistOption[] | undefined, value: string | null | undefined): string {
+  return sources?.find((option) => option.value === value)?.label ?? "Unknown";
+}
+
 /** A date-only value ("2026-10-27") as a local calendar date, so it never shifts a day. */
 export function localDate(value: string): Date {
   const [year, month, day] = value.split("-").map(Number);

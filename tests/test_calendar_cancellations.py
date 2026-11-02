@@ -142,7 +142,7 @@ def _cancelled(event_id="e1"):
 
 def test_owners_cancellation_marks_the_meeting_cancelled(monkeypatch):
     owner = uuid4()
-    meeting = SimpleNamespace(id=uuid4(), status="scheduled", owner_user_id=owner, updated_at=None, synced_at=None)
+    meeting = SimpleNamespace(id=uuid4(), deal_id=None, status="scheduled", owner_user_id=owner, updated_at=None, synced_at=None)
     stats, session = _run_cancel(monkeypatch, meeting, owner, _cancelled())
     assert meeting.status == "cancelled"
     assert stats["meetings_cancelled"] == 1
@@ -151,7 +151,7 @@ def test_owners_cancellation_marks_the_meeting_cancelled(monkeypatch):
 
 def test_owner_declining_cancels_too(monkeypatch):
     owner = uuid4()
-    meeting = SimpleNamespace(id=uuid4(), status="scheduled", owner_user_id=owner, updated_at=None, synced_at=None)
+    meeting = SimpleNamespace(id=uuid4(), deal_id=None, status="scheduled", owner_user_id=owner, updated_at=None, synced_at=None)
     declined = CalendarEvent(
         event_id="e1", title="Demo", start_dt=None, end_dt=None,
         attendee_emails=["buyer@acme.com"], self_declined=True,
@@ -161,7 +161,7 @@ def test_owner_declining_cancels_too(monkeypatch):
 
 
 def test_another_attendee_removing_the_invite_does_not_cancel_it(monkeypatch):
-    meeting = SimpleNamespace(id=uuid4(), status="scheduled", owner_user_id=uuid4(), updated_at=None, synced_at=None)
+    meeting = SimpleNamespace(id=uuid4(), deal_id=None, status="scheduled", owner_user_id=uuid4(), updated_at=None, synced_at=None)
     stats, _ = _run_cancel(monkeypatch, meeting, uuid4(), _cancelled())
     assert meeting.status == "scheduled"
     assert stats["meetings_cancelled"] == 0
@@ -169,7 +169,7 @@ def test_another_attendee_removing_the_invite_does_not_cancel_it(monkeypatch):
 
 def test_completed_meeting_is_never_reopened_as_cancelled(monkeypatch):
     owner = uuid4()
-    meeting = SimpleNamespace(id=uuid4(), status="completed", owner_user_id=owner, updated_at=None, synced_at=None)
+    meeting = SimpleNamespace(id=uuid4(), deal_id=None, status="completed", owner_user_id=owner, updated_at=None, synced_at=None)
     _run_cancel(monkeypatch, meeting, owner, _cancelled())
     assert meeting.status == "completed"
 

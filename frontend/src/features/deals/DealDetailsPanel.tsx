@@ -6,6 +6,7 @@ import { CURRENCIES, money } from "@/shared/lib/money";
 import { colorOf, labelOf } from "@/shared/lib/picklists";
 import { InlineEdit, Select, Tag } from "@/shared/ui";
 import { ChoicesField, DateField, OwnerField, Row, Section, TagsField } from "./DealFields";
+import { chosenSources, isChosenSource, sourceLabel } from "./dealSignals";
 import { addToAccount } from "./useMoveDeal";
 import type { SaveDeal } from "./useDealPatch";
 
@@ -20,7 +21,7 @@ interface Props {
 /** Everything about the deal, edited in place; each change saves on its own. */
 export function DealDetailsPanel({ deal, options, team, canEdit, save }: Props) {
   const readOnly = !canEdit;
-  const pick = (field: "priority_tag" | "geography" | "source" | "meeting_booked_with" | "meeting_booked_from", label: string, list: { value: string; label: string }[] | undefined, value: string | null, empty = "Not set") => (
+  const pick = (field: "priority_tag" | "geography" | "meeting_booked_with" | "meeting_booked_from", label: string, list: { value: string; label: string }[] | undefined, value: string | null, empty = "Not set") => (
     <Row label={label}>
       <InlineEdit kind="select" label={label} emptyLabel={empty} value={value} options={list} display={value ? labelOf(list, value) : undefined} readOnly={readOnly} onSave={(next) => save({ [field]: next })} />
     </Row>
@@ -97,7 +98,18 @@ export function DealDetailsPanel({ deal, options, team, canEdit, save }: Props) 
           />
         </Row>
         {pick("geography", "Geography", options?.geographies, deal.geography)}
-        {pick("source", "Source", options?.sources, deal.source)}
+        <Row label="Source">
+          <InlineEdit
+            kind="select"
+            label="Source"
+            emptyLabel="Let the CRM work it out"
+            value={isChosenSource(deal.source) ? deal.source : null}
+            options={chosenSources(options?.sources)}
+            display={sourceLabel(options?.sources, deal.source)}
+            readOnly={readOnly}
+            onSave={(next) => save({ source: next })}
+          />
+        </Row>
         {pick("meeting_booked_with", "Meeting with", options?.meeting_with, deal.meeting_booked_with, "Their level")}
         {pick("meeting_booked_from", "Booked from", options?.meeting_from, deal.meeting_booked_from, "The channel")}
         <Row label="Use cases">
@@ -162,11 +174,13 @@ export function DealDetailsPanel({ deal, options, team, canEdit, save }: Props) 
         ) : null}
       </Section>
 
-      <Section title="Tags">
-        <Row label="Tags">
-          <TagsField tags={deal.tags} readOnly={readOnly} onSave={(tags) => save({ tags })} />
-        </Row>
-      </Section>
+      {deal.tags.length ? (
+        <Section title="Tags">
+          <Row label="Tags">
+            <TagsField tags={deal.tags} />
+          </Row>
+        </Section>
+      ) : null}
     </div>
   );
 }
