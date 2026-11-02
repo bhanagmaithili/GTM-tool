@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 
 import { cn } from "@/shared/lib/cn";
 import { Button, Menu, MenuContent, MenuItem, MenuTrigger, Tooltip } from "@/shared/ui";
+import { Greyed } from "../queue/QueueRow";
 
 export interface HeaderPrimary {
   label: string;
@@ -79,6 +80,11 @@ export function DayHeader({ title, date, counts, primary, dialCount, stepCount, 
         <div className="flex items-center gap-1.5">
           {personSwitch}
           {primary && canAct ? <HeaderButton primary={primary} ink={false} className="max-md:hidden" /> : null}
+          {primary && !canAct ? (
+            <Greyed className="max-md:hidden">
+              <HeaderButton primary={primary} ink={false} />
+            </Greyed>
+          ) : null}
           {canAct ? (
             <Tooltip content="New task">
               <Button size="icon-sm" aria-label="New task" onClick={onNewTask}>

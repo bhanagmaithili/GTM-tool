@@ -73,6 +73,7 @@ describe("what the page leads with", () => {
 
 describe("the card", () => {
   const meetingState = (over: Partial<Meeting> = {}, c = cycle()) => nowState(day({ meetings: [meeting(over)] }), c, [], NOW);
+  const meetingStateNoAccount = () => meetingState({ account: null, deal: null });
 
   it("shows a meeting in 25 minutes, with its level, its main attendee and the brief", () => {
     const openBrief = vi.fn();
@@ -114,9 +115,15 @@ describe("the card", () => {
     expect(screen.getByRole("button", { name: "Held" })).toBeInTheDocument();
   });
 
-  it("offers nothing to change on a teammate's day", () => {
+  it("shows a teammate's buttons greyed, with nothing to press", () => {
     show(<NowCard state={{ kind: "ended", meeting: { id: "m9", title: "Call", at: inMinutes(-120), noNotes: false } }} ink={false} ctx={ctx({ canAct: false })} />);
     expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.getByText("Add notes").closest("[inert]")).not.toBeNull();
+  });
+
+  it("greys Link account on a teammate's day too", () => {
+    show(<NowCard state={meetingStateNoAccount()} ink={false} ctx={ctx({ canAct: false })} />);
+    expect(screen.getByText("Link account").closest("[inert]")).not.toBeNull();
   });
 
   it("says you're clear, with the next meeting if there is one", () => {
