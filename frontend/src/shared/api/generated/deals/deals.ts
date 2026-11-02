@@ -972,6 +972,77 @@ export function useGetDealMeetings<TData = Awaited<ReturnType<typeof getDealMeet
 
 
 /**
+ * Someone says this name is right for this account. Changing either asks again.
+ * @summary Confirm Deal Name
+ */
+export const getConfirmDealNameUrl = (dealId: string,) => {
+
+
+  
+
+  return `/api/v2/deals/${dealId}/name-is-right`
+}
+
+export const confirmDealName = async (dealId: string, options?: RequestInit): Promise<DealDetail> => {
+  
+  return apiFetch<DealDetail>(getConfirmDealNameUrl(dealId),
+  {      
+    ...options,
+    method: 'PUT'
+    
+    
+  }
+);}
+
+
+
+
+export const getConfirmDealNameMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmDealName>>, TError,{dealId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof confirmDealName>>, TError,{dealId: string}, TContext> => {
+
+const mutationKey = ['confirmDealName'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof confirmDealName>>, {dealId: string}> = (props) => {
+          const {dealId} = props ?? {};
+
+          return  confirmDealName(dealId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConfirmDealNameMutationResult = NonNullable<Awaited<ReturnType<typeof confirmDealName>>>
+    
+    export type ConfirmDealNameMutationError = HTTPValidationError
+
+    /**
+ * @summary Confirm Deal Name
+ */
+export const useConfirmDealName = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmDealName>>, TError,{dealId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof confirmDealName>>,
+        TError,
+        {dealId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getConfirmDealNameMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * Every note left on the way into a stage, newest first.
  * @summary Get Deal Stage Notes
  */

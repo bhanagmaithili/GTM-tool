@@ -66,5 +66,9 @@ stalled?: boolean;
  * Only deals with a High intent alert open.
  */
 high_intent?: boolean;
+/**
+ * Only deals whose name shows no trace of their account.
+ */
+name_mismatch?: boolean;
 account_id?: string | null;
 };

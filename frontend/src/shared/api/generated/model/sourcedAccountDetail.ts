@@ -12,6 +12,8 @@ import type { SourcedAccountDetailCoreSor } from './sourcedAccountDetailCoreSor'
 import type { GateDelivery } from './gateDelivery';
 import type { SourcedAccountDetailDuplicateOfId } from './sourcedAccountDetailDuplicateOfId';
 import type { SourcedAccountDetailDuplicateOfName } from './sourcedAccountDetailDuplicateOfName';
+import type { SourcedAccountDetailDuplicateOwner } from './sourcedAccountDetailDuplicateOwner';
+import type { SourcedAccountDetailDuplicateStatus } from './sourcedAccountDetailDuplicateStatus';
 import type { SourcedAccountDetailEmployeesBest } from './sourcedAccountDetailEmployeesBest';
 import type { SourcedAccountDetailFitType } from './sourcedAccountDetailFitType';
 import type { SourcedAccountDetailFundingTotalUsd } from './sourcedAccountDetailFundingTotalUsd';
@@ -68,6 +70,8 @@ export interface SourcedAccountDetail {
   domain: string;
   duplicate_of_id: SourcedAccountDetailDuplicateOfId;
   duplicate_of_name: SourcedAccountDetailDuplicateOfName;
+  duplicate_owner?: SourcedAccountDetailDuplicateOwner;
+  duplicate_status?: SourcedAccountDetailDuplicateStatus;
   employees_best: SourcedAccountDetailEmployeesBest;
   exa_fallback: boolean;
   fit_type: SourcedAccountDetailFitType;
@@ -107,6 +111,7 @@ export interface SourcedAccountDetail {
   revenue_best_source: SourcedAccountDetailRevenueBestSource;
   revenue_best_usd: SourcedAccountDetailRevenueBestUsd;
   revenue_best_value: SourcedAccountDetailRevenueBestValue;
+  revenue_disagrees?: boolean;
   revenue_source_count: number;
   review_after: SourcedAccountDetailReviewAfter;
   review_loop_error: SourcedAccountDetailReviewLoopError;

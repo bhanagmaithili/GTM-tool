@@ -11,6 +11,8 @@ import type { QueueRowConfidence } from './queueRowConfidence';
 import type { QueueRowCoreSor } from './queueRowCoreSor';
 import type { QueueRowDuplicateOfId } from './queueRowDuplicateOfId';
 import type { QueueRowDuplicateOfName } from './queueRowDuplicateOfName';
+import type { QueueRowDuplicateOwner } from './queueRowDuplicateOwner';
+import type { QueueRowDuplicateStatus } from './queueRowDuplicateStatus';
 import type { QueueRowEmployeesBest } from './queueRowEmployeesBest';
 import type { QueueRowFitType } from './queueRowFitType';
 import type { QueueRowFundingTotalUsd } from './queueRowFundingTotalUsd';
@@ -58,6 +60,8 @@ export interface QueueRow {
   domain: string;
   duplicate_of_id: QueueRowDuplicateOfId;
   duplicate_of_name: QueueRowDuplicateOfName;
+  duplicate_owner?: QueueRowDuplicateOwner;
+  duplicate_status?: QueueRowDuplicateStatus;
   employees_best: QueueRowEmployeesBest;
   exa_fallback: boolean;
   fit_type: QueueRowFitType;
@@ -93,6 +97,7 @@ export interface QueueRow {
   revenue_best_source: QueueRowRevenueBestSource;
   revenue_best_usd: QueueRowRevenueBestUsd;
   revenue_best_value: QueueRowRevenueBestValue;
+  revenue_disagrees?: boolean;
   revenue_source_count: number;
   review_round: number;
   round: QueueRowRound;

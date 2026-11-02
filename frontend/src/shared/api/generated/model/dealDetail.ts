@@ -93,6 +93,8 @@ export interface DealDetail {
   meeting_booked_from: DealDetailMeetingBookedFrom;
   meeting_booked_with: DealDetailMeetingBookedWith;
   name: string;
+  /** The name shows no trace of the account, and nobody has said that's right. */
+  name_mismatch?: boolean;
   next_step: DealDetailNextStep;
   next_step_due_at: DealDetailNextStepDueAt;
   next_step_updated_at: DealDetailNextStepUpdatedAt;
