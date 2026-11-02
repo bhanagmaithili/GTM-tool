@@ -1,16 +1,20 @@
 import { keepPreviousData } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { ListPlus } from "lucide-react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
 import type { ProspectListItem, ProspectOptions } from "@/shared/api/generated/model";
+import { EnrollDialog } from "@/features/sequences/EnrollDialog";
 import { summaryLine } from "@/features/timeline/summaryLine";
 import { useGetCampaignTimelineSummaries } from "@/shared/api/generated/timeline/timeline";
 import { formatRelative } from "@/shared/lib/format";
-import { Avatar, Skeleton } from "@/shared/ui";
+import { Avatar, Button, Skeleton } from "@/shared/ui";
 import { CampaignCell } from "./CampaignCell";
 import { BuyingRoleTag, TopFlag } from "./ProspectFlags";
 import { OptionTag } from "./ProspectCells";
+import { ProspectReviewActions } from "./ProspectReviewActions";
 import { ReachCell } from "./ReachCell";
+import { useRefreshProspects } from "./useRefreshProspects";
 
 function summaryOf(rows: ProspectListItem[]): string {
   const reached = rows.filter((p) => p.last_touch_at || p.calls).length;
@@ -27,10 +31,16 @@ interface Props {
   now: Date;
   linkState: object;
   onCall?: (p: ProspectListItem) => void;
+  /** On the list of who's waiting: the buttons take the place of the campaign and last touch, as in the table. */
+  review?: boolean;
+  /** They may add people to a sequence, so each account offers everyone at once. */
+  canEnroll?: boolean;
 }
 
-/** An AE's people under each account, with the account's story in one line. */
-export function AccountGroups({ rows, options, now, linkState, onCall }: Props) {
+/** People under each account, with the account's story in one line. */
+export function AccountGroups({ rows, options, now, linkState, onCall, review = false, canEnroll = false }: Props) {
+  const refresh = useRefreshProspects();
+  const [enrolling, setEnrolling] = useState<{ id: string; name: string } | null>(null);
   const accountIds = useMemo(() => [...new Set((rows ?? []).flatMap((row) => (row.account ? [row.account.id] : [])))], [rows]);
   // Everyone at each account, as on its People tab, not just who's on this page. Until it's in, the page's own count stands in.
   const summaries = useGetCampaignTimelineSummaries({ account_id: accountIds }, { query: { enabled: accountIds.length > 0, placeholderData: keepPreviousData, staleTime: 60_000 } });
@@ -43,7 +53,7 @@ export function AccountGroups({ rows, options, now, linkState, onCall }: Props) 
         const account = people[0].account;
         return (
           <section key={account?.id ?? "none"} className="border-b border-line">
-            <header className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 bg-surface-raised px-4 py-1.5 md:px-6">
+            <header className="flex flex-wrap items-center gap-x-3 gap-y-0.5 bg-surface-raised px-4 py-1 md:px-6">
               {account ? (
                 <Link to={`/accounts/${account.id}`} className="text-sm font-medium text-fg hover:underline">
                   {account.name}
@@ -52,10 +62,15 @@ export function AccountGroups({ rows, options, now, linkState, onCall }: Props) 
                 <span className="text-sm font-medium text-fg-muted">No account</span>
               )}
               <span className="text-xs text-fg-subtle">{account && summaries.data?.[account.id] ? summaryLine(summaries.data[account.id]) : summaryOf(people)}</span>
+              {account && canEnroll ? (
+                <Button size="xs" variant="ghost" className="ml-auto" onClick={() => setEnrolling(account)}>
+                  <ListPlus /> Add everyone
+                </Button>
+              ) : null}
             </header>
             <ul className="divide-y divide-line-subtle">
               {people.map((p) => (
-                <li key={p.id} className="grid items-center gap-x-4 px-4 py-1.5 text-sm md:grid-cols-[minmax(0,2fr)_9rem_10rem_10rem_9rem_6rem] md:px-6">
+                <li key={p.id} className={`grid items-center gap-x-4 px-4 py-1.5 text-sm md:px-6 ${review ? "md:grid-cols-[minmax(0,2fr)_9rem_10rem_9rem_14rem]" : "md:grid-cols-[minmax(0,2fr)_9rem_10rem_10rem_9rem_6rem]"}`}>
                   <Link to={`/prospects/${p.id}`} state={linkState} className="flex min-w-0 items-center gap-2.5">
                     <Avatar name={p.name} />
                     <span className="min-w-0">
@@ -70,17 +85,24 @@ export function AccountGroups({ rows, options, now, linkState, onCall }: Props) 
                   <span className="max-md:hidden">
                     <ReachCell p={p} now={now} onCall={onCall} />
                   </span>
-                  <span className="max-md:hidden">
-                    <CampaignCell p={p} />
-                  </span>
+                  {review ? null : (
+                    <span className="max-md:hidden">
+                      <CampaignCell p={p} />
+                    </span>
+                  )}
                   <span className="whitespace-nowrap max-md:hidden">{p.call_disposition ? <OptionTag options={options?.call_outcomes} value={p.call_disposition} /> : <span className="text-fg-subtle">Not called</span>}</span>
-                  <span className="whitespace-nowrap text-fg-muted max-md:hidden">{p.last_touch_at ? formatRelative(p.last_touch_at, now) : "Never"}</span>
+                  {review ? (
+                    <span className="flex justify-end max-md:hidden">{p.prospect_status === "pending_review" ? <ProspectReviewActions prospectId={p.id} sdrId={p.sdr?.id} ownerId={p.owner?.id} /> : null}</span>
+                  ) : (
+                    <span className="whitespace-nowrap text-fg-muted max-md:hidden">{p.last_touch_at ? formatRelative(p.last_touch_at, now) : "Never"}</span>
+                  )}
                 </li>
               ))}
             </ul>
           </section>
         );
       })}
+      {enrolling ? <EnrollDialog account={enrolling} onClose={() => setEnrolling(null)} onDone={refresh} /> : null}
     </div>
   );
 }

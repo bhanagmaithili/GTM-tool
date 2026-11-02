@@ -12,11 +12,13 @@ from gtm.modules.deals import stages
 from gtm.modules.outreach import actions, own_mailbox, page, sender
 from gtm.modules.outreach.models import OutreachDraftRecord
 from gtm.modules.outreach.schemas import DraftEdit
+from gtm.modules.sequences import enroll
+from gtm.modules.sequences.schemas import EnrollIn, EnrollOverride
 from gtm.platform.config import get_settings
 from gtm.platform.errors import Unprocessable
 from gtm.platform.types import utc_now_naive
 from tests.gtm.factories import insert_row, link_stakeholder, make_account, make_deal, make_prospect
-from tests.gtm.test_gtm_outreach import make_inbox, person, rep_actor, written
+from tests.gtm.test_gtm_outreach import company_for, make_inbox, person, rep_actor, sequence_with, written
 from tests.gtm.test_gtm_outreach_sending import FakeGmail, approved, fresh, moment, new_step, reply_step, scene, sessions_of
 
 _d = OutreachDraftRecord
@@ -129,6 +131,24 @@ async def test_someone_on_a_live_deal_gets_it_from_the_reps_own_mailbox(db_sessi
     assert draft.status == "sent" and draft.outreach_inbox_id is None and draft.send_via == own_mailbox.OWN
     message = gmail.sent[0]["message"]
     assert "ada@beacon.li" in message["From"] and "trybeacon.co" not in message["From"]
+
+
+async def test_someone_added_past_a_live_deal_still_hears_from_the_reps_own_mailbox(db_session, gmail):
+    rep = await rep_actor(db_session)
+    await own_gmail(db_session, rep)
+    company = await company_for(db_session, rep)
+    contact = await person(db_session, rep, company, "Dana")
+    await make_deal(db_session, company, name="Acme - Beacon", stage="poc_wip", assigned_to_id=rep.user_id)
+    sequence = await sequence_with(db_session, rep, [new_step()])
+    held = await enroll.enroll(db_session, rep, sequence, EnrollIn(prospect_ids=[contact]))
+    assert held.enrolled + held.queued == 0
+    allowed = await enroll.enroll(db_session, rep, sequence, EnrollIn(prospect_ids=[contact], overrides=[EnrollOverride(prospect_id=contact, reason="Spoke to them, they asked for this.")]))
+    assert allowed.enrolled + allowed.queued == 1
+    draft = await approved(db_session, rep, contact, moment())
+    await sender.run_sends(sessions_of(db_session), gmail, moment(), tokens=Tokens)
+    await fresh(db_session, draft)
+    assert draft.status == "sent" and draft.send_via == own_mailbox.OWN and draft.outreach_inbox_id is None
+    assert "ada@beacon.li" in gmail.sent[0]["message"]["From"]
 
 
 async def test_with_no_gmail_it_waits_and_says_so_and_never_falls_back(db_session, gmail):

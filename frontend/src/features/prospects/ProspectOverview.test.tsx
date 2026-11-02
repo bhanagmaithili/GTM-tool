@@ -1,17 +1,21 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ProspectDetail } from "@/shared/api/generated/model";
 import { TooltipProvider } from "@/shared/ui";
 import { ProspectOverview } from "./ProspectOverview";
+
+const noIntel = { research: null, intent: null, signals: [], events: [], deals: [] };
+const intel = vi.hoisted(() => ({ data: null as unknown }));
 
 vi.mock("@/shared/api/generated/accounts/accounts", () => ({
   useGetAccount: () => ({ data: { account_thesis: "Old thesis", why_now: null, beacon_angle: null } }),
 }));
 vi.mock("@/shared/api/generated/prospects/prospects", () => ({
   useGetProspectEngagement: () => ({ data: undefined, isLoading: false }),
-  useGetProspectIntel: () => ({ isLoading: false, data: { research: null, intent: null, signals: [], events: [], deals: [] } }),
+  useGetProspectIntel: () => ({ isLoading: false, data: intel.data }),
   reviewProspect: vi.fn(),
 }));
 vi.mock("@/shared/api/generated/sequences/sequences", () => ({
@@ -57,6 +61,33 @@ function show(overrides: Partial<ProspectDetail>, { reviewer = false } = {}) {
 }
 
 describe("the prospect's overview", () => {
+  beforeEach(() => {
+    intel.data = noIntel;
+  });
+
+  it("says what Sourcing found at the account, and shows every signal a click away", async () => {
+    const signal = (detail: string, day: number) => ({ detail, about_them: false, url: null, date: `${day} Oct`, seen_at: `2026-10-${day}T00:00:00Z` });
+    intel.data = {
+      ...noIntel,
+      research: { verdict: "Target", tier: "A", icp_fit: 8, intent: 6, motion: "M1", lead_package: "P1", reason: "Runs long implementations.", icp_why: "A large services team.", intent_why: "Hiring consultants.", signals: ["Six roles open"], researched_at: "2026-10-01T00:00:00Z" },
+      signals: [signal("First signal", 3), signal("Second signal", 2), signal("Third signal", 1)],
+    };
+    show({});
+
+    expect(screen.getByText(/Target · Tier A · Fit 8\/10 · Intent 6\/10 · M1 · P1/)).toBeInTheDocument();
+    expect(screen.getByText("Summary")).toBeInTheDocument();
+    expect(screen.getByText("Runs long implementations.")).toBeInTheDocument();
+    expect(screen.getByText("Why they fit")).toBeInTheDocument();
+    expect(screen.getByText("Hiring consultants.")).toBeInTheDocument();
+    expect(screen.queryByText(/Third signal/)).not.toBeInTheDocument();
+    expect(screen.queryByText("Six roles open")).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Show 2 more" }));
+
+    expect(screen.getByText(/Third signal/)).toBeInTheDocument();
+    expect(screen.getByText("Six roles open")).toBeInTheDocument();
+  });
+
   it("says plainly when nobody has reached them", () => {
     show({});
     expect(screen.getByText(/Not started/)).toBeTruthy();

@@ -72,14 +72,18 @@ export function ProspectsPage() {
   const { views, counts, currentView, pickView, edited, offerSave, resetView, saved, openSaved, saveCurrent, savedActiveId } = useProspectViews({ me, persona, reviewer, state, update });
   const { data: options } = useGetProspectOptions({ query: { staleTime: FIVE_MINUTES } });
   const { data: team } = useListTeamMembers({ query: { staleTime: FIVE_MINUTES } });
+  const [grouped, setGrouped] = usePreference<boolean>("prospects.group_by_account", false);
+  // Whichever way someone got to the list of who's waiting, the buttons are there.
+  const waitingView = state.view === "waiting_review" || state.prospect_status.join() === "pending_review";
+  // Read in account order, whatever sort the view has, so a page break doesn't split an account or scatter its people.
+  const listQuery = grouped ? { ...query, sort: state.sort === "company_desc" ? ("company_desc" as const) : ("company_asc" as const) } : query;
   // Wait for /me so reps don't load everyone's prospects before switching to theirs.
-  const prospects = useListProspects(query, { query: { enabled: Boolean(me), placeholderData: keepPreviousData } });
+  const prospects = useListProspects(listQuery, { query: { enabled: Boolean(me), placeholderData: keepPreviousData } });
   const summary = useGetProspectSummary(filters, { query: { enabled: Boolean(me), placeholderData: keepPreviousData } });
   const total = prospects.data?.total ?? 0;
   usePageInRange(prospects.isPlaceholderData ? undefined : prospects.data?.total, state.page, PAGE_SIZE, (page) => update({ page }));
   const selection = useProspectSelection(prospects.data?.items, total, filters);
   const [layout, setLayout] = usePreference<ColumnLayout | null>("prospects.columns", null);
-  const [grouped, setGrouped] = usePreference<boolean>("prospects.group_by_account", false);
   const [statusFor, setStatusFor] = useState<ProspectListItem | null>(null);
   const [exporting, setExporting] = useState(false);
   const [showKeys, setShowKeys] = useState(false);
@@ -104,8 +108,6 @@ export function ProspectsPage() {
   const block = useCallBlock(callable, options?.statuses);
   const openCall = block.open;
   const calls = Boolean(me && canLogCall(me, { owner: null, sdr: null }));
-  // Whichever way someone got to the list of who's waiting, the buttons are there.
-  const waitingView = state.view === "waiting_review" || state.prospect_status.join() === "pending_review";
 
   const offered = useMemo(() => columnsFor(columnsForPersona(persona), state.origin), [persona, state.origin]);
   const resolved = useMemo(() => resolveColumns(offered, layout), [layout, offered]);
@@ -214,23 +216,24 @@ export function ProspectsPage() {
         update={update}
         actions={
           <div className="flex items-center gap-1 max-md:hidden">
-            {persona === "ae" ? (
-              <Segmented
-                label="Group"
-                options={[
-                  { value: "people", label: "People" },
-                  { value: "account", label: "By account" },
-                ]}
-                value={grouped ? "account" : "people"}
-                onChange={(value) => {
-                  setGrouped(value === "account");
-                  // Sorted by account, so a page break doesn't split one in two.
-                  if (value === "account") update({ sort: "company_asc" });
-                }}
-              />
-            ) : null}
-            <ColumnChooser columns={resolved} onChange={setLayout} />
-            <SortMenu options={PROSPECT_SORTS} value={state.sort} onChange={(sort) => update({ sort })} />
+            <Segmented
+              label="Group"
+              options={[
+                { value: "people", label: "People" },
+                { value: "account", label: "By account" },
+              ]}
+              value={grouped ? "account" : "people"}
+              onChange={(value) => {
+                setGrouped(value === "account");
+                update({ page: 0 });
+              }}
+            />
+            {grouped ? null : (
+              <>
+                <ColumnChooser columns={resolved} onChange={setLayout} />
+                <SortMenu options={PROSPECT_SORTS} value={state.sort} onChange={(sort) => update({ sort })} />
+              </>
+            )}
           </div>
         }
       />
@@ -242,8 +245,9 @@ export function ProspectsPage() {
           </button>
         </div>
       ) : null}
-      {persona === "ae" && grouped ? (
-        <AccountGroups rows={prospects.data?.items} options={options} now={now} linkState={{ from: location.search }} onCall={calls ? (p) => openCall(p.id, p.phone) : undefined} />
+      {/* A failed or empty list says so in the table. */}
+      {grouped && !prospects.error && prospects.data?.items.length !== 0 ? (
+        <AccountGroups rows={prospects.data?.items} options={options} now={now} linkState={{ from: location.search }} onCall={calls ? (p) => openCall(p.id, p.phone) : undefined} review={waitingView} canEnroll={Boolean(me && !me.impersonated_by && (me.is_admin || rep))} />
       ) : (
         <DataTable
           className="flex-1"

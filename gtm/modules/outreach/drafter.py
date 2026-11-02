@@ -27,7 +27,7 @@ from gtm.modules.prompts.vocabulary import EMAIL_NEW, EMAIL_REPLY, LINKEDIN_CONN
 from gtm.modules.prospect_runs.vocabulary import SLOT as PROSPECT_SLOT
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sales_library import service as library
-from gtm.modules.sequences import engine, timing
+from gtm.modules.sequences import engine, rules, timing
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, SequenceRecord, StepRecord
 from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
 from gtm.modules.sourcing.vocabulary import ACTIVE_RUN_STATES
@@ -95,11 +95,12 @@ async def plan(session: AsyncSession, now: datetime, *, allowed: bool) -> int:
         .order_by(due)
     )).all()  # fmt: skip
     waiting = await _companies_being_rechecked(session)
-    # Emailed lately, by an earlier campaign: nothing new is written for them before this date (spec 31.6).
+    # Emailed lately, by an earlier campaign: nothing new is written for them before this date (spec 31.6), unless someone added them to this one anyway.
     cooling = set((await session.scalars(select(ProspectRecord.id).where(ProspectRecord.cooldown_until > now.date()))).all())
+    let_past = await rules.let_past(session, [draft.enrollment_id for draft, _ in rows if draft.contact_id in cooling], rules.COOLDOWN)
     by_rep: dict[uuid.UUID | None, list[OutreachDraftRecord]] = {}
     for draft, sender in rows:
-        if str(draft.account_company_id) not in waiting and draft.contact_id not in cooling:
+        if str(draft.account_company_id) not in waiting and (draft.contact_id not in cooling or draft.enrollment_id in let_past):
             by_rep.setdefault(sender, []).append(draft)
     planned = 0
     for rep_id, drafts in by_rep.items():

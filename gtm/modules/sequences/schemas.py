@@ -3,9 +3,9 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 
 from gtm.platform.schemas import PersonRef
 from gtm.platform.types import UtcDatetime
@@ -152,9 +152,19 @@ class EnrollCheck(BaseModel):
     ok: bool
     reason: str | None
     note: str | None = None
+    blockers: list[str] = Field(default_factory=list, description="Every judgement call holding them back, the first being the one in reason: cooldown, replied_well, set_aside, on_deal, customer, below_director, late_deal, open_deal or teammate. Empty for what nobody can override.")
+    also: list[str] = Field(default_factory=list, description="The reasons after the first, which an override lets them past too.")
+    can_override: bool = Field(False, description="You may let them past it: an admin, or an AE on them or their account.")
+    overridden: str | None = Field(None, description="What they were let past.")
+
+
+class EnrollOverride(BaseModel):
+    prospect_id: uuid.UUID
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=5, max_length=300)] = Field(description="Why they should join anyway. It goes on their timeline and in the access log.")
 
 
 class EnrollIn(EnrollCheckIn):
+    overrides: list[EnrollOverride] = Field(default_factory=list, max_length=500, description="People to add past a blocker. Only lets them join: every email still waits for a rep.")
     start_at: datetime | None = None
     stagger_days: int = Field(0, ge=0, le=10, description="Start each next person this many business days after the one before.")
     as_account: bool = Field(False, description="Enrolled together: a reply from one pauses the others.")

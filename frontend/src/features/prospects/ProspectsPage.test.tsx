@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { ListProspectsParams } from "@/shared/api/generated/model";
 import { downloadCsv } from "@/shared/lib/csv";
@@ -11,6 +11,7 @@ import { ProspectsPage } from "./ProspectsPage";
 
 const TOTAL = 120;
 const listed = vi.fn();
+const session = vi.hoisted(() => ({ role: "admin", grouped: false }));
 
 vi.mock("@/shared/api/generated/prospects/prospects", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/shared/api/generated/prospects/prospects")>()),
@@ -25,8 +26,8 @@ vi.mock("@/shared/api/generated/prospects/prospects", async (importOriginal) => 
 // The export was refused (no "Export lists"): downloadCsv has said so and saved nothing.
 vi.mock("@/shared/lib/csv", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/shared/lib/csv")>()), downloadCsv: vi.fn().mockResolvedValue(false) }));
 vi.mock("@/shared/api/generated/team/team", () => ({ useListTeamMembers: () => ({ data: [] }) }));
-vi.mock("@/shared/session/me", () => ({ useCan: () => false, useMe: () => ({ data: { id: "u1", name: "Ada", role: "admin", is_admin: true, capabilities: [], flags: [] } }) }));
-vi.mock("@/shared/session/preferences", () => ({ usePreference: <T,>(_key: string, fallback: T) => [fallback, () => undefined, true] }));
+vi.mock("@/shared/session/me", () => ({ useCan: () => false, useMe: () => ({ data: { id: "u1", name: "Ada", role: session.role, is_admin: true, capabilities: [], flags: [] } }) }));
+vi.mock("@/shared/session/preferences", () => ({ usePreference: <T,>(key: string, fallback: T) => [key === "prospects.group_by_account" ? session.grouped : fallback, () => undefined, true] }));
 
 function open(at: string) {
   render(
@@ -41,6 +42,25 @@ function open(at: string) {
 }
 
 describe("ProspectsPage", () => {
+  afterEach(() => {
+    session.role = "admin";
+    session.grouped = false;
+  });
+
+  it.each(["ceo", "sales_head", "admin", "ae", "sdr", "marketing"])("offers By account to a %s", (role) => {
+    session.role = role;
+    open("/prospects");
+
+    expect(screen.getByRole("radio", { name: "By account" })).toBeInTheDocument();
+  });
+
+  it("reads grouped people in account order, whatever sort the view starts on", async () => {
+    session.grouped = true;
+    open("/prospects?sort=touched");
+
+    await waitFor(() => expect(listed).toHaveBeenLastCalledWith(expect.objectContaining({ sort: "company_asc" })));
+  });
+
   it("a page past the end (its rows were just deleted, or an old link) goes back to the last page", async () => {
     open("/prospects?page=5");
 
