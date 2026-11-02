@@ -11,7 +11,7 @@ from gtm.platform.picklists import PicklistOption
 from gtm.platform.schemas import FieldSource, HistoryEntry, PersonRef
 from gtm.platform.types import UtcDatetime
 
-ProspectSort = Literal["recent", "name_asc", "name_desc", "company_asc", "company_desc", "touched", "followup"]
+ProspectSort = Literal["recent", "name_asc", "name_desc", "company_asc", "company_desc", "touched", "touched_asc", "followup"]
 
 
 class AccountRef(BaseModel):
@@ -19,6 +19,17 @@ class AccountRef(BaseModel):
     name: str
     domain: str
     status: str | None = Field(description="The account's status; parked accounts take their prospects out of the queue.")
+
+
+class ProspectCampaign(BaseModel):
+    """The sequence someone is in now. Section 37 fills in how the latest touch landed."""
+
+    sequence_id: uuid.UUID
+    sequence_name: str
+    step: int
+    of: int
+    reviewed: bool = Field(description="Its drafts wait on Review & send, rather than sending by themselves.")
+    latest_state: Literal["planned", "sent", "positive", "negative", "meeting"] | None = None
 
 
 class ProspectListItem(BaseModel):
@@ -45,6 +56,7 @@ class ProspectListItem(BaseModel):
     lead_origin: str | None
     marketing_channel: str | None = Field(description="The marketing channel they came from, as stored: a key, or key:option.")
     domain_mismatch: bool = Field(description="The email's domain isn't one of the account's: check the mapping.")
+    campaign: ProspectCampaign | None = None
     last_touch_at: UtcDatetime | None
     next_followup_at: UtcDatetime | None
     created_at: UtcDatetime
@@ -70,6 +82,8 @@ class ProspectSummary(BaseModel):
     meetings_booked: int
     emails_opened: int
     missing_email: int
+    in_campaign: int
+    waiting_review: int
 
 
 class ProspectOptions(BaseModel):

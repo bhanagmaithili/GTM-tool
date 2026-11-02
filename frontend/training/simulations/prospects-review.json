@@ -1,0 +1,51 @@
+{
+  "id": "prospects-review",
+  "title": "Review people from Prospects",
+  "personas": [
+    "admin",
+    "annie"
+  ],
+  "feature": "prospects",
+  "spec_sections": [
+    "prospects-redesign"
+  ],
+  "release": "v3.7",
+  "version": "v3.7",
+  "duration_min": 2,
+  "sandbox": "prospects_review_v1",
+  "routes": [
+    "/prospects"
+  ],
+  "summary": "Your Prospects page opens on who's waiting for review, and you can answer right there. May have left and Needs data show what else to look at across every account.",
+  "learned": [
+    "Approving or rejecting from the row",
+    "What May have left means",
+    "What a bulk lookup costs"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/prospects",
+      "target": "prospects-views",
+      "text": "You open on who's waiting for review. May have left shows who prospecting found at another company, Needs data shows gaps, and No owner shows who nobody works. Views with nobody in them don't show.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "prospects-row-0",
+      "text": "Each row has Approve, Reject and Replace. Replace looks for someone else at the account and uses credits, so it asks first. Tick several rows to approve or reject them together.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "target": "prospects-count-line",
+      "text": "May have left only means prospecting found them at another company, and campaigns leave them alone. Check mapping, which only you see, means their email's domain isn't one of the account's.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "text": "On Needs data, tick people and choose Fix contact. It shows what the lookup will cost before it starts, goes 50 at a time, and leaves phone numbers out.",
+      "action": "next"
+    }
+  ]
+}

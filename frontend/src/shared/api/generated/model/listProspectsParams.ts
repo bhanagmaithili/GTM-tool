@@ -49,6 +49,18 @@ emails_opened?: boolean;
  */
 tz?: string;
 /**
+ * Has a phone number, or doesn't.
+ */
+phone?: 'has' | 'missing' | null;
+/**
+ * Missing an email, LinkedIn or title, and not marked do not contact.
+ */
+needs_data?: boolean;
+/**
+ * In a sequence right now.
+ */
+campaign?: 'in' | null;
+/**
  * @minimum 1
  * @maximum 200
  */

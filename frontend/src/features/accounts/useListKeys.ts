@@ -13,10 +13,12 @@ interface Options<Row> {
   onView: (index: number) => void;
   /** "?" lists these. */
   onHelp: () => void;
+  /** The search box "/" jumps to. */
+  searchLabel?: string;
 }
 
 /** "/" searches, j and k move, Enter opens, x selects, 1 to 5 switch views, "?" lists them. Off while typing or in a dialog. */
-export function useListKeys<Row>({ rows, onOpen, onToggle, onView, onHelp }: Options<Row>): number {
+export function useListKeys<Row>({ rows, onOpen, onToggle, onView, onHelp, searchLabel = "Search accounts" }: Options<Row>): number {
   const [index, setIndex] = useState(-1);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -24,7 +26,7 @@ export function useListKeys<Row>({ rows, onOpen, onToggle, onView, onHelp }: Opt
       const row = rows?.[index];
       if (event.key === "/") {
         event.preventDefault();
-        document.querySelector<HTMLInputElement>('input[aria-label="Search accounts"]')?.focus();
+        document.querySelector<HTMLInputElement>(`input[aria-label="${searchLabel}"]`)?.focus();
       } else if (event.key === "j") setIndex((at) => Math.min(at + 1, (rows?.length ?? 1) - 1));
       else if (event.key === "k") setIndex((at) => Math.max(at - 1, 0));
       else if (event.key === "Enter" && row) onOpen(row);
@@ -34,6 +36,6 @@ export function useListKeys<Row>({ rows, onOpen, onToggle, onView, onHelp }: Opt
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [index, onHelp, onOpen, onToggle, onView, rows]);
+  }, [index, onHelp, onOpen, onToggle, onView, rows, searchLabel]);
   return index;
 }

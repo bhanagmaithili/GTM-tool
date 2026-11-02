@@ -8,6 +8,7 @@ import type { ProspectDetailAccount } from './prospectDetailAccount';
 import type { PhoneNumber } from './phoneNumber';
 import type { ProspectDetailBuyingRole } from './prospectDetailBuyingRole';
 import type { ProspectDetailCallDisposition } from './prospectDetailCallDisposition';
+import type { ProspectDetailCampaign } from './prospectDetailCampaign';
 import type { FieldConflict } from './fieldConflict';
 import type { ProspectDetailConversationStarter } from './prospectDetailConversationStarter';
 import type { ProspectDetailCooldownUntil } from './prospectDetailCooldownUntil';
@@ -63,6 +64,7 @@ export interface ProspectDetail {
   call_disposition: ProspectDetailCallDisposition;
   /** Calls since the current SDR took the prospect. */
   calls: number;
+  campaign?: ProspectDetailCampaign;
   conflicts: FieldConflict[];
   conversation_starter: ProspectDetailConversationStarter;
   /** Emailed recently: no new campaign before this date. */

@@ -29,7 +29,9 @@ from gtm.modules.prospects.vocabulary import (
     ROLE_EMAIL_PATTERNS,
     UNREVIEWED,
 )
-from gtm.modules.sequences.rules import SENDABLE_GRADES, UNSENDABLE_EMAIL_STATUSES
+from gtm.modules.sequences.models import EnrollmentRecord
+from gtm.modules.sequences.rules import EMAIL_ELSEWHERE, SENDABLE_GRADES, UNSENDABLE_EMAIL_STATUSES
+from gtm.modules.sequences.vocabulary import OPEN_ENROLLMENT
 from gtm.modules.timeline.pace import late_before
 from gtm.modules.timeline.rollup import late_people
 from gtm.platform.domains import PERSONAL_MAIL
@@ -73,6 +75,9 @@ class ProspectFilters:
     origin: str | None = None  # None: sales only; "marketing"; "all"
     followup: str | None = None  # "today" | "overdue" | "week"
     calls: str | None = None  # "never" | "3plus"
+    phone: str | None = None  # "has" | "missing"
+    needs_data: bool = False
+    campaign: str | None = None  # "in"
     meetings_booked: bool = False
     emails_opened: bool = False
     tz: str = "UTC"
@@ -187,6 +192,14 @@ def _search(q: str):
     return matches, rank
 
 
+def _in_campaign():
+    return P.id.in_(select(EnrollmentRecord.contact_id).where(EnrollmentRecord.status.in_(OPEN_ENROLLMENT)))
+
+
+def _has(column):
+    return and_(column.is_not(None), column != "")
+
+
 def sendable_email():
     """The same rule as ``sequences.rules.can_be_emailed``, for filtering: no grade counts as B."""
     return and_(
@@ -275,6 +288,7 @@ def apply_filters(stmt: Select, f: ProspectFilters) -> Select:
         "missing_email": or_(P.email.is_(None), P.email == ""),
         "verified": P.email_verified.is_(True),
         "unverified": P.email_verified.is_(False),
+        "elsewhere": P.email_status == EMAIL_ELSEWHERE,
         "sendable": sendable_email(),
         "do_not_send": and_(P.email.is_not(None), P.email != "", ~sendable_email()),
     }
@@ -301,6 +315,14 @@ def apply_filters(stmt: Select, f: ProspectFilters) -> Select:
         }.get(f.followup)
         if window is not None:
             stmt = stmt.where(window, ~followups.handled(P.__table__, datetime.utcnow()))
+    if f.phone == "has":
+        stmt = stmt.where(_has(P.phone))
+    elif f.phone == "missing":
+        stmt = stmt.where(~_has(P.phone))
+    if f.needs_data:
+        stmt = stmt.where(P.do_not_contact.is_(False), or_(~_has(P.email), ~_has(P.linkedin_url), ~_has(P.title)))
+    if f.campaign == "in":
+        stmt = stmt.where(_in_campaign())
     if f.calls == "never":
         stmt = stmt.where(call_attempts() == 0)
     elif f.calls == "3plus":
@@ -323,6 +345,7 @@ SORTS = {
     "company_asc": lambda: (func.lower(func.coalesce(A.name, "")).asc(), P.id.desc()),
     "company_desc": lambda: (func.lower(func.coalesce(A.name, "")).desc(), P.id.desc()),
     "touched": lambda: (last_touch().desc().nulls_last(), P.id.desc()),
+    "touched_asc": lambda: (last_touch().asc().nulls_first(), P.id.desc()),
     "followup": lambda: (P.next_followup_at.asc().nulls_last(), P.id.desc()),
 }
 
@@ -349,7 +372,7 @@ async def summarize(session: AsyncSession, f: ProspectFilters) -> dict[str, int]
     start, end = day_bounds(f.tz)
     sub = (
         visible(f)
-        .with_only_columns(P.id, P.next_followup_at, P.sequence_status, P.email_open_count, P.email, call_attempts().label("calls"),
+        .with_only_columns(P.id, P.next_followup_at, P.sequence_status, P.email_open_count, P.email, P.prospect_status, _in_campaign().label("in_campaign"), call_attempts().label("calls"),
                            # Checked only where there's a follow-up: a met one isn't due or overdue.
                            case((P.next_followup_at.is_(None), false()), else_=followups.handled(P.__table__, datetime.utcnow())).label("followup_done"))
         .order_by(None)
@@ -366,8 +389,10 @@ async def summarize(session: AsyncSession, f: ProspectFilters) -> dict[str, int]
                 func.count().filter(sub.c.sequence_status == "meeting_booked"),
                 func.count().filter(sub.c.email_open_count > 0),
                 func.count().filter(or_(sub.c.email.is_(None), sub.c.email == "")),
+                func.count().filter(sub.c.in_campaign),
+                func.count().filter(sub.c.prospect_status == "pending_review"),
             ).select_from(sub)
         )
     ).one()
-    keys = ("total", "followups_today", "overdue", "never_called", "called_3_plus", "meetings_booked", "emails_opened", "missing_email")
+    keys = ("total", "followups_today", "overdue", "never_called", "called_3_plus", "meetings_booked", "emails_opened", "missing_email", "in_campaign", "waiting_review")
     return dict(zip(keys, (int(value or 0) for value in row)))

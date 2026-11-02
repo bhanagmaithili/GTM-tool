@@ -1,7 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { Timeline } from "@/features/timeline/Timeline";
+import { Timeline, type TimelineKind } from "@/features/timeline/Timeline";
 import { getGetProspectTimelineQueryKey, getProspectTimeline } from "@/shared/api/generated/timeline/timeline";
 import { isApiError } from "@/shared/api/http";
 import { addProspectComment } from "@/shared/api/legacy";
@@ -53,7 +53,7 @@ function CommentBox({ prospectId }: { prospectId: string }) {
 }
 
 /** Every touch on this prospect, newest first, with a box to add a comment. */
-export function ProspectActivity({ prospectId, canComment }: { prospectId: string; canComment: boolean }) {
+export function ProspectActivity({ prospectId, canComment, initialKinds }: { prospectId: string; canComment: boolean; initialKinds?: TimelineKind[] }) {
   return (
     <div>
       {canComment ? <CommentBox prospectId={prospectId} /> : null}
@@ -62,6 +62,7 @@ export function ProspectActivity({ prospectId, canComment }: { prospectId: strin
         fetchPage={(cursor, kind, signal) => getProspectTimeline(prospectId, { ...(cursor ? { cursor } : {}), ...(kind.length ? { kind } : {}) }, { signal })}
         empty={{ title: "No activity yet", description: "Calls, emails, LinkedIn touches and comments with this prospect show up here." }}
         showProspect={false}
+        initialKinds={initialKinds}
       />
     </div>
   );

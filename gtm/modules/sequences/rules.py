@@ -16,6 +16,7 @@ from gtm.modules.accounts.customers import customers_among
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.accounts.vocabulary import INACTIVE_STATUSES
 from gtm.modules.deals import stages
+from gtm.modules.migration.titles import director_or_above
 from gtm.modules.prospect_runs import email_doubts
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences.models import EnrollmentRecord, SequenceRecord
@@ -119,6 +120,14 @@ def can_be_emailed(contact: Any) -> bool:
     return email_doubts.settled(contact) or (not is_personal_mail(contact.email) and good and contact.email_status not in UNSENDABLE_EMAIL_STATUSES)
 
 
+def senior_enough(contact: Any) -> bool:
+    """What a campaign starts on by itself: Director and above, or someone tagged a champion. A rep can add anyone."""
+    return contact.buying_role == "champion" or director_or_above(contact.title)
+
+
+BELOW_DIRECTOR = "Below Director and not a champion, so a campaign doesn't start on them by itself."
+
+
 def recent_touches(people: list[uuid.UUID], since: datetime) -> Any:
     """Who among these has had an email, call or LinkedIn touch since then, from anyone."""
     return select(_activities.c.contact_id).where(_activities.c.contact_id.in_(people), _activities.c.created_at > since, _activities.c.type.in_(TOUCHES)).distinct()
@@ -220,6 +229,8 @@ async def checks(session: AsyncSession, *, actor_id: uuid.UUID, is_admin: bool, 
             reason = f"On an open deal ({on_open_deal[prospect_id]})."
         elif automatic and contact.company_id in customers:
             reason = "Their account is a customer."
+        elif automatic and not senior_enough(contact):
+            reason = BELOW_DIRECTOR
         elif late is not None:
             reason = f"Their account has a deal in a late stage ({late.name})."
         elif deals and not any(d.assigned_to_id == actor_id for d in deals):
@@ -227,7 +238,7 @@ async def checks(session: AsyncSession, *, actor_id: uuid.UUID, is_admin: bool, 
         elif touched:
             reason = f"{names.get(touched[0].created_by_id, 'A teammate')} contacted them on {touched[0].at:%d %b}."
         customer = contact.company_id in customers
-        note = note or ("Their account is a customer." if customer else None)
+        note = note or ("Their account is a customer." if customer else None) or (None if senior_enough(contact) else f"{BELOW_DIRECTOR} You can still add them.")
         out.append(Check(prospect_id, name, reason is None, reason, note if reason is None else None, customer))
     return out
 

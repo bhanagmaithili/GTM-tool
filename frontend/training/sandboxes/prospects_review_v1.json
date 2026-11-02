@@ -1,0 +1,1106 @@
+{
+  "me": {
+    "role": "admin",
+    "is_admin": true,
+    "capabilities": [
+      "review_sales_sourcing"
+    ]
+  },
+  "reads": {
+    "/api/v2/prospects/summary": {
+      "total": 71,
+      "followups_today": 0,
+      "overdue": 0,
+      "never_called": 37,
+      "called_3_plus": 20,
+      "meetings_booked": 0,
+      "emails_opened": 0,
+      "missing_email": 6,
+      "in_campaign": 0,
+      "waiting_review": 71,
+      "needs_data": 16,
+      "unverified": 36
+    },
+    "/api/v2/prospects/options": {
+      "statuses": [
+        {
+          "value": "cold",
+          "label": "Cold",
+          "flags": {}
+        },
+        {
+          "value": "in_progress",
+          "label": "In Progress",
+          "color": "blue",
+          "flags": {}
+        },
+        {
+          "value": "meeting_booked",
+          "label": "Meeting Booked",
+          "color": "purple",
+          "flags": {}
+        },
+        {
+          "value": "meeting_done",
+          "label": "Meeting Done",
+          "color": "teal",
+          "flags": {}
+        },
+        {
+          "value": "in_pipeline",
+          "label": "In Pipeline",
+          "color": "green",
+          "flags": {}
+        },
+        {
+          "value": "not_the_right_prospect",
+          "label": "Not the Right Prospect",
+          "color": "red",
+          "flags": {
+            "requires_reason": true
+          }
+        },
+        {
+          "value": "dnd",
+          "label": "DND",
+          "color": "red",
+          "flags": {
+            "requires_reason": true,
+            "no_calls": true
+          }
+        },
+        {
+          "value": "reach_out_later",
+          "label": "Reach Out Later",
+          "color": "amber",
+          "flags": {
+            "requires_reason": true
+          }
+        },
+        {
+          "value": "not_interested",
+          "label": "Not interested",
+          "flags": {}
+        }
+      ],
+      "personas": [
+        {
+          "value": "economic_buyer",
+          "label": "Economic Buyer",
+          "color": "purple",
+          "flags": {}
+        },
+        {
+          "value": "champion",
+          "label": "Champion",
+          "color": "green",
+          "flags": {}
+        },
+        {
+          "value": "technical_evaluator",
+          "label": "Tech Evaluator",
+          "color": "blue",
+          "flags": {}
+        },
+        {
+          "value": "unknown",
+          "label": "Unknown",
+          "flags": {}
+        }
+      ],
+      "sequence_statuses": [
+        {
+          "value": "ready",
+          "label": "Ready",
+          "color": "blue",
+          "flags": {}
+        },
+        {
+          "value": "sent",
+          "label": "Sent",
+          "color": "amber",
+          "flags": {}
+        },
+        {
+          "value": "replied",
+          "label": "Replied",
+          "color": "green",
+          "flags": {}
+        },
+        {
+          "value": "interested",
+          "label": "Interested",
+          "color": "blue",
+          "flags": {}
+        },
+        {
+          "value": "not_interested",
+          "label": "Not Interested",
+          "color": "red",
+          "flags": {}
+        }
+      ],
+      "call_outcomes": [
+        {
+          "value": "no_answer_busy_signal",
+          "label": "No Answer",
+          "color": "amber",
+          "flags": {}
+        },
+        {
+          "value": "connected_interested",
+          "label": "Connected: interested",
+          "color": "green",
+          "flags": {}
+        },
+        {
+          "value": "demo_scheduled_booked",
+          "label": "Demo booked",
+          "color": "green",
+          "flags": {}
+        }
+      ],
+      "linkedin_statuses": [
+        {
+          "value": "sent",
+          "label": "Sent",
+          "flags": {}
+        },
+        {
+          "value": "accepted",
+          "label": "Accepted",
+          "color": "green",
+          "flags": {}
+        },
+        {
+          "value": "follow_up",
+          "label": "Follow up",
+          "color": "blue",
+          "flags": {}
+        }
+      ],
+      "account_statuses": [
+        {
+          "value": "meeting_booked",
+          "label": "Meeting Booked",
+          "color": "purple",
+          "flags": {}
+        },
+        {
+          "value": "meeting_done",
+          "label": "Meeting Done",
+          "color": "teal",
+          "flags": {}
+        },
+        {
+          "value": "in_pipeline",
+          "label": "In Pipeline",
+          "color": "green",
+          "flags": {}
+        },
+        {
+          "value": "in_progress",
+          "label": "In Progress",
+          "color": "blue",
+          "flags": {}
+        },
+        {
+          "value": "cold",
+          "label": "Cold",
+          "flags": {}
+        },
+        {
+          "value": "reach_out_later",
+          "label": "Reach Out Later",
+          "color": "amber",
+          "flags": {}
+        }
+      ],
+      "events": [
+        "TSIA World",
+        "PS Summit EU"
+      ]
+    },
+    "/api/v2/prospects": {
+      "items": [
+        {
+          "id": "20000000-0000-4000-8000-000000000200",
+          "name": "Emery Iyer",
+          "first_name": "Emery",
+          "last_name": "Iyer",
+          "title": "VP Professional Services",
+          "email": "emery.iyer200@monarchsystems.example",
+          "email_verified": false,
+          "phone": "+1 512 555 1200",
+          "linkedin_url": "https://www.linkedin.com/in/emery-iyer-200",
+          "persona": "unknown",
+          "seniority": null,
+          "timezone": "America/Los_Angeles",
+          "status": "reach_out_later",
+          "sequence_status": null,
+          "call_disposition": null,
+          "linkedin_status": "sent",
+          "account": {
+            "id": "30000000-0000-4000-8000-000000000008",
+            "name": "Monarch Systems",
+            "domain": "monarchsystems.example",
+            "status": "in_pipeline"
+          },
+          "owner": {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "Alex Chen"
+          },
+          "sdr": {
+            "id": "00000000-0000-4000-8000-000000000014",
+            "name": "Noa Levi"
+          },
+          "calls": 0,
+          "email_opens": 0,
+          "events": [],
+          "lead_origin": null,
+          "marketing_channel": null,
+          "domain_mismatch": false,
+          "last_touch_at": "2026-08-25T06:33:24.229Z",
+          "next_followup_at": null,
+          "created_at": "2026-11-02T06:33:24.229Z",
+          "buying_role": "adjacent",
+          "prospect_status": "pending_review",
+          "email_grade": null,
+          "email_status": "unknown",
+          "email_sendable": true,
+          "do_not_contact": false,
+          "phone_type": "hq",
+          "phone_status": "unknown",
+          "cooldown_until": null,
+          "campaign": null
+        },
+        {
+          "id": "20000000-0000-4000-8000-000000000402",
+          "name": "Reese Hale",
+          "first_name": "Reese",
+          "last_name": "Hale",
+          "title": "Chief Customer Officer",
+          "email": "reese.hale402@initechsystems.example",
+          "email_verified": false,
+          "phone": "+1 512 555 1402",
+          "linkedin_url": "https://www.linkedin.com/in/reese-hale-402",
+          "persona": "unknown",
+          "seniority": null,
+          "timezone": "America/New_York",
+          "status": null,
+          "sequence_status": "ready",
+          "call_disposition": "connected_interested",
+          "linkedin_status": null,
+          "account": {
+            "id": "30000000-0000-4000-8000-000000000018",
+            "name": "Initech Systems",
+            "domain": "initechsystems.example",
+            "status": null
+          },
+          "owner": {
+            "id": "00000000-0000-4000-8000-000000000012",
+            "name": "Kai Sun"
+          },
+          "sdr": {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "Sam Rivera"
+          },
+          "calls": 1,
+          "email_opens": 0,
+          "events": [],
+          "lead_origin": null,
+          "marketing_channel": null,
+          "domain_mismatch": false,
+          "last_touch_at": "2026-09-02T06:33:24.229Z",
+          "next_followup_at": null,
+          "created_at": "2026-10-31T06:33:24.229Z",
+          "buying_role": "adjacent",
+          "prospect_status": "pending_review",
+          "email_grade": "B",
+          "email_status": "unknown",
+          "email_sendable": true,
+          "do_not_contact": false,
+          "phone_type": "mobile",
+          "phone_status": "unknown",
+          "cooldown_until": null,
+          "campaign": null
+        },
+        {
+          "id": "20000000-0000-4000-8000-000000000205",
+          "name": "Drew Vale",
+          "first_name": "Drew",
+          "last_name": "Vale",
+          "title": "VP Customer Success",
+          "email": "drew.vale205@cobaltsystems.example",
+          "email_verified": true,
+          "phone": "+1 512 555 1205",
+          "linkedin_url": "https://www.linkedin.com/in/drew-vale-205",
+          "persona": "unknown",
+          "seniority": null,
+          "timezone": "America/Chicago",
+          "status": "reach_out_later",
+          "sequence_status": null,
+          "call_disposition": "no_answer_busy_signal",
+          "linkedin_status": null,
+          "account": {
+            "id": "30000000-0000-4000-8000-000000000013",
+            "name": "Cobalt Systems",
+            "domain": "cobaltsystems.example",
+            "status": null
+          },
+          "owner": {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "Alex Chen"
+          },
+          "sdr": {
+            "id": "00000000-0000-4000-8000-000000000013",
+            "name": "Lee Osei"
+          },
+          "calls": 4,
+          "email_opens": 0,
+          "events": [],
+          "lead_origin": null,
+          "marketing_channel": null,
+          "domain_mismatch": false,
+          "last_touch_at": "2026-10-06T06:33:24.229Z",
+          "next_followup_at": null,
+          "created_at": "2026-10-28T06:33:24.229Z",
+          "buying_role": "adjacent",
+          "prospect_status": "pending_review",
+          "email_grade": null,
+          "email_status": "valid",
+          "email_sendable": true,
+          "do_not_contact": false,
+          "phone_type": "direct",
+          "phone_status": "unknown",
+          "cooldown_until": null,
+          "campaign": null
+        },
+        {
+          "id": "20000000-0000-4000-8000-000000000007",
+          "name": "Parker Novak",
+          "first_name": "Parker",
+          "last_name": "Novak",
+          "title": "SVP Global Services",
+          "email": null,
+          "email_verified": false,
+          "phone": null,
+          "linkedin_url": "https://www.linkedin.com/in/parker-novak-7",
+          "persona": "unknown",
+          "seniority": null,
+          "timezone": "America/Chicago",
+          "status": "reach_out_later",
+          "sequence_status": null,
+          "call_disposition": null,
+          "linkedin_status": null,
+          "account": {
+            "id": "30000000-0000-4000-8000-000000000007",
+            "name": "Nakatomi Systems",
+            "domain": "nakatomisystems.example",
+            "status": "reach_out_later"
+          },
+          "owner": {
+            "id": "00000000-0000-4000-8000-000000000012",
+            "name": "Kai Sun"
+          },
+          "sdr": {
+            "id": "00000000-0000-4000-8000-000000000013",
+            "name": "Lee Osei"
+          },
+          "calls": 0,
+          "email_opens": 0,
+          "events": [],
+          "lead_origin": null,
+          "marketing_channel": null,
+          "domain_mismatch": false,
+          "last_touch_at": "2026-09-18T06:33:24.229Z",
+          "next_followup_at": null,
+          "created_at": "2026-10-26T06:33:24.229Z",
+          "buying_role": null,
+          "prospect_status": "pending_review",
+          "email_grade": null,
+          "email_status": "elsewhere",
+          "email_sendable": false,
+          "do_not_contact": false,
+          "phone_type": null,
+          "phone_status": "unknown",
+          "cooldown_until": null,
+          "campaign": null
+        },
+        {
+          "id": "20000000-0000-4000-8000-000000000411",
+          "name": "Quinn Moss",
+          "first_name": "Quinn",
+          "last_name": "Moss",
+          "title": "Director of Implementation",
+          "email": "quinn.moss411@aperturesystems.example",
+          "email_verified": false,
+          "phone": null,
+          "linkedin_url": "https://www.linkedin.com/in/quinn-moss-411",
+          "persona": "unknown",
+          "seniority": null,
+          "timezone": "Europe/London",
+          "status": "reach_out_later",
+          "sequence_status": "ready",
+          "call_disposition": "connected_interested",
+          "linkedin_status": null,
+          "account": {
+            "id": "30000000-0000-4000-8000-000000000027",
+            "name": "Aperture Systems",
+            "domain": "aperturesystems.example",
+            "status": null
+          },
+          "owner": {
+            "id": "00000000-0000-4000-8000-000000000011",
+            "name": "Pat Morgan"
+          },
+          "sdr": {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "Sam Rivera"
+          },
+          "calls": 3,
+          "email_opens": 0,
+          "events": [],
+          "lead_origin": null,
+          "marketing_channel": null,
+          "domain_mismatch": false,
+          "last_touch_at": "2026-09-10T06:33:24.229Z",
+          "next_followup_at": null,
+          "created_at": "2026-10-22T06:33:24.229Z",
+          "buying_role": "adjacent",
+          "prospect_status": "pending_review",
+          "email_grade": null,
+          "email_status": "unknown",
+          "email_sendable": true,
+          "do_not_contact": false,
+          "phone_type": null,
+          "phone_status": "unknown",
+          "cooldown_until": null,
+          "campaign": null
+        },
+        {
+          "id": "20000000-0000-4000-8000-000000000412",
+          "name": "Gray Upton",
+          "first_name": "Gray",
+          "last_name": "Upton",
+          "title": "Chief Customer Officer",
+          "email": "gray.upton412@sterlingsystems.example",
+          "email_verified": false,
+          "phone": "+1 512 555 1412",
+          "linkedin_url": null,
+          "persona": "unknown",
+          "seniority": null,
+          "timezone": "Asia/Kolkata",
+          "status": null,
+          "sequence_status": null,
+          "call_disposition": "no_answer_busy_signal",
+          "linkedin_status": "sent",
+          "account": {
+            "id": "30000000-0000-4000-8000-000000000028",
+            "name": "Sterling Systems",
+            "domain": "sterlingsystems.example",
+            "status": "in_progress"
+          },
+          "owner": {
+            "id": "00000000-0000-4000-8000-000000000012",
+            "name": "Kai Sun"
+          },
+          "sdr": {
+            "id": "00000000-0000-4000-8000-000000000013",
+            "name": "Lee Osei"
+          },
+          "calls": 4,
+          "email_opens": 0,
+          "events": [],
+          "lead_origin": null,
+          "marketing_channel": null,
+          "domain_mismatch": false,
+          "last_touch_at": "2026-08-05T06:33:24.229Z",
+          "next_followup_at": null,
+          "created_at": "2026-10-21T06:33:24.229Z",
+          "buying_role": "adjacent",
+          "prospect_status": "pending_review",
+          "email_grade": null,
+          "email_status": "unknown",
+          "email_sendable": true,
+          "do_not_contact": false,
+          "phone_type": "direct",
+          "phone_status": "unknown",
+          "cooldown_until": null,
+          "campaign": null
+        },
+        {
+          "id": "20000000-0000-4000-8000-000000000014",
+          "name": "Quinn Zhao",
+          "first_name": "Quinn",
+          "last_name": "Zhao",
+          "title": "Senior Director, Delivery",
+          "email": "quinn.zhao14@fathomsystems.example",
+          "email_verified": false,
+          "phone": "+1 512 555 1014",
+          "linkedin_url": "https://www.linkedin.com/in/quinn-zhao-14",
+          "persona": "unknown",
+          "seniority": null,
+          "timezone": "America/Los_Angeles",
+          "status": "reach_out_later",
+          "sequence_status": null,
+          "call_disposition": null,
+          "linkedin_status": null,
+          "account": {
+            "id": "30000000-0000-4000-8000-000000000014",
+            "name": "Fathom Systems",
+            "domain": "fathomsystems.example",
+            "status": "cold"
+          },
+          "owner": {
+            "id": "00000000-0000-4000-8000-000000000012",
+            "name": "Kai Sun"
+          },
+          "sdr": {
+            "id": "00000000-0000-4000-8000-000000000014",
+            "name": "Noa Levi"
+          },
+          "calls": 0,
+          "email_opens": 0,
+          "events": [],
+          "lead_origin": null,
+          "marketing_channel": null,
+          "domain_mismatch": false,
+          "last_touch_at": "2026-08-19T06:33:24.229Z",
+          "next_followup_at": null,
+          "created_at": "2026-10-19T06:33:24.229Z",
+          "buying_role": "adjacent",
+          "prospect_status": "pending_review",
+          "email_grade": null,
+          "email_status": "unknown",
+          "email_sendable": true,
+          "do_not_contact": false,
+          "phone_type": "hq",
+          "phone_status": "unknown",
+          "cooldown_until": null,
+          "campaign": null
+        },
+        {
+          "id": "20000000-0000-4000-8000-000000000414",
+          "name": "Quinn Novak",
+          "first_name": "Quinn",
+          "last_name": "Novak",
+          "title": "Senior Director, Delivery",
+          "email": "quinn.novak414@fathomcorp.example",
+          "email_verified": false,
+          "phone": "+1 512 555 1414",
+          "linkedin_url": "https://www.linkedin.com/in/quinn-novak-414",
+          "persona": "unknown",
+          "seniority": null,
+          "timezone": "America/New_York",
+          "status": null,
+          "sequence_status": "ready",
+          "call_disposition": null,
+          "linkedin_status": null,
+          "account": {
+            "id": "30000000-0000-4000-8000-000000000030",
+            "name": "Fathom Systems",
+            "domain": "fathomsystems.example",
+            "status": "cold"
+          },
+          "owner": {
+            "id": "00000000-0000-4000-8000-000000000012",
+            "name": "Kai Sun"
+          },
+          "sdr": {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "Sam Rivera"
+          },
+          "calls": 0,
+          "email_opens": 0,
+          "events": [],
+          "lead_origin": null,
+          "marketing_channel": null,
+          "domain_mismatch": true,
+          "last_touch_at": "2026-09-08T06:33:24.229Z",
+          "next_followup_at": null,
+          "created_at": "2026-10-19T06:33:24.229Z",
+          "buying_role": "adjacent",
+          "prospect_status": "pending_review",
+          "email_grade": null,
+          "email_status": "unknown",
+          "email_sendable": true,
+          "do_not_contact": false,
+          "phone_type": "mobile",
+          "phone_status": "unknown",
+          "cooldown_until": null,
+          "campaign": null
+        },
+        {
+          "id": "20000000-0000-4000-8000-000000000015",
+          "name": "Finley Kerr",
+          "first_name": "Finley",
+          "last_name": "Kerr",
+          "title": "VP Customer Success",
+          "email": "finley.kerr15@gringottssystems.example",
+          "email_verified": false,
+          "phone": null,
+          "linkedin_url": "https://www.linkedin.com/in/finley-kerr-15",
+          "persona": "unknown",
+          "seniority": null,
+          "timezone": "Europe/London",
+          "status": null,
+          "sequence_status": "ready",
+          "call_disposition": "connected_interested",
+          "linkedin_status": null,
+          "account": {
+            "id": "30000000-0000-4000-8000-000000000015",
+            "name": "Gringotts Systems",
+            "domain": "gringottssystems.example",
+            "status": "reach_out_later"
+          },
+          "owner": {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "Alex Chen"
+          },
+          "sdr": {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "Sam Rivera"
+          },
+          "calls": 2,
+          "email_opens": 0,
+          "events": [],
+          "lead_origin": null,
+          "marketing_channel": null,
+          "domain_mismatch": false,
+          "last_touch_at": "2026-08-27T06:33:24.229Z",
+          "next_followup_at": null,
+          "created_at": "2026-10-18T06:33:24.229Z",
+          "buying_role": "adjacent",
+          "prospect_status": "pending_review",
+          "email_grade": null,
+          "email_status": "unknown",
+          "email_sendable": true,
+          "do_not_contact": false,
+          "phone_type": null,
+          "phone_status": "unknown",
+          "cooldown_until": null,
+          "campaign": null
+        },
+        {
+          "id": "20000000-0000-4000-8000-000000000420",
+          "name": "Quinn Roth",
+          "first_name": "Quinn",
+          "last_name": "Roth",
+          "title": "VP Professional Services",
+          "email": "quinn.roth420@soylentsystems.example",
+          "email_verified": true,
+          "phone": "+1 512 555 1420",
+          "linkedin_url": "https://www.linkedin.com/in/quinn-roth-420",
+          "persona": "unknown",
+          "seniority": null,
+          "timezone": "America/New_York",
+          "status": "reach_out_later",
+          "sequence_status": "ready",
+          "call_disposition": "connected_interested",
+          "linkedin_status": "sent",
+          "account": {
+            "id": "30000000-0000-4000-8000-000000000036",
+            "name": "Soylent Systems",
+            "domain": "soylentsystems.example",
+            "status": "in_progress"
+          },
+          "owner": {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "Alex Chen"
+          },
+          "sdr": {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "Sam Rivera"
+          },
+          "calls": 1,
+          "email_opens": 0,
+          "events": [],
+          "lead_origin": null,
+          "marketing_channel": null,
+          "domain_mismatch": false,
+          "last_touch_at": "2026-10-26T06:33:24.229Z",
+          "next_followup_at": null,
+          "created_at": "2026-10-13T06:33:24.229Z",
+          "buying_role": "adjacent",
+          "prospect_status": "pending_review",
+          "email_grade": "A",
+          "email_status": "valid",
+          "email_sendable": true,
+          "do_not_contact": false,
+          "phone_type": "mobile",
+          "phone_status": "unknown",
+          "cooldown_until": null,
+          "campaign": null
+        }
+      ],
+      "total": 71,
+      "limit": 10,
+      "offset": 0
+    },
+    "/api/v2/prospects/{id}/engagement": {
+      "state": "cooling",
+      "label": "Cooling",
+      "reason": "One touch from us and nothing back",
+      "last_rep": {
+        "at": "2026-08-25T06:33:24.229Z",
+        "label": "Email sent",
+        "who": "Noa Levi",
+        "detail": null,
+        "kind": "email"
+      },
+      "last_client": null,
+      "last_touch_at": "2026-08-25T06:33:24.229Z",
+      "next_meeting": null,
+      "since_reply": 0,
+      "rep_30d": 2,
+      "client_30d": 0,
+      "rep_90d": 4,
+      "client_90d": 0,
+      "meetings_90d": 0,
+      "response_rate_90d": 0.25,
+      "people_engaged_90d": 0,
+      "momentum": null,
+      "topic": null,
+      "weeks": [
+        {
+          "start": "2026-08-17",
+          "rep": 1,
+          "client": 0
+        },
+        {
+          "start": "2026-08-24",
+          "rep": 2,
+          "client": 0
+        },
+        {
+          "start": "2026-08-31",
+          "rep": 2,
+          "client": 0
+        },
+        {
+          "start": "2026-09-07",
+          "rep": 1,
+          "client": 0
+        },
+        {
+          "start": "2026-09-14",
+          "rep": 2,
+          "client": 0
+        },
+        {
+          "start": "2026-09-21",
+          "rep": 0,
+          "client": 0
+        },
+        {
+          "start": "2026-09-28",
+          "rep": 2,
+          "client": 0
+        },
+        {
+          "start": "2026-10-05",
+          "rep": 2,
+          "client": 0
+        },
+        {
+          "start": "2026-10-12",
+          "rep": 0,
+          "client": 0
+        },
+        {
+          "start": "2026-10-19",
+          "rep": 0,
+          "client": 0
+        },
+        {
+          "start": "2026-10-26",
+          "rep": 2,
+          "client": 0
+        },
+        {
+          "start": "2026-11-02",
+          "rep": 1,
+          "client": 0
+        }
+      ],
+      "channels": [
+        {
+          "channel": "call",
+          "rep": 0,
+          "client": 0
+        },
+        {
+          "channel": "email",
+          "rep": 2,
+          "client": 0
+        }
+      ],
+      "recent": [
+        {
+          "at": "2026-08-25T06:33:24.229Z",
+          "side": "rep",
+          "label": "Call",
+          "who": "Noa Levi",
+          "detail": "No answer",
+          "kind": "call"
+        }
+      ],
+      "people": [],
+      "thresholds": {
+        "waiting_days": 3,
+        "chasing_touches": 3,
+        "cooling_days": 14,
+        "quiet_days": 30
+      }
+    },
+    "/api/v2/prospects/{id}/intel": {
+      "research": null,
+      "intent": null,
+      "signals": [],
+      "events": [],
+      "deals": [
+        {
+          "id": "40000000-0000-4000-8000-000000000008",
+          "name": "Monarch Systems – Platform",
+          "stage": "Demo done",
+          "on_deal": true
+        }
+      ]
+    },
+    "/api/v2/prospects/{id}/meetings": {
+      "upcoming": [],
+      "past": []
+    },
+    "/api/v2/prospects/{id}/history": [],
+    "/api/v2/prospects/{id}": {
+      "id": "20000000-0000-4000-8000-000000000200",
+      "name": "Emery Iyer",
+      "first_name": "Emery",
+      "last_name": "Iyer",
+      "title": "VP Professional Services",
+      "email": "emery.iyer200@monarchsystems.example",
+      "email_verified": false,
+      "phone": "+1 512 555 1200",
+      "linkedin_url": "https://www.linkedin.com/in/emery-iyer-200",
+      "persona": "unknown",
+      "seniority": null,
+      "timezone": "America/Los_Angeles",
+      "status": "reach_out_later",
+      "sequence_status": null,
+      "call_disposition": null,
+      "linkedin_status": "sent",
+      "account": {
+        "id": "30000000-0000-4000-8000-000000000008",
+        "name": "Monarch Systems",
+        "domain": "monarchsystems.example",
+        "status": "in_pipeline"
+      },
+      "owner": {
+        "id": "00000000-0000-4000-8000-000000000002",
+        "name": "Alex Chen"
+      },
+      "sdr": {
+        "id": "00000000-0000-4000-8000-000000000014",
+        "name": "Noa Levi"
+      },
+      "calls": 0,
+      "email_opens": 0,
+      "events": [],
+      "lead_origin": null,
+      "marketing_channel": null,
+      "domain_mismatch": false,
+      "last_touch_at": "2026-08-25T06:33:24.229Z",
+      "next_followup_at": null,
+      "created_at": "2026-11-02T06:33:24.229Z",
+      "buying_role": "adjacent",
+      "prospect_status": "pending_review",
+      "email_grade": null,
+      "email_status": "unknown",
+      "email_sendable": true,
+      "do_not_contact": false,
+      "phone_type": "hq",
+      "phone_status": "unknown",
+      "cooldown_until": null,
+      "campaign": null,
+      "additional_phones": [],
+      "status_reason": "Asked to reconnect after their Q1 planning.",
+      "instantly_status": null,
+      "outreach_lane": null,
+      "enriched_at": null,
+      "updated_at": "2026-10-31T06:33:24.229Z",
+      "provenance": {
+        "email": {
+          "source": "import",
+          "at": "2026-10-30T06:33:24.229Z"
+        }
+      },
+      "conversation_starter": "Saw your team's recent rollouts: how are you scaling delivery as you add enterprise customers?",
+      "personalization_notes": "Active go-live momentum with three enterprise brands; backing gives room for efficiency tools.",
+      "talking_points": [
+        "Saw your team's recent rollouts: how are you scaling delivery as you add enterprise customers?",
+        "Target this person first, then expand to the delivery leads."
+      ],
+      "notes": [
+        {
+          "body": "Spoke at the PS leadership roundtable; prefers email first.",
+          "author": "Sam Rivera",
+          "at": "2026-10-21T06:33:24.229Z"
+        }
+      ],
+      "version": 1,
+      "persona_match": "adjacent",
+      "why_this_person": null,
+      "evidence_url": null,
+      "rank": null,
+      "role_verified_at": null,
+      "prospected_at": null,
+      "do_not_contact_reason": null,
+      "email_source": null,
+      "phone_source": "rep_sheet",
+      "location": null,
+      "left_company_suspected": false,
+      "email_other_company": null,
+      "history_outcome": null,
+      "touch_count": null,
+      "last_channel": null,
+      "last_touched_at": "2026-08-25T06:33:24.229Z",
+      "past_companies": [],
+      "source_detail": null,
+      "conflicts": [
+        {
+          "field": "phone",
+          "value": "+1 512 555 0199",
+          "source": "Pat Morgan's sheet"
+        }
+      ]
+    },
+    "/api/v2/sequences/prospects/{id}": {
+      "current": null,
+      "past": [],
+      "blocked": null,
+      "can_enroll": true,
+      "manual_email": null,
+      "earlier_ai_drafts": [],
+      "engagement": {
+        "emails_sent": 0,
+        "automatic_emails": 0,
+        "email_opens": 0,
+        "last_opened_at": null,
+        "replies": 0,
+        "calls": 0,
+        "connected_calls": 0,
+        "linkedin_touches": 1,
+        "whatsapp_touches": 0,
+        "last_touch_at": "2026-08-25T06:33:24.229Z"
+      }
+    },
+    "/api/v2/timeline/prospects/{id}": {
+      "items": [
+        {
+          "id": "t1",
+          "kind": "call",
+          "title": "Call",
+          "body": "No answer",
+          "occurred_at": "2026-08-25T06:33:24.229Z",
+          "actor": {
+            "name": "Noa Levi"
+          },
+          "prospect": null,
+          "deal": null,
+          "details": {}
+        },
+        {
+          "id": "t2",
+          "kind": "email",
+          "title": "Email sent",
+          "body": "How you're scaling delivery",
+          "occurred_at": "2026-10-19T06:33:24.229Z",
+          "actor": {
+            "name": "Noa Levi"
+          },
+          "prospect": null,
+          "deal": null,
+          "details": {
+            "direction": "outbound"
+          }
+        }
+      ],
+      "next_cursor": null
+    },
+    "/api/v2/team/members": [
+      {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "name": "Sam Rivera",
+        "email": "sam@example.test",
+        "role": "sdr",
+        "avatar_url": null,
+        "is_active": true
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000002",
+        "name": "Alex Chen",
+        "email": "alex@example.test",
+        "role": "ae",
+        "avatar_url": null,
+        "is_active": true
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000003",
+        "name": "Ana Reviewer",
+        "email": "ana@example.test",
+        "role": "admin",
+        "avatar_url": null,
+        "is_active": true
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000004",
+        "name": "Jo Lead",
+        "email": "jo@example.test",
+        "role": "sales_head",
+        "avatar_url": null,
+        "is_active": true
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000005",
+        "name": "Mia Marketing",
+        "email": "mia@example.test",
+        "role": "marketing",
+        "avatar_url": null,
+        "is_active": true
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000011",
+        "name": "Pat Morgan",
+        "email": "pat@example.test",
+        "role": "ae",
+        "avatar_url": null,
+        "is_active": true
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000012",
+        "name": "Kai Sun",
+        "email": "kai@example.test",
+        "role": "ae",
+        "avatar_url": null,
+        "is_active": true
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000013",
+        "name": "Lee Osei",
+        "email": "lee@example.test",
+        "role": "sdr",
+        "avatar_url": null,
+        "is_active": true
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000014",
+        "name": "Noa Levi",
+        "email": "noa@example.test",
+        "role": "sdr",
+        "avatar_url": null,
+        "is_active": true
+      }
+    ]
+  }
+}

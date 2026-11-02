@@ -1,0 +1,89 @@
+{
+  "id": "prospects-home",
+  "title": "Your new Prospects page",
+  "personas": [
+    "ae",
+    "sdr"
+  ],
+  "feature": "prospects",
+  "spec_sections": [
+    "prospects-redesign"
+  ],
+  "release": "v3.7",
+  "version": "v3.7",
+  "duration_min": 4,
+  "sandbox": "prospects_v1",
+  "routes": [
+    "/prospects"
+  ],
+  "summary": "Prospects opens on your own people, with the lists you work from one click away. A person opens on where they stand and the one thing to do next.",
+  "learned": [
+    "Switching between your views",
+    "Reading the Reach cell",
+    "Using the count line as a filter",
+    "Reading Where it stands and Why this person",
+    "Finding meetings, calls and change history"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/prospects",
+      "target": "prospects-views",
+      "text": "You start on your own people. Never called, Try another channel and Everyone's are one click away, each with its count. These are fixed, so you don't have to set anything up.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "prospects-reach-0",
+      "text": "Reach shows how you can get to them. A dark envelope means campaigns can email them, and a line through it means they can't. The time is theirs, and it's muted outside working hours.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "target": "prospects-count-line",
+      "text": "This line counts what you're looking at. Click a number to filter by it, and click it again to clear it. A count of zero doesn't show.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "target": "prospects-filters",
+      "text": "The filters you use most stay in this row. The rest are under More, and anything you turn on shows here as a chip, so nothing is ever hidden. Press ? on this page for the keyboard shortcuts.",
+      "action": "next"
+    },
+    {
+      "id": "s5",
+      "target": "prospects-row-0",
+      "text": "A row shows one flag at most, and the others are in its tooltip. Open this person.",
+      "action": "click"
+    },
+    {
+      "id": "s6",
+      "target": "prospect-now",
+      "text": "Where it stands says what's going on now: how it's going, the last touch each way, and what's planned. The button is the one thing to do next.",
+      "action": "next"
+    },
+    {
+      "id": "s7",
+      "target": "prospect-why",
+      "text": "Why this person says why prospecting picked them, and links to the evidence when it has some.",
+      "action": "next"
+    },
+    {
+      "id": "s8",
+      "target": "prospect-account",
+      "text": "This is the account in a few lines: open deals, intent, and anything recent about them. The full research is on the account.",
+      "action": "next"
+    },
+    {
+      "id": "s9",
+      "target": "prospect-tabs",
+      "text": "There are four tabs now. Past meetings are in Activity, calls are in Outreach, and change history is in the ... menu at the top.",
+      "action": "next"
+    },
+    {
+      "id": "s10",
+      "text": "That's the new page. Nothing here sends anything: adding someone to a sequence makes drafts for you to approve on Review & send.",
+      "action": "next"
+    }
+  ]
+}

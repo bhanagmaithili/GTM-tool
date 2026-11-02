@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from gtm.modules.engagement import service as engagement_service
 from gtm.modules.engagement import store as engagement_store
@@ -62,6 +62,9 @@ def prospect_filters(
     meetings_booked: bool = False,
     emails_opened: bool = False,
     tz: Annotated[str, Query(max_length=64, description="Your time zone, for 'today' and 'overdue'.")] = "UTC",
+    phone: Annotated[Literal["has", "missing"] | None, Query(description="Has a phone number, or doesn't.")] = None,
+    needs_data: Annotated[bool, Query(description="Missing an email, LinkedIn or title, and not marked do not contact.")] = False,
+    campaign: Annotated[Literal["in"] | None, Query(description="In a sequence right now.")] = None,
 ) -> ProspectFilters:
     """Search ignores "mine": a rep can find any prospect before claiming it."""
     return ProspectFilters(
@@ -89,6 +92,9 @@ def prospect_filters(
         meetings_booked=meetings_booked,
         emails_opened=emails_opened,
         tz=tz,
+        phone=phone,
+        needs_data=needs_data,
+        campaign=campaign,
     )
 
 
@@ -168,6 +174,27 @@ async def ask_for_more_contacts(account_id: uuid.UUID, session: DbSession, actor
     """Run the Prospecting Agent on this account again, leaving out the people it already has. Spends MoltSets credits,
     and starts within a minute. New people arrive ready or waiting for review, like any prospecting result."""
     return await more_contacts.ask(session, actor, account_id, utc_now_naive())
+
+
+class ProspectIds(BaseModel):
+    ids: list[uuid.UUID] = Field(min_length=1, max_length=decide.FIX_AT_ONCE)
+
+
+class ProspectBulkReview(BaseModel):
+    ids: list[uuid.UUID] = Field(min_length=1, max_length=200)
+    decision: Literal["approve", "reject"]
+
+
+@router.post("/review", response_model=decide.Reviewed)
+async def review_prospects(body: ProspectBulkReview, session: DbSession, actor: CurrentActor) -> decide.Reviewed:
+    """Approve or reject several people at once. Anyone you can't review is counted as skipped. Replace spends credits, so it's one person at a time."""
+    return await decide.review_many(session, actor, body.ids, body.decision, utc_now_naive())
+
+
+@router.post("/fix-contacts", response_model=FindStarted, status_code=202)
+async def fix_prospect_contacts(body: ProspectIds, session: DbSession, actor: CurrentActor) -> FindStarted:
+    """Look up the missing email and LinkedIn for these people, leaving phone numbers out. Spends MoltSets credits, so reviewers start it, 50 at a time."""
+    return await decide.fix_contacts(session, actor, body.ids, utc_now_naive())
 
 
 class ProspectReview(BaseModel):

@@ -12,9 +12,11 @@ export interface ProspectSummary {
   called_3_plus: number;
   emails_opened: number;
   followups_today: number;
+  in_campaign: number;
   meetings_booked: number;
   missing_email: number;
   never_called: number;
   overdue: number;
   total: number;
+  waiting_review: number;
 }

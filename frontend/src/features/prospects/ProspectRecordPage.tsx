@@ -6,27 +6,26 @@ import { useGetProspect, useGetProspectOptions } from "@/shared/api/generated/pr
 import { useListTeamMembers } from "@/shared/api/generated/team/team";
 import { isApiError } from "@/shared/api/http";
 import { useNow } from "@/shared/lib/useNow";
-import { useMe } from "@/shared/session/me";
+import { useCan, useMe } from "@/shared/session/me";
 import { Button, Dialog, EmptyState, ErrorState, Page, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui";
-import { CallHistory } from "@/features/calls/CallHistory";
+import { accountsPersona, usesReviewerViews } from "@/features/accounts/persona";
 import { CallScreen, type CallTarget } from "@/features/calls/CallScreen";
-import { ProspectMeetings } from "@/features/meetings/RecordMeetings";
+import { EnrollDialog } from "@/features/sequences/EnrollDialog";
 import { LogTouchDialog, type TouchChannel } from "@/features/sequences/LogTouchDialog";
-import { ProspectSequence } from "@/features/sequences/ProspectSequence";
 import { RecordTasks } from "@/features/tasks/RecordTasks";
-import { canAskForContacts, canAssignProspect, canDeleteProspect, canEditProspect, canLogCall, isRep } from "./access";
+import { canAskForContacts, canAssignProspect, canDeleteProspect, canEditProspect, canLogCall, canReview, isRep } from "./access";
+import { ActivityTab } from "./ActivityTab";
 import { AskForContacts } from "./AskForContacts";
 import { ConvertToDeal } from "./ConvertToDeal";
 import { useProspectActions } from "./useProspectActions";
-import { ProspectActivity } from "./ProspectActivity";
+import { OutreachTab } from "./OutreachTab";
 import { ProspectDetailsPanel } from "./ProspectDetailsPanel";
 import { ProspectHeader } from "./ProspectHeader";
-import { ProspectHistory } from "./ProspectHistory";
 import { ProspectOverview } from "./ProspectOverview";
+import { tabOf } from "./prospectTabs";
 import { ProspectStatusDialog } from "./ProspectStatusDialog";
+import { HistorySheet } from "./sheets/HistorySheet";
 import { useProspectPatch } from "./useProspectPatch";
-
-const TABS = ["overview", "activity", "meetings", "calls", "outreach", "tasks", "history"] as const;
 
 interface Back {
   to: string;
@@ -42,7 +41,6 @@ function backFrom(state: unknown): Back {
   const query = typeof from === "string" && (from === "" || from.startsWith("?")) ? from : "";
   return { to: `/prospects${query}`, label: "Prospects" };
 }
-type Tab = (typeof TABS)[number];
 const FIVE_MINUTES = 5 * 60_000;
 
 interface RecordProps {
@@ -63,6 +61,8 @@ function ProspectRecord({ prospect, options, team, me, back }: RecordProps) {
   const [touch, setTouch] = useState<{ channel: TouchChannel; taskId?: string; initial?: string } | null>(null);
   const [converting, setConverting] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [enrolling, setEnrolling] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(() => params.get("tab") === "history");
   const save = useProspectPatch(prospect);
   const canCall = canLogCall(me, prospect);
   const canAct = Boolean(me && !me.impersonated_by && (me.is_admin || isRep(me)));
@@ -71,7 +71,12 @@ function ProspectRecord({ prospect, options, team, me, back }: RecordProps) {
   const canEdit = canEditProspect(me, prospect);
   const accountHref = prospect.account ? `/accounts/${prospect.account.id}` : null;
   const tabParam = params.get("tab");
-  const tab: Tab = TABS.includes(tabParam as Tab) ? (tabParam as Tab) : "overview";
+  const tab = tabOf(tabParam);
+  const canSales = useCan("review_sales_sourcing");
+  const canPartner = useCan("review_partner_sourcing");
+  const persona = accountsPersona(me?.role);
+  const reviewerRole = usesReviewerViews(persona, canSales, canPartner);
+  const isOwner = Boolean(me && (prospect.owner?.id === me.id || prospect.sdr?.id === me.id));
   const openTab = (next: string) =>
     setParams(
       (current) => {
@@ -100,53 +105,53 @@ function ProspectRecord({ prospect, options, team, me, back }: RecordProps) {
         onTouch={(channel) => setTouch({ channel })}
         onConvert={canAct ? () => void actions.convert() : undefined}
         onDelete={canDeleteProspect(me, prospect) ? () => setDeleting(true) : undefined}
+        reviewer={reviewerRole}
+        onSequence={canEdit ? () => setEnrolling(true) : undefined}
+        onHistory={() => setHistoryOpen(true)}
       />
       <div className="flex flex-1 flex-col lg:flex-row">
         <div className="min-w-0 flex-1 px-4 md:px-6">
           <Tabs value={tab} onValueChange={openTab}>
-            <TabsList className="-mx-4 px-4 md:-mx-6 md:px-6">
+            <TabsList data-tour="prospect-tabs" className="-mx-4 px-4 md:-mx-6 md:px-6">
               <TabsTrigger value="overview">Overview</TabsTrigger>
               <TabsTrigger value="activity">Activity</TabsTrigger>
-              <TabsTrigger value="meetings">Meetings</TabsTrigger>
-              <TabsTrigger value="calls">Calls</TabsTrigger>
               <TabsTrigger value="outreach">Outreach</TabsTrigger>
               <TabsTrigger value="tasks">Tasks</TabsTrigger>
-              <TabsTrigger value="history">History</TabsTrigger>
             </TabsList>
             <TabsContent value="overview">
-              <ProspectOverview prospect={prospect} options={options} accountHref={accountHref} now={now} />
-            </TabsContent>
-            <TabsContent value="activity" className="py-5">
-              <ProspectActivity prospectId={prospect.id} canComment={canEdit} />
-            </TabsContent>
-            <TabsContent value="meetings" className="py-5">
-              <ProspectMeetings prospectId={prospect.id} />
-            </TabsContent>
-            <TabsContent value="calls" className="py-5">
-              <CallHistory
-                prospectId={prospect.id}
-                action={
-                  canCall ? (
-                    <Button size="sm" variant="primary" onClick={() => setCall({ prospectId: prospect.id, dialOnOpen: false })}>
-                      Log a call
-                    </Button>
-                  ) : null
-                }
+              <ProspectOverview
+                prospect={prospect}
+                options={options}
+                accountHref={accountHref}
+                now={now}
+                reviewer={reviewerRole}
+                canReview={canReview(me, prospect)}
+                canCall={canCall}
+                canEdit={canEdit}
+                isOwner={isOwner}
+                onCall={() => setCall({ prospectId: prospect.id, dialOnOpen: true })}
+                onCallStep={(taskId) => setCall({ prospectId: prospect.id, cadenceTaskId: taskId, dialOnOpen: true })}
+                onTouchStep={(channel, taskId) => setTouch({ channel, taskId })}
+                onSequence={() => setEnrolling(true)}
+                onComment={() => openTab("activity")}
               />
             </TabsContent>
+            <TabsContent value="activity" className="py-5">
+              <ActivityTab prospectId={prospect.id} canComment={canEdit} now={now} meetingsFirst={tabParam === "meetings"} />
+            </TabsContent>
             <TabsContent value="outreach" className="py-5">
-              <ProspectSequence
+              <OutreachTab
                 prospect={prospect}
                 now={now}
+                canCall={canCall}
+                toCalls={tabParam === "calls"}
+                onLogCall={() => setCall({ prospectId: prospect.id, dialOnOpen: false })}
                 onCallStep={(taskId) => setCall({ prospectId: prospect.id, cadenceTaskId: taskId, dialOnOpen: true })}
                 onTouchStep={(channel, taskId, initial) => setTouch({ channel, taskId, initial })}
               />
             </TabsContent>
             <TabsContent value="tasks" className="py-5">
               <RecordTasks entityType="contact" entityId={prospect.id} name={prospect.name} team={team} meId={me?.id} canEdit={canEdit || canCall} />
-            </TabsContent>
-            <TabsContent value="history" className="py-3">
-              <ProspectHistory prospectId={prospect.id} options={options} />
             </TabsContent>
           </Tabs>
         </div>
@@ -189,6 +194,8 @@ function ProspectRecord({ prospect, options, team, me, back }: RecordProps) {
       >
         {null}
       </Dialog>
+      {historyOpen ? <HistorySheet prospectId={prospect.id} options={options} onClose={() => setHistoryOpen(false)} /> : null}
+      {enrolling ? <EnrollDialog prospectIds={[prospect.id]} onClose={() => setEnrolling(false)} /> : null}
       {asking && prospect.account ? <AskForContacts account={prospect.account} onClose={() => setAsking(false)} /> : null}
     </Page>
   );
