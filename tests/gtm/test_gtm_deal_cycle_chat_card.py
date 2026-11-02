@@ -90,6 +90,22 @@ def test_the_email_keeps_whatever_shape_the_agent_writes():
     assert chat_card.for_email("") == ""
 
 
+def test_the_agents_own_bullets_and_bold_dont_hide_the_sections():
+    # As a run on production wrote it: every line after the title was a bullet.
+    bulleted = """SD Worx | Beacon + SD Worx | Tuesday, 10 November 2026, 11:00–12:00
+- Beacon: Ada Rep, AE.
+- No finance or procurement attendees listed.
+- Signals: AI rollout; multi-country efficiency.
+**Seriousness:** Invite accepted.
+• Goal: Agree the next step.
+-5% churn is a figure, not a bullet."""
+    card = chat_card.for_chat(bulleted)
+    assert "*Beacon:* Ada Rep, AE." in card and "\n\nNo finance or procurement attendees listed.\n\n" in card and "*Signals*\n• AI rollout\n• multi-country efficiency." in card
+    assert "*Seriousness:* Invite accepted." in card and "*Goal:* Agree the next step." in card and "-5% churn is a figure, not a bullet." in card and "\n- " not in card
+    email = chat_card.for_email(bulleted)
+    assert "<strong>Beacon:</strong> Ada Rep, AE." in email and "<strong>Seriousness:</strong> Invite accepted." in email and "<strong>Signals</strong>" in email and ">-5% churn" in email and ">- " not in email
+
+
 def test_what_the_agent_writes_cant_add_markup_to_the_email():
     email = chat_card.for_email('Acme <img src=x> | Demo | Mon 10:00\nKim <b>Ray</b> | https://x.example/a"b | <script>alert(1)</script>\nGet: **bold** <a href="https://evil.example">here</a>\njavascript:alert(1) | Not a person')
     assert "<img" not in email and "<script" not in email and "<b>" not in email and "**" not in email and ">here</a>" not in email and 'href="javascript' not in email
