@@ -224,6 +224,23 @@ async def test_a_deal_with_nothing_due_gets_no_run_and_its_rules_still_update(db
     assert (await db_session.get(DealStateRecord, deal.id)).watch_flags == ["No next meeting booked"]
 
 
+def test_a_runs_flags_come_first_stamped_and_one_raised_again_isnt_kept_twice():
+    first = intake._alerts_after(None, ["Budget frozen", {"text": "No buyer yet", "severity": "high"}], NOW)
+    assert first == [{"text": "Budget frozen", "at": NOW.isoformat()}, {"text": "No buyer yet", "severity": "high", "at": NOW.isoformat()}]
+    later = NOW + timedelta(days=1)
+    second = intake._alerts_after([{"text": "From before stamps"}, *first], ["no buyer yet ", "A competitor came up"], later)
+    assert [(item["text"], item.get("at")) for item in second] == [("no buyer yet ", later.isoformat()), ("A competitor came up", later.isoformat()), ("From before stamps", None), ("Budget frozen", NOW.isoformat())]
+    assert len(intake._alerts_after([{"text": str(number)} for number in range(30)], ["New"], later)) == intake.MAX_ALERTS
+
+
+async def test_a_watch_runs_flags_are_saved_stamped(db_session):
+    _, _, _, deal = await scene(db_session, stage="demo_done")
+    deal.last_activity_at, deal.stage_entered_at = MONDAY_SIX - timedelta(days=8), MONDAY_SIX
+    await momentum.daily_watch(db_session, MONDAY_SIX)
+    await intake.finish(db_session, await run_of(db_session, WATCH), status="succeeded", output={"prep": {"objective": "Re-open the thread"}, "alerts": ["Gone quiet"]}, error=None, now=MONDAY_SIX)
+    assert (await db_session.get(DealStateRecord, deal.id)).alerts == [{"text": "Gone quiet", "at": MONDAY_SIX.isoformat()}]
+
+
 async def test_a_due_deal_runs_once_and_not_again_until_something_changes(db_session):
     _, _, _, deal = await scene(db_session, stage="demo_done")
     deal.last_activity_at, deal.stage_entered_at = MONDAY_SIX - timedelta(days=8), MONDAY_SIX

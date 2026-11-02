@@ -135,6 +135,26 @@ describe("the deal page's tab", () => {
     await waitFor(() => expect(api.decide).toHaveBeenCalledWith("d1", { qualified: false, reason: "No budget this year", stage: "cold" }));
   });
 
+  it("shows only the last run's flags, with the earlier ones folded away", async () => {
+    api.view = view({ alerts: [{ text: "New flag", at: "2026-11-02T00:39:00" }, { text: "Also new", at: "2026-11-02T00:39:00" }, { text: "Old flag", at: "2026-11-01T00:39:00" }, { text: "From before stamps" }] });
+    show(<DealCyclePanel dealId="d1" />);
+    expect(await screen.findByText("New flag")).toBeInTheDocument();
+    const earlier = screen.getByText("Earlier flags (2)").closest("details") as HTMLElement;
+    expect(earlier).not.toHaveAttribute("open");
+    expect(within(earlier).getByText("Old flag")).toBeInTheDocument();
+    expect(within(earlier).getByText("From before stamps")).toBeInTheDocument();
+    expect(within(earlier).queryByText("New flag")).not.toBeInTheDocument();
+    expect(within(earlier).queryByText("Also new")).not.toBeInTheDocument();
+  });
+
+  it("keeps flags from before runs were stamped as current, with nothing to unfold", async () => {
+    api.view = view({ alerts: [{ text: "One" }, { text: "Two" }] });
+    show(<DealCyclePanel dealId="d1" />);
+    expect(await screen.findByText("One")).toBeInTheDocument();
+    expect(screen.getByText("Two")).toBeInTheDocument();
+    expect(screen.queryByText(/Earlier flags/)).not.toBeInTheDocument();
+  });
+
   it("confirms a loss review", async () => {
     api.view = view({ qualified_status: null, loss_review: "They chose a cheaper tool" });
     show(<DealCyclePanel dealId="d1" />);
