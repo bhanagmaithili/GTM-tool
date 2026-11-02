@@ -36,6 +36,7 @@ function Variants({ step }: { step: StepResult }) {
 const NUMBERS = [
   { key: "reached", label: "Reached" },
   { key: "done", label: "Done" },
+  { key: "waiting", label: "Waiting" },
   { key: "skipped", label: "Skipped" },
   { key: "replies", label: "Replies" },
   { key: "meetings", label: "Meetings" },

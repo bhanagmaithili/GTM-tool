@@ -20,7 +20,7 @@ from gtm.modules.sequences.schemas import (
     EnrollmentView, LegacyDraft, PeopleCounts, PeoplePage, PersonRow, ProspectSequences, Results, RunView, StepResult,
 )  # fmt: skip
 from gtm.modules.sequences.service import get, summarize
-from gtm.modules.sequences.vocabulary import ENROLLMENT_STATUSES, KINDS, OPEN_ENROLLMENT, OPEN_RUN, RUN_STATUSES, STOP_REASONS
+from gtm.modules.sequences.vocabulary import ENROLLMENT_STATUSES, KINDS, MANUAL_TASK, OPEN_ENROLLMENT, OPEN_RUN, RUN_STATUSES, STOP_REASONS
 from gtm.platform.auth import Actor
 from gtm.platform.errors import NotFound
 from gtm.platform.identity import UserRecord
@@ -32,9 +32,26 @@ _ai_steps = table("outreach_steps", column("sequence_id", UUID), column("step_nu
                   column("status", String))  # fmt: skip
 
 
-def _run_view(run: RunRecord | None, step: StepRecord | None, number: int, values: dict[str, str], reviewed: bool = False) -> RunView:
+async def _side_tasks(session: AsyncSession, enrollment_ids: list[uuid.UUID]) -> dict[tuple[uuid.UUID, uuid.UUID | None], Any]:
+    """The task behind each step, by enrollment and step. Manual LinkedIn runs made before they kept their task's id are found this way too."""
+    if not enrollment_ids:
+        return {}
+    t = engine.tasks.c
+    rows = await session.execute(select(t.enrollment_id, t.step_id, t.id, t.status, t.completed_at).where(t.enrollment_id.in_(enrollment_ids), t.source == "cadence"))
+    return {(row.enrollment_id, row.step_id): row for row in rows}
+
+
+def _as_seen(run: RunRecord, task: Any | None) -> str:
+    """A manual LinkedIn step is stored as skipped so it doesn't hold up the emails after it, but it's still to do: what it really is follows its task."""
+    if run.outcome != MANUAL_TASK or task is None:
+        return run.status
+    return {"completed": "done", "dismissed": "skipped"}.get(task.status, "waiting")
+
+
+def _run_view(run: RunRecord | None, step: StepRecord | None, number: int, values: dict[str, str], reviewed: bool = False, task: Any | None = None) -> RunView:
     kind = run.kind if run else step.kind if step else "task"
-    status = run.status if run else "planned"
+    status = _as_seen(run, task) if run else "planned"
+    beside = bool(run and run.outcome == MANUAL_TASK and task is not None)
     subject = body = None
     if kind == "email":
         if run and (run.body or run.subject):
@@ -48,8 +65,8 @@ def _run_view(run: RunRecord | None, step: StepRecord | None, number: int, value
     return RunView(
         id=run.id if run else None, number=number, kind=kind, kind_label=KINDS.get(kind, kind), status=status,
         status_label=RUN_STATUSES.get(status, "Coming up"), summary=summarize(step, number == 1) if step else KINDS.get(kind, kind),
-        due_at=run.due_at if run else None, done_at=run.done_at if run else None, subject=subject, body=body, attention=run.attention if run else None,
-        outcome=run.outcome if run else None, task_id=run.task_id if run else None, can_edit=not reviewed and bool(run) and open_email,
+        due_at=run.due_at if run else None, done_at=(task.completed_at if beside else run.done_at) if run else None, subject=subject, body=body, attention=run.attention if run else None,
+        outcome=run.outcome if run else None, task_id=(task.id if beside else run.task_id) if run else None, can_edit=not reviewed and bool(run) and open_email,
         can_send=not reviewed and bool(run) and kind == "email" and status in ("waiting", "attention"),
         can_draft=not reviewed and bool(run) and open_email and bool(step and step.ai_instructions) and not (run and run.drafted_by_ai),
     )  # fmt: skip
@@ -66,7 +83,8 @@ async def enrollment_view(session: AsyncSession, enrollment: EnrollmentRecord) -
     numbers = sorted({*range(1, len(steps) + 1), *runs})
     open_ = enrollment.status in OPEN_ENROLLMENT
     reviewed = bool(sequence and sequence.reviewed)
-    views = [_run_view(runs.get(n), steps[n - 1] if n <= len(steps) else None, n, values, reviewed) for n in numbers if n in runs or open_]
+    side = await _side_tasks(session, [enrollment.id])
+    views = [_run_view(runs.get(n), steps[n - 1] if n <= len(steps) else None, n, values, reviewed, side.get((enrollment.id, runs[n].step_id)) if n in runs else None) for n in numbers if n in runs or open_]
     return EnrollmentView(
         id=enrollment.id, sequence_id=enrollment.sequence_id, sequence_name=sequence.name if sequence else "Sequence", version=version.number if version else None,
         status=enrollment.status, status_label=ENROLLMENT_STATUSES.get(enrollment.status, enrollment.status), stop_reason=enrollment.stop_reason,
@@ -149,9 +167,11 @@ async def results(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID) -
     enrollments = (await session.scalars(select(EnrollmentRecord).where(EnrollmentRecord.sequence_id == sequence.id))).all()
     runs = (await session.execute(select(RunRecord, StepRecord.email_mode).outerjoin(StepRecord, StepRecord.id == RunRecord.step_id)
                                   .join(EnrollmentRecord, EnrollmentRecord.id == RunRecord.enrollment_id).where(EnrollmentRecord.sequence_id == sequence.id))).all()  # fmt: skip
+    side = await _side_tasks(session, [e.id for e in enrollments])
+    seen = {run.id: _as_seen(run, side.get((run.enrollment_id, run.step_id))) for run, _mode in runs}
     last_done: dict[uuid.UUID, int] = {}
     for run, _mode in runs:
-        if run.status in ("sent", "done"):
+        if seen[run.id] in ("sent", "done"):
             last_done[run.enrollment_id] = max(last_done.get(run.enrollment_id, 0), run.step_number)
     reasons = {e.id: e.stop_reason for e in enrollments}
     live_steps = await engine.steps_of(session, sequence.current_version_id)
@@ -159,10 +179,11 @@ async def results(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID) -
     for run, _mode in runs:
         n = run.step_number
         item = by_step.setdefault(n, StepResult(number=n, kind=run.kind, summary=summarize(live_steps[n - 1], n == 1) if n <= len(live_steps) else KINDS.get(run.kind, run.kind),
-                                                reached=0, done=0, skipped=0, replies=0, meetings=0, bounced=0, variants={}))  # fmt: skip
+                                                reached=0, done=0, waiting=0, skipped=0, replies=0, meetings=0, bounced=0, variants={}))  # fmt: skip
         item.reached += 1
-        item.done += run.status in ("sent", "done")
-        item.skipped += run.status == "skipped"
+        item.done += seen[run.id] in ("sent", "done")
+        item.waiting += seen[run.id] in OPEN_RUN
+        item.skipped += seen[run.id] == "skipped"
         item.bounced += run.status == "bounced"
         replied_here = reasons.get(run.enrollment_id) == "replied" and last_done.get(run.enrollment_id) == n
         item.replies += replied_here
@@ -173,7 +194,7 @@ async def results(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID) -
             stats["replies"] += replied_here
     counted = [e.status for e in enrollments]
     automatic = sum(1 for r, mode in runs if r.status == "sent" and r.kind == "email" and mode != "review")
-    manual = sum(1 for r, mode in runs if (r.status == "done" and r.kind != "email") or (r.status == "sent" and mode == "review"))
+    manual = sum(1 for r, mode in runs if (seen[r.id] == "done" and r.kind != "email") or (r.status == "sent" and mode == "review"))
     return Results(
         enrolled=len(enrollments), people=PeopleCounts(**{s: counted.count(s) for s in PeopleCounts.model_fields}),
         replied=sum(1 for e in enrollments if e.stop_reason == "replied" or e.replied_at), positive=sum(1 for e in enrollments if e.reply_tone == "positive"),

@@ -272,6 +272,7 @@ class StepResult(BaseModel):
     summary: str
     reached: int
     done: int
+    waiting: int = Field(0, description="Still to do: scheduled, waiting for a person, or a manual LinkedIn task that's open.")
     skipped: int
     replies: int
     meetings: int
