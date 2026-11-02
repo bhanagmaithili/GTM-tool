@@ -53,12 +53,13 @@ async def _tick() -> dict:
     from gtm.integrations.gmail import gmail_client
     from gtm.integrations.google_workspace import GoogleWorkspace
     from gtm.modules.dealcycle import notes, tick
+    from gtm.modules.feedback import service as feedback
     from gtm.modules.sourcing.runs import schedule_allowed
 
     async with task_session() as session:
         tokens = ConnectionTokens(session)
         result = await tick.run(session, GoogleWorkspace(tokens), gmail_client(), tokens, datetime.utcnow(), allowed=schedule_allowed())
-        for audio_id in await notes.audio_waiting(session):
+        for audio_id in [*await notes.audio_waiting(session), *await feedback.audio_waiting(session, datetime.utcnow())]:
             _queue_transcript(audio_id)
         return {key: value for key, value in result.items() if isinstance(value, (int, str, dict))}
 

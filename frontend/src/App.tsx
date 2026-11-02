@@ -59,6 +59,7 @@ const SettingsPage = lazy(() => import("@/features/settings/SettingsPage"));
 const SourcingPage = lazy(() => import("@/features/sourcing/SourcingPage"));
 const PlanPage = lazy(() => import("@/features/plan/PlanPage"));
 const InboxPage = lazy(() => import("@/features/inbox/InboxPage"));
+const FeedbackPage = lazy(() => import("@/features/feedback/FeedbackPage"));
 const TrainingLibraryPage = lazy(() => import("@/features/training/TrainingLibraryPage"));
 const DayReviewPage = lazy(() => import("@/features/dealcycle/DayReviewPage"));
 // The UI kit gallery, in development only: a production build replaces import.meta.env.DEV with
@@ -227,6 +228,7 @@ export default function App() {
                       element={<PlanPage view="person" />}
                     />
                     <Route path="inbox" element={<InboxPage />} />
+                    <Route path="feedback" element={<FeedbackPage />} />
                     <Route path="tasks" element={<TasksPage />} />
                     <Route path="data-room" element={<DataRoomPage />} />
                     <Route path="pricing" element={<PricingPage />} />
