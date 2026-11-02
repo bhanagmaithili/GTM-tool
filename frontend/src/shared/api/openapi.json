@@ -6422,6 +6422,89 @@
         "title": "CampaignStart",
         "type": "object"
       },
+      "CampaignState": {
+        "properties": {
+          "label": {
+            "description": "\"Step 2 of 10\", \"Paused\", \"Finished\", \"Stopped \u00b7 Opted out\".",
+            "title": "Label",
+            "type": "string"
+          },
+          "next_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next At"
+          },
+          "next_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Label"
+          },
+          "of": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Of"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step"
+          }
+        },
+        "required": [
+          "label",
+          "step",
+          "of",
+          "next_label",
+          "next_at"
+        ],
+        "title": "CampaignState",
+        "type": "object"
+      },
+      "CampaignTimeline": {
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/PersonTouches"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/TimelineSummary"
+          }
+        },
+        "required": [
+          "summary",
+          "rows"
+        ],
+        "title": "CampaignTimeline",
+        "type": "object"
+      },
       "Card": {
         "properties": {
           "id": {
@@ -24914,6 +24997,63 @@
         "title": "PersonRow",
         "type": "object"
       },
+      "PersonTouches": {
+        "properties": {
+          "current": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CampaignState"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Their latest campaign. None if they've never been in one."
+          },
+          "earlier": {
+            "description": "Older touches left off the row.",
+            "title": "Earlier",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "prospect_id": {
+            "format": "uuid",
+            "title": "Prospect Id",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "touches": {
+            "items": {
+              "$ref": "#/components/schemas/TouchOut"
+            },
+            "title": "Touches",
+            "type": "array"
+          }
+        },
+        "required": [
+          "prospect_id",
+          "name",
+          "title",
+          "touches",
+          "earlier",
+          "current"
+        ],
+        "title": "PersonTouches",
+        "type": "object"
+      },
       "PersonUsage": {
         "properties": {
           "answers": {
@@ -39037,6 +39177,48 @@
         "title": "TimelinePage",
         "type": "object"
       },
+      "TimelineSummary": {
+        "properties": {
+          "negative": {
+            "title": "Negative",
+            "type": "integer"
+          },
+          "no_reply": {
+            "title": "No Reply",
+            "type": "integer"
+          },
+          "people": {
+            "title": "People",
+            "type": "integer"
+          },
+          "positive": {
+            "title": "Positive",
+            "type": "integer"
+          },
+          "positive_touches": {
+            "description": "Which touch number each positive answer landed on.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Positive Touches",
+            "type": "array"
+          },
+          "reached": {
+            "title": "Reached",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "people",
+          "reached",
+          "positive",
+          "negative",
+          "no_reply",
+          "positive_touches"
+        ],
+        "title": "TimelineSummary",
+        "type": "object"
+      },
       "ToneChange": {
         "properties": {
           "tone": {
@@ -39060,6 +39242,133 @@
           "tone"
         ],
         "title": "ToneChange",
+        "type": "object"
+      },
+      "TouchOut": {
+        "properties": {
+          "activity_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Activity Id"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it happened, or is due. None when it isn't known or isn't scheduled yet.",
+            "title": "At"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By"
+          },
+          "channel": {
+            "enum": [
+              "email",
+              "linkedin",
+              "call",
+              "meeting"
+            ],
+            "title": "Channel",
+            "type": "string"
+          },
+          "first_line": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The subject, or the first line.",
+            "title": "First Line"
+          },
+          "number": {
+            "description": "Its place in the row, counting any earlier ones left out.",
+            "title": "Number",
+            "type": "integer"
+          },
+          "reply_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reply Label"
+          },
+          "reply_summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The Reply Agent's summary.",
+            "title": "Reply Summary"
+          },
+          "state": {
+            "description": "planned: not sent yet. sent: sent or done, no response yet. A response colours the touch it answers.",
+            "enum": [
+              "planned",
+              "sent",
+              "positive",
+              "negative",
+              "meeting"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "step_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step Name"
+          }
+        },
+        "required": [
+          "number",
+          "channel",
+          "state",
+          "at",
+          "step_name",
+          "by",
+          "first_line",
+          "reply_label",
+          "reply_summary",
+          "activity_id"
+        ],
+        "title": "TouchOut",
         "type": "object"
       },
       "TrainingHome": {
@@ -44056,6 +44365,74 @@
         "summary": "Get Call Recording",
         "tags": [
           "calls"
+        ]
+      }
+    },
+    "/api/v2/campaign-timeline": {
+      "get": {
+        "description": "Every touch per person, oldest first, for everyone at an account or for the people named.",
+        "operationId": "get_campaign_timeline",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "account_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Account Id"
+            }
+          },
+          {
+            "description": "These people, in place of an account. Up to a page of a list at once.",
+            "in": "query",
+            "name": "prospect_id",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "These people, in place of an account. Up to a page of a list at once.",
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "maxItems": 200,
+              "title": "Prospect Id",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignTimeline"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Campaign Timeline",
+        "tags": [
+          "timeline"
         ]
       }
     },

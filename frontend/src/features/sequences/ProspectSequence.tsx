@@ -3,6 +3,8 @@ import { useState, type ReactNode } from "react";
 
 import type { ProspectDetail } from "@/shared/api/generated/model";
 import { useGetProspectSequences } from "@/shared/api/generated/sequences/sequences";
+import { useGetCampaignTimeline } from "@/shared/api/generated/timeline/timeline";
+import { TouchKey, TouchRow } from "@/features/timeline/TouchCircles";
 import { formatNumber, formatRelative } from "@/shared/lib/format";
 import { Button, ErrorState, Skeleton } from "@/shared/ui";
 import { EnrollDialog } from "./EnrollDialog";
@@ -38,6 +40,7 @@ interface Props {
 /** Everything reaching this person: every touch so far, the sequence they're in step by step, and the ones before. */
 export function ProspectSequence({ prospect, now, onCallStep, onTouchStep }: Props) {
   const data = useGetProspectSequences(prospect.id);
+  const touches = useGetCampaignTimeline({ prospect_id: [prospect.id] });
   const [enrolling, setEnrolling] = useState(false);
   if (data.isLoading) return <Skeleton className="h-48" />;
   if (data.error || !data.data) {
@@ -53,6 +56,12 @@ export function ProspectSequence({ prospect, now, onCallStep, onTouchStep }: Pro
         <p role="note" className="flex items-center gap-2 rounded-lg bg-warning-soft px-3 py-2 text-sm text-fg">
           <OctagonX aria-hidden className="size-4 shrink-0 text-warning" /> No more outreach to {prospect.name}: {o.blocked} Sequences refuse them.
         </p>
+      ) : null}
+      {touches.data?.rows[0]?.touches.length ? (
+        <section aria-label="Every touch" className="flex flex-col gap-2">
+          <TouchRow row={touches.data.rows[0]} />
+          <TouchKey />
+        </section>
       ) : null}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
         <Stat

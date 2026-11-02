@@ -51,6 +51,8 @@ REPLY_KEY = "reply:"
 REPLY_CATEGORIES: dict[str, str] = {
     "interested": "Interested", "meeting_request": "Wants a meeting", "question": "Has a question", "objection": "An objection", "not_now": "Not now", "referral": "Referred someone", "wrong_person": "Wrong person", "out_of_office": "Out of office", "opt_out": "Opted out", "other": "Something else",
 }  # fmt: skip
+# What a reply means for the touch it answers (spec 37.3). Anything else leaves that touch sent, with no response read into it.
+TOUCH_OUTCOMES = {"interested": "positive", "meeting_request": "positive", "question": "positive", "referral": "positive", "wrong_person": "negative", "opt_out": "negative"}
 REPLY_ACTIONS = ("pause_campaign", "continue", "reschedule_after", "create_referral_contact", "mark_meeting_booked", "replace_contact")
 OPTED_OUT_ACTION = "reply_opted_out"
 _LINK = re.compile(r"https?://\S+|\bwww\.\S+", re.I)

@@ -1,0 +1,166 @@
+"""The campaign timeline's reads and route (spec 37): every touch per person, for an account or a few people, read in one batch."""
+from __future__ import annotations
+
+import uuid
+from typing import Annotated, Any, Literal
+
+from fastapi import APIRouter, Query
+from pydantic import BaseModel, Field
+from sqlalchemy import String, Text, column, func, select, table
+from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.modules.outreach.models import ContactLinkedInLinkRecord
+from gtm.modules.prospects.models import ProspectRecord
+from gtm.modules.sequences import engine
+from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, StepRecord
+from gtm.modules.sequences.service import summarize as step_summary
+from gtm.modules.timeline import touches as builder
+from gtm.platform.auth import CurrentActor
+from gtm.platform.db import DbSession
+from gtm.platform.errors import BadRequest
+from gtm.platform.identity import UserRecord
+from gtm.platform.types import UtcDatetime
+
+router = APIRouter(prefix="/campaign-timeline", tags=["timeline"])
+
+MOST_PEOPLE = 300
+_TOUCH_TYPES = ("email", "call", "linkedin", "meeting")
+_a = table(
+    "activities",
+    column("id", UUID(as_uuid=True)), column("contact_id", UUID(as_uuid=True)), column("type", String), column("source", String), column("created_at"), column("created_by_id", UUID(as_uuid=True)),
+    column("content", Text), column("email_subject", String), column("email_from", String), column("metadata", JSONB),
+)  # fmt: skip
+_l = ContactLinkedInLinkRecord
+_e = EnrollmentRecord
+
+
+class TouchOut(BaseModel):
+    number: int = Field(description="Its place in the row, counting any earlier ones left out.")
+    channel: Literal["email", "linkedin", "call", "meeting"]
+    state: Literal["planned", "sent", "positive", "negative", "meeting"] = Field(description="planned: not sent yet. sent: sent or done, no response yet. A response colours the touch it answers.")
+    at: UtcDatetime | None = Field(description="When it happened, or is due. None when it isn't known or isn't scheduled yet.")
+    step_name: str | None
+    by: str | None
+    first_line: str | None = Field(description="The subject, or the first line.")
+    reply_label: str | None
+    reply_summary: str | None = Field(description="The Reply Agent's summary.")
+    activity_id: uuid.UUID | None
+
+
+class CampaignState(BaseModel):
+    label: str = Field(description='"Step 2 of 10", "Paused", "Finished", "Stopped · Opted out".')
+    step: int | None
+    of: int | None
+    next_label: str | None
+    next_at: UtcDatetime | None
+
+
+class PersonTouches(BaseModel):
+    prospect_id: uuid.UUID
+    name: str
+    title: str | None
+    touches: list[TouchOut]
+    earlier: int = Field(description="Older touches left off the row.")
+    current: CampaignState | None = Field(description="Their latest campaign. None if they've never been in one.")
+
+
+class TimelineSummary(BaseModel):
+    people: int
+    reached: int
+    positive: int
+    negative: int
+    no_reply: int
+    positive_touches: list[int] = Field(description="Which touch number each positive answer landed on.")
+
+
+class CampaignTimeline(BaseModel):
+    summary: TimelineSummary
+    rows: list[PersonTouches]
+
+
+async def _people(session: AsyncSession, account_id: uuid.UUID | None, prospect_ids: list[uuid.UUID]) -> list[ProspectRecord]:
+    query = select(ProspectRecord).order_by(ProspectRecord.rank.asc().nulls_last(), func.lower(ProspectRecord.first_name)).limit(MOST_PEOPLE)
+    query = query.where(ProspectRecord.company_id == account_id) if account_id else query.where(ProspectRecord.id.in_(prospect_ids))
+    return list((await session.scalars(query)).all())
+
+
+def _latest_enrollments(rows: list[EnrollmentRecord]) -> dict[uuid.UUID, EnrollmentRecord]:
+    """Someone's open campaign, else their latest."""
+    found: dict[uuid.UUID, EnrollmentRecord] = {}
+    for row in sorted(rows, key=lambda item: item.enrolled_at):
+        held = found.get(row.contact_id)
+        if held is None or held.status not in ("active", "paused", "queued") or row.status in ("active", "paused", "queued"):
+            found[row.contact_id] = row
+    return found
+
+
+async def read(session: AsyncSession, people: list[ProspectRecord]) -> list[tuple[ProspectRecord, builder.PersonRow]]:
+    ids = [person.id for person in people]
+    if not ids:
+        return []
+    activities: dict[uuid.UUID, list[Any]] = {}
+    for row in await session.execute(
+        select(_a.c.id, _a.c.contact_id, _a.c.type, _a.c.source, _a.c.created_at, _a.c.created_by_id, func.left(_a.c.content, 200).label("content"), _a.c.email_subject, _a.c.email_from, _a.c.metadata)
+        .where(_a.c.contact_id.in_(ids), _a.c.type.in_(_TOUCH_TYPES))
+    ):  # fmt: skip
+        activities.setdefault(row.contact_id, []).append(row)
+    enrollments = _latest_enrollments(list((await session.scalars(select(_e).where(_e.contact_id.in_(ids)))).all()))
+    picked = list(enrollments.values())
+    runs: dict[uuid.UUID, list[RunRecord]] = {}
+    tasks: dict[Any, Any] = {}
+    steps_by_version: dict[uuid.UUID, list[StepRecord]] = {}
+    if picked:
+        for run in await session.scalars(select(RunRecord).where(RunRecord.enrollment_id.in_([e.id for e in picked]))):
+            runs.setdefault(run.enrollment_id, []).append(run)
+        t = engine.tasks.c
+        for row in await session.execute(select(t.enrollment_id, t.step_id, t.status, t.completed_at).where(t.enrollment_id.in_([e.id for e in picked]), t.source == "cadence")):
+            tasks[(row.enrollment_id, row.step_id)] = row
+        for version in {e.version_id for e in picked if e.version_id}:
+            steps_by_version[version] = await engine.steps_of(session, version)
+    links: dict[uuid.UUID, Any] = {}
+    for link in await session.scalars(select(_l).where(_l.contact_id.in_(ids))):
+        # Any rep's acceptance counts, as the person has accepted someone at Beacon.
+        if link.contact_id not in links or link.status in builder.ACCEPTED_LINK:
+            links[link.contact_id] = link
+    authors = {row.created_by_id for rows in activities.values() for row in rows if row.created_by_id}
+    names = dict((await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_(authors)))).all()) if authors else {}
+    out = []
+    for person in people:
+        enrollment = enrollments.get(person.id)
+        row = builder.build(
+            person, activities.get(person.id, []), names, link=links.get(person.id), enrollment=enrollment,
+            steps=steps_by_version.get(enrollment.version_id, []) if enrollment and enrollment.version_id else [], runs=runs.get(enrollment.id, []) if enrollment else [], tasks=tasks, summary_of=step_summary,
+        )  # fmt: skip
+        out.append((person, row))
+    return out
+
+
+def _touch_out(touch: builder.Touch, number: int) -> TouchOut:
+    return TouchOut(number=number, channel=touch.channel, state=touch.state, at=touch.at, step_name=touch.step_name, by=touch.by, first_line=touch.first_line, reply_label=touch.reply_label, reply_summary=touch.reply_summary, activity_id=touch.activity_id)  # type: ignore[arg-type]
+
+
+async def timeline_for(session: AsyncSession, people: list[ProspectRecord]) -> CampaignTimeline:
+    built = await read(session, people)
+    rows = [
+        PersonTouches(
+            prospect_id=person.id, name=person.name, title=person.title, earlier=row.earlier,
+            touches=[_touch_out(touch, index) for index, touch in enumerate(row.touches, start=row.earlier + 1)],
+            current=CampaignState(label=row.current.label, step=row.current.step, of=row.current.of, next_label=row.current.next_label, next_at=row.current.next_at) if row.current else None,
+        )
+        for person, row in built
+    ]  # fmt: skip
+    return CampaignTimeline(summary=TimelineSummary(**builder.summarize([row for _person, row in built])), rows=rows)
+
+
+@router.get("", response_model=CampaignTimeline)
+async def get_campaign_timeline(
+    session: DbSession,
+    _actor: CurrentActor,
+    account_id: uuid.UUID | None = None,
+    prospect_id: Annotated[list[uuid.UUID], Query(description="These people, in place of an account. Up to a page of a list at once.", max_length=200)] = [],
+) -> CampaignTimeline:
+    """Every touch per person, oldest first, for everyone at an account or for the people named."""
+    if not account_id and not prospect_id:
+        raise BadRequest("Name an account or some people.")
+    return await timeline_for(session, await _people(session, account_id, prospect_id))

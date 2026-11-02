@@ -50,6 +50,7 @@ from gtm.modules.tasks.api import router as tasks_router
 from gtm.modules.team.api import router as team_router
 from gtm.modules.training.api import router as training_router
 from gtm.modules.timeline.api import router as timeline_router
+from gtm.modules.timeline.campaign import router as campaign_timeline_router
 from gtm.platform import errors
 from gtm.platform.errors import API_PREFIX
 
@@ -60,6 +61,7 @@ MODULE_ROUTERS: tuple[APIRouter, ...] = (
     prospects_router,
     deals_router,
     timeline_router,
+    campaign_timeline_router,
     calls_router,
     linkedin_send_router,
     outreach_router,
