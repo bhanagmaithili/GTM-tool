@@ -1,7 +1,8 @@
 """Meetings per person, counted as the classic analytics count them (app/services/metric_definitions.py, ported because gtm
 doesn't import the legacy app): with prospects, linked to an account or deal, not cancelled, not a customer's or ignored
-call, on a deal no later than Demo done, and the same meeting from two sources once. It counts for its owner, else the deal's
-owner, and for every rep invited.
+call, on a deal no later than Demo done, and the same meeting from two sources once. A meeting on just an account counts
+unless the account's only deals are past the demo; one that left the pipeline doesn't make the account late. It counts for
+its owner, else the deal's owner, and for every rep invited.
 """
 from __future__ import annotations
 
@@ -14,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.analytics.facts import DealFact
 from gtm.modules.analytics.journey_tables import meetings as m
 from gtm.modules.analytics.journey_tables import users
-from gtm.modules.analytics.vocabulary import Stages
+from gtm.modules.analytics.vocabulary import WON, Stages
 from gtm.modules.analytics.window import Window
 from gtm.modules.meetings.work import hidden_ids
 
@@ -42,6 +43,7 @@ def _dedupe(rows: list) -> list:
 
 async def counts(session: AsyncSession, window: Window, facts: list[DealFact], stages: Stages) -> Counter[uuid.UUID]:
     early = {*stages.early, *stages.demo}
+    late = {*stages.qualified, WON}
     stage_of = {fact.id: fact.stage for fact in facts}
     owner_of = {fact.id: fact.owner_id for fact in facts}
     stages_at: dict[uuid.UUID, set[str]] = defaultdict(set)
@@ -60,8 +62,8 @@ async def counts(session: AsyncSession, window: Window, facts: list[DealFact], s
             return False
         if row.deal_id in stage_of:
             return stage_of[row.deal_id] in early
-        held = stages_at.get(row.company_id)
-        return not held or bool(held & early)
+        held = stages_at.get(row.company_id, set())
+        return bool(held & early) or not held & late
 
     reps_by_email = {(row.email or "").strip().lower(): row.id for row in (await session.execute(select(users.c.id, users.c.email))).all()}
     out: Counter[uuid.UUID] = Counter()

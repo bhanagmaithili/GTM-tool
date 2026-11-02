@@ -46,7 +46,7 @@ export function SourcingView({ scope }: { scope: AnalyticsScope }) {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatTile label="Waiting for review" value={formatNumber(tiles.waiting)} tone={tiles.waiting ? "warn" : "default"} detail={`${formatNumber(tiles.researched)} researched in the period`} />
         <StatTile label="Agency review" value={formatNumber(tiles.agency)} detail="High-intent Agency accounts" />
-        <StatTile label="Reviewed" value={formatNumber(tiles.approved)} detail="Approved, backlog or set aside" />
+        <StatTile label="Reviewed" value={formatNumber(tiles.approved + tiles.set_aside)} detail={`${formatNumber(tiles.approved)} approved, ${formatNumber(tiles.set_aside)} set aside`} />
         <StatTile label="Older accounts waiting" value={formatNumber(older.waiting)} tone={older.waiting ? "warn" : "default"} detail="A decision before prospecting" />
       </div>
       <Card className="min-w-0">
@@ -66,7 +66,8 @@ export function SourcingView({ scope }: { scope: AnalyticsScope }) {
       <p className="text-xs text-fg-muted">
         Sourcing began on 1 Nov, so there's no yield history before that.{" "}
         {batches.n ? `Older accounts came from ${formatNumber(batches.n)} file uploads between ${formatDay(batches.first)} and ${formatDay(batches.last)}: ${formatNumber(batches.rows)} rows, ${formatNumber(batches.created)} new accounts. ` : ""}
-        {tiles.test_left_out ? `${formatNumber(tiles.test_left_out)} test rows are left out of every number here.` : ""}
+        {tiles.test_left_out ? `${formatNumber(tiles.test_left_out)} test rows are left out of every number here. ` : ""}
+        {tiles.set_aside_unresearched ? `${formatNumber(tiles.set_aside_unresearched)} accounts set aside before any research aren't counted as researched.` : ""}
       </p>
     </div>
   );

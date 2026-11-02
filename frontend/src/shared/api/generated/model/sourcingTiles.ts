@@ -9,6 +9,8 @@ export interface SourcingTiles {
   agency: number;
   approved: number;
   researched: number;
+  set_aside: number;
+  set_aside_unresearched: number;
   test_left_out: number;
   waiting: number;
 }
