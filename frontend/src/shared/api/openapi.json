@@ -14209,6 +14209,24 @@
         "title": "ExportNote",
         "type": "object"
       },
+      "FacetOption": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label"
+        ],
+        "title": "FacetOption",
+        "type": "object"
+      },
       "Fact": {
         "properties": {
           "category": {
@@ -30967,6 +30985,14 @@
       },
       "QueueFacets": {
         "properties": {
+          "available": {
+            "description": "The filters with fixed choices that have a row to find: icp_fit, intent, revenue, funding, last_round, cycle, ps_hiring, past_context, test.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Available",
+            "type": "array"
+          },
           "categories": {
             "items": {
               "type": "string"
@@ -31025,7 +31051,7 @@
           },
           "sources": {
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/FacetOption"
             },
             "title": "Sources",
             "type": "array"
@@ -31056,7 +31082,8 @@
           "categories",
           "negative_types",
           "sources",
-          "rounds"
+          "rounds",
+          "available"
         ],
         "title": "QueueFacets",
         "type": "object"
@@ -31598,6 +31625,17 @@
               }
             ],
             "title": "Source Id"
+          },
+          "source_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Label"
           },
           "source_url": {
             "anyOf": [
@@ -38489,6 +38527,17 @@
               }
             ],
             "title": "Source Id"
+          },
+          "source_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Label"
           },
           "source_url": {
             "anyOf": [

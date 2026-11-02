@@ -4,8 +4,11 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { FacetOption } from './facetOption';
 
 export interface QueueFacets {
+  /** The filters with fixed choices that have a row to find: icp_fit, intent, revenue, funding, last_round, cycle, ps_hiring, past_context, test. */
+  available: string[];
   categories: string[];
   confidences: string[];
   fit_types: string[];
@@ -14,7 +17,7 @@ export interface QueueFacets {
   ownerships: string[];
   regions: string[];
   rounds: number[];
-  sources: string[];
+  sources: FacetOption[];
   tiers: string[];
   verdicts: string[];
 }

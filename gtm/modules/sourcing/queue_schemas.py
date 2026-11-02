@@ -32,6 +32,7 @@ class QueueRow(BaseModel):
     confidence: str | None
     lead_package: str | None
     source_id: str | None
+    source_label: str | None = None
     channel: str | None
     exa_fallback: bool
     possible_duplicate: bool
@@ -121,6 +122,11 @@ class SourcedAccountDetail(QueueRow):
     deliveries: list[GateDelivery]
 
 
+class FacetOption(BaseModel):
+    value: str
+    label: str
+
+
 class QueueFacets(BaseModel):
     verdicts: list[str]
     tiers: list[str]
@@ -131,5 +137,6 @@ class QueueFacets(BaseModel):
     regions: list[str]
     categories: list[str]
     negative_types: list[str]
-    sources: list[str]
+    sources: list[FacetOption]
     rounds: list[int]
+    available: list[str] = Field(description="The filters with fixed choices that have a row to find: icp_fit, intent, revenue, funding, last_round, cycle, ps_hiring, past_context, test.")

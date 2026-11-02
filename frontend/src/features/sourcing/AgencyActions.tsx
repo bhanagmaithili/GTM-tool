@@ -24,7 +24,7 @@ export function AgencyActions({ id, company, onApprove }: { id: string; company?
     }
   };
   return (
-    <span className="flex flex-wrap items-center gap-1" data-row-action onClick={(event) => event.stopPropagation()}>
+    <span className="flex items-center gap-1" data-row-action onClick={(event) => event.stopPropagation()}>
       <Button size="sm" disabled={busy} onClick={onApprove}>
         Approve
       </Button>

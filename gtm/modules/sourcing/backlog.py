@@ -21,6 +21,7 @@ from gtm.modules.plan import rules as plan_rules
 from gtm.modules.plan.calendar import quarter_of
 from gtm.modules.prospect_runs import queueing as prospect_queueing
 from gtm.modules.prospect_runs import readiness as prospect_readiness
+from gtm.modules.sourcing import past_context
 from gtm.modules.sourcing import settings as sourcing_settings
 from gtm.modules.sourcing.models import SourcingAccountRecord
 from gtm.modules.sourcing.queue_fields import latest_signals
@@ -72,7 +73,7 @@ async def _suggester(session: AsyncSession, rows: list[Any]) -> _Suggester:
     return _Suggester(people, load, owners)
 
 
-def _row_view(row: SourcingAccountRecord, today: date, suggested: PersonRef | None, names: dict[uuid.UUID, str], states: dict[uuid.UUID, prospect_readiness.Readiness], companies: dict[uuid.UUID, Any]) -> BacklogRow:
+def _row_view(row: SourcingAccountRecord, today: date, suggested: PersonRef | None, names: dict[uuid.UUID, str], states: dict[uuid.UUID, prospect_readiness.Readiness], companies: dict[uuid.UUID, Any], returning: set[uuid.UUID]) -> BacklogRow:
     research = row.research if isinstance(row.research, dict) else {}
     since = (row.backlog_at or row.created_at)
     state = states.get(row.company_id) if row.company_id else None
@@ -82,7 +83,7 @@ def _row_view(row: SourcingAccountRecord, today: date, suggested: PersonRef | No
         icp_fit=row.icp_fit, intent=row.intent, intent_trend=row.intent_trend, latest_signals=latest_signals(research)[:_SIGNALS_SHOWN],
         days_in_backlog=(today - since.date()).days if since else None, suggested_ae=suggested,
         assigned_ae=PersonRef(id=row.assigned_ae_id, name=names.get(row.assigned_ae_id, "Someone")) if row.assigned_ae_id else None, assigned_at=row.assigned_at,
-        snoozed_until=row.snoozed_until, dismissed_reason=row.dismissed_reason, high_intent=row.high_intent, returning=bool(row.past_context),
+        snoozed_until=row.snoozed_until, dismissed_reason=row.dismissed_reason, high_intent=row.high_intent, returning=row.id in returning,
         contacts_ready=state.ready if state else 0, contacts_pending=state.pending if state else 0, contacts_thin=bool(company is not None and company.prospected_at and state and not state.complete),
         contacts_state=(company.prospect_state if company is not None else None) or "waiting",
     )  # fmt: skip
@@ -106,7 +107,8 @@ async def list_backlog(session: AsyncSession, section: str, view: BacklogView, s
     suggester = await _suggester(session, rows) if view in ("unassigned", "snoozed") else None
     states = await prospect_readiness.for_companies(session, [row.company_id for row in rows])
     companies = {company.id: company for company in (await session.scalars(select(AccountRecord).where(AccountRecord.id.in_(states.keys())))).all()} if states else {}
-    return [_row_view(row, today, suggester.next_for(row) if suggester else None, names, states, companies) for row in rows], total
+    returning = await past_context.with_history(session, [row.id for row in rows])
+    return [_row_view(row, today, suggester.next_for(row) if suggester else None, names, states, companies, returning) for row in rows], total
 
 
 def _evidence_url(payload: dict[str, Any]) -> str | None:

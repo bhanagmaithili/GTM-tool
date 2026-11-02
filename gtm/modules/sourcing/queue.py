@@ -11,14 +11,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.intent.models import IntentScoreRecord
 from gtm.modules.accounts.models import AccountRecord
-from gtm.modules.sourcing import derive, review
+from gtm.modules.sourcing import derive, past_context, review, source_names
 from gtm.modules.sourcing.derive import NEGATIVE_SIGNALS, signal_lists
 from gtm.modules.sourcing import runs as sourcing_runs
 from gtm.modules.sourcing import settings as sourcing_settings
 from gtm.modules.sourcing.known import add_months
 from gtm.modules.sourcing.queue_fields import text_list
 from gtm.modules.sourcing.models import ReviewCommentRecord, SourcingAccountRecord, StudioRunRecord
-from gtm.modules.sourcing.schemas import GateDelivery, HealthIssue, MotionOverview, QueueFacets, QueueRow, QueueSort, ReviewComment, RunRead, SectionOverview, SourcedAccountDetail
+from gtm.modules.sourcing.schemas import FacetOption, GateDelivery, HealthIssue, MotionOverview, QueueFacets, QueueRow, QueueSort, ReviewComment, RunRead, SectionOverview, SourcedAccountDetail
 from gtm.modules.sourcing.vocabulary import ACTIVE_RUN_STATES, AGENCY_REVIEW, MOTION_LABELS, OPEN_STATUSES, RESEARCH_REQUEST, SECTION_LABELS, SECTION_OF, SHOWN_STATUSES, TEST_RUN_DEFAULTS
 from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import PersonRef
@@ -90,12 +90,12 @@ def row_fields(row: SourcingAccountRecord) -> dict[str, Any]:
     return {
         "id": row.id, "section": row.section, "motion": row.motion, "domain": row.domain, "company_name": row.company_name, "company_id": row.company_id,
         "status": row.status, "verdict": row.verdict, "tier": row.tier, "icp_fit": row.icp_fit, "intent": row.intent, "confidence": row.confidence,
-        "lead_package": row.lead_package, "source_id": row.source_id, "channel": row.channel, "exa_fallback": row.exa_fallback,
+        "lead_package": row.lead_package, "source_id": row.source_id, "source_label": source_names.source_label(row.source_id), "channel": row.channel, "exa_fallback": row.exa_fallback,
         "possible_duplicate": row.possible_duplicate, "duplicate_of_id": row.duplicate_of_id, "duplicate_of_name": row.duplicate_of_name,
         "is_test": row.is_test, "returning": bool(row.past_context), "run_id": row.run_id, "routing_notes": row.routing_notes or [],
         "hq": row.hq, "region": row.region, "category": row.category, "core_sor": row.core_sor, "fit_type": row.fit_type, "money_band": _band(row), "money_bar_met": _bar_met(row), "revenue_disagrees": derive.sources_disagree(research.get("revenue_metrics")),
         "revenue_best_usd": _number(row.revenue_best_usd), "revenue_best_value": row.revenue_best_value, "revenue_best_source": row.revenue_best_source, "revenue_source_count": row.revenue_source_count,
-        "ownership": row.ownership, "owner_or_investors": row.owner_or_investors, "funding_total_usd": _number(row.funding_total_usd), "last_round_type": row.last_round_type, "last_round_date": row.last_round_date,
+        "ownership": derive.normalize_ownership(row.ownership), "owner_or_investors": row.owner_or_investors, "funding_total_usd": _number(row.funding_total_usd), "last_round_type": row.last_round_type, "last_round_date": row.last_round_date,
         "employees_best": row.employees_best, "ps_team": _str(ps_team.get("estimate")), "impl_cycle_max_months": _number(row.impl_cycle_max_months), "negative_signal_types": row.negative_signal_types or [],
         "negative_signal_count": sum(len(items) for items in negative.values()), "has_ps_hiring": row.has_ps_hiring, "route": _str(research.get("route")), "reason": _str(research.get("reason")),
         "icp_why": _str(research.get("icp_why")), "intent_why": _str(research.get("intent_why")), "source_url": _str(research.get("source_url")), "personas": text_list(research.get("personas")),
@@ -104,17 +104,23 @@ def row_fields(row: SourcingAccountRecord) -> dict[str, Any]:
     }  # fmt: skip
 
 
+def shown_intent() -> Any:
+    """The score a row shows (``checked_scores``), so the filter and the sort agree with it: the last intent check on an Agency account, or on one company research gave none."""
+    checked = select(IntentScoreRecord.score).where(IntentScoreRecord.domain == _a.domain, IntentScoreRecord.score.is_not(None)).order_by(IntentScoreRecord.created_at.desc()).limit(1).scalar_subquery()
+    return case((or_(_a.intent.is_(None), _a.status == AGENCY_REVIEW), func.coalesce(checked, _a.intent)), else_=_a.intent)
+
+
 def filtered(stmt: Select, filters: QueueFilters) -> Select:
     stmt = stmt.where(_a.section == filters.section, _a.status.in_(filters.statuses))
     if not filters.show_test:
         stmt = stmt.where(_a.is_test.is_(False))
     for column, value in (
         (_a.motion, filters.motion), (_a.verdict, filters.verdict), (_a.tier, filters.tier), (_a.fit_type, filters.fit_type), (_a.confidence, filters.confidence),
-        (derive.money_band_column(_a), filters.money_band), (_a.ownership, filters.ownership), (_a.region, filters.region), (_a.source_id, filters.source),
+        (derive.money_band_column(_a), filters.money_band), (_a.ownership, filters.ownership), (_a.region, filters.region), (source_names.source_key_column(_a), source_names.source_key(filters.source) if filters.source else None),
     ):  # fmt: skip
         if value:
             stmt = stmt.where(column == value)
-    for column, minimum in ((_a.icp_fit, filters.min_icp_fit), (_a.intent, filters.min_intent), (_a.revenue_best_usd, filters.min_revenue_usd), (_a.funding_total_usd, filters.min_funding_usd), (_a.impl_cycle_max_months, filters.min_impl_months)):
+    for column, minimum in ((_a.icp_fit, filters.min_icp_fit), (shown_intent(), filters.min_intent), (_a.revenue_best_usd, filters.min_revenue_usd), (_a.funding_total_usd, filters.min_funding_usd), (_a.impl_cycle_max_months, filters.min_impl_months)):
         if minimum is not None:
             stmt = stmt.where(column >= minimum)
     if filters.categories:
@@ -126,7 +132,7 @@ def filtered(stmt: Select, filters: QueueFilters) -> Select:
     if filters.ps_hiring:
         stmt = stmt.where(_a.has_ps_hiring.is_(True))
     if filters.has_past_context:
-        stmt = stmt.where(func.jsonb_typeof(_a.past_context) == "object")
+        stmt = stmt.where(past_context.has_history())
     if filters.round_within_months is not None:
         stmt = stmt.where(_a.last_round_date >= add_months(utc_now_naive().date(), -filters.round_within_months))
     if filters.round is not None:
@@ -142,7 +148,7 @@ def ordered(stmt: Select, sort: QueueSort) -> Select:
     orders = {
         "default": (tier_rank, _a.icp_fit.desc().nulls_last()),
         "icp_fit": (_a.icp_fit.desc().nulls_last(),),
-        "intent": (_a.intent.desc().nulls_last(),),
+        "intent": (shown_intent().desc().nulls_last(),),
         "revenue": (_a.revenue_best_usd.desc().nulls_last(),),
         "funding": (_a.funding_total_usd.desc().nulls_last(),),
         "last_round": (_a.last_round_date.desc().nulls_last(),),
@@ -152,7 +158,7 @@ def ordered(stmt: Select, sort: QueueSort) -> Select:
     return stmt.order_by(*orders[sort], func.lower(_a.company_name), _a.id)
 
 
-async def _checked_scores(session: AsyncSession, rows: list[SourcingAccountRecord]) -> dict[str, int]:
+async def checked_scores(session: AsyncSession, rows: list[SourcingAccountRecord]) -> dict[str, int]:
     """An intent check that ran before the row existed left its score in the history, as for Agency accounts sent for review, where it's the check that sent them that counts."""
     domains = [row.domain for row in rows if row.intent is None or row.status == AGENCY_REVIEW]
     if not domains:
@@ -173,9 +179,10 @@ async def list_queue(session: AsyncSession, filters: QueueFilters, sort: QueueSo
         said = func.lower(func.trim(func.coalesce(ReviewCommentRecord.text, ""))) != RESEARCH_REQUEST
         found = await session.execute(select(ReviewCommentRecord.sourcing_account_id, func.count()).where(ReviewCommentRecord.sourcing_account_id.in_([row.id for row in rows]), said).group_by(ReviewCommentRecord.sourcing_account_id))
         counts = dict(found.tuples().all())
-    scores = await _checked_scores(session, rows)
+    scores = await checked_scores(session, rows)
+    returning = await past_context.with_history(session, [row.id for row in rows])
     twins = await _what_they_duplicate(session, rows)
-    return [QueueRow(**_shown_fields(row, scores), comments=counts.get(row.id, 0), **twins.get(row.duplicate_of_id, {})) for row in rows], total
+    return [QueueRow(**{**_shown_fields(row, scores), "returning": row.id in returning}, comments=counts.get(row.id, 0), **twins.get(row.duplicate_of_id, {})) for row in rows], total
 
 
 async def _what_they_duplicate(session: AsyncSession, rows: Sequence[SourcingAccountRecord]) -> dict[uuid.UUID | None, dict[str, str | None]]:
@@ -188,19 +195,30 @@ async def _what_they_duplicate(session: AsyncSession, rows: Sequence[SourcingAcc
 
 
 async def facets(session: AsyncSession, filters: QueueFilters) -> QueueFacets:
-    """What the queue's filters can pick from, across all of this queue, whatever's picked now."""
+    """What the queue's filters can pick from, across all of this queue, whatever's picked now. A filter with nothing to find in it isn't offered."""
     base = QueueFilters(section=filters.section, motion=filters.motion, statuses=filters.statuses, show_test=filters.show_test)
     rows = (await session.execute(filtered(
-        select(_a.verdict, _a.tier, _a.source_id, _a.fit_type, _a.research["round"].astext, _a.confidence, derive.money_band_column(_a), _a.ownership, _a.region, _a.category, _a.negative_signal_types).select_from(_a), base,
+        select(
+            _a.verdict, _a.tier, _a.source_id, _a.fit_type, _a.research["round"].astext.label("round"), _a.confidence, derive.money_band_column(_a).label("band"), _a.ownership, _a.region, _a.category, _a.negative_signal_types,
+            _a.icp_fit, shown_intent().label("shown_intent"), _a.revenue_best_usd, _a.funding_total_usd, _a.last_round_date, _a.impl_cycle_max_months, _a.has_ps_hiring, past_context.has_history().label("has_history"),
+        ).select_from(_a), base,
     ))).all()  # fmt: skip
+    test_rows = select(func.count()).select_from(_a).where(_a.section == filters.section, _a.is_test.is_(True), _a.status.in_(filters.statuses))
+    any_test = await session.scalar(test_rows.where(_a.motion == filters.motion) if filters.motion else test_rows)
 
-    def values(index: int) -> list[str]:
-        return sorted({row[index] for row in rows if row[index]})
+    def values(name: str) -> list[str]:
+        return sorted({getattr(row, name) for row in rows if getattr(row, name)})
 
+    fixed = {
+        "icp_fit": "icp_fit", "intent": "shown_intent", "revenue": "revenue_best_usd", "funding": "funding_total_usd", "last_round": "last_round_date", "cycle": "impl_cycle_max_months", "ps_hiring": "has_ps_hiring", "past_context": "has_history",
+    }  # fmt: skip
+    sources = {source_names.source_key(row.source_id): source_names.source_label(row.source_id) for row in rows if row.source_id and row.source_id.strip()}
     return QueueFacets(
-        verdicts=values(0), tiers=values(1), sources=values(2), fit_types=values(3), confidences=values(5), money_bands=values(6), ownerships=values(7), regions=values(8), categories=values(9),
-        negative_types=sorted({name for row in rows for name in (row[10] or [])}),
-        rounds=sorted({found for row in rows if (found := _int(row[4])) is not None}),
+        verdicts=values("verdict"), tiers=values("tier"), sources=[FacetOption(value=key, label=label) for key, label in sorted(sources.items(), key=lambda item: item[1].lower())], fit_types=values("fit_type"), confidences=values("confidence"), money_bands=values("band"),
+        ownerships=sorted({known for row in rows if (known := derive.normalize_ownership(row.ownership))}), regions=values("region"), categories=values("category"),
+        negative_types=sorted({name for row in rows for name in (row.negative_signal_types or [])}),
+        rounds=sorted({found for row in rows if (found := _int(row.round)) is not None}),
+        available=[*(name for name, column in fixed.items() if any(getattr(row, column) not in (None, False) for row in rows)), *(["test"] if any_test else [])],
     )  # fmt: skip
 
 
@@ -222,8 +240,9 @@ async def detail(session: AsyncSession, account_id: uuid.UUID) -> SourcedAccount
         GateDelivery(event=sent.event, answer=sent.answer, status=sent.status, attempts=sent.attempts, last_error=sent.last_error, created_at=sent.created_at, sent_at=sent.sent_at)
         for sent in await review.deliveries(session, row.id)
     ]
+    past = await past_context.of_row(session, row)
     return SourcedAccountDetail(
-        **_shown_fields(row, await _checked_scores(session, [row])), comments=sum((comment.text or "").strip().lower() != RESEARCH_REQUEST for comment in thread), research=row.research or {}, research_history=row.research_history or [], past_context=row.past_context, review_after=row.review_after,
+        **{**_shown_fields(row, await checked_scores(session, [row])), "returning": bool(past)}, comments=sum((comment.text or "").strip().lower() != RESEARCH_REQUEST for comment in thread), research=row.research or {}, research_history=row.research_history or [], past_context=past, review_after=row.review_after,
         ignore_reason=row.ignore_reason, review_loop_state=row.review_loop_state, review_loop_error=row.review_loop_error, thread=thread, deliveries=deliveries,
     )  # fmt: skip
 

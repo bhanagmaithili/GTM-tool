@@ -9,7 +9,7 @@ from sqlalchemy import String, cast, exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.studio import StudioError
-from gtm.modules.sourcing import ingest
+from gtm.modules.sourcing import ingest, past_context
 from gtm.modules.sourcing import settings as sourcing_settings
 from gtm.modules.sourcing.models import ReviewCommentRecord, SourcingAccountRecord, StudioJobSlotRecord, StudioRunRecord
 from gtm.modules.sourcing.vocabulary import ACTIVE_RUN_STATES, RETURNS_TO
@@ -57,7 +57,7 @@ async def build(session: AsyncSession, run: StudioRunRecord) -> dict[str, Any]:
     if row is None:
         raise StudioError("That account has gone since this was queued.")
     comments = (await session.scalars(select(_c.text).where(_c.sourcing_account_id == row.id, _c.purpose == "comment", _c.round == row.review_round, _c.text.is_not(None)).order_by(_c.created_at))).all()
-    return {"mode": MODE, "domain": row.domain, "company": row.company_name, "motion": row.motion, "round": row.review_round, "research": row.research, "past_context": row.past_context, "comments": list(comments)}
+    return {"mode": MODE, "domain": row.domain, "company": row.company_name, "motion": row.motion, "round": row.review_round, "research": row.research, "past_context": await past_context.of_row(session, row), "comments": list(comments)}
 
 
 async def note_failure(session: AsyncSession, run: StudioRunRecord, error: str | None, now: datetime) -> None:

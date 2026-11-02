@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.sourcing.derive import NEGATIVE_SIGNALS, POSITIVE_SIGNALS, signal_lists
 from gtm.modules.sourcing.models import SourcingAccountRecord
-from gtm.modules.sourcing.queue import MAX_EXPORT, QueueFilters, QueueSort, filtered, ordered
+from gtm.modules.sourcing.queue import MAX_EXPORT, QueueFilters, QueueSort, checked_scores, filtered, ordered
 from gtm.platform.identity import UserRecord
 
 HEADER = [
@@ -75,6 +75,7 @@ async def _owners(session: AsyncSession, rows: list[SourcingAccountRecord]) -> t
 async def rows_of(session: AsyncSession, filters: QueueFilters, sort: QueueSort) -> list[list[Any]]:
     rows = list((await session.scalars(ordered(filtered(select(SourcingAccountRecord), filters), sort).limit(MAX_EXPORT))).all())
     companies, names = await _owners(session, rows)
+    scores = await checked_scores(session, rows)
     found = []
     for row in rows:
         research = row.research if isinstance(row.research, dict) else {}
@@ -82,7 +83,7 @@ async def rows_of(session: AsyncSession, filters: QueueFilters, sort: QueueSort)
         positive = signal_lists(research, "positive_signals", POSITIVE_SIGNALS)
         negative = signal_lists(research, "negative_signals", NEGATIVE_SIGNALS)
         found.append([
-            row.company_name, names.get(row.assigned_ae_id or ae_id, ""), names.get(sdr_id, ""), row.region, row.hq, row.category, row.core_sor, _revenue_and_funding(research), row.verdict, row.icp_fit, row.intent, row.fit_type,
+            row.company_name, names.get(row.assigned_ae_id or ae_id, ""), names.get(sdr_id, ""), row.region, row.hq, row.category, row.core_sor, _revenue_and_funding(research), row.verdict, row.icp_fit, scores.get(row.domain, row.intent), row.fit_type,
             research.get("reason"), row.confidence, research.get("icp_why"), research.get("intent_why"),
             *(_signal_cell(positive[name]) for name in POSITIVE_SIGNALS), *(_signal_cell(negative[name]) for name in NEGATIVE_SIGNALS),
             _dict(research.get("implementation_cycle")).get("summary"), _news(research), row.status,
