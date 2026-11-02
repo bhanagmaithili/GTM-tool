@@ -72,7 +72,8 @@ async def _last_email(session: AsyncSession, prospect_id: uuid.UUID) -> BriefEma
             .limit(10)
         )
     ).all()
-    sent = next((row for row in rows if _event(row.metadata) in ("", "email_sent")), None)
+    # Email history imported from Instantly says "sent".
+    sent = next((row for row in rows if _event(row.metadata) in ("", "email_sent", "sent")), None)
     if sent is None:
         return None
     later = {_event(row.metadata) for row in rows if row.created_at > sent.created_at}

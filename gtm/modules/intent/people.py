@@ -40,7 +40,7 @@ async def _engaged(session: AsyncSession, prospect_ids: list[uuid.UUID]) -> set[
     return set((await session.scalars(
         select(_activities.c.contact_id).where(
             _activities.c.contact_id.in_(prospect_ids),
-            or_(_activities.c.source == "email_reply", _activities.c.metadata["event_type"].astext == "reply_received", _activities.c.type == "meeting"),
+            or_(_activities.c.source == "email_reply", _activities.c.metadata["event_type"].astext == "reply_received", _activities.c.metadata["event"].astext == "replied", _activities.c.type == "meeting"),
         )
     )).all()) if prospect_ids else set()  # fmt: skip
 
