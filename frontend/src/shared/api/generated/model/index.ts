@@ -2416,6 +2416,8 @@ export * from './versionViewBy';
 export * from './versionViewChangeNote';
 export * from './versionViewExampleOutput';
 export * from './waitingDomain';
+export * from './waitingDomainEvidenceUrl';
+export * from './waitingDomainNote';
 export * from './waitingDomainReason';
 export * from './warmIntro';
 export * from './warmIntroApproach';
