@@ -48,11 +48,12 @@ describe("Sales Navigator extension", () => {
     await waitFor(() => expect(api.savePerson).toHaveBeenCalledWith("u1", { saves_enabled: true }));
   });
 
-  it("keeps saves off until their extension has sent a calibration", () => {
+  it("lets an admin turn saves on with no calibration, or upload one", async () => {
     api.view = overview({ people: [person({ calibration_at: null })] });
     show();
-    expect((screen.getByRole("switch", { name: "Saves for Pravalika" }) as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByText("None yet")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Upload" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("switch", { name: "Saves for Pravalika" }));
+    await waitFor(() => expect(api.savePerson).toHaveBeenCalledWith("u1", { saves_enabled: true }));
   });
 
   it("shows the calibration to review", async () => {

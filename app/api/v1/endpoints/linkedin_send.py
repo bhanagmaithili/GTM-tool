@@ -42,9 +42,9 @@ async def issue_linkedin_token(session: DBSession, user: DirectUser) -> SendToke
 
 
 @router.get("/linkedin/config", response_model=SendConfig)
-async def linkedin_config(session: DBSession, rep_id: RepId, tz: str | None = Query(default=None, max_length=64), x_beacon_client: str | None = Header(default=None)) -> SendConfig:
-    """What this rep's Watchtower may do. It checks every 5 minutes, so the kill switch reaches it within that."""
-    return await views.config_for(session, rep_id, tz, x_beacon_client, utc_now_naive())
+async def linkedin_config(session: DBSession, rep_id: RepId, tz: str | None = Query(default=None, max_length=64), x_beacon_client: str | None = Header(default=None), x_beacon_hours: str | None = Header(default=None)) -> SendConfig:
+    """What this rep's Watchtower may do. It checks every 5 minutes, so the kill switch reaches it within that. X-Beacon-Hours: any means they chose any time."""
+    return await views.config_for(session, rep_id, tz, x_beacon_client, utc_now_naive(), hours=x_beacon_hours)
 
 
 @router.get("/linkedin/send-queue", response_model=SendQueue)

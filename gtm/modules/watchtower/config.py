@@ -16,7 +16,8 @@ from gtm.modules.watchtower.models import SalesNavPersonRecord, SalesNavQueueRec
 from gtm.modules.watchtower.schemas import Calibration, ExtensionConfig, SalesNavOverview, SalesNavPersonChange, SalesNavPersonView, SalesNavSettings
 from gtm.modules.watchtower.vocabulary import COUNTED_SAVES, DEFAULT_SALESNAV, MAX_CALIBRATION_BYTES, RETRYABLE
 from gtm.platform.config import get_settings
-from gtm.platform.errors import Conflict, NotFound, Unprocessable
+from gtm.platform import access_log
+from gtm.platform.errors import NotFound, Unprocessable
 from gtm.platform.identity import UserRecord, capabilities_for
 from gtm.platform.schemas import PersonRef
 
@@ -121,12 +122,13 @@ async def save_settings(session: AsyncSession, actor_id: uuid.UUID, change: Sale
     await session.commit()
 
 
-async def save_person(session: AsyncSession, user_id: uuid.UUID, change: SalesNavPersonChange, now: datetime) -> None:
+async def save_person(session: AsyncSession, user_id: uuid.UUID, change: SalesNavPersonChange, now: datetime, *, actor_id: uuid.UUID | None = None) -> None:
     if await session.get(UserRecord, user_id) is None:
         raise NotFound("That person doesn't exist.")
     person = await ensure_person(session, user_id)
-    if change.saves_enabled and person.calibration_at is None:
-        raise Conflict("Their extension hasn't sent a calibration to review yet, so saves stay off.")
+    # An admin's call: with no calibration to look at, it goes in the access log as theirs.
+    if change.saves_enabled and person.calibration_at is None and not person.saves_enabled:
+        await access_log.record(session, actor_id=actor_id, action="salesnav_saves_no_calibration", target_type="user", target_id=user_id, summary="Turned on lead saving with no calibration on file")
     if change.enabled is not None:
         person.enabled = change.enabled
     if change.saves_enabled is not None:

@@ -6,8 +6,11 @@
  */
 import type { SendRepChangeEnabled } from './sendRepChangeEnabled';
 import type { SendRepChangeMode } from './sendRepChangeMode';
+import type { SendRepChangeTimezoneSet } from './sendRepChangeTimezoneSet';
 
 export interface SendRepChange {
   enabled?: SendRepChangeEnabled;
   mode?: SendRepChangeMode;
+  /** An IANA zone, or null to follow their browser. Only changes when it's sent. */
+  timezone_set?: SendRepChangeTimezoneSet;
 }

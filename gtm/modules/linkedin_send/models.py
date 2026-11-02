@@ -48,6 +48,10 @@ class LinkedInSendRepRecord(Base):
     mode: Mapped[str] = mapped_column(String(10), default="auto")
     # From their browser, so the working hours are theirs.
     timezone: Mapped[str | None] = mapped_column(String(64))
+    # An admin's fix for someone whose computer isn't on the hours they work. It wins over their browser's.
+    timezone_set: Mapped[str | None] = mapped_column(String(64))
+    # They chose "Any time the Watchtower tab is open" in Watchtower.
+    any_hours: Mapped[bool] = mapped_column(Boolean, default=False)
     paused_until: Mapped[datetime | None] = mapped_column(DateTime)
     pause_reason: Mapped[str | None] = mapped_column(Text)
     failures_in_row: Mapped[int] = mapped_column(Integer, default=0)

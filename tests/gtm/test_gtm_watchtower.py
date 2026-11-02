@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 import pytest
-from sqlalchemy import select, update
+from sqlalchemy import select, text, update
 
 from gtm.modules.intent import watchlist
 from gtm.modules.intent.models import IntentSignalRecord, IntentWatchRecord
@@ -211,13 +211,13 @@ async def test_the_kill_switch_and_a_person_being_off_stop_the_fill_and_the_queu
     assert await stored(db_session, source="salesnav") == []
 
 
-async def test_saves_cant_go_on_before_theres_a_calibration_to_review(db_session):
-    from gtm.platform.errors import Conflict
-
+async def test_an_admin_can_turn_saves_on_with_no_calibration_and_it_goes_in_the_access_log(db_session):
     ae = await make_user(db_session, role="ae")
-    with pytest.raises(Conflict):
-        await config.save_person(db_session, ae, SalesNavPersonChange(saves_enabled=True), NOW)
-    assert (await db_session.get(SalesNavPersonRecord, ae)).saves_enabled is False
+    admin = await make_user(db_session, role="admin", email="head@beacon.li")
+    await config.save_person(db_session, ae, SalesNavPersonChange(saves_enabled=True), NOW, actor_id=admin)
+    assert (await db_session.get(SalesNavPersonRecord, ae)).saves_enabled is True
+    logged = (await db_session.execute(text("SELECT actor_id FROM access_events WHERE action = 'salesnav_saves_no_calibration'"))).scalar()
+    assert logged == admin
     await config.save_person(db_session, ae, SalesNavPersonChange(saves_enabled=False), NOW)  # Turning them off is always fine.
 
 
@@ -556,6 +556,10 @@ async def test_settings_show_each_ae_with_their_log_and_only_managers_change_the
 
     calibration = await api.get(f"/api/v2/watchtower/people/{ae}/calibration", headers=headers)
     assert calibration.json()["payload"] == {"selectors": "ok"}
+    uploaded = await api.post(f"/api/v2/watchtower/people/{ae}/calibration", json={"payload": {"selectors": "from a file"}}, headers=headers)
+    assert uploaded.status_code == 200 and next(person for person in uploaded.json()["people"] if person["user"]["id"] == str(ae))["calibration_at"]
+    assert (await api.get(f"/api/v2/watchtower/people/{ae}/calibration", headers=headers)).json()["payload"] == {"selectors": "from a file"}
+    assert (await api.post(f"/api/v2/watchtower/people/{ae}/calibration", json={"payload": "not a file"}, headers=headers)).status_code == 422
     changed = await api.patch(f"/api/v2/watchtower/people/{ae}", json={"saves_enabled": True}, headers=headers)
     assert next(person for person in changed.json()["people"] if person["user"]["id"] == str(ae))["saves_enabled"] is True
     bad = dict(view["settings"], min_delay_s=60, max_delay_s=30)

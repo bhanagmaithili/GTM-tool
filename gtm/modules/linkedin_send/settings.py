@@ -72,11 +72,13 @@ async def sending_on(session: AsyncSession, user_id: uuid.UUID | None) -> bool:
 
 
 def zone_of(rep: LinkedInSendRepRecord | None) -> Any:
-    return timing.zone(rep.timezone if rep else None, "America/Los_Angeles")
+    return timing.zone((rep.timezone_set or rep.timezone) if rep else None, "America/Los_Angeles")
 
 
 def in_hours(limits: dict[str, Any], rep: LinkedInSendRepRecord | None, now: datetime) -> bool:
-    """Weekdays, inside the working hours, wherever the rep is."""
+    """Weekdays, inside the working hours, in the zone they work in, unless they've chosen any time in Watchtower."""
+    if rep is not None and rep.any_hours:
+        return True
     local = now.replace(tzinfo=timing.UTC).astimezone(zone_of(rep))
     return local.weekday() < 5 and timing.hhmm(limits["hours_start"], time(8)) <= local.time() < timing.hhmm(limits["hours_end"], time(18))
 

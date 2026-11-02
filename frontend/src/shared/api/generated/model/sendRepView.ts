@@ -8,11 +8,15 @@ import type { SendRepViewLastPollAt } from './sendRepViewLastPollAt';
 import type { SendRepViewMode } from './sendRepViewMode';
 import type { SendRepViewPauseReason } from './sendRepViewPauseReason';
 import type { SendRepViewPausedUntil } from './sendRepViewPausedUntil';
+import type { SendRepViewTimezoneSeen } from './sendRepViewTimezoneSeen';
+import type { SendRepViewTimezoneSet } from './sendRepViewTimezoneSet';
 import type { PersonRef } from './personRef';
 import type { SendWarning } from './sendWarning';
 
 export interface SendRepView {
   accepted_week: number;
+  /** They chose any time in Watchtower, so hours don't hold their items. */
+  any_hours?: boolean;
   connects_today: number;
   connects_week: number;
   enabled: boolean;
@@ -21,6 +25,10 @@ export interface SendRepView {
   mode: SendRepViewMode;
   pause_reason: SendRepViewPauseReason;
   paused_until: SendRepViewPausedUntil;
+  /** The zone their Watchtower last sent. */
+  timezone_seen?: SendRepViewTimezoneSeen;
+  /** The zone an admin set. None follows their browser. */
+  timezone_set?: SendRepViewTimezoneSet;
   user: PersonRef;
   waiting: number;
   warnings: SendWarning[];

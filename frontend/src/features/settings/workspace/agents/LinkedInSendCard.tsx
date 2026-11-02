@@ -16,7 +16,17 @@ const MODES = [
   { value: "assisted", label: "Assisted" },
   { value: "off", label: "Off" },
 ] as const;
-const HEADINGS = ["Rep", "On", "Mode", "Requests today", "This week", "Messages today", "Accepted (7 days)", "Waiting", "Last check-in", "Status"];
+// The same places as Watchtower's own menu. Reps in India often work US hours, so a computer's clock can't decide.
+const ZONES = [
+  { value: "", label: "Their computer" },
+  { value: "America/Los_Angeles", label: "US Pacific" },
+  { value: "America/Denver", label: "US Mountain" },
+  { value: "America/Chicago", label: "US Central" },
+  { value: "America/New_York", label: "US Eastern" },
+  { value: "Europe/London", label: "UK" },
+  { value: "Asia/Kolkata", label: "India" },
+];
+const HEADINGS = ["Rep", "On", "Mode", "Working hours in", "Requests today", "This week", "Messages today", "Accepted (7 days)", "Waiting", "Last check-in", "Status"];
 
 function RepStatus({ person, off, onResume }: { person: SendRepView; off: boolean; onResume: () => void }) {
   if (!person.paused_until) return person.warnings.length ? <span className="text-xs text-fg-muted">{person.warnings.length} this week</span> : <span className="text-fg-muted">OK</span>;
@@ -76,6 +86,16 @@ function People({ view, onSaved }: { view: SendOverview; onSaved: (next: SendOve
                       </option>
                     ))}
                   </Select>
+                </td>
+                <td className="px-4 py-2">
+                  <Select aria-label={`Working hours for ${person.user.name}`} value={person.timezone_set ?? ""} disabled={off} className="h-8 w-36" onChange={(event) => void save(person, { timezone_set: event.target.value || null })}>
+                    {ZONES.map((zone) => (
+                      <option key={zone.value} value={zone.value}>
+                        {zone.label}
+                      </option>
+                    ))}
+                  </Select>
+                  {person.any_hours ? <p className="mt-1 text-xs text-fg-muted">Any time, set in Watchtower</p> : !person.timezone_set && person.timezone_seen ? <p className="mt-1 text-xs text-fg-muted">{person.timezone_seen}</p> : null}
                 </td>
                 <td className="px-4 py-2 tabular-nums">{person.connects_today}</td>
                 <td className="px-4 py-2 tabular-nums">{person.connects_week}</td>

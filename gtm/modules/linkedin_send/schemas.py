@@ -24,6 +24,7 @@ class SendHours(BaseModel):
     end: str
     timezone: str
     weekdays_only: bool = True
+    any_time: bool = False
 
 
 class SendConfig(BaseModel):
@@ -119,6 +120,9 @@ class SendRepView(BaseModel):
     paused_until: UtcDatetime | None
     pause_reason: str | None
     warnings: list[SendWarning]
+    timezone_set: str | None = Field(None, description="The zone an admin set. None follows their browser.")
+    timezone_seen: str | None = Field(None, description="The zone their Watchtower last sent.")
+    any_hours: bool = Field(False, description="They chose any time in Watchtower, so hours don't hold their items.")
 
 
 class SendOverview(BaseModel):
@@ -131,6 +135,7 @@ class SendOverview(BaseModel):
 class SendRepChange(BaseModel):
     enabled: bool | None = None
     mode: Mode | None = None
+    timezone_set: str | None = Field(None, max_length=64, description="An IANA zone, or null to follow their browser. Only changes when it's sent.")
 
 
 class SendForMe(BaseModel):

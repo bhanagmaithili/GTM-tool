@@ -6,7 +6,7 @@ import uuid
 from fastapi import APIRouter, status
 
 from gtm.modules.watchtower import config, queue, triage
-from gtm.modules.watchtower.schemas import Calibration, FillResult, SalesNavOverview, SalesNavPersonChange, SalesNavSettings, TriagePage
+from gtm.modules.watchtower.schemas import Calibration, CalibrationUpload, FillResult, SalesNavOverview, SalesNavPersonChange, SalesNavSettings, TriagePage
 from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Forbidden
@@ -47,7 +47,15 @@ async def save_salesnav_settings(body: SalesNavSettings, session: DbSession, act
 async def save_salesnav_person(user_id: uuid.UUID, body: SalesNavPersonChange, session: DbSession, actor: CurrentActor) -> SalesNavOverview:
     """Turn the extension, or its saves, on or off for one person."""
     _require_set_up(actor)
-    await config.save_person(session, user_id, body, utc_now_naive())
+    await config.save_person(session, user_id, body, utc_now_naive(), actor_id=actor.user_id)
+    return await _overview(session, actor)
+
+
+@router.post("/people/{user_id}/calibration", response_model=SalesNavOverview)
+async def upload_salesnav_calibration(user_id: uuid.UUID, body: CalibrationUpload, session: DbSession, actor: CurrentActor) -> SalesNavOverview:
+    """A calibration file someone saved from a rep's extension, for when it couldn't reach the CRM by itself."""
+    _require_set_up(actor)
+    await config.save_calibration(session, user_id, body.payload, utc_now_naive())
     return await _overview(session, actor)
 
 

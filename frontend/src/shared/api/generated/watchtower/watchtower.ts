@@ -25,6 +25,7 @@ import type {
 
 import type {
   Calibration,
+  CalibrationUpload,
   FillResult,
   HTTPValidationError,
   ListSignalTriageParams,
@@ -286,6 +287,79 @@ export function useGetSalesnavCalibration<TData = Awaited<ReturnType<typeof getS
 
 
 /**
+ * A calibration file someone saved from a rep's extension, for when it couldn't reach the CRM by itself.
+ * @summary Upload Salesnav Calibration
+ */
+export const getUploadSalesnavCalibrationUrl = (userId: string,) => {
+
+
+  
+
+  return `/api/v2/watchtower/people/${userId}/calibration`
+}
+
+export const uploadSalesnavCalibration = async (userId: string,
+    calibrationUpload: CalibrationUpload, options?: RequestInit): Promise<SalesNavOverview> => {
+  
+  return apiFetch<SalesNavOverview>(getUploadSalesnavCalibrationUrl(userId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      calibrationUpload,)
+  }
+);}
+
+
+
+
+export const getUploadSalesnavCalibrationMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadSalesnavCalibration>>, TError,{userId: string;data: CalibrationUpload}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof uploadSalesnavCalibration>>, TError,{userId: string;data: CalibrationUpload}, TContext> => {
+
+const mutationKey = ['uploadSalesnavCalibration'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof uploadSalesnavCalibration>>, {userId: string;data: CalibrationUpload}> = (props) => {
+          const {userId,data} = props ?? {};
+
+          return  uploadSalesnavCalibration(userId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UploadSalesnavCalibrationMutationResult = NonNullable<Awaited<ReturnType<typeof uploadSalesnavCalibration>>>
+    export type UploadSalesnavCalibrationMutationBody = CalibrationUpload
+    export type UploadSalesnavCalibrationMutationError = HTTPValidationError
+
+    /**
+ * @summary Upload Salesnav Calibration
+ */
+export const useUploadSalesnavCalibration = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadSalesnavCalibration>>, TError,{userId: string;data: CalibrationUpload}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof uploadSalesnavCalibration>>,
+        TError,
+        {userId: string;data: CalibrationUpload},
+        TContext
+      > => {
+
+      const mutationOptions = getUploadSalesnavCalibrationMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary Get Salesnav Settings
  */
 export const getGetSalesnavSettingsUrl = () => {

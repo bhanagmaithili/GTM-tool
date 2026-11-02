@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import type { SalesNavOverview, SalesNavPersonView } from "@/shared/api/generated/model";
-import { saveSalesnavPerson, useGetSalesnavCalibration } from "@/shared/api/generated/watchtower/watchtower";
+import { saveSalesnavPerson, uploadSalesnavCalibration, useGetSalesnavCalibration } from "@/shared/api/generated/watchtower/watchtower";
 import { isApiError } from "@/shared/api/http";
 import { formatRelative } from "@/shared/lib/format";
 import { Button, Dialog, ErrorState, Input, Skeleton, Switch, Tooltip, toast } from "@/shared/ui";
@@ -17,7 +17,32 @@ function CalibrationDialog({ person, onClose }: { person: SalesNavPersonView | n
   );
 }
 
-/** Each AE's switches and how their extension is doing. Saves go on once someone has looked at their calibration. */
+/** A calibration someone saved from their extension, for when it couldn't reach the CRM by itself. */
+function UploadCalibration({ person, disabled, onSaved, label }: { person: SalesNavPersonView; disabled: boolean; onSaved: (next: SalesNavOverview) => void; label: string }) {
+  const input = useRef<HTMLInputElement>(null);
+  const read = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      onSaved(await uploadSalesnavCalibration(person.user.id, { payload: JSON.parse(await file.text()) as Record<string, unknown> }));
+      toast.success("Calibration added", { description: `It's on file for ${person.user.name}.` });
+    } catch (error) {
+      toast.error(error instanceof SyntaxError ? "That file isn't a calibration. It should be the .json the extension saved." : isApiError(error) ? error.message : "Couldn't add it");
+    }
+  };
+  return (
+    <>
+      <input ref={input} type="file" accept=".json,application/json" aria-label={`Calibration file for ${person.user.name}`} className="sr-only" onChange={(event) => {
+        void read(event.target.files?.[0]);
+        event.target.value = "";
+      }} />
+      <Button size="sm" variant="ghost" disabled={disabled} onClick={() => input.current?.click()}>
+        {label}
+      </Button>
+    </>
+  );
+}
+
+/** Each AE's switches and how their extension is doing. An admin can turn saves on with or without a calibration on file. */
 export function SalesNavPeople({ view, onSaved }: { view: SalesNavOverview; onSaved: (next: SalesNavOverview) => void }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [calibration, setCalibration] = useState<SalesNavPersonView | null>(null);
@@ -53,15 +78,11 @@ export function SalesNavPeople({ view, onSaved }: { view: SalesNavOverview; onSa
                   <Switch checked={person.enabled} disabled={off} label={`Extension for ${person.user.name}`} onChange={(enabled) => void change(person, { enabled })} />
                 </td>
                 <td className="px-4 py-2">
-                  {person.calibration_at || person.saves_enabled ? (
-                    <Switch checked={person.saves_enabled} disabled={off} label={`Saves for ${person.user.name}`} onChange={(saves_enabled) => void change(person, { saves_enabled })} />
-                  ) : (
-                    <Tooltip content="Their extension hasn't sent a calibration to review yet.">
-                      <span>
-                        <Switch checked={false} disabled label={`Saves for ${person.user.name}`} onChange={() => undefined} />
-                      </span>
-                    </Tooltip>
-                  )}
+                  <Tooltip content={person.calibration_at ? "Saves leads on Sales Navigator for them." : "No calibration on file yet. You can still turn saves on, and it goes in the access log."}>
+                    <span>
+                      <Switch checked={person.saves_enabled} disabled={off} label={`Saves for ${person.user.name}`} onChange={(saves_enabled) => void change(person, { saves_enabled })} />
+                    </span>
+                  </Tooltip>
                 </td>
                 <td className="px-4 py-2">
                   <Input
@@ -103,6 +124,7 @@ export function SalesNavPeople({ view, onSaved }: { view: SalesNavOverview; onSa
                   ) : (
                     <span className="text-fg-subtle">None yet</span>
                   )}
+                  {view.can_edit ? <UploadCalibration person={person} disabled={off} onSaved={onSaved} label={person.calibration_at ? "Replace" : "Upload"} /> : null}
                 </td>
               </tr>
             );

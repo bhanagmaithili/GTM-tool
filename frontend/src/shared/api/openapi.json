@@ -6291,6 +6291,28 @@
         "title": "Calibration",
         "type": "object"
       },
+      "CalibrationUpload": {
+        "properties": {
+          "payload": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "items": {},
+                "type": "array"
+              }
+            ],
+            "title": "Payload"
+          }
+        },
+        "required": [
+          "payload"
+        ],
+        "title": "CalibrationUpload",
+        "type": "object"
+      },
       "CallBrief": {
         "description": "What to know before dialling, assembled from the CRM alone so it's instant.",
         "properties": {
@@ -38253,6 +38275,19 @@
               }
             ],
             "title": "Mode"
+          },
+          "timezone_set": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An IANA zone, or null to follow their browser. Only changes when it's sent.",
+            "title": "Timezone Set"
           }
         },
         "title": "SendRepChange",
@@ -38263,6 +38298,12 @@
           "accepted_week": {
             "title": "Accepted Week",
             "type": "integer"
+          },
+          "any_hours": {
+            "default": false,
+            "description": "They chose any time in Watchtower, so hours don't hold their items.",
+            "title": "Any Hours",
+            "type": "boolean"
           },
           "connects_today": {
             "title": "Connects Today",
@@ -38323,6 +38364,30 @@
               }
             ],
             "title": "Paused Until"
+          },
+          "timezone_seen": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The zone their Watchtower last sent.",
+            "title": "Timezone Seen"
+          },
+          "timezone_set": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The zone an admin set. None follows their browser.",
+            "title": "Timezone Set"
           },
           "user": {
             "$ref": "#/components/schemas/PersonRef"
@@ -68962,6 +69027,58 @@
           }
         },
         "summary": "Get Salesnav Calibration",
+        "tags": [
+          "watchtower"
+        ]
+      },
+      "post": {
+        "description": "A calibration file someone saved from a rep's extension, for when it couldn't reach the CRM by itself.",
+        "operationId": "upload_salesnav_calibration",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalibrationUpload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesNavOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Salesnav Calibration",
         "tags": [
           "watchtower"
         ]

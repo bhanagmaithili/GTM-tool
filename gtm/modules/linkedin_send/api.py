@@ -45,7 +45,7 @@ async def save_linkedin_send_settings(body: SendLimits, session: DbSession, acto
 @router.patch("/people/{user_id}", response_model=SendOverview)
 async def save_linkedin_send_person(user_id: uuid.UUID, body: SendRepChange, session: DbSession, actor: CurrentActor) -> SendOverview:
     _require_set_up(actor)
-    await views.save_rep(session, user_id, body.enabled, body.mode, utc_now_naive())
+    await views.save_rep(session, user_id, body.enabled, body.mode, utc_now_naive(), timezone_set=body.timezone_set, sets_zone="timezone_set" in body.model_fields_set)
     return await _overview(session, actor)
 
 

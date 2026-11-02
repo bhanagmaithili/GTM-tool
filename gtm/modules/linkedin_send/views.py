@@ -12,7 +12,8 @@ from gtm.modules.linkedin_send.models import LinkedInSendEventRecord, LinkedInSe
 from gtm.modules.linkedin_send.schemas import SendConfig, SendForContact, SendForMe, SendHours, SendLimits, SendOverview, SendRepView, SendWarning, SentStep
 from gtm.modules.linkedin_send.vocabulary import ACCEPTED, APPROVED, HARD_MAX, MIN_DELAY_FLOOR, NO_POLL_NUDGE, OPEN, SENT
 from gtm.modules.outreach.models import ContactLinkedInLinkRecord
-from gtm.platform.errors import NotFound
+from gtm.modules.sequences import timing
+from gtm.platform.errors import NotFound, Unprocessable
 from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import PersonRef
 
@@ -27,19 +28,20 @@ def chip(status: str) -> str:
     return _CHIPS.get(status, "Failed")
 
 
-async def config_for(session: AsyncSession, rep_id: uuid.UUID, tz_name: str | None, client: str | None, now: datetime) -> SendConfig:
+async def config_for(session: AsyncSession, rep_id: uuid.UUID, tz_name: str | None, client: str | None, now: datetime, *, hours: str | None = None) -> SendConfig:
     limits = await send_settings.load(session)
     rep = await send_settings.rep_of(session, rep_id)
     if tz_name:
         rep.timezone = tz_name[:64]
     if client:
         rep.last_client = client[:100]
+    rep.any_hours = (hours or "").strip().lower() == "any"
     rep.last_poll_at, rep.updated_at = now, now
     await session.commit()
     paused = rep.paused_until if rep.paused_until and rep.paused_until > now else None
     return SendConfig(
         enabled=send_settings.is_on(limits, rep), mode=rep.mode, daily_connect_cap=limits["daily_connect_cap"], weekly_connect_cap=limits["weekly_connect_cap"], daily_message_cap=limits["daily_message_cap"], min_delay_s=limits["min_delay_s"], max_delay_s=limits["max_delay_s"],
-        break_after=[limits["break_after_min"], limits["break_after_max"]], break_s=[limits["break_min_s"], limits["break_max_s"]], hours=SendHours(start=limits["hours_start"], end=limits["hours_end"], timezone=str(send_settings.zone_of(rep))),
+        break_after=[limits["break_after_min"], limits["break_after_max"]], break_s=[limits["break_min_s"], limits["break_max_s"]], hours=SendHours(start=limits["hours_start"], end=limits["hours_end"], timezone=str(send_settings.zone_of(rep)), any_time=rep.any_hours),
         pending_invite_cap=limits["pending_invite_cap"], withdraw_after_days=limits["withdraw_after_days"], paused_until=paused,
     )  # fmt: skip
 
@@ -64,7 +66,7 @@ async def overview(session: AsyncSession, *, can_edit: bool, now: datetime) -> S
         seen = await queue.counts(session, rep, user.id, now)
         people.append(SendRepView(
             user=PersonRef(id=user.id, name=user.name), enabled=rep.enabled if rep else False, mode=rep.mode if rep else "auto", connects_today=seen["connects_today"], connects_week=seen["connects_week"], messages_today=seen["messages_today"], accepted_week=accepted.get(user.id, 0),
-            waiting=waiting.get(user.id, 0), last_poll_at=rep.last_poll_at if rep else None, paused_until=rep.paused_until if rep and rep.paused_until and rep.paused_until > now else None, pause_reason=rep.pause_reason if rep and rep.paused_until and rep.paused_until > now else None, warnings=warnings.get(user.id, []),
+            waiting=waiting.get(user.id, 0), last_poll_at=rep.last_poll_at if rep else None, paused_until=rep.paused_until if rep and rep.paused_until and rep.paused_until > now else None, pause_reason=rep.pause_reason if rep and rep.paused_until and rep.paused_until > now else None, timezone_set=rep.timezone_set if rep else None, timezone_seen=rep.timezone if rep else None, any_hours=rep.any_hours if rep else False, warnings=warnings.get(user.id, []),
         ))  # fmt: skip
     return SendOverview(can_edit=can_edit, limits=SendLimits(**{key: limits[key] for key in SendLimits.model_fields}), hard_max={**HARD_MAX, "min_delay_s": MIN_DELAY_FLOOR}, people=people)
 
@@ -89,10 +91,14 @@ async def for_contact(session: AsyncSession, contact_id: uuid.UUID) -> SendForCo
     return SendForContact(status=status, label=_LABELS[status], steps=[SentStep(kind=row.kind, text=row.text, status=row.status, detail=row.detail, approved_at=row.approved_at, sent_at=row.sent_at) for row in rows])
 
 
-async def save_rep(session: AsyncSession, user_id: uuid.UUID, enabled: bool | None, mode: str | None, now: datetime) -> None:
+async def save_rep(session: AsyncSession, user_id: uuid.UUID, enabled: bool | None, mode: str | None, now: datetime, *, timezone_set: str | None = None, sets_zone: bool = False) -> None:
     if await session.get(UserRecord, user_id) is None:
         raise NotFound("That person doesn't exist.")
     rep = await send_settings.rep_of(session, user_id)
+    if sets_zone:
+        if timezone_set and str(timing.zone(timezone_set, "")) != timezone_set:
+            raise Unprocessable("That isn't a time zone we know.")
+        rep.timezone_set = timezone_set or None
     if enabled is not None:
         rep.enabled = enabled
     if mode is not None:

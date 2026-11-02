@@ -127,6 +127,10 @@ class FillResult(BaseModel):
     removed: int = 0
 
 
+class CalibrationUpload(BaseModel):
+    payload: dict[str, Any] | list[Any]
+
+
 class Calibration(BaseModel):
     received_at: UtcDatetime | None = None
     payload: Any = None
