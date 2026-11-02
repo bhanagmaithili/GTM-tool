@@ -5,6 +5,7 @@
  * OpenAPI spec version: 2
  */
 import type { PersonPaceAct } from './personPaceAct';
+import type { PersonPaceAlso } from './personPaceAlso';
 import type { PersonPaceLateDays } from './personPaceLateDays';
 import type { PersonPaceState } from './personPaceState';
 import type { PersonPaceStep } from './personPaceStep';
@@ -12,6 +13,8 @@ import type { PersonPaceStep } from './personPaceStep';
 export interface PersonPace {
   /** What's waiting on the rep: that step, or a response to read. */
   act: PersonPaceAct;
+  /** Another step due now, such as the email beside a manual LinkedIn step. */
+  also?: PersonPaceAlso;
   /** Working days past due, on the oldest step not done. */
   late_days: PersonPaceLateDays;
   state: PersonPaceState;

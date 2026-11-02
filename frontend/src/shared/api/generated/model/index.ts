@@ -1642,6 +1642,7 @@ export * from './personMailboxes';
 export * from './personMailboxesState';
 export * from './personPace';
 export * from './personPaceAct';
+export * from './personPaceAlso';
 export * from './personPaceLateDays';
 export * from './personPaceState';
 export * from './personPaceStep';

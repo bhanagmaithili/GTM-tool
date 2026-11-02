@@ -26426,6 +26426,17 @@
             "description": "What's waiting on the rep: that step, or a response to read.",
             "title": "Act"
           },
+          "also": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaceStep"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Another step due now, such as the email beside a manual LinkedIn step."
+          },
           "late_days": {
             "anyOf": [
               {
@@ -26450,7 +26461,10 @@
               "meeting",
               "paused",
               "finished",
-              "none"
+              "none",
+              "do_not_contact",
+              "opted_out",
+              "account_inactive"
             ],
             "title": "State",
             "type": "string"
