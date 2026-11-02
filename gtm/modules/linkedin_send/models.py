@@ -13,14 +13,14 @@ from gtm.platform.db import Base
 
 
 class LinkedInSendItemRecord(Base):
-    """One approved connection request or message. The text is frozen at approval: changing it means approving it again."""
+    """One approved connection request or message. The text is frozen at approval: changing it means approving it again. No draft means a rep typed it and pressed Send."""
 
     __tablename__ = "linkedin_send_queue"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     rep_user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
     contact_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
-    draft_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    draft_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     campaign_step_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     kind: Mapped[str] = mapped_column(String(10))
     text: Mapped[str] = mapped_column(Text, default="")

@@ -37841,6 +37841,11 @@
             "title": "Approved",
             "type": "integer"
           },
+          "connected": {
+            "description": "Watchtower has checked in from this rep's browser at least once, so it can send for them.",
+            "title": "Connected",
+            "type": "boolean"
+          },
           "mode": {
             "enum": [
               "auto",
@@ -37874,6 +37879,7 @@
         },
         "required": [
           "on",
+          "connected",
           "mode",
           "approved",
           "open_linkedin",
@@ -38180,6 +38186,30 @@
           "warnings"
         ],
         "title": "SendRepView",
+        "type": "object"
+      },
+      "SendTyped": {
+        "description": "A message a rep wrote in the LinkedIn window. Pressing Send is their approval of these exact words.",
+        "properties": {
+          "kind": {
+            "enum": [
+              "connect",
+              "message"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 8000,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "text"
+        ],
+        "title": "SendTyped",
         "type": "object"
       },
       "SendView": {
@@ -38527,6 +38557,26 @@
           "sent_at"
         ],
         "title": "SentStep",
+        "type": "object"
+      },
+      "SentTyped": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "note": {
+            "description": "What happens next, in words for the rep.",
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "note"
+        ],
+        "title": "SentTyped",
         "type": "object"
       },
       "SequenceCreate": {
@@ -55319,6 +55369,60 @@
           }
         },
         "summary": "Get Contact Linkedin Send",
+        "tags": [
+          "linkedin-send"
+        ]
+      }
+    },
+    "/api/v2/linkedin-send/contacts/{contact_id}/send": {
+      "post": {
+        "description": "Watchtower sends these words from the rep's own LinkedIn, in their working hours and inside their limits.",
+        "operationId": "send_typed_linkedin",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "contact_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Contact Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendTyped"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SentTyped"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send Typed Linkedin",
         "tags": [
           "linkedin-send"
         ]

@@ -96,7 +96,8 @@ async def test_a_manual_linkedin_task_can_be_late_and_stops_being_once_done(api,
     await due(db_session, linkedin, LONG_AGO)
 
     pace = await pace_of(api, db_session, contact)
-    assert (pace["state"], pace["step"]["kind"], pace["step"]["draft_id"]) == ("late", "linkedin", None)
+    note = await db_session.scalar(text("SELECT id FROM outreach_draft WHERE run_id = :id"), {"id": linkedin.id})
+    assert (pace["state"], pace["step"]["kind"], pace["step"]["draft_id"]) == ("late", "linkedin", str(note))
 
     assert await engine.complete_task(db_session, linkedin.task_id)
     pace = await pace_of(api, db_session, contact)
@@ -337,8 +338,8 @@ async def test_the_email_a_campaign_waits_on_is_linked_beside_a_manual_linkedin_
     await due(db_session, email_run, timedelta(hours=1))
 
     pace = await pace_of(api, db_session, contact)
-    draft = await draft_of(db_session, contact)
-    assert (pace["act"], pace["step"]["kind"], pace["also"]["kind"], pace["also"]["draft_id"]) == ("step", "linkedin", "email", str(draft.id))
+    draft_id = await db_session.scalar(text("SELECT id FROM outreach_draft WHERE run_id = :id"), {"id": email_run.id})
+    assert (pace["act"], pace["step"]["kind"], pace["also"]["kind"], pace["also"]["draft_id"]) == ("step", "linkedin", "email", str(draft_id))
 
     # Not due yet, it isn't offered.
     await due(db_session, email_run, -timedelta(days=2))

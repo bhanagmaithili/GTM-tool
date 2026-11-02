@@ -150,6 +150,9 @@ async def schedule_next(session: AsyncSession, enrollment: EnrollmentRecord, *, 
             session.add(side)
             await session.flush()
             side.task_id = await task_for(session, enrollment, step, side, now, manual_linkedin=True)
+            # The note is still written for them, to copy across or approve on Review & send.
+            _, account, sender = await person(session, enrollment)
+            session.add(outreach_making.blank_draft(enrollment, side, step, contact.id, contact.company_id, thread=None, values=merge_values(contact, account, sender), conf=conf, now=now))
             continue
         jitter = random.randint(0, 25) if step.kind in ("email", "instantly") and not reviewed else 0
         due = timing.due_after(base, step.wait_amount, step.wait_unit, tz, window, jitter)
@@ -279,6 +282,11 @@ async def complete_task(session: AsyncSession, task_id: uuid.UUID, *, contact_id
     run = (await session.scalars(select(RunRecord).where(RunRecord.task_id == task_id, RunRecord.status.in_(OPEN_RUN)))).first()
     if run is not None:
         await advance(session, run, status="done", outcome=outcome, at=now)
+        return True
+    # A manual LinkedIn step beside the campaign: it's been sent by hand, so its note can't be approved and sent again.
+    beside = (await session.scalars(select(RunRecord).where(RunRecord.task_id == task_id, RunRecord.outcome == MANUAL_TASK))).first()
+    if beside is not None:
+        await outreach_making.close_for_run(session, beside.id, "done", now)
     return True
 
 

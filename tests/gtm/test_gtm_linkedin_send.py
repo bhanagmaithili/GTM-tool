@@ -114,7 +114,8 @@ async def test_someone_watchtower_doesnt_send_for_keeps_the_manual_step(db_sessi
     contact = await person(db_session, rep, company, "Dana")
     sequence = await sequence_with(db_session, rep, [connect_step(), email_step(1)])
     await enrolled(db_session, rep, sequence, contact)
-    assert (await draft_of(db_session, contact)).channel == "email"
+    # The note is still written, to copy across, and nothing waits for Watchtower.
+    assert sorted((await db_session.scalars(select(OutreachDraftRecord.channel).where(OutreachDraftRecord.contact_id == contact))).all()) == ["email", "linkedin_connect"]
     assert await db_session.scalar(select(_q.id).where(_q.contact_id == contact)) is None
 
 
