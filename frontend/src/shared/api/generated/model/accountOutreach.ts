@@ -15,8 +15,12 @@ export interface AccountOutreach {
   late_detail: AccountOutreachLateDetail;
   /** People whose latest answer was negative, as on the People tab. */
   negative: number;
+  /** Everyone at the account, as on the People tab. */
+  people: number;
   /** People whose latest answer was positive, as on the People tab. */
   positive: number;
+  /** People touched at all, in a campaign or not, as on the People tab. */
+  reached: number;
   status: AccountOutreachStatus;
   /** Touches planned across everyone in a campaign here. Steps that can't run for someone aren't counted. */
   total: number;

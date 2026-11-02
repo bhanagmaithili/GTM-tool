@@ -29,7 +29,9 @@ import type {
   SendForMe,
   SendLimits,
   SendOverview,
-  SendRepChange
+  SendRepChange,
+  SendTyped,
+  SentTyped
 } from '.././model';
 
 import { apiFetch } from '../../http';
@@ -140,6 +142,79 @@ export function useGetContactLinkedinSend<TData = Awaited<ReturnType<typeof getC
 
 
 /**
+ * Watchtower sends these words from the rep's own LinkedIn, in their working hours and inside their limits.
+ * @summary Send Typed Linkedin
+ */
+export const getSendTypedLinkedinUrl = (contactId: string,) => {
+
+
+  
+
+  return `/api/v2/linkedin-send/contacts/${contactId}/send`
+}
+
+export const sendTypedLinkedin = async (contactId: string,
+    sendTyped: SendTyped, options?: RequestInit): Promise<SentTyped> => {
+  
+  return apiFetch<SentTyped>(getSendTypedLinkedinUrl(contactId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      sendTyped,)
+  }
+);}
+
+
+
+
+export const getSendTypedLinkedinMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendTypedLinkedin>>, TError,{contactId: string;data: SendTyped}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof sendTypedLinkedin>>, TError,{contactId: string;data: SendTyped}, TContext> => {
+
+const mutationKey = ['sendTypedLinkedin'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof sendTypedLinkedin>>, {contactId: string;data: SendTyped}> = (props) => {
+          const {contactId,data} = props ?? {};
+
+          return  sendTypedLinkedin(contactId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SendTypedLinkedinMutationResult = NonNullable<Awaited<ReturnType<typeof sendTypedLinkedin>>>
+    export type SendTypedLinkedinMutationBody = SendTyped
+    export type SendTypedLinkedinMutationError = HTTPValidationError
+
+    /**
+ * @summary Send Typed Linkedin
+ */
+export const useSendTypedLinkedin = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendTypedLinkedin>>, TError,{contactId: string;data: SendTyped}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof sendTypedLinkedin>>,
+        TError,
+        {contactId: string;data: SendTyped},
+        TContext
+      > => {
+
+      const mutationOptions = getSendTypedLinkedinMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary Get My Linkedin Send
  */
 export const getGetMyLinkedinSendUrl = () => {

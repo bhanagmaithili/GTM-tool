@@ -4,32 +4,67 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
-import type { FeedbackItemHandledAt } from './feedbackItemHandledAt';
-import type { FeedbackItemHandledBy } from './feedbackItemHandledBy';
-import type { FeedbackItemNote } from './feedbackItemNote';
+import type { FeedbackItemAiReadAt } from './feedbackItemAiReadAt';
+import type { FeedbackItemApprovedAt } from './feedbackItemApprovedAt';
+import type { FeedbackItemApprovedBy } from './feedbackItemApprovedBy';
+import type { FeedbackItemApprovedSolution } from './feedbackItemApprovedSolution';
+import type { FeedbackItemBlockedQuestion } from './feedbackItemBlockedQuestion';
+import type { FeedbackItemBranch } from './feedbackItemBranch';
+import type { FeedbackItemCategory } from './feedbackItemCategory';
+import type { FeedbackItemCommitSha } from './feedbackItemCommitSha';
+import type { FeedbackItemDueAt } from './feedbackItemDueAt';
+import type { FeedbackItemDuplicateOf } from './feedbackItemDuplicateOf';
+import type { FeedbackItemLiveAt } from './feedbackItemLiveAt';
+import type { FeedbackItemProposedSolution } from './feedbackItemProposedSolution';
 import type { FeedbackItemSender } from './feedbackItemSender';
-import type { FeedbackItemStatus } from './feedbackItemStatus';
+import type { FeedbackItemStage } from './feedbackItemStage';
+import type { FeedbackItemSuggestedDuplicateOf } from './feedbackItemSuggestedDuplicateOf';
+import type { FeedbackItemSuggestedDuplicateReason } from './feedbackItemSuggestedDuplicateReason';
 import type { FeedbackItemText } from './feedbackItemText';
+import type { FeedbackItemTitle } from './feedbackItemTitle';
+import type { FeedbackItemTrack } from './feedbackItemTrack';
 import type { FeedbackItemTranscript } from './feedbackItemTranscript';
 import type { FeedbackItemTranscriptError } from './feedbackItemTranscriptError';
 import type { FeedbackItemTranscriptStatus } from './feedbackItemTranscriptStatus';
 import type { FeedbackItemViewingAs } from './feedbackItemViewingAs';
+import type { FeedbackItemWhatChanged } from './feedbackItemWhatChanged';
+import type { FeedbackItemWhereToCheck } from './feedbackItemWhereToCheck';
 
 export interface FeedbackItem {
+  ai_read_at: FeedbackItemAiReadAt;
+  also_raised_by: string[];
+  approved_at: FeedbackItemApprovedAt;
+  approved_by: FeedbackItemApprovedBy;
+  approved_solution: FeedbackItemApprovedSolution;
+  blocked_question: FeedbackItemBlockedQuestion;
+  branch: FeedbackItemBranch;
+  category: FeedbackItemCategory;
+  comments: number;
+  commit_sha: FeedbackItemCommitSha;
   created_at: string;
-  handled_at: FeedbackItemHandledAt;
-  handled_by: FeedbackItemHandledBy;
+  due_at: FeedbackItemDueAt;
+  duplicate_of: FeedbackItemDuplicateOf;
   has_audio: boolean;
+  /** The title, or the start of what they said until someone gives it one. */
+  heading: string;
   id: string;
-  note: FeedbackItemNote;
+  live_at: FeedbackItemLiveAt;
   page: string;
+  proposed_solution: FeedbackItemProposedSolution;
   /** Always the real person, even when they were viewing as someone. */
   sender: FeedbackItemSender;
-  status: FeedbackItemStatus;
+  stage: FeedbackItemStage;
+  /** The AI's guess, for a reviewer to confirm. Nothing folds by itself. */
+  suggested_duplicate_of: FeedbackItemSuggestedDuplicateOf;
+  suggested_duplicate_reason: FeedbackItemSuggestedDuplicateReason;
   text: FeedbackItemText;
+  title: FeedbackItemTitle;
+  track: FeedbackItemTrack;
   transcript: FeedbackItemTranscript;
   transcript_error: FeedbackItemTranscriptError;
   transcript_status: FeedbackItemTranscriptStatus;
   /** Who they were viewing as when they sent it. */
   viewing_as: FeedbackItemViewingAs;
+  what_changed: FeedbackItemWhatChanged;
+  where_to_check: FeedbackItemWhereToCheck;
 }

@@ -24,13 +24,30 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AgentLive,
+  AgentLiveResult,
+  AgentProgressInput,
+  AgentTask,
+  AgentTasks,
   BodySendFeedback,
-  FeedbackChange,
+  FeedbackAccessBody,
+  FeedbackAccessView,
+  FeedbackActivityItem,
+  FeedbackAiSwitch,
+  FeedbackCommentIn,
+  FeedbackDuplicateOf,
+  FeedbackEdit,
   FeedbackItem,
+  FeedbackKeyCreated,
+  FeedbackKeyNew,
+  FeedbackKeyView,
   FeedbackList,
+  FeedbackMove,
+  FeedbackRef,
   FeedbackSent,
   FeedbackSummary,
   GetFeedbackParams,
+  GetOpenFeedbackParams,
   HTTPValidationError
 } from '.././model';
 
@@ -229,6 +246,943 @@ export const useSendFeedback = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * @summary Get Feedback Access
+ */
+export const getGetFeedbackAccessUrl = () => {
+
+
+  
+
+  return `/api/v2/feedback/access`
+}
+
+export const getFeedbackAccess = async ( options?: RequestInit): Promise<FeedbackAccessView> => {
+  
+  return apiFetch<FeedbackAccessView>(getGetFeedbackAccessUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetFeedbackAccessQueryKey = () => {
+    return [
+    `/api/v2/feedback/access`
+    ] as const;
+    }
+
+    
+export const getGetFeedbackAccessQueryOptions = <TData = Awaited<ReturnType<typeof getFeedbackAccess>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFeedbackAccess>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetFeedbackAccessQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFeedbackAccess>>> = ({ signal }) => getFeedbackAccess({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getFeedbackAccess>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetFeedbackAccessQueryResult = NonNullable<Awaited<ReturnType<typeof getFeedbackAccess>>>
+export type GetFeedbackAccessQueryError = unknown
+
+
+export function useGetFeedbackAccess<TData = Awaited<ReturnType<typeof getFeedbackAccess>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFeedbackAccess>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFeedbackAccess>>,
+          TError,
+          Awaited<ReturnType<typeof getFeedbackAccess>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetFeedbackAccess<TData = Awaited<ReturnType<typeof getFeedbackAccess>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFeedbackAccess>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFeedbackAccess>>,
+          TError,
+          Awaited<ReturnType<typeof getFeedbackAccess>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetFeedbackAccess<TData = Awaited<ReturnType<typeof getFeedbackAccess>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFeedbackAccess>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Feedback Access
+ */
+
+export function useGetFeedbackAccess<TData = Awaited<ReturnType<typeof getFeedbackAccess>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFeedbackAccess>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetFeedbackAccessQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * @summary Save Feedback Access
+ */
+export const getSaveFeedbackAccessUrl = () => {
+
+
+  
+
+  return `/api/v2/feedback/access`
+}
+
+export const saveFeedbackAccess = async (feedbackAccessBody: FeedbackAccessBody, options?: RequestInit): Promise<FeedbackAccessView> => {
+  
+  return apiFetch<FeedbackAccessView>(getSaveFeedbackAccessUrl(),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      feedbackAccessBody,)
+  }
+);}
+
+
+
+
+export const getSaveFeedbackAccessMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveFeedbackAccess>>, TError,{data: FeedbackAccessBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveFeedbackAccess>>, TError,{data: FeedbackAccessBody}, TContext> => {
+
+const mutationKey = ['saveFeedbackAccess'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveFeedbackAccess>>, {data: FeedbackAccessBody}> = (props) => {
+          const {data} = props ?? {};
+
+          return  saveFeedbackAccess(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveFeedbackAccessMutationResult = NonNullable<Awaited<ReturnType<typeof saveFeedbackAccess>>>
+    export type SaveFeedbackAccessMutationBody = FeedbackAccessBody
+    export type SaveFeedbackAccessMutationError = HTTPValidationError
+
+    /**
+ * @summary Save Feedback Access
+ */
+export const useSaveFeedbackAccess = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveFeedbackAccess>>, TError,{data: FeedbackAccessBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof saveFeedbackAccess>>,
+        TError,
+        {data: FeedbackAccessBody},
+        TContext
+      > => {
+
+      const mutationOptions = getSaveFeedbackAccessMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Switch Feedback Ai Read
+ */
+export const getSwitchFeedbackAiReadUrl = () => {
+
+
+  
+
+  return `/api/v2/feedback/access/ai-read`
+}
+
+export const switchFeedbackAiRead = async (feedbackAiSwitch: FeedbackAiSwitch, options?: RequestInit): Promise<FeedbackAccessView> => {
+  
+  return apiFetch<FeedbackAccessView>(getSwitchFeedbackAiReadUrl(),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      feedbackAiSwitch,)
+  }
+);}
+
+
+
+
+export const getSwitchFeedbackAiReadMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof switchFeedbackAiRead>>, TError,{data: FeedbackAiSwitch}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof switchFeedbackAiRead>>, TError,{data: FeedbackAiSwitch}, TContext> => {
+
+const mutationKey = ['switchFeedbackAiRead'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof switchFeedbackAiRead>>, {data: FeedbackAiSwitch}> = (props) => {
+          const {data} = props ?? {};
+
+          return  switchFeedbackAiRead(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SwitchFeedbackAiReadMutationResult = NonNullable<Awaited<ReturnType<typeof switchFeedbackAiRead>>>
+    export type SwitchFeedbackAiReadMutationBody = FeedbackAiSwitch
+    export type SwitchFeedbackAiReadMutationError = HTTPValidationError
+
+    /**
+ * @summary Switch Feedback Ai Read
+ */
+export const useSwitchFeedbackAiRead = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof switchFeedbackAiRead>>, TError,{data: FeedbackAiSwitch}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof switchFeedbackAiRead>>,
+        TError,
+        {data: FeedbackAiSwitch},
+        TContext
+      > => {
+
+      const mutationOptions = getSwitchFeedbackAiReadMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * What's built and waiting for a deploy, for the live key.
+ * @summary Get Feedback Built
+ */
+export const getGetFeedbackBuiltUrl = () => {
+
+
+  
+
+  return `/api/v2/feedback/agent/built`
+}
+
+export const getFeedbackBuilt = async ( options?: RequestInit): Promise<AgentTasks> => {
+  
+  return apiFetch<AgentTasks>(getGetFeedbackBuiltUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetFeedbackBuiltQueryKey = () => {
+    return [
+    `/api/v2/feedback/agent/built`
+    ] as const;
+    }
+
+    
+export const getGetFeedbackBuiltQueryOptions = <TData = Awaited<ReturnType<typeof getFeedbackBuilt>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFeedbackBuilt>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetFeedbackBuiltQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFeedbackBuilt>>> = ({ signal }) => getFeedbackBuilt({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getFeedbackBuilt>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetFeedbackBuiltQueryResult = NonNullable<Awaited<ReturnType<typeof getFeedbackBuilt>>>
+export type GetFeedbackBuiltQueryError = unknown
+
+
+export function useGetFeedbackBuilt<TData = Awaited<ReturnType<typeof getFeedbackBuilt>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFeedbackBuilt>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFeedbackBuilt>>,
+          TError,
+          Awaited<ReturnType<typeof getFeedbackBuilt>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetFeedbackBuilt<TData = Awaited<ReturnType<typeof getFeedbackBuilt>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFeedbackBuilt>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFeedbackBuilt>>,
+          TError,
+          Awaited<ReturnType<typeof getFeedbackBuilt>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetFeedbackBuilt<TData = Awaited<ReturnType<typeof getFeedbackBuilt>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFeedbackBuilt>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Feedback Built
+ */
+
+export function useGetFeedbackBuilt<TData = Awaited<ReturnType<typeof getFeedbackBuilt>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFeedbackBuilt>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetFeedbackBuiltQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * After a deploy's been checked, for the live key. Refused unless the build named is the one this server is running. It tells everyone who raised it, once.
+ * @summary Mark Feedback Live
+ */
+export const getMarkFeedbackLiveUrl = () => {
+
+
+  
+
+  return `/api/v2/feedback/agent/live`
+}
+
+export const markFeedbackLive = async (agentLive: AgentLive, options?: RequestInit): Promise<AgentLiveResult> => {
+  
+  return apiFetch<AgentLiveResult>(getMarkFeedbackLiveUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      agentLive,)
+  }
+);}
+
+
+
+
+export const getMarkFeedbackLiveMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markFeedbackLive>>, TError,{data: AgentLive}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof markFeedbackLive>>, TError,{data: AgentLive}, TContext> => {
+
+const mutationKey = ['markFeedbackLive'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markFeedbackLive>>, {data: AgentLive}> = (props) => {
+          const {data} = props ?? {};
+
+          return  markFeedbackLive(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MarkFeedbackLiveMutationResult = NonNullable<Awaited<ReturnType<typeof markFeedbackLive>>>
+    export type MarkFeedbackLiveMutationBody = AgentLive
+    export type MarkFeedbackLiveMutationError = HTTPValidationError
+
+    /**
+ * @summary Mark Feedback Live
+ */
+export const useMarkFeedbackLive = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markFeedbackLive>>, TError,{data: AgentLive}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof markFeedbackLive>>,
+        TError,
+        {data: AgentLive},
+        TContext
+      > => {
+
+      const mutationOptions = getMarkFeedbackLiveMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * The approved work to build next, for the build key.
+ * @summary Get Feedback Agent Tasks
+ */
+export const getGetFeedbackAgentTasksUrl = () => {
+
+
+  
+
+  return `/api/v2/feedback/agent/tasks`
+}
+
+export const getFeedbackAgentTasks = async ( options?: RequestInit): Promise<AgentTasks> => {
+  
+  return apiFetch<AgentTasks>(getGetFeedbackAgentTasksUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetFeedbackAgentTasksQueryKey = () => {
+    return [
+    `/api/v2/feedback/agent/tasks`
+    ] as const;
+    }
+
+    
+export const getGetFeedbackAgentTasksQueryOptions = <TData = Awaited<ReturnType<typeof getFeedbackAgentTasks>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFeedbackAgentTasks>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetFeedbackAgentTasksQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFeedbackAgentTasks>>> = ({ signal }) => getFeedbackAgentTasks({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getFeedbackAgentTasks>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetFeedbackAgentTasksQueryResult = NonNullable<Awaited<ReturnType<typeof getFeedbackAgentTasks>>>
+export type GetFeedbackAgentTasksQueryError = unknown
+
+
+export function useGetFeedbackAgentTasks<TData = Awaited<ReturnType<typeof getFeedbackAgentTasks>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFeedbackAgentTasks>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFeedbackAgentTasks>>,
+          TError,
+          Awaited<ReturnType<typeof getFeedbackAgentTasks>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetFeedbackAgentTasks<TData = Awaited<ReturnType<typeof getFeedbackAgentTasks>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFeedbackAgentTasks>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFeedbackAgentTasks>>,
+          TError,
+          Awaited<ReturnType<typeof getFeedbackAgentTasks>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetFeedbackAgentTasks<TData = Awaited<ReturnType<typeof getFeedbackAgentTasks>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFeedbackAgentTasks>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Feedback Agent Tasks
+ */
+
+export function useGetFeedbackAgentTasks<TData = Awaited<ReturnType<typeof getFeedbackAgentTasks>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFeedbackAgentTasks>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetFeedbackAgentTasksQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * @summary Report Feedback Progress
+ */
+export const getReportFeedbackProgressUrl = (feedbackId: string,) => {
+
+
+  
+
+  return `/api/v2/feedback/agent/${feedbackId}/progress`
+}
+
+export const reportFeedbackProgress = async (feedbackId: string,
+    agentProgressInput: AgentProgressInput, options?: RequestInit): Promise<AgentTask> => {
+  
+  return apiFetch<AgentTask>(getReportFeedbackProgressUrl(feedbackId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      agentProgressInput,)
+  }
+);}
+
+
+
+
+export const getReportFeedbackProgressMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reportFeedbackProgress>>, TError,{feedbackId: string;data: AgentProgressInput}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reportFeedbackProgress>>, TError,{feedbackId: string;data: AgentProgressInput}, TContext> => {
+
+const mutationKey = ['reportFeedbackProgress'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reportFeedbackProgress>>, {feedbackId: string;data: AgentProgressInput}> = (props) => {
+          const {feedbackId,data} = props ?? {};
+
+          return  reportFeedbackProgress(feedbackId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReportFeedbackProgressMutationResult = NonNullable<Awaited<ReturnType<typeof reportFeedbackProgress>>>
+    export type ReportFeedbackProgressMutationBody = AgentProgressInput
+    export type ReportFeedbackProgressMutationError = HTTPValidationError
+
+    /**
+ * @summary Report Feedback Progress
+ */
+export const useReportFeedbackProgress = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reportFeedbackProgress>>, TError,{feedbackId: string;data: AgentProgressInput}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof reportFeedbackProgress>>,
+        TError,
+        {feedbackId: string;data: AgentProgressInput},
+        TContext
+      > => {
+
+      const mutationOptions = getReportFeedbackProgressMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Get Feedback Keys
+ */
+export const getGetFeedbackKeysUrl = () => {
+
+
+  
+
+  return `/api/v2/feedback/keys`
+}
+
+export const getFeedbackKeys = async ( options?: RequestInit): Promise<FeedbackKeyView[]> => {
+  
+  return apiFetch<FeedbackKeyView[]>(getGetFeedbackKeysUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetFeedbackKeysQueryKey = () => {
+    return [
+    `/api/v2/feedback/keys`
+    ] as const;
+    }
+
+    
+export const getGetFeedbackKeysQueryOptions = <TData = Awaited<ReturnType<typeof getFeedbackKeys>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFeedbackKeys>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetFeedbackKeysQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFeedbackKeys>>> = ({ signal }) => getFeedbackKeys({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getFeedbackKeys>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetFeedbackKeysQueryResult = NonNullable<Awaited<ReturnType<typeof getFeedbackKeys>>>
+export type GetFeedbackKeysQueryError = unknown
+
+
+export function useGetFeedbackKeys<TData = Awaited<ReturnType<typeof getFeedbackKeys>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFeedbackKeys>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFeedbackKeys>>,
+          TError,
+          Awaited<ReturnType<typeof getFeedbackKeys>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetFeedbackKeys<TData = Awaited<ReturnType<typeof getFeedbackKeys>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFeedbackKeys>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFeedbackKeys>>,
+          TError,
+          Awaited<ReturnType<typeof getFeedbackKeys>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetFeedbackKeys<TData = Awaited<ReturnType<typeof getFeedbackKeys>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFeedbackKeys>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Feedback Keys
+ */
+
+export function useGetFeedbackKeys<TData = Awaited<ReturnType<typeof getFeedbackKeys>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFeedbackKeys>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetFeedbackKeysQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * @summary Create Feedback Key
+ */
+export const getCreateFeedbackKeyUrl = () => {
+
+
+  
+
+  return `/api/v2/feedback/keys`
+}
+
+export const createFeedbackKey = async (feedbackKeyNew: FeedbackKeyNew, options?: RequestInit): Promise<FeedbackKeyCreated> => {
+  
+  return apiFetch<FeedbackKeyCreated>(getCreateFeedbackKeyUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      feedbackKeyNew,)
+  }
+);}
+
+
+
+
+export const getCreateFeedbackKeyMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createFeedbackKey>>, TError,{data: FeedbackKeyNew}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createFeedbackKey>>, TError,{data: FeedbackKeyNew}, TContext> => {
+
+const mutationKey = ['createFeedbackKey'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createFeedbackKey>>, {data: FeedbackKeyNew}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createFeedbackKey(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateFeedbackKeyMutationResult = NonNullable<Awaited<ReturnType<typeof createFeedbackKey>>>
+    export type CreateFeedbackKeyMutationBody = FeedbackKeyNew
+    export type CreateFeedbackKeyMutationError = HTTPValidationError
+
+    /**
+ * @summary Create Feedback Key
+ */
+export const useCreateFeedbackKey = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createFeedbackKey>>, TError,{data: FeedbackKeyNew}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createFeedbackKey>>,
+        TError,
+        {data: FeedbackKeyNew},
+        TContext
+      > => {
+
+      const mutationOptions = getCreateFeedbackKeyMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Revoke Feedback Key
+ */
+export const getRevokeFeedbackKeyUrl = (keyId: string,) => {
+
+
+  
+
+  return `/api/v2/feedback/keys/${keyId}`
+}
+
+export const revokeFeedbackKey = async (keyId: string, options?: RequestInit): Promise<void> => {
+  
+  return apiFetch<void>(getRevokeFeedbackKeyUrl(keyId),
+  {      
+    ...options,
+    method: 'DELETE'
+    
+    
+  }
+);}
+
+
+
+
+export const getRevokeFeedbackKeyMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeFeedbackKey>>, TError,{keyId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof revokeFeedbackKey>>, TError,{keyId: string}, TContext> => {
+
+const mutationKey = ['revokeFeedbackKey'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof revokeFeedbackKey>>, {keyId: string}> = (props) => {
+          const {keyId} = props ?? {};
+
+          return  revokeFeedbackKey(keyId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RevokeFeedbackKeyMutationResult = NonNullable<Awaited<ReturnType<typeof revokeFeedbackKey>>>
+    
+    export type RevokeFeedbackKeyMutationError = HTTPValidationError
+
+    /**
+ * @summary Revoke Feedback Key
+ */
+export const useRevokeFeedbackKey = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeFeedbackKey>>, TError,{keyId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof revokeFeedbackKey>>,
+        TError,
+        {keyId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getRevokeFeedbackKeyMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * What a duplicate can be folded into.
+ * @summary Get Open Feedback
+ */
+export const getGetOpenFeedbackUrl = (params?: GetOpenFeedbackParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/feedback/open?${stringifiedParams}` : `/api/v2/feedback/open`
+}
+
+export const getOpenFeedback = async (params?: GetOpenFeedbackParams, options?: RequestInit): Promise<FeedbackRef[]> => {
+  
+  return apiFetch<FeedbackRef[]>(getGetOpenFeedbackUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetOpenFeedbackQueryKey = (params?: GetOpenFeedbackParams,) => {
+    return [
+    `/api/v2/feedback/open`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getGetOpenFeedbackQueryOptions = <TData = Awaited<ReturnType<typeof getOpenFeedback>>, TError = HTTPValidationError>(params?: GetOpenFeedbackParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOpenFeedback>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetOpenFeedbackQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getOpenFeedback>>> = ({ signal }) => getOpenFeedback(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getOpenFeedback>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetOpenFeedbackQueryResult = NonNullable<Awaited<ReturnType<typeof getOpenFeedback>>>
+export type GetOpenFeedbackQueryError = HTTPValidationError
+
+
+export function useGetOpenFeedback<TData = Awaited<ReturnType<typeof getOpenFeedback>>, TError = HTTPValidationError>(
+ params: undefined |  GetOpenFeedbackParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOpenFeedback>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getOpenFeedback>>,
+          TError,
+          Awaited<ReturnType<typeof getOpenFeedback>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetOpenFeedback<TData = Awaited<ReturnType<typeof getOpenFeedback>>, TError = HTTPValidationError>(
+ params?: GetOpenFeedbackParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOpenFeedback>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getOpenFeedback>>,
+          TError,
+          Awaited<ReturnType<typeof getOpenFeedback>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetOpenFeedback<TData = Awaited<ReturnType<typeof getOpenFeedback>>, TError = HTTPValidationError>(
+ params?: GetOpenFeedbackParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOpenFeedback>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Open Feedback
+ */
+
+export function useGetOpenFeedback<TData = Awaited<ReturnType<typeof getOpenFeedback>>, TError = HTTPValidationError>(
+ params?: GetOpenFeedbackParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOpenFeedback>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetOpenFeedbackQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
  * @summary Get Feedback Summary
  */
 export const getGetFeedbackSummaryUrl = () => {
@@ -329,9 +1283,9 @@ export function useGetFeedbackSummary<TData = Awaited<ReturnType<typeof getFeedb
 
 
 /**
- * @summary Change Feedback
+ * @summary Edit Feedback
  */
-export const getChangeFeedbackUrl = (feedbackId: string,) => {
+export const getEditFeedbackUrl = (feedbackId: string,) => {
 
 
   
@@ -339,27 +1293,27 @@ export const getChangeFeedbackUrl = (feedbackId: string,) => {
   return `/api/v2/feedback/${feedbackId}`
 }
 
-export const changeFeedback = async (feedbackId: string,
-    feedbackChange: FeedbackChange, options?: RequestInit): Promise<FeedbackItem> => {
+export const editFeedback = async (feedbackId: string,
+    feedbackEdit: FeedbackEdit, options?: RequestInit): Promise<FeedbackItem> => {
   
-  return apiFetch<FeedbackItem>(getChangeFeedbackUrl(feedbackId),
+  return apiFetch<FeedbackItem>(getEditFeedbackUrl(feedbackId),
   {      
     ...options,
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', ...options?.headers },
     body: JSON.stringify(
-      feedbackChange,)
+      feedbackEdit,)
   }
 );}
 
 
 
 
-export const getChangeFeedbackMutationOptions = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeFeedback>>, TError,{feedbackId: string;data: FeedbackChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof changeFeedback>>, TError,{feedbackId: string;data: FeedbackChange}, TContext> => {
+export const getEditFeedbackMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof editFeedback>>, TError,{feedbackId: string;data: FeedbackEdit}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof editFeedback>>, TError,{feedbackId: string;data: FeedbackEdit}, TContext> => {
 
-const mutationKey = ['changeFeedback'];
+const mutationKey = ['editFeedback'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
@@ -369,10 +1323,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof changeFeedback>>, {feedbackId: string;data: FeedbackChange}> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof editFeedback>>, {feedbackId: string;data: FeedbackEdit}> = (props) => {
           const {feedbackId,data} = props ?? {};
 
-          return  changeFeedback(feedbackId,data,requestOptions)
+          return  editFeedback(feedbackId,data,requestOptions)
         }
 
         
@@ -380,27 +1334,127 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
   return  { mutationFn, ...mutationOptions }}
 
-    export type ChangeFeedbackMutationResult = NonNullable<Awaited<ReturnType<typeof changeFeedback>>>
-    export type ChangeFeedbackMutationBody = FeedbackChange
-    export type ChangeFeedbackMutationError = HTTPValidationError
+    export type EditFeedbackMutationResult = NonNullable<Awaited<ReturnType<typeof editFeedback>>>
+    export type EditFeedbackMutationBody = FeedbackEdit
+    export type EditFeedbackMutationError = HTTPValidationError
 
     /**
- * @summary Change Feedback
+ * @summary Edit Feedback
  */
-export const useChangeFeedback = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeFeedback>>, TError,{feedbackId: string;data: FeedbackChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+export const useEditFeedback = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof editFeedback>>, TError,{feedbackId: string;data: FeedbackEdit}, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof changeFeedback>>,
+        Awaited<ReturnType<typeof editFeedback>>,
         TError,
-        {feedbackId: string;data: FeedbackChange},
+        {feedbackId: string;data: FeedbackEdit},
         TContext
       > => {
 
-      const mutationOptions = getChangeFeedbackMutationOptions(options);
+      const mutationOptions = getEditFeedbackMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * @summary Get Feedback Activity
+ */
+export const getGetFeedbackActivityUrl = (feedbackId: string,) => {
+
+
+  
+
+  return `/api/v2/feedback/${feedbackId}/activity`
+}
+
+export const getFeedbackActivity = async (feedbackId: string, options?: RequestInit): Promise<FeedbackActivityItem[]> => {
+  
+  return apiFetch<FeedbackActivityItem[]>(getGetFeedbackActivityUrl(feedbackId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetFeedbackActivityQueryKey = (feedbackId?: string,) => {
+    return [
+    `/api/v2/feedback/${feedbackId}/activity`
+    ] as const;
+    }
+
+    
+export const getGetFeedbackActivityQueryOptions = <TData = Awaited<ReturnType<typeof getFeedbackActivity>>, TError = HTTPValidationError>(feedbackId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFeedbackActivity>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetFeedbackActivityQueryKey(feedbackId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFeedbackActivity>>> = ({ signal }) => getFeedbackActivity(feedbackId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(feedbackId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getFeedbackActivity>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetFeedbackActivityQueryResult = NonNullable<Awaited<ReturnType<typeof getFeedbackActivity>>>
+export type GetFeedbackActivityQueryError = HTTPValidationError
+
+
+export function useGetFeedbackActivity<TData = Awaited<ReturnType<typeof getFeedbackActivity>>, TError = HTTPValidationError>(
+ feedbackId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFeedbackActivity>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFeedbackActivity>>,
+          TError,
+          Awaited<ReturnType<typeof getFeedbackActivity>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetFeedbackActivity<TData = Awaited<ReturnType<typeof getFeedbackActivity>>, TError = HTTPValidationError>(
+ feedbackId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFeedbackActivity>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFeedbackActivity>>,
+          TError,
+          Awaited<ReturnType<typeof getFeedbackActivity>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetFeedbackActivity<TData = Awaited<ReturnType<typeof getFeedbackActivity>>, TError = HTTPValidationError>(
+ feedbackId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFeedbackActivity>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Feedback Activity
+ */
+
+export function useGetFeedbackActivity<TData = Awaited<ReturnType<typeof getFeedbackActivity>>, TError = HTTPValidationError>(
+ feedbackId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFeedbackActivity>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetFeedbackActivityQueryOptions(feedbackId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
  * @summary Get Feedback Audio
  */
 export const getGetFeedbackAudioUrl = (feedbackId: string,) => {
@@ -500,3 +1554,360 @@ export function useGetFeedbackAudio<TData = Awaited<ReturnType<typeof getFeedbac
 
 
 
+/**
+ * @summary Comment On Feedback
+ */
+export const getCommentOnFeedbackUrl = (feedbackId: string,) => {
+
+
+  
+
+  return `/api/v2/feedback/${feedbackId}/comments`
+}
+
+export const commentOnFeedback = async (feedbackId: string,
+    feedbackCommentIn: FeedbackCommentIn, options?: RequestInit): Promise<FeedbackActivityItem> => {
+  
+  return apiFetch<FeedbackActivityItem>(getCommentOnFeedbackUrl(feedbackId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      feedbackCommentIn,)
+  }
+);}
+
+
+
+
+export const getCommentOnFeedbackMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commentOnFeedback>>, TError,{feedbackId: string;data: FeedbackCommentIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof commentOnFeedback>>, TError,{feedbackId: string;data: FeedbackCommentIn}, TContext> => {
+
+const mutationKey = ['commentOnFeedback'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof commentOnFeedback>>, {feedbackId: string;data: FeedbackCommentIn}> = (props) => {
+          const {feedbackId,data} = props ?? {};
+
+          return  commentOnFeedback(feedbackId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CommentOnFeedbackMutationResult = NonNullable<Awaited<ReturnType<typeof commentOnFeedback>>>
+    export type CommentOnFeedbackMutationBody = FeedbackCommentIn
+    export type CommentOnFeedbackMutationError = HTTPValidationError
+
+    /**
+ * @summary Comment On Feedback
+ */
+export const useCommentOnFeedback = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commentOnFeedback>>, TError,{feedbackId: string;data: FeedbackCommentIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof commentOnFeedback>>,
+        TError,
+        {feedbackId: string;data: FeedbackCommentIn},
+        TContext
+      > => {
+
+      const mutationOptions = getCommentOnFeedbackMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Mark Feedback Duplicate
+ */
+export const getMarkFeedbackDuplicateUrl = (feedbackId: string,) => {
+
+
+  
+
+  return `/api/v2/feedback/${feedbackId}/duplicate`
+}
+
+export const markFeedbackDuplicate = async (feedbackId: string,
+    feedbackDuplicateOf: FeedbackDuplicateOf, options?: RequestInit): Promise<FeedbackItem> => {
+  
+  return apiFetch<FeedbackItem>(getMarkFeedbackDuplicateUrl(feedbackId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      feedbackDuplicateOf,)
+  }
+);}
+
+
+
+
+export const getMarkFeedbackDuplicateMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markFeedbackDuplicate>>, TError,{feedbackId: string;data: FeedbackDuplicateOf}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof markFeedbackDuplicate>>, TError,{feedbackId: string;data: FeedbackDuplicateOf}, TContext> => {
+
+const mutationKey = ['markFeedbackDuplicate'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markFeedbackDuplicate>>, {feedbackId: string;data: FeedbackDuplicateOf}> = (props) => {
+          const {feedbackId,data} = props ?? {};
+
+          return  markFeedbackDuplicate(feedbackId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MarkFeedbackDuplicateMutationResult = NonNullable<Awaited<ReturnType<typeof markFeedbackDuplicate>>>
+    export type MarkFeedbackDuplicateMutationBody = FeedbackDuplicateOf
+    export type MarkFeedbackDuplicateMutationError = HTTPValidationError
+
+    /**
+ * @summary Mark Feedback Duplicate
+ */
+export const useMarkFeedbackDuplicate = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markFeedbackDuplicate>>, TError,{feedbackId: string;data: FeedbackDuplicateOf}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof markFeedbackDuplicate>>,
+        TError,
+        {feedbackId: string;data: FeedbackDuplicateOf},
+        TContext
+      > => {
+
+      const mutationOptions = getMarkFeedbackDuplicateMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Move Feedback
+ */
+export const getMoveFeedbackUrl = (feedbackId: string,) => {
+
+
+  
+
+  return `/api/v2/feedback/${feedbackId}/move`
+}
+
+export const moveFeedback = async (feedbackId: string,
+    feedbackMove: FeedbackMove, options?: RequestInit): Promise<FeedbackItem> => {
+  
+  return apiFetch<FeedbackItem>(getMoveFeedbackUrl(feedbackId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      feedbackMove,)
+  }
+);}
+
+
+
+
+export const getMoveFeedbackMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof moveFeedback>>, TError,{feedbackId: string;data: FeedbackMove}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof moveFeedback>>, TError,{feedbackId: string;data: FeedbackMove}, TContext> => {
+
+const mutationKey = ['moveFeedback'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof moveFeedback>>, {feedbackId: string;data: FeedbackMove}> = (props) => {
+          const {feedbackId,data} = props ?? {};
+
+          return  moveFeedback(feedbackId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MoveFeedbackMutationResult = NonNullable<Awaited<ReturnType<typeof moveFeedback>>>
+    export type MoveFeedbackMutationBody = FeedbackMove
+    export type MoveFeedbackMutationError = HTTPValidationError
+
+    /**
+ * @summary Move Feedback
+ */
+export const useMoveFeedback = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof moveFeedback>>, TError,{feedbackId: string;data: FeedbackMove}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof moveFeedback>>,
+        TError,
+        {feedbackId: string;data: FeedbackMove},
+        TContext
+      > => {
+
+      const mutationOptions = getMoveFeedbackMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Dismiss Feedback Duplicate
+ */
+export const getDismissFeedbackDuplicateUrl = (feedbackId: string,) => {
+
+
+  
+
+  return `/api/v2/feedback/${feedbackId}/not-a-duplicate`
+}
+
+export const dismissFeedbackDuplicate = async (feedbackId: string, options?: RequestInit): Promise<FeedbackItem> => {
+  
+  return apiFetch<FeedbackItem>(getDismissFeedbackDuplicateUrl(feedbackId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getDismissFeedbackDuplicateMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof dismissFeedbackDuplicate>>, TError,{feedbackId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof dismissFeedbackDuplicate>>, TError,{feedbackId: string}, TContext> => {
+
+const mutationKey = ['dismissFeedbackDuplicate'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof dismissFeedbackDuplicate>>, {feedbackId: string}> = (props) => {
+          const {feedbackId} = props ?? {};
+
+          return  dismissFeedbackDuplicate(feedbackId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DismissFeedbackDuplicateMutationResult = NonNullable<Awaited<ReturnType<typeof dismissFeedbackDuplicate>>>
+    
+    export type DismissFeedbackDuplicateMutationError = HTTPValidationError
+
+    /**
+ * @summary Dismiss Feedback Duplicate
+ */
+export const useDismissFeedbackDuplicate = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof dismissFeedbackDuplicate>>, TError,{feedbackId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof dismissFeedbackDuplicate>>,
+        TError,
+        {feedbackId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getDismissFeedbackDuplicateMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Read Feedback Again
+ */
+export const getReadFeedbackAgainUrl = (feedbackId: string,) => {
+
+
+  
+
+  return `/api/v2/feedback/${feedbackId}/read-again`
+}
+
+export const readFeedbackAgain = async (feedbackId: string, options?: RequestInit): Promise<FeedbackItem> => {
+  
+  return apiFetch<FeedbackItem>(getReadFeedbackAgainUrl(feedbackId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getReadFeedbackAgainMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof readFeedbackAgain>>, TError,{feedbackId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof readFeedbackAgain>>, TError,{feedbackId: string}, TContext> => {
+
+const mutationKey = ['readFeedbackAgain'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof readFeedbackAgain>>, {feedbackId: string}> = (props) => {
+          const {feedbackId} = props ?? {};
+
+          return  readFeedbackAgain(feedbackId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReadFeedbackAgainMutationResult = NonNullable<Awaited<ReturnType<typeof readFeedbackAgain>>>
+    
+    export type ReadFeedbackAgainMutationError = HTTPValidationError
+
+    /**
+ * @summary Read Feedback Again
+ */
+export const useReadFeedbackAgain = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof readFeedbackAgain>>, TError,{feedbackId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof readFeedbackAgain>>,
+        TError,
+        {feedbackId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getReadFeedbackAgainMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    

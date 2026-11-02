@@ -103,6 +103,7 @@ describe("startup check", () => {
     await waitFor(() => expect(probe()).toBe("user:admin"));
     expect(localStorage.getItem("beacon_token")).toBe("admin-own");
     expect(localStorage.getItem("beacon_impersonator_token")).toBeNull();
+    expect(screen.getByRole("status")).toHaveTextContent("Your view as a teammate ended");
   });
 
   it("signs out completely when the admin's own token is gone", async () => {
@@ -123,6 +124,7 @@ describe("startup check", () => {
     meByToken["admin-own"] = admin;
     renderAuth();
     await waitFor(() => expect(probe()).toBe("user:rep viewed-by:admin"));
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 });
 

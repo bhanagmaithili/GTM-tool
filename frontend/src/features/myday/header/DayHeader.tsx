@@ -23,10 +23,6 @@ interface Props {
   stepCount: number;
   tasksHref: string;
   canAct: boolean;
-  isMe: boolean;
-  personName: string | null;
-  impersonating: boolean;
-  personSwitch: ReactNode;
   alert: ReactNode;
   onShowTab: (tab: "do" | "approve") => void;
   onNewTask: () => void;
@@ -69,16 +65,15 @@ function Count({ children, onClick, to, danger }: { children: ReactNode; onClick
 }
 
 /** Whose day, how much of it there is, and the one thing to start with. */
-export function DayHeader({ title, date, counts, primary, dialCount, stepCount, tasksHref, canAct, isMe, personName, impersonating, personSwitch, alert, onShowTab, onNewTask, onSteps, onDial, onShortcuts }: Props) {
+export function DayHeader({ title, date, counts, primary, dialCount, stepCount, tasksHref, canAct, alert, onShowTab, onNewTask, onSteps, onDial, onShortcuts }: Props) {
   const showDialInMenu = canAct && dialCount > 0 && !primary?.label.startsWith("Start calling");
   return (
-    <header className={cn("flex flex-col gap-1", impersonating && "pt-8")}>
+    <header className="flex flex-col gap-1">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <h1 className="min-w-0 text-base font-semibold text-fg">
           {title} <span className="font-normal text-fg-subtle">· {date}</span>
         </h1>
         <div className="flex items-center gap-1.5">
-          {personSwitch}
           {primary && canAct ? <HeaderButton primary={primary} ink={false} className="max-md:hidden" /> : null}
           {primary && !canAct ? (
             <Greyed className="max-md:hidden">
@@ -140,7 +135,6 @@ export function DayHeader({ title, date, counts, primary, dialCount, stepCount, 
         ) : null}
       </p>
       {canAct ? alert : null}
-      {!isMe || impersonating ? <p className="text-xs text-fg-muted">Viewing {personName ?? "their"}'s day · read-only</p> : null}
       {primary && canAct ? (
         <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:hidden">
           <HeaderButton primary={primary} ink className="w-full" />

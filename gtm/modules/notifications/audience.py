@@ -26,7 +26,7 @@ def _reach(spec: dict[str, Any], details: dict[str, Any], settings: Notification
     fallback = clean_emails(settings.fallback_emails)
     if spec.get("owner"):
         if owner:
-            found.add(owner["email"], "You own this." if owner.get("role") == "ae" else "You're the SDR, and there's no AE on this.")
+            found.add(owner["email"], owner.get("why") or ("You own this." if owner.get("role") == "ae" else "You're the SDR, and there's no AE on this."))
         else:
             for email in fallback:
                 found.add(email, "Nobody owns this, and you're on the fallback list.")

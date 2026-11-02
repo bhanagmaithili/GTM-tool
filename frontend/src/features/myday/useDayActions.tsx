@@ -28,8 +28,6 @@ import { IntentSheet } from "./sheets/IntentSheet";
 import { CloseDatesSheet, DealsSheet } from "./sheets/ListSheets";
 import { QualifyDialog } from "./sheets/QualifyDialog";
 
-const WEEK = 7 * 86_400_000;
-
 type Open =
   | { window: "notes"; meeting: { id: string; title: string } }
   | { window: "brief"; meeting: Meeting }
@@ -75,11 +73,16 @@ export function useDayActions({ now, canAct, morningHour, onOpenTask, onOpenStep
   const current = queue.findIndex((entry) => entry.prospectId === work.call?.prospectId);
   const following = current >= 0 ? queue[current + 1] : undefined;
 
-  const snoozeAll = async (tasks: TaskItem[]) => {
-    const until = new Date(now.getTime() + WEEK);
+  const snoozeAll = async (tasks: TaskItem[], until: Date) => {
     const { done, failed } = await eachLimited(tasks, 4, (task) => updateTask(task.id, { due_at: until.toISOString() }));
     refreshTasks();
-    toast[failed ? "error" : "success"](failed ? `${done} moved, ${failed} didn't` : `${done} moved to next week`);
+    if (failed) {
+      toast.error(`${done} moved, ${failed} didn't`);
+      return;
+    }
+    const when = until.toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" });
+    const undo = () => void eachLimited(tasks, 4, (task) => updateTask(task.id, { due_at: task.due_at ?? null })).then(() => refreshTasks());
+    toast.success(`${done} moved to ${when}`, { action: { label: "Undo", onClick: undo } });
   };
   const allDone = async (tasks: TaskItem[]) => {
     const progress = toast.loading(`Marking ${tasks.length} done…`);
@@ -177,7 +180,7 @@ export function useDayActions({ now, canAct, morningHour, onOpenTask, onOpenStep
         .catch((error: unknown) => toast.error(error instanceof Error ? error.message : "It wasn't marked done"));
     },
     allDone: (tasks) => setOpen({ window: "all_done", tasks }),
-    snoozeAll: (tasks) => void snoozeAll(tasks),
+    snoozeAll: (tasks, until) => void snoozeAll(tasks, until),
   };
 
   const close = () => setOpen(null);

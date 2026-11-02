@@ -2,19 +2,18 @@ import { CalendarClock, ChevronRight, CircleCheck, ClipboardCheck, Layers, Phone
 import { useState, type ReactNode } from "react";
 
 import { ZippyMark } from "@/features/zippy/ZippyMark";
-import type { AlertView, CloseDate, TaskItem } from "@/shared/api/generated/model";
+import type { AlertView, CloseDate } from "@/shared/api/generated/model";
 import { cn } from "@/shared/lib/cn";
 import { Button, MenuItem } from "@/shared/ui";
 import { dialOf } from "./buildQueue";
-import type { QueueEntry } from "./group";
+import { isCallGroup, tasksOf, type QueueEntry } from "./group";
 import { partsFor } from "./kinds";
-import type { Ink, RowContext, RowParts } from "./kinds/shared";
+import { snoozeChoices, type Ink, type RowContext, type RowParts } from "./kinds/shared";
 import { QueueRow } from "./QueueRow";
 import type { DealRow, QueueItem } from "./types";
 
 type Group = Extract<QueueEntry, { type: "group" }>;
 
-const tasksOf = (items: QueueItem[]): TaskItem[] => items.flatMap((item) => (item.kind === "task" || item.kind === "step" || item.kind === "commitment" ? [item.source] : []));
 const alertsOf = (items: QueueItem[]): AlertView[] => items.flatMap((item) => (item.kind === "intent" ? [item.source] : []));
 const dealsOf = (items: QueueItem[]): DealRow[] => items.flatMap((item) => (item.kind === "cooling" || item.kind === "deal_move" ? [item.source] : []));
 const closeDatesOf = (items: QueueItem[]): CloseDate[] => items.flatMap((item) => (item.kind === "close_date" ? [item.source] : []));
@@ -93,14 +92,13 @@ export function QueueGroupRow({ group, ctx, focused, ink, onFocus, tour, tourInn
     title,
     subtitle: names(items),
     primary: primaryOf(group, ctx, () => setOpen(true)),
+    // On a day you can only read, nothing can be managed, and the button still shows, greyed like the rest.
+    snooze: isCallGroup(group) && (manageable.length || !ctx.canAct) ? snoozeChoices(ctx, (until) => ctx.snoozeAll(manageable, until), "Snooze all until") : undefined,
     menu:
       key === "close_dates" ? (
         <MenuItem onSelect={ctx.skipCloseDatesThisWeek}>Not this week</MenuItem>
       ) : key === "warm_followups" && manageable.length ? (
-        <>
-          <MenuItem onSelect={() => ctx.snoozeAll(manageable)}>Snooze all 1 week</MenuItem>
-          <MenuItem onSelect={() => ctx.allDone(manageable)}>Mark all done</MenuItem>
-        </>
+        <MenuItem onSelect={() => ctx.allDone(manageable)}>Mark all done</MenuItem>
       ) : undefined,
     label: title,
   };

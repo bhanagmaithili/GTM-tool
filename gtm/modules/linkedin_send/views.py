@@ -76,7 +76,7 @@ async def for_me(session: AsyncSession, rep_id: uuid.UUID, now: datetime) -> Sen
     approved = await session.scalar(select(func.count()).select_from(_q).where(_q.rep_user_id == rep_id, _q.status == APPROVED)) or 0
     paused = rep.paused_until if rep and rep.paused_until and rep.paused_until > now else None
     quiet = rep is None or rep.last_poll_at is None or now - rep.last_poll_at > NO_POLL_NUDGE
-    return SendForMe(on=on, mode=rep.mode if rep else "auto", approved=approved, open_linkedin=on and approved > 0 and paused is None and quiet and send_settings.in_hours(limits, rep, now), paused_until=paused)
+    return SendForMe(on=on, connected=send_settings.has_watchtower(rep), mode=rep.mode if rep else "auto", approved=approved, open_linkedin=on and approved > 0 and paused is None and quiet and send_settings.in_hours(limits, rep, now), paused_until=paused)
 
 
 async def for_contact(session: AsyncSession, contact_id: uuid.UUID) -> SendForContact:

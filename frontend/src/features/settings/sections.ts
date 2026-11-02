@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { Activity, AlertTriangle, BarChart2, BellRing, BookOpen, Bot, BrainCircuit, Radar, Cable, Database, GraduationCap, CalendarDays, Clock, Inbox, Layers, PenLine, ListChecks, MessageSquare, Plug, Repeat, Route, ScrollText, Send, ShieldCheck, Target, Trash2, Users, BadgeCheck, Library } from "lucide-react";
+import { Activity, AlertTriangle, BarChart2, BellRing, BookOpen, Bot, BrainCircuit, Radar, Cable, Database, GraduationCap, CalendarDays, Clock, Inbox, Layers, PenLine, ListChecks, MessageSquare, Plug, Repeat, Route, ScrollText, Send, ShieldCheck, Target, Trash2, Users, BadgeCheck, Library, MessagesSquare } from "lucide-react";
 
 export type SectionKey =
   | "email"
@@ -8,6 +8,7 @@ export type SectionKey =
   | "general"
   | "team"
   | "permissions"
+  | "feedback"
   | "pipeline"
   | "fields"
   | "plan"
@@ -276,6 +277,15 @@ export const SECTIONS: SectionInfo[] = [
     access: "admin",
   },
   { key: "trash", label: "Trash", group: "Admin tools", icon: Trash2, summary: "Restore deleted accounts and deals; see who deleted a prospect.", keywords: "deleted restore trash undo prospect who deleted", access: "admin" },
+  {
+    key: "feedback",
+    label: "Feedback",
+    group: "Team & access",
+    icon: MessagesSquare,
+    summary: "Who can see the Feedback board, who reviews it and who approves work for development.",
+    keywords: "feedback board reviewers approvers roadmap",
+    access: "admin",
+  },
   {
     key: "audit",
     label: "Access log",

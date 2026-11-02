@@ -5,7 +5,7 @@ import { useState, type ReactNode } from "react";
 import type { AccountDetail, AccountOptions, AccountPatch, TeamMember } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
 import { tagAccounts } from "@/shared/api/legacyAccounts";
-import { formatNumber } from "@/shared/lib/format";
+import { formatDate, formatNumber } from "@/shared/lib/format";
 import { usePreference } from "@/shared/session/preferences";
 import { Button, InlineEdit, Popover, PopoverContent, PopoverTrigger, SourceNote, Tag, Tooltip, toast } from "@/shared/ui";
 import { OwnerCell } from "./AccountCells";
@@ -207,6 +207,12 @@ export function AccountDetailsPanel({ account, options, team, owners, canEdit, s
               <Tooltip content="From before the agents. It isn't the rule Sourcing 1 uses.">
                 <p className="py-1.5 text-sm text-fg-muted">{account.icp_score ? `${account.icp_score}${account.icp_tier ? ` · ${account.icp_tier}` : ""}` : "—"}</p>
               </Tooltip>
+            </Row>
+            <Row label="Added">
+              <p className="py-1.5 text-sm text-fg-muted">
+                {formatDate(account.created_at)}
+                {account.created_by_name ? ` by ${account.created_by_name}` : ""}
+              </p>
             </Row>
           </>
         ) : null}

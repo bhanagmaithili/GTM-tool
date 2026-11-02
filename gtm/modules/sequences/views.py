@@ -11,8 +11,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.outreach.linkedin_rules import CONNECTED_OR_LATER, WAITING_ACCEPT
-from gtm.modules.outreach.models import ContactLinkedInLinkRecord
+from gtm.modules.outreach.models import ContactLinkedInLinkRecord, OutreachDraftRecord
 from gtm.modules.outreach.pause_models import CampaignPauseRecord
+from gtm.modules.outreach.vocabulary import LINKEDIN_CHANNELS
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.mailboxes.models import connections
 from gtm.modules.sequences import engine, rules
@@ -66,7 +67,7 @@ def _as_seen(run: RunRecord, task: Any | None, waiting_on_them: set[uuid.UUID]) 
     return {"completed": "done", "dismissed": "skipped"}.get(task.status, "waiting")
 
 
-def _run_view(run: RunRecord | None, step: StepRecord | None, number: int, values: dict[str, str], waiting_on_them: set[uuid.UUID], reviewed: bool = False, task: Any | None = None) -> RunView:
+def _run_view(run: RunRecord | None, step: StepRecord | None, number: int, values: dict[str, str], waiting_on_them: set[uuid.UUID], reviewed: bool = False, task: Any | None = None, written: dict[uuid.UUID, str] | None = None) -> RunView:
     kind = run.kind if run else step.kind if step else "task"
     status = _as_seen(run, task, waiting_on_them) if run else "planned"
     beside = bool(run and run.outcome == MANUAL_TASK and task is not None)
@@ -81,6 +82,9 @@ def _run_view(run: RunRecord | None, step: StepRecord | None, number: int, value
             subject, body = render(content.get("subject"), values)[0] or None, render(content.get("body"), values)[0] or None
     elif step is not None:
         subject, body = render(step.title, values)[0] or None, render(step.notes, values)[0] or None
+    # The note the writer made for this LinkedIn step, for the window to copy.
+    if run and written and written.get(run.id):
+        body = written[run.id]
     open_email = kind == "email" and status in ("scheduled", "waiting", "attention", "planned")
     return RunView(
         id=run.id if run else None, number=number, kind=kind, kind_label=KINDS.get(kind, kind), status=status,
@@ -105,7 +109,8 @@ async def enrollment_view(session: AsyncSession, enrollment: EnrollmentRecord) -
     reviewed = bool(sequence and sequence.reviewed)
     side = await _side_tasks(session, [enrollment.id])
     waiting_on_them = await _waiting_on_them(session, [enrollment])
-    views = [_run_view(runs.get(n), steps[n - 1] if n <= len(steps) else None, n, values, waiting_on_them, reviewed, side.get((enrollment.id, runs[n].step_id)) if n in runs else None) for n in numbers if n in runs or open_]
+    written = dict((await session.execute(select(OutreachDraftRecord.run_id, OutreachDraftRecord.body).where(OutreachDraftRecord.enrollment_id == enrollment.id, OutreachDraftRecord.channel.in_(LINKEDIN_CHANNELS), OutreachDraftRecord.body.is_not(None)))).tuples().all())
+    views = [_run_view(runs.get(n), steps[n - 1] if n <= len(steps) else None, n, values, waiting_on_them, reviewed, side.get((enrollment.id, runs[n].step_id)) if n in runs else None, written) for n in numbers if n in runs or open_]
     if enrollment.status == "paused":
         # Nothing's due while it waits, whatever date a step still carries, and its tasks have gone.
         views = [view.model_copy(update={"status_label": "On hold", "due_at": None, "task_id": None}) if view.status in OPEN_RUN else view for view in views]

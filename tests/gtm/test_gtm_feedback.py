@@ -1,4 +1,4 @@
-"""Give feedback: anyone can send it, as themselves, and only the people the rule names can read it."""
+"""Give feedback: anyone can send it, as themselves, and only the people named for the board can read it."""
 from __future__ import annotations
 
 import uuid
@@ -17,6 +17,7 @@ from tests.gtm.factories import bearer, make_user, token_for
 
 pytestmark = pytest.mark.asyncio
 _REVIEWERS = ("rakesh@beacon.li", "sarthak@beacon.li", "annie@beacon.li")
+_ROLES = {"rakesh@beacon.li": "ceo", "sarthak@beacon.li": "superadmin", "annie@beacon.li": "admin"}
 
 
 def _bearer(user_id: uuid.UUID, *, viewing_as: uuid.UUID | None = None) -> dict[str, str]:
@@ -26,7 +27,7 @@ def _bearer(user_id: uuid.UUID, *, viewing_as: uuid.UUID | None = None) -> dict[
 
 
 async def _people(db_session) -> dict[str, uuid.UUID]:
-    found = {email: await make_user(db_session, role="admin", email=email, name=email.split("@")[0].title()) for email in _REVIEWERS}
+    found = {email: await make_user(db_session, role=_ROLES[email], email=email, name=email.split("@")[0].title()) for email in _REVIEWERS}
     found["rep"] = await make_user(db_session, role="ae", email="ada.rep@beacon.li", name="Ada Rep")
     found["other_admin"] = await make_user(db_session, role="sales_head", email="john.head@beacon.li", name="John Head")
     await db_session.flush()
@@ -47,7 +48,7 @@ async def test_a_rep_sends_it_and_all_three_get_the_bell_and_the_email(api, db_s
 
     row = await db_session.get(FeedbackRecord, uuid.UUID(sent.json()["id"]))
     assert row.sender_id == people["rep"] and row.viewing_as_id is None and row.page == "/deals/abc?tab=x"
-    assert row.text == "The filter forgets what I picked." and row.status == "new" and row.created_at is not None
+    assert row.text == "The filter forgets what I picked." and row.stage == "review" and row.created_at is not None
 
     bells = (await db_session.execute(text("SELECT user_id, title, body, action_payload FROM notifications WHERE type = 'feedback_received'"))).all()
     assert {bell.user_id for bell in bells} == {people[email] for email in _REVIEWERS}
@@ -133,67 +134,56 @@ async def test_a_transcript_that_fails_or_never_comes_keeps_the_recording(api, d
     assert (await api.get(f"/api/v2/feedback/{row.id}/audio", headers=_bearer(people["annie@beacon.li"]))).status_code == 200
 
 
-async def test_only_the_people_on_the_rule_see_it_and_not_through_view_as(api, db_session):
+async def test_only_the_named_people_see_the_board_and_not_through_view_as(api, db_session):
     people = await _people(db_session)
     await api.post("/api/v2/feedback", headers=_bearer(people["rep"]), data={"page": "/", "text": "Mine"})
 
+    nothing = {"can_see": False, "can_review": False, "can_approve": False, "to_do": 0, "ai_read_on": False}
     for who in ("rep", "other_admin"):
         assert (await api.get("/api/v2/feedback", headers=_bearer(people[who]))).status_code == 403
-        assert (await api.get("/api/v2/feedback/summary", headers=_bearer(people[who]))).json() == {"can_review": False, "new": 0}
+        assert (await api.get("/api/v2/feedback/summary", headers=_bearer(people[who]))).json() == nothing
     assert (await api.get("/api/v2/feedback", headers=_bearer(people["annie@beacon.li"]))).status_code == 200
-    assert (await api.get("/api/v2/feedback/summary", headers=_bearer(people["annie@beacon.li"]))).json() == {"can_review": True, "new": 1}
+    assert (await api.get("/api/v2/feedback/summary", headers=_bearer(people["annie@beacon.li"]))).json() == {"can_see": True, "can_review": False, "can_approve": False, "to_do": 0, "ai_read_on": False}
+    assert (await api.get("/api/v2/feedback/summary", headers=_bearer(people["sarthak@beacon.li"]))).json() == {"can_see": True, "can_review": True, "can_approve": False, "to_do": 1, "ai_read_on": False}
+    assert (await api.get("/api/v2/feedback/summary", headers=_bearer(people["rakesh@beacon.li"]))).json() == {"can_see": True, "can_review": True, "can_approve": True, "to_do": 1, "ai_read_on": False}
 
-    # John, admin-level, viewing as Annie doesn't get her page.
+    # John, admin-level, viewing as Annie doesn't get her board.
     viewing = _bearer(people["other_admin"], viewing_as=people["annie@beacon.li"])
     assert (await api.get("/api/v2/feedback", headers=viewing)).status_code == 403
-    assert (await api.get("/api/v2/feedback/summary", headers=viewing)).json()["can_review"] is False
+    assert (await api.get("/api/v2/feedback/summary", headers=viewing)).json() == nothing
 
 
-async def test_adding_someone_to_the_rule_opens_the_page_to_them(api, db_session):
+async def test_adding_someone_to_the_rule_tells_them_but_doesnt_open_the_board(api, db_session):
     people = await _people(db_session)
     rule = await db_session.scalar(select(NotificationRuleRecord).where(NotificationRuleRecord.key == "feedback_received"))
     rule.recipients = {"emails": [*_REVIEWERS, "john.head@beacon.li"]}
     await db_session.flush()
-    assert (await api.get("/api/v2/feedback", headers=_bearer(people["other_admin"]))).status_code == 200
+    assert (await api.get("/api/v2/feedback", headers=_bearer(people["other_admin"]))).status_code == 403
+    await api.post("/api/v2/feedback", headers=_bearer(people["rep"]), data={"page": "/", "text": "Mine"})
+    sends = (await db_session.scalars(select(NotificationSendRecord).where(NotificationSendRecord.event == FEEDBACK_RECEIVED))).all()
+    assert "john.head@beacon.li" in {send.recipients[0] for send in sends}
 
 
-async def test_status_and_note_are_saved_with_who_and_when(api, db_session):
-    people = await _people(db_session)
-    sent = await api.post("/api/v2/feedback", headers=_bearer(people["rep"]), data={"page": "/", "text": "Mine"})
-    item_id = sent.json()["id"]
-    annie = _bearer(people["annie@beacon.li"])
-
-    changed = await api.patch(f"/api/v2/feedback/{item_id}", headers=annie, json={"status": "in_progress", "note": " Looking at it. "})
-    assert changed.status_code == 200, changed.text
-    assert changed.json()["status"] == "in_progress" and changed.json()["note"] == "Looking at it." and changed.json()["handled_by"] == "Annie"
-
-    # A status change alone leaves the note alone, and a blank note clears it.
-    assert (await api.patch(f"/api/v2/feedback/{item_id}", headers=annie, json={"status": "done"})).json()["note"] == "Looking at it."
-    assert (await api.patch(f"/api/v2/feedback/{item_id}", headers=annie, json={"note": ""})).json()["note"] is None
-
-    assert (await api.patch(f"/api/v2/feedback/{item_id}", headers=_bearer(people["rep"]), json={"status": "done"})).status_code == 403
-    assert (await api.patch(f"/api/v2/feedback/{uuid.uuid4()}", headers=annie, json={"status": "done"})).status_code == 404
-    assert (await api.patch(f"/api/v2/feedback/{item_id}", headers=annie, json={"status": "lost"})).status_code == 422
-
-
-async def test_the_page_lists_everything_newest_first_and_filters(api, db_session):
+async def test_the_board_lists_each_tab_and_counts_them_all(api, db_session):
     people = await _people(db_session)
     now = utc_now_naive()
-    for index, status in enumerate(("new", "in_progress", "done", "new")):
-        db_session.add(FeedbackRecord(id=uuid.uuid4(), sender_id=people["rep"], page="/", text=f"Number {index}", status=status, created_at=now + timedelta(minutes=index)))
+    for index, stage in enumerate(("review", "roadmap", "review", "ready", "waiting_approval", "live", "ignored", "duplicate", "built")):
+        db_session.add(FeedbackRecord(id=uuid.uuid4(), sender_id=people["rep"], page="/", text=f"Number {index}", stage=stage, created_at=now + timedelta(minutes=index)))
     await db_session.flush()
     rakesh = _bearer(people["rakesh@beacon.li"])
 
-    everything = (await api.get("/api/v2/feedback", headers=rakesh)).json()
-    assert [item["text"] for item in everything["items"]] == ["Number 3", "Number 2", "Number 1", "Number 0"]
-    assert everything["total"] == 4 and everything["counts"] == {"new": 2, "in_progress": 1, "done": 1}
+    review = (await api.get("/api/v2/feedback", headers=rakesh)).json()
+    assert [item["text"] for item in review["items"]] == ["Number 2", "Number 0"]
+    assert review["total"] == 2 and review["counts"] == {"review": 2, "roadmap": 1, "ready": 3, "live": 1, "closed": 2}
 
-    filtered = (await api.get("/api/v2/feedback", headers=rakesh, params={"status": "new"})).json()
-    assert [item["text"] for item in filtered["items"]] == ["Number 3", "Number 0"]
-    assert filtered["total"] == 2 and filtered["counts"]["done"] == 1
+    ready = (await api.get("/api/v2/feedback", headers=rakesh, params={"tab": "ready"})).json()
+    assert [item["stage"] for item in ready["items"]] == ["waiting_approval", "ready", "built"]
+    closed = (await api.get("/api/v2/feedback", headers=rakesh, params={"tab": "closed"})).json()
+    assert {item["stage"] for item in closed["items"]} == {"ignored", "duplicate"}
 
     second = (await api.get("/api/v2/feedback", headers=rakesh, params={"limit": 1, "offset": 1})).json()
-    assert [item["text"] for item in second["items"]] == ["Number 2"] and second["total"] == 4
+    assert [item["text"] for item in second["items"]] == ["Number 0"] and second["total"] == 2
+    assert (await api.get("/api/v2/feedback", headers=rakesh, params={"tab": "nonsense"})).status_code == 422
 
 
 async def test_the_bell_opens_the_feedback_page(api, db_session):

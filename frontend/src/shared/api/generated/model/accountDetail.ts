@@ -96,7 +96,7 @@ export interface AccountDetail {
   marketing_sdr: AccountDetailMarketingSdr;
   name: string;
   outbound_summary: AccountDetailOutboundSummary;
-  /** How its campaigns are going. On the list only, and None with nobody in a campaign. */
+  /** How its campaigns are going and how people answered. On the list only, and None with nobody in a campaign or ever reached. */
   outreach?: AccountDetailOutreach;
   /** The AE; in the Marketing Inbound list (origin=marketing), a shared account's marketing AE. */
   owner: AccountDetailOwner;

@@ -5,8 +5,8 @@ import uuid
 
 from fastapi import APIRouter
 
-from gtm.modules.linkedin_send import health, settings as send_settings, views
-from gtm.modules.linkedin_send.schemas import SendForContact, SendForMe, SendLimits, SendOverview, SendRepChange
+from gtm.modules.linkedin_send import health, settings as send_settings, typed, views
+from gtm.modules.linkedin_send.schemas import SendForContact, SendForMe, SendLimits, SendOverview, SendRepChange, SendTyped, SentTyped
 from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Forbidden
@@ -66,3 +66,11 @@ async def get_my_linkedin_send(session: DbSession, actor: CurrentActor) -> SendF
 @router.get("/contacts/{contact_id}", response_model=SendForContact)
 async def get_contact_linkedin_send(contact_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> SendForContact:
     return await views.for_contact(session, contact_id)
+
+
+@router.post("/contacts/{contact_id}/send", response_model=SentTyped)
+async def send_typed_linkedin(contact_id: uuid.UUID, body: SendTyped, session: DbSession, actor: CurrentActor) -> SentTyped:
+    """Watchtower sends these words from the rep's own LinkedIn, in their working hours and inside their limits."""
+    item = await typed.send(session, actor.user_id, contact_id, body.kind, body.text, utc_now_naive())
+    await session.commit()
+    return SentTyped(id=item.id, note=typed.WAITING)

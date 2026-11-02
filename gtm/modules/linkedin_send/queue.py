@@ -8,7 +8,7 @@ from typing import Any
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.linkedin_send import health, settings as send_settings
+from gtm.modules.linkedin_send import health, settings as send_settings, typed
 from gtm.modules.linkedin_send.models import LinkedInSendItemRecord, LinkedInSendRepRecord
 from gtm.modules.linkedin_send.vocabulary import (
     ALREADY_CONNECTED,
@@ -127,16 +127,16 @@ async def next_items(session: AsyncSession, rep_id: uuid.UUID, limit: int, now: 
         return []
     room = await _room(session, limits, rep, rep_id, now)
     rows = (await session.execute(
-        select(_q, _d, ProspectRecord, EnrollmentRecord).join(_d, _d.id == _q.draft_id).join(ProspectRecord, ProspectRecord.id == _q.contact_id).join(EnrollmentRecord, EnrollmentRecord.id == _d.enrollment_id)
+        select(_q, _d, ProspectRecord, EnrollmentRecord).outerjoin(_d, _d.id == _q.draft_id).join(ProspectRecord, ProspectRecord.id == _q.contact_id).outerjoin(EnrollmentRecord, EnrollmentRecord.id == _d.enrollment_id)
         .where(_q.rep_user_id == rep_id, _q.status == APPROVED, (_q.not_before.is_(None)) | (_q.not_before <= now)).order_by(_q.approved_at, _q.id).with_for_update(of=_q, skip_locked=True)
     )).all()  # fmt: skip
     items = []
     for item, draft, contact, enrollment in rows:
-        if draft.status in _GONE:
+        if draft is not None and draft.status in _GONE:
             item.status, item.updated_at = CANCELLED, now
             continue
         # Held by a pause or a reply, or they've asked not to be contacted: it waits, and it isn't sent.
-        if draft.status != APPROVED or contact.do_not_contact or (enrollment.status != "active" and draft.channel not in REPLY_CHANNELS):
+        if contact.do_not_contact or (draft is not None and (draft.status != APPROVED or (enrollment.status != "active" and draft.channel not in REPLY_CHANNELS))):
             continue
         if len(items) >= limit or room[item.kind] <= 0:
             continue
@@ -167,7 +167,7 @@ async def acknowledge(session: AsyncSession, rep_id: uuid.UUID, item_id: uuid.UU
         return
     if status == SENT and item.status != PICKED:
         raise Unprocessable("That one wasn't handed to Watchtower, so it can't have been sent.")
-    draft = await session.get(_d, item.draft_id)
+    draft = await session.get(_d, item.draft_id) if item.draft_id else None
     rep = await send_settings.rep_of(session, rep_id)
     run = await session.get(RunRecord, draft.run_id) if draft is not None and draft.run_id else None
     item.attempts, item.detail, item.updated_at = item.attempts + 1, (detail or None) and detail[:2000], now
@@ -178,25 +178,41 @@ async def acknowledge(session: AsyncSession, rep_id: uuid.UUID, item_id: uuid.UU
         item.sent_at = sent_at or now
         if draft is not None:
             await linkedin_touch.record_sent(session, draft, rep_id, item.sent_at, via="watchtower")
+        else:
+            await typed.record_sent(session, item, rep_id, item.sent_at)
     elif status == ALREADY_CONNECTED:
         await linkedin_touch.set_link(session, item.contact_id, rep_id, "connected", now)
         contact = await session.get(ProspectRecord, item.contact_id)
         if contact is not None and (contact.linkedin_status or "none") in ("none", "sent"):
             contact.linkedin_status = "accepted"
         await _end_step(session, draft, run, status, now)
+        await _tell_if_typed(session, item, draft, status, now)
     elif status in (NOT_CONNECTED, PROFILE_NOT_FOUND, SKIPPED_BY_REP):
         await _end_step(session, draft, run, status, now)
+        await _tell_if_typed(session, item, draft, status, now)
     elif status in (LIMIT_REACHED, BLOCKED):
-        await back_to_rep(session, draft, STOPPED_NOTE, now)
+        await _back(session, item, draft, status, STOPPED_NOTE, now)
     elif status == FAILED:
         limits = await send_settings.load(session)
         if item.attempts < MAX_TRIES:
             item.status, item.picked_at, item.not_before = APPROVED, None, send_settings.next_working_morning(rep, limits, now)
         else:
-            await back_to_rep(session, draft, FAILED_NOTE, now)
+            await _back(session, item, draft, status, FAILED_NOTE, now)
         if rep.failures_in_row >= FAILURES_BEFORE_PAUSE:
             await _pause_after_failures(session, rep, now)
     await session.commit()
+
+
+async def _back(session: AsyncSession, item: LinkedInSendItemRecord, draft: OutreachDraftRecord | None, status: str, note: str, now: datetime) -> None:
+    if draft is not None:
+        await back_to_rep(session, draft, note, now)
+    else:
+        await _tell_if_typed(session, item, draft, status, now)
+
+
+async def _tell_if_typed(session: AsyncSession, item: LinkedInSendItemRecord, draft: OutreachDraftRecord | None, status: str, now: datetime) -> None:
+    if draft is None and status != SKIPPED_BY_REP:
+        await typed.did_not_go(session, item, status, now)
 
 
 async def _end_step(session: AsyncSession, draft: OutreachDraftRecord | None, run: RunRecord | None, outcome: str, now: datetime) -> None:
@@ -216,9 +232,11 @@ async def sweep(session: AsyncSession, now: datetime) -> int:
         if send_settings.working_days_since(rep, item.approved_at, now) < UNSENT_AFTER_WORKING_DAYS:
             continue
         item.status, item.detail, item.updated_at = CANCELLED, "Not sent in 3 working days.", now
-        draft = await session.get(_d, item.draft_id)
+        draft = await session.get(_d, item.draft_id) if item.draft_id else None
         if draft is not None:
             await back_to_rep(session, draft, NOT_SENT_NOTE, now)
+        else:
+            await typed.did_not_go(session, item, CANCELLED, now)
         returned += 1
     await session.flush()
     return returned

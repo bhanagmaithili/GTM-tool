@@ -57,7 +57,8 @@ async def make_inbox(session, rep: Actor, email: str, *, status: str = "active",
 async def sends_through_watchtower(session, user: uuid.UUID) -> None:
     row = await linkedin_settings.row_of(session)
     row.settings = {**(row.settings or {}), "enabled": True}
-    (await linkedin_settings.rep_of(session, user)).enabled = True
+    rep = await linkedin_settings.rep_of(session, user)
+    rep.enabled, rep.last_poll_at = True, datetime(2026, 11, 2, 18, 0)
     await session.flush()
 
 
@@ -462,14 +463,15 @@ async def test_with_watchtower_off_a_linkedin_step_is_a_manual_task_beside_the_c
     sequence = await sequence_with(db_session, rep, [connect_step(), message_step(1), email_step(1)])
     enrollment = await enrolled(db_session, rep, sequence, contact)
     # The email's waiting straight away. The LinkedIn steps don't hold it up, or a rep with no sender would have no drafts.
-    assert (await draft_of(db_session, contact)).channel == "email"
+    assert await db_session.scalar(text("SELECT count(*) FROM outreach_draft WHERE contact_id = :c AND channel = 'email' AND status = 'draft'"), {"c": contact}) == 1
     runs_of = (await db_session.scalars(select(RunRecord).where(RunRecord.enrollment_id == enrollment.id).order_by(RunRecord.step_number))).all()
     assert [(run.kind, run.status, run.outcome) for run in runs_of] == [("linkedin", "skipped", "manual_task"), ("linkedin", "skipped", "manual_task"), ("email", "waiting", None)]
     titles = (await db_session.execute(text("SELECT title, status FROM tasks WHERE enrollment_id = :id"), {"id": enrollment.id})).all()
     assert [(row.title, row.status) for row in titles] == [("LinkedIn (manual): Dana Lee", "open"), ("LinkedIn (manual): Dana Lee", "open")]
 
     # Someone can do those whenever they get to them, and pausing the campaign takes them off their day.
-    assert await db_session.scalar(text("SELECT count(*) FROM outreach_draft WHERE contact_id = :c AND channel LIKE 'linkedin%'"), {"c": contact}) == 0
+    # Each still gets its note written, for them to copy across.
+    assert await db_session.scalar(text("SELECT count(*) FROM outreach_draft WHERE contact_id = :c AND channel LIKE 'linkedin%'"), {"c": contact}) == 2
     await engine.pause(db_session, enrollment, until=None, reason="Test")
     assert await db_session.scalar(text("SELECT count(*) FROM tasks WHERE enrollment_id = :id AND status = 'open'"), {"id": enrollment.id}) == 0
 

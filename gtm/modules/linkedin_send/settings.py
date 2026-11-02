@@ -58,11 +58,17 @@ def is_on(limits: dict[str, Any], rep: LinkedInSendRepRecord | None) -> bool:
     return bool(limits["enabled"]) and rep is not None and rep.enabled and rep.mode != OFF
 
 
+def has_watchtower(rep: LinkedInSendRepRecord | None) -> bool:
+    """It has checked in from their browser at least once. Turned on without it, a rep's campaign steps would wait on nothing."""
+    return rep is not None and rep.last_poll_at is not None
+
+
 async def sending_on(session: AsyncSession, user_id: uuid.UUID | None) -> bool:
     """Whether this rep's LinkedIn steps go through Watchtower. Otherwise they stay manual tasks."""
     if user_id is None:
         return False
-    return is_on(await load(session), await session.get(LinkedInSendRepRecord, user_id))
+    rep = await session.get(LinkedInSendRepRecord, user_id)
+    return is_on(await load(session), rep) and has_watchtower(rep)
 
 
 def zone_of(rep: LinkedInSendRepRecord | None) -> Any:

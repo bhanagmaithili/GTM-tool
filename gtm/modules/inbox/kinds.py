@@ -49,7 +49,8 @@ KINDS: dict[str, Kind] = {
     "deal_pricing_approval": Kind("Pricing to approve", "action", "urgent"),
     "deal_update_asked": Kind("Update asked for", "action", "urgent"),
     "deal_update_answered": Kind("Update answered", "updates"),
-    "feedback_received": Kind("Feedback", "action"),  # gtm/modules/feedback/service.py
+    "feedback_received": Kind("Feedback", "action"),  # gtm/modules/feedback/tell.py
+    "feedback_needs_you": Kind("Feedback to approve", "action", "urgent"),
     # News.
     "plan_milestone": Kind("Milestone", "updates", "fyi"),  # an alert rule
     "records_added": Kind("Records added", "updates", "fyi"),  # app/services/notifications.py, on an add or import

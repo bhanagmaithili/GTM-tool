@@ -6,9 +6,12 @@
  */
 
 /**
- * What the sidebar needs: whether this person sees the page, and how many are new. Zero for everyone else.
+ * What the sidebar needs: what this person can do on the board, and how much is waiting for them. Nothing for everyone else.
  */
 export interface FeedbackSummary {
+  ai_read_on: boolean;
+  can_approve: boolean;
   can_review: boolean;
-  new: number;
+  can_see: boolean;
+  to_do: number;
 }

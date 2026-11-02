@@ -96,7 +96,8 @@ async def test_a_manual_linkedin_task_can_be_late_and_stops_being_once_done(api,
     await due(db_session, linkedin, LONG_AGO)
 
     pace = await pace_of(api, db_session, contact)
-    assert (pace["state"], pace["step"]["kind"], pace["step"]["draft_id"]) == ("late", "linkedin", None)
+    note = await db_session.scalar(text("SELECT id FROM outreach_draft WHERE run_id = :id"), {"id": linkedin.id})
+    assert (pace["state"], pace["step"]["kind"], pace["step"]["draft_id"]) == ("late", "linkedin", str(note))
 
     assert await engine.complete_task(db_session, linkedin.task_id)
     pace = await pace_of(api, db_session, contact)
@@ -193,6 +194,33 @@ async def test_the_account_list_counts_touches_says_how_its_going_and_filters_an
     # A count leaves out its own filter, so it shows where a click would go.
     assert (summary["outreach_late"], summary["outreach_on_time"], summary["outreach_none"]) == (1, 1, 1)
     assert summary["total"] == 1
+
+
+async def test_an_account_with_no_campaign_still_says_who_was_reached_and_how_they_answered(api, db_session):
+    rep = await rep_actor(db_session)
+    company = await company_for(db_session, rep, name="Listhistory")
+    keen, cross, quiet = [await person(db_session, rep, company, first) for first in ("Keen", "Cross", "Quiet")]
+    await person(db_session, rep, company, "Untouched")
+    at = utc_now_naive() - timedelta(days=30)
+    for contact in (keen, cross, quiet):
+        await email(db_session, contact, at, event="email_sent")
+    await email(db_session, keen, at + timedelta(minutes=1), event="lead_interested")
+    await email(db_session, cross, at + timedelta(minutes=1), event="lead_not_interested")
+    untouched = await company_for(db_session, rep, name="Listuntouched")
+    await person(db_session, rep, untouched, "Nobody")
+    await db_session.commit()
+
+    shown = {item["id"]: item["outreach"] for item in await accounts(api, rep, mine=True)}
+    said = shown[str(company)]
+    assert (said["status"], said["total"], said["done"], said["late"], said["late_detail"]) == ("none", 0, 0, 0, None)
+    assert (said["people"], said["reached"], said["positive"], said["negative"]) == (4, 3, 1, 1)
+    people_tab = (await timeline(api, db_session, account_id=str(company)))["summary"]
+    assert (said["people"], said["reached"], said["positive"], said["negative"]) == (people_tab["people"], people_tab["reached"], people_tab["positive"], people_tab["negative"])
+    assert shown[str(untouched)] is None
+
+    # Saying how people answered doesn't put it in a campaign.
+    assert {item["id"] for item in await accounts(api, rep, mine=True, outreach="none")} == {str(company), str(untouched)}
+    assert await accounts(api, rep, mine=True, outreach="finished") == []
 
 
 async def test_the_people_list_narrows_to_those_running_late(api, db_session):
@@ -310,8 +338,8 @@ async def test_the_email_a_campaign_waits_on_is_linked_beside_a_manual_linkedin_
     await due(db_session, email_run, timedelta(hours=1))
 
     pace = await pace_of(api, db_session, contact)
-    draft = await draft_of(db_session, contact)
-    assert (pace["act"], pace["step"]["kind"], pace["also"]["kind"], pace["also"]["draft_id"]) == ("step", "linkedin", "email", str(draft.id))
+    draft_id = await db_session.scalar(text("SELECT id FROM outreach_draft WHERE run_id = :id"), {"id": email_run.id})
+    assert (pace["act"], pace["step"]["kind"], pace["also"]["kind"], pace["also"]["draft_id"]) == ("step", "linkedin", "email", str(draft_id))
 
     # Not due yet, it isn't offered.
     await due(db_session, email_run, -timedelta(days=2))

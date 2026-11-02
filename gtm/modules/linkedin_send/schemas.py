@@ -137,10 +137,23 @@ class SendForMe(BaseModel):
     """What My day needs."""
 
     on: bool
+    connected: bool = Field(description="Watchtower has checked in from this rep's browser at least once, so it can send for them.")
     mode: Mode
     approved: int
     open_linkedin: bool = Field(description="Approved steps are waiting, it's working hours, and Watchtower hasn't checked in during the last hour.")
     paused_until: UtcDatetime | None
+
+
+class SendTyped(BaseModel):
+    """A message a rep wrote in the LinkedIn window. Pressing Send is their approval of these exact words."""
+
+    kind: Literal["connect", "message"]
+    text: str = Field(max_length=8000)
+
+
+class SentTyped(BaseModel):
+    id: uuid.UUID
+    note: str = Field(description="What happens next, in words for the rep.")
 
 
 class SentStep(BaseModel):
