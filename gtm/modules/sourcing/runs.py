@@ -151,7 +151,7 @@ async def _after_failure(session: AsyncSession, run: StudioRunRecord, now: datet
         await outreach_replies.note_failure(session, run, now)
     elif run.job_slot in DEAL_CYCLE_SLOTS:
         await deal_cycle_intake.note_failure(session, run)
-    elif run.job_slot == rework.SLOT:
+    elif run.job_slot == rework.SLOT and not unknown_domains.is_lookup(run):
         await rework.note_failure(session, run, run.error, now)
 
 
@@ -162,7 +162,7 @@ async def _payload_for(session: AsyncSession, run: StudioRunRecord, now: datetim
         return await event_sweeps.build_payload(session, run, now.date())
     if run.job_slot in PROSPECT_SLOTS:
         return await (prospect_batches.build(session, run, now) if prospect_batches.is_batch(run) else prospect_payload.build(session, run, now))
-    if (run.request or {}).get("mode") == unknown_domains.MODE and (run.request or {}).get("migration_job"):
+    if unknown_domains.is_lookup(run):
         return unknown_domains.build(run)
     if run.job_slot == DRAFTER_SLOT:
         return await outreach_drafter.build(session, run, now)
@@ -214,7 +214,7 @@ async def _start(session: AsyncSession, run: StudioRunRecord, studio: Studio, no
             if not slot.studio_id:
                 raise StudioNotConnected(f"The {run.job_slot} job has no agent ID. An admin can add it in Settings → Agents & Workflows.")
             metadata = {"crm_run_id": str(run.id), "job": run.job_slot, "entity_type": run.entity_type or "", "entity_id": str(run.entity_id or "")}
-            await studio.run_agent(await connection.agent_access(session), agent_id=slot.studio_id, query=text, metadata=metadata)
+            await studio.run_agent(await connection.agent_access(session), agent_id=slot.studio_id, query=unknown_domains.message(run) if unknown_domains.is_lookup(run) else text, metadata=metadata)
         else:
             url = unseal(slot.webhook_sealed)
             if not url:
@@ -260,7 +260,10 @@ def _counts(run: StudioRunRecord, output: dict[str, Any] | None, tally: ingest.T
 
 async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, output: dict[str, Any] | None, error: str | None, now: datetime, partial: bool = False) -> None:
     """End a run and take in its results, once."""
-    if run.job_slot in PROSPECT_SLOTS:
+    if unknown_domains.is_lookup(run):
+        # The migration's own tick takes its results in.
+        ending = None
+    elif run.job_slot in PROSPECT_SLOTS:
         ending = prospect_batches.finish if prospect_batches.is_batch(run) else prospect_results.finish
     else:
         ending = {INTENT_SLOT: intent_results.finish, event_sweeps.SLOT: event_sweeps.finish, DRAFTER_SLOT: outreach_drafter.finish, REPLY_SLOT: outreach_replies.finish, rework.SLOT: rework.finish, **dict.fromkeys(DEAL_CYCLE_SLOTS, deal_cycle_intake.finish)}.get(run.job_slot)

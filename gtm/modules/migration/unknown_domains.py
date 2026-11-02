@@ -1,6 +1,11 @@
-"""M8 (spec 31.9): finding the real domain of companies that only have a placeholder. Written only at high confidence, otherwise it waits for Annie."""
+"""M8 (spec 31.9): finding the real domain of companies that only have a placeholder. The Sourcing Qualifier's DOMAIN mode looks them up, ten at a time.
+
+A domain is written only at high confidence, with no duplicate and no parent named. Anything else waits for Annie, with the evidence.
+"""
 from __future__ import annotations
 
+import json
+import re
 import uuid
 from datetime import datetime
 from typing import Any
@@ -12,26 +17,77 @@ from gtm.integrations.studio import StudioError
 from gtm.modules.accounts.vocabulary import UNRESOLVED_DOMAIN_SUFFIX
 from gtm.modules.migration import journal
 from gtm.modules.migration.models import MigrationBatchRecord, MigrationJobRecord
-from gtm.modules.sourcing import ingest
-from gtm.modules.sourcing import settings as sourcing_settings
-from gtm.modules.sourcing.models import SourcingAccountRecord, StudioJobSlotRecord, StudioRunRecord
-from gtm.modules.sourcing.names import root_domain
-from gtm.modules.sourcing.vocabulary import RESEARCH_SLOT
+from gtm.modules.prospects.models import ProspectRecord
+from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
+from gtm.modules.sourcing.names import normalize_name, root_domain
+from gtm.platform.domains import is_ours, is_personal_mail
 
-_a = SourcingAccountRecord
-MODE = "REWORK"
+MODE = "DOMAIN"
+SLOT = "sourcing.rework"
 BATCH_SIZE = 10
-_UNKNOWN = text("SELECT id, name, domain FROM companies WHERE deleted_at IS NULL AND lower(domain) LIKE :like ORDER BY name")
+_RELATED_SHOWN = 5
+_DOMAINS_SHOWN = 5
+_SHORTEST_WORD = 4
+_UNKNOWN = text("SELECT id, name, domain, headquarters, region FROM companies WHERE deleted_at IS NULL AND lower(domain) LIKE :like ORDER BY name")
+_REAL = text("SELECT name, domain FROM companies WHERE deleted_at IS NULL AND domain IS NOT NULL AND lower(domain) NOT LIKE :like")
 _TAKEN = text("SELECT id FROM companies WHERE deleted_at IS NULL AND lower(domain) = :domain AND id <> :id LIMIT 1")
+_WORD = re.compile(r"[a-z0-9]+")
+
+
+def is_lookup(run: StudioRunRecord) -> bool:
+    """One of these runs goes through the re-research agent's slot, but isn't a re-research."""
+    return (run.request or {}).get("mode") == MODE
 
 
 async def unknown(session: AsyncSession) -> list[Any]:
     return list((await session.execute(_UNKNOWN, {"like": f"%{UNRESOLVED_DOMAIN_SUFFIX}"})).all())
 
 
-def queue(session: AsyncSession, slot: StudioJobSlotRecord, companies: list[Any], now: datetime, *, job: str) -> StudioRunRecord:
-    request = {"mode": MODE, "migration_job": job, "accounts": [{"company_id": str(company.id), "company": company.name, "domain": company.domain} for company in companies], "company_ids": [str(company.id) for company in companies]}
-    run = StudioRunRecord(id=uuid.uuid4(), job_slot=RESEARCH_SLOT, workflow_id=slot.studio_id, status="queued", section="sales", motion="M1", is_test=False, queued_at=now, counts={}, skipped=[], request=request)
+def _words(name: str | None) -> set[str]:
+    return {word for word in _WORD.findall(normalize_name(name or "")) if len(word) >= _SHORTEST_WORD}
+
+
+def related_to(name: str | None, accounts: list[Any]) -> list[dict[str, str]]:
+    """CRM accounts sharing a real word with this name, so the agent can spot a duplicate or a parent. Closest first."""
+    wanted = _words(name)
+    if not wanted:
+        return []
+    scored = [(len(wanted & _words(account.name)), account) for account in accounts]
+    found = sorted((pair for pair in scored if pair[0]), key=lambda pair: (-pair[0], pair[1].name))
+    return [{"name": account.name, "domain": account.domain} for _, account in found[:_RELATED_SHOWN]]
+
+
+async def _email_domains(session: AsyncSession, company_ids: list[uuid.UUID]) -> dict[uuid.UUID, list[str]]:
+    """Where their people's work email is, the best hint there is. Personal mail and our own say nothing."""
+    rows = (await session.execute(select(ProspectRecord.company_id, ProspectRecord.email).where(ProspectRecord.company_id.in_(company_ids), ProspectRecord.email.is_not(None)))).all()
+    found: dict[uuid.UUID, list[str]] = {}
+    for company_id, email in rows:
+        domain = root_domain(str(email).rpartition("@")[2])
+        if not domain or is_personal_mail(email) or is_ours(email) or domain.endswith(UNRESOLVED_DOMAIN_SUFFIX):
+            continue
+        shown = found.setdefault(company_id, [])
+        if domain not in shown and len(shown) < _DOMAINS_SHOWN:
+            shown.append(domain)
+    return found
+
+
+async def lookups_for(session: AsyncSession, companies: list[Any]) -> list[dict[str, Any]]:
+    """Each company as the agent wants it (Claude's 20:45 note): the name, and whatever could point at the right one."""
+    accounts = list((await session.execute(_REAL, {"like": f"%{UNRESOLVED_DOMAIN_SUFFIX}"})).all())
+    domains = await _email_domains(session, [company.id for company in companies])
+    return [
+        {
+            "company_id": str(company.id), "name": company.name,
+            "hints": {"contact_emails_domains": domains.get(company.id, []), "country": company.region or company.headquarters, "notes": None, "related_accounts": related_to(company.name, accounts)},
+        }
+        for company in companies
+    ]  # fmt: skip
+
+
+async def queue(session: AsyncSession, slot: StudioJobSlotRecord, companies: list[Any], now: datetime, *, job: str) -> StudioRunRecord:
+    accounts = await lookups_for(session, companies)
+    request = {"mode": MODE, "migration_job": job, "accounts": accounts, "company_ids": [item["company_id"] for item in accounts]}
+    run = StudioRunRecord(id=uuid.uuid4(), job_slot=SLOT, workflow_id=slot.studio_id, status="queued", is_test=False, queued_at=now, counts={}, skipped=[], request=request)
     session.add(run)
     return run
 
@@ -40,7 +96,12 @@ def build(run: StudioRunRecord) -> dict[str, Any]:
     accounts = (run.request or {}).get("accounts") or []
     if not accounts:
         raise StudioError("There's nothing in this run to look up.")
-    return {"mode": MODE, "motion": run.motion, "accounts": accounts, "find": ["domain", "linkedin_company_url"]}
+    return {"mode": MODE, "accounts": accounts}
+
+
+def message(run: StudioRunRecord) -> str:
+    """What the agent reads: its mode, then the list. The run's ID goes with the call's metadata and comes back on the result."""
+    return f"{MODE}: {json.dumps((run.request or {}).get('accounts') or [], default=str)}"
 
 
 async def write_domain(session: AsyncSession, batch: MigrationBatchRecord, company_id: uuid.UUID, domain: str, now: datetime) -> str | None:
@@ -51,40 +112,45 @@ async def write_domain(session: AsyncSession, batch: MigrationBatchRecord, compa
     return None
 
 
-async def _place_research(session: AsyncSession, batch: MigrationBatchRecord, run: StudioRunRecord, account: dict[str, Any], company_id: uuid.UUID, company_name: str, domain: str, now: datetime) -> None:
-    """Into Account Research as usual, tied to the company it's about."""
-    if await session.scalar(select(_a.id).where(_a.section == "sales", _a.domain == domain, _a.is_test.is_(False))):
-        return
-    row = _a(id=uuid.uuid4(), section="sales", motion="M1", domain=domain, company_name=company_name, company_id=company_id, status="pending_review", research_history=[], routing_notes=[{"motion": "M1", "reason": "Found the real domain of a company with a placeholder", "at": now.isoformat()}], review_loop_state="none", created_at=now, updated_at=now)
-    ingest.apply_research(row, account, run.execution_id, sourcing_settings.rates_of(await sourcing_settings.load(session)))
-    row.company_name = company_name
-    session.add(row)
-    await session.flush()
-    journal.note_insert(session, batch, "sourcing_accounts", {"id": str(row.id)}, now)
+def _found_in(output: dict[str, Any]) -> list[Any]:
+    """A list of them, or just the one when the agent was asked about one."""
+    if isinstance(output.get("accounts"), list):
+        return output["accounts"]
+    return [output] if output.get("company_id") else []
+
+
+def _why_a_person_looks(found: dict[str, Any]) -> str | None:
+    confidence = str(found.get("confidence") or "").lower()
+    if found.get("duplicate_of"):
+        return f"It may be a duplicate of {found['duplicate_of']}"
+    if found.get("parent_name"):
+        return f"Its parent may be {found['parent_name']}"
+    return None if confidence == "high" else f"Confidence is {confidence or 'not given'}"
 
 
 async def take_output(session: AsyncSession, batch: MigrationBatchRecord, job: MigrationJobRecord, run: StudioRunRecord, output: dict[str, Any], now: datetime) -> dict[str, int]:
-    """Each company's domain, and its research for Account Research."""
+    """Each company's domain, or why it waits for Annie."""
     tally = {"domains_written": 0, "waiting_for_annie": 0, "not_found": 0}
     wanted = {item["company_id"]: item for item in (run.request or {}).get("accounts", [])}
-    raw = output.get("accounts") if isinstance(output.get("accounts"), list) else []
     waiting = list((job.report or {}).get("waiting") or [])
-    for account in raw:
-        if not isinstance(account, dict) or str(account.get("company_id")) not in wanted:
+    for found in _found_in(output):
+        if not isinstance(found, dict) or str(found.get("company_id")) not in wanted:
             continue
-        company_id = str(account["company_id"])
-        domain = root_domain(account.get("domain"))
+        company_id = str(found["company_id"])
+        domain = root_domain(found.get("domain"))
         if not domain:
             tally["not_found"] += 1
             continue
-        confidence = str(account.get("confidence") or "").lower()
-        reason = await write_domain(session, batch, uuid.UUID(company_id), domain, now) if confidence == "high" else f"Confidence is {confidence or 'not given'}"
+        reason = _why_a_person_looks(found) or await write_domain(session, batch, uuid.UUID(company_id), domain, now)
         if reason is None:
             tally["domains_written"] += 1
-        else:
-            tally["waiting_for_annie"] += 1
-            waiting.append({"company_id": company_id, "company": wanted[company_id].get("company"), "domain": domain, "linkedin_company_url": account.get("linkedin_company_url"), "reason": reason})
-        await _place_research(session, batch, run, account, uuid.UUID(company_id), str(wanted[company_id].get("company") or domain), domain, now)
+            continue
+        tally["waiting_for_annie"] += 1
+        waiting = [item for item in waiting if item.get("company_id") != company_id]
+        waiting.append({
+            "company_id": company_id, "company": wanted[company_id].get("name"), "domain": domain, "linkedin_company_url": found.get("linkedin_company_url"), "reason": reason, "confidence": found.get("confidence"), "parent_name": found.get("parent_name"), "duplicate_of": found.get("duplicate_of"),
+            "evidence_url": found.get("evidence_url"), "note": found.get("note"),
+        })  # fmt: skip
     job.report = {**(job.report or {}), "waiting": waiting[-200:]}
     return tally
 
@@ -98,4 +164,3 @@ async def accept(session: AsyncSession, batch: MigrationBatchRecord, job: Migrat
     if reason is None:
         job.report = {**job.report, "waiting": [item for item in job.report["waiting"] if item.get("company_id") != str(company_id)]}
     return reason
-

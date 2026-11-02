@@ -36,6 +36,12 @@ export function MigrationStudio({ view, busy, onAct }: { view: MigrationOverview
                     {item.company}: {item.domain}
                   </span>
                   <span className="block break-words text-xs text-fg-muted">{item.reason}</span>
+                  {item.note ? <span className="block break-words text-xs text-fg-muted">{item.note}</span> : null}
+                  {item.evidence_url ? (
+                    <a href={item.evidence_url} target="_blank" rel="noreferrer" className="block text-xs break-all text-accent hover:underline">
+                      Evidence
+                    </a>
+                  ) : null}
                 </span>
                 <Button size="sm" variant="ghost" disabled={busy} onClick={() => onAct(() => acceptMigrationDomain(item.company_id))}>
                   Accept

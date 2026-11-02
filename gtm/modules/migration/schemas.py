@@ -79,6 +79,8 @@ class WaitingDomain(BaseModel):
     company: str
     domain: str
     reason: str | None
+    evidence_url: str | None = None
+    note: str | None = None
 
 
 class StartButton(BaseModel):

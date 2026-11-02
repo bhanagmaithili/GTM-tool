@@ -35,7 +35,9 @@ class FakeStudio:
         self.fail_start: Exception | None = None
 
     def _record(self, target: str, text: str) -> None:
-        self.started.append((target, {**json.loads(text), "data": text}))
+        # A domain look-up's message is its mode, then the list. Everything else is JSON.
+        fields = {"mode": text.split(":", 1)[0], "accounts": json.loads(text.split(":", 1)[1])} if text.startswith("DOMAIN:") else json.loads(text)
+        self.started.append((target, {**fields, "data": text}))
 
     async def trigger_workflow(self, url: str, body: dict[str, Any]) -> None:
         if self.fail_start:
