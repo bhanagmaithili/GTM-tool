@@ -11,7 +11,9 @@ import { ROLE_INFO } from "../team/roles";
 import { SettingsCard } from "../ui/SettingsCard";
 import { ADMIN_ROLES } from "@/shared/session/roles";
 
-const ADMINS = [...ADMIN_ROLES];
+const ADMINS: string[] = [...ADMIN_ROLES];
+/** Admins can already do everything, so the one thing worth giving them is the job of reviewing: My day then leads with it. */
+const ADMIN_JOBS = ["review_sales_sourcing", "review_partner_sourcing"];
 
 /** A permission given to, or taken from, one person on top of their role: John managing teammates, Annie approving leads. */
 export function PersonalPermissions({ view, editable }: { view: AccessView; editable: boolean }) {
@@ -22,7 +24,8 @@ export function PersonalPermissions({ view, editable }: { view: AccessView; edit
   const [busy, setBusy] = useState(false);
   const labels = new Map(view.permissions.map((p) => [p.key, p.label]));
   const changed = view.people.filter((p) => Object.keys(p.personal).length > 0);
-  const choosable = view.people.filter((p) => !ADMINS.includes(p.role));
+  const chosenIsAdmin = ADMINS.includes(view.people.find((p) => p.user.id === person)?.role ?? "");
+  const offered = chosenIsAdmin ? view.permissions.filter((p) => ADMIN_JOBS.includes(p.key)) : view.permissions;
 
   const save = async (userId: string, capability: string, allowed: boolean | null) => {
     setBusy(true);
@@ -43,7 +46,7 @@ export function PersonalPermissions({ view, editable }: { view: AccessView; edit
     <SettingsCard
       title="For one person"
       icon={<UserCog aria-hidden className="size-4 text-fg-muted" />}
-      description="Give someone a permission their role doesn't have, or take one away. Admins can already do everything."
+      description="Give someone a permission their role doesn't have, or take one away. Admins can already do everything, so the one thing to give them is a review permission: My day then leads with their review work."
       readOnlyNote={editable ? undefined : "Only admins can change permissions."}
     >
       {changed.length ? (
@@ -56,7 +59,7 @@ export function PersonalPermissions({ view, editable }: { view: AccessView; edit
               {Object.entries(p.personal).map(([key, allowed]) => (
                 <span key={key} className="inline-flex items-center gap-1">
                   <Tag color={allowed ? "green" : "amber"}>{`${allowed ? "Can" : "Can't"}: ${labels.get(key) ?? key}`}</Tag>
-                  {editable ? (
+                  {editable && (!ADMINS.includes(p.role) || ADMIN_JOBS.includes(key)) ? (
                     <Button
                       variant="ghost"
                       size="icon-sm"
@@ -77,21 +80,30 @@ export function PersonalPermissions({ view, editable }: { view: AccessView; edit
       )}
       {editable ? (
         <div className="flex flex-wrap items-center gap-2 border-t border-line-subtle px-4 py-3">
-          <Select aria-label="Person" value={person} onChange={(event) => setPerson(event.target.value)} className="h-8 w-48">
+          <Select
+            aria-label="Person"
+            value={person}
+            onChange={(event) => {
+              setPerson(event.target.value);
+              setPermission("");
+              setGive(true);
+            }}
+            className="h-8 w-48"
+          >
             <option value="">Choose someone</option>
-            {choosable.map((p) => (
+            {view.people.map((p) => (
               <option key={p.user.id} value={p.user.id}>
                 {p.user.name}
               </option>
             ))}
           </Select>
-          <Select aria-label="Give or take away" value={give ? "give" : "take"} onChange={(event) => setGive(event.target.value === "give")} className="h-8 w-36">
+          <Select aria-label="Give or take away" value={give ? "give" : "take"} disabled={chosenIsAdmin} onChange={(event) => setGive(event.target.value === "give")} className="h-8 w-36">
             <option value="give">may also</option>
             <option value="take">may no longer</option>
           </Select>
           <Select aria-label="Permission" value={permission} onChange={(event) => setPermission(event.target.value)} className="h-8 w-56">
             <option value="">Choose a permission</option>
-            {view.permissions.map((p) => (
+            {offered.map((p) => (
               <option key={p.key} value={p.key}>
                 {p.label}
               </option>
