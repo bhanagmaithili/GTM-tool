@@ -109,10 +109,11 @@ export function Queue({ items, ctx, tasksHref, nowHoldsInk, asked, onHelp, onMov
 
   const seen = new Set<string>();
   const intentIndex = { at: 0 };
+  const label = ctx.canAct ? "Your queue" : "Their queue";
   return (
-    <section aria-label="Your queue" data-tour="myday-queue" className="flex min-w-0 flex-col gap-3">
+    <section aria-label={label} data-tour="myday-queue" className="flex min-w-0 flex-col gap-3">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <h2 className="shrink-0 text-xs font-medium tracking-wide whitespace-nowrap text-fg-subtle uppercase">Your queue</h2>
+        <h2 className="shrink-0 text-xs font-medium tracking-wide whitespace-nowrap text-fg-subtle uppercase">{label}</h2>
         {entries.length ? (
           <div className="max-w-full min-w-0 overflow-x-auto [scrollbar-width:none]" data-tour="myday-queue-tabs">
             <Segmented label="Show" options={shownTabs.map((one) => ({ value: one.value, label: `${one.label} ${counts[one.value]}` }))} value={tab} onChange={setStored} />
@@ -120,7 +121,7 @@ export function Queue({ items, ctx, tasksHref, nowHoldsInk, asked, onHelp, onMov
         ) : null}
       </div>
       {shown.length ? (
-        <ul aria-label="Your queue" className="min-w-0 divide-y divide-line-subtle overflow-hidden rounded-lg border border-line">
+        <ul aria-label={label} className="min-w-0 divide-y divide-line-subtle overflow-hidden rounded-lg border border-line">
           {rows.map((entry) => {
             const focused = showFocus && entry.id === focus;
             const tours = anchors(entry, seen, intentIndex);

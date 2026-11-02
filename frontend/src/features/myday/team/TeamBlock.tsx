@@ -93,10 +93,12 @@ interface Props {
   /** "Inbound: N leads waiting on sales", for owners. */
   inboundWaiting?: number | null;
   now: Date;
+  /** Someone viewing as a leader sees the buttons, greyed. */
+  canAct?: boolean;
 }
 
 /** For whoever runs the team: four numbers, who needs a nudge, and the way to the rest. Exceptions, not a dashboard. */
-export function TeamBlock({ attainment: a, review, team, inboundWaiting, now }: Props) {
+export function TeamBlock({ attainment: a, review, team, inboundWaiting, now, canAct = true }: Props) {
   const ask = useAskUpdate();
   const roles = new Map((team ?? []).map((member) => [member.id, member.role]));
   const onThePod = (row: { owner?: { id: string } | null }) => {
@@ -137,7 +139,7 @@ export function TeamBlock({ attainment: a, review, team, inboundWaiting, now }: 
           <h3 className="text-xs font-medium text-fg-muted">Needs you</h3>
           <ul aria-label="Needs you" className="min-w-0 divide-y divide-line-subtle">
             {rows.map((row) => (
-              <QueueRow key={row.id} id={row.id} parts={row.parts} canAct focused={false} ink={false} />
+              <QueueRow key={row.id} id={row.id} parts={row.parts} canAct={canAct} focused={false} ink={false} />
             ))}
           </ul>
         </>

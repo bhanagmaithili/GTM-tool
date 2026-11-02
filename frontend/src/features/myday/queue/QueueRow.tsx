@@ -19,6 +19,15 @@ export function RowMenu({ label, children }: { label: string; children: ReactNod
   );
 }
 
+/** On a day you can only read, the buttons still show, so you see what this person sees. `inert` takes them out of clicks and the keyboard. */
+export function Greyed({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <div {...{ inert: "" }} aria-hidden="true" className={cn("flex shrink-0 items-center gap-1 opacity-50", className)}>
+      {children}
+    </div>
+  );
+}
+
 interface Props {
   parts: RowParts;
   id: string;
@@ -80,6 +89,11 @@ export function QueueRow({ parts, id, canAct, focused, ink, onFocus, tour, tourI
           {primary?.(ink ? "primary" : "secondary")}
           {menu ? <RowMenu label={`More for ${title}`}>{menu}</RowMenu> : <span aria-hidden className="size-7 max-md:hidden" />}
         </div>
+      ) : primary ? (
+        <Greyed>
+          {primary("secondary")}
+          {menu ? <RowMenu label={`More for ${title}`}>{menu}</RowMenu> : <span aria-hidden className="size-7 max-md:hidden" />}
+        </Greyed>
       ) : null}
     </li>
   );

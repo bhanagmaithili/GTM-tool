@@ -13,7 +13,7 @@ import { partsFor } from "../queue/kinds";
 import { FROM_MY_DAY } from "../queue/kinds/rowText";
 import type { RowContext } from "../queue/kinds/shared";
 import { QueueGroupRow } from "../queue/QueueGroupRow";
-import { QueueRow } from "../queue/QueueRow";
+import { Greyed, QueueRow } from "../queue/QueueRow";
 import type { NowState } from "./nowState";
 
 const CARD = "rounded-xl bg-surface-raised p-4 shadow-card";
@@ -25,6 +25,13 @@ function MeetingNow({ state, ink, ctx }: { state: Extract<NowState, { kind: "mee
   const people = attendeeList(deal.data?.attendees);
   const lead = people[0];
   const noAccount = !m.account && !m.deal;
+  const linkAccount = (
+    <Button asChild size="sm">
+      <Link to={`/meetings/${m.id}?link=1`} state={FROM_MY_DAY}>
+        <Link2 /> Link account
+      </Link>
+    </Button>
+  );
   return (
     <>
       <p className="text-xs text-fg-muted tabular-nums">
@@ -67,12 +74,10 @@ function MeetingNow({ state, ink, ctx }: { state: Extract<NowState, { kind: "mee
         ) : null}
         {noAccount ? (
           ctx.canAct ? (
-            <Button asChild size="sm">
-              <Link to={`/meetings/${m.id}?link=1`} state={FROM_MY_DAY}>
-                <Link2 /> Link account
-              </Link>
-            </Button>
-          ) : null
+            linkAccount
+          ) : (
+            <Greyed>{linkAccount}</Greyed>
+          )
         ) : (
           <Button size="sm" data-tour="myday-open-brief" onClick={() => ctx.openBrief(m)}>
             Open brief
@@ -85,18 +90,19 @@ function MeetingNow({ state, ink, ctx }: { state: Extract<NowState, { kind: "mee
 
 function EndedNow({ state, ink, ctx }: { state: Extract<NowState, { kind: "ended" }>; ink: boolean; ctx: RowContext }) {
   const { meeting } = state;
+  const actions = (
+    <>
+      {meeting.noNotes ? null : <OutcomeQuick meetingId={meeting.id} status="scheduled" outcomes={ctx.outcomes} actions={ctx.meetingActions} />}
+      <Button size="sm" variant={ink ? "primary" : "secondary"} data-tour="myday-add-notes" onClick={() => ctx.openNotes({ id: meeting.id, title: meeting.title })}>
+        Add notes
+      </Button>
+    </>
+  );
   return (
     <>
       <p className="text-xs text-fg-muted tabular-nums">Started {countdown(meeting.at, ctx.now)}</p>
       <p className="mt-0.5 truncate text-base font-semibold text-fg">How did {meeting.title} go?</p>
-      {ctx.canAct ? (
-        <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
-          {meeting.noNotes ? null : <OutcomeQuick meetingId={meeting.id} status="scheduled" outcomes={ctx.outcomes} actions={ctx.meetingActions} />}
-          <Button size="sm" variant={ink ? "primary" : "secondary"} data-tour="myday-add-notes" onClick={() => ctx.openNotes({ id: meeting.id, title: meeting.title })}>
-            Add notes
-          </Button>
-        </div>
-      ) : null}
+      {ctx.canAct ? <div className="mt-3 flex flex-wrap items-center justify-end gap-2">{actions}</div> : <Greyed className="mt-3 flex-wrap justify-end gap-2">{actions}</Greyed>}
     </>
   );
 }
