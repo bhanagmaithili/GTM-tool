@@ -119,3 +119,19 @@ async def test_whoever_runs_the_plan_sets_the_scorecard_targets_but_only_admins_
     for change in ({"workspace_timezone": "Asia/Kolkata"}, {**bands, "workspace_timezone": "Asia/Kolkata"}):
         with pytest.raises(ForbiddenError):
             await write_settings(change, db_session, john)
+
+
+async def test_an_admin_can_be_given_the_job_of_reviewing_and_nothing_else(api, db_session):
+    admin = token_for(await make_user(db_session, role="admin"), "admin")
+    riley = await make_user(db_session, role="admin", name="Riley")
+    person = f"/api/v2/access/people/{riley}"
+    assert (await api.put(person, json={"capability": "manage_users", "allowed": True}, headers=bearer(admin))).status_code == 422
+    assert (await api.put(person, json={"capability": "review_sales_sourcing", "allowed": False}, headers=bearer(admin))).status_code == 422
+
+    assert (await api.put(person, json={"capability": "review_sales_sourcing", "allowed": True}, headers=bearer(admin))).status_code == 200
+    me = (await api.get("/api/v2/me", headers=bearer(token_for(riley, "admin")))).json()
+    assert me["personal_capabilities"] == ["review_sales_sourcing"]
+    assert "manage_users" in me["capabilities"]  # still an admin, with everything
+
+    assert (await api.put(person, json={"capability": "review_sales_sourcing", "allowed": None}, headers=bearer(admin))).status_code == 200
+    assert (await api.get("/api/v2/me", headers=bearer(token_for(riley, "admin")))).json()["personal_capabilities"] == []
