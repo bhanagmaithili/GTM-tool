@@ -69,6 +69,8 @@ export interface DealCard {
   marketing_source: DealCardMarketingSource;
   meddpicc_score: DealCardMeddpiccScore;
   name: string;
+  /** The name shows no trace of the account, and nobody has said that's right. */
+  name_mismatch?: boolean;
   next_step: DealCardNextStep;
   next_step_due_at: DealCardNextStepDueAt;
   next_step_updated_at: DealCardNextStepUpdatedAt;

@@ -10,6 +10,8 @@ import re
 from datetime import date
 from typing import Any
 
+from sqlalchemy import and_, case, or_
+
 from gtm.modules.sourcing.models import SourcingAccountRecord
 
 POSITIVE_SIGNALS = ("ps_impl_hiring", "leadership_org_moves", "pr_funding_expansion", "events_thought_leadership", "reviews_case_studies")
@@ -104,6 +106,40 @@ def best_revenue(metrics: Any, rates: dict[str, float]) -> dict[str, Any] | None
 
     metric, usd = min(readable, key=rank)
     return {"usd": usd, "value": _text(metric.get("value")), "source": _text(metric.get("source_name"))}
+
+
+MONEY_BAR_USD = 50_000_000
+REVENUE_BAND, FUNDING_BAND, BELOW_BAND = "Revenue ≥ $50M", "Funding ≥ $50M", "Below M1 bar"
+_CHECKED_BANDS = (REVENUE_BAND, FUNDING_BAND, BELOW_BAND)  # another motion's own bar ("ARR ≥ $20M") is left as the agent gave it
+_SOURCES_DISAGREE = 0.25
+
+
+def money_band(revenue_usd: Any, funding_usd: Any, told: str | None) -> str | None:
+    """The band the numbers on the row put it in. With no numbers there's nothing to check the agent's word against."""
+    if told is not None and told not in _CHECKED_BANDS:
+        return told
+    if revenue_usd is not None and float(revenue_usd) >= MONEY_BAR_USD:
+        return REVENUE_BAND
+    if funding_usd is not None and float(funding_usd) >= MONEY_BAR_USD:
+        return FUNDING_BAND
+    return BELOW_BAND if revenue_usd is not None or funding_usd is not None else told
+
+
+def money_band_column(a: Any) -> Any:
+    """``money_band`` for the queue's filter and its list of choices, so they say what the rows say."""
+    return case(
+        (and_(a.money_band.is_not(None), a.money_band.not_in(_CHECKED_BANDS)), a.money_band),
+        (a.revenue_best_usd >= MONEY_BAR_USD, REVENUE_BAND),
+        (a.funding_total_usd >= MONEY_BAR_USD, FUNDING_BAND),
+        (or_(a.revenue_best_usd.is_not(None), a.funding_total_usd.is_not(None)), BELOW_BAND),
+        else_=a.money_band,
+    )
+
+
+def sources_disagree(metrics: Any) -> bool:
+    """Two sources more than a quarter apart, among the figures already in dollars: the reviewer should know it's a judgment."""
+    figures = [usd for metric in _list(metrics) if isinstance(metric, dict) and (usd := money_usd(metric.get("value"), {})) is not None]
+    return len(figures) > 1 and max(figures) > 0 and (max(figures) - min(figures)) / max(figures) > _SOURCES_DISAGREE
 
 
 def round_date(value: Any) -> date | None:

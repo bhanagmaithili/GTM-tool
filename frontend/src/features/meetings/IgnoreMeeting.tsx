@@ -13,8 +13,8 @@ const SPANS: { span: IgnoreMeetingInSpan; label: string; done: string }[] = [
   { span: "forever", label: "All repeats, forever", done: "Repeats ignored for good" },
 ];
 
-/** For a recurring customer or partner call: it stops asking anything of anyone, and stays in the account's history. */
-export function IgnoreMeeting({ meetingId }: { meetingId: string }) {
+/** The choices, to sit in any menu: My day's rows keep them behind their ⋯. */
+export function IgnoreMeetingItems({ meetingId, named = false }: { meetingId: string; named?: boolean }) {
   const refresh = useRefreshMeetings();
   const undo = () =>
     void stopIgnoringMeeting(meetingId)
@@ -30,6 +30,21 @@ export function IgnoreMeeting({ meetingId }: { meetingId: string }) {
     }
   };
   return (
+    <>
+      <MenuLabel>Not sales work? It stays in the account's history.</MenuLabel>
+      <MenuSeparator />
+      {SPANS.map(({ span, label, done }) => (
+        <MenuItem key={span} onSelect={() => void ignore(span, done)}>
+          {named ? `Ignore ${label.toLowerCase()}` : label}
+        </MenuItem>
+      ))}
+    </>
+  );
+}
+
+/** For a recurring customer or partner call: it stops asking anything of anyone, and stays in the account's history. */
+export function IgnoreMeeting({ meetingId }: { meetingId: string }) {
+  return (
     <Menu>
       <MenuTrigger asChild>
         <Button size="sm" variant="ghost">
@@ -37,13 +52,7 @@ export function IgnoreMeeting({ meetingId }: { meetingId: string }) {
         </Button>
       </MenuTrigger>
       <MenuContent align="end">
-        <MenuLabel>Not sales work? It stays in the account's history.</MenuLabel>
-        <MenuSeparator />
-        {SPANS.map(({ span, label, done }) => (
-          <MenuItem key={span} onSelect={() => void ignore(span, done)}>
-            {label}
-          </MenuItem>
-        ))}
+        <IgnoreMeetingItems meetingId={meetingId} />
       </MenuContent>
     </Menu>
   );

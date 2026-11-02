@@ -10,16 +10,18 @@ interface Props {
   outcomes: PicklistOption[] | undefined;
   actions: MeetingActions;
   disabled?: boolean;
+  /** The main action on the page, drawn in ink. */
+  variant?: "primary" | "secondary";
 }
 
 /** One click for "it happened", the menu for everything else. */
-export function OutcomeQuick({ meetingId, status, outcomes, actions, disabled }: Props) {
+export function OutcomeQuick({ meetingId, status, outcomes, actions, disabled, variant }: Props) {
   const held = outcomes?.find((option) => option.flags?.held);
   const others = (outcomes ?? []).filter((option) => option !== held);
   return (
     <div className="inline-flex items-center">
       {held ? (
-        <Button size="sm" disabled={disabled} onClick={() => void actions.setOutcome(meetingId, held.value, held.label, status)} className="rounded-r-none">
+        <Button size="sm" variant={variant} disabled={disabled} onClick={() => void actions.setOutcome(meetingId, held.value, held.label, status)} className="rounded-r-none">
           <Check /> {held.label}
         </Button>
       ) : null}

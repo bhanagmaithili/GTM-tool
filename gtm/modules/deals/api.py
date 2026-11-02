@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query, Response
 
-from gtm.modules.deals import board, files, options, record, stage_notes
+from gtm.modules.deals import board, files, name_check, options, record, stage_notes
 from gtm.modules.deals.filters import DealFilters
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.deals.schemas import DealBoard, DealDetail, DealOptions, StageNoteView, WatchingChange
@@ -53,6 +53,7 @@ def deal_filters(
     needs_attention: Annotated[bool, Query(description="Open deals with no next step or contact, an overdue next step, a client waiting on us, or no touch in 14 days.")] = False,
     stalled: bool = False,
     high_intent: Annotated[bool, Query(description="Only deals with a High intent alert open.")] = False,
+    name_mismatch: Annotated[bool, Query(description="Only deals whose name shows no trace of their account.")] = False,
     account_id: uuid.UUID | None = None,
 ) -> DealFilters:
     return DealFilters(
@@ -60,7 +61,7 @@ def deal_filters(
         geographies=tuple(geography), tags=tuple(tag), sources=tuple(source), marketing=tuple(marketing),
         events=tuple(event), priorities=tuple(priority), healths=tuple(h.lower() for h in health), close=tuple(close),
         close_month=close_month, next_step=tuple(next_step), activity=tuple(activity), engagement=tuple(engagement), contacts=tuple(contacts),
-        committed=committed, close_passed=close_passed, needs_attention=needs_attention, stalled=stalled, high_intent=high_intent, account_id=account_id,
+        committed=committed, close_passed=close_passed, needs_attention=needs_attention, stalled=stalled, high_intent=high_intent, name_mismatch=name_mismatch, account_id=account_id,
     )  # fmt: skip
 
 
@@ -125,6 +126,16 @@ async def save_deal_watching(deal_id: uuid.UUID, body: WatchingChange, session: 
     """Whether intent tracking watches this deal, changed without moving it."""
     await record.require_deal(session, deal_id)
     await stage_notes.set_watching(session, await session.get(DealRecord, deal_id), body.keep_watching, body.watch_until, utc_now_naive().date())
+    return await record.get_deal(session, deal_id)
+
+
+@router.put("/{deal_id}/name-is-right", response_model=DealDetail)
+async def confirm_deal_name(deal_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> DealDetail:
+    """Someone says this name is right for this account. Changing either asks again."""
+    await record.require_deal(session, deal_id)
+    deal = await session.get(DealRecord, deal_id)
+    deal.name_confirmed = name_check.confirmation_of(deal.name, deal.company_id)
+    await session.commit()
     return await record.get_deal(session, deal_id)
 
 

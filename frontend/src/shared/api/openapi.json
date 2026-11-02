@@ -8813,6 +8813,12 @@
             "title": "Name",
             "type": "string"
           },
+          "name_mismatch": {
+            "default": false,
+            "description": "The name shows no trace of the account, and nobody has said that's right.",
+            "title": "Name Mismatch",
+            "type": "boolean"
+          },
           "next_step": {
             "anyOf": [
               {
@@ -9638,6 +9644,12 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "name_mismatch": {
+            "default": false,
+            "description": "The name shows no trace of the account, and nobody has said that's right.",
+            "title": "Name Mismatch",
+            "type": "boolean"
           },
           "next_step": {
             "anyOf": [
@@ -19842,6 +19854,14 @@
             "title": "Name",
             "type": "string"
           },
+          "personal_capabilities": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Personal Capabilities",
+            "type": "array"
+          },
           "role": {
             "title": "Role",
             "type": "string"
@@ -28559,6 +28579,24 @@
         "title": "ProspectPatch",
         "type": "object"
       },
+      "ProspectReview": {
+        "properties": {
+          "decision": {
+            "enum": [
+              "approve",
+              "reject",
+              "replace"
+            ],
+            "title": "Decision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "ProspectReview",
+        "type": "object"
+      },
       "ProspectSequences": {
         "properties": {
           "blocked": {
@@ -29181,6 +29219,28 @@
             ],
             "title": "Duplicate Of Name"
           },
+          "duplicate_owner": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duplicate Owner"
+          },
+          "duplicate_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duplicate Status"
+          },
           "employees_best": {
             "anyOf": [
               {
@@ -29492,6 +29552,11 @@
               }
             ],
             "title": "Revenue Best Value"
+          },
+          "revenue_disagrees": {
+            "default": false,
+            "title": "Revenue Disagrees",
+            "type": "boolean"
           },
           "revenue_source_count": {
             "title": "Revenue Source Count",
@@ -35634,6 +35699,28 @@
             ],
             "title": "Duplicate Of Name"
           },
+          "duplicate_owner": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duplicate Owner"
+          },
+          "duplicate_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duplicate Status"
+          },
           "employees_best": {
             "anyOf": [
               {
@@ -35981,6 +36068,11 @@
               }
             ],
             "title": "Revenue Best Value"
+          },
+          "revenue_disagrees": {
+            "default": false,
+            "title": "Revenue Disagrees",
+            "type": "boolean"
           },
           "revenue_source_count": {
             "title": "Revenue Source Count",
@@ -45240,6 +45332,18 @@
             }
           },
           {
+            "description": "Only deals whose name shows no trace of their account.",
+            "in": "query",
+            "name": "name_mismatch",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Only deals whose name shows no trace of their account.",
+              "title": "Name Mismatch",
+              "type": "boolean"
+            }
+          },
+          {
             "in": "query",
             "name": "account_id",
             "required": false,
@@ -45620,6 +45724,50 @@
           }
         },
         "summary": "Get Deal Meetings",
+        "tags": [
+          "deals"
+        ]
+      }
+    },
+    "/api/v2/deals/{deal_id}/name-is-right": {
+      "put": {
+        "description": "Someone says this name is right for this account. Changing either asks again.",
+        "operationId": "confirm_deal_name",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Deal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DealDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Confirm Deal Name",
         "tags": [
           "deals"
         ]
@@ -54718,6 +54866,50 @@
         ]
       }
     },
+    "/api/v2/prospects/{prospect_id}/find-email": {
+      "post": {
+        "description": "Ask the Contact Fixer for this person's email. Spends MoltSets credits.",
+        "operationId": "find_prospect_email",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "prospect_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Prospect Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FindStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Find Prospect Email",
+        "tags": [
+          "prospects"
+        ]
+      }
+    },
     "/api/v2/prospects/{prospect_id}/history": {
       "get": {
         "description": "Who added, changed or deleted the prospect, and when, from both change logs, newest first.",
@@ -54849,6 +55041,60 @@
           }
         },
         "summary": "Get Prospect Meetings",
+        "tags": [
+          "prospects"
+        ]
+      }
+    },
+    "/api/v2/prospects/{prospect_id}/review": {
+      "post": {
+        "description": "Answer \"Waiting for review\". Replace rejects them and looks for someone else at the account, which spends MoltSets credits.",
+        "operationId": "review_prospect",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "prospect_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Prospect Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProspectReview"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FindStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Review Prospect",
         "tags": [
           "prospects"
         ]
@@ -59221,6 +59467,94 @@
           }
         },
         "summary": "Get Sourcing Account",
+        "tags": [
+          "sourcing"
+        ]
+      }
+    },
+    "/api/v2/sourcing/queue/{row_id}/merge-duplicate": {
+      "post": {
+        "description": "It's the account already in the CRM: close this row on that account.",
+        "operationId": "merge_sourced_duplicate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "row_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Row Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Merge Sourced Duplicate",
+        "tags": [
+          "sourcing"
+        ]
+      }
+    },
+    "/api/v2/sourcing/queue/{row_id}/not-duplicate": {
+      "post": {
+        "description": "It's a different company: take the flag off.",
+        "operationId": "clear_sourced_duplicate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "row_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Row Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Clear Sourced Duplicate",
         "tags": [
           "sourcing"
         ]

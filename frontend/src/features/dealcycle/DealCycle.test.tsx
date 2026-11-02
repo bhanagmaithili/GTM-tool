@@ -7,7 +7,6 @@ import type { CycleCard, DealCycleView } from "@/shared/api/generated/model";
 import DayReviewPage from "./DayReviewPage";
 import { DealCycleCard } from "./DealCycleCard";
 import { DealCyclePanel } from "./DealCyclePanel";
-import { MyDayCycle } from "./MyDayCycle";
 import { NotesDialog } from "./NotesDialog";
 
 const api = vi.hoisted(() => ({
@@ -233,32 +232,6 @@ describe("missing notes", () => {
     show(<NotesDialog meetingId="m1" title="Acme call" onClose={vi.fn()} onDone={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: "It didn't happen" }));
     await waitFor(() => expect(api.noShow).toHaveBeenCalledWith("m1"));
-  });
-});
-
-describe("My day", () => {
-  it("shows what's coming up, notes it needs, decisions and buyers to re-engage", () => {
-    api.mine = {
-      briefs: [{ meeting_id: "m2", deal_id: "d1", deal_name: "Acme", title: "Acme call", scheduled_at: "2026-11-05T17:00:00Z", highlights: "VP joining", brief_ready: true }],
-      missing_notes: [{ meeting_id: "m1", deal_id: "d2", deal_name: "Globex", title: "Globex call", scheduled_at: "2026-11-03T17:00:00Z" }],
-      decisions: [{ deal_id: "d3", deal_name: "Initech", due_at: "2026-11-01T00:00:00Z", overdue: true }],
-      deals: [{ deal_id: "d4", deal_name: "Umbrella", engagement: { state: "chasing", label: "Chasing", reason: "No response yet", last_rep: null, last_client: null, since_reply: 2, last_touch_at: null, next_meeting: null }, next_action: "Call them" }],
-    };
-    show(<MyDayCycle />);
-    expect(screen.getByText("VP joining")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Acme call" })).toHaveAttribute("href", "/meetings/m2");
-    expect(screen.getByText(/No transcript found for Globex call/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Initech" })).toHaveAttribute("href", "/deals/d3?tab=cycle");
-    expect(screen.getByText("Next: Call them")).toBeInTheDocument();
-    expect(screen.getByText("Chasing")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Add notes" }));
-    expect(screen.getByRole("dialog", { name: "No transcript found for Globex call" })).toBeInTheDocument();
-  });
-
-  it("shows nothing when there's nothing", () => {
-    api.mine = { briefs: [], missing_notes: [], decisions: [], deals: [] };
-    const { container } = show(<MyDayCycle />);
-    expect(container.querySelector("section")).toBeNull();
   });
 });
 

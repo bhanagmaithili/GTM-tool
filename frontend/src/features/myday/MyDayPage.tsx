@@ -1,275 +1,222 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { Footprints, ListChecks, PhoneCall, Plus, Sun } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
-import { InboxItemRow } from "@/features/inbox/InboxItemRow";
-import { useInboxActions } from "@/features/inbox/useInboxActions";
 import { NewTaskDialog } from "@/features/tasks/NewTaskDialog";
 import { TaskDetailSheet } from "@/features/tasks/TaskDetailSheet";
 import { TaskWork } from "@/features/tasks/TaskWork";
-import { useTaskActions } from "@/features/tasks/useTaskActions";
-import { useTaskWork } from "@/features/tasks/useTaskWork";
-import { getGetMyDayCountQueryKey, getGetMyDayQueryKey, useGetMyDay } from "@/shared/api/generated/my-day/my-day";
-import type { Callable } from "@/shared/api/generated/model";
+import type { TaskItem } from "@/shared/api/generated/model";
 import { useListTeamMembers } from "@/shared/api/generated/team/team";
-import { setFollowUp } from "@/shared/api/legacyWork";
 import { useNow } from "@/shared/lib/useNow";
 import { useMe } from "@/shared/session/me";
 import { usePreference } from "@/shared/session/preferences";
-import { Button, ErrorState, IconMark, Page, PageHeader, Select, Skeleton, toast } from "@/shared/ui";
-import { mergeDay, weekOf } from "./dayItems";
-import { CloseDates } from "./CloseDates";
-import { useGetMyIntentAlerts } from "@/shared/api/generated/intent/intent";
-import { MyHighIntent } from "@/features/intent/HighIntent";
-import { CatchUpNote, MeetingsToday, Panel, Suggestions } from "./DayPanels";
-import { DoNow } from "./DoNow";
-import { FirstMeetingsToMark } from "./FirstMeetingsToMark";
+import { Button, ErrorState, Page, Skeleton } from "@/shared/ui";
+import { weekOf } from "./dayItems";
 import { LinkedInNudge } from "./LinkedInNudge";
-import { MailboxNudge } from "./MailboxNudge";
-import { MeetingsToClose } from "./MeetingsToClose";
-import { MeetingsToLink } from "./MeetingsToLink";
-import { LeaderHome } from "./leaders/LeaderHome";
-import { MyNumbers } from "./MyNumbers";
-import { DealsNeedingYou, NewLeads, Replies } from "./WorkLists";
+import { DayHeader, type HeaderPrimary } from "./header/DayHeader";
+import { FirstSteps } from "./header/FirstSteps";
+import { HeaderAlert } from "./header/HeaderAlert";
+import { PersonSwitch } from "./header/PersonSwitch";
+import { ShortcutsDialog } from "./header/ShortcutsDialog";
+import { NowCard } from "./now/NowCard";
+import { nowHoldsInk, nowState, shownByNow } from "./now/nowState";
+import { buildQueue, dialList } from "./queue/buildQueue";
+import { groupQueue } from "./queue/group";
+import { Queue } from "./queue/Queue";
+import { PlanRail } from "./rail/PlanRail";
+import { RailBlock } from "./rail/RailBlock";
+import { SourcingRail } from "./rail/SourcingRail";
+import { TodayRail } from "./rail/TodayRail";
 import { StepRunner } from "./StepRunner";
-import { MyDayCycle } from "@/features/dealcycle/MyDayCycle";
-import { homeKind } from "@/shared/session/roles";
-
-const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
-const TWO_MINUTES = 2 * 60_000;
-
-interface Dial {
-  prospectId: string;
-  name: string;
-  phone: string | null;
-  cadenceTaskId?: string;
-}
+import { InboundBlock } from "./team/InboundBlock";
+import { TeamBlock } from "./team/TeamBlock";
+import { useDayActions } from "./useDayActions";
+import { useDayData } from "./useDayData";
 
 function greeting(now: Date): string {
   const hour = now.getHours();
   return hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
 }
 
-/** Everything that's yours to do today, the most urgent first, each one a click from done. */
+function useIsPhone(): boolean {
+  const query = typeof window !== "undefined" && window.matchMedia ? window.matchMedia("(max-width: 767px)") : null;
+  const [phone, setPhone] = useState(Boolean(query?.matches));
+  useEffect(() => {
+    if (!query) return;
+    const change = () => setPhone(query.matches);
+    query.addEventListener("change", change);
+    return () => query.removeEventListener("change", change);
+  }, [query]);
+  return phone;
+}
+
+/** The one place each person sees what needs them today: what's next, then one ranked list, then their plan on the side. */
 export function MyDayPage() {
   const now = useNow();
-  const queryClient = useQueryClient();
   const { data: me } = useMe();
   const { data: team } = useListTeamMembers({ query: { staleTime: 5 * 60_000 } });
   const [params, setParams] = useSearchParams();
   const person = me?.is_admin ? params.get("person") : null;
-  const isMe = !person || person === me?.id;
-  const intentAlerts = useGetMyIntentAlerts({ query: { enabled: isMe, refetchInterval: 5 * 60_000 } });
-  const day = useGetMyDay({ tz: TZ, ...(person && !isMe ? { person } : {}) }, { query: { enabled: Boolean(me), refetchInterval: TWO_MINUTES } });
-  const actions = useTaskActions();
-  const inboxActions = useInboxActions();
-  const work = useTaskWork();
+  const data = useDayData(person, team?.find((member) => member.id === person)?.role);
+  const { day, isMe, persona, config } = data;
+  const canAct = isMe && !me?.impersonated_by;
   const [morningHour] = usePreference("tasks.morning_hour", 9);
   const [closeDatesSnoozed, snoozeCloseDates] = usePreference<string | null>("myday.close_dates_snoozed", null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [newTask, setNewTask] = useState(false);
-  const [stepping, setStepping] = useState(false);
-  const [queue, setQueue] = useState<Dial[]>([]);
-  const d = day.data;
-  const items = useMemo(() => (d ? mergeDay(d.followups, d.tasks) : []), [d]);
-  const canAct = isMe && !me?.impersonated_by;
-  const home = homeKind(me?.role);
-  const steps = items.flatMap((item) => (item.kind === "task" && item.task.kind === "sequence" && item.task.step && item.task.status === "open" ? [item.task] : []));
-
-  // Every callback and call step due today, in the order the list shows them.
-  const dials = items.flatMap((item): Dial[] => {
-    if (item.kind === "followup") return item.followup.prospect.phone ? [{ prospectId: item.followup.prospect.id, name: item.followup.prospect.name, phone: item.followup.prospect.phone }] : [];
-    const t = item.task;
-    return t.status === "open" && t.step?.type === "call" && t.prospect?.phone ? [{ prospectId: t.prospect.id, name: t.prospect.name, phone: t.prospect.phone, cadenceTaskId: t.id }] : [];
+  const [stepping, setStepping] = useState<TaskItem[] | null>(null);
+  const [shortcuts, setShortcuts] = useState(false);
+  const [moved, setMoved] = useState(false);
+  const [asked, setAsked] = useState<{ tab: "do" | "approve"; at: number } | null>(null);
+  const phone = useIsPhone();
+  const { ctx, work, actions, windows, following, dial } = useDayActions({
+    now,
+    canAct,
+    morningHour,
+    onOpenTask: (task) => setOpenId(task.id),
+    onOpenSteps: setStepping,
+    onSkipCloseDates: () => snoozeCloseDates(weekOf(now)),
   });
-  const dial = (target: Dial, list: Dial[] = queue) => {
-    setQueue(list);
-    work.setCall({ prospectId: target.prospectId, phone: target.phone, cadenceTaskId: target.cadenceTaskId, dialOnOpen: true });
-  };
-  const current = queue.findIndex((entry) => entry.prospectId === work.call?.prospectId);
-  const following = current >= 0 ? queue[current + 1] : undefined;
-  const callPerson = (person: Callable) => dial({ prospectId: person.id, name: person.name, phone: person.phone }, []);
-  // The full list: yours, or the teammate's whose day this is.
-  const tasksHref = isMe ? "/tasks" : `/tasks?scope=team&assignee=${person}`;
-  const refreshDay = () => {
-    for (const key of [getGetMyDayQueryKey(), getGetMyDayCountQueryKey()]) void queryClient.invalidateQueries({ queryKey: key });
-  };
+  const d = day.data;
 
-  const moveFollowUp = async (prospectId: string, name: string, at: Date | null, previous: string) => {
-    try {
-      await setFollowUp(prospectId, at ? at.toISOString() : null);
-      refreshDay();
-      toast.success(at ? `Follow-up with ${name} moved` : `Follow-up with ${name} cleared`, {
-        action: { label: "Undo", onClick: () => void setFollowUp(prospectId, previous).then(refreshDay) },
-      });
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "The follow-up didn't move");
-    }
-  };
+  const items = useMemo(
+    () =>
+      d
+        ? buildQueue(
+            { day: d, cycle: data.cycle, alerts: data.alerts, review: data.review, reviewer: data.reviewerCounts, dayReview: data.dayReview, prospectsToReview: data.prospectsToReview, closeDatesSnoozed: isMe && closeDatesSnoozed === weekOf(now) },
+            persona,
+            now,
+          )
+        : [],
+    [d, data.cycle, data.alerts, data.review, data.reviewerCounts, data.dayReview, data.prospectsToReview, closeDatesSnoozed, isMe, persona, now],
+  );
+  const state = useMemo(() => (d ? nowState(d, data.cycle, groupQueue(items), now) : null), [d, data.cycle, items, now]);
+  const listed = useMemo(() => (state ? items.filter((item) => !shownByNow(state)(item.id)) : items), [items, state]);
+  const dials = useMemo(() => dialList(items.filter((item) => item.groupKey !== "warm_followups")), [items]);
+  // An email can be read and sent from a task page, not from here, so "work through" leaves emails out.
+  const steps = useMemo(() => items.flatMap((item) => (item.kind === "step" && item.source.step?.type !== "email" ? [item.source] : [])), [items]);
 
+  const startCalling = () => {
+    if (dials.length) dial(dials[0], dials);
+  };
   const firstName = (d?.person.name ?? me?.name ?? "").split(" ")[0];
-  const summary = d ? [`${d.counts.overdue} overdue`, `${d.counts.due_today} due today`, `${d.counts.meetings} ${d.counts.meetings === 1 ? "meeting" : "meetings"}`].join(" · ") : undefined;
+  const dealDrafts = data.review?.deal ?? 0;
+  const toApprove = data.review && config.sells ? data.review.campaign + data.review.deal : null;
+  const reviewTotal = (data.reviewerCounts?.research?.total ?? 0) + (data.reviewerCounts?.partner ?? 0);
+  const waitingInbound = data.inbound ? data.inbound.pickup.unassigned + data.inbound.pickup.overdue : null;
+
+  // Campaign days can be all LinkedIn steps, with nobody to dial: then the steps are the day's first job.
+  const calling: HeaderPrimary | null = dials.length ? { label: `Start calling (${dials.length})`, onClick: startCalling } : steps.length ? { label: `Work through steps (${steps.length})`, onClick: () => setStepping(steps) } : null;
+  const primary: HeaderPrimary | null = (() => {
+    if (persona === "sdr") return calling;
+    if (persona === "ae") return dealDrafts ? { label: `Review drafts (${dealDrafts})`, to: "/review-send?tab=cycle" } : calling;
+    if (persona === "ops") return data.reviewer ? { label: `Review accounts (${reviewTotal})`, to: "/sales-sourcing" } : calling;
+    if (persona === "sales_lead" || persona === "owner") return { label: `Day review (${data.dayReview?.deals.length ?? 0})`, to: "/day-review" };
+    if (persona === "marketing_lead") return { label: `Open inbound (${waitingInbound ?? 0} waiting)`, to: "/marketing-inbound" };
+    return null;
+  })();
+
+  const tasksHref = isMe ? "/tasks" : `/tasks?scope=team&assignee=${person}`;
+  const catchUp = d ? d.catch_up.tasks + d.catch_up.followups : 0;
+  const showPlan = data.scorecard?.sdr || data.scorecard?.ae;
+
   return (
     <Page>
-      <PageHeader
-        icon={
-          <IconMark>
-            <Sun />
-          </IconMark>
-        }
-        title={isMe ? `${greeting(now)}, ${firstName}` : `${d?.person.name ?? "Their"}'s day`}
-        meta={now.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}
-        description={summary}
-        actions={
-          <>
-            {me?.is_admin && team ? (
-              <Select aria-label="Whose day" value={person ?? me.id} onChange={(e) => setParams(e.target.value === me.id ? {} : { person: e.target.value }, { replace: true })} className="h-8 w-auto max-w-48">
-                {team.map((member) => (
-                  <option key={member.id} value={member.id}>
-                    {member.id === me.id ? "My day" : member.name}
-                  </option>
-                ))}
-              </Select>
-            ) : null}
-            <Button asChild size="sm">
-              <Link to={tasksHref}>
-                <ListChecks /> All tasks
-              </Link>
-            </Button>
+      <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-5 px-4 py-5 max-md:pb-20 md:px-6">
+        <DayHeader
+          title={isMe ? `${greeting(now)}, ${firstName}` : `${d?.person.name ?? "Their"}'s day`}
+          date={now.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}
+          counts={{ overdue: d?.counts.overdue ?? 0, today: d?.counts.due_today ?? 0, meetings: d?.counts.meetings ?? 0, toApprove }}
+          primary={primary}
+          dialCount={dials.length}
+          stepCount={steps.length}
+          tasksHref={tasksHref}
+          canAct={canAct}
+          isMe={isMe}
+          personName={d?.person.name ?? null}
+          impersonating={Boolean(me?.impersonated_by)}
+          personSwitch={me?.is_admin && team ? <PersonSwitch team={team} meId={me.id} personId={person ?? me.id} onPick={(id) => setParams(id === me.id ? {} : { person: id }, { replace: true })} /> : null}
+          alert={<HeaderAlert meId={me?.id} />}
+          onShowTab={(tab) => setAsked({ tab, at: Date.now() })}
+          onNewTask={() => setNewTask(true)}
+          onSteps={() => setStepping(steps)}
+          onDial={startCalling}
+          onShortcuts={() => setShortcuts(true)}
+        />
+        {day.isLoading || !me ? (
+          <div className="flex flex-col gap-4">
+            <Skeleton className="h-28" />
+            <Skeleton className="h-96" />
+          </div>
+        ) : day.error || !d || !state ? (
+          <ErrorState title="Your day didn't load" action={<Button onClick={() => void day.refetch()}>Retry</Button>} />
+        ) : (
+          // On a narrow screen these stack in reading order; from xl the rail sits on the right, beside all of them.
+          <div className="grid min-w-0 grid-cols-1 gap-x-8 gap-y-6 xl:grid-cols-[minmax(0,1fr)_20rem] xl:grid-rows-[auto_auto_auto_1fr]">
             {canAct ? (
-              <Button size="sm" onClick={() => setNewTask(true)}>
-                <Plus /> New task
-              </Button>
+              <div className="min-w-0 empty:hidden xl:col-start-1">
+                <FirstSteps meId={me?.id} runsCampaigns={persona === "sdr" || persona === "ae"} />
+              </div>
             ) : null}
-            {canAct && steps.length ? (
-              <Button size="sm" onClick={() => setStepping(true)}>
-                <Footprints /> Work through steps ({steps.length})
-              </Button>
+            <div className="min-w-0 xl:col-start-1">
+              <NowCard state={state} ink={canAct && !moved && !phone && nowHoldsInk(state)} ctx={ctx} />
+            </div>
+            <aside className="flex min-w-0 flex-col gap-3 xl:col-start-2 xl:row-span-4 xl:row-start-1 xl:gap-8">
+              <TodayRail meetings={d.meetings} briefs={data.cycle?.briefs ?? []} upcomingWeek={d.counts.upcoming_week} tasksHref={tasksHref} now={now} onOpen={ctx.openBrief} />
+              {showPlan ? <PlanRail card={data.scorecard} isMe={isMe} /> : null}
+              {!showPlan && data.reviewer ? <SourcingRail motions={data.motions} /> : null}
+              {catchUp ? (
+                <RailBlock label="Catch up" summary={`${catchUp} older ${catchUp === 1 ? "item" : "items"}`}>
+                  <Link to={isMe ? "/tasks?due=overdue" : `/tasks?scope=team&assignee=${person}&due=overdue`} className="text-sm text-fg-muted hover:text-fg hover:underline">
+                    {catchUp} older {catchUp === 1 ? "item" : "items"} →
+                  </Link>
+                </RailBlock>
+              ) : null}
+            </aside>
+            {config.team && isMe ? (
+              <div className="min-w-0 xl:col-start-1">
+                <TeamBlock attainment={data.attainment} review={data.dayReview} team={team} inboundWaiting={config.inbound === "line" ? waitingInbound : null} now={now} />
+              </div>
             ) : null}
-            {canAct && dials.length ? (
-              <Button size="sm" variant="primary" onClick={() => dial(dials[0], dials)}>
-                <PhoneCall /> Start calling ({dials.length})
-              </Button>
+            {config.inbound === "own" && isMe ? (
+              <div className="min-w-0 xl:col-start-1">
+                <InboundBlock summary={data.inbound} canAssign={persona === "marketing_lead"} />
+              </div>
             ) : null}
-          </>
-        }
-      />
-      {day.isLoading || !me ? (
-        <div className="flex flex-col gap-4 p-4 md:p-6">
-          <Skeleton className="h-16" />
-          <Skeleton className="h-64" />
-        </div>
-      ) : day.error || !d ? (
-        <ErrorState title="Your day didn't load" action={<Button onClick={() => void day.refetch()}>Retry</Button>} />
-      ) : (
-        // On a phone the two columns stack, so the order classes put today's meetings right after "Do now".
-        <div className="flex flex-col gap-6 px-4 py-5 md:px-6 xl:grid xl:grid-cols-[minmax(0,1fr)_21rem] xl:items-start">
-          <div className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-6">
-            {isMe ? <MailboxNudge /> : null}
-            {isMe ? <LinkedInNudge /> : null}
-            {/* Leaders see the team (or inbound, or the company) here instead of a rep's weekly targets. */}
-            {isMe && home !== "rep" ? <LeaderHome kind={home} /> : <MyNumbers personId={d.person.id} isMe={isMe} />}
-            <Panel title="Do now" count={items.length} tone={d.counts.overdue ? "danger" : undefined}>
-              <DoNow
-                items={items}
-                now={now}
-                morningHour={morningHour}
-                canAct={canAct}
-                actions={actions}
-                onOpenTask={(task) => setOpenId(task.id)}
-                onCallTask={work.callTask}
-                onTouchTask={work.touchTask}
-                onCallFollowUp={(f) => callPerson(f.prospect)}
-                onTouchFollowUp={(f, channel) => work.setTouch({ channel, prospect: f.prospect })}
-                onMoveFollowUp={(f, at) => void moveFollowUp(f.prospect.id, f.prospect.name, at, f.due_at)}
+            <div className="flex min-w-0 flex-col gap-4 xl:col-start-1">
+              {isMe ? <LinkedInNudge /> : null}
+              <Queue
+                items={listed}
+                ctx={ctx}
+                tasksHref={tasksHref}
+                nowHoldsInk={phone || nowHoldsInk(state)}
+                asked={asked}
+                moved={moved && !phone}
+                onMoved={() => setMoved(true)}
+                onHelp={() => setShortcuts(true)}
               />
-            </Panel>
-            {d.first_meetings.length ? (
-              <Panel title="First meetings to mark" count={d.first_meetings.length} className="order-2">
-                <FirstMeetingsToMark meetings={d.first_meetings} now={now} canAct={canAct} onMarked={refreshDay} />
-              </Panel>
-            ) : null}
-            {d.inbox.length ? (
-              <Panel title="From your inbox" count={d.inbox.length} className="order-2">
-                <ul className="flex flex-col divide-y divide-line-subtle rounded-lg border border-line px-3">
-                  {d.inbox.map((item) => (
-                    <InboxItemRow key={item.id} item={item} actions={inboxActions} now={now} />
-                  ))}
-                </ul>
-              </Panel>
-            ) : null}
-            {isMe ? <MyDayCycle /> : null}
-            {isMe && intentAlerts.data?.length ? (
-              <Panel title="High intent" count={intentAlerts.data.length} tone="danger" className="order-2" tour="intent-panel">
-                <MyHighIntent alerts={intentAlerts.data} />
-              </Panel>
-            ) : null}
-            {d.replies.length ? (
-              <Panel title="Replies waiting on you" count={d.replies.length} className="order-2">
-                <Replies replies={d.replies} now={now} onCall={callPerson} />
-              </Panel>
-            ) : null}
-            {d.new_leads.length ? (
-              <Panel title="New leads to pick up" count={d.new_leads.length} className="order-2">
-                <NewLeads leads={d.new_leads} now={now} onCall={callPerson} />
-              </Panel>
-            ) : null}
-            {d.deals.length ? (
-              <Panel title="Deals that need a move" count={d.deals.length} className="order-2">
-                <DealsNeedingYou deals={d.deals} canAct={canAct} />
-              </Panel>
-            ) : null}
-            {d.close_dates.length && (!isMe || closeDatesSnoozed !== weekOf(now)) ? (
-              <Panel title="Close dates to fix" count={d.close_dates.length} className="order-2">
-                <CloseDates deals={d.close_dates} canAct={canAct} onSnooze={() => snoozeCloseDates(weekOf(now))} />
-              </Panel>
-            ) : null}
+              {data.seesTeam && !config.team ? (
+                <details className="mt-6 min-w-0">
+                  <summary className="cursor-pointer text-xs font-medium tracking-wide text-fg-subtle uppercase">The team</summary>
+                  <div className="mt-3">
+                    <TeamBlock attainment={data.attainment} review={data.dayReview} team={team} now={now} />
+                  </div>
+                </details>
+              ) : null}
+            </div>
           </div>
-          <div className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-6">
-            <Panel title="Today's meetings" count={d.meetings.length} className="order-1">
-              <MeetingsToday meetings={d.meetings} now={now} canAct={canAct} />
-            </Panel>
-            {d.to_close.length ? (
-              <Panel title="Log what happened" count={d.to_close.length} className="order-1">
-                <MeetingsToClose meetings={d.to_close} now={now} canAct={canAct} />
-              </Panel>
-            ) : null}
-            {d.to_link?.length ? (
-              <Panel title="Link to an account" count={d.to_link.length} className="order-1">
-                <MeetingsToLink meetings={d.to_link} now={now} canAct={canAct} />
-              </Panel>
-            ) : null}
-            {d.suggestions.length ? (
-              <Panel title="Waiting for your decision" count={d.suggestions.length} className="order-3">
-                <Suggestions items={d.suggestions} now={now} personId={isMe ? undefined : d.person.id} />
-              </Panel>
-            ) : null}
-            <Panel title="Later this week" className="order-3">
-              <p className="text-sm text-fg-muted">
-                {d.counts.upcoming_week ? `${d.counts.upcoming_week} more tasks and follow-ups are due before Sunday.` : "Nothing else is scheduled this week."}{" "}
-                <Link to={tasksHref} className="text-accent hover:underline">
-                  All tasks
-                </Link>
-              </p>
-            </Panel>
-            {d.catch_up.tasks + d.catch_up.followups ? (
-              <Panel title="Catch up" count={d.catch_up.tasks + d.catch_up.followups} className="order-3">
-                <CatchUpNote catchUp={d.catch_up} personId={isMe ? undefined : d.person.id} />
-              </Panel>
-            ) : null}
-          </div>
-        </div>
-      )}
+        )}
+      </div>
+      {windows}
       {openId ? <TaskDetailSheet taskId={openId} team={team} actions={actions} onClose={() => setOpenId(null)} onCall={work.callTask} onTouch={work.touchTask} morningHour={morningHour} /> : null}
-      {stepping ? <StepRunner due={steps} work={work} actions={actions} onClose={() => setStepping(false)} /> : null}
+      {stepping ? <StepRunner due={stepping} work={work} actions={actions} onClose={() => setStepping(null)} /> : null}
       {newTask ? <NewTaskDialog team={team} meId={me?.id} morningHour={morningHour} onClose={() => setNewTask(false)} /> : null}
+      {shortcuts ? <ShortcutsDialog onClose={() => setShortcuts(false)} /> : null}
       <TaskWork
         work={work}
         next={following ? { id: following.prospectId, name: following.name } : null}
         onAdvance={(prospectId) => {
-          const target = queue.find((entry) => entry.prospectId === prospectId);
-          if (target) dial(target);
+          const target = dials.find((entry) => entry.prospectId === prospectId);
+          if (target) dial(target, dials);
         }}
       />
     </Page>

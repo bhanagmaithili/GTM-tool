@@ -9,6 +9,7 @@ import { Avatar, Tag, Tooltip } from "@/shared/ui";
 import { ChannelCell } from "@/features/marketing/ChannelCell";
 import { AccountCell, Dash, LocalTime, OptionTag, ProspectOwnerCell, ProspectStatusCell } from "./ProspectCells";
 import { emailState } from "./agentFields";
+import { FindEmail } from "./FindEmail";
 import { gmailCompose, telHref } from "./links";
 import { BuyingRoleTag, ProspectFlags } from "./ProspectFlags";
 
@@ -151,7 +152,7 @@ export function prospectColumns(ctx: ColumnContext): ColumnDef<ProspectListItem,
       header: "Email",
       meta: { className: "max-w-64" },
       cell: ({ row: { original: p } }) => {
-        if (!p.email) return <span className="text-fg-subtle">No email</span>;
+        if (!p.email) return <FindEmail prospectId={p.id} status={p.email_status} />;
         const state = emailState(p);
         return (
           <span className="flex min-w-0 items-center gap-1.5">

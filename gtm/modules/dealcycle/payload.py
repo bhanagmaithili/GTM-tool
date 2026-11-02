@@ -3,10 +3,10 @@ from __future__ import annotations
 
 import json
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import DateTime, String, Text, column, or_, select, table
+from sqlalchemy import DateTime, String, Text, and_, column, or_, select, table
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -17,8 +17,9 @@ from gtm.modules.dealcycle import zones
 from gtm.modules.dealcycle.models import CommitmentRecord, DealStateRecord, MeetingStateRecord
 from gtm.modules.dealcycle.vocabulary import EVENT_PROMPTS, MAX_EMAIL_CHARS, MAX_NOTES_CHARS, PAYLOAD_ACTIVITIES, PAYLOAD_EMAILS, PAYLOAD_MEETINGS, WATCH
 from gtm.modules.deals import stage_notes
-from gtm.modules.deals.models import DealRecord
+from gtm.modules.deals.models import DealContactRecord, DealRecord
 from gtm.modules.meetings.repo import meetings
+from gtm.modules.meetings.work import hidden_ids
 from gtm.modules.prompts import versions
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sales_library import service as library
@@ -27,6 +28,7 @@ from gtm.platform import account_check
 from gtm.platform.account_check import Account
 from gtm.platform.domains import is_test_prospect
 from gtm.platform.identity import UserRecord
+from gtm.platform.types import utc_now_naive
 
 _activities = table(
     "activities", column("id", UUID(as_uuid=True)), column("deal_id", UUID(as_uuid=True)), column("type", String), column("source", String), column("content", Text), column("ai_summary", Text),
@@ -34,6 +36,7 @@ _activities = table(
     column("created_at", DateTime), column("metadata", JSONB),
 )  # fmt: skip
 AUTOMATIC_MAIL = frozenset({"gmail_sync", "personal_email_sync"})  # mail a sync filed, which can be filed on the wrong deal
+HISTORY_WINDOW = timedelta(days=90)
 _documents = table("deal_documents", column("deal_id", UUID(as_uuid=True)), column("filename", String), column("drive_web_view_link", Text))
 
 
@@ -52,16 +55,40 @@ def _on_the_invites_clock(value: datetime | None, zone: str | None) -> str | Non
 
 async def _team(session: AsyncSession, deal: DealRecord, rows: list[Any]) -> list[dict[str, Any]]:
     """From CRM users on the deal. The AE is always deal.owner, so the agent never has to guess from a cc list (spec 33.16)."""
-    ids = {deal.assigned_to_id: "AE", deal.sdr_id: "SDR"}
+    ids = {deal.sdr_id: "SDR", deal.assigned_to_id: "AE"}  # the same person in both seats is the AE
     ids.pop(None, None)
     emails = {str(item.get("email") or "").lower() for row in rows for item in (row.attendees if isinstance(row.attendees, list) else []) if isinstance(item, dict)}
     users = (await session.scalars(select(UserRecord).where(or_(UserRecord.id.in_(list(ids)), UserRecord.email.in_(emails or {""}))))).all()
-    return [{"name": user.name, "title": user.role, "role_on_deal": ids.get(user.id, "Joining")} for user in users]
+    clocks = await _their_clocks(session, [user.id for user in users])
+    return [{"name": user.name, "title": user.role, "role_on_deal": ids.get(user.id, "Joining"), "timezone": clocks.get(user.id)} for user in users]
+
+
+async def _their_clocks(session: AsyncSession, user_ids: list[uuid.UUID]) -> dict[uuid.UUID, str]:
+    """Where a teammate works, from the last invite on their calendar: the CRM keeps no time zone for a person."""
+    m = meetings
+    if not user_ids:
+        return {}
+    rows = (await session.execute(
+        select(m.c.synced_by_user_id, m.c.time_zone).where(m.c.synced_by_user_id.in_(user_ids), m.c.time_zone.is_not(None)).order_by(m.c.synced_by_user_id, m.c.scheduled_at.desc()).distinct(m.c.synced_by_user_id)
+    )).all()  # fmt: skip
+    return {user_id: known for user_id, zone in rows if (known := zones.known_zone(zone))}
+
+
+def _on_the_deal_or_its_people(deal_id: uuid.UUID, since: datetime) -> Any:
+    """The SDR's calls and emails were to these people before there was a deal, or are filed on another: they're this deal's history too."""
+    people = select(DealContactRecord.contact_id).where(DealContactRecord.deal_id == deal_id)
+    return or_(_activities.c.deal_id == deal_id, and_(_activities.c.contact_id.in_(people), _activities.c.created_at >= since))
+
+
+def _earlier_at_the_account(deal: DealRecord) -> Any:
+    """A meeting with the account before this deal, or filed on another. Not a customer's call or an ignored one."""
+    m = meetings
+    return and_(m.c.company_id == deal.company_id, m.c.deal_id.is_distinct_from(deal.id), m.c.scheduled_at >= utc_now_naive() - HISTORY_WINDOW, m.c.scheduled_at < utc_now_naive(), m.c.id.not_in(hidden_ids()))
 
 
 async def _meetings(session: AsyncSession, deal: DealRecord, account: Account) -> list[dict[str, Any]]:
     m = meetings
-    query = select(m.c.id, m.c.title, m.c.scheduled_at, m.c.ends_at, m.c.time_zone, m.c.attendees, m.c.status, m.c.ai_summary, m.c.raw_notes, m.c.manually_linked).where(m.c.deal_id == deal.id, m.c.status != "cancelled").order_by(m.c.scheduled_at.desc())
+    query = select(m.c.id, m.c.title, m.c.scheduled_at, m.c.ends_at, m.c.time_zone, m.c.attendees, m.c.status, m.c.ai_summary, m.c.raw_notes, m.c.manually_linked).where(or_(m.c.deal_id == deal.id, _earlier_at_the_account(deal)), m.c.status != "cancelled").order_by(m.c.scheduled_at.desc())
     rows = await account_check.first_kept(session, query, PAYLOAD_MEETINGS, lambda r: account.meeting_belongs(r.attendees, r.manually_linked))  # a meeting linked to the wrong deal isn't this deal's
     states = {row.meeting_id: row for row in (await session.scalars(select(MeetingStateRecord).where(MeetingStateRecord.meeting_id.in_([row.id for row in rows])))).all()} if rows else {}
     attachments = [{"name": name, "url": url} for name, url in (await session.execute(select(_documents.c.filename, _documents.c.drive_web_view_link).where(_documents.c.deal_id == deal.id, _documents.c.drive_web_view_link.is_not(None)))).tuples().all()]
@@ -76,16 +103,16 @@ async def _meetings(session: AsyncSession, deal: DealRecord, account: Account) -
     return found
 
 
-async def _emails(session: AsyncSession, deal_id: uuid.UUID, account: Account) -> list[dict[str, Any]]:
+async def _emails(session: AsyncSession, deal_id: uuid.UUID, account: Account, since: datetime) -> list[dict[str, Any]]:
     a = _activities.c
-    query = select(a.email_from, a.email_to, a.email_cc, a.contact_id, a.source, a.email_subject, a.content, a.created_at, a.metadata).where(a.deal_id == deal_id, a.type == "email").order_by(a.created_at.desc())
+    query = select(a.email_from, a.email_to, a.email_cc, a.contact_id, a.source, a.email_subject, a.content, a.created_at, a.metadata).where(_on_the_deal_or_its_people(deal_id, since), a.type == "email").order_by(a.created_at.desc())
     rows = await account_check.first_kept(session, query, PAYLOAD_EMAILS, lambda r: (r.source or "") not in AUTOMATIC_MAIL or account.mail_belongs(r.contact_id, r.email_from, r.email_to, r.email_cc))
     return [{"thread_id": (row.metadata or {}).get("gmail_thread_id") if isinstance(row.metadata, dict) else None, "from": row.email_from, "to": row.email_to, "subject": row.email_subject, "date": _iso(row.created_at), "text": (row.content or "")[:MAX_EMAIL_CHARS]} for row in rows]
 
 
-async def _recent_activities(session: AsyncSession, deal_id: uuid.UUID, account: Account) -> list[dict[str, Any]]:
+async def _recent_activities(session: AsyncSession, deal_id: uuid.UUID, account: Account, since: datetime) -> list[dict[str, Any]]:
     a = _activities.c
-    query = select(a.type, a.source, a.ai_summary, a.content, a.created_at, a.external_source_id).where(a.deal_id == deal_id, a.type != "email").order_by(a.created_at.desc())
+    query = select(a.type, a.source, a.ai_summary, a.content, a.created_at, a.external_source_id).where(_on_the_deal_or_its_people(deal_id, since), a.type != "email").order_by(a.created_at.desc())
     # tl;dv's record of a call goes with the call, which isn't this deal's if it isn't the account's.
     refused = {str(found) for found, attendees, manual in (await session.execute(
         select(meetings.c.external_source_id, meetings.c.attendees, meetings.c.manually_linked).where(meetings.c.deal_id == deal_id, meetings.c.external_source == "tldv")
@@ -132,18 +159,19 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
     # Which version each draft came from is recorded from this, whatever's active when the answer comes back (spec 33.9).
     run.request = {**request, "prompt_versions": {key: value.version for key, value in active.items()}}
     facts, fx = await library.facts_for_run(session)
+    since = utc_now_naive() - HISTORY_WINDOW
     data = {
         "event": event,
         "meeting_id": request.get("meeting_id"),
         "deal": {
-            "id": str(deal.id), "stage": deal.stage, "meeting_booked_from": deal.meeting_booked_from, "owner": {"id": str(owner.id), "name": owner.name, "email": owner.email} if owner else None, "sdr": {"id": str(sdr.id), "name": sdr.name, "email": sdr.email} if sdr else None,
+            "id": str(deal.id), "stage": deal.stage, "meeting_booked_from": deal.meeting_booked_from, "owner_timezone": (await _their_clocks(session, [owner.id])).get(owner.id) if owner else None, "owner": {"id": str(owner.id), "name": owner.name, "email": owner.email} if owner else None, "sdr": {"id": str(sdr.id), "name": sdr.name, "email": sdr.email} if sdr else None,
             "amount": str(deal.value) if deal.value is not None else None, "close_date": _iso(deal.close_date), "date_of_meeting": _iso(deal.close_date_est), "motion": motion, "package": sourcing.lead_package if sourcing is not None else None, "created_at": _iso(deal.created_at), "industry": account.industry if account else None,
         },
         "account": {**(context.get("account") or {}), "signals": context.get("signals") or []},
         "contacts": await _contacts(session, deal, account_of),
         "meetings": meeting_rows,
-        "emails": await _emails(session, deal.id, account_of),
-        "activities": await _recent_activities(session, deal.id, account_of),
+        "emails": await _emails(session, deal.id, account_of, since),
+        "activities": await _recent_activities(session, deal.id, account_of, since),
         "commitments": [{"id": str(row.id), "owner_side": row.owner_side, "text": row.text, "due_at": _iso(row.due_at), "status": row.status} for row in commitments],
         "stage_notes": (await stage_notes.for_agents(session, {deal.company_id})).get(deal.company_id, []) if deal.company_id else [],
         "pauses": context.get("pauses") or [],

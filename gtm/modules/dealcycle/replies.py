@@ -17,6 +17,7 @@ from gtm.modules.deals.models import DealRecord
 from gtm.modules.deals.stakeholders import add_stakeholder
 from gtm.modules.dealcycle.payload import _activities as a
 from gtm.modules.prospects.models import ProspectRecord
+from gtm.modules.watchtower.matching import person_key
 from gtm.platform import account_check
 from gtm.platform.identity import UserRecord
 
@@ -34,15 +35,28 @@ async def _mark_replied(session: AsyncSession, deal: DealRecord, reply: dict[str
     last.replied_at, last.positive_reply = now, True if kind in contract.POSITIVE else False if kind == contract.DECLINE else None
 
 
+async def _same_person_at_the_account(session: AsyncSession, deal: DealRecord, person: dict[str, Any]) -> ProspectRecord | None:
+    """Someone can have two addresses. Their LinkedIn says it's them; failing that, the same full name at the same company does."""
+    people = (await session.scalars(select(ProspectRecord).where(ProspectRecord.company_id == deal.company_id))).all()
+    key = person_key(str(person.get("linkedin_url") or person.get("linkedin") or "")) or None
+    if key:
+        for known in people:
+            if person_key(known.linkedin_url) == key:
+                return known
+    name = " ".join(str(person.get("name") or "").lower().split())
+    same_name = [known for known in people if name and " ".join(f"{known.first_name or ''} {known.last_name or ''}".lower().split()) == name]
+    return same_name[0] if len(same_name) == 1 else None
+
+
 async def _add_contact(session: AsyncSession, deal: DealRecord, person: dict[str, Any], now: datetime) -> uuid.UUID | None:
-    """Someone new on the thread or the invite. An address we know isn't created twice (spec 31.5). They are filed under the
+    """Someone new on the thread or the invite. An address or a person we know isn't created twice (spec 31.5). They are filed under the
     deal's account, and put on the deal, only when their address is the account's: a person from another company on the
     thread isn't made one of its people."""
     email = str(person.get("email") or "").strip().lower()
     if "@" not in email or deal.company_id is None:
         return None
     account = (await account_check.load(session, [deal.id]))[deal.id]
-    found = await session.scalar(select(ProspectRecord).where(ProspectRecord.email == email).limit(1))
+    found = await session.scalar(select(ProspectRecord).where(ProspectRecord.email == email).limit(1)) or await _same_person_at_the_account(session, deal, person)
     if found is None:
         if not account.person_belongs(email, deal.company_id):
             return None

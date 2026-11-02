@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 
 from app.services.calendar_sync import reopen_if_moved_ahead
 from gtm.integrations.google_workspace import GoogleError
@@ -22,6 +22,9 @@ from gtm.modules.deals import files as deal_files
 from gtm.modules.notifications.models import NotificationSendRecord
 from gtm.modules.outreach.models import OutreachInboxRecord
 from gtm.modules.prompts import versions
+from gtm.modules.dealcycle import replies, views
+from gtm.modules.deals.models import DealContactRecord
+from gtm.modules.meetings import work
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sales_library import sync as library_sync
 from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
@@ -31,7 +34,7 @@ from gtm.platform.config import get_settings
 from gtm.platform.errors import Conflict, Forbidden, Unprocessable
 from gtm.platform.identity import UserRecord
 from tests.gtm.deal_cycle_helpers import FakeTokens, FakeWorkspace, full_google
-from tests.gtm.factories import add_activity, insert_row, make_account, make_deal, make_prospect, make_user
+from tests.gtm.factories import add_activity, insert_row, link_stakeholder, make_account, make_deal, make_prospect, make_user
 from tests.gtm.test_gtm_outreach_sending import FakeGmail
 
 NOW = datetime(2026, 11, 3, 16, 0)  # Tuesday, 08:00 in Los Angeles.
@@ -1957,3 +1960,57 @@ async def test_the_tick_keeps_going_when_a_step_fails_and_only_the_library_runs_
     monkeypatch.setattr(meetings, "scan_booked", boom)
     result = await tick.run(db_session, google, FakeGmail(), FakeTokens(), NOW, allowed=True, render=picture)
     assert result["booked"] == "failed" and result["sends"] == {"sent": 0, "failed": 0} and (await store.settings_of(db_session)).started_at == NOW
+
+
+async def test_my_day_stops_asking_about_a_meeting_the_rule_has_hidden(db_session):
+    ae, _sdr, _company, deal = await scene(db_session)
+    meeting_id = await meeting(db_session, deal)
+    await meetings.scan_booked(db_session, NOW)
+    assert [row.meeting_id for row in (await views.mine(db_session, ae, NOW)).briefs] == [meeting_id]
+
+    state = await db_session.get(MeetingStateRecord, meeting_id)
+    await work.ignore(db_session, meeting_id, ae.user_id, "one", NOW)
+    assert (await views.mine(db_session, ae, NOW)).briefs == []
+    state.notes_state, state.scheduled_at = MISSING, NOW - timedelta(days=1)
+    await db_session.flush()
+    assert (await views.mine(db_session, ae, NOW)).missing_notes == []
+
+
+async def test_the_agent_sees_the_contacts_history_from_before_the_deal_and_on_other_deals(db_session):
+    _ae, _sdr, company, deal = await scene(db_session)
+    buyer = await make_prospect(db_session, company, email="dana@acme.example", first_name="Dana", last_name="Lee")
+    await link_stakeholder(db_session, deal.id, buyer)
+    stranger = await make_prospect(db_session, company, email="sam@acme.example", first_name="Sam", last_name="Roe")
+    await add_activity(db_session, deal_id=None, contact_id=buyer, type="call", source="manual", content="Spoke about onboarding", created_at=NOW - timedelta(days=20))
+    await add_activity(db_session, deal_id=None, contact_id=buyer, type="email", source="manual", email_from="sdr@beacon.li", email_to="dana@acme.example", content="First note", created_at=NOW - timedelta(days=30))
+    await add_activity(db_session, deal_id=None, contact_id=buyer, type="call", source="manual", content="Too long ago", created_at=NOW - timedelta(days=120))
+    await add_activity(db_session, deal_id=None, contact_id=stranger, type="call", source="manual", content="Not on this deal", created_at=NOW - timedelta(days=5))
+    past = await _meeting_row(db_session, title="Booth chat", company_id=company, deal_id=None, scheduled_at=NOW - timedelta(days=40), status="completed", attendees=json.dumps([{"email": "dana@acme.example"}]), external_source="google_calendar")
+    await meeting(db_session, deal)
+    await meetings.scan_booked(db_session, NOW)
+    data = json.loads((await payload.build(db_session, await run_of(db_session, BOOKED), NOW))["data"])
+    told = {row["summary"] for row in data["activities"]}
+    assert "Spoke about onboarding" in told and "Too long ago" not in told and "Not on this deal" not in told
+    assert "First note" in {row["text"] for row in data["emails"]}
+    assert str(past) in {row["id"] for row in data["meetings"]}
+
+
+async def test_the_agent_is_told_times_and_who_is_who_plainly(db_session):
+    ae, _sdr, _company, deal = await scene(db_session)
+    deal.sdr_id = deal.assigned_to_id
+    await _meeting_row(db_session, title="Acme and Beacon", company_id=deal.company_id, deal_id=deal.id, scheduled_at=NOW + timedelta(days=2), status="scheduled", attendees=json.dumps([{"email": "dana@acme.example"}]), external_source="google_calendar", time_zone="Asia/Kolkata", synced_by_user_id=ae.user_id)
+    await meetings.scan_booked(db_session, NOW)
+    data = json.loads((await payload.build(db_session, await run_of(db_session, BOOKED), NOW))["data"])
+    me = next(item for item in data["beacon_team"] if item["name"] == ae.name)
+    assert me["role_on_deal"] == "AE" and me["timezone"] == "Asia/Kolkata"
+    assert data["deal"]["owner_timezone"] == "Asia/Kolkata"
+    assert data["meetings"][0]["start"].endswith("Z")
+
+
+async def test_someone_with_a_second_address_isnt_added_as_a_second_person(db_session):
+    _ae, _sdr, company, deal = await scene(db_session)
+    known = await make_prospect(db_session, company, email="d.lee@acme.example", first_name="Dana", last_name="Lee", linkedin_url="https://www.linkedin.com/in/dana-lee-1")
+    await replies.add_attendees(db_session, deal, [{"email": "dana.lee@acme.example", "name": "Dana Lee", "linkedin_url": "https://linkedin.com/in/dana-lee-1"}], NOW)
+    assert await db_session.scalar(select(func.count()).select_from(ProspectRecord).where(ProspectRecord.company_id == company, ProspectRecord.last_name == "Lee")) == 1
+    links = (await db_session.scalars(select(DealContactRecord.contact_id).where(DealContactRecord.deal_id == deal.id))).all()
+    assert known in links

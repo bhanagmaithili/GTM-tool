@@ -7,6 +7,7 @@ import { formatDay, humanize } from "@/shared/lib/format";
 import { money } from "@/shared/lib/money";
 import { colorOf } from "@/shared/lib/picklists";
 import { Button, InlineEdit, Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger, Tag, toast, Tooltip, type TagColor } from "@/shared/ui";
+import { DealNameCheck } from "./DealNameCheck";
 import type { SaveDeal } from "./useDealPatch";
 import { Blinker } from "@/features/intent/HighIntent";
 import { useCheckIntent } from "@/features/intent/useCheckIntent";
@@ -30,6 +31,14 @@ interface Props {
   onMove: (stage: string) => void;
   onDelete: () => void;
   onLogCall: () => void;
+}
+
+// Stages run in order, so anything from Demo done on, and not closed.
+function needsAValue(deal: DealDetail, options: DealOptions | undefined): boolean {
+  const stages = options?.stages ?? [];
+  const from = stages.findIndex((stage) => stage.id === "demo_done");
+  const at = stages.findIndex((stage) => stage.id === deal.stage);
+  return !(Number(deal.value) > 0) && from >= 0 && at >= from && stages[at].group === "active";
 }
 
 /** What the deal is worth, where it stands, and the move to make next. */
@@ -81,6 +90,14 @@ export function DealHeader({ deal, options, canEdit, isAdmin, back, toolbar, sav
               <Tooltip content={forecast.hint}>
                 <span>
                   <Tag color={forecast.color}>Forecast: {forecast.label}</Tag>
+                </span>
+              </Tooltip>
+            ) : null}
+            {deal.name_mismatch ? <DealNameCheck deal={deal} canEdit={canEdit} /> : null}
+            {needsAValue(deal, options) ? (
+              <Tooltip content="This deal is past its demo with no value, so the pipeline and the forecast count it as nothing.">
+                <span>
+                  <Tag color="amber">No value yet</Tag>
                 </span>
               </Tooltip>
             ) : null}

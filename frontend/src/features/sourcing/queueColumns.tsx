@@ -5,7 +5,8 @@ import type { ReactNode } from "react";
 import type { QueueRow } from "@/shared/api/generated/model";
 import type { ColumnOption } from "@/shared/lib/columns";
 import { Badge, Tag, Tooltip } from "@/shared/ui";
-import { negativeLabel, ownershipLine, revenueLine, scoreColor } from "./evidence";
+import { moneyLine, negativeLabel, ownershipLine, revenueLine, scoreColor } from "./evidence";
+import { PossibleDuplicate } from "./PossibleDuplicate";
 import { LinkedText } from "./LinkedText";
 import { QueueRowActions, type IgnoreChoice, type ReviewAction } from "./QueueRowActions";
 import { tierColor, verdictTone } from "./runLabels";
@@ -14,6 +15,11 @@ const NONE = <span className="text-fg-subtle">—</span>;
 
 function text(value: string | null | undefined, width = "max-w-48"): ReactNode {
   return value ? <span className={`block truncate ${width}`} title={value}>{value}</span> : NONE;
+}
+
+/** The reader needs the whole line: "Below M1 bar · Revenue $46.6m" says nothing with its figure cut off. */
+function wrapped(value: string | null | undefined): ReactNode {
+  return value ? <span className="block max-w-52 whitespace-normal">{value}</span> : NONE;
 }
 
 function score(value: number | null | undefined): ReactNode {
@@ -82,7 +88,7 @@ export function queueColumns({ openId, onToggle, onAction, onIgnore }: Context):
               {row.comments ? <Tag className="tabular-nums">{row.comments} {row.comments === 1 ? "comment" : "comments"}</Tag> : null}
               {row.is_test ? <Tag color="purple">Test</Tag> : null}
               {row.returning ? <Tag color="teal">Returning</Tag> : null}
-              {row.possible_duplicate ? <Badge tone="warning">Possible duplicate</Badge> : null}
+              {row.possible_duplicate ? <PossibleDuplicate row={row} /> : null}
             </span>
           </div>
         </div>
@@ -95,8 +101,23 @@ export function queueColumns({ openId, onToggle, onAction, onIgnore }: Context):
     { id: "icp_fit", header: "ICP fit", cell: ({ row }) => score(row.original.icp_fit) },
     { id: "intent", header: "Intent", cell: ({ row }) => score(row.original.intent) },
     { id: "confidence", header: "Confidence", cell: ({ row }) => text(row.original.confidence) },
-    { id: "money", header: "Money band", cell: ({ row }) => text(row.original.money_band, "max-w-40") },
-    { id: "revenue", header: "Best revenue", cell: ({ row }) => text(revenueLine(row.original), "max-w-52") },
+    { id: "money", header: "Money band", cell: ({ row }) => wrapped(moneyLine(row.original)) },
+    {
+      id: "revenue",
+      header: "Best revenue",
+      cell: ({ row }) => (
+        <span className="flex flex-col items-start gap-0.5">
+          {text(revenueLine(row.original), "max-w-52")}
+          {row.original.revenue_disagrees ? (
+            <Tooltip content="Two sources put revenue more than 25% apart. Read the evidence before trusting the band.">
+              <span>
+                <Tag color="amber">Sources disagree</Tag>
+              </span>
+            </Tooltip>
+          ) : null}
+        </span>
+      ),
+    },
     { id: "ownership", header: "Ownership / last round", cell: ({ row }) => text(ownershipLine(row.original), "max-w-52") },
     { id: "region", header: "Region", cell: ({ row }) => text(row.original.region, "max-w-36") },
     { id: "category", header: "Category", cell: ({ row }) => text(row.original.category, "max-w-40") },

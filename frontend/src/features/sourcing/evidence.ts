@@ -1,4 +1,5 @@
 import type { QueueRow } from "@/shared/api/generated/model";
+import { compactMoney } from "@/shared/lib/money";
 import type { TagColor } from "@/shared/ui";
 
 export const POSITIVE_SIGNALS: [string, string][] = [
@@ -44,6 +45,17 @@ export function verdictTint(verdict: string | null | undefined): string | undefi
 export function revenueLine(row: Pick<QueueRow, "revenue_best_value" | "revenue_best_source">): string | null {
   if (!row.revenue_best_value) return null;
   return [row.revenue_best_value, row.revenue_best_source].filter(Boolean).join(" · ");
+}
+
+/** "Funding ≥ $50M · $95M": the band with the figure that put it there. */
+export function moneyLine(row: Pick<QueueRow, "money_band" | "revenue_best_usd" | "funding_total_usd">): string | null {
+  if (!row.money_band) return null;
+  const revenue = row.revenue_best_usd ?? null;
+  const funding = row.funding_total_usd ?? null;
+  const figure = row.money_band.startsWith("Funding") ? funding : (revenue ?? funding);
+  if (figure === null) return row.money_band;
+  const named = figure === funding && figure !== revenue ? "Funding" : "Revenue";
+  return `${row.money_band} · ${row.money_band.startsWith(named) ? "" : `${named} `}${compactMoney(figure)}`;
 }
 
 /** "PE-backed · Vista 2024-08". */

@@ -2,6 +2,7 @@ import type { ProspectListItem } from "@/shared/api/generated/model";
 import { formatDate } from "@/shared/lib/format";
 import { Tag, Tooltip } from "@/shared/ui";
 import { EMAIL_ELSEWHERE, roleOf } from "./agentFields";
+import { ProspectReviewActions } from "./ProspectReviewActions";
 
 /** The part they play at the account, as prospecting says; blank rather than guessed. */
 export function BuyingRoleTag({ value }: { value: string | null | undefined }) {
@@ -10,7 +11,11 @@ export function BuyingRoleTag({ value }: { value: string | null | undefined }) {
   return <Tag color={role.color}>{role.label}</Tag>;
 }
 
-type Flagged = Pick<ProspectListItem, "do_not_contact" | "prospect_status" | "email_status" | "cooldown_until">;
+type Flagged = Pick<ProspectListItem, "do_not_contact" | "prospect_status" | "email_status" | "cooldown_until"> & {
+  id?: string;
+  sdr?: ProspectListItem["sdr"];
+  owner?: ProspectListItem["owner"];
+};
 
 interface Props {
   prospect: Flagged & { do_not_contact_reason?: string | null };
@@ -36,6 +41,7 @@ export function ProspectFlags({ prospect: p, now }: Props) {
           </span>
         </Tooltip>
       ) : null}
+      {p.prospect_status === "pending_review" && p.id ? <ProspectReviewActions prospectId={p.id} sdrId={p.sdr?.id} ownerId={p.owner?.id} /> : null}
       {p.prospect_status === "rejected" ? (
         <Tooltip content="Someone turned them down, so they get no campaign drafts.">
           <span className="shrink-0">

@@ -12,6 +12,8 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import Any
 
+from gtm.modules.deals.name_check import needs_a_look
+
 UNASSIGNED = "__unassigned__"
 ANY_MARKETING, NOT_MARKETING = "__any__", "__none__"
 STALE_DAYS = 14
@@ -69,6 +71,7 @@ class DealFilters:
     needs_attention: bool = False
     stalled: bool = False
     high_intent: bool = False
+    name_mismatch: bool = False
     account_id: uuid.UUID | None = None
 
 
@@ -140,6 +143,8 @@ def matches(card: Any, f: DealFilters, today: date) -> bool:
     if f.committed and not card.commit:
         return False
     if f.high_intent and not card.deal.high_intent:
+        return False
+    if f.name_mismatch and not needs_a_look(card.deal.name, card.account_name, card.deal.company_id, card.deal.name_confirmed):
         return False
     return not (f.stalled and not card.stalled)
 

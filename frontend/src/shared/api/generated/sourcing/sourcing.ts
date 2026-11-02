@@ -2154,6 +2154,148 @@ export function useGetSourcingAccount<TData = Awaited<ReturnType<typeof getSourc
 
 
 /**
+ * It's the account already in the CRM: close this row on that account.
+ * @summary Merge Sourced Duplicate
+ */
+export const getMergeSourcedDuplicateUrl = (rowId: string,) => {
+
+
+  
+
+  return `/api/v2/sourcing/queue/${rowId}/merge-duplicate`
+}
+
+export const mergeSourcedDuplicate = async (rowId: string, options?: RequestInit): Promise<ReviewResult> => {
+  
+  return apiFetch<ReviewResult>(getMergeSourcedDuplicateUrl(rowId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getMergeSourcedDuplicateMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof mergeSourcedDuplicate>>, TError,{rowId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof mergeSourcedDuplicate>>, TError,{rowId: string}, TContext> => {
+
+const mutationKey = ['mergeSourcedDuplicate'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof mergeSourcedDuplicate>>, {rowId: string}> = (props) => {
+          const {rowId} = props ?? {};
+
+          return  mergeSourcedDuplicate(rowId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MergeSourcedDuplicateMutationResult = NonNullable<Awaited<ReturnType<typeof mergeSourcedDuplicate>>>
+    
+    export type MergeSourcedDuplicateMutationError = HTTPValidationError
+
+    /**
+ * @summary Merge Sourced Duplicate
+ */
+export const useMergeSourcedDuplicate = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof mergeSourcedDuplicate>>, TError,{rowId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof mergeSourcedDuplicate>>,
+        TError,
+        {rowId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getMergeSourcedDuplicateMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * It's a different company: take the flag off.
+ * @summary Clear Sourced Duplicate
+ */
+export const getClearSourcedDuplicateUrl = (rowId: string,) => {
+
+
+  
+
+  return `/api/v2/sourcing/queue/${rowId}/not-duplicate`
+}
+
+export const clearSourcedDuplicate = async (rowId: string, options?: RequestInit): Promise<ReviewResult> => {
+  
+  return apiFetch<ReviewResult>(getClearSourcedDuplicateUrl(rowId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getClearSourcedDuplicateMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof clearSourcedDuplicate>>, TError,{rowId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof clearSourcedDuplicate>>, TError,{rowId: string}, TContext> => {
+
+const mutationKey = ['clearSourcedDuplicate'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof clearSourcedDuplicate>>, {rowId: string}> = (props) => {
+          const {rowId} = props ?? {};
+
+          return  clearSourcedDuplicate(rowId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ClearSourcedDuplicateMutationResult = NonNullable<Awaited<ReturnType<typeof clearSourcedDuplicate>>>
+    
+    export type ClearSourcedDuplicateMutationError = HTTPValidationError
+
+    /**
+ * @summary Clear Sourced Duplicate
+ */
+export const useClearSourcedDuplicate = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof clearSourcedDuplicate>>, TError,{rowId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof clearSourcedDuplicate>>,
+        TError,
+        {rowId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getClearSourcedDuplicateMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * The run log, for the sections this person may see.
  * @summary List Sourcing Runs
  */

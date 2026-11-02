@@ -17,6 +17,7 @@ const FIELD_NAMES: Record<string, string> = {
   use_case: "Use cases",
   currency_code: "Currency",
   is_marketing_lead: "Marketing lead",
+  name_confirmed: "Name marked right",
 };
 
 const fieldName = (field: string) => FIELD_NAMES[field] ?? (field.startsWith("MEDDPICC") ? field : humanize(field));
@@ -29,6 +30,7 @@ const inSentence = (field: string) => {
 function show(field: string, value: unknown, options: DealOptions | undefined): string {
   if (value === null || value === undefined || value === "") return "empty";
   if (field === "company_id") return "another account";
+  if (field === "name_confirmed") return "yes";
   if (Array.isArray(value)) return value.length ? value.join(", ") : "empty";
   if (typeof value === "boolean") return value ? "yes" : "no";
   if (field === "source" && typeof value === "string") return labelOf(options?.sources, value) ?? value;

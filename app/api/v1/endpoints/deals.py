@@ -570,6 +570,9 @@ async def create_deal(payload: DealCreate, session: DBSession, _user: CurrentUse
 
     # company_id is optional; session.get(..., None) only warns and returns None.
     _company = await session.get(_Company, data["company_id"]) if data.get("company_id") else None
+    # The SDR who worked the account stays on it when someone else opens the deal.
+    if _company is not None and _company.sdr_id and not data.get("sdr_id"):
+        data["sdr_id"] = _company.sdr_id
     if _company is not None and _company.lead_origin == "marketing":
         data["is_marketing_lead"] = True
         if not (data.get("marketing_source") or "").strip():

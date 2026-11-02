@@ -5,9 +5,7 @@ import { setTaskStatus } from "@/shared/api/legacyWork";
 import { Button, toast } from "@/shared/ui";
 import type { TouchChannel } from "./LogTouchDialog";
 import { ReviewEmailDialog } from "./ReviewEmailDialog";
-
-// Older LinkedIn steps named the kind of touch; logging one starts from that outcome.
-const LINKEDIN_OUTCOME: Record<string, string> = { dm: "sent", follow_up: "follow_up", inmail: "inmail" };
+import { linkedinOutcome } from "./stepOutcome";
 
 export interface StepLike {
   type: string;
@@ -39,7 +37,7 @@ export function StepActionButton({ step, taskId, prospectId, onCall, onTouch, on
   }
   if (step.type === "linkedin") {
     return (
-      <Button size={size} variant="primary" onClick={() => onTouch("linkedin", taskId, LINKEDIN_OUTCOME[step.linkedin_category ?? ""])}>
+      <Button size={size} variant="primary" onClick={() => onTouch("linkedin", taskId, linkedinOutcome(step.linkedin_category))}>
         <Linkedin /> Log LinkedIn
       </Button>
     );

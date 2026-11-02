@@ -100,6 +100,22 @@ async def ignore(
     return outcome
 
 
+async def settle_duplicate(session: AsyncSession, actor_id: uuid.UUID, allowed: set[str], row_id: uuid.UUID, merge: bool, now: datetime) -> Outcome:
+    """Someone looked. It's the same company: the row closes on the account already there. It isn't: the flag goes, and the row carries on."""
+    outcome = Outcome()
+    for row in await locked_rows(session, allowed, [row_id]):
+        if merge and row.duplicate_of_id is None:
+            outcome.skipped.append({"company": row.company_name, "reason": "There's no account in the CRM to merge it into."})
+            continue
+        if merge:
+            row.company_id, row.status, row.ignore_reason, row.review_after = row.duplicate_of_id, "ignored", "duplicate", None
+            _mark_reviewed(row, actor_id, now)
+        row.possible_duplicate = False if not merge else row.possible_duplicate
+        outcome.changed += 1
+    await session.commit()
+    return outcome
+
+
 async def comment(session: AsyncSession, actor_id: uuid.UUID, allowed: set[str], ids: list[uuid.UUID], text: str, now: datetime) -> Outcome:
     said = text.strip()
     if not said:

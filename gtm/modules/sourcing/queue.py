@@ -3,13 +3,15 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass
+from collections.abc import Sequence
 from typing import Any
 
 from sqlalchemy import Select, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.intent.models import IntentScoreRecord
-from gtm.modules.sourcing import review
+from gtm.modules.accounts.models import AccountRecord
+from gtm.modules.sourcing import derive, review
 from gtm.modules.sourcing.derive import NEGATIVE_SIGNALS, signal_lists
 from gtm.modules.sourcing import runs as sourcing_runs
 from gtm.modules.sourcing import settings as sourcing_settings
@@ -70,6 +72,16 @@ def _number(value: Any) -> float | None:
     return float(value) if value is not None else None
 
 
+def _band(row: SourcingAccountRecord) -> str | None:
+    return derive.money_band(row.revenue_best_usd, row.funding_total_usd, row.money_band)
+
+
+def _bar_met(row: SourcingAccountRecord) -> bool | None:
+    if _band(row) == row.money_band or (row.revenue_best_usd is None and row.funding_total_usd is None):
+        return row.money_bar_met
+    return _band(row) != derive.BELOW_BAND
+
+
 def row_fields(row: SourcingAccountRecord) -> dict[str, Any]:
     research = row.research if isinstance(row.research, dict) else {}
     careers = research.get("careers") if isinstance(research.get("careers"), dict) else {}
@@ -81,7 +93,7 @@ def row_fields(row: SourcingAccountRecord) -> dict[str, Any]:
         "lead_package": row.lead_package, "source_id": row.source_id, "channel": row.channel, "exa_fallback": row.exa_fallback,
         "possible_duplicate": row.possible_duplicate, "duplicate_of_id": row.duplicate_of_id, "duplicate_of_name": row.duplicate_of_name,
         "is_test": row.is_test, "returning": bool(row.past_context), "run_id": row.run_id, "routing_notes": row.routing_notes or [],
-        "hq": row.hq, "region": row.region, "category": row.category, "core_sor": row.core_sor, "fit_type": row.fit_type, "money_band": row.money_band, "money_bar_met": row.money_bar_met,
+        "hq": row.hq, "region": row.region, "category": row.category, "core_sor": row.core_sor, "fit_type": row.fit_type, "money_band": _band(row), "money_bar_met": _bar_met(row), "revenue_disagrees": derive.sources_disagree(research.get("revenue_metrics")),
         "revenue_best_usd": _number(row.revenue_best_usd), "revenue_best_value": row.revenue_best_value, "revenue_best_source": row.revenue_best_source, "revenue_source_count": row.revenue_source_count,
         "ownership": row.ownership, "owner_or_investors": row.owner_or_investors, "funding_total_usd": _number(row.funding_total_usd), "last_round_type": row.last_round_type, "last_round_date": row.last_round_date,
         "employees_best": row.employees_best, "ps_team": _str(ps_team.get("estimate")), "impl_cycle_max_months": _number(row.impl_cycle_max_months), "negative_signal_types": row.negative_signal_types or [],
@@ -98,7 +110,7 @@ def filtered(stmt: Select, filters: QueueFilters) -> Select:
         stmt = stmt.where(_a.is_test.is_(False))
     for column, value in (
         (_a.motion, filters.motion), (_a.verdict, filters.verdict), (_a.tier, filters.tier), (_a.fit_type, filters.fit_type), (_a.confidence, filters.confidence),
-        (_a.money_band, filters.money_band), (_a.ownership, filters.ownership), (_a.region, filters.region), (_a.source_id, filters.source),
+        (derive.money_band_column(_a), filters.money_band), (_a.ownership, filters.ownership), (_a.region, filters.region), (_a.source_id, filters.source),
     ):  # fmt: skip
         if value:
             stmt = stmt.where(column == value)
@@ -161,14 +173,24 @@ async def list_queue(session: AsyncSession, filters: QueueFilters, sort: QueueSo
         found = await session.execute(select(ReviewCommentRecord.sourcing_account_id, func.count()).where(ReviewCommentRecord.sourcing_account_id.in_([row.id for row in rows])).group_by(ReviewCommentRecord.sourcing_account_id))
         counts = dict(found.tuples().all())
     scores = await _checked_scores(session, rows)
-    return [QueueRow(**_shown_fields(row, scores), comments=counts.get(row.id, 0)) for row in rows], total
+    twins = await _what_they_duplicate(session, rows)
+    return [QueueRow(**_shown_fields(row, scores), comments=counts.get(row.id, 0), **twins.get(row.duplicate_of_id, {})) for row in rows], total
+
+
+async def _what_they_duplicate(session: AsyncSession, rows: Sequence[SourcingAccountRecord]) -> dict[uuid.UUID | None, dict[str, str | None]]:
+    """Whose it is and where it stands, so "possible duplicate" can be answered from the row."""
+    ids = {row.duplicate_of_id for row in rows if row.possible_duplicate and row.duplicate_of_id}
+    if not ids:
+        return {}
+    found = await session.execute(select(AccountRecord.id, AccountRecord.account_status, UserRecord.name).outerjoin(UserRecord, UserRecord.id == AccountRecord.assigned_to_id).where(AccountRecord.id.in_(ids)))
+    return {row_id: {"duplicate_status": status, "duplicate_owner": owner} for row_id, status, owner in found.all()}
 
 
 async def facets(session: AsyncSession, filters: QueueFilters) -> QueueFacets:
     """What the queue's filters can pick from, across all of this queue, whatever's picked now."""
     base = QueueFilters(section=filters.section, motion=filters.motion, statuses=filters.statuses, show_test=filters.show_test)
     rows = (await session.execute(filtered(
-        select(_a.verdict, _a.tier, _a.source_id, _a.fit_type, _a.research["round"].astext, _a.confidence, _a.money_band, _a.ownership, _a.region, _a.category, _a.negative_signal_types).select_from(_a), base,
+        select(_a.verdict, _a.tier, _a.source_id, _a.fit_type, _a.research["round"].astext, _a.confidence, derive.money_band_column(_a), _a.ownership, _a.region, _a.category, _a.negative_signal_types).select_from(_a), base,
     ))).all()  # fmt: skip
 
     def values(index: int) -> list[str]:

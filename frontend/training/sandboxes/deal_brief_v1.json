@@ -155,6 +155,33 @@
       ],
       "sent": [],
       "count": 1
+    },
+    "/api/v2/my-day": {
+      "meetings": [
+        {
+          "id": "00000000-0000-4000-8000-000000000301",
+          "title": "Acme Payroll and Beacon",
+          "status": "scheduled",
+          "meeting_type": "demo",
+          "call_level": "L2",
+          "account": {
+            "id": "00000000-0000-4000-8000-000000000061",
+            "name": "Acme Payroll"
+          },
+          "deal": {
+            "id": "00000000-0000-4000-8000-000000000071",
+            "name": "Acme Payroll - Beacon"
+          },
+          "url": "https://meet.example.test/acme",
+          "has_brief": true
+        }
+      ],
+      "counts": {
+        "overdue": 0,
+        "due_today": 0,
+        "meetings": 1,
+        "upcoming_week": 1
+      }
     }
   }
 }

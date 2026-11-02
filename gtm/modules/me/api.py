@@ -12,6 +12,7 @@ from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Unprocessable
 from gtm.platform.flags import enabled_flags
+from gtm.platform.identity import personal
 from gtm.platform.preferences import KEY_PATTERN, MAX_BYTES, get_preference, set_preference
 
 PreferenceKey = Annotated[str, Path(pattern=KEY_PATTERN, description='Namespaced by screen, e.g. "prospects.list".')]
@@ -29,6 +30,7 @@ async def get_me(actor: CurrentActor, session: DbSession) -> MeRead:
         is_admin=actor.is_admin,
         impersonated_by=actor.impersonated_by,
         capabilities=sorted(actor.capabilities),
+        personal_capabilities=sorted(name for name, allowed in (await personal(session, actor.user_id)).items() if allowed),
         flags=await enabled_flags(session, actor),
     )
 

@@ -14,5 +14,6 @@ export interface MeRead {
   impersonated_by: MeReadImpersonatedBy;
   is_admin: boolean;
   name: string;
+  personal_capabilities?: string[];
   role: string;
 }

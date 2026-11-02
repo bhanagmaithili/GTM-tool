@@ -89,3 +89,6 @@ export function snoozeTo(snooze: Snooze, now: Date, morningHour = 9): Date {
 export function recordHref(record: { type: string; id: string }): string {
   return record.type === "contact" ? `/prospects/${record.id}` : record.type === "deal" ? `/deals/${record.id}` : `/accounts/${record.id}`;
 }
+
+// A campaign's tasks are decided on Review & send, where the choices are.
+export const CAMPAIGN_ACTIONS = new Set(["start_campaign", "campaign_finished", "add_signal_touch", "pause_campaign", "continue", "reschedule_after", "create_referral_contact", "mark_meeting_booked", "replace_contact", "reply_opted_out"]);

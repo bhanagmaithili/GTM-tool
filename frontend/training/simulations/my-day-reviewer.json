@@ -1,0 +1,52 @@
+{
+  "id": "my-day-reviewer",
+  "title": "My day for reviewers",
+  "personas": [
+    "annie",
+    "admin"
+  ],
+  "feature": "my_day",
+  "spec_sections": [
+    "My Day v2"
+  ],
+  "release": "v3.8",
+  "version": "v3.8",
+  "duration_min": 2,
+  "sandbox": "my_day_reviewer_v1",
+  "routes": [
+    "/my-day"
+  ],
+  "summary": "If you review accounts, My day leads with the accounts, contacts and backlog waiting on you, with counts by motion.",
+  "learned": [
+    "Where Account Research sits now",
+    "What else waits on a reviewer",
+    "Where each motion's last run shows"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/my-day",
+      "target": "myday-now",
+      "text": "Account Research leads your day, with what's waiting by motion and what's come back after a comment.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "myday-row-backlog",
+      "text": "Then the rest of the review work: the backlog to assign, agency accounts to triage and older accounts to review.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "target": "myday-row-prospects_review",
+      "text": "Prospects waiting for review get no campaign drafts until someone says yes. You can approve, reject or replace them on the Prospects page.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "target": "myday-sourcing",
+      "text": "Sourcing today replaces the plan numbers here: how each motion's last run went.",
+      "action": "next"
+    }
+  ]
+}

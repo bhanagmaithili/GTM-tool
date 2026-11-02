@@ -15,6 +15,9 @@ QueueSort = Literal["default", "icp_fit", "intent", "revenue", "funding", "last_
 
 
 class QueueRow(BaseModel):
+    revenue_disagrees: bool = False
+    duplicate_owner: str | None = None
+    duplicate_status: str | None = None
     id: uuid.UUID
     section: Section
     motion: Motion
