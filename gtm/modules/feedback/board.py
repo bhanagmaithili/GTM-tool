@@ -109,7 +109,7 @@ def log_activity(session: AsyncSession, feedback_id: uuid.UUID, kind: str, now: 
     session.add(_a(id=uuid.uuid4(), feedback_id=feedback_id, kind=kind, actor_id=actor_id, actor_label=label, from_stage=from_stage, to_stage=to_stage, body=body, steers=steers, created_at=now))
 
 
-def _to(session: AsyncSession, row: FeedbackRecord, stage: str, now: datetime, *, actor_id: uuid.UUID | None = None, label: str | None = None) -> None:
+def move_to(session: AsyncSession, row: FeedbackRecord, stage: str, now: datetime, *, actor_id: uuid.UUID | None = None, label: str | None = None) -> None:
     log_activity(session, row.id, "stage", now, actor_id=actor_id, label=label, from_stage=row.stage, to_stage=stage)
     row.stage = stage
 
@@ -126,7 +126,7 @@ async def _approve(session: AsyncSession, actor: Actor, row: FeedbackRecord, now
         raise Unprocessable("Write the solution first, or comment how to do it, so the build has something to follow.")
     row.approved_solution, row.approved_by_id, row.approved_at = solution or None, actor.user_id, now
     row.due_at = now + timedelta(hours=PRIORITY_HOURS) if row.track == PRIORITY else None
-    _to(session, row, READY, now, actor_id=actor.user_id)
+    move_to(session, row, READY, now, actor_id=actor.user_id)
     await tell.settled(session, row.id, now)
 
 
@@ -150,18 +150,18 @@ async def move(session: AsyncSession, actor: Actor, access: Access, feedback_id:
         if access.approve:
             await _approve(session, actor, row, now)
         else:
-            _to(session, row, WAITING, now, **who)
+            move_to(session, row, WAITING, now, **who)
             await tell.needs_you(session, row, heading_of(row), f"{actor.name} marked this Fix on priority, and it needs your approval.", now)
     elif action == "add_to_roadmap":
         _from(row, REVIEW)
         row.track = ON_ROADMAP
-        _to(session, row, ROADMAP, now, **who)
+        move_to(session, row, ROADMAP, now, **who)
     elif action == "ask_approval":
         _from(row, ROADMAP)
         if access.approve:
             await _approve(session, actor, row, now)
         else:
-            _to(session, row, WAITING, now, **who)
+            move_to(session, row, WAITING, now, **who)
             await tell.needs_you(session, row, heading_of(row), f"{actor.name} asked for your approval to build this from the roadmap.", now)
     elif action == "approve":
         _need(access.approve, "Only an approver can approve.")
@@ -169,18 +169,19 @@ async def move(session: AsyncSession, actor: Actor, access: Access, feedback_id:
         await _approve(session, actor, row, now)
     elif action == "send_back":
         _need(access.approve, "Only an approver can send this back.")
-        _from(row, WAITING, READY)
+        _from(row, WAITING, READY, BUILDING)
         _clear_approval(row)
-        _to(session, row, ROADMAP if row.track == ON_ROADMAP else REVIEW, now, **who)
+        row.blocked_question = None
+        move_to(session, row, ROADMAP if row.track == ON_ROADMAP else REVIEW, now, **who)
         await tell.settled(session, row.id, now)
     elif action == "ignore":
         _from(row, REVIEW, ROADMAP)
-        _to(session, row, IGNORED, now, **who)
+        move_to(session, row, IGNORED, now, **who)
     else:
         _from(row, LIVE, IGNORED, DUPLICATE)
         _clear_approval(row)
         row.track, row.duplicate_of_id, row.live_at, row.live_sha, row.built_at, row.branch, row.commit_sha, row.what_changed, row.where_to_check, row.blocked_question = None, None, None, None, None, None, None, None, None, None
-        _to(session, row, REVIEW, now, **who)
+        move_to(session, row, REVIEW, now, **who)
     await session.commit()
     return (await _items(session, [row]))[0]
 
@@ -200,7 +201,7 @@ async def mark_duplicate(session: AsyncSession, actor: Actor, access: Access, fe
     for child in (await session.scalars(select(_f).where(_f.duplicate_of_id == row.id))).all():
         child.duplicate_of_id = main.id
     row.duplicate_of_id, row.suggested_duplicate_of_id, row.suggested_duplicate_reason = main.id, None, None
-    _to(session, row, DUPLICATE, now, actor_id=actor.user_id)
+    move_to(session, row, DUPLICATE, now, actor_id=actor.user_id)
     await session.commit()
     return (await _items(session, [row]))[0]
 
@@ -264,6 +265,8 @@ async def comment(session: AsyncSession, actor: Actor, access: Access, feedback_
     steers = access.approve or (access.review and row.approved_at is None)
     entry = _a(id=uuid.uuid4(), feedback_id=row.id, kind="comment", actor_id=actor.user_id, body=said, steers=steers, created_at=now)
     session.add(entry)
+    if access.approve and row.blocked_question:
+        await tell.settled(session, row.id, now)
     await session.commit()
     return FeedbackActivityItem(id=entry.id, kind="comment", actor=actor.name, from_stage=None, to_stage=None, body=said, steers=steers, created_at=now)
 
@@ -283,12 +286,13 @@ async def mark_live(session: AsyncSession, label: str, feedback_ids: list[uuid.U
     """Built work is live, and everyone who raised it is told, once. Refused unless the build named is the one this server is running."""
     if not _same_build(deployed_sha.strip(), running_sha):
         raise Conflict(f"This server is running {running_sha or 'an unknown build'}, not {deployed_sha}.")
-    told = 0
-    for feedback_id in feedback_ids:
-        row = await _locked(session, feedback_id)
+    rows = [await _locked(session, feedback_id) for feedback_id in feedback_ids]
+    for row in rows:
         _from(row, BUILT)
+    told = 0
+    for row in rows:
         row.live_at, row.live_sha = now, deployed_sha.strip()
-        _to(session, row, LIVE, now, label=label)
+        move_to(session, row, LIVE, now, label=label)
         told += await tell.live(session, row, heading_of(row), now)
     await session.commit()
     return told

@@ -147,8 +147,18 @@ describe("the Feedback board", () => {
       expect(buttons()).toEqual(["Approve", "Send back"]);
     });
 
-    it("nobody moves work being built by hand", () => {
+    it("only an approver can stop work being built", () => {
       api.items = [item({ stage: "building" })];
+      const { unmount } = show();
+      expect(buttons()).toEqual(["Stop and send back"]);
+      unmount();
+      api.summary = REVIEWER;
+      show();
+      expect(buttons()).toEqual([]);
+    });
+
+    it("nobody moves built work by hand", () => {
+      api.items = [item({ stage: "built" })];
       show();
       expect(buttons()).toEqual([]);
     });

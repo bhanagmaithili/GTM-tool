@@ -7,12 +7,22 @@ import { ApiError } from "@/shared/api/http";
 import type { SectionProps } from "../sectionProps";
 import { FeedbackAccessSection } from "./FeedbackAccessSection";
 
-const api = vi.hoisted(() => ({ query: {} as object, save: vi.fn(), switchAi: vi.fn() }));
+const api = vi.hoisted(() => ({ query: {} as object, save: vi.fn(), switchAi: vi.fn(), keys: [] as object[], createKey: vi.fn(), revokeKey: vi.fn(), made: null as object | null }));
 
 vi.mock("@/shared/api/generated/feedback/feedback", () => ({
   useGetFeedbackAccess: () => api.query,
   useSaveFeedbackAccess: () => ({ mutate: api.save, isPending: false }),
   useSwitchFeedbackAiRead: () => ({ mutate: api.switchAi, isPending: false }),
+  useGetFeedbackKeys: () => ({ data: api.keys, isLoading: false }),
+  useCreateFeedbackKey: (options: { mutation: { onSuccess: (key: object) => void } }) => ({
+    mutate: (variables: object) => {
+      api.createKey(variables);
+      if (api.made) options.mutation.onSuccess(api.made);
+    },
+    isPending: false,
+  }),
+  useRevokeFeedbackKey: () => ({ mutate: api.revokeKey, isPending: false }),
+  getGetFeedbackKeysQueryKey: () => ["keys"],
   getGetFeedbackAccessQueryKey: () => ["access"],
   getGetFeedbackSummaryQueryKey: () => ["summary"],
 }));
@@ -29,6 +39,10 @@ describe("who can use the Feedback board", () => {
   beforeEach(() => {
     api.save.mockClear();
     api.switchAi.mockClear();
+    api.createKey.mockClear();
+    api.revokeKey.mockClear();
+    api.keys = [];
+    api.made = null;
   });
 
   it("an approver turns Sarthak into an approver with no code change", async () => {
@@ -62,6 +76,34 @@ describe("who can use the Feedback board", () => {
     api.query = { data: { ...lists, can_edit: false, ai_read_enabled: false }, isLoading: false, isError: false };
     show();
     expect(screen.getByRole("switch", { name: "Read new feedback with AI" })).toBeDisabled();
+  });
+
+  it("an approver makes a key, sees it once, and can revoke it", async () => {
+    api.query = { data: { ...lists, can_edit: true, ai_read_enabled: false }, isLoading: false, isError: false };
+    api.made = { id: "k1", scope: "build", prefix: "bf_abcdefg", key: "bf_the_whole_secret", created_by: "Rakesh", created_at: "2026-11-02T10:00:00Z", last_used_at: null, revoked_at: null };
+    show();
+    expect(screen.getAllByText("None yet")).toHaveLength(2);
+    await userEvent.click(screen.getAllByRole("button", { name: "Make a key" })[0]);
+    expect(api.createKey).toHaveBeenCalledWith({ data: { scope: "build" } });
+    expect(screen.getByText("bf_the_whole_secret")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(screen.queryByText("bf_the_whole_secret")).not.toBeInTheDocument();
+  });
+
+  it("shows which key is in place without showing the key, and revokes it", async () => {
+    api.query = { data: { ...lists, can_edit: true, ai_read_enabled: false }, isLoading: false, isError: false };
+    api.keys = [{ id: "k1", scope: "live", prefix: "bf_abcdefg", created_by: "Rakesh", created_at: "2026-11-02T10:00:00Z", last_used_at: null, revoked_at: null }, { id: "k0", scope: "build", prefix: "bf_oldoldol", created_by: "Rakesh", created_at: "2026-11-01T10:00:00Z", last_used_at: null, revoked_at: "2026-11-02T10:00:00Z" }];
+    show();
+    expect(screen.getByText("bf_abcdefg…")).toBeInTheDocument();
+    expect(screen.queryByText("bf_oldoldol…")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Revoke" }));
+    expect(api.revokeKey).toHaveBeenCalledWith({ keyId: "k1" });
+  });
+
+  it("nobody but an approver sees the keys", () => {
+    api.query = { data: { ...lists, can_edit: false, ai_read_enabled: false }, isLoading: false, isError: false };
+    show();
+    expect(screen.queryByText("Keys for the daily agent and deploy check")).not.toBeInTheDocument();
   });
 
   it("an admin who isn't named is told so, and sees none of the names", () => {

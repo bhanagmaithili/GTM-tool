@@ -33,3 +33,10 @@ EDITABLE = (REVIEW, ROADMAP, WAITING)
 # What another task can be folded into: anything still to be built or being built.
 OPEN = (REVIEW, ROADMAP, WAITING, READY, BUILDING, BUILT)
 PRIORITY_HOURS = 24
+
+BUILD_KEY = "build"
+LIVE_KEY = "live"
+FeedbackKeyScope = Literal["build", "live"]
+AGENT_LABEL = "Daily agent"
+LIVE_LABEL = "Deploy check"
+MAX_TASKS_A_RUN = 3

@@ -55,7 +55,7 @@ export function TaskActions({ item, access, board }: { item: FeedbackItem; acces
     roadmap: [access.can_approve ? act("approve", "Approve for development", "primary") : act("ask_approval", "Ask for approval", "primary"), fold, ignore],
     waiting_approval: access.can_approve ? [act("approve", "Approve", "primary"), act("send_back", "Send back")] : [],
     ready: access.can_approve ? [act("send_back", "Send back")] : [],
-    building: [],
+    building: access.can_approve ? [act("send_back", "Stop and send back")] : [],
     built: [],
     live: [act("restore", "Reopen")],
     ignored: [act("restore", "Restore")],

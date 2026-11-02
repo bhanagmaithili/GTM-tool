@@ -14,6 +14,7 @@ from gtm.modules.assistant.api import router as assistant_router
 from gtm.modules.calls.api import router as calls_router
 from gtm.modules.deals.api import router as deals_router
 from gtm.modules.extension.api import router as extension_router
+from gtm.modules.feedback.agent_api import router as feedback_agent_router
 from gtm.modules.feedback.api import router as feedback_router
 from gtm.modules.inbox.api import router as inbox_router
 from gtm.modules.intake.api import router as intake_router
@@ -91,6 +92,7 @@ MODULE_ROUTERS: tuple[APIRouter, ...] = (
     intake_router,
     plan_router,
     inbox_router,
+    feedback_agent_router,
     feedback_router,
     alerts_router,
     access_router,

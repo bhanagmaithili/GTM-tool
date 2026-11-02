@@ -8,6 +8,7 @@ import { isApiError } from "@/shared/api/http";
 import { EmptyState, ErrorState, Input, Skeleton, Switch, toast } from "@/shared/ui";
 import type { SectionProps } from "../sectionProps";
 import { SettingRow, SettingsCard } from "../ui/SettingsCard";
+import { FeedbackKeysCard } from "./FeedbackKeysCard";
 import { parseEmailList } from "./notifications/ruleDraft";
 
 const LISTS: { key: keyof FeedbackAccessBody; label: string; description: string }[] = [
@@ -77,6 +78,7 @@ export function FeedbackAccessSection(_props: SectionProps) {
           <Switch label="Read new feedback with AI" checked={saved.ai_read_enabled} disabled={!saved.can_edit || switchAi.isPending} onChange={(enabled) => switchAi.mutate({ data: { enabled } })} />
         </SettingRow>
       </SettingsCard>
+      {saved.can_edit ? <FeedbackKeysCard /> : null}
     </div>
   );
 }

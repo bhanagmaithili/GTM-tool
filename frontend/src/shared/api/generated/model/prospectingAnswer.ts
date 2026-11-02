@@ -5,13 +5,13 @@
  * OpenAPI spec version: 2
  */
 import type { PeopleRow } from './peopleRow';
-import type { AgentProgress } from './agentProgress';
+import type { AgentProgressOutput } from './agentProgressOutput';
 import type { NamedCount } from './namedCount';
 import type { PeopleTotals } from './peopleTotals';
 
 export interface ProspectingAnswer {
   aes: PeopleRow[];
-  agent: AgentProgress;
+  agent: AgentProgressOutput;
   outcome: NamedCount[];
   sdrs: PeopleRow[];
   total: PeopleTotals;
