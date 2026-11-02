@@ -13,7 +13,7 @@ from sqlalchemy import Boolean, String, Text, column, select, table
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.integrations.gmail import Gmail, GmailError, build_raw
+from gtm.integrations.gmail import Gmail, GmailError, build_raw, plain_links
 from gtm.integrations.google_workspace import GoogleError, TokenSource, Workspace
 from gtm.modules.dealcycle import guards, intake, ladder, singles, store, tell
 from gtm.modules.dealcycle.models import DealDocumentRecord, DealDraftRecord
@@ -249,13 +249,13 @@ async def regenerate_document(session: AsyncSession, actor: Actor, document_id: 
 
 def _with_attachments(row: DealDraftRecord) -> str:
     # What the body already links to isn't listed again.
-    links = [f"- {item.get('name')}: {item.get('url')}" for item in row.attachments or [] if item.get("url") and item["url"] not in (row.body or "")]
+    links = [f"- [{item.get('name')}]({item.get('url')})" for item in row.attachments or [] if item.get("url") and item["url"] not in (row.body or "")]
     return f"{row.body or ''}\n\n" + "\n".join(links) if links else (row.body or "")
 
 
 async def _record(session: AsyncSession, row: DealDraftRecord, sender: str, message_id: str | None, thread_id: str | None, now: datetime) -> None:
     await session.execute(_activities.insert().values(
-        id=uuid.uuid4(), deal_id=row.deal_id, type="email", source="deal_cycle", medium="email", content=row.body, email_message_id=message_id, email_subject=row.subject, email_from=sender, email_to=", ".join(row.to_emails or []), email_cc=", ".join(row.cc_emails or []),
+        id=uuid.uuid4(), deal_id=row.deal_id, type="email", source="deal_cycle", medium="email", content=plain_links(row.body or ""), email_message_id=message_id, email_subject=row.subject, email_from=sender, email_to=", ".join(row.to_emails or []), email_cc=", ".join(row.cc_emails or []),
         created_at=now, metadata={"gmail_thread_id": thread_id, "synced_by_email": sender, "prompt_key": row.prompt_key, "prompt_version": row.prompt_version}, created_by_id=row.sender_id,
     ))  # fmt: skip
     deal = await session.get(DealRecord, row.deal_id)
@@ -268,7 +268,7 @@ async def _send_email(session: AsyncSession, row: DealDraftRecord, gmail: Gmail,
     name = await session.scalar(select(UserRecord.name).where(UserRecord.id == row.sender_id))
     if not sender:
         raise GoogleError("They have no Google inbox connected. Connect it in Settings, then approve this again.")
-    raw = build_raw(from_email=sender, from_name=name, to=", ".join(row.to_emails), cc=", ".join(row.cc_emails or []) or None, subject=row.subject or "", body=_with_attachments(row), in_reply_to=row.in_reply_to)
+    raw = build_raw(from_email=sender, from_name=name, to=", ".join(row.to_emails), cc=", ".join(row.cc_emails or []) or None, subject=row.subject or "", body=_with_attachments(row), in_reply_to=row.in_reply_to, hyperlinks=True)
     token = await tokens.access_token(row.sender_id)
     sent = await gmail.send(token, raw, row.thread_id)
     row.gmail_thread_id, row.gmail_message_id = sent.get("threadId"), await gmail.rfc_message_id(token, sent["id"])

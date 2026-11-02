@@ -78,7 +78,7 @@ class FakeGmail:
             raise self.fail_send
         message = email.message_from_bytes(base64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4)), policy=email.policy.default)
         number = len(self.sent) + 1
-        self.sent.append({"message": message, "thread_id": thread_id, "text": message.get_content()})
+        self.sent.append({"message": message, "thread_id": thread_id, "text": message.get_body(preferencelist=("plain",)).get_content()})
         return {"id": f"g{number}", "threadId": thread_id or f"t{number}"}
 
     async def rfc_message_id(self, access_token: str, gmail_id: str) -> str | None:
