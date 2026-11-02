@@ -7,6 +7,7 @@ import { Button, EmptyState, ErrorState, Skeleton, Tag, type TagColor } from "@/
 import type { SectionProps } from "../sectionProps";
 import { SettingsCard } from "../ui/SettingsCard";
 import { LinkedInHealth } from "./LinkedInHealth";
+import { ZippyHealth } from "./ZippyHealth";
 
 const STATE: Record<Job["staleness"], { label: string; color: TagColor; rank: number }> = {
   failing: { label: "Failing", color: "red", rank: 0 },
@@ -29,6 +30,7 @@ export function HealthSection(_props: SectionProps) {
   return (
     <div className="flex flex-col gap-4">
       <LinkedInHealth />
+      <ZippyHealth />
       <SettingsCard
         title="Scheduled jobs"
         icon={<Activity aria-hidden className="size-4 text-fg-muted" />}

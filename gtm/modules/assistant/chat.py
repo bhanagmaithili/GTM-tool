@@ -16,6 +16,7 @@ from gtm.modules.assistant.insights import TOOLS as INSIGHTS
 from gtm.modules.assistant.knowledge_reads import TOOLS as KNOWLEDGE
 from gtm.modules.assistant.plan_reads import TOOLS as PLAN
 from gtm.modules.assistant.lookup import local_now
+from gtm.modules.assistant.meeting_reads import TOOLS as MEETINGS
 from gtm.modules.assistant.models import ActionRecord, MessageRecord
 from gtm.modules.assistant.playbooks import Playbook
 from gtm.modules.assistant.reads import TOOLS as READS
@@ -29,10 +30,10 @@ from gtm.platform.db import SessionFactory
 
 logger = logging.getLogger(__name__)
 
-TOOLS = {tool.name: tool for tool in [*READS, *INSIGHTS, *KNOWLEDGE, *PLAN, *WRITES]}
+TOOLS = {tool.name: tool for tool in [*READS, *MEETINGS, *INSIGHTS, *KNOWLEDGE, *PLAN, *WRITES]}
 # Declared once, in a fixed order, so the cached prefix never changes.
 DECLARED = [declare(tool) for tool in TOOLS.values()]
-PROBLEM = "Zippy hit a problem answering. Try again."
+PROBLEM = "Something broke on my side, so I couldn't finish this answer. Nothing was changed. Ask again, or narrow the question."
 HARDER = {"low": "medium", "medium": "high", "high": "xhigh"}  # the effort a deep playbook runs at
 SAID = {"refused": "I can't help with that one.", "truncated": "That answer ran long and was cut off. Ask for a shorter version.",
         "stopped": "I stopped after several steps. Narrow the question and I'll pick it up."}  # fmt: skip
@@ -81,25 +82,50 @@ async def turn(
             async for event in engine.run_turn(client, params, replay, opener, TOOLS, ctx, log, result):
                 yield sse(event)
         except Exception:  # noqa: BLE001 - any failure still ends the turn cleanly for the person
-            logger.exception("Zippy turn failed")
+            logger.exception("Zippy turn failed on thread %s", thread_id)
             await session.rollback()
             result.status, result.error = "error", PROBLEM
+            ctx.failed("zippy", "Answering", "The turn raised; the log has the traceback.")
         finally:
-            view = await asyncio.shield(_save(session, thread_id, seq + 1, model, result, ctx))
+            view = await asyncio.shield(_stored(session, thread_id, seq + 1, model, result, ctx))
         yield sse({"type": "done", "message": view})
 
 
-async def _save(session: Any, thread_id: uuid.UUID, seq: int, model: str, result: engine.TurnResult, ctx: ToolContext) -> dict[str, Any]:
+def _closing(result: engine.TurnResult, ctx: ToolContext) -> str:
+    """What the person always gets: the answer, or why there isn't one, with what did and didn't work. Never nothing."""
     text = result.text.strip()
     if result.status != "ok":
-        text = "\n\n".join(part for part in [text, result.error or SAID.get(result.status, PROBLEM)] if part)
+        broken = {failure["label"] for failure in ctx.failures}
+        read = [step for step in dict.fromkeys(result.steps) if step not in broken]
+        parts = [text, result.error or SAID.get(result.status, PROBLEM)]
+        if result.status == "error" and read and not text:
+            parts.append("I did get this far: " + ", ".join(read) + ".")
+        return "\n\n".join(part for part in parts if part)
+    return text or engine.WROTE_NOTHING
+
+
+async def _stored(session: Any, thread_id: uuid.UUID, seq: int, model: str, result: engine.TurnResult, ctx: ToolContext) -> dict[str, Any]:
+    try:
+        return await _save(session, thread_id, seq, model, result, ctx)
+    except Exception:  # noqa: BLE001 - an answer that can't be stored whole is still stored, or the panel would show nothing at all
+        logger.exception("Zippy couldn't store an answer on thread %s", thread_id)
+        await session.rollback()
+        ctx.cards.clear()
+        ctx.failed("zippy", "Saving the answer", "The answer couldn't be stored whole; the log has the traceback.")
+        return await _save(session, thread_id, seq, model, engine.TurnResult(text=result.text, steps=result.steps, cost=result.cost, status="error", error=PROBLEM), ctx)
+
+
+async def _save(session: Any, thread_id: uuid.UUID, seq: int, model: str, result: engine.TurnResult, ctx: ToolContext) -> dict[str, Any]:
+    text = _closing(result, ctx)
     # Replay only turns the model actually answered; a failed opener is dropped so the next turn starts clean.
     answered = any(message["role"] == "assistant" for message in result.added)
     records = {path: ref for path, ref in ctx.refs.items() if path in text}
+    if ctx.failures or result.status in ("error", "truncated", "stopped"):
+        logger.warning("Zippy turn on thread %s ended %s: %s", thread_id, result.status, ctx.failures)
     message = MessageRecord(
         id=uuid.uuid4(), thread_id=thread_id, seq=seq, role="zippy", api_messages=result.added if answered else [],
-        display={"text": text, "steps": result.steps, "cards": ctx.cards, "records": records}, status=result.status, model=model,
-        cost_usd=result.cost,
+        display={"text": text, "steps": result.steps, "cards": ctx.cards, "records": records, **({"failures": ctx.failures} if ctx.failures else {})},
+        status=result.status, model=model, cost_usd=result.cost,
     )  # fmt: skip
     session.add(message)
     await session.flush()

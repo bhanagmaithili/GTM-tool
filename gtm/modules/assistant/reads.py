@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 from gtm.modules.accounts import service as accounts
 from gtm.modules.accounts.repo import AccountFilters
 from gtm.modules.assistant import lookup
-from gtm.modules.assistant.toolkit import Tool, ToolContext, Verbatim
+from gtm.modules.assistant.toolkit import Tool, ToolContext
 from gtm.modules.dealcycle import views as deal_cycle
 from gtm.modules.dealcycle.vocabulary import OPEN
 from gtm.modules.deals import board, files, record
@@ -59,8 +59,12 @@ async def find_records(ctx: ToolContext, p: FindParams) -> dict[str, Any]:
     found: dict[str, Any] = {}
     if "account" in want:
         page = await accounts.list_accounts(ctx.session, AccountFilters(q=p.query), "recent", PageParams(limit=5, offset=0))
+        # Any spelling, and what an account was called before it was merged: the list's own search doesn't reach those.
+        named, _ = await lookup.companies_named(ctx.session, p.query)
+        others = tuple(named - {a.id for a in page.items})
+        also = await accounts.list_accounts(ctx.session, AccountFilters(ids=others), "recent", PageParams(limit=5, offset=0)) if others else None
         found["accounts"] = [{"name": a.name, "url": ctx.ref("account", a.id, a.name), "domain": a.domain, "status": a.account_status,
-                              "ae": _name(a.owner), "sdr": _name(a.sdr)} for a in page.items]  # fmt: skip
+                              "ae": _name(a.owner), "sdr": _name(a.sdr)} for a in [*page.items, *(also.items if also else [])]]  # fmt: skip
     if "prospect" in want:
         page = await prospects.list_prospects(ctx.session, ProspectFilters(q=p.query, origin="all"), "recent", PageParams(limit=5, offset=0))
         found["prospects"] = [{"name": x.name, "url": ctx.ref("prospect", x.id, x.name), "title": x.title,
@@ -288,26 +292,6 @@ async def list_meetings(ctx: ToolContext, p: MeetingListParams) -> dict[str, Any
     return {"count": result.total, "meetings": [_meeting_row(ctx, m) for m in result.items]}
 
 
-class MeetingParams(BaseModel):
-    meeting_id: uuid.UUID
-    include_transcript: bool = Field(False, description="Add the recording's transcript (long: only when the question needs exact words).")
-
-
-async def get_meeting(ctx: ToolContext, p: MeetingParams) -> dict[str, Any]:
-    m = await meetings.get_meeting(p.meeting_id, ctx.session, ctx.actor)
-    recording = dict(m.recording or {})
-    transcript = recording.pop("transcript", None)
-    out = m.model_dump(mode="json", exclude={"recording", "account_research", "research", "join_url", "manually_linked", "attendees_preview"})
-    out.update(
-        url=ctx.ref("meeting", m.id, m.title), rep=_name(m.rep), sdr=_name(m.sdr),
-        account={"name": m.account.name, "url": ctx.ref("account", m.account.id, m.account.name)} if m.account else None,
-        deal={"name": m.deal.name, "url": ctx.ref("deal", m.deal.id, m.deal.name)} if m.deal else None,
-        recording=recording or None, brief=_clip(m.brief, 2500), story=_clip(m.story, 1500),
-        transcript=Verbatim(_clip(str(transcript), 12000)) if p.include_transcript and transcript else ("available" if transcript else None),
-    )  # fmt: skip
-    return out
-
-
 TOOLS = [
     Tool("find_records", "Find accounts, prospects, deals and meetings by name, domain, email or title. Call this first whenever the "
          "user names a company, person, deal or meeting you don't have a link for.", FindParams, find_records, "Searching the CRM",
@@ -326,9 +310,6 @@ TOOLS = [
          "Looking at accounts", lambda p: "Looked at accounts"),
     Tool("list_prospects", "List prospects by owner, status, follow-up due, never called, sequence status or account.", ProspectListParams,
          list_prospects, "Looking at prospects", lambda p: "Looked at prospects"),
-    Tool("list_meetings", "List meetings: upcoming, past, or past ones still missing an outcome; mine or the team's.", MeetingListParams,
-         list_meetings, "Looking at meetings", lambda p: "Looked at meetings"),
-    Tool("get_meeting", "One meeting: attendees, level, the prep brief, the outcome and notes, and what tl;dv captured (highlights, "
-         "action items, risks, follow-up draft). Ask for the transcript only when exact words matter.", MeetingParams, get_meeting,
-         "Reading a meeting", lambda p: "Read the meeting"),
+    Tool("list_meetings", "List what's coming up or still missing an outcome, as the Meetings page does; mine or the team's. For a meeting by company, person, "
+         "deal or date, use find_meetings.", MeetingListParams, list_meetings, "Looking at meetings", lambda p: "Looked at meetings"),
 ]

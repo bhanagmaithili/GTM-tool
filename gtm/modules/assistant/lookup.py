@@ -1,13 +1,16 @@
 """Turning what people say into ids: "me", "Mahesh", "POC WIP", "this week"."""
 from __future__ import annotations
 
+import re
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
+from typing import Any
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.deals import stages as deal_stages
 from gtm.platform.errors import BadRequest
 from gtm.platform.identity import UserRecord
@@ -52,11 +55,44 @@ async def stages(session: AsyncSession, wanted: list[str]) -> tuple[str, ...]:
     return tuple(found)
 
 
+def matches(column: Any, term: str) -> Any:
+    """A name in any case and with any punctuation: "dayforce" finds "Day-Force, Inc."."""
+    squeezed = re.sub(r"[^a-z0-9]", "", term.lower())
+    plain = column.icontains(term.strip(), autoescape=True)
+    if len(squeezed) < 2:
+        return plain
+    return or_(plain, func.regexp_replace(func.lower(column), "[^a-z0-9]", "", "g").contains(squeezed, autoescape=True))
+
+
+async def companies_named(session: AsyncSession, term: str) -> tuple[set[uuid.UUID], set[str]]:
+    """Accounts a name or domain means, with their domains. A merged account's old name leads to the one it became: "CSOD" finds Cornerstone OnDemand."""
+    a = AccountRecord
+    rows = (await session.execute(select(a.id, a.merged_into_id).where(or_(matches(a.name, term), a.domain.icontains(term.strip(), autoescape=True))))).all()
+    ids = {value for row in rows for value in (row.id, row.merged_into_id) if value}
+    if not ids:
+        return set(), set()
+    found = (await session.execute(select(a.domain, a.additional_domains).where(a.id.in_(ids)))).all()
+    domains = {str(domain).strip().lower() for row in found for domain in [row.domain, *(row.additional_domains or [])] if domain}
+    return ids, domains
+
+
 def local_now(tz: str) -> datetime:
     try:
         return datetime.now(ZoneInfo(tz))
     except Exception:  # noqa: BLE001 - an unknown zone falls back to UTC
         return datetime.now(UTC)
+
+
+def local_time(at: datetime | None, tz: str) -> str | None:
+    """A stored time as the person reads it: "Thu 05 Nov 2026, 14:30"."""
+    if at is None:
+        return None
+    return at.replace(tzinfo=at.tzinfo or UTC).astimezone(local_now(tz).tzinfo).strftime("%a %d %b %Y, %H:%M")
+
+
+def day_start(day: date, tz: str) -> datetime:
+    """The start of a day in the person's time zone, as a UTC datetime without tzinfo (how the tables store them)."""
+    return datetime.combine(day, time.min, tzinfo=local_now(tz).tzinfo).astimezone(UTC).replace(tzinfo=None)
 
 
 def window(tz: str, name: str) -> tuple[datetime, datetime]:

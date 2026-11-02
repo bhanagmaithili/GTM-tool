@@ -25,6 +25,10 @@ DEFAULT_FALLBACK = {"claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5", "cl
 EFFORT = {"claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-sonnet-4-6", "claude-opus-4-8", "claude-fable-5-1"}
 MAX_STEPS = 8  # model calls per turn
 MAX_TOKENS = 8192  # an answer plus its thinking; Zippy's answers are short
+WROTE_NOTHING = "I didn't get to an answer on this one. Nothing was changed. Ask again, or narrow the question."
+UNFINISHED = "This step didn't finish."
+# Asking again won't change these: the request itself or the key is wrong.
+FINAL = (anthropic.BadRequestError, anthropic.AuthenticationError, anthropic.PermissionDeniedError, anthropic.NotFoundError, anthropic.UnprocessableEntityError)
 
 
 @dataclass
@@ -65,6 +69,20 @@ def opening(model: str, question: str, note: str) -> list[dict[str, Any]]:
     return [{"role": "user", "content": [{"type": "text", "text": f"<context>\n{note}\n</context>"}, {"type": "text", "text": question}]}]
 
 
+def closed(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The conversation with every tool call answered. One a dying turn left open would have the API refuse each later question in the thread."""
+    out: list[dict[str, Any]] = []
+    for index, message in enumerate(messages):
+        out.append(message)
+        blocks = message.get("content")
+        calls = [block["id"] for block in blocks if block.get("type") == "tool_use"] if message["role"] == "assistant" and isinstance(blocks, list) else []
+        after = messages[index + 1] if index + 1 < len(messages) else None
+        answered = after is not None and after["role"] == "user" and isinstance(after.get("content"), list) and any(block.get("type") == "tool_result" for block in after["content"])
+        if calls and not answered:
+            out.append({"role": "user", "content": [{"type": "tool_result", "tool_use_id": call, "content": UNFINISHED, "is_error": True} for call in calls]})
+    return out
+
+
 async def run_turn(
     client: anthropic.AsyncAnthropic,
     params: dict[str, Any],
@@ -85,8 +103,10 @@ async def run_turn(
     for message in opener:
         add(message)
     bad_json = 0
+    retried = asked_again = False
     for _step in range(MAX_STEPS):
         started = time.monotonic()
+        said_before = len(result.text)
         try:
             async with client.beta.messages.stream(messages=messages, **params) as stream:
                 async for event in stream:
@@ -111,10 +131,28 @@ async def run_turn(
             continue
         except anthropic.APIError as error:
             result.cost += log(usage=None, latency_ms=int((time.monotonic() - started) * 1000), outcome="error", error=str(error)[:500])
+            await ctx.session.commit()
+            # Once, when nothing of this step has reached the person yet. The SDK has already retried what failed before streaming began.
+            if not retried and len(result.text) == said_before and not isinstance(error, FINAL):
+                retried = True
+                continue
             result.status = "error"
             result.error = _explain(error)
+            ctx.failed("claude", "Writing the answer", error)
             break
         result.cost += log(usage=response.usage, latency_ms=int((time.monotonic() - started) * 1000), outcome=response.stop_reason or "end_turn")
+        # Spend stays on the books whatever happens later in the turn.
+        await ctx.session.commit()
+        wrote = any(block.type == "tool_use" or (block.type == "text" and block.text.strip()) for block in response.content)
+        if not wrote and response.stop_reason not in ("refusal", "max_tokens"):
+            # Thinking and no answer. It isn't kept, since an assistant turn with nothing in it can't be replayed, and the same request goes once more.
+            if not asked_again:
+                asked_again = True
+                continue
+            result.status = "error"
+            result.error = WROTE_NOTHING
+            ctx.failed("claude", "Writing the answer", "The model finished twice without writing anything.")
+            break
         add({"role": "assistant", "content": [block.to_dict(mode="json") for block in response.content]})
         if response.stop_reason == "refusal":
             result.status = "refused"
@@ -138,6 +176,7 @@ async def run_turn(
                 yield {"type": "card", "card": card}
             results.append({"type": "tool_result", "tool_use_id": use.id, "content": text, **({"is_error": True} if is_error else {})})
         add({"role": "user", "content": results})
+        await ctx.session.commit()
     else:
         result.status = "stopped"
 
@@ -149,4 +188,4 @@ def _explain(error: anthropic.APIError) -> str:
         return "Zippy's Claude key isn't working. An admin needs to check it."
     if isinstance(error, anthropic.APIConnectionError):
         return "Couldn't reach Claude. Check the connection and try again."
-    return "Zippy hit a problem answering. Try again."
+    return "Claude returned an error, so I couldn't finish this answer. Nothing was changed. Ask again in a minute."

@@ -11,6 +11,7 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
+from gtm.modules.assistant.engine import closed
 from gtm.modules.assistant.models import ActionRecord, MessageRecord, ThreadRecord
 from gtm.modules.assistant.prompt import DEFAULT_CONTEXT
 from gtm.modules.assistant.schemas import AiSettingsRead, AiSettingsWrite, Card, MessageView, PageContext, ThreadDetail, ThreadSummary
@@ -105,7 +106,7 @@ async def history(session: AsyncSession, thread_id: uuid.UUID) -> tuple[list[dic
     """The messages to replay, in order, and the next sequence number."""
     rows = (await session.execute(select(MessageRecord.api_messages, MessageRecord.seq).where(MessageRecord.thread_id == thread_id)
                                   .order_by(MessageRecord.seq))).all()  # fmt: skip
-    replay = [message for api_messages, _ in rows for message in api_messages]
+    replay = closed([message for api_messages, _ in rows for message in api_messages])
     return replay, (rows[-1].seq + 1) if rows else 0
 
 

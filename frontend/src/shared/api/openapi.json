@@ -15788,6 +15788,31 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "HealthDay": {
+        "properties": {
+          "answers": {
+            "title": "Answers",
+            "type": "integer"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "failed": {
+            "description": "Answers where a part broke or none could be finished.",
+            "title": "Failed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "answers",
+          "failed"
+        ],
+        "title": "HealthDay",
+        "type": "object"
+      },
       "HealthIssue": {
         "properties": {
           "error": {
@@ -15869,6 +15894,24 @@
           }
         },
         "title": "HealthIssue",
+        "type": "object"
+      },
+      "HealthTool": {
+        "properties": {
+          "failures": {
+            "title": "Failures",
+            "type": "integer"
+          },
+          "tool": {
+            "title": "Tool",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tool",
+          "failures"
+        ],
+        "title": "HealthTool",
         "type": "object"
       },
       "Heartbeat": {
@@ -43024,6 +43067,32 @@
         "title": "WrongStep",
         "type": "object"
       },
+      "ZippyHealth": {
+        "properties": {
+          "days": {
+            "description": "Oldest first, days with no answers included.",
+            "items": {
+              "$ref": "#/components/schemas/HealthDay"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "tools": {
+            "description": "What broke over those days, most often first. Counts only, never what was asked.",
+            "items": {
+              "$ref": "#/components/schemas/HealthTool"
+            },
+            "title": "Tools",
+            "type": "array"
+          }
+        },
+        "required": [
+          "days",
+          "tools"
+        ],
+        "title": "ZippyHealth",
+        "type": "object"
+      },
       "ZippyStatus": {
         "properties": {
           "available": {
@@ -47005,6 +47074,28 @@
           }
         },
         "summary": "Decide Zippy Action",
+        "tags": [
+          "assistant"
+        ]
+      }
+    },
+    "/api/v2/assistant/health": {
+      "get": {
+        "description": "Admins: answers and failed turns per day this past week, and what broke. Counts only, never what was asked.",
+        "operationId": "get_zippy_health",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ZippyHealth"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Zippy Health",
         "tags": [
           "assistant"
         ]

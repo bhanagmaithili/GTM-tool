@@ -9,6 +9,7 @@ every later turn of the conversation.
 from __future__ import annotations
 
 import json
+import logging
 import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
@@ -25,6 +26,9 @@ from gtm.platform.errors import Problem
 MAX_TEXT = 700  # characters per text field
 MAX_ITEMS = 25  # items per list
 MAX_RESULT = 24_000  # characters per tool result, about 6k tokens
+ATTEMPTS = 2  # a tool that breaks gets one more try, then the answer goes on without it
+
+logger = logging.getLogger(__name__)
 
 
 class Verbatim(str):
@@ -43,6 +47,12 @@ class ToolContext:
     refs: dict[str, dict[str, str]] = field(default_factory=dict)
     # Changes proposed this turn, shown as cards.
     cards: list[dict[str, Any]] = field(default_factory=list)
+    # What broke this turn: stored on the answer and counted in System health, never shown with the question.
+    failures: list[dict[str, str]] = field(default_factory=list)
+
+    def failed(self, tool: str, label: str, error: BaseException | str) -> None:
+        detail = f"{type(error).__name__}: {error}" if isinstance(error, BaseException) else error
+        self.failures.append({"tool": tool, "label": label, "error": detail[:300]})
 
     def ref(self, kind: str, record_id: Any, label: str | None) -> str:
         """The app path of a record, remembered so the panel can show it as a chip."""
@@ -130,10 +140,20 @@ async def run(tools: dict[str, Tool], name: str, raw: Any, ctx: ToolContext) -> 
         details = "; ".join(f"{'.'.join(str(p) for p in e['loc']) or 'input'}: {e['msg']}" for e in error.errors()[:5])
         return json.dumps({"INVALID_INPUT": details, "received": raw}, default=str), True, "Checking the request"
     label = tool.label(params)
-    try:
-        # A savepoint per call: a refused call undoes only its own work, never the cards and cost logged before it.
-        async with ctx.session.begin_nested():
-            result = await tool.run(ctx, params)
-        return encode(result), False, label
-    except Problem as problem:
-        return problem.detail or str(problem), True, label
+    for attempt in range(1, ATTEMPTS + 1):
+        shown = len(ctx.cards)
+        try:
+            # A savepoint per call: a refused call undoes only its own work, never the cards and cost logged before it.
+            async with ctx.session.begin_nested():
+                result = await tool.run(ctx, params)
+            return encode(result), False, label
+        except Problem as problem:
+            return problem.detail or str(problem), True, label
+        except Exception as error:  # noqa: BLE001 - one part breaking never takes the whole answer down
+            del ctx.cards[shown:]
+            if not ctx.session.is_active:
+                await ctx.session.rollback()
+            if attempt == ATTEMPTS:
+                logger.exception("Zippy tool %s failed twice on thread %s", name, ctx.thread_id)
+                ctx.failed(name, label, error)
+    return f"This part didn't work: “{label}”. It was tried twice. Say in a few words what you couldn't read, then answer with everything else you have.", True, label
