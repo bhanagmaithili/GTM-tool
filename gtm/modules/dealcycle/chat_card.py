@@ -16,6 +16,7 @@ _SEPARATOR = " | "
 _WEB = re.compile(r"^https?://[^\s<>|]+$")
 _LABELLED = re.compile(r"^([A-Z][^:|]{0,38}):\s+(.+)$")
 _WHEN = re.compile(r"\d")
+_BULLET = re.compile(r"^[-–•*]\s+")
 _JOINING = "Who's joining"
 _SECTION = 'style="margin:0 0 12px"'
 _LIST_TITLE = 'style="margin:0 0 4px"'
@@ -86,8 +87,13 @@ def _section(line: str) -> _Points | _Said:
     return _Said(label, _clean(said))
 
 
+def _bare(line: str) -> str:
+    """Without the agent's own bullet or bold, which would hide what the line is."""
+    return _BULLET.sub("", _clean(line))
+
+
 def _blocks(highlights: str) -> list[_Title | _Joining | _Points | _Said]:
-    lines = [line.strip() for line in highlights.splitlines() if line.strip()]
+    lines = [line for line in map(_bare, highlights.splitlines()) if line]
     blocks: list[_Title | _Joining | _Points | _Said] = []
     joining: list[_Person] = []
 
