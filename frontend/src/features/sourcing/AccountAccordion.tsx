@@ -18,6 +18,7 @@ export function AccountAccordion({ accountId, onAction }: { accountId: string; o
   if (query.error || !query.data) return <ErrorState title="This account didn't load" />;
   const account = query.data;
   const reviewable = canReview(account);
+  const agency = account.status === "agency_review";
   const reResearch = async () => {
     setRefreshing(true);
     try {
@@ -33,10 +34,10 @@ export function AccountAccordion({ accountId, onAction }: { accountId: string; o
     <div className="bg-surface">
       {!account.has_full_evidence ? (
         <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm md:px-6">
-          <span className="text-fg-muted">This result is from before Studio carried full evidence.{account.status === "rework_requested" ? " It's with Studio now." : ""}</span>
-          {reviewable && account.status !== "rework_requested" ? (
+          <span className="text-fg-muted">{agency ? "This came from an intent check. Company research hasn't run yet." : "This result is from before Studio carried full evidence."}{account.status === "rework_requested" ? " It's with Studio now." : ""}</span>
+          {(reviewable || agency) && account.status !== "rework_requested" ? (
             <Button size="sm" disabled={refreshing} onClick={reResearch}>
-              <RefreshCw aria-hidden className="size-3.5" /> Re-research for full evidence
+              <RefreshCw aria-hidden className="size-3.5" /> {agency ? "Research this account" : "Re-research for full evidence"}
             </Button>
           ) : null}
         </div>

@@ -12,7 +12,7 @@ from gtm.integrations.studio import StudioError
 from gtm.modules.sourcing import ingest
 from gtm.modules.sourcing import settings as sourcing_settings
 from gtm.modules.sourcing.models import ReviewCommentRecord, SourcingAccountRecord, StudioJobSlotRecord, StudioRunRecord
-from gtm.modules.sourcing.vocabulary import ACTIVE_RUN_STATES
+from gtm.modules.sourcing.vocabulary import ACTIVE_RUN_STATES, RETURNS_TO
 
 SLOT = "sourcing.rework"
 MODE = "REWORK"
@@ -21,13 +21,19 @@ _c = ReviewCommentRecord
 _BATCH = 20
 
 
+def _back_to(row: SourcingAccountRecord, otherwise: str) -> str:
+    """Research asked for on a row waiting for a different decision goes back to waiting for it."""
+    return next((note[RETURNS_TO] for note in reversed(row.routing_notes or []) if isinstance(note, dict) and note.get(RETURNS_TO)), otherwise)
+
+
 def apply_resubmission(row: SourcingAccountRecord, research: dict[str, Any], changes: list[Any], key: str, now: datetime, rates: dict[str, float]) -> bool:
     """Keep the old version, take the new one. The same key twice changes nothing, however it arrived."""
     if row.last_resubmit_key == key or row.status != "rework_requested":
         return False
+    back = _back_to(row, "resubmitted")
     row.research_history = [*(row.research_history or []), {"research": row.research, "run_id": row.run_id, "round": row.review_round, "at": now.isoformat()}]
     ingest.apply_research(row, {**(row.research or {}), **research, "changes": changes}, row.run_id, rates)
-    row.status, row.last_resubmit_key, row.review_round, row.review_loop_state, row.review_loop_error, row.resubmitted_at, row.updated_at = "resubmitted", key, row.review_round + 1, "none", None, now, now
+    row.status, row.last_resubmit_key, row.review_round, row.review_loop_state, row.review_loop_error, row.resubmitted_at, row.updated_at = back, key, row.review_round + 1, "none", None, now, now
     return True
 
 
@@ -58,7 +64,7 @@ async def note_failure(session: AsyncSession, run: StudioRunRecord, error: str |
     """Nothing more is coming: hand it back to the reviewer, who can still approve or ignore it."""
     row = await session.get(_a, uuid.UUID(str((run.request or {}).get("sourcing_account_id"))), with_for_update=True)
     if row is not None and row.status == "rework_requested":
-        row.status, row.review_loop_state, row.review_loop_error, row.updated_at = "pending_review", "failed", error or "The re-research didn't finish.", now
+        row.status, row.review_loop_state, row.review_loop_error, row.updated_at = _back_to(row, "pending_review"), "failed", error or "The re-research didn't finish.", now
 
 
 async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, output: dict[str, Any] | None, error: str | None, now: datetime, partial: bool = False) -> None:
