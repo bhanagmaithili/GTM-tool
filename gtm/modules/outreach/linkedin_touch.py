@@ -59,4 +59,7 @@ async def record_sent(session: AsyncSession, draft: OutreachDraftRecord, by: uui
     run = await session.get(RunRecord, draft.run_id) if draft.run_id else None
     if run is not None:
         run.activity_id = activity_id
+        # Sent from Review & send, so the manual task beside the campaign is done too.
+        if run.task_id:
+            await engine.complete_task(session, run.task_id)
         await engine.advance(session, run, status="done", outcome="sent", at=now)

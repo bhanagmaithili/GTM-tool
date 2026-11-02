@@ -12,6 +12,8 @@ import type { SendForMePausedUntil } from './sendForMePausedUntil';
  */
 export interface SendForMe {
   approved: number;
+  /** Watchtower has checked in from this rep's browser at least once, so it can send for them. */
+  connected: boolean;
   mode: SendForMeMode;
   on: boolean;
   /** Approved steps are waiting, it's working hours, and Watchtower hasn't checked in during the last hour. */
