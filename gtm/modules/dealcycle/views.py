@@ -16,6 +16,7 @@ from gtm.modules.dealcycle.schemas import (
 )  # fmt: skip
 from gtm.modules.dealcycle.vocabulary import ACTIVE_RUN_STATES, DOC_FAILED, DOC_PENDING, DOC_READY, MISSING, OPEN, OPEN_DRAFTS, PUSH_TAGS, SENT, SLOT
 from gtm.modules.deals import stages as pipeline_settings
+from gtm.modules.meetings.work import hidden_ids
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.meetings.repo import meetings
 from gtm.modules.prompts.versions import info_of
@@ -145,10 +146,10 @@ async def mine(session: AsyncSession, actor: Actor, now: datetime) -> MyDealCycl
     s = MeetingStateRecord
     upcoming = (await session.execute(
         select(s, DealRecord.name, meetings.c.title, DealStateRecord.highlights, DealStateRecord.brief).join(DealRecord, DealRecord.id == s.deal_id).join(meetings, meetings.c.id == s.meeting_id).outerjoin(DealStateRecord, DealStateRecord.deal_id == s.deal_id)
-        .where(_mine(actor.user_id), s.scheduled_at > now, s.notes_state == "waiting", DealRecord.deleted_at.is_(None)).order_by(s.scheduled_at).limit(8)
+        .where(_mine(actor.user_id), s.scheduled_at > now, s.notes_state == "waiting", s.meeting_id.not_in(hidden_ids()), DealRecord.deleted_at.is_(None)).order_by(s.scheduled_at).limit(8)
     )).all()  # fmt: skip
     missing = (await session.execute(
-        select(s, DealRecord.name, meetings.c.title).join(DealRecord, DealRecord.id == s.deal_id).join(meetings, meetings.c.id == s.meeting_id).where(_mine(actor.user_id), s.notes_state == MISSING, DealRecord.deleted_at.is_(None)).order_by(s.scheduled_at.desc()).limit(10)
+        select(s, DealRecord.name, meetings.c.title).join(DealRecord, DealRecord.id == s.deal_id).join(meetings, meetings.c.id == s.meeting_id).where(_mine(actor.user_id), s.notes_state == MISSING, s.meeting_id.not_in(hidden_ids()), DealRecord.deleted_at.is_(None)).order_by(s.scheduled_at.desc()).limit(10)
     )).all()  # fmt: skip
     pending = (await session.execute(select(DealStateRecord, DealRecord.name).join(DealRecord, DealRecord.id == DealStateRecord.deal_id).where(_mine(actor.user_id), DealStateRecord.qualified_status == "pending", DealRecord.deleted_at.is_(None)).order_by(DealStateRecord.qualified_due_at).limit(10))).all()
     my_deals = list((await session.scalars(select(DealRecord).where(_mine(actor.user_id), DealRecord.deleted_at.is_(None)))).all())
