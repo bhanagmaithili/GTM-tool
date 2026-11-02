@@ -1,0 +1,69 @@
+"""One rep's own page: what they did, what came back, what's waiting on them, and where their deals stand. Nobody else's numbers."""
+from __future__ import annotations
+
+import uuid
+from collections import Counter
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.modules.analytics import accounts_view, funnel as funnel_view, meeting_counts, prospecting_view, reach as reach_rules
+from gtm.modules.analytics import milestones as steps
+from gtm.modules.analytics import roster as team
+from gtm.modules.analytics.activity_view import activity_row, overdue_tasks, waiting_drafts, weekly_targets
+from gtm.modules.analytics.deals_view import momentum_of, stage_rows
+from gtm.modules.analytics.facts import DealFact
+from gtm.modules.analytics.journey_schemas import MineAnswer, MyAttainment, Waiting
+from gtm.modules.analytics.journey_tables import plan_people, users
+from gtm.modules.analytics.vocabulary import WON, Stages
+from gtm.modules.analytics.window import Window
+from gtm.modules.plan import attainment
+
+
+async def mine(session: AsyncSession, facts: list[DealFact], window: Window, stages: Stages, *, me: uuid.UUID) -> MineAnswer:
+    plan_role = await session.scalar(select(plan_people.c.plan_role).where(plan_people.c.user_id == me, plan_people.c.active.is_(True)))
+    person = (await session.execute(select(users.c.name, users.c.role).where(users.c.id == me))).one()
+    role = plan_role or person.role or ""
+    ae = role == "ae"
+    member = team.Member(me, person.name or "", role)
+    reach = await reach_rules.load(session, window.start, window.end)
+    items = await steps.milestones(session, facts)
+    meetings = await meeting_counts.counts(session, window, facts, stages)
+    overdue, drafts = await overdue_tasks(session), await waiting_drafts(session)
+    activity = activity_row(member, reach, items, window, meetings, overdue, drafts)
+
+    credit = [(me, role)]
+    counted = await funnel_view._account_counts(session, window, [me], set())
+    rows = funnel_view.build_steps(counted=counted, sourced=None, reach=reach, reps=[me], items=items, window=window, credit=credit, now={})
+    # An AE's page starts where their work starts; being given to an SDR isn't it.
+    rows = [row for row in rows if row.key != "new_accounts" and not (ae and row.key == "assigned")]
+
+    held = [row for row in await accounts_view.rows_of(session, stages, set()) if row["ae" if ae else "sdr"] == me]
+    people = [row for row in await prospecting_view.rows_of(session, set()) if (row.assigned_to_id if ae else row.sdr_id) == me]
+    # Review belongs to the person's SDR, so an AE only sees the ones they act as SDR on.
+    review = sum(row.prospect_status == "pending_review" for row in await prospecting_view.rows_of(session, set()) if row.sdr_id == me)
+    my_deals = [fact for fact in facts if (fact.owner_id if ae else fact.sdr_id) == me and fact.stage != WON]
+    no_amount = sum(not fact.value for fact in my_deals if fact.stage in stages.open) if ae else 0
+    counts = Counter(no_people=sum(row["no_people"] for row in held), quiet=sum(row["quiet"] for row in held))
+    waiting = [
+        Waiting(key="drafts", text=f"{drafts[me]:,} campaign drafts to approve", count=drafts[me], to="/review"),
+        Waiting(key="overdue", text=f"{overdue[me]:,} overdue tasks", count=overdue[me], to="/my-day"),
+        Waiting(key="people", text=f"{review:,} people waiting for your review", count=review, to="/prospects"),
+        Waiting(key="no_amount", text=f"{no_amount:,} open deals with no amount", count=no_amount, to="/deals"),
+        Waiting(key="no_people", text=f"{counts['no_people']:,} of your accounts have nobody on them", count=counts["no_people"], to="/accounts"),
+        Waiting(key="quiet", text=f"{counts['quiet']:,} of your accounts had no touch in 30 days", count=counts["quiet"], to="/accounts"),
+    ]  # fmt: skip
+
+    quarter = None
+    if ae:
+        report = await attainment.report(session, 0, only={me})
+        row = report.rows[0] if report.rows else None
+        if row:
+            quarter = MyAttainment(quota=row.quota, closed=row.closed, attainment=row.attainment, pipeline=row.pipeline, pipeline_goal=row.pipeline_goal, coverage=row.coverage)
+    targets = await weekly_targets(session)
+    return MineAnswer(
+        role=role, steps=rows, activity=activity, accounts=len(held), accounts_parked=sum(row["parked"] for row in held), accounts_with_deal=sum(row["open_deal"] for row in held),
+        people=len(people), people_mailable=sum(bool(row.email) and not row.do_not_contact for row in people), people_verified=sum(row.email_status == "valid" for row in people),
+        people_phone=sum(bool(row.phone) for row in people), waiting=[item for item in waiting if item.count], deals=[row for row in stage_rows(my_deals, stages, await momentum_of(session)) if row.deals],
+        attainment=quarter, targets=targets["ae" if ae else "sdr"],
+    )  # fmt: skip
