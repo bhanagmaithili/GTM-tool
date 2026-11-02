@@ -29,7 +29,9 @@ from app.models.deal import Deal, DealContact
 from app.models.meeting import Meeting
 from app.repositories.deal import _is_noise_email_from
 from app.services.internal_domains import get_internal_domains
-from gtm.platform.domains import is_internal_address, is_ours
+from gtm.modules.deals.stakeholders import add_stakeholder
+from gtm.platform import account_check
+from gtm.platform.domains import is_internal_address
 
 logger = logging.getLogger(__name__)
 
@@ -42,20 +44,6 @@ FREE_EMAIL_PROVIDERS = {
 
 # Per-deal cap on newly-minted stakeholders, so one chatty thread can't flood a deal.
 _MAX_NEW_PER_DEAL = 12
-
-
-async def contact_fits_deal(session, deal_id: UUID, contact_id: UUID) -> bool:
-    """Whether the sync may put this contact on this deal as a stakeholder: not on the team's own addresses (a teammate is
-    added by hand, for collaboration), and not another account's. A contact or a deal with no account can't be judged.
-
-    The writers that follow a meeting or a thread to its deal add the people on it, and a wrong person on a deal pulls
-    the next meeting or thread they are on to that deal too, so one mistake spreads. Engagement ignores such people
-    (``gtm.modules.engagement.store``); this keeps the sync from adding them."""
-    contact = (await session.execute(select(Contact.email, Contact.company_id).where(Contact.id == contact_id))).first()
-    if contact is None or (contact.email and is_ours(contact.email)):
-        return False
-    deal_company = await session.scalar(select(Deal.company_id).where(Deal.id == deal_id))
-    return deal_company is None or contact.company_id is None or contact.company_id == deal_company
 
 
 def _clean_email(addr: str | None) -> str:
@@ -121,13 +109,15 @@ async def reconcile_deal_stakeholders(
     linked = 0
     created = 0
 
+    account = (await account_check.load(session, [deal.id]))[deal.id]
+
     async def _link(contact_id: UUID) -> None:
         nonlocal linked
         if contact_id in existing_links:
             return
-        session.add(DealContact(deal_id=deal.id, contact_id=contact_id, role="auto_linked"))
-        existing_links.add(contact_id)
-        linked += 1
+        if await add_stakeholder(session, deal.id, contact_id, role="auto_linked", account=account):
+            existing_links.add(contact_id)
+            linked += 1
 
     def _sync_stakeholder_count() -> None:
         # Keep the denormalized counter true to the links we just made, in the

@@ -13,11 +13,12 @@ from sqlalchemy import Integer, String, Text, column, select, table
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.platform import account_check
 from gtm.platform.types import UtcDatetime
 
 _activities = table(
     "activities",
-    column("id", UUID), column("deal_id", UUID), column("type", String), column("source", String), column("content", Text),
+    column("id", UUID), column("deal_id", UUID), column("contact_id", UUID), column("type", String), column("source", String), column("content", Text),
     column("ai_summary", Text), column("email_message_id", String), column("email_subject", String), column("email_from", String),
     column("email_to", Text), column("email_cc", Text), column("created_at"), column("metadata", JSONB),
 )  # fmt: skip
@@ -71,15 +72,15 @@ def _intent(meta: dict[str, Any]) -> str | None:
 
 
 async def email_threads(session: AsyncSession, deal_id: uuid.UUID) -> list[EmailThread]:
-    """Messages from reps' connected inboxes, grouped by Gmail thread, newest thread first."""
-    rows = (
-        await session.execute(
-            select(_activities)
-            .where(_activities.c.deal_id == deal_id, _activities.c.source == "personal_email_sync", _activities.c.type == "email")
-            .order_by(_activities.c.created_at.desc())
-            .limit(THREAD_MESSAGES)
-        )
-    ).all()
+    """Messages from reps' connected inboxes, grouped by Gmail thread, newest thread first. Mail a sync filed here for another
+    account's people stays in the data and doesn't show (``gtm.platform.account_check``)."""
+    account = (await account_check.load(session, [deal_id]))[deal_id]
+    query = (
+        select(_activities)
+        .where(_activities.c.deal_id == deal_id, _activities.c.source == "personal_email_sync", _activities.c.type == "email")
+        .order_by(_activities.c.created_at.desc())
+    )
+    rows = await account_check.first_kept(session, query, THREAD_MESSAGES, lambda r: account.mail_belongs(r.contact_id, r.email_from, r.email_to, r.email_cc))
     threads: dict[str, EmailThread] = {}
     for row in rows:
         meta = row.metadata if isinstance(row.metadata, dict) else {}

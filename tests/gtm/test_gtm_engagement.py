@@ -224,7 +224,7 @@ async def test_an_untouched_account_and_a_missing_one(api, db_session):
 
 async def test_the_board_reads_a_deal_again_only_when_its_touches_change_or_a_booked_meeting_passes(db_session, monkeypatch):
     now = utc_now_naive()
-    account = await make_account(db_session, name="Acme")
+    account = await make_account(db_session, name="Acme", domain="acme.example")
     first, second = await make_deal(db_session, account, name="Acme – first"), await make_deal(db_session, account, name="Acme – second")
     buyer = await make_prospect(db_session, account, email="ana@acme.example")
     await add_activity(db_session, deal_id=first, type="email", email_from="ana@acme.example", email_subject="Re: pricing", created_at=now - timedelta(days=2))
@@ -272,7 +272,7 @@ async def test_the_board_reads_a_deal_again_only_when_its_touches_change_or_a_bo
 
 async def test_a_deal_sees_a_meeting_with_its_stakeholder_that_the_calendar_left_unlinked(db_session):
     now = utc_now_naive()
-    account = await make_account(db_session, name="Two Deals Co")
+    account = await make_account(db_session, name="Two Deals Co", domain="twodeals.example")
     platform, services = await make_deal(db_session, account, name="Platform"), await make_deal(db_session, account, name="Services")
     buyer = await make_prospect(db_session, account, email="lee@twodeals.example")
     await link_stakeholder(db_session, platform, buyer)

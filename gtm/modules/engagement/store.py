@@ -10,13 +10,11 @@ A booked meeting's time passing changes nothing in the rows, so a deal is read a
 A deal's meetings are the ones linked to it and, since the calendar links a meeting to a deal only when its
 account has one open deal, its account's unlinked meetings that one of its stakeholders is on.
 
-A deal's people are its stakeholders who are the account's own: never a teammate (Beacon's addresses are on deals for
-collaboration), and never a contact of another account unless their address is on the account's own domains (a meeting
-or thread filed on the wrong deal brings its attendees along as stakeholders, and their own mail then follows them). A touch counts for a deal only if it has no
-contact or its contact is one of those people, and a linked meeting only if someone hand-linked it or one of those
-people, or anyone on the account's own domains, is on it. What can't be judged stays: a contact or deal with no
-account, an account with no real domain, an invite with nobody outside. The fingerprint below still counts every row
-read, so the cache is unchanged; it doesn't see a contact moved to another account, which shows at the next touch.
+Whose a touch is — the account's own people, not a teammate or another account's contact that a wrong link brought along
+with their mail and meetings — is decided by ``gtm.platform.account_check``, the same check every screen and sync uses.
+A touch counts for a deal only if its contact is one of those people (mail with no contact: if an outside address is), and
+a linked meeting only if that check passes. The fingerprint below still counts every row read, so the cache is unchanged;
+it doesn't see a contact moved to another account, which shows at the next touch.
 """
 from __future__ import annotations
 
@@ -29,11 +27,11 @@ from sqlalchemy import Boolean, DateTime, Integer, String, Text, and_, bindparam
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.accounts.vocabulary import UNRESOLVED_DOMAIN_SUFFIX
 from gtm.modules.engagement.rules import TOUCH_TYPES, Event, Upcoming, from_activities, from_meetings, merge
 from gtm.modules.engagement.text import snippet, topic
 from gtm.modules.reports.calls import Dispositions, dispositions
-from gtm.platform.domains import is_ours
+from gtm.platform import account_check
+from gtm.platform.account_check import Account
 
 A = table(
     "activities", column("id", UUID), column("deal_id", UUID), column("contact_id", UUID), column("type", String), column("source", String),
@@ -48,7 +46,6 @@ M = table("meetings", column("id", UUID), column("deal_id", UUID), column("compa
 DC = table("deal_contacts", column("deal_id", UUID), column("contact_id", UUID))
 C = table("contacts", column("id", UUID), column("company_id", UUID), column("email", String))
 D = table("deals", column("id", UUID), column("company_id", UUID), column("deleted_at"))
-CO = table("companies", column("id", UUID), column("domain", String), column("additional_domains", JSONB))
 
 # Light columns for classifying: a call's content is read for its disposition, an email's body never is, and of the
 # metadata (which can hold whole transcripts) only the keys the rules read.
@@ -65,6 +62,7 @@ _WHOSE = (C.c.email.label("contact_email"), C.c.company_id.label("contact_compan
 _ROW_VERSION = text("activities.xmin::text::bigint AS v")
 _MEETING_VERSION = text("meetings.xmin::text::bigint AS v")
 _TOUCHES = A.c.type.in_(TOUCH_TYPES)
+AUTOMATIC_MAIL = frozenset({"gmail_sync", "personal_email_sync"})  # mail a sync filed, which can be filed on the wrong deal
 
 
 @dataclass
@@ -151,64 +149,26 @@ async def deals(session: AsyncSession, deal_ids: list[uuid.UUID], now: datetime)
     return {deal_id: _DEALS[deal_id][1] for deal_id in deal_ids}
 
 
-def _attends(meeting: Any, people: set[uuid.UUID], emails: dict[str, uuid.UUID]) -> bool:
+def _attends(meeting: Any, stakeholders: dict[uuid.UUID, str]) -> bool:
+    ids, emails = {str(p) for p in stakeholders}, set(stakeholders.values())
     for attendee in meeting.attendees if isinstance(meeting.attendees, list) else []:
-        if not isinstance(attendee, dict):
-            continue
-        if str(attendee.get("contact_id") or "") in {str(p) for p in people} or str(attendee.get("email") or "").strip().lower() in emails:
+        if isinstance(attendee, dict) and (str(attendee.get("contact_id") or "") in ids or str(attendee.get("email") or "").strip().lower() in emails):
             return True
     return False
 
 
-def _belongs(email: str | None, company_id: uuid.UUID | None, deal_company: uuid.UUID | None, domains: set[str]) -> bool:
-    """Whether a contact can be a deal's person: not a teammate's address, not another account's. Nobody is ruled out for
-    want of an account, theirs or the deal's, and an address on the account's own domains is its person wherever the
-    contact record was filed (Alight's VP on an alight.com address sits under Strada)."""
-    if email and is_ours(email):
-        return False
-    if deal_company is None or company_id is None or company_id == deal_company:
-        return True
-    return bool(email) and _on_domains(email.strip().lower(), domains)
-
-
-def _counts_for(row: Any, deal_company: uuid.UUID | None, domains: set[str], refused: set[str]) -> bool:
-    """Whether a touch read for a deal is the account's: its contact (if any) is one of the account's people, and it isn't
-    tl;dv's own record of a meeting the deal doesn't count (that meeting would otherwise come back as a touch)."""
-    if row.contact_id is not None and not _belongs(row.contact_email, row.contact_company, deal_company, domains):
-        return False
+def _counts(row: Any, account: Account, refused: set[str]) -> bool:
+    """Whether a touch read for a deal is the account's: its contact is one of the account's people, mail nobody linked to a
+    person belongs by its addresses, and it isn't tl;dv's own record of a meeting the deal doesn't count (that meeting would
+    otherwise come back as a touch)."""
+    if row.contact_id is not None:
+        if not account.person_belongs(row.contact_email, row.contact_company, row.contact_id):
+            return False
+    elif row.type == "email" and (row.source or "").lower() in AUTOMATIC_MAIL:
+        if not account.mail_belongs(None, row.email_from, row.email_to, row.email_cc, row.email_bcc):
+            return False
     meta = row.metadata if isinstance(row.metadata, dict) else {}
     return not ((row.source or "").lower() == "tldv" and str(meta.get("meeting_id") or "") in refused)
-
-
-def _domains(domain: Any, aliases: Any) -> set[str]:
-    """An account's real web domains: its own and its other ones; none for the placeholder an unresolved account carries."""
-    found = {str(d).strip().lower().removeprefix("www.") for d in (domain, *(aliases if isinstance(aliases, list) else [])) if d}
-    return {d for d in found if d and not d.endswith(UNRESOLVED_DOMAIN_SUFFIX)}
-
-
-def _on_domains(address: str, domains: set[str]) -> bool:
-    host = address.rsplit("@", 1)[-1]
-    return host in domains or any(host.endswith(f".{d}") for d in domains)
-
-
-def _its_own(meeting: Any, people: set[uuid.UUID], emails: dict[str, uuid.UUID], domains: set[str]) -> bool:
-    """Whether a meeting linked to a deal is with that deal's account. Linking auto-follows a stakeholder, and a stakeholder
-    can be the wrong one (a teammate, another account's contact), so a link counts when someone hand-linked it, or one of
-    the deal's people or anyone on the account's domains is on it. When nothing can be told, it counts."""
-    if meeting.manually_linked or not domains:
-        return True
-    outside, ids = False, {str(p) for p in people}
-    for attendee in meeting.attendees if isinstance(meeting.attendees, list) else []:
-        if not isinstance(attendee, dict):
-            continue
-        email = str(attendee.get("email") or "").strip().lower()
-        if str(attendee.get("contact_id") or "") in ids:
-            return True
-        if email and "@" in email and not is_ours(email):
-            outside = True
-            if email in emails or _on_domains(email, domains):
-                return True
-    return not outside
 
 
 async def _deal_scopes(session: AsyncSession, deal_ids: list[uuid.UUID], now: datetime) -> tuple[dict[uuid.UUID, Found], dict[uuid.UUID, tuple[int, int]]]:
@@ -225,25 +185,11 @@ async def _deal_scopes(session: AsyncSession, deal_ids: list[uuid.UUID], now: da
             rows[row.scope].append(row)
             read[row.scope][0] += 1
             read[row.scope][1] += int(row.v)
-    company_of: dict[uuid.UUID, uuid.UUID | None] = {}
+    accounts = await account_check.load(session, deal_ids)
     by_company: dict[uuid.UUID, list[uuid.UUID]] = {}
-    for deal_id, company_id in (await session.execute(select(D.c.id, D.c.company_id).where(D.c.id.in_(deal_ids)))).all():
-        company_of[deal_id] = company_id
-        if company_id:
-            by_company.setdefault(company_id, []).append(deal_id)
-    domains: dict[uuid.UUID, set[str]] = {deal_id: set() for deal_id in deal_ids}
-    if by_company:
-        for company_id, domain, aliases in (await session.execute(select(CO.c.id, CO.c.domain, CO.c.additional_domains).where(CO.c.id.in_(list(by_company))))).all():
-            for deal_id in by_company[company_id]:
-                domains[deal_id] = _domains(domain, aliases)
-    people: dict[uuid.UUID, set[uuid.UUID]] = {deal_id: set() for deal_id in deal_ids}
-    emails: dict[uuid.UUID, dict[str, uuid.UUID]] = {deal_id: {} for deal_id in deal_ids}
-    for row in (await session.execute(select(DC.c.deal_id, C.c.id, C.c.email, C.c.company_id).join(C, C.c.id == DC.c.contact_id).where(DC.c.deal_id.in_(deal_ids)))).all():
-        if not _belongs(row.email, row.company_id, company_of.get(row.deal_id), domains[row.deal_id]):
-            continue
-        people[row.deal_id].add(row.id)
-        if row.email:
-            emails[row.deal_id][row.email.strip().lower()] = row.id
+    for deal_id, account in accounts.items():
+        if account.company_id:
+            by_company.setdefault(account.company_id, []).append(deal_id)
     unlinked = and_(M.c.deal_id.is_(None), M.c.company_id.in_(list(by_company))) if by_company else false()
     meetings: dict[uuid.UUID, list[Any]] = {deal_id: [] for deal_id in deal_ids}
     refused: dict[uuid.UUID, set[str]] = {deal_id: set() for deal_id in deal_ids}  # tl;dv ids of the linked meetings that aren't the account's
@@ -252,14 +198,17 @@ async def _deal_scopes(session: AsyncSession, deal_ids: list[uuid.UUID], now: da
         for deal_id in owners:
             read[deal_id][0] += 1
             read[deal_id][1] += int(meeting.v)
-            counts = _its_own(meeting, people[deal_id], emails[deal_id], domains[deal_id]) if meeting.deal_id else _attends(meeting, people[deal_id], emails[deal_id])
+            account = accounts[deal_id]
+            counts = account.meeting_belongs(meeting.attendees, meeting.manually_linked) if meeting.deal_id else _attends(meeting, account.stakeholders)
             if counts:
                 meetings[deal_id].append(meeting)
             elif meeting.external_source_id and (meeting.external_source or "") == "tldv":
                 refused[deal_id].add(str(meeting.external_source_id))
+    found = {}
     for deal_id in deal_ids:
-        rows[deal_id] = [row for row in rows[deal_id] if _counts_for(row, company_of.get(deal_id), domains[deal_id], refused[deal_id])]
-    found = {deal_id: _found(rows[deal_id], meetings[deal_id], kinds, now, emails[deal_id], frozenset(people[deal_id])) for deal_id in deal_ids}
+        account = accounts[deal_id]
+        mine = [row for row in rows[deal_id] if _counts(row, account, refused[deal_id])]
+        found[deal_id] = _found(mine, meetings[deal_id], kinds, now, {email: person for person, email in account.stakeholders.items() if email}, frozenset(account.stakeholders))
     return found, {deal_id: (n, v) for deal_id, (n, v) in read.items()}
 
 

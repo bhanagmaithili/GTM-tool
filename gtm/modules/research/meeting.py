@@ -15,7 +15,7 @@ import uuid
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
-from sqlalchemy import JSON, String, Text, column, select, table
+from sqlalchemy import JSON, Boolean, String, Text, column, select, table
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -30,7 +30,7 @@ from gtm.modules.research.account import Claim
 from gtm.modules.research.call import BattleCard, Objection, account_claims
 from gtm.modules.research.models import ResearchBrief
 from gtm.modules.research.sources import Registry, Source
-from gtm.platform import ai
+from gtm.platform import account_check, ai
 from gtm.platform.auth import Actor
 from gtm.platform.config import get_settings
 from gtm.platform.db import SessionFactory
@@ -44,7 +44,7 @@ ATTENDEES = 6
 _meetings = table("meetings", column("id", UUID), column("title", String), column("company_id", UUID), column("deal_id", UUID), column("scheduled_at"),
                   column("status", String), column("meeting_type", String), column("attendees", JSON), column("call_level", String),
                   column("ai_summary", Text), column("raw_notes", Text), column("next_steps", Text), column("is_internal"),
-                  column("external_source", String))  # fmt: skip
+                  column("external_source", String), column("manually_linked", Boolean))  # fmt: skip
 MEDDPICC = Literal["metrics", "economic_buyer", "decision_criteria", "decision_process", "paper_process", "identify_pain", "champion", "competition"]
 
 
@@ -176,10 +176,10 @@ async def _facts(session: AsyncSession, meeting: Any, actor: Actor, registry: Re
     if meeting.company_id or meeting.deal_id:
         m = _meetings
         scope = (m.c.deal_id == meeting.deal_id) if meeting.deal_id else (m.c.company_id == meeting.company_id)
-        found = (await session.execute(
-            select(m).where(scope, m.c.id != meeting.id, m.c.scheduled_at < meeting.scheduled_at, m.c.is_internal.is_not(True))
-            .order_by(m.c.scheduled_at.desc()).limit(8)
-        )).all()  # fmt: skip
+        query = select(m).where(scope, m.c.id != meeting.id, m.c.scheduled_at < meeting.scheduled_at, m.c.is_internal.is_not(True)).order_by(m.c.scheduled_at.desc())
+        # A call linked to the wrong record stays in the data and stays out of the brief (``gtm.platform.account_check``).
+        belongs = (await account_check.load(session, [meeting.deal_id]))[meeting.deal_id] if meeting.deal_id else await account_check.load_company(session, meeting.company_id)
+        found = await account_check.first_kept(session, query, 8, lambda r: belongs.meeting_belongs(r.attendees, r.manually_linked))
         # A call tl;dv recorded is two rows: list it once, as the calendar meeting with what the recording says.
         twins = recordings.pair([*found, meeting], await meetings_repo.internal_domains(session))
         by_id = {row.id: row for row in found}

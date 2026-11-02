@@ -12,9 +12,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.dealcycle import contract, singles, store, tell
 from gtm.modules.dealcycle.models import DealDraftRecord, DealStateRecord, MeetingStateRecord
 from gtm.modules.dealcycle.vocabulary import BELL_NUDGE, BRIEF_REFRESH, OPEN_DRAFTS, SENT
-from gtm.modules.deals.models import DealContactRecord, DealRecord
+from gtm.modules.deals.models import DealRecord
+from gtm.modules.deals.stakeholders import add_stakeholder
 from gtm.modules.dealcycle.payload import _activities as a
 from gtm.modules.prospects.models import ProspectRecord
+from gtm.platform import account_check
 from gtm.platform.identity import UserRecord
 
 _d = DealDraftRecord
@@ -32,19 +34,24 @@ async def _mark_replied(session: AsyncSession, deal: DealRecord, reply: dict[str
 
 
 async def _add_contact(session: AsyncSession, deal: DealRecord, person: dict[str, Any], now: datetime) -> uuid.UUID | None:
-    """Someone new on the thread or the invite. An address we know isn't created twice (spec 31.5)."""
+    """Someone new on the thread or the invite. An address we know isn't created twice (spec 31.5). They are filed under the
+    deal's account, and put on the deal, only when their address is the account's: a person from another company on the
+    thread isn't made one of its people."""
     email = str(person.get("email") or "").strip().lower()
     if "@" not in email or deal.company_id is None:
         return None
+    account = (await account_check.load(session, [deal.id]))[deal.id]
     found = await session.scalar(select(ProspectRecord).where(ProspectRecord.email == email).limit(1))
     if found is None:
+        if not account.person_belongs(email, deal.company_id):
+            return None
         name = str(person.get("name") or email.split("@")[0].replace(".", " ").title()).strip()
         first, _, last = name.partition(" ")
         found = ProspectRecord(id=uuid.uuid4(), company_id=deal.company_id, first_name=first, last_name=last, title=person.get("title"), email=email, source=SOURCE, created_at=now, updated_at=now)
         session.add(found)
         await session.flush()
-    if not await session.get(DealContactRecord, (deal.id, found.id)):
-        session.add(DealContactRecord(deal_id=deal.id, contact_id=found.id, added_at=now))
+    if not await add_stakeholder(session, deal.id, found.id, account=account, now=now):
+        return None
     return found.id
 
 

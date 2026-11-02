@@ -17,11 +17,12 @@ from app.config import settings
 from app.models.activity import Activity
 from app.models.company import Company
 from app.models.contact import Contact
-from app.models.deal import Deal, DealContact
+from app.models.deal import Deal
 from app.models.meeting import Meeting
 from app.models.settings import WorkspaceSettings
+from app.services import link_resolver
 from app.services.call_levels import apply_auto_call_level
-from app.services.deal_linker import contact_fits_deal
+from gtm.modules.deals.stakeholders import add_stakeholder
 from app.services.internal_domains import get_internal_domains, is_internal_only
 from gtm.platform.domains import is_internal_address, is_test_prospect
 from app.services.tasks import refresh_system_tasks_for_entity
@@ -107,16 +108,7 @@ def _parse_dt(value: str | None) -> datetime | None:
 
 
 async def _ensure_deal_contact(session: AsyncSession, deal_id: UUID, contact_id: UUID) -> None:
-    if not await contact_fits_deal(session, deal_id, contact_id):
-        return
-    existing = await session.execute(
-        select(DealContact).where(
-            DealContact.deal_id == deal_id,
-            DealContact.contact_id == contact_id,
-        )
-    )
-    if not existing.scalar_one_or_none():
-        session.add(DealContact(deal_id=deal_id, contact_id=contact_id))
+    await add_stakeholder(session, deal_id, contact_id)
 
 
 def _clean_text(value: str | None) -> str:
@@ -260,88 +252,10 @@ async def _match_contacts(session: AsyncSession, attendee_emails: list[str]) -> 
     return result.scalars().all()
 
 
-# A meeting whose external attendees span this many distinct company domains is
-# a multi-party event — a board review, a webinar, an accelerator session — not a
-# call with one account, and it must never be auto-attributed to a deal.
-#
-# Prod ran without this and put four of Beacon's OWN board/MIS reviews onto a
-# client deal (IQVIA 2), which then dragged 103 unrelated emails onto it,
-# including the company's Series A correspondence — visible to every user,
-# because the pipeline is workspace-wide. The path is subtle: linking is
-# domain-first, but _match_company_from_domains() returns None unless the
-# attendees share EXACTLY ONE external domain, so a five-domain board meeting
-# resolves to no company at all. That is precisely when the
-# `deal.company_id != company.id` guard below cannot fire, leaving the
-# contact-derived deal unchallenged — and the meeting then ADOPTS that deal's
-# company. The harder a meeting was to identify, the more freely it attached.
-#
-# Threshold measured against all 1,443 prod meetings: 1,294 carry exactly one
-# external domain and 63 carry two (a customer plus their advisor, investor or
-# note-taker — EQT on the Peak3 deal, Treelife on the Zellis MSA), all
-# legitimate. Only 8 meetings ever reached three, and every one of those that
-# had been auto-linked was part of this bug. Three is where real meetings stop
-# and multi-party events begin.
-MULTI_PARTY_DOMAIN_THRESHOLD = 3
-
-
-def is_multi_party_event(external_domains: list[str]) -> bool:
-    """True when attendee domains say 'event', not 'account meeting'."""
-    return len(external_domains) >= MULTI_PARTY_DOMAIN_THRESHOLD
-
-
-async def _match_deal_from_contacts(session: AsyncSession, contact_ids: list[UUID]) -> Deal | None:
-    if not contact_ids:
-        return None
-    result = await session.execute(
-        unscoped_for_background_job(Deal, "tldv sync system work")
-        .join(DealContact, DealContact.deal_id == Deal.id)
-        .where(DealContact.contact_id.in_(contact_ids))
-        .order_by(
-            Deal.stage.not_in(["closed_won", "closed_lost"]).desc(),
-            Deal.last_activity_at.desc().nullslast(),
-            Deal.updated_at.desc(),
-        )
-        .limit(1)
-    )
-    return result.scalar_one_or_none()
-
-
-async def _match_company_from_domains(session: AsyncSession, domains: list[str]) -> Company | None:
-    normalized = list(
-        dict.fromkeys(
-            domain
-            for domain in (_normalize_domain(domain) for domain in domains)
-            if domain and domain not in FREE_EMAIL_PROVIDERS
-        )
-    )
-    if len(normalized) != 1:
-        return None
-    result = await session.execute(
-        unscoped_for_background_job(Company, "tldv sync system work")
-        .where(Company.domain.in_(normalized))
-        .order_by(Company.enriched_at.desc().nullslast(), Company.updated_at.desc())
-        .limit(1)
-    )
-    return result.scalar_one_or_none()
-
-
-async def _match_single_deal_for_company(session: AsyncSession, company_id: UUID | None) -> Deal | None:
-    if not company_id:
-        return None
-    result = await session.execute(
-        unscoped_for_background_job(Deal, "tldv sync system work")
-        .where(Deal.company_id == company_id)
-        .order_by(
-            Deal.stage.not_in(["closed_won", "closed_lost"]).desc(),
-            Deal.last_activity_at.desc().nullslast(),
-            Deal.updated_at.desc(),
-        )
-        .limit(2)
-    )
-    candidates = list(result.scalars().all())
-    if len(candidates) == 1:
-        return candidates[0]
-    return None
+# Which account and deal a meeting belongs to is decided in one place, ``app.services.link_resolver``; its multi-party rule is
+# re-exported here for the callers and tests that have always imported it from this module.
+MULTI_PARTY_DOMAIN_THRESHOLD = link_resolver.MULTI_PARTY_DOMAIN_THRESHOLD
+is_multi_party_event = link_resolver.is_multi_party_event
 
 
 async def _is_tldv_sync_enabled(session: AsyncSession) -> bool:
@@ -779,46 +693,15 @@ async def sync_tldv_meeting(
         # company to attribute to. Save the meeting but leave company/deal NULL.
         matched_contacts = []
         matched_contact_ids = []
-        company = None
-        deal = None
-    elif is_multi_party_event(attendee_domains):
-        # Multi-party event: attendees from three or more outside companies. We
-        # still record it (and still match contacts so attendees resolve in the
-        # UI), but we refuse to guess an owner. A human can attach it, which
-        # sets manually_linked and is never second-guessed here.
-        matched_contacts = await _match_contacts(session, attendee_emails)
-        matched_contact_ids = [contact.id for contact in matched_contacts if contact.id]
-        company = None
-        deal = None
-        logger.info(
-            "tldv_sync: meeting %r spans %d external domains — left unlinked (multi-party)",
-            str(meeting_payload.get("name") or "")[:80], len(attendee_domains),
-        )
+        link = link_resolver.Link()
     else:
+        # Contacts we know on the invite resolve their names in the UI; which account and deal the call belongs to comes from
+        # one place (``link_resolver``): the account the outside people belong to, its deal only if it has exactly one open.
         matched_contacts = await _match_contacts(session, attendee_emails)
         matched_contact_ids = [contact.id for contact in matched_contacts if contact.id]
-
-        # Company linking is domain-first, matched only against already-sourced
-        # companies. Title-matching and gmail-recent-deal fallbacks were removed
-        # because they produced wrong links.  An unmatched meeting stays with
-        # company_id = NULL and surfaces a "Link company" action in the UI.
-        company = await _match_company_from_domains(session, attendee_domains)
-
-        # Deal linking: only via contacts we already know, and only if the deal's
-        # company matches the domain-linked company (or we have no company yet).
-        deal = await _match_deal_from_contacts(session, matched_contact_ids)
-        if deal and company and deal.company_id and deal.company_id != company.id:
-            # The deal we found belongs to a different company than what the
-            # attendee domains say — trust the domain, drop the deal link.
-            deal = None
-        if deal and not company and deal.company_id:
-            company = await session.get(Company, deal.company_id)
-        if company and not deal:
-            # If the attendee domain identifies exactly one account and that
-            # account has exactly one deal/prospect record, linking is safe.
-            # Avoid title/name guessing here because meeting titles often carry
-            # shorthand and can collide.
-            deal = await _match_single_deal_for_company(session, company.id)
+        link = await link_resolver.resolve(session, attendee_emails, title=str(meeting_payload.get("name") or ""))
+    company = await session.get(Company, link.company_id) if link.company_id else None
+    deal = await session.get(Deal, link.deal_id) if link.deal_id else None
     mapped_via_gmail = False
 
     transcript_text = _transcript_text(transcript_payload)
@@ -874,8 +757,9 @@ async def sync_tldv_meeting(
     meeting.title = str(meeting_payload.get("name") or meeting.title or "Meeting")
     meeting.external_source = "tldv"
     meeting.external_source_id = meeting_id
-    meeting.company_id = company.id if company and company.id else None
-    meeting.deal_id = deal.id if deal and deal.id else None
+    if not getattr(meeting, "manually_linked", False):  # a link a person made is never second-guessed
+        meeting.company_id = company.id if company and company.id else None
+        meeting.deal_id = deal.id if deal and deal.id else None
     meeting.scheduled_at = _parse_dt(meeting_payload.get("happenedAt"))
     meeting.status = "completed" if transcript_text or highlights_text else "scheduled"
     meeting.meeting_type = _infer_meeting_type(meeting.title, ai_bundle.get("summary") or "", transcript_text)
