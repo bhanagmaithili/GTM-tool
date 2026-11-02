@@ -6,11 +6,13 @@ import { Button, Dialog, toast } from "@/shared/ui";
 
 interface Props {
   account: { id: string; name: string };
+  /** Said first, when the rep should think twice. */
+  note?: string;
   onClose: () => void;
 }
 
 /** Ask the Prospecting Agent for more people at an account. It spends credits, so it asks first. */
-export function AskForContacts({ account, onClose }: Props) {
+export function AskForContacts({ account, note, onClose }: Props) {
   const ask = useMutation({
     mutationFn: () => askForMoreContacts(account.id),
     onSuccess: (result) => {
@@ -35,6 +37,7 @@ export function AskForContacts({ account, onClose }: Props) {
         </>
       }
     >
+      {note ? <p className="mb-2 text-sm font-medium text-fg">{note}</p> : null}
       <p className="text-sm text-fg-muted">It starts within a minute. People who fit a core role come back ready; anyone else waits for review. Nobody is contacted until a rep approves it.</p>
     </Dialog>
   );

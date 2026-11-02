@@ -2,7 +2,6 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 
-import { AccountMeetings } from "@/features/meetings/RecordMeetings";
 import { RecordTasks } from "@/features/tasks/RecordTasks";
 
 import { useGetAccount, useGetAccountOptions } from "@/shared/api/generated/accounts/accounts";
@@ -18,17 +17,16 @@ import { AccountDeals } from "./AccountDeals";
 import { AccountDetailsPanel } from "./AccountDetailsPanel";
 import { AccountDialogs, type AccountDialog } from "./AccountDialogs";
 import { AccountHeader } from "./AccountHeader";
-import { AccountHistory } from "./AccountHistory";
-import { AccountNoteBox } from "./AccountNoteBox";
+import { tabOf } from "./accountTabs";
 import { AccountOverview } from "./AccountOverview";
 import { AccountProspects } from "./AccountProspects";
-import { AccountTimeline } from "./AccountTimeline";
+import { ActivityTab } from "./ActivityTab";
+import { EvidenceSheet } from "./sheets/EvidenceSheet";
+import { HistorySheet } from "./sheets/HistorySheet";
 import { EditAccountDialog } from "./EditAccountDialog";
 import { StatusDialog } from "./StatusDialog";
 import { useAccountPatch } from "./useAccountPatch";
 
-const TABS = ["overview", "activity", "meetings", "prospects", "deals", "tasks", "history"] as const;
-type Tab = (typeof TABS)[number];
 const FIVE_MINUTES = 5 * 60_000;
 
 interface RecordProps {
@@ -39,12 +37,21 @@ interface RecordProps {
   backTo: string;
 }
 
+/** Why adding everyone here needs a second thought: someone is already in a conversation with them. */
+function sequenceWarning(account: AccountDetail): string | null {
+  if (account.is_customer) return "This account is a customer.";
+  if (account.account_status === "meeting_booked") return "A meeting is booked with this account.";
+  if (account.account_status === "in_pipeline" || account.deal_count > 0) return "This account has a deal.";
+  return null;
+}
+
 function AccountRecord({ account, options, team, me, backTo }: RecordProps) {
   const location = useLocation();
   const [params, setParams] = useSearchParams();
   const [editingAll, setEditingAll] = useState(false);
   const [changingStatus, setChangingStatus] = useState(false);
   const [dialog, setDialog] = useState<AccountDialog | null>(null);
+  const [evidence, setEvidence] = useState(false);
   const save = useAccountPatch(account);
 
   const isAdmin = Boolean(me?.is_admin && !me.impersonated_by);
@@ -52,7 +59,8 @@ function AccountRecord({ account, options, team, me, backTo }: RecordProps) {
   const canEdit = canEditAccount(me, account);
   const owners = ownerRights(me, account);
   const tabParam = params.get("tab");
-  const tab: Tab = TABS.includes(tabParam as Tab) ? (tabParam as Tab) : "overview";
+  const tab = tabOf(tabParam);
+  const [history, setHistory] = useState(tabParam === "history");
   const openTab = (next: string) =>
     setParams(
       (current) => {
@@ -75,40 +83,38 @@ function AccountRecord({ account, options, team, me, backTo }: RecordProps) {
         backTo={backTo}
         onChangeStatus={() => setChangingStatus(true)}
         onEditAll={() => setEditingAll(true)}
+        onHistory={() => setHistory(true)}
         onDialog={setDialog}
       />
       <div className="flex flex-1 flex-col lg:flex-row">
         <div className="min-w-0 flex-1 px-4 md:px-6">
           <Tabs value={tab} onValueChange={openTab}>
-            <TabsList className="-mx-4 px-4 md:-mx-6 md:px-6">
+            <TabsList className="-mx-4 px-4 md:-mx-6 md:px-6" data-tour="account-tabs">
               <TabsTrigger value="overview">Overview</TabsTrigger>
-              <TabsTrigger value="activity">Activity</TabsTrigger>
-              <TabsTrigger value="meetings">Meetings</TabsTrigger>
               <TabsTrigger value="prospects">
-                Prospects <span className="text-fg-subtle tabular-nums">{formatNumber(account.prospect_count)}</span>
+                People <span className="text-fg-subtle tabular-nums">{formatNumber(account.prospect_count)}</span>
               </TabsTrigger>
+              <TabsTrigger value="activity">Activity</TabsTrigger>
               <TabsTrigger value="deals">
                 Deals <span className="text-fg-subtle tabular-nums">{formatNumber(account.deal_count)}</span>
               </TabsTrigger>
               <TabsTrigger value="tasks">Tasks</TabsTrigger>
-              <TabsTrigger value="history">History</TabsTrigger>
             </TabsList>
             <TabsContent value="overview">
               <AccountOverview
                 account={account}
-                options={options}
                 canEdit={canEdit}
+                canAssign={owners.own}
+                isOwner={Boolean(me && (account.owner?.id === me.id || account.sdr?.id === me.id))}
                 canWriteBrief={Boolean(me && !me.impersonated_by)}
                 save={save}
                 openTab={openTab}
+                onEvidence={() => setEvidence(true)}
+                onSequence={() => setDialog("sequence")}
               />
             </TabsContent>
-            <TabsContent value="activity" className="flex flex-col gap-4 py-5">
-              {canEdit ? <AccountNoteBox accountId={account.id} /> : null}
-              <AccountTimeline accountId={account.id} />
-            </TabsContent>
-            <TabsContent value="meetings" className="py-5">
-              <AccountMeetings accountId={account.id} />
+            <TabsContent value="activity">
+              <ActivityTab accountId={account.id} canEdit={canEdit} meetingsOnly={tabParam === "meetings"} />
             </TabsContent>
             <TabsContent value="prospects" className="py-5">
               <AccountProspects account={{ id: account.id, name: account.name }} onSequence={canEdit ? () => setDialog("sequence") : undefined} />
@@ -118,9 +124,6 @@ function AccountRecord({ account, options, team, me, backTo }: RecordProps) {
             </TabsContent>
             <TabsContent value="tasks" className="py-5">
               <RecordTasks entityType="company" entityId={account.id} name={account.name} team={team} meId={me?.id} canEdit={Boolean(me && !me.impersonated_by)} />
-            </TabsContent>
-            <TabsContent value="history" className="py-3">
-              <AccountHistory accountId={account.id} options={options} />
             </TabsContent>
           </Tabs>
         </div>
@@ -134,7 +137,9 @@ function AccountRecord({ account, options, team, me, backTo }: RecordProps) {
           <StatusDialog account={account} options={options} open={changingStatus} onOpenChange={setChangingStatus} />
         </>
       ) : null}
-      {dialog ? <AccountDialogs account={{ id: account.id, name: account.name }} dialog={dialog} onClose={() => setDialog(null)} /> : null}
+      {dialog ? <AccountDialogs account={{ id: account.id, name: account.name }} dialog={dialog} warn={sequenceWarning(account)} customer={account.is_customer} onClose={() => setDialog(null)} /> : null}
+      {evidence ? <EvidenceSheet accountId={account.id} canEdit={canEdit} onClose={() => setEvidence(false)} /> : null}
+      {history ? <HistorySheet accountId={account.id} options={options} onClose={() => setHistory(false)} /> : null}
     </Page>
   );
 }

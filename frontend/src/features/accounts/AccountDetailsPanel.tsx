@@ -1,16 +1,17 @@
 import { useMutation } from "@tanstack/react-query";
-import { Plus, X } from "lucide-react";
+import { ChevronRight, Plus, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import type { AccountDetail, AccountOptions, AccountPatch, TeamMember } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
 import { tagAccounts } from "@/shared/api/legacyAccounts";
 import { formatNumber } from "@/shared/lib/format";
-import { Button, InlineEdit, Popover, PopoverContent, PopoverTrigger, SourceNote, Tag, toast } from "@/shared/ui";
+import { usePreference } from "@/shared/session/preferences";
+import { Button, InlineEdit, Popover, PopoverContent, PopoverTrigger, SourceNote, Tag, Tooltip, toast } from "@/shared/ui";
 import { OwnerCell } from "./AccountCells";
 import { AccountDomains } from "./AccountDomains";
 import { EventPicker } from "./EventPicker";
-import { dispositionColor, labelFor, laneColor } from "./labels";
+import { dispositionColor, labelFor } from "./labels";
 import { useRefreshAccounts } from "./useRefreshAccounts";
 
 type Field = Exclude<keyof AccountPatch, "version">;
@@ -89,24 +90,21 @@ function Events({ account, options, canEdit }: { account: AccountDetail; options
   );
 }
 
-/** Owners and firmographics, editable in place, with sources. */
+/** Owners, then the company in five lines, with the rest one click down. Every value keeps its source. */
 export function AccountDetailsPanel({ account, options, team, owners, canEdit, save }: Props) {
+  const [more, setMore] = usePreference("account.more_details", false);
   const text = (field: Field & keyof AccountDetail, label: string) => (
     <Row label={label}>
-      <InlineEdit label={label} value={account[field] as string | null} readOnly={!canEdit} onSave={(value) => save(field, value)} />
+      <InlineEdit label={label} emptyLabel={canEdit ? "Add" : "—"} value={account[field] as string | null} readOnly={!canEdit} onSave={(value) => save(field, value)} />
       <SourceNote mark={account.provenance[field]} />
     </Row>
   );
   const investors = [account.pe_investors, account.vc_investors, account.strategic_investors].filter(Boolean).join(" · ");
+  // A pasted sentence or an unknown value doesn't get to fill the panel.
+  const laneLabel = labelFor(options?.lanes, account.recommended_outreach_lane);
 
   return (
     <div className="flex flex-col divide-y divide-line">
-      <Section title="Domains">
-        <Row label="Website">
-          <AccountDomains account={account} canEdit={canEdit} />
-        </Row>
-      </Section>
-
       <Section title={account.shared ? "Sourcing team" : "Owners"}>
         <Row label="AE">
           <div className="py-0.5">
@@ -137,11 +135,11 @@ export function AccountDetailsPanel({ account, options, team, owners, canEdit, s
 
       <Section title="Details">
         {text("industry", "Industry")}
-        {text("vertical", "Vertical")}
         <Row label="Employees">
           <InlineEdit
             label="Employees"
             kind="number"
+            emptyLabel={canEdit ? "Add" : "—"}
             value={account.employee_count}
             display={account.employee_count !== null ? formatNumber(account.employee_count) : undefined}
             readOnly={!canEdit}
@@ -149,59 +147,74 @@ export function AccountDetailsPanel({ account, options, team, owners, canEdit, s
           />
           <SourceNote mark={account.provenance.employee_count} />
         </Row>
-        {text("headquarters", "Headquarters")}
+        {text("headquarters", "HQ")}
         {text("region", "Region")}
         {text("funding_stage", "Funding")}
-        {text("ownership_stage", "Ownership")}
-        {text("priority_tag", "Priority")}
-        <Row label="Disposition">
-          <InlineEdit
-            kind="select"
-            label="Disposition"
-            emptyLabel="Unreviewed"
-            value={account.disposition}
-            options={options?.dispositions}
-            display={account.disposition ? <Tag color={dispositionColor(account.disposition)}>{labelFor(options?.dispositions, account.disposition)}</Tag> : undefined}
-            readOnly={!canEdit}
-            onSave={(value) => save("disposition", value)}
-          />
-        </Row>
-        <Row label="Outreach lane">
-          <InlineEdit
-            kind="select"
-            label="Outreach lane"
-            emptyLabel="Auto"
-            value={account.recommended_outreach_lane}
-            options={options?.lanes}
-            display={
-              account.recommended_outreach_lane ? (
-                <Tag color={laneColor(account.recommended_outreach_lane)}>{labelFor(options?.lanes, account.recommended_outreach_lane)}</Tag>
-              ) : undefined
-            }
-            readOnly={!canEdit}
-            onSave={(value) => save("recommended_outreach_lane", value)}
-          />
-        </Row>
-        <Row label="Tech stack">
-          <div className="flex min-h-7 flex-wrap items-center gap-1 py-1">
-            {account.tech_stack.length ? account.tech_stack.slice(0, 14).map((tech) => <Tag key={tech}>{tech}</Tag>) : <span className="text-sm text-fg-subtle">—</span>}
-          </div>
-          <SourceNote mark={account.provenance.tech_stack} />
-        </Row>
-        <Row label="Investors">
-          <p className="py-1.5 text-sm break-words text-fg">{investors || <span className="text-fg-subtle">—</span>}</p>
-        </Row>
-        <Row label="Use cases">
-          <InlineEdit
-            label="Use cases"
-            emptyLabel="What they'd use Beacon for"
-            value={account.use_case.join(", ") || null}
-            readOnly={!canEdit}
-            onSave={(value) => save("use_case", (value ?? "").split(",").map((item) => item.trim()).filter(Boolean))}
-          />
-        </Row>
-        <Row label="Events">
-          <Events account={account} options={options} canEdit={canEdit} />
+        <button type="button" aria-expanded={more} className="mt-1.5 inline-flex items-center gap-1 self-start text-xs text-fg-muted hover:text-fg" onClick={() => setMore(!more)}>
+          <ChevronRight aria-hidden className={more ? "size-3.5 rotate-90" : "size-3.5"} /> More details
+        </button>
+        {more ? (
+          <>
+            {text("vertical", "Vertical")}
+            {text("ownership_stage", "Ownership")}
+            {text("priority_tag", "Priority")}
+            <Row label="Disposition">
+              <InlineEdit
+                kind="select"
+                label="Disposition"
+                emptyLabel="Unreviewed"
+                value={account.disposition}
+                options={options?.dispositions}
+                display={account.disposition ? <Tag color={dispositionColor(account.disposition)}>{labelFor(options?.dispositions, account.disposition)}</Tag> : undefined}
+                readOnly={!canEdit}
+                onSave={(value) => save("disposition", value)}
+              />
+            </Row>
+            <Row label="Outreach lane">
+              <InlineEdit
+                kind="select"
+                label="Outreach lane"
+                emptyLabel="Auto"
+                value={account.recommended_outreach_lane}
+                options={options?.lanes}
+                display={laneLabel ? <span className="block max-w-40 truncate">{laneLabel}</span> : undefined}
+                readOnly={!canEdit}
+                onSave={(value) => save("recommended_outreach_lane", value)}
+              />
+            </Row>
+            <Row label="Tech stack">
+              <div className="flex min-h-7 flex-wrap items-center gap-1 py-1">
+                {account.tech_stack.length ? account.tech_stack.slice(0, 14).map((tech) => <Tag key={tech}>{tech}</Tag>) : <span className="text-sm text-fg-subtle">—</span>}
+              </div>
+              <SourceNote mark={account.provenance.tech_stack} />
+            </Row>
+            <Row label="Investors">
+              <p className="py-1.5 text-sm break-words text-fg">{investors || <span className="text-fg-subtle">—</span>}</p>
+            </Row>
+            <Row label="Use cases">
+              <InlineEdit
+                label="Use cases"
+                emptyLabel="What they'd use Beacon for"
+                value={account.use_case.join(", ") || null}
+                readOnly={!canEdit}
+                onSave={(value) => save("use_case", (value ?? "").split(",").map((item) => item.trim()).filter(Boolean))}
+              />
+            </Row>
+            <Row label="Events">
+              <Events account={account} options={options} canEdit={canEdit} />
+            </Row>
+            <Row label="Old fit score">
+              <Tooltip content="From before the agents. It isn't the rule Sourcing 1 uses.">
+                <p className="py-1.5 text-sm text-fg-muted">{account.icp_score ? `${account.icp_score}${account.icp_tier ? ` · ${account.icp_tier}` : ""}` : "—"}</p>
+              </Tooltip>
+            </Row>
+          </>
+        ) : null}
+      </Section>
+
+      <Section title="Domains">
+        <Row label="Website">
+          <AccountDomains account={account} canEdit={canEdit} />
         </Row>
       </Section>
     </div>
