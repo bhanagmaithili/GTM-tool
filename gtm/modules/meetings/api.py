@@ -73,8 +73,14 @@ async def list_meetings(
     elif internal == "only":
         scoped.append(m.c.is_internal.is_(True))
     is_work = m.c.id.not_in(work.hidden_ids())
-    wanted = {"exclude": is_work, "only": m.c.id.in_(work.settled_ids()), "needs_account": m.c.id.in_(work.needs_account_ids())}
+    # One that sounds like a sale stays on the list asking to be linked, though it isn't work yet, so it's not asking for an outcome.
+    in_front = or_(is_work, m.c.id.in_(work.to_link_ids()))
+    wanted = {"exclude": in_front, "only": m.c.id.in_(work.settled_ids()), "needs_account": m.c.id.in_(work.needs_account_ids())}
     filters = [*scoped, wanted[hidden]]
+
+    def in_view(name: MeetingView):
+        return and_(repo.view_filter(name, now), is_work) if name == "needs_outcome" and hidden == "exclude" else repo.view_filter(name, now)
+
     if rep == "unassigned":
         filters.append(repo.rep_column().is_(None))
     elif rep:
@@ -102,14 +108,14 @@ async def list_meetings(
     counted = (
         await session.execute(
             repo.base_query()
-            .with_only_columns(*(func.count().filter(repo.view_filter(v, now)) for v in ("upcoming", "needs_outcome", "past")))
+            .with_only_columns(*(func.count().filter(in_view(v)) for v in ("upcoming", "needs_outcome", "past")))
             .where(*filters)
         )
     ).one()
     counts = MeetingCounts(upcoming=counted[0], needs_outcome=counted[1], past=counted[2])
     order = m.c.scheduled_at.asc().nulls_last() if view == "upcoming" else m.c.scheduled_at.desc().nulls_last()
-    rows = (await session.execute(repo.base_query().where(*filters, repo.view_filter(view, now)).order_by(order, m.c.id).limit(limit).offset(offset))).all()
-    upcoming = repo.base_query().where(*scoped, is_work, repo.view_filter("upcoming", now), m.c.scheduled_at.is_not(None))
+    rows = (await session.execute(repo.base_query().where(*filters, in_view(view)).order_by(order, m.c.id).limit(limit).offset(offset))).all()
+    upcoming = repo.base_query().where(*scoped, in_front, repo.view_filter("upcoming", now), m.c.scheduled_at.is_not(None))
     next_row = (await session.execute(upcoming.order_by(m.c.scheduled_at).limit(1))).first()
     review_soon = await session.scalar(
         repo.base_query().with_only_columns(func.count()).where(*scoped, is_work, repo.is_open(), m.c.scheduled_at >= now, m.c.scheduled_at < now + SOON, repo.needs_review())

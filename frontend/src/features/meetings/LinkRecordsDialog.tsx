@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 
 import { RecordPicker, type PickedRecord } from "@/features/tasks/RecordPicker";
 import type { MeetingDetail } from "@/shared/api/generated/model";
@@ -58,6 +59,15 @@ export function LinkRecordsDialog({ meeting: m, actions, onClose }: Props) {
         <Field label="Deal" hint={account ? "Only this account's deals are listed." : undefined}>
           <RecordPicker types={["deal"]} accountId={account?.id} placeholder={account ? "Pick the deal" : "Pick the account first"} value={deal} onChange={setDeal} />
         </Field>
+        {account ? null : (
+          <p className="text-xs text-fg-muted">
+            Company not in the CRM yet?{" "}
+            <Link to="/accounts?new=account" className="font-medium text-accent hover:underline">
+              Add the account
+            </Link>
+            , then come back and link it.
+          </p>
+        )}
       </div>
     </Dialog>
   );

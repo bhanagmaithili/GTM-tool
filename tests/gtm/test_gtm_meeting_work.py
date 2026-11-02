@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 from datetime import timedelta
 
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 
 from gtm.modules.alerts import trends
 from gtm.modules.dealcycle import meetings as cycle
@@ -157,16 +157,46 @@ async def test_my_day_asks_the_owner_to_link_what_sounds_like_a_sale_and_never_a
     await _meeting(db_session, "Initech demo", soon, owner_user_id=other)
     await _meeting(db_session, "Event demo", soon, owner_user_id=rep, attendees=people("a@one.example", "b@two.example", "c@three.example"))
     await _meeting(db_session, "Far off demo", day.now + timedelta(days=30), owner_user_id=rep)
-    await _meeting(db_session, "Old demo", day.now - timedelta(days=10), owner_user_id=rep)
+    await _meeting(db_session, "Last week's demo", day.now - timedelta(days=10), owner_user_id=rep)
+    await _meeting(db_session, "Old demo", day.now - timedelta(days=20), owner_user_id=rep)
 
     body = await _my_day(api, rep)
 
-    assert [item["title"] for item in body["to_link"]] == ["Globex demo", "Acme intro"]
+    assert [item["title"] for item in body["to_link"]] == ["Last week's demo", "Globex demo", "Acme intro"]
     assert body["to_close"] == [] and body["meetings"] == []
 
     ignored = await api.post(f"/api/v2/meetings/{gone}/ignore", json={"span": "one"}, headers=bearer(token_for(rep, "ae")))
     assert ignored.status_code == 200
-    assert [item["title"] for item in (await _my_day(api, rep))["to_link"]] == ["Acme intro"]
+    assert [item["title"] for item in (await _my_day(api, rep))["to_link"]] == ["Last week's demo", "Acme intro"]
+
+
+async def test_what_sounds_like_a_sale_stays_on_the_list_asking_to_be_linked_and_counts_for_nothing_yet(api, db_session):
+    rep = await make_user(db_session, role="ae")
+    now = utc_now_naive()
+    soon, gone = now + timedelta(hours=2), now - timedelta(days=2)
+    intro = await _meeting(db_session, "Acme | Introduction", soon, owner_user_id=rep)
+    await _meeting(db_session, "Acme walkthrough", soon + timedelta(hours=1), owner_user_id=rep)
+    await _meeting(db_session, "Dentist", soon, owner_user_id=rep)
+    await _meeting(db_session, "Weekly POC standup", soon, owner_user_id=rep, external_source_id=f"gcal:series_{soon:%Y%m%dT%H%M%SZ}")
+    await _meeting(db_session, "Event demo", soon, owner_user_id=rep, attendees=people("a@one.example", "b@two.example", "c@three.example"))
+    await _meeting(db_session, "Internal demo", soon, owner_user_id=rep, attendees=people("a@beacon.li", "b@beacon.li"))
+    await _meeting(db_session, "Globex demo", gone, owner_user_id=rep, status="completed")
+    await _meeting(db_session, "Initech demo", gone, owner_user_id=rep)
+
+    upcoming = await _list(api, rep)
+    assert sorted(item["title"] for item in upcoming["items"]) == ["Acme walkthrough", "Acme | Introduction"]
+    assert {item["hidden"]["kind"] for item in upcoming["items"]} == {"no_account"} and upcoming["next"]["id"] == str(intro)
+
+    assert sorted(item["title"] for item in (await _list(api, rep, view="past"))["items"]) == ["Globex demo", "Initech demo"]
+    needs = await _list(api, rep, view="needs_outcome")
+    assert needs["items"] == [] and needs["counts"]["needs_outcome"] == 0
+
+    assert (await trends.counts(db_session, now - timedelta(days=7), now))["meetings"] == 0
+    assert await db_session.scalar(select(func.count()).select_from(MeetingStateRecord)) == 0
+
+    ignored = await api.post(f"/api/v2/meetings/{intro}/ignore", json={"span": "forever"}, headers=bearer(token_for(rep, "ae")))
+    assert ignored.status_code == 200
+    assert [item["title"] for item in (await _list(api, rep))["items"]] == ["Acme walkthrough"]
 
 
 async def test_the_deal_cycle_still_links_by_title_but_leaves_internal_and_unmatched_calls(api, db_session):

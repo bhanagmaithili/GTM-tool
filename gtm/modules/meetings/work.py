@@ -36,7 +36,10 @@ _c = table("contacts", column("id", UUID(as_uuid=True)), column("company_id", UU
 _REPEATS = re.compile(r"^(.+)_\d{8}(?:T\d{6}Z)?$")
 _REPEATS_SQL = r"_[0-9]{8}(T[0-9]{6}Z)?$"
 # On a customer with something else open, a repeating call with one of these in its title is still selling.
-_SALE_WORDS = r"\m(intro|introduction|introductory|discovery|demo|poc|pov|pilot|proposal|pricing|commercials?|negotiation|expansion|upsell|renewal|business case)\M"
+_SELLING = "intro|introduction|introductory|discovery|demo|poc|pov|pilot|proposal|pricing|commercials?|negotiation|expansion|upsell|renewal|business case"
+_SALE_WORDS = rf"\m({_SELLING})\M"
+# Enough to keep a one-off with no account in front of its owner, though not to call a customer's repeating call a sale.
+_LINK_WORDS = rf"\m({_SELLING}|walkthrough|deep[ -]?dive|evaluation|presentation)\M"
 MANY_COMPANIES = 3
 # Everyone on the invite with an address, leaving out meeting rooms and shared calendars, which are Google's and nobody's.
 # Every name below is qualified, as an unqualified one can reach out to a table of whichever query this is added to.
@@ -134,8 +137,9 @@ def needs_account_ids():
 
 
 def to_link_ids():
-    """Worth asking the owner to link: its title sounds like a sale. Recruiters and analysts use these words too, so this only ever prompts and never counts."""
-    return needs_account_ids().where(func.coalesce(_m.c.title, "").op("~*")(_SALE_WORDS), func.coalesce(_OUTSIDE_COMPANIES, 0) < MANY_COMPANIES)
+    """A one-off with one or two companies whose title sounds like a sale. Most of these turn out to be real meetings on a company nobody's linked yet, so they stay in front of the owner, asking to be linked. Some aren't, so the title alone never counts: no outcome, brief or credit until someone links it."""
+    one_off = func.coalesce(_m.c.external_source_id, "").op("!~")(_REPEATS_SQL)
+    return needs_account_ids().where(func.coalesce(_m.c.title, "").op("~*")(_LINK_WORDS), one_off, func.coalesce(_OUTSIDE_COMPANIES, 0) < MANY_COMPANIES)
 
 
 def customer_only_accounts():

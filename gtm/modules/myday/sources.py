@@ -77,6 +77,7 @@ LIST_CAP = 100
 ENDED = timedelta(hours=1)
 CLOSE_WINDOW = timedelta(days=3)
 LINK_AHEAD = timedelta(days=7)
+LINK_BEHIND = timedelta(days=14)
 
 
 def owned_by(me: uuid.UUID):
@@ -185,9 +186,9 @@ async def to_close(session: AsyncSession, me: uuid.UUID, day: LocalDay) -> list[
 
 
 async def to_link(session: AsyncSession, me: uuid.UUID, day: LocalDay) -> list[Meeting]:
-    """On your calendar, soon or just gone, with no account, and its title sounds like a sale: link it, rather than saying what happened."""
+    """On your calendar, this week or from the last two, with no account, and its title sounds like a sale: link it, rather than saying what happened."""
     m = _meetings
-    window = (m.c.scheduled_at >= day.now - CLOSE_WINDOW, m.c.scheduled_at < day.now + LINK_AHEAD)
+    window = (m.c.scheduled_at >= day.now - LINK_BEHIND, m.c.scheduled_at < day.now + LINK_AHEAD)
     query = _meeting_rows(*window, func.coalesce(m.c.status, "scheduled") == "scheduled", _mine(me), m.c.id.in_(to_link_ids()), work_only=False)
     return [_to_meeting(r) for r in (await session.execute(query.order_by(m.c.scheduled_at).limit(10))).all()]
 

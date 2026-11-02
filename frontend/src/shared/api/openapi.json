@@ -22429,7 +22429,7 @@
           },
           "to_link": {
             "default": [],
-            "description": "Your meetings with no account whose title sounds like a sale, from the last three days and the next seven: link them to count them.",
+            "description": "Your meetings with no account whose title sounds like a sale, from the last two weeks and the next seven days: link them to count them.",
             "items": {
               "$ref": "#/components/schemas/Meeting"
             },

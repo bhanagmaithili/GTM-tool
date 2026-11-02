@@ -1,4 +1,4 @@
-import { Link2 } from "lucide-react";
+import { Link2, Video } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import { IgnoreMeeting } from "@/features/meetings/IgnoreMeeting";
@@ -20,16 +20,25 @@ export function MeetingsToLink({ meetings, now, canAct }: { meetings: Meeting[];
           <Link to={`/meetings/${m.id}`} state={FROM_MY_DAY} className="mt-0.5 block font-medium text-fg hover:underline">
             {m.title}
           </Link>
-          {canAct ? (
-            <div className="mt-2 flex flex-wrap items-center gap-1.5">
-              <Button asChild size="sm" variant="primary">
-                <Link to={`/meetings/${m.id}?link=1`} state={FROM_MY_DAY}>
-                  <Link2 /> Link account
-                </Link>
+          <div className="mt-2 flex flex-wrap items-center gap-1.5 empty:hidden">
+            {m.url && new Date(m.at) >= now ? (
+              <Button asChild size="sm">
+                <a href={m.url} target="_blank" rel="noreferrer">
+                  <Video /> Join
+                </a>
               </Button>
-              <IgnoreMeeting meetingId={m.id} />
-            </div>
-          ) : null}
+            ) : null}
+            {canAct ? (
+              <>
+                <Button asChild size="sm" variant="primary">
+                  <Link to={`/meetings/${m.id}?link=1`} state={FROM_MY_DAY}>
+                    <Link2 /> Link account
+                  </Link>
+                </Button>
+                <IgnoreMeeting meetingId={m.id} />
+              </>
+            ) : null}
+          </div>
         </li>
       ))}
     </ul>
