@@ -8,6 +8,7 @@ from typing import Any
 from sqlalchemy import Select, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.intent.models import IntentScoreRecord
 from gtm.modules.sourcing import review
 from gtm.modules.sourcing.derive import NEGATIVE_SIGNALS, signal_lists
 from gtm.modules.sourcing import runs as sourcing_runs
@@ -139,6 +140,20 @@ def ordered(stmt: Select, sort: QueueSort) -> Select:
     return stmt.order_by(*orders[sort], func.lower(_a.company_name), _a.id)
 
 
+async def _checked_scores(session: AsyncSession, rows: list[SourcingAccountRecord]) -> dict[str, int]:
+    """An intent check that ran before the row existed left its score in the history, as for Agency accounts sent for review."""
+    domains = [row.domain for row in rows if row.intent is None]
+    if not domains:
+        return {}
+    found = await session.execute(select(IntentScoreRecord.domain, IntentScoreRecord.score).where(IntentScoreRecord.domain.in_(domains), IntentScoreRecord.score.is_not(None)).order_by(IntentScoreRecord.created_at))
+    return dict(found.tuples().all())
+
+
+def _shown_fields(row: SourcingAccountRecord, scores: dict[str, int]) -> dict[str, Any]:
+    fields = row_fields(row)
+    return {**fields, "intent": fields["intent"] if fields["intent"] is not None else scores.get(row.domain)}
+
+
 async def list_queue(session: AsyncSession, filters: QueueFilters, sort: QueueSort, limit: int, offset: int) -> tuple[list[QueueRow], int]:
     total = await session.scalar(filtered(select(func.count()).select_from(_a), filters)) or 0
     rows = (await session.scalars(ordered(filtered(select(_a), filters), sort).limit(limit).offset(offset))).all()
@@ -146,7 +161,8 @@ async def list_queue(session: AsyncSession, filters: QueueFilters, sort: QueueSo
     if rows:
         found = await session.execute(select(ReviewCommentRecord.sourcing_account_id, func.count()).where(ReviewCommentRecord.sourcing_account_id.in_([row.id for row in rows])).group_by(ReviewCommentRecord.sourcing_account_id))
         counts = dict(found.tuples().all())
-    return [QueueRow(**row_fields(row), comments=counts.get(row.id, 0)) for row in rows], total
+    scores = await _checked_scores(session, rows)
+    return [QueueRow(**_shown_fields(row, scores), comments=counts.get(row.id, 0)) for row in rows], total
 
 
 async def facets(session: AsyncSession, filters: QueueFilters) -> QueueFacets:
@@ -185,7 +201,7 @@ async def detail(session: AsyncSession, account_id: uuid.UUID) -> SourcedAccount
         for sent in await review.deliveries(session, row.id)
     ]
     return SourcedAccountDetail(
-        **row_fields(row), comments=len(thread), research=row.research or {}, research_history=row.research_history or [], past_context=row.past_context, review_after=row.review_after,
+        **_shown_fields(row, await _checked_scores(session, [row])), comments=len(thread), research=row.research or {}, research_history=row.research_history or [], past_context=row.past_context, review_after=row.review_after,
         ignore_reason=row.ignore_reason, review_loop_state=row.review_loop_state, review_loop_error=row.review_loop_error, thread=thread, deliveries=deliveries,
     )  # fmt: skip
 

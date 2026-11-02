@@ -36,15 +36,17 @@ def is_high(event: dict[str, Any]) -> bool:
 async def to_annie(session: AsyncSession, batch: MigrationBatchRecord, company: AccountRecord, domain: str, event: dict[str, Any], now: datetime) -> None:
     """Into Annie's Account Research tab, with what was found as its evidence (spec 18)."""
     alert = event.get("alert") if isinstance(event.get("alert"), dict) else {}
+    score = event.get("intent_score")
+    score, trend = score if isinstance(score, int) else None, event.get("trend")
     research = {"company": company.name, "domain": domain, "reason": alert.get("why_now") or alert.get("title") or "High intent in the baseline check", "verdict": "Needs review", "key_signals": event.get("new_signals") or event.get("triggers") or [], "intent_level": event.get("intent_level"), "alert": alert}
     row = await session.scalar(select(_a).where(_a.section == "sales", _a.domain == domain, _a.is_test.is_(False)))
     if row is None:
-        row = _a(id=uuid.uuid4(), section="sales", motion="M1", domain=domain, company_name=company.name, company_id=company.id, status=AGENCY_REVIEW, research=research, research_history=[], routing_notes=[{"motion": "M1", "reason": "High intent on an Agency account", "at": now.isoformat()}], review_loop_state="none", created_at=now, updated_at=now)
+        row = _a(id=uuid.uuid4(), section="sales", motion="M1", domain=domain, company_name=company.name, company_id=company.id, status=AGENCY_REVIEW, intent=score, intent_trend=trend, research=research, research_history=[], routing_notes=[{"motion": "M1", "reason": "High intent on an Agency account", "at": now.isoformat()}], review_loop_state="none", created_at=now, updated_at=now)
         session.add(row)
         await session.flush()
         journal.note_insert(session, batch, "sourcing_accounts", {"id": str(row.id)}, now)
         return
-    await journal.update_row(session, batch, "sourcing_accounts", {"id": str(row.id)}, {"status": AGENCY_REVIEW, "research": research, "company_id": str(company.id), "updated_at": now.isoformat()}, now)
+    await journal.update_row(session, batch, "sourcing_accounts", {"id": str(row.id)}, {"status": AGENCY_REVIEW, "intent": score, "intent_trend": trend, "research": research, "company_id": str(company.id), "updated_at": now.isoformat()}, now)
     await session.refresh(row)
 
 
