@@ -180,6 +180,17 @@ def _momentum(state: DealStateRecord, value: Any, now: datetime, reason: str | N
         state.momentum_reason = (_text(value.get("reason")) if isinstance(value, dict) else None) or reason
 
 
+def _alert_words(item: dict[str, Any]) -> str:
+    return next((str(item[key]).strip().lower() for key in ("text", "title", "message", "summary") if item.get(key)), "")
+
+
+def _alerts_after(older: list[dict[str, Any]] | None, raised: list[dict[str, Any] | str], now: datetime) -> list[dict[str, Any]]:
+    """This run's flags first, stamped so the deal can show what's current and fold the rest away. One that's raised again isn't kept twice."""
+    fresh = [{**({"text": item} if isinstance(item, str) else item), "at": now.isoformat()} for item in raised]
+    said = {_alert_words(item) for item in fresh}
+    return [*fresh, *(item for item in older or [] if _alert_words(item) not in said)][:MAX_ALERTS]
+
+
 def _updates(state: DealStateRecord, raw: list[dict[str, Any]]) -> None:
     """What the AE can accept with a click. Anything already decided stays decided."""
     decided = [item for item in state.suggested_updates or [] if item.get("status") != "open"]
@@ -228,8 +239,7 @@ async def apply(session: AsyncSession, run: StudioRunRecord, deal: DealRecord, o
         state.watched_key = request["watch_key"]
     alerts = [item for item in reading.alerts if isinstance(item, (dict, str))]
     if alerts:
-        # What the agent flags now is the current list, so an old flag doesn't outlive what it was about.
-        state.alerts = [{"text": item} if isinstance(item, str) else item for item in alerts][:MAX_ALERTS]
+        state.alerts = _alerts_after(state.alerts, alerts, now)
     made_commitments = await commitments.take_in(session, deal, reading.commitments, request, now)
     meeting_state = await _meeting_of(session, request)
     drafted = 0

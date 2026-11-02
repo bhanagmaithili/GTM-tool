@@ -58,18 +58,37 @@ function NoteCard({ view, onRefresh, refreshing }: { view: DealCycleView; onRefr
 
 /** What the agent flagged on its last runs. Only the Intent agent's alerts blink. */
 function FlaggedCard({ view }: { view: DealCycleView }) {
-  const lines = view.alerts.map((item) => text(item.text ?? item.title ?? item.message ?? item.summary ?? item)).filter(Boolean);
-  if (!lines.length) return null;
+  const flags = view.alerts
+    .map((item) => ({ line: text(item.text ?? item.title ?? item.message ?? item.summary ?? item), at: typeof item.at === "string" ? item.at : null }))
+    .filter((flag) => flag.line);
+  if (!flags.length) return null;
+  // What the last run raised is what's current. Anything older stays a click away. Flags from before runs were stamped are current until a run replaces them.
+  const latest = flags.reduce<string | null>((newest, flag) => (flag.at && (!newest || flag.at > newest) ? flag.at : newest), null);
+  const current = flags.filter((flag) => flag.at === latest);
+  const earlier = flags.filter((flag) => flag.at !== latest);
   return (
     <Card>
-      <Head title="Flagged by the deal assistant" />
+      <Head title="Flagged by the deal assistant" description={latest ? `From the last run, ${formatRelative(latest)}` : undefined} />
       <ul className="divide-y divide-line-subtle text-sm">
-        {lines.map((line, index) => (
-          <li key={`${line}-${index}`} className="break-words px-4 py-2.5 text-fg-muted">
-            {line}
+        {current.map((flag, index) => (
+          <li key={`${flag.line}-${index}`} className="break-words px-4 py-2.5 text-fg-muted">
+            {flag.line}
           </li>
         ))}
       </ul>
+      {earlier.length ? (
+        <details className="border-t border-line-subtle px-4 py-2.5 text-sm">
+          <summary className="cursor-pointer font-medium text-fg">Earlier flags ({earlier.length})</summary>
+          <ul className="mt-2 flex flex-col gap-2 text-fg-muted">
+            {earlier.map((flag, index) => (
+              <li key={`${flag.line}-${index}`} className="break-words">
+                {flag.line}
+                {flag.at ? <span className="text-xs text-fg-subtle"> · {formatRelative(flag.at)}</span> : null}
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
     </Card>
   );
 }
