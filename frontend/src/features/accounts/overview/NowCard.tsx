@@ -23,7 +23,7 @@ function dueWords(due: string, now: Date): { text: string; overdue: boolean } {
 function DealLine({ deal, stage, now }: { deal: DealCard; stage: string; now: Date }) {
   const due = deal.next_step_due_at ? dueWords(deal.next_step_due_at, now) : null;
   return (
-    <li className="min-w-0 truncate text-sm">
+    <li className="min-w-0 text-sm sm:truncate">
       <Link to={`/deals/${deal.id}`} className="font-medium text-fg hover:underline">
         {deal.name}
       </Link>
@@ -95,7 +95,7 @@ export function NowCard({ account, canAssign, canEdit, isOwner, onAssign, onSequ
               ) : null}
             </ul>
           ) : untouched ? (
-            <p className="text-sm text-fg">Not started. Nobody has reached anyone here yet.</p>
+            <p className="text-sm text-fg">{account.is_customer ? "A customer, with no open deal." : "Not started. Nobody has reached anyone here yet."}</p>
           ) : null}
         </div>
         {button}

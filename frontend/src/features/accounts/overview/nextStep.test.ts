@@ -28,6 +28,10 @@ describe("primaryAction", () => {
     expect(primaryAction({ ...base, isOwner: true, prospects: 3, canEdit: true, customer: true })).toEqual({ kind: "note" });
   });
 
+  it("offers no sequence to an owner who can't edit, such as someone viewing as them", () => {
+    expect(primaryAction({ ...base, isOwner: true, prospects: 3, canEdit: false })).toBeNull();
+  });
+
   it("offers nothing to a reader", () => {
     expect(primaryAction(base)).toBeNull();
   });

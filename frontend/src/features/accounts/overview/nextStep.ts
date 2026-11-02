@@ -5,7 +5,7 @@ export function primaryAction(input: { canAssign: boolean; unowned: boolean; ope
   if (input.canAssign && input.unowned) return { kind: "assign" };
   if (input.openDeal) return { kind: "open_deal", dealId: input.openDeal.id };
   // A customer is never nudged into a campaign; a rep can still add them from the menu.
-  if (input.isOwner && input.prospects > 0 && !input.anyInSequence && !input.customer) return { kind: "sequence" };
+  if (input.canEdit && input.isOwner && input.prospects > 0 && !input.anyInSequence && !input.customer) return { kind: "sequence" };
   if (input.canEdit) return { kind: "note" };
   return null;
 }
