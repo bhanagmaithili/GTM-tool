@@ -37,6 +37,7 @@ NOTIFICATION_TYPES = (
     "deal_notes_missing",
     "deal_pricing_approval",
     "deal_update_asked",
+    "deal_update_answered",
 )
 
 

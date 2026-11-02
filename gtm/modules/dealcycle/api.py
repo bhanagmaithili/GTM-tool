@@ -130,6 +130,8 @@ async def decide_deal_update(deal_id: uuid.UUID, update_id: str, decision: str, 
     now = utc_now_naive()
     if decision == "accept":
         await stages.apply_update(deal, found, now)
+        if found.get("field") == "next_step" and deal.next_step:
+            await dayreview.log_next_step(session, deal, actor.user_id, now)
     state.suggested_updates = [{**item, "status": "accepted" if decision == "accept" else "dismissed"} if item.get("id") == update_id else item for item in state.suggested_updates or []]
     await session.commit()
 

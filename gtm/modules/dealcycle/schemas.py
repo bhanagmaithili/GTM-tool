@@ -191,6 +191,8 @@ class ReviewDeal(BaseModel):
     note: dict[str, Any] | None
     last_activity_at: UtcDatetime | None
     update_asked_at: UtcDatetime | None
+    update_answered_at: UtcDatetime | None
+    update_answer: str | None
 
 
 class ReviewItem(BaseModel):

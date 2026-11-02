@@ -31559,6 +31559,29 @@
             "title": "Stage Label",
             "type": "string"
           },
+          "update_answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Update Answer"
+          },
+          "update_answered_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Update Answered At"
+          },
           "update_asked_at": {
             "anyOf": [
               {
@@ -31581,7 +31604,9 @@
           "flags",
           "note",
           "last_activity_at",
-          "update_asked_at"
+          "update_asked_at",
+          "update_answered_at",
+          "update_answer"
         ],
         "title": "ReviewDeal",
         "type": "object"

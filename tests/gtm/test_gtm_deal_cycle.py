@@ -1680,6 +1680,102 @@ async def test_the_day_review_lists_it_all_and_asking_for_an_update_tells_the_ae
     assert draft.status == DRAFT
 
 
+async def _asked(session):
+    ae, _, _, deal = await scene(session, stage="demo_done")
+    john = await person(session, "sales_head", "John")
+    (await store.settings_of(session)).john_email = john.email.lower()
+    await dayreview.ask_for_update(session, john, deal.id, NOW)
+    return ae, john, deal
+
+
+async def _wrote(session, deal, kind, content, who, *, hours=1):
+    await insert_row(session, "activities", deal_id=deal.id, type=kind, source="manual", content=content, created_by_id=who, created_at=NOW + timedelta(hours=hours))
+
+
+async def _bells(session, user_id, kind):
+    return (await session.execute(text("SELECT title FROM notifications WHERE user_id = :id AND type = :kind"), {"id": user_id, "kind": kind})).scalars().all()
+
+
+async def test_the_owners_note_tells_only_whoever_asked_and_their_own_ask_stops_waiting(db_session):
+    ae, john, deal = await _asked(db_session)
+    rakesh = await person(db_session, "admin", "Rakesh")
+    await _wrote(db_session, deal, "comment", "Sent the  pricing\nbreakdown", ae.user_id)
+    later = NOW + timedelta(hours=2)
+    assert await dayreview.scan_answers(db_session, later) == 1
+    assert await _bells(db_session, john.user_id, "deal_update_answered") == [f"Ada answered on {deal.name}: Sent the pricing breakdown"]
+    assert await _bells(db_session, rakesh.user_id, "deal_update_answered") == [] and await _bells(db_session, ae.user_id, "deal_update_answered") == []
+    open_asks = await db_session.scalar(text("SELECT count(*) FROM notifications WHERE user_id = :id AND type = 'deal_update_asked' AND dismissed_at IS NULL"), {"id": ae.user_id})
+    assert open_asks == 0
+    state = await store.state_of(db_session, deal.id)
+    assert state.update_answer == "Sent the pricing breakdown" and state.update_answered_at == NOW + timedelta(hours=1)
+    # Once.
+    assert await dayreview.scan_answers(db_session, later) == 0
+    assert len(await _bells(db_session, john.user_id, "deal_update_answered")) == 1
+
+
+async def test_the_owners_next_step_answers_it_in_full_though_the_log_keeps_a_preview(db_session):
+    ae, john, deal = await _asked(db_session)
+    full = "Send the pricing breakdown " + "with every line item " * 10
+    deal.next_step, deal.next_step_updated_at = full, NOW + timedelta(hours=1)
+    await _wrote(db_session, deal, "field_change", f"Priority changed to high; {dayreview.NEXT_STEP_SAVED}: {full[:117]}...", ae.user_id)
+    await _wrote(db_session, deal, "comment", "Also left a note", ae.user_id, hours=2)
+    assert await dayreview.scan_answers(db_session, NOW + timedelta(hours=3)) == 1
+    state = await store.state_of(db_session, deal.id)
+    assert state.update_answer == " ".join(full.split())[:dayreview.ANSWER_CHARS] and state.update_answered_at == NOW + timedelta(hours=1)
+
+
+async def test_only_what_the_owner_wrote_after_the_ask_answers_it(db_session):
+    ae, john, deal = await _asked(db_session)
+    await _wrote(db_session, deal, "comment", "From before the ask", ae.user_id, hours=-1)
+    await _wrote(db_session, deal, "comment", "John's own note", john.user_id)
+    deal.next_step, deal.next_step_updated_at = "John's own next step", NOW + timedelta(hours=1)
+    await _wrote(db_session, deal, "field_change", f"{dayreview.NEXT_STEP_SAVED}: John's own next step", john.user_id)
+    await _wrote(db_session, deal, "field_change", "Next step cleared", ae.user_id)
+    await _wrote(db_session, deal, "field_change", "Priority changed to high", ae.user_id)
+    assert await dayreview.scan_answers(db_session, NOW + timedelta(hours=2)) == 0
+    assert (await store.state_of(db_session, deal.id)).update_answered_at is None
+    assert await _bells(db_session, john.user_id, "deal_update_answered") == []
+
+
+async def test_a_next_step_accepted_from_a_suggestion_answers_it_and_goes_in_the_log(db_session):
+    ae, john, deal = await _asked(db_session)
+    later = NOW + timedelta(hours=1)
+    await stages.apply_update(deal, {"field": "next_step", "value": "Book the workshop"}, later)
+    await dayreview.log_next_step(db_session, deal, ae.user_id, later)
+    assert await dayreview.scan_answers(db_session, later + timedelta(minutes=1)) == 1
+    assert await _bells(db_session, john.user_id, "deal_update_answered") == [f"Ada answered on {deal.name}: Book the workshop"]
+
+
+async def test_asking_again_clears_the_answer_and_the_next_one_tells_them_again(db_session):
+    ae, john, deal = await _asked(db_session)
+    await _wrote(db_session, deal, "comment", "First answer", ae.user_id)
+    await dayreview.scan_answers(db_session, NOW + timedelta(hours=2))
+    again = NOW + timedelta(hours=3)
+    await dayreview.ask_for_update(db_session, john, deal.id, again)
+    state = await store.state_of(db_session, deal.id)
+    assert state.update_answer is None and state.update_answered_at is None and state.update_asked_at == again
+    assert await dayreview.scan_answers(db_session, again) == 0
+    await _wrote(db_session, deal, "comment", "Second answer", ae.user_id, hours=4)
+    assert await dayreview.scan_answers(db_session, NOW + timedelta(hours=5)) == 1
+    assert await _bells(db_session, john.user_id, "deal_update_answered") == [f"Ada answered on {deal.name}: First answer", f"Ada answered on {deal.name}: Second answer"]
+
+
+async def test_an_ask_from_before_we_kept_who_asked_has_no_one_to_tell(db_session):
+    ae, john, deal = await _asked(db_session)
+    (await store.state_of(db_session, deal.id)).update_asked_by_id = None
+    await _wrote(db_session, deal, "comment", "An answer", ae.user_id)
+    assert await dayreview.scan_answers(db_session, NOW + timedelta(hours=2)) == 0
+
+
+async def test_an_owner_who_asks_themselves_gets_no_bell_but_the_row_still_shows_it(db_session):
+    ae, _, deal = await _asked(db_session)
+    (await store.state_of(db_session, deal.id)).update_asked_by_id = ae.user_id
+    await _wrote(db_session, deal, "comment", "A note to self", ae.user_id)
+    assert await dayreview.scan_answers(db_session, NOW + timedelta(hours=2)) == 1
+    assert await _bells(db_session, ae.user_id, "deal_update_answered") == []
+    assert (await store.state_of(db_session, deal.id)).update_answer == "A note to self"
+
+
 # Documents.
 
 

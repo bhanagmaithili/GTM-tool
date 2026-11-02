@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.gmail import Gmail
 from gtm.integrations.google_workspace import TokenSource, Workspace
-from gtm.modules.dealcycle import calendar, commitments, documents, drafts, ladder, meetings, mermaid, momentum, notes, stages, store
+from gtm.modules.dealcycle import calendar, commitments, dayreview, documents, drafts, ladder, meetings, mermaid, momentum, notes, stages, store
 from gtm.modules.prompts import versions
 from gtm.modules.sales_library import sync as library_sync
 
@@ -53,6 +53,7 @@ async def run(session: AsyncSession, google: Workspace, gmail: Gmail, tokens: To
     await _safely(session, "held_by_hand", lambda: committed(stages.scan_held_by_hand(session, started_at, now)), results)
     await _safely(session, "lost", lambda: committed(stages.scan_lost(session, started_at, now)), results)
     await _safely(session, "reminders", lambda: committed(commitments.write_due_reminders(session, now)), results)
+    await _safely(session, "answers", lambda: committed(dayreview.scan_answers(session, now)), results)
     await _safely(session, "pricing_release", lambda: drafts.release_false_pricing(session, now), results)
     await _safely(session, "calendar", lambda: calendar.process_pending(session, google, now), results)
     await _safely(session, "watch", lambda: momentum.daily_watch(session, now), results)
