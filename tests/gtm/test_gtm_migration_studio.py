@@ -12,7 +12,7 @@ from sqlalchemy import select, text
 
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.intent.models import IntentAlertRecord
-from gtm.modules.migration import agency, guards, runner, service, studio_jobs
+from gtm.modules.migration import agency, guards, runner, service, studio_jobs, unknown_domains
 from gtm.modules.migration.models import MigrationAccountPlanRecord, MigrationJobRecord, MigrationSettingsRecord
 from gtm.modules.migration.schemas import MigrationSettingsChange, SnapshotConfirm
 from gtm.modules.notifications.models import NotificationSendRecord
@@ -614,6 +614,35 @@ async def test_a_written_domain_runs_eligibility_again_and_none_written_doesnt(d
     assert before == "done" and (await job(db_session, "M5")).status == "done"
     # Nobody asked about that stranger.
     assert await db_session.scalar(text("SELECT count(*) FROM companies WHERE domain = 'stranger.com'")) == 0
+
+
+async def test_a_domain_a_deleted_company_holds_waits_for_annie_and_the_tick_carries_on(db_session):
+    await start(db_session)
+    sure = await make_account(db_session, name="Sure Co", domain="sure.unknown")
+    held = await make_account(db_session, name="Held HCM", domain="held.unknown")
+    gone = await make_account(db_session, name="Held", domain="held-real.com")
+    await db_session.execute(text("UPDATE companies SET deleted_at = :at WHERE id = :id"), {"at": NOW, "id": gone})
+    _, run = await _lookup_run(db_session)
+    await _answer(db_session, run, [{"company_id": str(held), "name": "Held HCM", "domain": "held-real.com", "confidence": "high"}, {"company_id": str(sure), "name": "Sure Co", "domain": "sure-real.com", "confidence": "high"}])
+    await tick(db_session, NOW + timedelta(minutes=3))
+    assert (await db_session.get(AccountRecord, held, populate_existing=True)).domain == "held.unknown"
+    assert (await db_session.get(AccountRecord, sure, populate_existing=True)).domain == "sure-real.com"
+    state = await job(db_session, "M8")
+    assert (state.counts["domains_written"], state.counts["waiting_for_annie"]) == (1, 1)
+    assert state.report["waiting"][0]["reason"] == "A deleted company still has that domain"
+
+
+async def test_a_domain_that_breaks_the_unique_index_anyway_waits_for_a_person(db_session, monkeypatch):
+    await start(db_session)
+    held = await make_account(db_session, name="Held HCM", domain="held.unknown")
+    await make_account(db_session, name="Other", domain="other-real.com")
+    # Someone took it between the check and the write.
+    monkeypatch.setattr(unknown_domains, "_TAKEN", text("SELECT false AS deleted WHERE false AND CAST(:domain AS text) IS NULL AND CAST(:id AS uuid) IS NULL"))
+    _, run = await _lookup_run(db_session)
+    await _answer(db_session, run, [{"company_id": str(held), "name": "Held HCM", "domain": "other-real.com", "confidence": "high"}])
+    await tick(db_session, NOW + timedelta(minutes=3))
+    assert (await db_session.get(AccountRecord, held, populate_existing=True)).domain == "held.unknown"
+    assert (await job(db_session, "M8")).report["waiting"][0]["reason"] == "Another company already has that domain"
 
 
 async def test_one_company_comes_back_the_same_as_many(db_session):
