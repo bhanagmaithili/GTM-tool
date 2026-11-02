@@ -14585,28 +14585,115 @@
         "title": "FeatureUse",
         "type": "object"
       },
-      "FeedbackChange": {
-        "description": "Either or both. A blank note clears it.",
+      "FeedbackAccessBody": {
         "properties": {
-          "note": {
+          "approvers": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Approvers",
+            "type": "array"
+          },
+          "reviewers": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Reviewers",
+            "type": "array"
+          },
+          "viewers": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Viewers",
+            "type": "array"
+          }
+        },
+        "title": "FeedbackAccessBody",
+        "type": "object"
+      },
+      "FeedbackAccessView": {
+        "properties": {
+          "approvers": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Approvers",
+            "type": "array"
+          },
+          "can_edit": {
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "reviewers": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Reviewers",
+            "type": "array"
+          },
+          "viewers": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Viewers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "can_edit"
+        ],
+        "title": "FeedbackAccessView",
+        "type": "object"
+      },
+      "FeedbackActivityItem": {
+        "properties": {
+          "actor": {
             "anyOf": [
               {
-                "maxLength": 2000,
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Note"
+            "title": "Actor"
           },
-          "status": {
+          "body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "from_stage": {
             "anyOf": [
               {
                 "enum": [
-                  "new",
-                  "in_progress",
-                  "done"
+                  "review",
+                  "roadmap",
+                  "waiting_approval",
+                  "ready",
+                  "building",
+                  "built",
+                  "live",
+                  "ignored",
+                  "duplicate"
                 ],
                 "type": "string"
               },
@@ -14614,43 +14701,181 @@
                 "type": "null"
               }
             ],
-            "title": "Status"
+            "title": "From Stage"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "comment",
+              "stage",
+              "edit"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "steers": {
+            "title": "Steers",
+            "type": "boolean"
+          },
+          "to_stage": {
+            "anyOf": [
+              {
+                "enum": [
+                  "review",
+                  "roadmap",
+                  "waiting_approval",
+                  "ready",
+                  "building",
+                  "built",
+                  "live",
+                  "ignored",
+                  "duplicate"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Stage"
           }
         },
-        "title": "FeedbackChange",
+        "required": [
+          "id",
+          "kind",
+          "actor",
+          "from_stage",
+          "to_stage",
+          "body",
+          "steers",
+          "created_at"
+        ],
+        "title": "FeedbackActivityItem",
+        "type": "object"
+      },
+      "FeedbackCommentIn": {
+        "properties": {
+          "body": {
+            "maxLength": 5000,
+            "minLength": 1,
+            "title": "Body",
+            "type": "string"
+          }
+        },
+        "required": [
+          "body"
+        ],
+        "title": "FeedbackCommentIn",
         "type": "object"
       },
       "FeedbackCounts": {
         "properties": {
-          "done": {
-            "title": "Done",
+          "closed": {
+            "title": "Closed",
             "type": "integer"
           },
-          "in_progress": {
-            "title": "In Progress",
+          "live": {
+            "title": "Live",
             "type": "integer"
           },
-          "new": {
-            "title": "New",
+          "ready": {
+            "title": "Ready",
+            "type": "integer"
+          },
+          "review": {
+            "title": "Review",
+            "type": "integer"
+          },
+          "roadmap": {
+            "title": "Roadmap",
             "type": "integer"
           }
         },
         "required": [
-          "new",
-          "in_progress",
-          "done"
+          "review",
+          "roadmap",
+          "ready",
+          "live",
+          "closed"
         ],
         "title": "FeedbackCounts",
         "type": "object"
       },
+      "FeedbackDuplicateOf": {
+        "properties": {
+          "of": {
+            "format": "uuid",
+            "title": "Of",
+            "type": "string"
+          }
+        },
+        "required": [
+          "of"
+        ],
+        "title": "FeedbackDuplicateOf",
+        "type": "object"
+      },
+      "FeedbackEdit": {
+        "description": "Any of them. A blank title or solution clears it.",
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "enum": [
+                  "bug",
+                  "enhancement",
+                  "feature_request"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "proposed_solution": {
+            "anyOf": [
+              {
+                "maxLength": 5000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proposed Solution"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "FeedbackEdit",
+        "type": "object"
+      },
       "FeedbackItem": {
         "properties": {
-          "created_at": {
-            "format": "date-time",
-            "title": "Created At",
-            "type": "string"
+          "also_raised_by": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Also Raised By",
+            "type": "array"
           },
-          "handled_at": {
+          "approved_at": {
             "anyOf": [
               {
                 "format": "date-time",
@@ -14660,9 +14885,9 @@
                 "type": "null"
               }
             ],
-            "title": "Handled At"
+            "title": "Approved At"
           },
-          "handled_by": {
+          "approved_by": {
             "anyOf": [
               {
                 "type": "string"
@@ -14671,18 +14896,130 @@
                 "type": "null"
               }
             ],
-            "title": "Handled By"
+            "title": "Approved By"
+          },
+          "approved_solution": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved Solution"
+          },
+          "blocked_question": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocked Question"
+          },
+          "branch": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Branch"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "enum": [
+                  "bug",
+                  "enhancement",
+                  "feature_request"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "comments": {
+            "title": "Comments",
+            "type": "integer"
+          },
+          "commit_sha": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commit Sha"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due At"
+          },
+          "duplicate_of": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FeedbackRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "has_audio": {
             "title": "Has Audio",
             "type": "boolean"
+          },
+          "heading": {
+            "description": "The title, or the start of what they said until someone gives it one.",
+            "title": "Heading",
+            "type": "string"
           },
           "id": {
             "format": "uuid",
             "title": "Id",
             "type": "string"
           },
-          "note": {
+          "live_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Live At"
+          },
+          "page": {
+            "title": "Page",
+            "type": "string"
+          },
+          "proposed_solution": {
             "anyOf": [
               {
                 "type": "string"
@@ -14691,11 +15028,7 @@
                 "type": "null"
               }
             ],
-            "title": "Note"
-          },
-          "page": {
-            "title": "Page",
-            "type": "string"
+            "title": "Proposed Solution"
           },
           "sender": {
             "anyOf": [
@@ -14709,13 +15042,19 @@
             "description": "Always the real person, even when they were viewing as someone.",
             "title": "Sender"
           },
-          "status": {
+          "stage": {
             "enum": [
-              "new",
-              "in_progress",
-              "done"
+              "review",
+              "roadmap",
+              "waiting_approval",
+              "ready",
+              "building",
+              "built",
+              "live",
+              "ignored",
+              "duplicate"
             ],
-            "title": "Status",
+            "title": "Stage",
             "type": "string"
           },
           "text": {
@@ -14728,6 +15067,32 @@
               }
             ],
             "title": "Text"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "track": {
+            "anyOf": [
+              {
+                "enum": [
+                  "priority",
+                  "roadmap"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Track"
           },
           "transcript": {
             "anyOf": [
@@ -14778,10 +15143,33 @@
             ],
             "description": "Who they were viewing as when they sent it.",
             "title": "Viewing As"
+          },
+          "what_changed": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "What Changed"
+          },
+          "where_to_check": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Where To Check"
           }
         },
         "required": [
           "id",
+          "heading",
           "sender",
           "viewing_as",
           "page",
@@ -14790,10 +15178,24 @@
           "transcript",
           "transcript_status",
           "transcript_error",
-          "status",
-          "note",
-          "handled_by",
-          "handled_at",
+          "stage",
+          "track",
+          "category",
+          "title",
+          "proposed_solution",
+          "approved_solution",
+          "approved_by",
+          "approved_at",
+          "due_at",
+          "duplicate_of",
+          "also_raised_by",
+          "branch",
+          "commit_sha",
+          "what_changed",
+          "where_to_check",
+          "blocked_question",
+          "live_at",
+          "comments",
           "created_at"
         ],
         "title": "FeedbackItem",
@@ -14834,6 +15236,47 @@
         "title": "FeedbackList",
         "type": "object"
       },
+      "FeedbackMove": {
+        "properties": {
+          "action": {
+            "enum": [
+              "fix_on_priority",
+              "add_to_roadmap",
+              "ask_approval",
+              "approve",
+              "send_back",
+              "ignore",
+              "restore"
+            ],
+            "title": "Action",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "title": "FeedbackMove",
+        "type": "object"
+      },
+      "FeedbackRef": {
+        "properties": {
+          "heading": {
+            "title": "Heading",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "heading"
+        ],
+        "title": "FeedbackRef",
+        "type": "object"
+      },
       "FeedbackSent": {
         "properties": {
           "id": {
@@ -14849,20 +15292,30 @@
         "type": "object"
       },
       "FeedbackSummary": {
-        "description": "What the sidebar needs: whether this person sees the page, and how many are new. Zero for everyone else.",
+        "description": "What the sidebar needs: what this person can do on the board, and how much is waiting for them. Nothing for everyone else.",
         "properties": {
+          "can_approve": {
+            "title": "Can Approve",
+            "type": "boolean"
+          },
           "can_review": {
             "title": "Can Review",
             "type": "boolean"
           },
-          "new": {
-            "title": "New",
+          "can_see": {
+            "title": "Can See",
+            "type": "boolean"
+          },
+          "to_do": {
+            "title": "To Do",
             "type": "integer"
           }
         },
         "required": [
+          "can_see",
           "can_review",
-          "new"
+          "can_approve",
+          "to_do"
         ],
         "title": "FeedbackSummary",
         "type": "object"
@@ -51512,23 +51965,19 @@
         "parameters": [
           {
             "in": "query",
-            "name": "status",
+            "name": "tab",
             "required": false,
             "schema": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "new",
-                    "in_progress",
-                    "done"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
+              "default": "review",
+              "enum": [
+                "review",
+                "roadmap",
+                "ready",
+                "live",
+                "closed"
               ],
-              "title": "Status"
+              "title": "Tab",
+              "type": "string"
             }
           },
           {
@@ -51623,6 +52072,121 @@
         ]
       }
     },
+    "/api/v2/feedback/access": {
+      "get": {
+        "operationId": "get_feedback_access",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackAccessView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Feedback Access",
+        "tags": [
+          "feedback"
+        ]
+      },
+      "put": {
+        "operationId": "save_feedback_access",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackAccessBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackAccessView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Feedback Access",
+        "tags": [
+          "feedback"
+        ]
+      }
+    },
+    "/api/v2/feedback/open": {
+      "get": {
+        "description": "What a duplicate can be folded into.",
+        "operationId": "get_open_feedback",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "leave_out",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Leave Out"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FeedbackRef"
+                  },
+                  "title": "Response Get Open Feedback",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Open Feedback",
+        "tags": [
+          "feedback"
+        ]
+      }
+    },
     "/api/v2/feedback/summary": {
       "get": {
         "operationId": "get_feedback_summary",
@@ -51646,7 +52210,7 @@
     },
     "/api/v2/feedback/{feedback_id}": {
       "patch": {
-        "operationId": "change_feedback",
+        "operationId": "edit_feedback",
         "parameters": [
           {
             "in": "path",
@@ -51663,7 +52227,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/FeedbackChange"
+                "$ref": "#/components/schemas/FeedbackEdit"
               }
             }
           },
@@ -51691,7 +52255,54 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Change Feedback",
+        "summary": "Edit Feedback",
+        "tags": [
+          "feedback"
+        ]
+      }
+    },
+    "/api/v2/feedback/{feedback_id}/activity": {
+      "get": {
+        "operationId": "get_feedback_activity",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "feedback_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Feedback Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FeedbackActivityItem"
+                  },
+                  "title": "Response Get Feedback Activity",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Feedback Activity",
         "tags": [
           "feedback"
         ]
@@ -51736,6 +52347,165 @@
           }
         },
         "summary": "Get Feedback Audio",
+        "tags": [
+          "feedback"
+        ]
+      }
+    },
+    "/api/v2/feedback/{feedback_id}/comments": {
+      "post": {
+        "operationId": "comment_on_feedback",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "feedback_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Feedback Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackCommentIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackActivityItem"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Comment On Feedback",
+        "tags": [
+          "feedback"
+        ]
+      }
+    },
+    "/api/v2/feedback/{feedback_id}/duplicate": {
+      "post": {
+        "operationId": "mark_feedback_duplicate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "feedback_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Feedback Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackDuplicateOf"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackItem"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mark Feedback Duplicate",
+        "tags": [
+          "feedback"
+        ]
+      }
+    },
+    "/api/v2/feedback/{feedback_id}/move": {
+      "post": {
+        "operationId": "move_feedback",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "feedback_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Feedback Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackMove"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackItem"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Move Feedback",
         "tags": [
           "feedback"
         ]

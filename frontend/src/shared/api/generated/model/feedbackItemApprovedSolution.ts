@@ -5,4 +5,4 @@
  * OpenAPI spec version: 2
  */
 
-export type FeedbackItemHandledAt = string | null;
+export type FeedbackItemApprovedSolution = string | null;

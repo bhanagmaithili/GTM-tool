@@ -5,4 +5,4 @@
  * OpenAPI spec version: 2
  */
 
-export type FeedbackChangeStatus = 'new' | 'in_progress' | 'done' | null;
+export type FeedbackItemCommitSha = string | null;

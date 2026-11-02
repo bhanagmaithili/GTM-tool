@@ -5,4 +5,6 @@
  * OpenAPI spec version: 2
  */
 
-export type FeedbackItemNote = string | null;
+export interface FeedbackDuplicateOf {
+  of: string;
+}
