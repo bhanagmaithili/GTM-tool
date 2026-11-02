@@ -11,6 +11,13 @@ from gtm.platform.picklists import FieldMeta, FlagGroup, register
 
 ENTITY = "prospect"
 
+# What a person decides about someone. Everything else is worked out when it's read (lifecycle.py).
+DECISION_STATUSES = frozenset({"cold", "not_the_right_prospect", "dnd", "reach_out_later", "not_interested"})
+REACH_OUT_LATER = "reach_out_later"
+CUSTOMER_STATUS = "customer"
+NO_ANSWER = "no_answer_busy_signal"
+INVALID_PHONE = "invalid"
+
 STATUSES = register(ENTITY, "status", [
     O(value="cold", label="Cold"),
     O(value="in_progress", label="In Progress", color="blue"),
@@ -21,6 +28,7 @@ STATUSES = register(ENTITY, "status", [
     O(value="dnd", label="DND", color="red", hint="Do not disturb", flags={"requires_reason": True, "no_calls": True}),
     O(value="reach_out_later", label="Reach Out Later", color="amber", flags={"requires_reason": True}),
     O(value="not_interested", label="Not interested"),
+    O(value="customer", label="Customer", color="green"),
 ], FieldMeta(title="Prospect statuses", description="Where a prospect stands. The CRM's rules still check these values, so they can be renamed, recoloured and reordered but not added to yet.", fixed=True, groups=(FlagGroup("Asks for a reason", {"requires_reason": "A reason is required when someone picks it"}), FlagGroup("Moves the account too", {"updates_account": "Also sets the account to this status"}), FlagGroup("Stops calls", {"no_calls": "The prospect can't be called"}))))  # fmt: skip
 
 PERSONAS = register(ENTITY, "persona", [
@@ -75,9 +83,9 @@ CALL_OUTCOMES = register(ENTITY, "call_disposition", [
       flags={"status_not_the_right_prospect": True, "negative": True, "spoke": True}),
     O(value="do_not_contact_dnc", label="Do Not Contact/DNC", color="red", hint="Blocks all outreach to this person",
       flags={"status_dnd": True, "negative": True, "spoke": True}),
-    O(value="no_answer_busy_signal", label="No Answer/Busy Signal", color="amber", hint="Nobody picked up", flags={"status_reach_out_later": True, "no_contact": True}),
+    O(value="no_answer_busy_signal", label="No Answer/Busy Signal", color="amber", hint="Nobody picked up", flags={"no_contact": True}),
     O(value="invalid_number_wrong_number", label="Invalid Number/Wrong Number", color="red", hint="Fix the number before calling again",
-      flags={"status_dnd": True, "no_contact": True}),
+      flags={"no_contact": True}),
     O(value="hang_up", label="Hung-up", color="amber", hint="They hung up before you could talk", flags={"no_contact": True}),
 ], FieldMeta(title="Call dispositions", description="What happened on a call, as the call screen offers it. Each one decides where it's grouped, the call outcome it suggests and the prospect status it sets.", fixed=True, groups=(FlagGroup("Shown under", {"positive": "Positive", "negative": "Negative", "no_contact": "No contact"}, single=True, none="Follow-up"), FlagGroup("Suggests the call outcome", {"spoke": "Connected", "callback": "Callback"}, single=True, none="No answer"), FlagGroup("Sets the prospect's status to", {f"status_{o.value}": o.label for o in STATUSES}, single=True, none="Leave it as it is", help="A booked meeting is never downgraded, and Not interested or DND only move to a booked meeting."), FlagGroup("Follow-up", {"follow_up": "Asks for a follow-up date and creates a reminder"}), FlagGroup("Meeting", {"books_meeting": "Counts as a meeting booked on the call"}))))  # fmt: skip
 

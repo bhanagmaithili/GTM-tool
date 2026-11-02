@@ -10,7 +10,7 @@ type ListField = (typeof LIST_FIELDS)[number];
 export type ProspectSort = ListProspectsSort;
 
 const FOLLOWUPS = ["today", "overdue", "week"] as const;
-const CALLS = ["never", "3plus"] as const;
+const CALLS = ["never", "not_since_sdr", "3plus"] as const;
 const ORIGINS = ["marketing", "all"] as const;
 
 export interface ProspectListState extends Record<ListField, string[]> {
@@ -26,6 +26,8 @@ export interface ProspectListState extends Record<ListField, string[]> {
   needs_data: boolean;
   /** In a sequence right now. */
   campaign: "" | "in";
+  /** On a live deal someone is working. */
+  open_deal: boolean;
   /** The view this state started from (views.ts). */
   view: string;
   sort: ProspectSort;
@@ -65,6 +67,7 @@ function parse(params: URLSearchParams, defaultMine: boolean): ProspectListState
     phone: oneOf(params.get("phone"), ["has", "missing"] as const),
     needs_data: params.get("needs_data") === "1",
     campaign: oneOf(params.get("campaign"), ["in"] as const),
+    open_deal: params.get("open_deal") === "1",
     view: params.get("view") ?? "",
     sort: (params.get("sort") as ProspectSort | null) ?? DEFAULT_SORT,
     page: Math.max(0, Number(params.get("page") ?? 0) || 0),
@@ -80,6 +83,7 @@ function serialize(state: ProspectListState, defaultMine: boolean): URLSearchPar
   if (state.phone) params.set("phone", state.phone);
   if (state.needs_data) params.set("needs_data", "1");
   if (state.campaign) params.set("campaign", state.campaign);
+  if (state.open_deal) params.set("open_deal", "1");
   if (state.view) params.set("view", state.view);
   for (const field of LIST_FIELDS) state[field].forEach((value) => params.append(field, value));
   if (state.sort !== DEFAULT_SORT) params.set("sort", state.sort);
@@ -101,6 +105,7 @@ export function toQuery(state: ProspectListState, withPaging = true): ListProspe
     ...(state.phone ? { phone: state.phone } : {}),
     ...(state.needs_data ? { needs_data: true } : {}),
     ...(state.campaign ? { campaign: state.campaign } : {}),
+    ...(state.open_deal ? { open_deal: true } : {}),
     tz: TIME_ZONE,
     ...(withPaging ? { sort: state.sort, limit: PAGE_SIZE, offset: state.page * PAGE_SIZE } : {}),
   };
@@ -109,6 +114,19 @@ export function toQuery(state: ProspectListState, withPaging = true): ListProspe
 /** No filters at all: what a view is applied to when working out its count. */
 export function blankListState(): ProspectListState {
   return parse(new URLSearchParams(), false);
+}
+
+export type ProspectFilters = Omit<ProspectListState, "q" | "view" | "page">;
+
+/** What a saved view keeps: every filter, Mine or All, and the sort. */
+export function filtersOf(state: ProspectListState): ProspectFilters {
+  const { q: _q, view: _view, page: _page, ...filters } = state;
+  return filters;
+}
+
+/** Every filter off, for applying a saved view on a clean slate. */
+export function noFilters(): ProspectFilters {
+  return filtersOf(blankListState());
 }
 
 /**
@@ -138,7 +156,8 @@ export function useProspectListState({ defaultMine }: { defaultMine: boolean }) 
   const filterCount =
     LIST_FIELDS.reduce((count, field) => count + (state[field].length ? 1 : 0), 0) +
     [state.origin, state.followup, state.calls, state.phone, state.campaign].filter(Boolean).length +
-    (state.meetings ? 1 : 0);
+    (state.meetings ? 1 : 0) +
+    (state.open_deal ? 1 : 0);
   const query = useMemo(() => toQuery(state), [state]);
   const filters = useMemo(() => toQuery(state, false), [state]);
 

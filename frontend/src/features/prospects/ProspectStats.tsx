@@ -20,11 +20,11 @@ interface Stat {
 const STATS: Stat[] = [
   { key: "followups_today", label: "due today", hint: "Follow-ups due today, in your time zone", isActive: (s) => s.followup === "today", apply: { followup: "today" }, clear: { followup: "" } },
   { key: "overdue", label: "overdue", danger: true, hint: "Follow-ups that were due before today", isActive: (s) => s.followup === "overdue", apply: { followup: "overdue" }, clear: { followup: "" } },
-  { key: "never_called", label: "never called", hint: "No call logged since the current SDR took them", isActive: (s) => s.calls === "never", apply: { calls: "never" }, clear: { calls: "" } },
+  { key: "never_called", label: "never called", hint: "Nobody has ever called them", isActive: (s) => s.calls === "never", apply: { calls: "never" }, clear: { calls: "" } },
   { key: "called_3_plus", label: "called 3+", hint: "Three or more calls: time to try another channel", isActive: (s) => s.calls === "3plus", apply: { calls: "3plus" }, clear: { calls: "" } },
   { key: "in_campaign", label: "in campaign", hint: "In a sequence right now", isActive: (s) => s.campaign === "in", apply: { campaign: "in" }, clear: { campaign: "" } },
   { key: "waiting_review", label: "waiting for review", hint: "No campaign drafts until someone approves them", isActive: (s) => s.prospect_status.join() === "pending_review", apply: { prospect_status: ["pending_review"] }, clear: { prospect_status: [] } },
-  { key: "meetings_booked", label: "meetings", hint: "A meeting is booked with them", isActive: (s) => s.meetings, apply: { meetings: true }, clear: { meetings: false } },
+  { key: "meetings_booked", label: "meetings", hint: "A meeting coming up or held with them", isActive: (s) => s.meetings, apply: { meetings: true }, clear: { meetings: false } },
   { key: "missing_email", label: "no email", hint: "No email address yet", isActive: (s) => s.email.join() === "missing_email", apply: { email: ["missing_email"] }, clear: { email: [] } },
 ];
 

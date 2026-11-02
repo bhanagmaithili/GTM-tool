@@ -27,7 +27,7 @@ from datetime import datetime, timedelta
 from typing import Optional
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.repositories.visibility import unscoped_for_background_job
@@ -75,6 +75,9 @@ _MEETING_BOOKED_DISPOSITIONS = {
     "demo_scheduled_booked",
     "meeting_confirmed",
 }
+
+
+_WRONG_NUMBER_DISPOSITION = "invalid_number_wrong_number"
 
 
 def is_meeting_booked_disposition(disposition: Optional[str]) -> bool:
@@ -547,6 +550,11 @@ async def apply_call_disposition_effects(
         changes["next_followup_at"] = f"None -> {contact.next_followup_at}"
         contact.updated_at = datetime.utcnow()
         session.add(contact)
+
+    # A wrong number says something about the phone, not the person. The classic model has no phone_status field.
+    if disposition == _WRONG_NUMBER_DISPOSITION:
+        await session.execute(text("UPDATE contacts SET phone_status = 'invalid' WHERE id = :id"), {"id": contact.id})
+        changes["phone_status"] = "invalid"
 
     new_status = derive_status_from_call_disposition(
         disposition, contact.sequence_status

@@ -29926,6 +29926,7 @@
                 "type": "null"
               }
             ],
+            "description": "Where they stand: a person's decision, else worked out from deals, meetings and touches.",
             "title": "Status"
           },
           "status_reason": {
@@ -30546,6 +30547,7 @@
                 "type": "null"
               }
             ],
+            "description": "Where they stand: a person's decision, else worked out from deals, meetings and touches.",
             "title": "Status"
           },
           "timezone": {
@@ -59093,6 +59095,7 @@
             }
           },
           {
+            "description": "never: nobody has ever called them. not_since_sdr: called, but not since their current SDR took them. 3plus: three or more calls since then.",
             "in": "query",
             "name": "calls",
             "required": false,
@@ -59101,6 +59104,7 @@
                 {
                   "enum": [
                     "never",
+                    "not_since_sdr",
                     "3plus"
                   ],
                   "type": "string"
@@ -59109,16 +59113,31 @@
                   "type": "null"
                 }
               ],
+              "description": "never: nobody has ever called them. not_since_sdr: called, but not since their current SDR took them. 3plus: three or more calls since then.",
               "title": "Calls"
             }
           },
           {
+            "description": "Has a real meeting, coming up or held.",
             "in": "query",
             "name": "meetings_booked",
             "required": false,
             "schema": {
               "default": false,
+              "description": "Has a real meeting, coming up or held.",
               "title": "Meetings Booked",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "On a live deal someone is working now; Reprospect doesn't count.",
+            "in": "query",
+            "name": "open_deal",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "On a live deal someone is working now; Reprospect doesn't count.",
+              "title": "Open Deal",
               "type": "boolean"
             }
           },
@@ -59146,7 +59165,7 @@
             }
           },
           {
-            "description": "Has a phone number, or doesn't.",
+            "description": "Has a number we don't know to be wrong, or doesn't.",
             "in": "query",
             "name": "phone",
             "required": false,
@@ -59163,7 +59182,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Has a phone number, or doesn't.",
+              "description": "Has a number we don't know to be wrong, or doesn't.",
               "title": "Phone"
             }
           },
@@ -59750,6 +59769,7 @@
             }
           },
           {
+            "description": "never: nobody has ever called them. not_since_sdr: called, but not since their current SDR took them. 3plus: three or more calls since then.",
             "in": "query",
             "name": "calls",
             "required": false,
@@ -59758,6 +59778,7 @@
                 {
                   "enum": [
                     "never",
+                    "not_since_sdr",
                     "3plus"
                   ],
                   "type": "string"
@@ -59766,16 +59787,31 @@
                   "type": "null"
                 }
               ],
+              "description": "never: nobody has ever called them. not_since_sdr: called, but not since their current SDR took them. 3plus: three or more calls since then.",
               "title": "Calls"
             }
           },
           {
+            "description": "Has a real meeting, coming up or held.",
             "in": "query",
             "name": "meetings_booked",
             "required": false,
             "schema": {
               "default": false,
+              "description": "Has a real meeting, coming up or held.",
               "title": "Meetings Booked",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "On a live deal someone is working now; Reprospect doesn't count.",
+            "in": "query",
+            "name": "open_deal",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "On a live deal someone is working now; Reprospect doesn't count.",
+              "title": "Open Deal",
               "type": "boolean"
             }
           },
@@ -59803,7 +59839,7 @@
             }
           },
           {
-            "description": "Has a phone number, or doesn't.",
+            "description": "Has a number we don't know to be wrong, or doesn't.",
             "in": "query",
             "name": "phone",
             "required": false,
@@ -59820,7 +59856,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Has a phone number, or doesn't.",
+              "description": "Has a number we don't know to be wrong, or doesn't.",
               "title": "Phone"
             }
           },

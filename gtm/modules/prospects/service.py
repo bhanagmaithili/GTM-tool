@@ -13,7 +13,7 @@ from gtm.modules.accounts.marketing import MARKETING, is_marketing_role
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.prospect_runs import email_views
 from gtm.modules.prospect_runs.vocabulary import CONFLICTS_KEY, PROSPECTING_KEY
-from gtm.modules.prospects import campaigns, followups, repo
+from gtm.modules.prospects import campaigns, followups, lifecycle, repo
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.prospects.repo import ProspectFilters
 from gtm.modules.prospects.schemas import (
@@ -103,7 +103,7 @@ def _past_companies(prospect: ProspectRecord) -> list[str]:
     return [str(item["name"]) for item in prospect.past_companies or [] if isinstance(item, dict) and item.get("name")]
 
 
-def _item_fields(p: ProspectRecord, account: AccountRef | None, owner, sdr, calls, touched, mismatch) -> dict[str, Any]:
+def _item_fields(p: ProspectRecord, account: AccountRef | None, owner, sdr, calls, touched, mismatch, worked_out) -> dict[str, Any]:
     return {
         "id": p.id,
         "name": p.name,
@@ -115,7 +115,7 @@ def _item_fields(p: ProspectRecord, account: AccountRef | None, owner, sdr, call
         "persona": p.persona,
         "seniority": p.seniority,
         "timezone": p.timezone,
-        "status": p.account_status,
+        "status": worked_out,
         "sequence_status": p.sequence_status,
         "call_disposition": p.call_disposition,
         "linkedin_status": p.linkedin_status,
@@ -147,10 +147,10 @@ async def list_prospects(session: AsyncSession, filters: ProspectFilters, sort: 
     rows, total = await repo.list_page(session, filters, sort, paging.limit, paging.offset)
     items = []
     enrolled = await campaigns.current_for(session, [row[0].id for row in rows])
-    for p, name, domain, aliases, status, owner, sdr, calls, touched in rows:
+    for p, name, domain, aliases, status, owner, sdr, calls, touched, worked_out in rows:
         account = AccountRef(id=p.company_id, name=name, domain=domain, status=status) if p.company_id and name else None
         mismatch = domain_mismatch(p.email, domain, aliases) if account else False
-        items.append(ProspectListItem(**_item_fields(p, account, owner, sdr, calls, touched, mismatch), campaign=enrolled.get(p.id)))
+        items.append(ProspectListItem(**_item_fields(p, account, owner, sdr, calls, touched, mismatch, worked_out), campaign=enrolled.get(p.id)))
     return Page(items=items, total=total, limit=paging.limit, offset=paging.offset)
 
 
@@ -196,7 +196,7 @@ async def get_prospect(session: AsyncSession, prospect_id: uuid.UUID) -> Prospec
     owner, sdr = aliased(UserRecord), aliased(UserRecord)
     row = (
         await session.execute(
-            select(ProspectRecord, AccountRecord, owner, sdr, repo.call_attempts(), repo.last_touch())
+            select(ProspectRecord, AccountRecord, owner, sdr, repo.call_attempts(), repo.last_touch(), lifecycle.worked_out_status())
             .outerjoin(AccountRecord, AccountRecord.id == ProspectRecord.company_id)
             .outerjoin(owner, owner.id == ProspectRecord.assigned_to_id)
             .outerjoin(sdr, sdr.id == ProspectRecord.sdr_id)
@@ -205,7 +205,7 @@ async def get_prospect(session: AsyncSession, prospect_id: uuid.UUID) -> Prospec
     ).first()
     if row is None:
         raise NotFound("This prospect doesn't exist or was deleted.")
-    p, a, owner_user, sdr_user, calls, touched = row
+    p, a, owner_user, sdr_user, calls, touched, worked_out = row
     account = None
     if a is not None and a.deleted_at is None:
         account = AccountRef(id=a.id, name=a.name, domain=a.domain, status=a.account_status)
@@ -215,7 +215,7 @@ async def get_prospect(session: AsyncSession, prospect_id: uuid.UUID) -> Prospec
         for item in (p.additional_phones or [])
         if isinstance(item, dict) and item.get("number")
     ]
-    fields = _item_fields(p, account, owner_user, sdr_user, calls, touched, mismatch)
+    fields = _item_fields(p, account, owner_user, sdr_user, calls, touched, mismatch, worked_out)
     fields["campaign"] = (await campaigns.current_for(session, [p.id])).get(p.id)
     prospecting = _data(p).get(PROSPECTING_KEY)
     prospecting = prospecting if isinstance(prospecting, dict) else {}

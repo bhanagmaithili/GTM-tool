@@ -74,6 +74,7 @@ export interface ProspectListItem {
   sdr: ProspectListItemSdr;
   seniority: ProspectListItemSeniority;
   sequence_status: ProspectListItemSequenceStatus;
+  /** Where they stand: a person's decision, else worked out from deals, meetings and touches. */
   status: ProspectListItemStatus;
   timezone: ProspectListItemTimezone;
   title: ProspectListItemTitle;

@@ -38,8 +38,18 @@ account_id?: string | null;
 outreach?: 'late' | null;
 origin?: 'marketing' | 'all' | null;
 followup?: 'today' | 'overdue' | 'week' | null;
-calls?: 'never' | '3plus' | null;
+/**
+ * never: nobody has ever called them. not_since_sdr: called, but not since their current SDR took them. 3plus: three or more calls since then.
+ */
+calls?: 'never' | 'not_since_sdr' | '3plus' | null;
+/**
+ * Has a real meeting, coming up or held.
+ */
 meetings_booked?: boolean;
+/**
+ * On a live deal someone is working now; Reprospect doesn't count.
+ */
+open_deal?: boolean;
 emails_opened?: boolean;
 /**
  * Your time zone, for 'today' and 'overdue'.
@@ -47,7 +57,7 @@ emails_opened?: boolean;
  */
 tz?: string;
 /**
- * Has a phone number, or doesn't.
+ * Has a number we don't know to be wrong, or doesn't.
  */
 phone?: 'has' | 'missing' | null;
 /**

@@ -26,7 +26,7 @@ vi.mock("@/shared/api/generated/prospects/prospects", async (importOriginal) => 
 vi.mock("@/shared/lib/csv", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/shared/lib/csv")>()), downloadCsv: vi.fn().mockResolvedValue(false) }));
 vi.mock("@/shared/api/generated/team/team", () => ({ useListTeamMembers: () => ({ data: [] }) }));
 vi.mock("@/shared/session/me", () => ({ useCan: () => false, useMe: () => ({ data: { id: "u1", name: "Ada", role: "admin", is_admin: true, capabilities: [], flags: [] } }) }));
-vi.mock("@/shared/session/preferences", () => ({ usePreference: <T,>(_key: string, fallback: T) => [fallback, () => undefined] }));
+vi.mock("@/shared/session/preferences", () => ({ usePreference: <T,>(_key: string, fallback: T) => [fallback, () => undefined, true] }));
 
 function open(at: string) {
   render(
