@@ -26,6 +26,8 @@ from gtm.platform.identity import UserRecord
 _p = ProspectRecord
 _e = EnrollmentRecord
 _a = MigrationAccountPlanRecord
+RECENT_TOUCH = timedelta(days=30)
+RECENT_TOUCH_REASON = "Contacted in the last 30 days."
 
 
 async def _candidates(session: AsyncSession) -> dict[uuid.UUID, list[ProspectRecord]]:
@@ -44,6 +46,14 @@ async def _candidates(session: AsyncSession) -> dict[uuid.UUID, list[ProspectRec
         if rules.can_be_emailed(contact):
             found.setdefault(owner, []).append(contact)
     return found
+
+
+async def _recently_touched(session: AsyncSession, people: list[uuid.UUID], now: datetime) -> set[uuid.UUID]:
+    """Anyone contacted lately on any channel, by anyone: someone's already talking to them, so a campaign doesn't start from its first step. A rep can still add them by hand."""
+    if not people:
+        return set()
+    rows = await session.execute(rules.recent_touches(people, now - RECENT_TOUCH))
+    return {row[0] for row in rows.all()}
 
 
 async def _started_today(session: AsyncSession, conf: dict[str, Any], now: datetime) -> dict[str, int]:
@@ -81,6 +91,7 @@ async def run_drafts(session: AsyncSession, state: MigrationSettingsRecord, now:
     enrolled = skipped = 0
     reasons: dict[str, int] = dict((job.report or {}).get("skipped_reasons") or {})
     left = 0
+    touched = await _recently_touched(session, [person.id for people in found.values() for person in people], now)
     for rep, people in found.items():
         room = max(0, state.drafts_per_rep_per_day - started.get(str(rep), 0))
         checks = await rules.checks(session, actor_id=rep, is_admin=False, prospect_ids=[person.id for person in people], emails=False, settings=conf, reviewed=True)
@@ -88,6 +99,10 @@ async def run_drafts(session: AsyncSession, state: MigrationSettingsRecord, now:
         taken = 0
         for person in people:
             check = verdicts[person.id]
+            if check.ok and person.id in touched:
+                skipped += 1
+                reasons[RECENT_TOUCH_REASON] = reasons.get(RECENT_TOUCH_REASON, 0) + 1
+                continue
             if not check.ok:
                 skipped += 1
                 reasons[check.reason or "Other"] = reasons.get(check.reason or "Other", 0) + 1
