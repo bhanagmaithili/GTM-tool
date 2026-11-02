@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.analytics.facts import DealFact
 from gtm.modules.analytics.schemas import Forecast, ForecastBucket, ForecastDeal, ForecastPeriod, ForecastRow
-from gtm.modules.analytics.vocabulary import Stages, geography_of
+from gtm.modules.analytics.vocabulary import QUALIFIED, Stages, geography_of, is_test_deal
 from gtm.modules.analytics.window import Window, midnight
 from gtm.modules.deals.board import board, today_in
 from gtm.modules.deals.filters import DealFilters
@@ -79,7 +79,7 @@ async def forecast(session: AsyncSession, facts: list[DealFact], stages: Stages,
     span = bounds(period, offset, today)
     scoped = [
         card for card in (await board(session, DealFilters(owners=tuple(reps)), tz)).items
-        if not geographies or geography_of(card.geography) in geographies
+        if not is_test_deal(card.name) and (not geographies or geography_of(card.geography) in geographies)
     ]  # fmt: skip
     cards = [card for card in scoped if card.stage in stages.order]
     dated = [_deal(card, stages) for card in cards if card.close_date]
@@ -110,6 +110,7 @@ async def forecast(session: AsyncSession, facts: list[DealFact], stages: Stages,
         by_owner=sorted(_rows(closing, lambda d: str(d.owner.id) if d.owner else "", names, won_by_owner), key=lambda r: (-(r.won + r.value), r.label)),
         by_stage=sorted(_rows(closing, lambda d: d.stage, {d.stage: d.stage_label for d in closing}, {}), key=lambda r: order.get(r.key, len(order))),
         deals=closing,
-        overdue=sorted((d for d in dated if d.close_date < today), key=lambda d: d.close_date),
+        # The same rule as Deals at risk: a close date only counts as passed from Qualified on.
+        overdue=sorted((d for d in dated if d.close_date < today and stages.rank(d.stage) >= stages.rank(QUALIFIED)), key=lambda d: d.close_date),
         undated=[_deal(card, stages) for card in cards if not card.close_date and card.stage in stages.dated],
     )  # fmt: skip

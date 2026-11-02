@@ -38,6 +38,7 @@ from sqlalchemy import String, and_, cast, func, or_
 from sqlalchemy.dialects.postgresql import JSONB
 
 from app.models.activity import Activity
+from app.models.deal import Deal
 from app.services.zippy_tagging import BEACON_SENDING_DOMAINS, is_zippy_address
 from gtm.platform.domains import is_test_prospect
 
@@ -96,6 +97,16 @@ _EMAIL_RE = re.compile(r"[\w.!#$%&'*+/=?^_`{|}~-]+@[\w.-]+\.[A-Za-z]{2,}")
 _SUBJECT_PREFIX_RE = re.compile(r"^\s*(?:re|fw|fwd)\s*:\s*", re.IGNORECASE)
 
 
+def real_deal():
+    """SQL: not a training simulation's deal. They're named [TEST] and are nobody's numbers."""
+    return ~func.coalesce(Deal.name, "").ilike("[test]%")
+
+
+# Instantly history the migration brought in. Live sync already holds nearly all of these emails, and the rows keep
+# their event under another key, so they stay on the timeline and in Older campaigns and count in nobody's activity.
+IMPORTED_HISTORY = "instantly_history"
+
+
 def email_event_type():
     """The Instantly event type stored in Activity.event_metadata (SQL).
 
@@ -114,6 +125,7 @@ def email_activity_filter():
     ``email_event_kind`` in Python."""
     return and_(
         or_(func.lower(Activity.type) == "email", func.lower(Activity.medium) == "email"),
+        func.coalesce(Activity.external_source, "") != IMPORTED_HISTORY,
         or_(
             Activity.source == "email_reply",
             email_event_type().in_(("email_sent", "reply_received", "manual_email_logged")),
@@ -217,6 +229,8 @@ def email_event_kind(row) -> Optional[Literal["send", "open", "reply"]]:
     rates; other Instantly events (bounce, campaign_completed, lead_*) are
     ignored. A manual "Log Email" entry is a send when it logs one.
     """
+    if str(getattr(row, "external_source", None) or "").strip().lower() == IMPORTED_HISTORY:
+        return None
     meta = _metadata(row)
     et = str(meta.get("event_type") or "").strip().lower()
     if et == "email_opened":

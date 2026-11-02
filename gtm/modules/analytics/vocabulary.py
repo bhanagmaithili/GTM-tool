@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import date
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -14,6 +15,11 @@ QUALIFIED = "qualified_lead"
 # Deals before this stage are leads being re-worked: no meeting is expected yet.
 DEMO_SCHEDULED = "demo_scheduled"
 
+# The day the ClickUp import ran: deals created then carry it as their created date, whenever they really began.
+IMPORT_DAY = date(2026, 2, 20)
+# Training simulations name their deals this way; they're nobody's numbers.
+TEST_DEAL_PREFIX = "[test]"
+
 # The classic analytics' buckets (app/api/v1/endpoints/analytics.py, _normalize_geography_key).
 _AMERICA = {"america", "us", "usa", "united states", "united states of america", "na", "north america", "americas", "latam", "latin america", "canada", "mexico"}
 AMERICA, REST, UNASSIGNED = "America", "Rest of the World", "Unassigned"
@@ -24,6 +30,10 @@ def geography_of(value: str | None) -> str:
     if not raw or raw == "unassigned":
         return UNASSIGNED
     return AMERICA if raw in _AMERICA else REST
+
+
+def is_test_deal(name: str | None) -> bool:
+    return (name or "").strip().lower().startswith(TEST_DEAL_PREFIX)
 
 
 def wanted_geographies(values: list[str]) -> set[str]:
@@ -39,6 +49,8 @@ class Stages:
     lost: frozenset[str]
     lost_after_qualified: frozenset[str]
     dated: frozenset[str] = frozenset()
+    # Open stages before the sales motion starts: leads being re-worked and marketing's. Being worked, not pipeline.
+    early: tuple[str, ...] = ()
 
     def rank(self, stage: str | None) -> int:
         """Where a stage sits in the sales motion; exits rank nowhere (-1), won ranks last."""
@@ -48,6 +60,27 @@ class Stages:
 
     def label(self, stage: str | None) -> str:
         return self.labels.get(stage or "", (stage or "").replace("_", " ").title())
+
+    @property
+    def open(self) -> tuple[str, ...]:
+        return (*self.early, *self.demo, *self.qualified)
+
+    @property
+    def demo(self) -> tuple[str, ...]:
+        """Open stages from the first meeting up to Qualified."""
+        return tuple(stage for stage in self.order if self.rank(DEMO_SCHEDULED) <= self.rank(stage) < self.rank(QUALIFIED))
+
+    @property
+    def qualified(self) -> tuple[str, ...]:
+        """Open stages from Qualified on: what the sales plan counts as pipeline."""
+        return tuple(stage for stage in self.order if self.rank(stage) >= self.rank(QUALIFIED))
+
+
+def _early_stages(settings) -> tuple[str, ...]:
+    """Open stages before the first meeting, whether or not the workspace counts them in its funnel."""
+    order = list(settings.funnel.get("active") or ())
+    before = order[: order.index(DEMO_SCHEDULED)] if DEMO_SCHEDULED in order else []
+    return tuple(stage.id for stage in settings.stages if stage.group == "active" and (stage.id in before or stage.id not in order))
 
 
 async def load_stages(session: AsyncSession) -> Stages:
@@ -59,4 +92,5 @@ async def load_stages(session: AsyncSession) -> Stages:
         lost=with_flag(rules, "counts_as_lost"),
         lost_after_qualified=with_flag(rules, "lost_after_qualified"),
         dated=with_flag(rules, "shows_close_date"),
+        early=_early_stages(settings),
     )

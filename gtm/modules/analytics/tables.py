@@ -7,7 +7,7 @@ from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 deals = table(
     "deals",
     column("id", UUID), column("name", String), column("company_id", UUID), column("stage", String), column("value", Numeric),
-    column("currency_code", String), column("close_date_est"), column("created_at"), column("stage_entered_at"),
+    column("currency_code", String), column("close_date_est"), column("close_date"), column("created_at"), column("stage_entered_at"),
     column("pipeline_type", String), column("deleted_at"), column("assigned_to_id", UUID), column("sdr_id", UUID),
     column("geography", String), column("source", String), column("is_marketing_lead", Boolean), column("marketing_source", String),
     column("next_step", Text),

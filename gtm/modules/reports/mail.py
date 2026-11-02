@@ -32,6 +32,8 @@ from gtm.platform.domains import is_test_prospect
 SENDING_DOMAINS = frozenset({"beacon.li", "beaconli.co", "beaconli.com", "beaconai.co"})
 INSTANTLY_DOMAINS = frozenset({"beaconli.co", "beaconli.com", "beaconai.co"})
 MANUAL_LOG_SEND_STATUSES = frozenset({"", "sent"})
+# Instantly history the migration brought in: on the timeline and in Older campaigns, in nobody's counts. Live sync holds nearly all of it.
+IMPORTED_HISTORY = "instantly_history"
 _ADDRESS = re.compile(r"[\w.!#$%&'*+/=?^_`{|}~-]+@[\w.-]+\.[A-Za-z]{2,}")
 _SUBJECT_PREFIX = re.compile(r"^\s*(?:re|fw|fwd)\s*:\s*", re.IGNORECASE)
 
@@ -89,6 +91,8 @@ def zippy_copied(row) -> bool:
 
 
 def kind(row) -> Literal["send", "open", "reply"] | None:
+    if _low(row.external_source) == IMPORTED_HISTORY:
+        return None
     event = _low(_meta(row).get("event_type"))
     if event == "email_opened":
         return "open"
@@ -183,9 +187,29 @@ def _manual_key(row, rep: str) -> tuple | None:
     return (rep, row.created_at.date(), recipient, _subject(row.email_subject) or "<blank-subject>") if recipient else None
 
 
-async def counts(session: AsyncSession, start: datetime, end: datetime) -> dict[uuid.UUID | None, EmailCounts]:
-    """Sends (manual and Instantly) and replies per rep in [start, end), naive UTC. Key None holds
-    sends from our domains that no user is mapped to."""
+def first_time(row, rep: uuid.UUID | None, seen_ids: dict[str, set[str]], seen_manual: set[tuple]) -> bool:
+    """Whether this send is new for this rep: one message id once, and old manual rows once per day, recipient and subject."""
+    message = str(row.email_message_id or "").strip()
+    if message:
+        if message in seen_ids[str(rep)]:
+            return False
+        seen_ids[str(rep)].add(message)
+    manual_key = _manual_key(row, str(rep))
+    if manual_key:
+        if manual_key in seen_manual:
+            return False
+        seen_manual.add(manual_key)
+    return True
+
+
+def received(row) -> bool:
+    """Mail a rep's inbox sync or Zippy stored from someone outside us. It has no event, so nothing else marks it as an answer."""
+    address = sender(row)
+    return _low(row.source) in {"personal_email_sync", "gmail_sync"} and bool(address) and ours(address) is None and not is_test_prospect(address)
+
+
+async def load_rows(session: AsyncSession, start: datetime, end: datetime) -> list:
+    """Every email row in [start, end), naive UTC, oldest first, with just the event keys these rules read."""
     a = _activities
 
     def meta(name: str):
@@ -193,16 +217,27 @@ async def counts(session: AsyncSession, start: datetime, end: datetime) -> dict[
 
     slim = func.jsonb_build_object("event_type", meta("event_type"), "raw_email_from", meta("raw_email_from"),
                                    "synced_by_user_id", meta("synced_by_user_id"), "email_status", meta("email_status"), type_=JSONB)  # fmt: skip
-    rows = (await session.execute(
+    return list((await session.execute(
         select(*[c for c in a.c if c.name != "metadata"], slim.label("meta"))
         .where(or_(func.lower(a.c.type) == "email", func.lower(a.c.medium) == "email"),
+               func.coalesce(a.c.external_source, "") != IMPORTED_HISTORY,
                or_(a.c.source == "email_reply", func.coalesce(meta("event_type"), "email_sent").in_(("email_sent", "reply_received", "manual_email_logged"))),
                and_(a.c.created_at >= start, a.c.created_at < end))
         .order_by(a.c.created_at)
-    )).all()  # fmt: skip
+    )).all())  # fmt: skip
+
+
+async def index_of(session: AsyncSession) -> dict[str, uuid.UUID]:
+    return sender_index((await session.execute(select(_users))).all(), (await session.execute(select(_aliases))).all())
+
+
+async def counts(session: AsyncSession, start: datetime, end: datetime) -> dict[uuid.UUID | None, EmailCounts]:
+    """Sends (manual and Instantly) and replies per rep in [start, end), naive UTC. Key None holds
+    sends from our domains that no user is mapped to."""
+    rows = await load_rows(session, start, end)
     if not rows:
         return {}
-    index = sender_index((await session.execute(select(_users))).all(), (await session.execute(select(_aliases))).all())
+    index = await index_of(session)
     replies = [row for row in rows if kind(row) == "reply"]
     deal_ids = {row.deal_id for row in replies if row.deal_id}
     contact_ids = {row.contact_id for row in replies if row.contact_id}
@@ -216,16 +251,8 @@ async def counts(session: AsyncSession, start: datetime, end: datetime) -> dict[
         what = kind(row)
         if what == "send" and is_send(row, index):
             rep = send_rep(row, index)
-            message = str(row.email_message_id or "").strip()
-            if message:
-                if message in seen_ids[str(rep)]:
-                    continue
-                seen_ids[str(rep)].add(message)
-            manual_key = _manual_key(row, str(rep))
-            if manual_key:
-                if manual_key in seen_manual:
-                    continue
-                seen_manual.add(manual_key)
+            if not first_time(row, rep, seen_ids, seen_manual):
+                continue
             which = bucket(row)
             if which:
                 setattr(out[rep], which, getattr(out[rep], which) + 1)

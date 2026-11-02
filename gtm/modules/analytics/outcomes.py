@@ -32,11 +32,11 @@ def _value(group: Iterable[DealFact]) -> float:
 
 
 def outcome(facts: list[DealFact], window: Window) -> Outcome:
-    created = [f for f in facts if f.created_at in window]
+    created = [f for f in facts if f.created_at in window and not f.imported]
     won = [f for f in facts if f.outcome == "won" and f.ended_at in window]
     lost = [f for f in facts if f.outcome == "lost" and f.ended_at in window]
     disqualified = [f for f in facts if f.outcome == "disqualified" and f.ended_at in window]
-    cycles = [((f.ended_at or f.created_at) - f.created_at).total_seconds() / 86400 for f in won]
+    cycles = [days for f in won if (days := f.cycle_days) is not None]
     won_value, lost_value = _value(won), _value(lost)
     valued = [f.value for f in won if f.value]
     return Outcome(

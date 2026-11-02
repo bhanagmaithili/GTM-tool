@@ -140,3 +140,15 @@ async def test_the_dashboard_loads_with_meetings_and_leaves_out_an_ignored_one(d
     board = await _dashboard(db_session)
 
     assert _row(board, w["ae"]).meetings == 1
+
+
+async def test_a_simulations_deal_is_on_no_stage_list(db_session):
+    from app.api.v1.endpoints import performance
+
+    account = await make_account(db_session, name="Stage Co")
+    real = await make_deal(db_session, account, name="Real one", stage="demo_done")
+    await make_deal(db_session, account, name="[TEST] Simulation", stage="demo_done")
+
+    rows = await performance.get_pipeline_stage_deals(session=db_session, current_user=None, stage="demo_done", rep_id=[], geography=[])
+
+    assert [str(row.deal_id) for row in rows] == [str(real)]
