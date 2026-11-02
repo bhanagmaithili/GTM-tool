@@ -133,7 +133,7 @@ async def release_false_pricing(session: AsyncSession, now: datetime) -> int:
         if not output or _AGENT_SAID_PRICING.search(json.dumps(output)):
             continue
         row.status, row.pricing_required, row.updated_at = DRAFT, False, now
-        await tell.clear_bells(session, f"pricing:{row.id}:", now)
+        await tell.clear_bells(session, f"pricing:{row.id}", now)
         await ladder.touch(session, ITEM_DRAFT, str(row.id), now)
         released += 1
     await session.commit()
@@ -148,6 +148,7 @@ async def approve_pricing(session: AsyncSession, actor: Actor, draft_id: uuid.UU
         raise Conflict("It isn't waiting on pricing.")
     if await _pass_pricing(session, actor, row, f'"{row.subject or row.prompt_key}"', now):
         row.status = DRAFT
+        await tell.clear_bells(session, f"pricing:{row.id}", now)
     await ladder.touch(session, ITEM_DRAFT, str(row.id), now)
     await session.commit()
     return row
@@ -174,6 +175,7 @@ async def skip(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, now: da
         raise Conflict("It's already gone.")
     row.status, row.updated_at = SKIPPED, now
     await ladder.resolve(session, ITEM_DRAFT, str(row.id), now)
+    await tell.clear_bells(session, f"pricing:{row.id}", now)
     await session.commit()
     return row
 

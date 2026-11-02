@@ -195,6 +195,16 @@ async def test_a_single_run_with_no_draft_in_it_says_so(db_session):
     assert await db_session.scalar(select(_d.id).where(_d.deal_id == deal.id)) is None
 
 
+async def test_skipping_a_draft_waiting_on_pricing_clears_the_approvers_bell(db_session):
+    ae, _, _, deal = await scene(db_session)
+    await finish(db_session, await fake_run(db_session, deal, event=REPLY), {"reply": {"classification": "other", "drafts": [{"prompt_key": "deal.reply", "to": ["dana@acme.example"], "subject": "Pricing", "body": "It's $40,000 a year.", "contains_pricing": True}]}})
+    row = await db_session.scalar(select(_d).where(_d.deal_id == deal.id, _d.prompt_key == "deal.reply"))
+    assert row.status == "needs_pricing"
+    await tell.bell(db_session, ae.user_id, "deal_cycle", "Pricing to approve", "It has pricing in it.", deal.id, NOW, dedupe=f"pricing:{row.id}:later")
+    await drafts.skip(db_session, ae, row.id, NOW)
+    assert await db_session.scalar(text("SELECT count(*) FROM notifications WHERE dedup_key LIKE :key AND dismissed_at IS NULL"), {"key": f"pricing:{row.id}%"}) == 0
+
+
 async def test_writing_the_intro_clears_the_bell_that_said_there_wasnt_one(db_session):
     ae, _, _, deal = await scene(db_session)
     await tell.bell(db_session, ae.user_id, "deal_cycle", f"No intro yet: {deal.name}", "It needs something.", deal.id, NOW, dedupe=f"intro_missing:{deal.id}")
