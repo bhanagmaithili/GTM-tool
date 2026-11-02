@@ -626,3 +626,8 @@ async def test_a_test_prospect_is_marked_as_a_stand_in_and_the_meeting_source_go
     people = {person["email"]: person for person in data["contacts"]}
     assert people["rakesh+tp1@beacon.li"]["test_stand_in"] and "test_stand_in" not in people["dana@acme.example"]
     assert data["deal"]["meeting_booked_from"] == "linkedin"
+
+
+def test_a_loss_review_reads_evidence_sent_as_objects():
+    text = contract.loss_text({"reason": "Timing", "evidence": [{"source": "Stage note", "quote_or_fact": "Lost on timing", "date": "2026-11-01"}, "Plain line"], "lessons": [{"lesson": "Ask sooner"}]})
+    assert "- Lost on timing (Stage note, 2026-11-01)" in text and "- Plain line" in text and "- Ask sooner" in text and "{" not in text
