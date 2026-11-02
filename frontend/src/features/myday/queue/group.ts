@@ -1,3 +1,4 @@
+import type { TaskItem } from "@/shared/api/generated/model";
 import type { QueueItem, QueueVerb } from "./types";
 
 export const GROUP_AT = 4;
@@ -6,6 +7,14 @@ const STEP_WORDS: Record<string, string> = { call: "call", email: "email", linke
 export type QueueEntry =
   | { type: "item"; id: string; verb: QueueVerb; item: QueueItem }
   | { type: "group"; id: string; verb: QueueVerb; key: string; items: QueueItem[]; title: string };
+
+export const tasksOf = (items: QueueItem[]): TaskItem[] => items.flatMap((item) => (item.kind === "task" || item.kind === "step" || item.kind === "commitment" ? [item.source] : []));
+
+/** Calls are moved together: warm follow-ups, or a campaign's call step for many people. */
+export function isCallGroup({ key, items }: Extract<QueueEntry, { type: "group" }>): boolean {
+  const first = items[0];
+  return key === "warm_followups" || (first.kind === "step" && first.source.step?.type === "call");
+}
 
 function groupTitle(key: string, items: QueueItem[]): string {
   const n = items.length;

@@ -3,13 +3,13 @@ import type { ReactNode } from "react";
 
 import { LocalTime } from "@/features/prospects/ProspectCells";
 import { linkedinOutcome } from "@/features/sequences/stepOutcome";
-import { CAMPAIGN_ACTIONS, dueLabel, recordHref, SNOOZES, snoozeTo } from "@/features/tasks/taskDue";
+import { CAMPAIGN_ACTIONS, dueLabel, recordHref } from "@/features/tasks/taskDue";
 import type { TaskItem } from "@/shared/api/generated/model";
-import { Button, MenuItem, MenuLabel, MenuSeparator, Tooltip } from "@/shared/ui";
+import { Button, MenuItem, Tooltip } from "@/shared/ui";
 import type { ItemOf } from "../types";
 import { otherParts } from "./others";
 import { dueFrom } from "./rowText";
-import { MenuLink, PrimaryLink, type Ink, type RowContext, type RowParts } from "./shared";
+import { MenuLink, PrimaryLink, snoozeChoices, type Ink, type RowContext, type RowParts } from "./shared";
 
 const dueOf = (at: string | null | undefined, overdue: boolean, now: Date) => (at ? { label: dueFrom(dueLabel(at, now)), late: overdue } : undefined);
 
@@ -54,17 +54,11 @@ function reach(person: Reachable, ink: Ink, ctx: RowContext): ReactNode {
 }
 
 function snoozeItems(task: TaskItem, ctx: RowContext): ReactNode {
-  return (
-    <>
-      <MenuLabel>Snooze until</MenuLabel>
-      {SNOOZES.map((snooze) => (
-        <MenuItem key={snooze.key} onSelect={() => void ctx.actions.reschedule(task.id, snoozeTo(snooze.key, ctx.now, ctx.morningHour), task.due_at)}>
-          {snooze.label}
-        </MenuItem>
-      ))}
-    </>
-  );
+  return snoozeChoices(ctx, (until) => void ctx.actions.reschedule(task.id, until, task.due_at));
 }
+
+/** A task's Snooze. On a day you can only read, the server says nothing can be managed, and the button still shows, greyed like the rest. */
+const taskSnooze = (task: TaskItem, ctx: RowContext) => (task.can_manage || !ctx.canAct ? snoozeItems(task, ctx) : undefined);
 
 function callbackParts(item: ItemOf<"callback">, ctx: RowContext): RowParts {
   const followUp = item.source;
@@ -88,18 +82,8 @@ function callbackParts(item: ItemOf<"callback">, ctx: RowContext): RowParts {
     tag: { label: "Callback", color: "gray" },
     due: dueOf(followUp.due_at, item.overdue, ctx.now),
     primary: (ink) => reach(person, ink, ctx),
-    menu: (
-      <>
-        <MenuLabel>Follow up</MenuLabel>
-        {SNOOZES.map((snooze) => (
-          <MenuItem key={snooze.key} onSelect={() => ctx.moveFollowUp(followUp, snoozeTo(snooze.key, ctx.now, ctx.morningHour))}>
-            {snooze.label}
-          </MenuItem>
-        ))}
-        <MenuSeparator />
-        <MenuItem onSelect={() => ctx.moveFollowUp(followUp, null)}>No follow-up needed</MenuItem>
-      </>
-    ),
+    snooze: snoozeChoices(ctx, (until) => ctx.moveFollowUp(followUp, until), "Follow up"),
+    menu: <MenuItem onSelect={() => ctx.moveFollowUp(followUp, null)}>No follow-up needed</MenuItem>,
     label: `Call ${person.name}${company ? ` at ${company}` : ""}`,
   };
 }
@@ -161,13 +145,8 @@ function stepParts(item: ItemOf<"step">, ctx: RowContext): RowParts {
     subtitle: task.step ? `${task.step.sequence_name} · step ${task.step.number} of ${task.step.total}` : undefined,
     due: dueOf(task.due_at, item.overdue, ctx.now),
     primary: (ink) => stepPrimary(task, ink, ctx),
-    menu: (
-      <>
-        <MenuItem onSelect={() => void ctx.actions.skip(task.id)}>Skip this step</MenuItem>
-        <MenuSeparator />
-        {snoozeItems(task, ctx)}
-      </>
-    ),
+    snooze: taskSnooze(task, ctx),
+    menu: <MenuItem onSelect={() => void ctx.actions.skip(task.id)}>Skip this step</MenuItem>,
     label: `${STEP_NAMES[type] ?? "Step"} for ${name}`,
   };
 }
@@ -186,13 +165,8 @@ function commitmentParts(item: ItemOf<"commitment">, ctx: RowContext): RowParts 
         Done
       </Button>
     ),
-    menu: (
-      <>
-        {task.record ? <MenuLink to={recordHref(task.record)}>Open deal</MenuLink> : null}
-        <MenuSeparator />
-        {snoozeItems(task, ctx)}
-      </>
-    ),
+    snooze: taskSnooze(task, ctx),
+    menu: task.record ? <MenuLink to={recordHref(task.record)}>Open deal</MenuLink> : undefined,
     label: `You said ${task.title}`,
   };
 }
@@ -231,16 +205,11 @@ function taskParts(item: ItemOf<"task">, ctx: RowContext): RowParts {
     subtitle: [task.record?.name, task.record?.subtitle].filter(Boolean).join(" · ") || undefined,
     due: dueOf(task.due_at, item.overdue, ctx.now),
     primary: (ink) => taskPrimary(task, ink, ctx),
+    snooze: taskSnooze(task, ctx),
     menu: (
       <>
         <MenuItem onSelect={() => ctx.openTask(task)}>Open</MenuItem>
         {task.recommended_action === "follow_up_personally" && task.can_manage ? <MenuItem onSelect={() => void ctx.actions.complete(task.id)}>Mark done</MenuItem> : null}
-        {task.can_manage ? (
-          <>
-            <MenuSeparator />
-            {snoozeItems(task, ctx)}
-          </>
-        ) : null}
       </>
     ),
     label: task.title,

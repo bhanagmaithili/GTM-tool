@@ -5,6 +5,7 @@ const TYPING = "input, textarea, select, [contenteditable='true']";
 export interface QueueKeys {
   /** The rows in order, as they show. */
   ids: string[];
+  /** What looks selected: a highlighted row or Up next. With nothing selected, the row keys do nothing. */
   focusId: string | null;
   onFocus: (id: string) => void;
   /** 1 to 4 pick the tab. */
@@ -48,11 +49,11 @@ export function useQueueKeys(keys: QueueKeys, enabled: boolean) {
         return;
       }
       const at = now.focusId;
-      if (!at || !now.ids.includes(at)) return;
+      if (!at) return;
       if (key === "enter") {
         // Enter on a button or link is that control's own click.
         if (target?.closest?.("button, a")) return;
-        const row = document.querySelector(`[data-queue-id="${CSS.escape(at)}"]`);
+        const row = document.querySelector(`[data-queue-id="${CSS.escape(at)}"], [data-queue-id="now:${CSS.escape(at)}"]`);
         const action = row?.querySelector<HTMLElement>("[data-row-primary] a, [data-row-primary] button");
         if (action) {
           event.preventDefault();

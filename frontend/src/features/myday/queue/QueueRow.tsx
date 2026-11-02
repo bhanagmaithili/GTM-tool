@@ -1,4 +1,4 @@
-import { MoreHorizontal } from "lucide-react";
+import { AlarmClock, MoreHorizontal } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 
@@ -12,6 +12,20 @@ export function RowMenu({ label, children }: { label: string; children: ReactNod
       <MenuTrigger asChild>
         <Button size="icon-sm" variant="ghost" aria-label={label} className="opacity-60 group-hover/row:opacity-100">
           <MoreHorizontal />
+        </Button>
+      </MenuTrigger>
+      <MenuContent>{children}</MenuContent>
+    </Menu>
+  );
+}
+
+function RowSnooze({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <Menu>
+      <MenuTrigger asChild>
+        <Button size="sm" variant="ghost" aria-label={`Snooze ${title}`}>
+          <AlarmClock />
+          <span className="max-md:hidden">Snooze</span>
         </Button>
       </MenuTrigger>
       <MenuContent>{children}</MenuContent>
@@ -45,7 +59,13 @@ interface Props {
 
 /** The one shape everything that needs you takes: what it is, why, when, and the one thing to do. */
 export function QueueRow({ parts, id, canAct, focused, ink, onFocus, tour, tourInner, lead, leaving }: Props) {
-  const { title, href, subtitle, tag, agent, due, primary, menu, mark, label } = parts;
+  const { title, href, subtitle, tag, agent, due, primary, snooze, menu, mark, label } = parts;
+  const rest = (
+    <>
+      {snooze ? <RowSnooze title={title}>{snooze}</RowSnooze> : null}
+      {menu ? <RowMenu label={`More for ${title}`}>{menu}</RowMenu> : <span aria-hidden className="size-7 max-md:hidden" />}
+    </>
+  );
   const titleClass = "truncate text-sm font-medium text-fg max-md:w-full";
   return (
     <li
@@ -87,12 +107,12 @@ export function QueueRow({ parts, id, canAct, focused, ink, onFocus, tour, tourI
       {canAct ? (
         <div className="flex shrink-0 items-center gap-1" data-row-primary>
           {primary?.(ink ? "primary" : "secondary")}
-          {menu ? <RowMenu label={`More for ${title}`}>{menu}</RowMenu> : <span aria-hidden className="size-7 max-md:hidden" />}
+          {rest}
         </div>
       ) : primary ? (
         <Greyed>
           {primary("secondary")}
-          {menu ? <RowMenu label={`More for ${title}`}>{menu}</RowMenu> : <span aria-hidden className="size-7 max-md:hidden" />}
+          {rest}
         </Greyed>
       ) : null}
     </li>

@@ -5,9 +5,10 @@ import type { useInboxActions } from "@/features/inbox/useInboxActions";
 import type { useMeetingActions } from "@/features/meetings/useMeetingActions";
 import type { EmailTarget } from "@/features/reach/reach";
 import type { TouchChannel, TouchProspect } from "@/features/sequences/LogTouchDialog";
+import { SNOOZES, snoozeTo } from "@/features/tasks/taskDue";
 import type { TaskActions } from "@/features/tasks/useTaskActions";
 import type { AlertView, CloseDate, FollowUp, Meeting, PicklistOption, TaskItem } from "@/shared/api/generated/model";
-import { Button, MenuItem, type TagColor } from "@/shared/ui";
+import { Button, MenuItem, MenuLabel, type TagColor } from "@/shared/ui";
 import type { Dial } from "../buildQueue";
 import type { DealRow, QualifyRow, QueueKind } from "../types";
 
@@ -25,6 +26,8 @@ export interface RowParts {
   due?: { label: string; late?: boolean };
   /** Drawn in ink on the focused row only, so there's one main action on the page. */
   primary?: (ink: Ink) => ReactNode;
+  /** The times a Snooze beside the main action offers, on rows where moving the work is as likely as doing it. */
+  snooze?: ReactNode;
   menu?: ReactNode;
   /** How a screen reader says the row. */
   label: string;
@@ -69,7 +72,21 @@ export interface RowContext {
   completeStep: (taskId: string) => void;
   /** "Mark all done" and "Snooze all" on a group. */
   allDone: (tasks: TaskItem[]) => void;
-  snoozeAll: (tasks: TaskItem[]) => void;
+  snoozeAll: (tasks: TaskItem[], until: Date) => void;
+}
+
+/** The same times wherever a row's work can be moved. */
+export function snoozeChoices(ctx: RowContext, onPick: (until: Date) => void, label = "Snooze until"): ReactNode {
+  return (
+    <>
+      <MenuLabel>{label}</MenuLabel>
+      {SNOOZES.map((snooze) => (
+        <MenuItem key={snooze.key} onSelect={() => onPick(snoozeTo(snooze.key, ctx.now, ctx.morningHour))}>
+          {snooze.label}
+        </MenuItem>
+      ))}
+    </>
+  );
 }
 
 export function PrimaryLink({ to, ink, icon, children, tour, state }: { to: string; ink: Ink; icon?: ReactNode; children: ReactNode; tour?: string; state?: unknown }) {

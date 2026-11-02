@@ -185,6 +185,7 @@ export function MyDayPage() {
                 ctx={ctx}
                 tasksHref={tasksHref}
                 nowHoldsInk={phone || nowHoldsInk(state)}
+                upNext={!phone && state.kind === "next" ? state.entry : null}
                 asked={asked}
                 moved={moved && !phone}
                 onMoved={() => setMoved(true)}
