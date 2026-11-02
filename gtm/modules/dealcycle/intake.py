@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import re
 import uuid
 from datetime import datetime
 from typing import Any
@@ -45,6 +46,7 @@ def _emails(value: Any) -> list[str]:
 
 
 INTRO_KEY = "deal.intro_email"
+_REPLY_PREFIX = re.compile(r"^(?:\s*re:\s*)+", re.IGNORECASE)
 
 
 def _list_of_text(value: Any) -> list[str]:
@@ -80,9 +82,7 @@ async def _thread_of(session: AsyncSession, deal_id: uuid.UUID, sender_id: uuid.
 async def _subject_of_thread(session: AsyncSession, deal_id: uuid.UUID) -> str | None:
     """An answer the agent gave no subject: the thread's own, as Gmail needs it to stay in the thread."""
     last = await session.scalar(select(a.c.email_subject).where(a.c.deal_id == deal_id, a.c.type == "email", a.c.email_subject.is_not(None), a.c.email_subject != "").order_by(a.c.created_at.desc()).limit(1))
-    if not last:
-        return None
-    return last if last.lower().startswith("re:") else f"Re: {last}"
+    return f"Re: {_REPLY_PREFIX.sub('', last)}" if last else None
 
 
 async def _blocked_recipients(session: AsyncSession, emails: list[str]) -> set[str]:

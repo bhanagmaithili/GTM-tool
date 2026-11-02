@@ -136,6 +136,15 @@ async def test_an_answer_with_no_subject_takes_the_threads_and_answers_the_last_
     assert not [flag for flag in row.flags or [] if "subject" in flag]
 
 
+@pytest.mark.parametrize("last", ["Your intro", "Re: Your intro", "RE: re: Your intro"])
+async def test_a_threads_subject_only_ever_gets_one_re(db_session, last):
+    _, _, _, deal = await scene(db_session)
+    await db_session.execute(text("INSERT INTO activities (id, deal_id, type, source, email_from, email_subject, created_at) VALUES (:id, :deal, 'email', 'personal_email_sync', 'dana@acme.example', :subject, :at)"), {"id": uuid.uuid4(), "deal": deal.id, "subject": last, "at": NOW})
+    reply = {"classification": "other", "drafts": [{"prompt_key": "deal.reply", "to": ["dana@acme.example"], "body": "Thanks Dana."}]}
+    await finish(db_session, await fake_run(db_session, deal, event=REPLY), {"reply": reply})
+    assert await db_session.scalar(select(_d.subject).where(_d.deal_id == deal.id, _d.prompt_key == "deal.reply")) == "Re: Your intro"
+
+
 async def test_an_email_with_no_subject_anywhere_says_so_before_anyone_approves_it(db_session):
     _, _, _, deal = await scene(db_session)
     reply = {"classification": "other", "drafts": [{"prompt_key": "deal.reply", "to": ["dana@acme.example"], "subject": "", "body": "Thanks Dana."}]}
