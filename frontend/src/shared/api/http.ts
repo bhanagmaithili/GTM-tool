@@ -90,7 +90,10 @@ export async function apiFetch<T>(url: string, options: RequestInit = {}): Promi
   if (response.status === 401) window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
   if (response.status === 204) return undefined as T;
 
-  const isJson = (response.headers.get("content-type") ?? "").includes("json");
+  const contentType = response.headers.get("content-type") ?? "";
+  // A recording arrives as a file. Read as text, it can't be played back.
+  if (response.ok && contentType.startsWith("audio/")) return (await response.blob()) as T;
+  const isJson = contentType.includes("json");
   const body: unknown = isJson ? await response.json() : await response.text();
   if (!response.ok) throw ApiError.fromBody(response.status, body);
   return body as T;

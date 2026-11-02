@@ -31,6 +31,16 @@ describe("apiFetch", () => {
     expect(headers.get("traceparent")).toMatch(/^00-[0-9a-f]{32}-[0-9a-f]{16}-01$/);
   });
 
+  it("returns a recording as a file that can be played", async () => {
+    fetchMock.mockResolvedValue(new Response("sound", { status: 200, headers: { "content-type": "audio/webm" } }));
+
+    const body = await apiFetch<Blob>("/api/v2/deals/stage-notes/1/audio");
+
+    // A file has a size and a type. Text read from it has neither.
+    expect(body.type).toBe("audio/webm");
+    expect(body.size).toBe(5);
+  });
+
   it("turns problem details into an ApiError with field errors", async () => {
     fetchMock.mockResolvedValue(
       jsonResponse(
