@@ -7,6 +7,7 @@ import type {
   FollowUp,
   InboxItem,
   Meeting,
+  MyMeddpicc,
   MyMissingNotes,
   NewLead,
   Reply,
@@ -86,6 +87,7 @@ interface Sources {
   deal_move: DealRow;
   cooling: DealRow;
   close_date: CloseDate;
+  meddpicc: MyMeddpicc;
   inbox: InboxItem;
 }
 

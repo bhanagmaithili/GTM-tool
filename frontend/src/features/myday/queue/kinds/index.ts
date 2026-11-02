@@ -33,6 +33,7 @@ export function partsFor(item: QueueItem, ctx: RowContext): RowParts {
     case "deal_move":
     case "cooling":
     case "close_date":
+    case "meddpicc":
       return dealParts(item, ctx);
     default:
       return workParts(item, ctx);

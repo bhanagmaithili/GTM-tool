@@ -45,6 +45,7 @@ const VERBS: Record<QueueKind, QueueVerb> = {
   deal_move: "do",
   cooling: "do",
   close_date: "do",
+  meddpicc: "do",
   inbox: "do",
 };
 
@@ -153,6 +154,7 @@ function deals(input: QueueInput, now: Date): QueueItem[] {
     }),
     ...quiet.map((row) => make("cooling", row.id, row, now, {}, { dealId: row.id, value: row.value ?? 0, groupKey: "cooling" })),
     ...(input.closeDatesSnoozed ? [] : input.day.close_dates.map((deal) => make("close_date", deal.id, deal, now, {}, { dealId: deal.id, value: deal.value ?? 0, groupKey: "close_dates" }))),
+    ...(input.cycle?.meddpicc ?? []).map((row) => make("meddpicc", row.deal_id, row, now, {}, { dealId: row.deal_id, groupKey: "meddpicc" })),
   ];
 }
 

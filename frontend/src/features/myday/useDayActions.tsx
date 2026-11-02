@@ -155,6 +155,11 @@ export function useDayActions({ now, canAct, morningHour, onOpenTask, onOpenStep
         })
         .catch((error: unknown) => toast.error(error instanceof Error ? error.message : "The close date didn't save"));
     },
+    meddpiccReviewed: (dealId) => {
+      void updateDeal(dealId, { qualification: { meddpicc_reviewed_at: new Date().toISOString() } })
+        .then(() => queryClient.invalidateQueries({ queryKey: getGetMyDealCycleQueryKey() }))
+        .catch((error: unknown) => toast.error(error instanceof Error ? error.message : "That didn't save"));
+    },
     completeStep: (taskId) => {
       void setTaskStatus(taskId, "completed")
         .then(() => {

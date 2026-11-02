@@ -30,7 +30,7 @@ const emptyDay = (over: Partial<MyDay> = {}): MyDay =>
     ...over,
   }) as unknown as MyDay;
 
-const emptyCycle = (over: Partial<MyDealCycle> = {}): MyDealCycle => ({ briefs: [], deals: [], decisions: [], missing_notes: [], ...over });
+const emptyCycle = (over: Partial<MyDealCycle> = {}): MyDealCycle => ({ briefs: [], deals: [], decisions: [], missing_notes: [], meddpicc: [], ...over });
 
 const task = (id: string, over: Partial<TaskItem> = {}): TaskItem =>
   ({ id, title: `Task ${id}`, status: "open", kind: "person", due_at: earlier(2), record: null, prospect: null, step: null, recommended_action: null, can_manage: true, can_delete: true, ...over }) as unknown as TaskItem;
@@ -151,12 +151,23 @@ describe("what a persona sees", () => {
     followups: [{ prospect: person("1"), due_at: earlier(3), note: null }] as never,
     tasks: [task("t1")],
   });
-  const cycle = emptyCycle({ missing_notes: [{ deal_id: "d2", deal_name: "D2", meeting_id: "m2", scheduled_at: earlier(4), title: "T" }] as never });
+  const cycle = emptyCycle({
+    missing_notes: [{ deal_id: "d2", deal_name: "D2", meeting_id: "m2", scheduled_at: earlier(4), title: "T" }] as never,
+    meddpicc: [{ deal_id: "d3", deal_name: "D3", stage_label: "POC WIP", happened: "Meeting held", at: earlier(4), looked_at: null, gaps: ["Champion"] }],
+  });
 
   it("spares SDRs deal hygiene", () => {
     const kinds = new Set(buildQueue({ day, cycle }, "sdr", NOW).map((item) => item.kind));
-    for (const hidden of ["deal_move", "cooling", "close_date", "qualify", "missing_notes"] as const) expect(kinds.has(hidden)).toBe(false);
+    for (const hidden of ["deal_move", "cooling", "close_date", "qualify", "missing_notes", "meddpicc"] as const) expect(kinds.has(hidden)).toBe(false);
     expect(kinds.has("callback")).toBe(true);
+  });
+
+  it("asks an AE to update MEDDPICC, once per deal, as one row when there are four or more", () => {
+    const items = buildQueue({ day: emptyDay(), cycle }, "ae", NOW).filter((item) => item.kind === "meddpicc");
+    expect(items.map((item) => [item.id, item.bucket, item.dealId, item.groupKey])).toEqual([["meddpicc:d3", 3, "d3", "meddpicc"]]);
+    const row = (id: string) => ({ ...cycle.meddpicc[0], deal_id: id, deal_name: id });
+    const many = buildQueue({ day: emptyDay(), cycle: emptyCycle({ meddpicc: ["a", "b", "c", "d"].map(row) }) }, "ae", NOW);
+    expect(groupQueue(many).map((entry) => (entry.type === "group" ? entry.title : entry.id))).toEqual(["4 deals with MEDDPICC to update"]);
   });
 
   it("shows marketing only what's assigned to them, and their own follow-ups", () => {

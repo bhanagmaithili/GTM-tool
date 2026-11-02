@@ -18,6 +18,7 @@ const BY_KIND: Record<QueueKind, Bucket> = {
   log_outcome: 3,
   link_account: 3,
   new_lead: 3,
+  meddpicc: 3,
   campaign_steps: 4,
   backlog: 4,
   agency: 4,

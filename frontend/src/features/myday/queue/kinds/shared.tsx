@@ -59,6 +59,8 @@ export interface RowContext {
   dismissSuggestion: (notificationId: string) => void;
   skipCloseDatesThisWeek: () => void;
   clearCloseDate: (deal: CloseDate) => void;
+  /** Nothing to add to this deal's MEDDPICC since what happened. */
+  meddpiccReviewed: (dealId: string) => void;
   /** A sequence step that isn't a call or a touch; it moves the sequence on, so there's no undo. */
   completeStep: (taskId: string) => void;
   /** "Mark all done" and "Snooze all" on a group. */

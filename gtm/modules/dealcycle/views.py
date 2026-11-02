@@ -2,17 +2,17 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
-from gtm.modules.dealcycle import contract, momentum, store
+from gtm.modules.dealcycle import contract, momentum, qualification, store
 from gtm.modules.dealcycle.models import CommitmentRecord, DealDocumentRecord, DealDraftRecord, DealStateRecord, MeetingStateRecord
 from gtm.modules.dealcycle.schemas import (
-    CommitmentView, CycleAttachment, CycleCard, CyclePage, DealCycleView, MeetingView, MyDeal, MyDealCycle, MyDecision, MyMeeting, MyMissingNotes, SuggestedUpdate,
+    CommitmentView, CycleAttachment, CycleCard, CyclePage, DealCycleView, MeetingView, MyDeal, MyDealCycle, MyDecision, MyMeddpicc, MyMeeting, MyMissingNotes, SuggestedUpdate,
 )  # fmt: skip
 from gtm.modules.dealcycle.vocabulary import ACTIVE_RUN_STATES, DOC_FAILED, DOC_PENDING, DOC_READY, MISSING, OPEN, OPEN_DRAFTS, PUSH_TAGS, SENT, SLOT, UNLISTED_PROMPTS
 from gtm.modules.deals import stages as pipeline_settings
@@ -30,6 +30,7 @@ from gtm.platform.schemas import PersonRef
 _d = DealDraftRecord
 _doc = DealDocumentRecord
 SHOW_SENT = 15
+MEDDPICC_SHOWN = 30
 DOC_OPEN = (DOC_PENDING, DOC_READY, DOC_FAILED)
 
 
@@ -158,9 +159,12 @@ async def mine(session: AsyncSession, actor: Actor, now: datetime) -> MyDealCycl
     readings = await momentum.live(session, now, my_deals)
     to_push = sorted((deal for deal in my_deals if momentum.tag_of(readings[deal.id]) in PUSH_TAGS), key=lambda deal: PUSH_TAGS.index(momentum.tag_of(readings[deal.id])))[:10]
     notes = {row.deal_id: row.deal_note for row in (await session.scalars(select(DealStateRecord).where(DealStateRecord.deal_id.in_([deal.id for deal in to_push])))).all()}
+    theirs = [deal for deal in my_deals if deal.assigned_to_id == actor.user_id]  # MEDDPICC is the AE's to keep, not the SDR's.
+    weak = await qualification.behind(session, theirs, now, now - timedelta(days=qualification.MY_DAY_DAYS), {deal.id: readings[deal.id].engagement for deal in theirs})
     return MyDealCycle(
         briefs=[MyMeeting(meeting_id=row.meeting_id, deal_id=row.deal_id, deal_name=name, title=title, scheduled_at=row.scheduled_at, highlights=highlights, brief_ready=bool(brief)) for row, name, title, highlights, brief in upcoming],
         missing_notes=[MyMissingNotes(meeting_id=row.meeting_id, deal_id=row.deal_id, deal_name=name, title=title, scheduled_at=row.scheduled_at) for row, name, title in missing],
         decisions=[MyDecision(deal_id=row.deal_id, deal_name=name, due_at=row.qualified_due_at, overdue=bool(row.qualified_due_at and row.qualified_due_at < now)) for row, name in pending],
         deals=[MyDeal(deal_id=deal.id, deal_name=deal.name, engagement=readings[deal.id].engagement, next_action=_next_action(notes.get(deal.id))) for deal in to_push],
+        meddpicc=[MyMeddpicc(deal_id=row.deal.id, deal_name=row.deal.name, stage_label=row.stage_label, happened=row.happened, at=row.at, looked_at=row.looked_at, gaps=row.gaps) for row in weak[:MEDDPICC_SHOWN]],
     )  # fmt: skip

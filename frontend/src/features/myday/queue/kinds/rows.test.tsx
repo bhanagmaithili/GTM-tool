@@ -124,6 +124,14 @@ describe("deals", () => {
     expect(screen.queryByText(/waiting_on_us/)).toBeNull();
     expect(screen.getByRole("link", { name: "Open" })).toHaveAttribute("href", "/deals/d2?tab=cycle");
   });
+
+  it("asks for MEDDPICC with what happened and what's open, and goes to its tab", () => {
+    const source = { deal_id: "d3", deal_name: "Acme", stage_label: "POC WIP", happened: "Meeting held", at: "2026-11-01T15:00:00Z", looked_at: null, gaps: ["Champion", "Metrics", "Paper Process", "Competition"] };
+    show({ kind: "meddpicc", source } as never);
+    expect(screen.getByText("Acme · Update MEDDPICC")).toBeInTheDocument();
+    expect(screen.getByText(/^Meeting held .* · Still open: Champion, Metrics, Paper Process \+1$/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Update" })).toHaveAttribute("href", "/deals/d3?tab=meddpicc");
+  });
 });
 
 describe("campaign steps", () => {

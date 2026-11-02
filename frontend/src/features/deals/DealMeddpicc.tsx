@@ -28,7 +28,7 @@ function Dimension({ dimension, options, canEdit, save }: { dimension: MeddpiccD
             label={`${dimension.label} level`}
             options={levels}
             value={String(dimension.level)}
-            onChange={(value) => void save({ qualification: { meddpicc: { [dimension.key]: Number(value) } } }).catch(() => undefined)}
+            onChange={(value) => void save({ qualification: { meddpicc: { [dimension.key]: Number(value) }, meddpicc_reviewed_at: new Date().toISOString() } }).catch(() => undefined)}
           />
         ) : (
           <Tag>{levels[dimension.level]?.label ?? dimension.level}</Tag>
