@@ -661,6 +661,21 @@ async def test_nothing_sends_until_a_rep_approves_then_its_from_their_own_inbox_
     assert activity.source == "deal_cycle" and activity.email_from == sdr.email
 
 
+async def test_an_approved_draft_links_the_words_and_the_deal_keeps_text_a_person_can_read(db_session, monkeypatch):
+    ae, sdr, _, deal = await scene(db_session)
+    await connected(db_session, sdr)
+    await allow(monkeypatch, "dana@acme.example", ae.email.lower())
+    gmail = FakeGmail()
+    draft = await intake.save_draft(db_session, None, deal, {"prompt_key": "deal.intro_email", "to": ["dana@acme.example"], "subject": "Tuesday", "body": "See our [explainer video](https://x.example/v).", "attachments": []}, NOW)
+    await drafts.approve(db_session, sdr, draft.id, NOW)
+    await drafts.run_sends(db_session, gmail, FakeWorkspace(), FakeTokens(), NOW)
+    sent = gmail.sent[0]["message"]
+    assert '<a href="https://x.example/v">explainer video</a>' in sent.get_body(preferencelist=("html",)).get_content()
+    assert "explainer video (https://x.example/v)" in sent.get_body(preferencelist=("plain",)).get_content()
+    content = await db_session.scalar(text("SELECT content FROM activities WHERE deal_id = :id"), {"id": deal.id})
+    assert content == "See our explainer video (https://x.example/v)."
+
+
 async def test_outside_production_only_allowlisted_people_get_anything(db_session, monkeypatch):
     ae, _, _, deal = await scene(db_session, with_sdr=False)
     await connected(db_session, ae)

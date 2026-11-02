@@ -14,6 +14,25 @@ const KIND = { email: "Email", invite: "Invite", doc: "Document", roi_model: "RO
 const FINISHED = new Set(["approved", "sending", "sent", "skipped"]);
 const STATUS: Record<string, string> = { approved: "Goes within a minute", sending: "Sending", sent: "Sent", failed: "Didn't go", pending: "Being made" };
 
+/** A draft as it'll read: an agent's [words](url) as a link on the words. Only web addresses become links. */
+function LinkedText({ text }: { text: string }) {
+  const parts = text.split(/(\[[^\]\n]+\]\(https?:\/\/[^\s)]+\))/);
+  return (
+    <>
+      {parts.map((part, index) => {
+        const found = /^\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)$/.exec(part);
+        return found ? (
+          <a key={index} href={found[2]} target="_blank" rel="noreferrer" className="text-accent hover:underline">
+            {found[1]}
+          </a>
+        ) : (
+          part
+        );
+      })}
+    </>
+  );
+}
+
 function Warnings({ card }: { card: CycleCard }) {
   if (!card.ae_checklist?.length && !card.flags?.length) return null;
   return (
@@ -135,7 +154,7 @@ export function DealCycleCard({ card, tour, onChanged }: { card: CycleCard; tour
             {card.cc?.length ? `, copying ${card.cc.join(", ")}` : ""}
           </p>
           {card.subject ? <p className="break-words font-medium text-fg">{card.subject}</p> : null}
-          {card.rewriting ? <p className="text-fg-muted">Being rewritten…</p> : <p className="whitespace-pre-wrap break-words text-fg" data-tour="cycle-body">{card.body}</p>}
+          {card.rewriting ? <p className="text-fg-muted">Being rewritten…</p> : <p className="whitespace-pre-wrap break-words text-fg" data-tour="cycle-body"><LinkedText text={card.body ?? ""} /></p>}
         </div>
       )}
       <Attachments card={card} />
