@@ -5,4 +5,4 @@
  * OpenAPI spec version: 2
  */
 
-export type FeedbackItemHandledBy = string | null;
+export type FeedbackEditCategory = 'bug' | 'enhancement' | 'feature_request' | null;

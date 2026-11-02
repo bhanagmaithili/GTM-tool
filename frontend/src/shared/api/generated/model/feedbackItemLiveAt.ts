@@ -5,4 +5,4 @@
  * OpenAPI spec version: 2
  */
 
-export type FeedbackChangeNote = string | null;
+export type FeedbackItemLiveAt = string | null;

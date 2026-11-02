@@ -184,7 +184,7 @@ export function Sidebar({ collapsed = false, onToggleCollapsed, onOpenSearch, on
 
       <div className={cn("flex shrink-0 flex-col gap-px border-t border-line p-3", collapsed && "items-center px-2")}>
         <GiveFeedback collapsed={collapsed} onClick={onGiveFeedback} />
-        {feedback.data?.can_review ? <Row icon={MessagesSquare} label="Feedback" collapsed={collapsed} to="/feedback" active={pathname.startsWith("/feedback")} count={feedback.data.new} onClick={onNavigate} /> : null}
+        {feedback.data?.can_see ? <Row icon={MessagesSquare} label="Feedback" collapsed={collapsed} to="/feedback" active={pathname.startsWith("/feedback")} count={feedback.data.to_do} onClick={onNavigate} /> : null}
         <Row
           icon={Sparkles}
           label="Ask Zippy"

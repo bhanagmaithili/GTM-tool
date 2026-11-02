@@ -26,6 +26,9 @@ DEAL_ESCALATION = "deal.escalation"
 DEAL_DAY_REVIEW = "deal.day_review"
 LIBRARY_LINKS = "library.links"
 FEEDBACK_RECEIVED = "feedback.received"
+FEEDBACK_NEEDS_YOU = "feedback.needs_you"
+FEEDBACK_LIVE = "feedback.live"
+FEEDBACK_ROADMAP = "feedback.roadmap"
 DEMOS_RULE = "demos_tomorrow"
 DEMOS_SPACE = "demos_tomorrow"
 
@@ -72,6 +75,9 @@ EVENTS: dict[str, EventInfo] = {
     DEAL_DAY_REVIEW: EventInfo("Day review", "Each morning: deals that aren't Engaged, escalations, overdue commitments, pending decisions and old drafts.", ("count", "body", "url"), scheduled="daily", sample={"count": "3", "body": "Acme Payroll: gone quiet.", "url": "https://example.com"}),
     LIBRARY_LINKS: EventInfo("Sales Library links to fix", "Each morning, when a library link is broken or restricted.", ("count", "links", "url"), scheduled="daily", sample={"count": "1", "links": "ROI Survey (M1)", "url": "https://example.com"}),
     FEEDBACK_RECEIVED: EventInfo("Feedback from the team", "Someone used Give feedback. Whoever this rule names also gets the bell and the Feedback page.", ("person", "page", "words", "url"), sample={"person": "Ada Rep", "page": "/deals", "words": "The stage filter forgets what I picked.", "url": "https://example.com"}),
+    FEEDBACK_NEEDS_YOU: EventInfo("Feedback needs an approver", "Feedback is waiting for approval, or work on it has stopped to ask something. It goes to the approvers named in Settings → Feedback.", ("title", "why", "words", "solution", "url"), sample={"title": "The stage filter forgets", "why": "Sarthak marked this Fix on priority, and it needs your approval.", "words": "The stage filter forgets what I picked.", "solution": "Keep the filter in the address.", "url": "https://example.com"}),
+    FEEDBACK_LIVE: EventInfo("Feedback went live", "A deploy carrying the work was checked. It goes to everyone who raised it.", ("title", "words", "what_changed", "where", "url"), sample={"title": "The stage filter forgets", "words": "The stage filter forgets what I picked.", "what_changed": "The filter now stays when you come back from a deal.", "where": "Pipeline", "url": "https://example.com"}),
+    FEEDBACK_ROADMAP: EventInfo("The feedback roadmap", "Weekly: what's on the roadmap for an approver to pick from. It goes to the approvers named in Settings → Feedback.", ("count", "titles", "url"), scheduled="weekly", sample={"count": "2", "titles": "- The stage filter forgets\n- Export to CSV", "url": "https://example.com"}),
     MIGRATION_STOPPED: EventInfo("A migration job stopped", "A credit guard or repeated failures stopped a job, and it needs restarting.", ("job", "reason", "url"), sample={"job": "M7", "reason": "3 batches failed in a row.", "url": ""}),
     MIGRATION_SUMMARY: EventInfo("The migration's progress", "Saturday and Sunday, each job's counts and the credits used.", ("jobs", "credits", "url"), scheduled="daily", sample={"jobs": "M3 Contact dedupe: running, 12 merged", "credits": "None yet", "url": ""}),
     DEMOS: EventInfo("Tomorrow's demos", "The list of tomorrow's account meetings. Its content comes from the meetings, not a template.", (), scheduled="daily"),

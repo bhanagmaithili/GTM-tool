@@ -4,9 +4,10 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { GetFeedbackTab } from './getFeedbackTab';
 
 export type GetFeedbackParams = {
-status?: 'new' | 'in_progress' | 'done' | null;
+tab?: GetFeedbackTab;
 /**
  * @minimum 1
  * @maximum 200

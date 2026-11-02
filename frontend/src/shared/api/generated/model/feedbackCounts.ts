@@ -6,7 +6,9 @@
  */
 
 export interface FeedbackCounts {
-  done: number;
-  in_progress: number;
-  new: number;
+  closed: number;
+  live: number;
+  ready: number;
+  review: number;
+  roadmap: number;
 }
