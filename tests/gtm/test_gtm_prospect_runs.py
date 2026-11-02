@@ -28,7 +28,7 @@ from gtm.modules.sourcing.models import SourcingAccountRecord, StudioJobSlotReco
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Conflict, Forbidden, NotFound, Unprocessable
 from gtm.platform.identity import UserPermissionRecord
-from tests.gtm.factories import bearer, make_account, make_prospect, make_user, token_for
+from tests.gtm.factories import bearer, make_account, make_deal, make_prospect, make_user, token_for
 from tests.gtm.sourcing_helpers import wire_agents, NOW, FakeStudio
 
 SALES = {"sales", "partner"}
@@ -419,6 +419,24 @@ async def test_backfill_goes_20_an_hour_and_skips_what_has_enough(db_session, st
     assert len(studio.started) == 2
     # A second press lines up nothing that's already waiting, and whatever's new goes after them.
     assert await planning.backfill(db_session, actor, SALES, NOW + timedelta(minutes=3)) == 0
+
+
+async def test_customers_are_only_prospected_when_a_rep_asks(db_session):
+    await set_slot(db_session)
+    slot = await queueing.usable_slot(db_session)
+    customer = await make_account(db_session, name="Bought", domain="bought.com")
+    await make_deal(db_session, customer, stage="closed_won")
+    prospect = await make_account(db_session, name="Prospect", domain="prospect.com")
+    await make_deal(db_session, prospect, stage="closed_lost")
+    rep = await make_user(db_session, role="ae")
+    actor_id = await make_user(db_session, role="admin", name="Rakesh", email=f"r{uuid.uuid4().hex[:6]}@beacon.li")
+    await backlog_row(db_session, "bought.com", status="assigned", company_id=customer)
+    await backlog_row(db_session, "prospect.com", status="assigned", company_id=prospect)
+
+    assert await queueing.queue_run(db_session, slot, customer, "new", NOW) is None
+    assert await planning.backfill_count(db_session, SALES) == 1
+    assert await planning.backfill(db_session, Actor(user_id=actor_id, role="admin", name="Rakesh", email="rakesh@beacon.li"), SALES, NOW) == 1
+    assert await queueing.queue_run(db_session, slot, customer, "new", NOW, started_by=rep) is not None
 
 
 async def test_assigning_checks_again_what_was_prospected_long_ago_and_finds_what_never_was(db_session, allowed):

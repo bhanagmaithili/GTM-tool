@@ -143,6 +143,7 @@ class EnrollCheckIn(BaseModel):
     send_as: Literal["me", "owner"] | None = Field(
         None, description="Send from my mailbox, or from each prospect's own SDR or AE. Unset: mine, or their SDR or AE when an admin adds people they don't own."
     )
+    everyone: bool = Field(False, description="Everyone at an account at once: people on its open deals stay out, so a campaign never cuts across a live conversation.")
 
 
 class EnrollCheck(BaseModel):

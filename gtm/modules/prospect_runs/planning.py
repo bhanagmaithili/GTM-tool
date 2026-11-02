@@ -7,6 +7,7 @@ from datetime import datetime
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.accounts.customers import customers_among
 from gtm.modules.prospect_runs import queueing, readiness
 from gtm.modules.prospect_runs.vocabulary import BACKFILL_GAP, MIN_READY, PLAN_BATCH, SLOT
 from gtm.modules.sourcing import backlog
@@ -61,11 +62,12 @@ async def apply_companies(session: AsyncSession, actor: Actor, rows: list[Sourci
 async def _backfill_rows(session: AsyncSession, sections: set[str]) -> list[SourcingAccountRecord]:
     rows = (await session.scalars(select(_a).where(_a.section.in_(sections), _a.is_test.is_(False), _a.status.in_(BACKFILL_STATUSES)).order_by(backlog.rank_expression().desc(), _a.id))).all()
     states = await readiness.for_companies(session, [row.company_id for row in rows])
+    customers = await customers_among(session, [row.company_id for row in rows])
     seen: set[uuid.UUID] = set()
     wanted = []
     for row in rows:
         if row.company_id:
-            if row.company_id in seen or states[row.company_id].ready >= MIN_READY:
+            if row.company_id in seen or row.company_id in customers or states[row.company_id].ready >= MIN_READY:
                 continue
             seen.add(row.company_id)
         wanted.append(row)

@@ -7,6 +7,7 @@ from datetime import datetime
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.accounts.customers import customers_among
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.prospect_runs.vocabulary import ACCOUNT_MODES, FIX_SLOT, PERSON_MODES, REVERIFY_AFTER, SLOT, SLOTS
 from gtm.modules.sourcing.models import SourcingAccountRecord, StudioJobSlotRecord, StudioRunRecord
@@ -42,6 +43,9 @@ async def queue_run(
         return None
     company = await session.get(AccountRecord, company_id)
     if company is None or company.deleted_at is not None:
+        return None
+    # An account that has already bought isn't searched for people on its own; a rep asking by hand still can.
+    if mode in ACCOUNT_MODES and started_by is None and await customers_among(session, [company_id]):
         return None
     request = {"mode": mode, "company_id": str(company_id), "company_name": company.name, **({"contact_id": str(contact_id)} if contact_id else {})}
     run = StudioRunRecord(id=uuid.uuid4(), job_slot=slot.key, workflow_id=slot.studio_id, status="queued", section=section, is_test=False, started_by_id=started_by, queued_at=due or now, counts={"company": company.name}, skipped=[], request=request)

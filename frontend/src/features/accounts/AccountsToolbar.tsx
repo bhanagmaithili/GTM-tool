@@ -1,10 +1,11 @@
-import { X } from "lucide-react";
+import { SlidersHorizontal, X } from "lucide-react";
+import { useState } from "react";
 
-import type { AccountOptions, TeamMember } from "@/shared/api/generated/model";
+import { useMarketingChannels } from "@/features/marketing/useChannels";
+import type { AccountOptions, AccountSummary, TeamMember } from "@/shared/api/generated/model";
 import { channelFilterOptions } from "@/shared/lib/channels";
 import { useSearchDraft } from "@/shared/lib/useSearchDraft";
-import { Button, MultiSelect, SearchInput, Segmented, SelectChip, Toolbar } from "@/shared/ui";
-import { useMarketingChannels } from "@/features/marketing/useChannels";
+import { Button, Dialog, MultiSelect, Popover, PopoverContent, PopoverTrigger, SearchInput, SelectChip, Toolbar } from "@/shared/ui";
 import { INTENT_LABELS, coloured, dispositionColor, intentColor, statusColor, tierColor } from "./labels";
 import { ProspectCountFilter } from "./ProspectCountFilter";
 import type { AccountListState } from "./useAccountListState";
@@ -14,17 +15,7 @@ const SOURCES = [
   { value: "marketing", label: "Marketing" },
   { value: "all", label: "Everything" },
 ];
-
-interface Props {
-  state: AccountListState;
-  update: (patch: Partial<AccountListState>) => void;
-  reset: () => void;
-  hasFilters: boolean;
-  options: AccountOptions | undefined;
-  team: TeamMember[] | undefined;
-}
-
-const INTENTS = [...coloured(Object.entries(INTENT_LABELS).map(([value, label]) => ({ value, label })), intentColor), { value: "__empty__", label: "Not scored" }];
+const RECOTAP = [...coloured(Object.entries(INTENT_LABELS).map(([value, label]) => ({ value, label })), intentColor), { value: "__empty__", label: "Not scored" }];
 const FITS = [
   { value: "A", label: "Tier A", color: "green" as const },
   { value: "B", label: "Tier B", color: "blue" as const },
@@ -33,13 +24,29 @@ const FITS = [
 ];
 const AGENT_INTENTS = [
   { value: "high", label: "High (6 or more)", color: "red" as const },
-  { value: "low", label: "Lower (5 or less)", color: "blue" as const },
-  { value: "__empty__", label: "Not checked yet" },
+  { value: "low", label: "Low (5 or less)", color: "blue" as const },
+  { value: "__empty__", label: "Not checked" },
 ];
 
-/** Scope, search and filters: always visible, so reps never hunt for them. */
-export function AccountsToolbar({ state, update, reset, hasFilters, options, team }: Props) {
+interface Props {
+  state: AccountListState;
+  update: (patch: Partial<AccountListState>) => void;
+  reset: () => void;
+  hasFilters: boolean;
+  options: AccountOptions | undefined;
+  summary: AccountSummary | undefined;
+  team: TeamMember[] | undefined;
+  /** Marketing's channel and source sit in the visible row; fit moves into More. */
+  marketing: boolean;
+}
+
+const MORE_KEYS = ["disposition", "event", "hq", "intent", "journey", "tier"] as const;
+const MORE_LABELS: Record<(typeof MORE_KEYS)[number], string> = { disposition: "Disposition", event: "Event", hq: "HQ", intent: "Recotap", journey: "Recotap journey", tier: "Old fit" };
+
+/** Search and the filters people use every day stay in sight; every applied filter stays visible as a chip. */
+export function AccountsToolbar({ state, update, reset, hasFilters, options, summary, team, marketing }: Props) {
   const [search, onSearch] = useSearchDraft(state.q, (q) => update({ q }));
+  const [phoneFilters, setPhoneFilters] = useState(false);
   const channels = useMarketingChannels();
   const quiet = options?.quiet_after_days ?? 14;
   const touches = [
@@ -48,46 +55,90 @@ export function AccountsToolbar({ state, update, reset, hasFilters, options, tea
     { value: "quiet", label: `Quiet ${quiet}+ days` },
     { value: "recent", label: `Touched in ${quiet} days` },
   ];
-
   const people = [{ value: "__unassigned__", label: "Unassigned" }, ...(team ?? []).map((member) => ({ value: member.id, label: member.name }))];
+  // Sourcing 1 has tiered few accounts so far; the filter waits until there's something to filter.
+  const showFit = !marketing && Boolean(state.fit.length || (summary?.tier_a ?? 0) + (summary?.tier_b ?? 0));
 
-  return (
-    <Toolbar className="gap-y-2">
-      <Segmented
-        label="Whose accounts"
-        options={[
-          { value: "mine", label: "My accounts" },
-          { value: "all", label: "All accounts" },
-        ]}
-        value={state.mine ? "mine" : "all"}
-        onChange={(value) => update({ mine: value === "mine" })}
-      />
-      <SearchInput value={search} onChange={onSearch} placeholder="Search name, domain, industry, owner…" className="w-full sm:w-64" aria-label="Search accounts" />
+  const channel = (
+    <MultiSelect
+      label="Channel"
+      options={channelFilterOptions(channels, options?.events)}
+      value={state.channel}
+      // Channels are marketing's, so picking one from the Sales view widens it to everything.
+      onChange={(next) => update({ channel: next, ...(next.length && !state.origin ? { origin: "all" } : {}) })}
+    />
+  );
+  const source = <SelectChip label="Source" options={SOURCES} value={state.origin} onChange={(origin) => update({ origin: origin as AccountListState["origin"] })} />;
+  const fit = <MultiSelect label="Fit tier" options={FITS} value={state.fit} onChange={(next) => update({ fit: next })} />;
+
+  const visible = (
+    <>
       <MultiSelect label="Status" options={[...coloured(options?.statuses, statusColor), { value: "unset", label: "No status" }]} value={state.status} onChange={(status) => update({ status })} />
-      <MultiSelect label="Fit tier" options={FITS} value={state.fit} onChange={(fit) => update({ fit })} />
       <MultiSelect label="Intent" options={AGENT_INTENTS} value={state.agent_intent} onChange={(agent_intent) => update({ agent_intent })} />
       <SelectChip label="Last touch" options={touches} value={state.touched} onChange={(touched) => update({ touched: touched as AccountListState["touched"] })} />
       <MultiSelect label="AE" options={people} value={state.ae} onChange={(ae) => update({ ae })} />
       <MultiSelect label="SDR" options={people} value={state.sdr} onChange={(sdr) => update({ sdr })} />
-      <MultiSelect
-        label="Disposition"
-        options={[{ value: "__empty__", label: "Unreviewed" }, ...coloured(options?.dispositions, dispositionColor)]}
-        value={state.disposition}
-        onChange={(disposition) => update({ disposition })}
-      />
-      <MultiSelect label="Event" options={(options?.events ?? []).map((event) => ({ value: event, label: event }))} value={state.event} onChange={(event) => update({ event })} />
+      {showFit ? fit : null}
+      {marketing ? (
+        <>
+          {channel}
+          {source}
+        </>
+      ) : null}
+    </>
+  );
+  const more = (
+    <>
+      {marketing ? fit : null}
+      {!marketing ? channel : null}
+      {!marketing ? source : null}
       <ProspectCountFilter value={{ pmin: state.pmin, pmax: state.pmax }} onChange={(range) => update(range)} />
-      <MultiSelect label="Old fit" options={coloured(options?.tiers, tierColor)} value={state.tier} onChange={(tier) => update({ tier })} />
-      <MultiSelect label="Recotap" options={INTENTS} value={state.intent} onChange={(intent) => update({ intent })} />
       <MultiSelect label="HQ" options={[...(options?.continents ?? []), { value: "__empty__", label: "No headquarters" }]} value={state.hq} onChange={(hq) => update({ hq })} />
-      <SelectChip label="Source" options={SOURCES} value={state.origin} onChange={(origin) => update({ origin: origin as AccountListState["origin"] })} />
-      <MultiSelect
-        label="Channel"
-        options={channelFilterOptions(channels, options?.events)}
-        value={state.channel}
-        // Channels are marketing's, so picking one from the Sales view widens it to everything.
-        onChange={(channel) => update({ channel, ...(channel.length && !state.origin ? { origin: "all" } : {}) })}
-      />
+      <MultiSelect label="Event" options={(options?.events ?? []).map((event) => ({ value: event, label: event }))} value={state.event} onChange={(event) => update({ event })} />
+      <MultiSelect label="Disposition" options={[{ value: "__empty__", label: "Unreviewed" }, ...coloured(options?.dispositions, dispositionColor)]} value={state.disposition} onChange={(disposition) => update({ disposition })} />
+      <MultiSelect label="Old fit" options={coloured(options?.tiers, tierColor)} value={state.tier} onChange={(tier) => update({ tier })} />
+      <MultiSelect label="Recotap" options={RECOTAP} value={state.intent} onChange={(intent) => update({ intent })} />
+      <MultiSelect label="Recotap journey" options={(options?.journey_stages ?? []).map((stage) => ({ value: stage, label: stage }))} value={state.journey} onChange={(journey) => update({ journey })} />
+    </>
+  );
+  // Whatever is on under More shows in the row too, so nothing applied is ever out of sight. Thin's range is the view's own.
+  const chips: { key: string; label: string; clear: Partial<AccountListState> }[] = [
+    ...MORE_KEYS.filter((key) => state[key].length).map((key) => ({ key, label: `${MORE_LABELS[key]}: ${state[key].length}`, clear: { [key]: [] } })),
+    ...(!marketing && state.channel.length ? [{ key: "channel", label: `Channel: ${state.channel.length}`, clear: { channel: [] } }] : []),
+    ...(!marketing && state.origin ? [{ key: "origin", label: `Source: ${SOURCES.find((option) => option.value === state.origin)?.label ?? state.origin}`, clear: { origin: "" as const } }] : []),
+    ...((state.pmin || state.pmax) && state.view !== "thin" ? [{ key: "people", label: `Prospects: ${state.pmin || 0} to ${state.pmax || "any"}`, clear: { pmin: "", pmax: "" } }] : []),
+  ];
+
+  return (
+    <Toolbar className="gap-y-2" data-tour="accounts-filters">
+      <SearchInput value={search} onChange={onSearch} placeholder="Search name, domain, industry, owner…" className="w-full sm:w-64" aria-label="Search accounts" />
+      <div className="hidden flex-wrap items-center gap-2 md:flex">
+        {visible}
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button size="sm" variant="ghost" data-tour="accounts-more-filters">
+              More{chips.length ? ` (${chips.length})` : ""}
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent className="flex w-80 flex-wrap gap-2">{more}</PopoverContent>
+        </Popover>
+      </div>
+      <Button size="sm" className="md:hidden" onClick={() => setPhoneFilters(true)}>
+        <SlidersHorizontal /> Filters{hasFilters ? " (on)" : ""}
+      </Button>
+      {phoneFilters ? (
+        <Dialog open side="right" onOpenChange={setPhoneFilters} title="Filters" footer={<Button onClick={() => setPhoneFilters(false)}>Done</Button>}>
+          <div className="flex flex-wrap gap-2">
+            {visible}
+            {more}
+          </div>
+        </Dialog>
+      ) : null}
+      {chips.map((chip) => (
+        <Button key={chip.key} size="sm" variant="secondary" onClick={() => update(chip.clear)} aria-label={`Clear ${chip.label}`}>
+          {chip.label} <X />
+        </Button>
+      ))}
       {state.batch ? (
         <Button size="sm" variant="secondary" onClick={() => update({ batch: "" })} aria-label="Stop showing one import">
           One import <X />

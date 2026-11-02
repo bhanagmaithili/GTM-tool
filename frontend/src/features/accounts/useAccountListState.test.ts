@@ -20,6 +20,8 @@ const empty: AccountListState = {
   origin: "",
   touched: "",
   unresolved: "",
+  open_deal: "",
+  view: "",
   pmin: "",
   pmax: "",
   batch: "",

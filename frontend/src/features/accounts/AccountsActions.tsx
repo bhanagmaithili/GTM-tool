@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import { Download, Ellipsis, History, ListChecks, Plus, RefreshCw, Upload, Users } from "lucide-react";
+import { ChevronDown, Download, History, ListChecks, Plus, RefreshCw, Upload, Users } from "lucide-react";
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
@@ -25,55 +25,13 @@ interface Props {
   adminTools?: boolean;
 }
 
-/** Review queues, reassigning from a file, the sourced-prospects export and Recotap: admins only. */
-function AdminTools({ onReassign }: { onReassign: () => void }) {
-  const navigate = useNavigate();
-  const refresh = useRefreshAccounts();
-  const recotap = useMutation({
-    mutationFn: syncRecotap,
-    onSuccess: () => {
-      refresh();
-      toast.success("Recotap synced", { description: "Intent scores and journey stages are up to date." });
-    },
-    onError: (error) => toast.error(isApiError(error) ? error.message : "Couldn't reach Recotap"),
-  });
-  const prospects = useMutation({
-    mutationFn: async () => downloadBlob(datedFilename("sourced-prospects"), await exportProspectsCsv()),
-    onError: () => toast.error("Couldn't export the prospects"),
-  });
-
-  return (
-    <Menu>
-      <MenuTrigger asChild>
-        <Button size="sm" variant="ghost" aria-label="More account tools">
-          <Ellipsis />
-        </Button>
-      </MenuTrigger>
-      <MenuContent>
-        <MenuItem onSelect={() => navigate("/accounts/review")}>
-          <ListChecks /> Needs review
-        </MenuItem>
-        <MenuItem onSelect={onReassign}>
-          <Users /> Reassign from a file
-        </MenuItem>
-        <MenuItem disabled={prospects.isPending} onSelect={() => prospects.mutate()}>
-          <Download /> Export sourced prospects
-        </MenuItem>
-        <MenuSeparator />
-        <MenuItem disabled={recotap.isPending} onSelect={() => recotap.mutate()}>
-          <RefreshCw /> Sync Recotap intent
-        </MenuItem>
-      </MenuContent>
-    </Menu>
-  );
-}
-
 /**
- * Adding accounts (by hand or from a file), the imports, and the admin tools.
+ * Adding accounts (by hand or from a file), the imports, and the admin tools, in one menu beside the one main button.
  * Links can open these: ?new=account&name=… and ?import=1.
  */
 export function AccountsActions({ team, origin, onViewImport, adminTools = true }: Props) {
   const refresh = useRefreshAccounts();
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const linked: Open = params.get("new") === "account" ? "add" : params.get("import") === "1" ? "import" : null;
   const [open, setOpen] = useState<Open>(null);
@@ -86,16 +44,53 @@ export function AccountsActions({ team, origin, onViewImport, adminTools = true 
       setParams(next, { replace: true });
     }
   };
+  const recotap = useMutation({
+    mutationFn: syncRecotap,
+    onSuccess: () => {
+      refresh();
+      toast.success("Recotap synced", { description: "Its scores and journey stages are up to date." });
+    },
+    onError: (error) => toast.error(isApiError(error) ? error.message : "Couldn't reach Recotap"),
+  });
+  const prospects = useMutation({
+    mutationFn: async () => downloadBlob(datedFilename("sourced-prospects"), await exportProspectsCsv()),
+    onError: () => toast.error("Couldn't export the prospects"),
+  });
 
   return (
     <>
-      <Button size="sm" onClick={() => setOpen("imports")}>
-        <History /> Imports
-      </Button>
-      <Button size="sm" onClick={() => setOpen("import")}>
-        <Upload /> Import
-      </Button>
-      {adminTools ? <AdminTools onReassign={() => setOpen("reassign")} /> : null}
+      <Menu>
+        <MenuTrigger asChild>
+          <Button size="sm">
+            Import <ChevronDown />
+          </Button>
+        </MenuTrigger>
+        <MenuContent>
+          <MenuItem onSelect={() => setOpen("import")}>
+            <Upload /> Import a file
+          </MenuItem>
+          <MenuItem onSelect={() => setOpen("imports")}>
+            <History /> Imports
+          </MenuItem>
+          {adminTools ? (
+            <>
+              <MenuSeparator />
+              <MenuItem onSelect={() => navigate("/accounts/review")}>
+                <ListChecks /> Needs review
+              </MenuItem>
+              <MenuItem onSelect={() => setOpen("reassign")}>
+                <Users /> Reassign from a file
+              </MenuItem>
+              <MenuItem disabled={prospects.isPending} onSelect={() => prospects.mutate()}>
+                <Download /> Export sourced prospects
+              </MenuItem>
+              <MenuItem disabled={recotap.isPending} onSelect={() => recotap.mutate()}>
+                <RefreshCw /> Sync Recotap intent
+              </MenuItem>
+            </>
+          ) : null}
+        </MenuContent>
+      </Menu>
       <Button size="sm" variant="primary" onClick={() => setOpen("add")}>
         <Plus /> Add account
       </Button>

@@ -17,6 +17,10 @@ export interface AccountListState extends Record<ListField, string[]> {
   touched: "" | Touched;
   /** Still on a placeholder domain. */
   unresolved: "" | "true";
+  /** Has a live deal. */
+  open_deal: "" | "true";
+  /** The view this state started from (views.ts). */
+  view: string;
   /** Prospect count bounds, as typed. */
   pmin: string;
   pmax: string;
@@ -61,6 +65,8 @@ function parse(params: URLSearchParams, defaultMine: boolean): AccountListState 
     origin: origin === "marketing" || origin === "all" ? origin : "",
     touched: touched && TOUCHED.includes(touched) ? touched : "",
     unresolved: params.get("unresolved") === "true" ? "true" : "",
+    open_deal: params.get("open_deal") === "true" ? "true" : "",
+    view: params.get("view") ?? "",
     pmin: wholeNumber(params.get("pmin")),
     pmax: wholeNumber(params.get("pmax")),
     batch: params.get("batch") ?? "",
@@ -76,6 +82,8 @@ function serialize(state: AccountListState, defaultMine: boolean): URLSearchPara
   if (state.origin) params.set("origin", state.origin);
   if (state.touched) params.set("touched", state.touched);
   if (state.unresolved) params.set("unresolved", state.unresolved);
+  if (state.open_deal) params.set("open_deal", state.open_deal);
+  if (state.view) params.set("view", state.view);
   if (state.pmin) params.set("pmin", state.pmin);
   if (state.pmax) params.set("pmax", state.pmax);
   if (state.batch) params.set("batch", state.batch);
@@ -83,6 +91,11 @@ function serialize(state: AccountListState, defaultMine: boolean): URLSearchPara
   if (state.sort !== DEFAULT_SORT) params.set("sort", state.sort);
   if (state.page > 0) params.set("page", String(state.page));
   return params;
+}
+
+/** No filters at all: what a view is applied to when working out its count. */
+export function blankListState(): AccountListState {
+  return parse(new URLSearchParams(), false);
 }
 
 /** The query the list endpoint takes for a state: filters only, or with sort and paging. */
@@ -95,6 +108,7 @@ export function toQuery(state: AccountListState, withPaging = true): ListAccount
     ...(state.origin ? { origin: state.origin } : {}),
     ...(state.touched ? { touched: state.touched } : {}),
     ...(state.unresolved ? { domain_unresolved: true } : {}),
+    ...(state.open_deal ? { open_deal: true } : {}),
     ...(state.pmin ? { prospects_min: Number(state.pmin) } : {}),
     ...(state.pmax ? { prospects_max: Number(state.pmax) } : {}),
     ...(state.batch ? { batch_id: state.batch } : {}),

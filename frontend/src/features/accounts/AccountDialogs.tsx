@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
+import { AskForContacts } from "@/features/prospects/AskForContacts";
 import { EnrollDialog } from "@/features/sequences/EnrollDialog";
 import { getGetAccountEngagementQueryKey, getGetAccountSignalsQueryKey } from "@/shared/api/generated/accounts/accounts";
 import { getGetAccountTimelineQueryKey } from "@/shared/api/generated/timeline/timeline";
@@ -11,16 +12,20 @@ import { Button, Dialog, Field, toast } from "@/shared/ui";
 import { AccountPicker, type PickedAccount } from "./AccountPicker";
 import { useRefreshAccounts } from "./useRefreshAccounts";
 
-export type AccountDialog = "merge" | "delete" | "sequence";
+export type AccountDialog = "merge" | "delete" | "sequence" | "more_contacts";
 
 interface Props {
   account: { id: string; name: string };
   dialog: AccountDialog;
   onClose: () => void;
+  /** Said first when adding everyone to a sequence needs a second thought. */
+  warn?: string | null;
+  customer?: boolean;
 }
 
 /** Merge, delete, and add everyone to a sequence: the account actions that need a word first. */
-export function AccountDialogs({ account, dialog, onClose }: Props) {
+export function AccountDialogs({ account, dialog, onClose, warn, customer }: Props) {
+  const [warned, setWarned] = useState(false);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const refresh = useRefreshAccounts();
@@ -47,6 +52,27 @@ export function AccountDialogs({ account, dialog, onClose }: Props) {
     },
     onError: (error) => toast.error(isApiError(error) ? error.message : "Couldn't delete the account"),
   });
+  if (dialog === "more_contacts") return <AskForContacts account={account} note={customer ? "This account is a customer, so nothing looks for people here on its own." : undefined} onClose={onClose} />;
+  if (dialog === "sequence" && warn && !warned) {
+    return (
+      <Dialog
+        open
+        onOpenChange={(open) => !open && onClose()}
+        title={`Add everyone at ${account.name} to a sequence?`}
+        description={`${warn} People already in a sequence, or on an open deal, are left out.`}
+        footer={
+          <>
+            <Button onClick={onClose}>Cancel</Button>
+            <Button variant="primary" onClick={() => setWarned(true)}>
+              Choose a sequence
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm text-fg-muted">Every message it creates is a draft on Review & send, so nothing goes without a rep's approval.</p>
+      </Dialog>
+    );
+  }
   if (dialog === "sequence") return <EnrollDialog account={account} onClose={onClose} onDone={() => refresh(account.id)} />;
   if (dialog === "merge") {
     return (
