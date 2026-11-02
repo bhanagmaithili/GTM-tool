@@ -83,7 +83,7 @@ def _run_view(run: RunRecord | None, step: StepRecord | None, number: int, value
     open_email = kind == "email" and status in ("scheduled", "waiting", "attention", "planned")
     return RunView(
         id=run.id if run else None, number=number, kind=kind, kind_label=KINDS.get(kind, kind), status=status,
-        status_label=WAITING_ACCEPT_LABEL if on_them else RUN_STATUSES.get(status, "Coming up"), summary=summarize(step, number == 1) if step else KINDS.get(kind, kind),
+        status_label=WAITING_ACCEPT_LABEL if on_them else RUN_STATUSES.get(status, "Coming up"), summary=render(summarize(step, number == 1), values)[0] if step else KINDS.get(kind, kind),
         due_at=run.due_at if run and not on_them else None, done_at=(task.completed_at if beside else run.done_at) if run and not on_them else None, subject=subject, body=body, attention=run.attention if run else None,
         outcome=run.outcome if run else None, task_id=(task.id if beside else run.task_id) if run else None, can_edit=not reviewed and bool(run) and open_email,
         can_send=not reviewed and bool(run) and kind == "email" and status in ("waiting", "attention"),
@@ -105,6 +105,9 @@ async def enrollment_view(session: AsyncSession, enrollment: EnrollmentRecord) -
     side = await _side_tasks(session, [enrollment.id])
     waiting_on_them = await _waiting_on_them(session, [enrollment])
     views = [_run_view(runs.get(n), steps[n - 1] if n <= len(steps) else None, n, values, waiting_on_them, reviewed, side.get((enrollment.id, runs[n].step_id)) if n in runs else None) for n in numbers if n in runs or open_]
+    if enrollment.status == "paused":
+        # Nothing's due while it waits, whatever date a step still carries, and its tasks have gone.
+        views = [view.model_copy(update={"status_label": "On hold", "due_at": None, "task_id": None}) if view.status in OPEN_RUN else view for view in views]
     return EnrollmentView(
         id=enrollment.id, sequence_id=enrollment.sequence_id, sequence_name=sequence.name if sequence else "Sequence", version=version.number if version else None,
         status=enrollment.status, status_label=ENROLLMENT_STATUSES.get(enrollment.status, enrollment.status), stop_reason=enrollment.stop_reason,

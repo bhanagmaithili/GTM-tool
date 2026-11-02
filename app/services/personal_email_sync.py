@@ -1041,7 +1041,7 @@ async def process_personal_emails(
                 reply=reply,
             )
             if logged and reply and sender_contact_id:
-                await mailbox_capture.record_reply(session, sender_contact_id)
+                await mailbox_capture.record_reply(session, sender_contact_id, msg)
                 await tell_about_reply(session, contact_id=sender_contact_id, received_by=sync_user.id, key=reply_key(msg, sender_contact_id),
                                        subject=msg.subject, text=latest_message_text)  # fmt: skip
             return
@@ -1135,7 +1135,7 @@ async def process_personal_emails(
             # row should come from a real meeting source (tldv, Google Calendar),
             # never from inbox parsing.
         if logged_any and reply and sender_contact_id:
-            await mailbox_capture.record_reply(session, sender_contact_id)
+            await mailbox_capture.record_reply(session, sender_contact_id, msg)
             await tell_about_reply(session, contact_id=sender_contact_id, received_by=sync_user.id, key=reply_key(msg, sender_contact_id),
                                    subject=msg.subject, text=latest_message_text)  # fmt: skip
 

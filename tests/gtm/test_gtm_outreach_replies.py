@@ -1,24 +1,27 @@
 """A reply to a campaign email: the agent reads it, the rep decides, and only an opt-out acts by itself (spec 22.5 and 24)."""
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import timedelta, timezone
+from zoneinfo import ZoneInfo
 
 import pytest
 from sqlalchemy import select, text
 
-from gtm.modules.outreach import actions, page, pauses, replies
+from gtm.modules.outreach import actions, page, pauses, replies, replies_elsewhere, touches
 from gtm.modules.outreach.models import OutreachDraftRecord
 from gtm.modules.outreach.schemas import ReplyChoice
 from gtm.modules.outreach.system_tasks import tasks
 from gtm.modules.outreach.vocabulary import REPLY_HOLD, REPLY_SLOT
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences import engine
+from gtm.modules.sequences import views as sequence_views
+from gtm.modules.sequences.vocabulary import OPEN_RUN
 from gtm.modules.sourcing import runs
 from gtm.modules.sourcing.models import StudioRunRecord
 from gtm.platform.errors import Forbidden, Unprocessable
 from tests.gtm.factories import bearer, make_user, token_for
 from tests.gtm.sourcing_helpers import FakeStudio, wire_agents
-from tests.gtm.test_gtm_outreach import admin_actor, rep_actor
+from tests.gtm.test_gtm_outreach import admin_actor, company_for, person, rep_actor
 from tests.gtm.test_gtm_outreach_sending import FakeGmail, fresh, gmail, moment, read_mail, reachable, rep_actor_like, sent_scene, tick, workspace_in_utc  # noqa: F401
 
 _d = OutreachDraftRecord
@@ -351,3 +354,92 @@ async def test_only_their_rep_or_an_admin_decides(api, db_session, gmail):  # no
         await replies.decide(db_session, admin, found.task_id, ReplyChoice(choice="continue"), moment(hour=16))
     state = (await db_session.execute(select(tasks.c.status).where(tasks.c.id == found.task_id))).scalar()
     assert state == "completed"
+
+
+async def test_the_card_quotes_their_own_words_not_the_email_they_answered(db_session, gmail):  # noqa: F811
+    body = "Ask me again in January.\n\nOn Mon, Nov 2, 2026 at 12:34 AM Rak <rak@beaconli.com>\nwrote:\n> Hi Dana, one more thought\n> just reply 'no thanks'"
+    rep, _, _, _, _, run = await replied(db_session, gmail, body=body)
+    await read_as(db_session, run, category="not_now", suggested_action="reschedule_after")
+    [found] = await decisions(db_session, rep)
+    assert found.excerpt == "Ask me again in January."
+
+
+@pytest.mark.parametrize(("text_", "own"), [
+    ("Yes please.\n> quoted", "Yes please."),
+    ("Yes please.\n\n-----Original Message-----\nFrom: Rak", "Yes please."),
+    ("Yes please.\nFrom: Rak\nSent: Monday", "Yes please."),
+    ("> only quoted", "> only quoted"),
+    ("Nothing quoted here, and on Monday I wrote it down.", "Nothing quoted here, and on Monday I wrote it down."),
+    (None, ""),
+])
+def test_their_own_words_stop_where_the_quoting_starts(text_, own):
+    assert touches.own_words(text_) == own
+
+
+async def test_a_reschedule_comes_back_when_their_day_opens_not_at_midnight_utc(db_session, gmail):  # noqa: F811
+    rep, _, enrollment, _, _, run = await replied(db_session, gmail)
+    enrollment.timezone = "America/Los_Angeles"
+    await db_session.flush()
+    await read_as(db_session, run, category="not_now", suggested_action="reschedule_after")
+    [found] = await decisions(db_session, rep)
+    back = (moment() + timedelta(days=60)).date()
+    await replies.decide(db_session, rep, found.task_id, ReplyChoice(choice="reschedule", on=back), moment(hour=16))
+    until = (await fresh(db_session, enrollment)).paused_until
+    local = until.replace(tzinfo=timezone.utc).astimezone(ZoneInfo("America/Los_Angeles"))
+    # When their working day opens on that date, whatever the workspace's hours are set to.
+    assert local.date() == back and 6 <= local.hour <= 10
+
+
+async def test_a_paused_campaign_shows_nothing_due_and_fills_in_names(db_session, gmail):  # noqa: F811
+    rep, contact_id, enrollment, _, _, run = await replied(db_session, gmail)
+    await read_as(db_session, run, category="not_now", suggested_action="reschedule_after")
+    await replies.decide(db_session, rep, (await decisions(db_session, rep))[0].task_id, ReplyChoice(choice="reschedule", on=(moment() + timedelta(days=60)).date()), moment(hour=16))
+    view = await sequence_views.enrollment_view(db_session, await fresh(db_session, enrollment))
+    waiting = [item for item in view.runs if item.status in OPEN_RUN]
+    assert view.status == "paused" and all(item.due_at is None and item.task_id is None and item.status_label == "On hold" for item in waiting)
+    assert not any("{{" in item.summary for item in view.runs)
+
+
+async def test_an_opt_out_a_rep_s_own_mailbox_read_first_is_still_honoured(db_session, gmail):  # noqa: F811
+    await wire_agents(db_session, REPLY_SLOT)
+    rep, contact_id, enrollment, draft, _ = await sent_scene(db_session, gmail)
+    contact = await db_session.get(ProspectRecord, contact_id)
+    # The rep's own mailbox logged it and ended the campaign, as personal sync does.
+    logged = await touches.log_email(db_session, contact_id=contact_id, by=None, source="personal_sync", content="Please take me off your list.", subject="Re: Quick question", sender=contact.email, to="rep@beacon.li", message_id="<r9@x>", now=moment(hour=14), metadata={})
+    await engine.end(db_session, enrollment, "replied", now=moment(hour=14))
+    # Then the alias inbox reads the same message.
+    gmail.arrives("r9", thread_id=draft.gmail_thread_id, from_=f"Dana <{contact.email}>", subject="Re: Quick question", message_id="<r9@x>", text_body="Please take me off your list.")
+    await read_mail(db_session, gmail, moment(hour=15))
+    run = await db_session.scalar(select(StudioRunRecord).where(StudioRunRecord.job_slot == REPLY_SLOT, StudioRunRecord.request["activity_id"].astext == str(logged)))
+    assert run is not None
+    await read_as(db_session, run, category="opt_out", suggested_action="stop")
+    await db_session.refresh(contact)
+    assert contact.do_not_contact is True
+    # And it isn't asked twice.
+    assert await replies_elsewhere.unread(db_session, contact_id, "<r9@x>") is None
+
+
+@pytest.mark.parametrize(("category", "marked", "cards"), [("opt_out", True, 1), ("not_now", False, 0)])
+async def test_a_reply_only_in_a_rep_s_mailbox_is_read_for_an_opt_out_and_nothing_else(db_session, gmail, category, marked, cards):  # noqa: F811
+    await wire_agents(db_session, REPLY_SLOT)
+    rep, contact_id, enrollment, _, _ = await sent_scene(db_session, gmail)
+    contact = await db_session.get(ProspectRecord, contact_id)
+    await touches.log_email(db_session, contact_id=contact_id, by=None, source="personal_sync", content="Please take me off your list.", subject="Hello", sender=contact.email, to="rep@beacon.li", message_id="<m1@x>", now=moment(hour=14), metadata={})
+    await engine.end(db_session, enrollment, "replied", now=moment(hour=14))
+    assert await replies_elsewhere.read_from_mailbox(db_session, contact_id, message_id="<m1@x>", subject="Hello", sender=contact.email, now=moment(hour=14)) is True
+    # Once only.
+    assert await replies_elsewhere.read_from_mailbox(db_session, contact_id, message_id="<m1@x>", subject="Hello", sender=contact.email, now=moment(hour=14)) is False
+    run = await db_session.scalar(select(StudioRunRecord).where(StudioRunRecord.job_slot == REPLY_SLOT, StudioRunRecord.request["rfc"].astext == "<m1@x>"))
+    assert run.request["from_mailbox"] is True
+    await read_as(db_session, run, category=category, suggested_action="stop", draft_reply="Sure")
+    await db_session.refresh(contact)
+    assert bool(contact.do_not_contact) is marked and len(await decisions(db_session, rep)) == cards
+
+
+async def test_nobody_is_read_twice_or_without_a_campaign_behind_them(db_session, gmail):  # noqa: F811
+    await wire_agents(db_session, REPLY_SLOT)
+    rep = await rep_actor(db_session)
+    company = await company_for(db_session, rep)
+    stranger = await person(db_session, rep, company, "Sam")
+    await touches.log_email(db_session, contact_id=stranger, by=None, source="personal_sync", content="Hi", subject="Hello", sender="sam@x.example", to="rep@beacon.li", message_id="<m2@x>", now=moment(hour=14), metadata={})
+    assert await replies_elsewhere.read_from_mailbox(db_session, stranger, message_id="<m2@x>", subject="Hello", sender="sam@x.example", now=moment(hour=14)) is False

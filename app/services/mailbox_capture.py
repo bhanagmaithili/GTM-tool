@@ -148,10 +148,11 @@ async def answers_our_email(session: AsyncSession, msg: EmailMessage, team_domai
     return row is not None
 
 
-async def record_reply(session: AsyncSession, contact_id: UUID) -> int:
-    """A prospect replied from a mailbox thread: end their sequence and mark them replied. Returns enrollments ended."""
+async def record_reply(session: AsyncSession, contact_id: UUID, msg: EmailMessage | None = None) -> int:
+    """A prospect replied from a mailbox thread: end their sequence, mark them replied, and have the agent read it for an opt-out. Returns enrollments ended."""
     from app.services.disposition_effects import _should_advance
     from app.services.sequences import stop_contact_enrollments
+    from gtm.modules.outreach import replies_elsewhere
 
     stopped = await stop_contact_enrollments(session, contact_id=contact_id, reason=REPLY_REASON)
     contact = await session.get(Contact, contact_id)
@@ -159,6 +160,8 @@ async def record_reply(session: AsyncSession, contact_id: UUID) -> int:
         contact.sequence_status = "replied"
         contact.updated_at = datetime.now(UTC).replace(tzinfo=None)
         session.add(contact)
+    if msg is not None:
+        await replies_elsewhere.read_from_mailbox(session, contact_id, message_id=msg.message_id, subject=msg.subject, sender=msg.from_addr, now=datetime.now(UTC).replace(tzinfo=None))
     return stopped
 
 

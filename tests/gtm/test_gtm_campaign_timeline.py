@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime, timedelta
+from types import SimpleNamespace
 from typing import Any
 
 from sqlalchemy import select, text
@@ -10,6 +11,8 @@ from sqlalchemy import select, text
 from gtm.modules.outreach import replies
 from gtm.modules.sequences import engine
 from gtm.modules.sequences.models import RunRecord
+from gtm.modules.timeline import touches as builder
+from gtm.modules.timeline.touches import PLANNED, Touch
 from tests.gtm.factories import add_activity, bearer, insert_row, make_account, make_prospect, make_user, token_for
 from tests.gtm.test_gtm_outreach import call_step, company_for, connect_step, email_step, enrolled, message_step, person, rep_actor, sequence_with
 
@@ -194,3 +197,11 @@ async def test_the_reply_agents_reading_stores_the_outcome_on_the_reply(db_sessi
 async def test_it_needs_an_account_or_people(api, db_session):
     response = await api.get("/api/v2/campaign-timeline", headers=bearer(token_for(await make_user(db_session))))
     assert response.status_code == 400
+
+
+def test_a_paused_campaign_names_nothing_as_next():
+    coming = [Touch(channel="call", at=datetime(2026, 11, 3), state=PLANNED, step_name="Call Dana")]
+    paused = builder._current(SimpleNamespace(status="paused", stop_reason=None, current_step=3), coming, 10)
+    assert paused.next_label is None and paused.next_at is None and paused.label == "Paused"
+    active = builder._current(SimpleNamespace(status="active", stop_reason=None, current_step=3), coming, 10)
+    assert active.next_label == "Call Dana" and active.label == "Step 3 of 10"

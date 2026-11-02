@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import json
 import uuid
-from datetime import date, datetime, time
+from datetime import date, datetime
 from typing import Any
 
 from sqlalchemy import or_, select, text, update
@@ -17,7 +17,7 @@ from gtm.integrations.gmail import MailMessage
 from gtm.integrations.studio import StudioError
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.context import service as context_service
-from gtm.modules.outreach import pauses, system_tasks
+from gtm.modules.outreach import pauses, system_tasks, touches
 from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord
 from gtm.modules.outreach.schemas import PauseBody, ReplyChoice, ReplyDecision
 from gtm.modules.outreach.system_tasks import tasks
@@ -25,7 +25,7 @@ from gtm.modules.outreach.vocabulary import OPEN_DRAFT, OPTED_OUT_ACTION, PAUSE_
 from gtm.modules.prospect_runs import queueing
 from gtm.modules.prospects.commands import PersonFacts, create_prospects
 from gtm.modules.prospects.models import ProspectRecord
-from gtm.modules.sequences import engine, inbound
+from gtm.modules.sequences import engine, inbound, timing
 from gtm.modules.sequences.models import EnrollmentRecord, SequenceRecord
 from gtm.modules.sequences.vocabulary import OPEN_ENROLLMENT
 from gtm.modules.sourcing.models import SourcingAccountRecord, StudioJobSlotRecord, StudioRunRecord
@@ -201,7 +201,7 @@ async def _task(session: AsyncSession, contact: ProspectRecord, enrollment: Enro
     words = await _text_of(session, uuid.UUID(request["activity_id"]))
     await system_tasks.add(
         session, action=action, title=title, description=description, entity_type="contact", entity_id=contact.id, assigned_to=enrollment.sender_id if enrollment else None, system_key=f"{REPLY_KEY}{request['activity_id']}", now=now,
-        payload={**reading, "activity_id": request["activity_id"], "received_at": request.get("received_at"), "excerpt": (words or "")[:_EXCERPT]},
+        payload={**reading, "activity_id": request["activity_id"], "received_at": request.get("received_at"), "excerpt": touches.own_words(words)[:_EXCERPT]},
     )  # fmt: skip
 
 
@@ -241,13 +241,16 @@ async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, ou
         return
     enrollment = await session.get(_e, uuid.UUID(request["enrollment_id"]))
     reading = _reading(output, now.date())
+    # A reply in a rep's own mailbox has ended the campaign and told them, so the only thing left is honouring an opt-out.
+    from_mailbox = bool(request.get("from_mailbox"))
     if reading is None:
-        await _could_not_read(session, contact, enrollment, request, now)
+        if not from_mailbox:
+            await _could_not_read(session, contact, enrollment, request, now)
     else:
         await _note_on_activity(session, request["activity_id"], {"reply_category": reading["category"], "reply_summary": reading["summary"], "reply_confidence": reading["confidence"], "reply_suggested_action": reading["suggested_action"], "touch_outcome": TOUCH_OUTCOMES.get(reading["category"]) or "none"})
         if reading["category"] == "opt_out":
             await _opted_out(session, contact, enrollment, request, reading, now)
-        else:
+        elif not from_mailbox:
             await _for_the_rep(session, contact, enrollment, request, reading, _words((output or {}).get("draft_reply")), now)
     run.counts = {**(run.counts or {}), "category": reading["category"] if reading else None, "partial": partial}
 
@@ -256,7 +259,7 @@ async def note_failure(session: AsyncSession, run: StudioRunRecord, now: datetim
     """Nothing came back. What's held stays held, and the rep reads it themselves."""
     request = run.request or {}
     contact = await session.get(ProspectRecord, uuid.UUID(request["contact_id"]))
-    if contact is not None:
+    if contact is not None and not request.get("from_mailbox"):
         await _could_not_read(session, contact, await session.get(_e, uuid.UUID(request["enrollment_id"])), request, now)
 
 
@@ -284,12 +287,12 @@ async def _pause(session: AsyncSession, actor: Actor, waiting: list[EnrollmentRe
 async def _wait_until(session: AsyncSession, contact: ProspectRecord, waiting: list[EnrollmentRecord], on: date | None, now: datetime) -> None:
     if on is None or on <= now.date():
         raise Unprocessable("Choose a date after today.")
-    until = datetime.combine(on, time(0))
+    conf = await engine.settings(session)
     for enrollment in waiting:
-        enrollment.paused_until, enrollment.pause_reason = until, f"They asked to wait until {on:%d %b}"
+        enrollment.paused_until, enrollment.pause_reason = timing.opening_on(on, enrollment.timezone, conf), f"They asked to wait until {on:%d %b}"
         await pauses.write_again(session, enrollment.id, now, hold=REPLY_HOLD)
     for other in await _colleagues_waiting(session, contact):
-        other.paused_until = until
+        other.paused_until = timing.opening_on(on, other.timezone, conf)
 
 
 async def _end(session: AsyncSession, contact: ProspectRecord, reason: str, now: datetime) -> None:

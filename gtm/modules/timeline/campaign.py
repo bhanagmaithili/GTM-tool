@@ -17,6 +17,7 @@ from gtm.modules.outreach.vocabulary import OPEN_DRAFT
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences import engine, rules
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, StepRecord
+from gtm.modules.sequences.merge import render
 from gtm.modules.sequences.service import summarize as step_summary
 from gtm.modules.timeline import pace as pacing
 from gtm.modules.timeline import touches as builder
@@ -104,6 +105,11 @@ class CampaignTimeline(BaseModel):
     rows: list[PersonTouches]
 
 
+def _summary_for(person: Any) -> Any:
+    """A step's summary as a rep reads it, with this person's name in it."""
+    return lambda step, first: render(step_summary(step, first), {"first_name": person.first_name, "last_name": person.last_name})[0]
+
+
 async def _people(session: AsyncSession, account_id: uuid.UUID | None, prospect_ids: list[uuid.UUID]) -> list[ProspectRecord]:
     query = select(ProspectRecord).order_by(ProspectRecord.rank.asc().nulls_last(), func.lower(ProspectRecord.first_name)).limit(MOST_PEOPLE)
     query = query.where(ProspectRecord.company_id == account_id) if account_id else query.where(ProspectRecord.id.in_(prospect_ids))
@@ -160,8 +166,9 @@ async def read(session: AsyncSession, people: list[ProspectRecord]) -> list[tupl
         enrollment = enrollments.get(person.id)
         steps = steps_by_version.get(enrollment.version_id, []) if enrollment and enrollment.version_id else []
         taken = runs.get(enrollment.id, []) if enrollment else []
-        row = builder.build(person, activities.get(person.id, []), names, link=links.get(person.id), enrollment=enrollment, steps=steps, runs=taken, tasks=tasks, summary_of=step_summary)
-        row.pace = pacing.read(row.touches, enrollment, steps, taken, tasks, drafts, step_summary, now, stop=rules.contact_stop(person), account_active=person.company_id not in inactive)
+        summary_of = _summary_for(person)
+        row = builder.build(person, activities.get(person.id, []), names, link=links.get(person.id), enrollment=enrollment, steps=steps, runs=taken, tasks=tasks, summary_of=summary_of)
+        row.pace = pacing.read(row.touches, enrollment, steps, taken, tasks, drafts, summary_of, now, stop=rules.contact_stop(person), account_active=person.company_id not in inactive)
         out.append((person, row))
     return out
 

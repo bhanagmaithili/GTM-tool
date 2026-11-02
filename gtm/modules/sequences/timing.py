@@ -135,6 +135,12 @@ def next_open(moment: datetime, tz: ZoneInfo, window: Window, jitter_minutes: in
     return due_after(moment, 0, "hours", tz, window, jitter_minutes)
 
 
+def opening_on(day: date, tz_name: str | None, settings: dict) -> datetime:
+    """When the working day opens on this date where they are, as UTC naive. "Ask me on the 5th" means their 5th, not midnight in UTC."""
+    tz = zone(tz_name, settings.get("workspace_timezone") or "UTC")
+    return datetime.combine(day, window_for(settings, None, tz_name).start, tzinfo=tz).astimezone(UTC).replace(tzinfo=None)
+
+
 def day_start(moment: datetime, tz: ZoneInfo) -> datetime:
     """Midnight of ``moment``'s day in ``tz``, as UTC naive: where a daily cap's count starts."""
     local = moment.replace(tzinfo=UTC).astimezone(tz)
