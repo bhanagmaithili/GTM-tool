@@ -2054,6 +2054,78 @@ export const useIgnoreSourcedAccounts = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * These are partners, not customers: to Partner sourcing's review queue with their research, each sales row closing as routed.
+ * @summary Route Sourced Accounts To Partnerships
+ */
+export const getRouteSourcedAccountsToPartnershipsUrl = () => {
+
+
+  
+
+  return `/api/v2/sourcing/queue/route-to-partnerships`
+}
+
+export const routeSourcedAccountsToPartnerships = async (accountIds: AccountIds, options?: RequestInit): Promise<ReviewResult> => {
+  
+  return apiFetch<ReviewResult>(getRouteSourcedAccountsToPartnershipsUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      accountIds,)
+  }
+);}
+
+
+
+
+export const getRouteSourcedAccountsToPartnershipsMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof routeSourcedAccountsToPartnerships>>, TError,{data: AccountIds}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof routeSourcedAccountsToPartnerships>>, TError,{data: AccountIds}, TContext> => {
+
+const mutationKey = ['routeSourcedAccountsToPartnerships'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof routeSourcedAccountsToPartnerships>>, {data: AccountIds}> = (props) => {
+          const {data} = props ?? {};
+
+          return  routeSourcedAccountsToPartnerships(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RouteSourcedAccountsToPartnershipsMutationResult = NonNullable<Awaited<ReturnType<typeof routeSourcedAccountsToPartnerships>>>
+    export type RouteSourcedAccountsToPartnershipsMutationBody = AccountIds
+    export type RouteSourcedAccountsToPartnershipsMutationError = HTTPValidationError
+
+    /**
+ * @summary Route Sourced Accounts To Partnerships
+ */
+export const useRouteSourcedAccountsToPartnerships = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof routeSourcedAccountsToPartnerships>>, TError,{data: AccountIds}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof routeSourcedAccountsToPartnerships>>,
+        TError,
+        {data: AccountIds},
+        TContext
+      > => {
+
+      const mutationOptions = getRouteSourcedAccountsToPartnershipsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary Get Sourcing Account
  */
 export const getGetSourcingAccountUrl = (accountId: string,) => {
@@ -2578,7 +2650,7 @@ export function useGetSourcingSettings<TData = Awaited<ReturnType<typeof getSour
 /**
  * @summary Save Sourcing Motion
  */
-export const getSaveSourcingMotionUrl = (motion: 'M1' | 'M2' | 'M3' | 'M4',) => {
+export const getSaveSourcingMotionUrl = (motion: 'M1' | 'M2' | 'M3' | 'M4' | 'M5',) => {
 
 
   
@@ -2586,7 +2658,7 @@ export const getSaveSourcingMotionUrl = (motion: 'M1' | 'M2' | 'M3' | 'M4',) => 
   return `/api/v2/sourcing/settings/motions/${motion}`
 }
 
-export const saveSourcingMotion = async (motion: 'M1' | 'M2' | 'M3' | 'M4',
+export const saveSourcingMotion = async (motion: 'M1' | 'M2' | 'M3' | 'M4' | 'M5',
     motionChange: MotionChange, options?: RequestInit): Promise<SourcingSettingsView> => {
   
   return apiFetch<SourcingSettingsView>(getSaveSourcingMotionUrl(motion),
@@ -2603,8 +2675,8 @@ export const saveSourcingMotion = async (motion: 'M1' | 'M2' | 'M3' | 'M4',
 
 
 export const getSaveSourcingMotionMutationOptions = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveSourcingMotion>>, TError,{motion: 'M1' | 'M2' | 'M3' | 'M4';data: MotionChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof saveSourcingMotion>>, TError,{motion: 'M1' | 'M2' | 'M3' | 'M4';data: MotionChange}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveSourcingMotion>>, TError,{motion: 'M1' | 'M2' | 'M3' | 'M4' | 'M5';data: MotionChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveSourcingMotion>>, TError,{motion: 'M1' | 'M2' | 'M3' | 'M4' | 'M5';data: MotionChange}, TContext> => {
 
 const mutationKey = ['saveSourcingMotion'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -2616,7 +2688,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveSourcingMotion>>, {motion: 'M1' | 'M2' | 'M3' | 'M4';data: MotionChange}> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveSourcingMotion>>, {motion: 'M1' | 'M2' | 'M3' | 'M4' | 'M5';data: MotionChange}> = (props) => {
           const {motion,data} = props ?? {};
 
           return  saveSourcingMotion(motion,data,requestOptions)
@@ -2635,11 +2707,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * @summary Save Sourcing Motion
  */
 export const useSaveSourcingMotion = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveSourcingMotion>>, TError,{motion: 'M1' | 'M2' | 'M3' | 'M4';data: MotionChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveSourcingMotion>>, TError,{motion: 'M1' | 'M2' | 'M3' | 'M4' | 'M5';data: MotionChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof saveSourcingMotion>>,
         TError,
-        {motion: 'M1' | 'M2' | 'M3' | 'M4';data: MotionChange},
+        {motion: 'M1' | 'M2' | 'M3' | 'M4' | 'M5';data: MotionChange},
         TContext
       > => {
 

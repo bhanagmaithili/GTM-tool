@@ -5,4 +5,4 @@
  * OpenAPI spec version: 2
  */
 
-export type RunReadMotion = 'M1' | 'M2' | 'M3' | 'M4' | null;
+export type RunReadMotion = 'M1' | 'M2' | 'M3' | 'M4' | 'M5' | null;

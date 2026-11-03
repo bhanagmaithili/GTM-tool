@@ -5,4 +5,4 @@
  * OpenAPI spec version: 2
  */
 
-export type ActionItemMotion = 'M1' | 'M2' | 'M3' | 'M4' | null;
+export type ActionItemMotion = 'M1' | 'M2' | 'M3' | 'M4' | 'M5' | null;

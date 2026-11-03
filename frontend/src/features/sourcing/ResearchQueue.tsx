@@ -2,10 +2,11 @@ import { keepPreviousData } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
-import { approveSourcedAccounts, useGetSourcingQueueFacets, useListSourcingQueue } from "@/shared/api/generated/sourcing/sourcing";
+import { approveSourcedAccounts, routeSourcedAccountsToPartnerships, useGetSourcingQueueFacets, useListSourcingQueue } from "@/shared/api/generated/sourcing/sourcing";
 import type { ListSourcingQueueSection, MotionOverview, QueueRow } from "@/shared/api/generated/model";
 import { cn } from "@/shared/lib/cn";
 import { pickColumns, resolveColumns, type ColumnLayout } from "@/shared/lib/columns";
+import { useCan } from "@/shared/session/me";
 import { usePreference } from "@/shared/session/preferences";
 import { Button, ColumnChooser, DataTable, EmptyState, Pagination } from "@/shared/ui";
 import { AccountAccordion } from "./AccountAccordion";
@@ -59,6 +60,20 @@ export function ResearchQueue({ section, motion, ignoreDefaults }: { section: Li
     },
     [clear, refresh],
   );
+  const mayRoute = useCan("partner_workspace");
+  const routeToPartnerships = useCallback(
+    async (id: string) => {
+      try {
+        reportResult(await routeSourcedAccountsToPartnerships({ ids: [id] }), () => "Routed to Partnerships. It's in Partner sourcing for review now.");
+        setOpen((current) => (current === id ? null : current));
+        refresh();
+      } catch (error) {
+        reportError(error, "Couldn't route that");
+      }
+    },
+    [refresh],
+  );
+  const onRoute = useMemo(() => (section === "sales" && mayRoute ? (id: string) => void routeToPartnerships(id) : undefined), [mayRoute, routeToPartnerships, section]);
   const act = useCallback(
     (action: ReviewAction, id: string) => {
       if (action === "approve") void approve([id]);
@@ -80,8 +95,8 @@ export function ResearchQueue({ section, motion, ignoreDefaults }: { section: Li
 
   const resolved = useMemo(() => resolveColumns(QUEUE_COLUMN_OPTIONS, layout), [layout]);
   const columns = useMemo(
-    () => pickColumns(queueColumns({ openId: open, onToggle: toggle, onAction: act, onIgnore: (id, reason) => setDialog({ kind: "ignore", ids: [id], reason }) }), resolved),
-    [act, open, resolved, toggle],
+    () => pickColumns(queueColumns({ openId: open, onToggle: toggle, onAction: act, onIgnore: (id, reason) => setDialog({ kind: "ignore", ids: [id], reason }), onRoute }), resolved),
+    [act, onRoute, open, resolved, toggle],
   );
   const ids = [...selected];
   return (

@@ -7,7 +7,7 @@
 
 export type ListSourcingRunsParams = {
 section?: 'sales' | 'partner' | null;
-motion?: 'M1' | 'M2' | 'M3' | 'M4' | null;
+motion?: 'M1' | 'M2' | 'M3' | 'M4' | 'M5' | null;
 /**
  * @minimum 1
  * @maximum 200

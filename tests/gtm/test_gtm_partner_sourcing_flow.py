@@ -138,3 +138,9 @@ async def test_avinash_routes_a_marketing_company_straight_to_the_partner_backlo
     assert (placed.status, placed.company_id, placed.assigned_ae_id) == ("approved", company, None)
     again = (await api.post("/api/v2/partner-accounts/route-from-marketing", json={"company_id": str(company)}, headers=headers)).json()
     assert again["routed"] is False and len(await rows(db_session, section="partner", domain="litware.com")) == 1
+
+
+async def test_partner_sourcing_ships_with_whats_new_and_two_simulations(db_session):
+    release = (await db_session.execute(text("SELECT notes_by_persona, simulation_personas FROM release WHERE version = 'v4.25-p-sourcing'"))).one()
+    assert set(release.notes_by_persona) == {"partner", "admin", "annie"}
+    assert release.simulation_personas == {"partner-sourcing-review": ["partner"], "route-to-partnerships": ["annie", "admin"]}

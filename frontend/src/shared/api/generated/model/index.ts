@@ -2330,6 +2330,8 @@ export * from './riskReasonCode';
 export * from './risks';
 export * from './rolesUpdate';
 export * from './rolesUpdateRoles';
+export * from './routeResult';
+export * from './routeToPartnerships';
 export * from './routingMember';
 export * from './routingMemberCovers';
 export * from './routingMemberHours';

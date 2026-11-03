@@ -5,6 +5,7 @@ import { ReviewHistory, PastContextBlock } from "./EvidenceHistory";
 import { Fact, NONE, Section, SignalList, Source } from "./EvidenceParts";
 import { Careers, Funding, Implementation, Revenue, Size } from "./EvidenceSections";
 import { LinkedText } from "./LinkedText";
+import { PartnerEvidence } from "./PartnerEvidence";
 import { AccountComments } from "./ReviewThread";
 import { tierColor, verdictTone } from "./runLabels";
 
@@ -68,6 +69,7 @@ export function EvidenceDetails({ account }: { account: SourcedAccountDetail }) 
           </div>
         </div>
       </Section>
+      {account.section === "partner" ? <PartnerEvidence research={research} /> : null}
       <Section title="Why it fits">
         <dl className="grid gap-x-4 gap-y-2 sm:grid-cols-2 lg:grid-cols-3">
           <Fact label="ICP">{account.icp_why}</Fact>

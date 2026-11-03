@@ -19,10 +19,12 @@ interface Props {
   row: QueueRow;
   onAction: (action: ReviewAction, id: string) => void;
   onIgnore: (id: string, reason: IgnoreChoice) => void;
+  /** A sales row that's really a partner goes to Partner sourcing (Annie, 46.6). Only for people who work in Partnerships. */
+  onRoute?: (id: string) => void;
 }
 
 /** Approve, Ignore with its reason, Comment, right on the row. */
-export function QueueRowActions({ row, onAction, onIgnore }: Props) {
+export function QueueRowActions({ row, onAction, onIgnore, onRoute }: Props) {
   if (row.status === "agency_review") return <AgencyActions id={row.id} company={row.company_name} onApprove={() => onAction("approve", row.id)} />;
   if (!canReview(row)) return <span className="text-fg-subtle">—</span>;
   // Menus open in a portal, but their clicks still bubble through React to the row.
@@ -43,6 +45,11 @@ export function QueueRowActions({ row, onAction, onIgnore }: Props) {
               {choice.label}
             </MenuItem>
           ))}
+          {onRoute && row.section === "sales" ? (
+            <MenuItem data-tour="route-to-partnerships" onSelect={() => onRoute(row.id)}>
+              It's a partner: route to Partnerships
+            </MenuItem>
+          ) : null}
         </MenuContent>
       </Menu>
       <Button size="sm" variant="ghost" onClick={() => onAction("comment", row.id)}>

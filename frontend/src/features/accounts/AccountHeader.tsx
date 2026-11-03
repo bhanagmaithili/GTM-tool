@@ -6,6 +6,7 @@ import { Link } from "react-router-dom";
 import type { AccountDetail, AccountOptions } from "@/shared/api/generated/model";
 import { getGetAccountReviewLaterQueryKey, useBringAccountBack, useGetAccountReviewLater } from "@/shared/api/generated/accounts/accounts";
 import { useGetDealOptions } from "@/shared/api/generated/deals/deals";
+import { routeFromMarketing } from "@/shared/api/generated/partner-accounts/partner-accounts";
 import { useListTeamMembers } from "@/shared/api/generated/team/team";
 import { formatDay, formatNumber } from "@/shared/lib/format";
 import { useMe } from "@/shared/session/me";
@@ -178,6 +179,15 @@ export function AccountHeader({ account, options, canEdit, canMerge, canDelete, 
                       <Undo2 /> Bring back now
                     </MenuItem>
                   ) : null}
+                  <MenuSeparator />
+                </>
+              ) : null}
+              {/* Avinash sees a Marketing Inbound lead is a partner (Rakesh, 3 Nov): it goes to the partner backlog, Sales untouched. */}
+              {(account.lead_origin === "marketing" || account.shared) && me?.capabilities?.includes("partner_workspace") ? (
+                <>
+                  <MenuItem data-tour="route-marketing-to-partnerships" onSelect={() => void routeFromMarketing({ company_id: account.id }).then((result) => toast.success(result.message)).catch(() => toast.error("Couldn't route that"))}>
+                    <Handshake /> Route to Partnerships
+                  </MenuItem>
                   <MenuSeparator />
                 </>
               ) : null}

@@ -1,0 +1,100 @@
+{
+  "id": "partner-sourcing-review",
+  "title": "Reviewing partner sourcing",
+  "personas": [
+    "partner"
+  ],
+  "feature": "partnerships",
+  "spec_sections": [
+    "46.6",
+    "46.12"
+  ],
+  "release": "v4.25-p-sourcing",
+  "version": "v4.25-p-sourcing",
+  "duration_min": 3,
+  "sandbox": "partner_sourcing_v1",
+  "routes": [
+    "/partner-sourcing"
+  ],
+  "summary": "Review the partners research found, approve them to the partner backlog, and assign them to the partnerships team.",
+  "learned": [
+    "What partner research found",
+    "Approving a partner",
+    "Who owns it once assigned"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/partner-sourcing",
+      "target": "nav-partner-sourcing",
+      "text": "Partner sourcing is where partner research lands: M3 and M5 partners, each with what it found.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "research-row-0",
+      "text": "Open a partner to see the evidence.",
+      "action": "click"
+    },
+    {
+      "id": "s3",
+      "target": "partner-research-types",
+      "text": "Partner fit shows what kind of partner it is, the platforms it implements with its tier and certified people, and its practice. Check the sources.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "target": "research-actions",
+      "text": "Decide. Approve sends it to the partner backlog, Ignore removes it, and Comment asks the agent to look again.",
+      "action": "choose",
+      "choices": {
+        "approve": {
+          "label": "Approve",
+          "toast": {
+            "type": "success",
+            "text": "Northwind Consulting approved and added to the partner backlog"
+          },
+          "then": "s5-approve"
+        },
+        "ignore": {
+          "label": "Ignore",
+          "modal": {
+            "title": "Why ignore it?",
+            "body": "You choose Not a fit, Review later, Duplicate or Other."
+          },
+          "toast": {
+            "type": "info",
+            "text": "Ignored"
+          },
+          "then": "s5-ignore"
+        },
+        "comment": {
+          "label": "Comment",
+          "toast": {
+            "type": "success",
+            "text": "Sent back to research"
+          },
+          "then": "s5-comment"
+        }
+      }
+    },
+    {
+      "id": "s5-approve",
+      "text": "In the backlog, assign it to someone on the partnerships team. It becomes a partner account with them as its partner AE, and its type, platforms and practice as its tags. The sales AE and sales outreach are never touched.",
+      "action": "next",
+      "next": "end"
+    },
+    {
+      "id": "s5-ignore",
+      "text": "It won't come back until its review date, and later research runs skip it.",
+      "action": "next",
+      "next": "end"
+    },
+    {
+      "id": "s5-comment",
+      "text": "Say what to check. The partner agent researches it again and it comes back marked Resubmitted.",
+      "action": "next",
+      "next": "end"
+    }
+  ]
+}

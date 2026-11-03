@@ -1,0 +1,119 @@
+{
+  "me": {
+    "role": "admin",
+    "is_admin": true,
+    "capabilities": [
+      "partner_workspace",
+      "review_sales_sourcing",
+      "review_partner_sourcing"
+    ],
+    "workspaces": [
+      "sales",
+      "partner"
+    ],
+    "home_workspace": "sales"
+  },
+  "reads": {
+    "/api/v2/sourcing/overview": {
+      "section": "sales",
+      "label": "Sales Account Sourcing",
+      "can_run": false,
+      "can_set_up": false,
+      "connected": true,
+      "motions": [
+        {
+          "motion": "M1",
+          "label": "M1 Enterprise",
+          "pending_review": 2,
+          "resubmitted": 0
+        },
+        {
+          "motion": "M2",
+          "label": "M2 Mid-market & SMB",
+          "pending_review": 1,
+          "resubmitted": 0
+        },
+        {
+          "motion": "M4",
+          "label": "M4 Support automation",
+          "pending_review": 1,
+          "resubmitted": 0
+        }
+      ]
+    },
+    "/api/v2/sourcing/queue": {
+      "items": [
+        {
+          "id": "00000000-0000-4000-8000-000000000081",
+          "section": "sales",
+          "motion": "M1",
+          "domain": "acmepayroll.example",
+          "company_name": "Acme Payroll",
+          "status": "pending_review",
+          "verdict": "Target",
+          "tier": "A",
+          "icp_fit": 8,
+          "intent": 7,
+          "confidence": "high",
+          "is_test": false,
+          "comments": 0
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000082",
+          "section": "sales",
+          "motion": "M1",
+          "domain": "globex.example",
+          "company_name": "Globex",
+          "status": "pending_review",
+          "verdict": "Needs review",
+          "tier": "B",
+          "icp_fit": 6,
+          "intent": 4,
+          "confidence": "medium",
+          "is_test": false,
+          "comments": 0
+        }
+      ],
+      "total": 2,
+      "limit": 50,
+      "offset": 0
+    },
+    "/api/v2/sourcing/queue/{id}": {
+      "id": "00000000-0000-4000-8000-000000000081",
+      "section": "sales",
+      "motion": "M1",
+      "domain": "acmepayroll.example",
+      "company_name": "Acme Payroll",
+      "status": "pending_review",
+      "verdict": "Target",
+      "tier": "A",
+      "icp_fit": 8,
+      "intent": 7,
+      "confidence": "high",
+      "is_test": false,
+      "research": {
+        "reason": "A payroll platform with long implementations and a services team hiring.",
+        "revenue_metrics": [
+          {
+            "label": "Annual revenue",
+            "value": "$48M",
+            "source": "Company filing, 2026",
+            "url": "https://example.com/filing"
+          },
+          {
+            "label": "Annual revenue",
+            "value": "$50M",
+            "source": "Press release, 2026",
+            "url": "https://example.com/press"
+          }
+        ],
+        "key_signals": [
+          {
+            "title": "Hiring 6 implementation consultants",
+            "url": "https://example.com/jobs"
+          }
+        ]
+      }
+    }
+  }
+}

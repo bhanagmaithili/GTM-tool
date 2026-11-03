@@ -30,6 +30,8 @@ import type {
   PartnerAccountPage,
   PartnerAccountRecord,
   PartnerPerson,
+  RouteResult,
+  RouteToPartnerships,
   SalesDealLink,
   SalesDealOption,
   SalesDealOptionsParams
@@ -151,6 +153,78 @@ export function useListPartnerAccounts<TData = Awaited<ReturnType<typeof listPar
 
 
 /**
+ * A Marketing Inbound company is a partner: to the partner backlog, unassigned. Nothing on the sales side changes.
+ * @summary Route From Marketing
+ */
+export const getRouteFromMarketingUrl = () => {
+
+
+  
+
+  return `/api/v2/partner-accounts/route-from-marketing`
+}
+
+export const routeFromMarketing = async (routeToPartnerships: RouteToPartnerships, options?: RequestInit): Promise<RouteResult> => {
+  
+  return apiFetch<RouteResult>(getRouteFromMarketingUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      routeToPartnerships,)
+  }
+);}
+
+
+
+
+export const getRouteFromMarketingMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof routeFromMarketing>>, TError,{data: RouteToPartnerships}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof routeFromMarketing>>, TError,{data: RouteToPartnerships}, TContext> => {
+
+const mutationKey = ['routeFromMarketing'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof routeFromMarketing>>, {data: RouteToPartnerships}> = (props) => {
+          const {data} = props ?? {};
+
+          return  routeFromMarketing(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RouteFromMarketingMutationResult = NonNullable<Awaited<ReturnType<typeof routeFromMarketing>>>
+    export type RouteFromMarketingMutationBody = RouteToPartnerships
+    export type RouteFromMarketingMutationError = HTTPValidationError
+
+    /**
+ * @summary Route From Marketing
+ */
+export const useRouteFromMarketing = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof routeFromMarketing>>, TError,{data: RouteToPartnerships}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof routeFromMarketing>>,
+        TError,
+        {data: RouteToPartnerships},
+        TContext
+      > => {
+
+      const mutationOptions = getRouteFromMarketingMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * Sales deals to name a partner on, by deal or account name.
  * @summary Sales Deal Options
  */

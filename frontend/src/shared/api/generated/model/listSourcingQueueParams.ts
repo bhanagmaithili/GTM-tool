@@ -10,7 +10,7 @@ import type { ListSourcingQueueSection } from './listSourcingQueueSection';
 export type ListSourcingQueueParams = {
 sort?: ListSourcingQueueSort;
 section: ListSourcingQueueSection;
-motion?: 'M1' | 'M2' | 'M3' | 'M4' | null;
+motion?: 'M1' | 'M2' | 'M3' | 'M4' | 'M5' | null;
 status?: string[];
 verdict?: string | null;
 tier?: string | null;

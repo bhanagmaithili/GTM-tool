@@ -31,6 +31,7 @@ interface Context {
   onToggle: (id: string) => void;
   onAction: (action: ReviewAction, id: string) => void;
   onIgnore: (id: string, reason: IgnoreChoice) => void;
+  onRoute?: (id: string) => void;
 }
 
 /** Every column a reviewer can show. The spec's row comes first; the rest are off until someone adds them. */
@@ -66,7 +67,7 @@ export const QUEUE_COLUMN_OPTIONS: ColumnOption[] = [
   { id: "intent_why", label: "Intent why", defaultHidden: true },
 ];
 
-export function queueColumns({ openId, onToggle, onAction, onIgnore }: Context): ColumnDef<QueueRow, unknown>[] {
+export function queueColumns({ openId, onToggle, onAction, onIgnore, onRoute }: Context): ColumnDef<QueueRow, unknown>[] {
   return [
     {
       id: "company",
@@ -147,7 +148,7 @@ export function queueColumns({ openId, onToggle, onAction, onIgnore }: Context):
         </span>
       ),
     },
-    { id: "actions", header: "Actions", meta: { stickyEnd: true }, cell: ({ row }) => <QueueRowActions row={row.original} onAction={onAction} onIgnore={onIgnore} /> },
+    { id: "actions", header: "Actions", meta: { stickyEnd: true }, cell: ({ row }) => <QueueRowActions row={row.original} onAction={onAction} onIgnore={onIgnore} onRoute={onRoute} /> },
     { id: "hq", header: "HQ", cell: ({ row }) => text(row.original.hq) },
     { id: "core_sor", header: "Core system of record", cell: ({ row }) => text(row.original.core_sor, "max-w-56") },
     { id: "funding", header: "Total funding", cell: ({ row }) => (row.original.funding_total_usd !== null ? <span className="tabular-nums">${new Intl.NumberFormat(undefined, { notation: "compact" }).format(row.original.funding_total_usd)}</span> : NONE) },

@@ -2718,7 +2718,8 @@
                   "M1",
                   "M2",
                   "M3",
-                  "M4"
+                  "M4",
+                  "M5"
                 ],
                 "type": "string"
               },
@@ -5691,7 +5692,8 @@
               "M1",
               "M2",
               "M3",
-              "M4"
+              "M4",
+              "M5"
             ],
             "title": "Motion",
             "type": "string"
@@ -26186,7 +26188,8 @@
               "M1",
               "M2",
               "M3",
-              "M4"
+              "M4",
+              "M5"
             ],
             "title": "Motion",
             "type": "string"
@@ -26325,7 +26328,8 @@
               "M1",
               "M2",
               "M3",
-              "M4"
+              "M4",
+              "M5"
             ],
             "title": "Motion",
             "type": "string"
@@ -35008,7 +35012,8 @@
               "M1",
               "M2",
               "M3",
-              "M4"
+              "M4",
+              "M5"
             ],
             "title": "Motion",
             "type": "string"
@@ -38032,6 +38037,38 @@
         "title": "RolesUpdate",
         "type": "object"
       },
+      "RouteResult": {
+        "properties": {
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "routed": {
+            "title": "Routed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "routed",
+          "message"
+        ],
+        "title": "RouteResult",
+        "type": "object"
+      },
+      "RouteToPartnerships": {
+        "properties": {
+          "company_id": {
+            "format": "uuid",
+            "title": "Company Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "company_id"
+        ],
+        "title": "RouteToPartnerships",
+        "type": "object"
+      },
       "RoutingMember": {
         "properties": {
           "covers": {
@@ -38988,7 +39025,8 @@
                   "M1",
                   "M2",
                   "M3",
-                  "M4"
+                  "M4",
+                  "M5"
                 ],
                 "type": "string"
               },
@@ -39170,7 +39208,8 @@
               "M1",
               "M2",
               "M3",
-              "M4"
+              "M4",
+              "M5"
             ],
             "title": "Motion",
             "type": "string"
@@ -42606,7 +42645,8 @@
               "M1",
               "M2",
               "M3",
-              "M4"
+              "M4",
+              "M5"
             ],
             "title": "Motion",
             "type": "string"
@@ -65466,6 +65506,48 @@
         ]
       }
     },
+    "/api/v2/partner-accounts/route-from-marketing": {
+      "post": {
+        "description": "A Marketing Inbound company is a partner: to the partner backlog, unassigned. Nothing on the sales side changes.",
+        "operationId": "route_from_marketing",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RouteToPartnerships"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RouteResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Route From Marketing",
+        "tags": [
+          "partner-accounts"
+        ]
+      }
+    },
     "/api/v2/partner-accounts/sales-deal-options": {
       "get": {
         "description": "Sales deals to name a partner on, by deal or account name.",
@@ -71802,7 +71884,8 @@
                     "M1",
                     "M2",
                     "M3",
-                    "M4"
+                    "M4",
+                    "M5"
                   ],
                   "type": "string"
                 },
@@ -72337,7 +72420,8 @@
                     "M1",
                     "M2",
                     "M3",
-                    "M4"
+                    "M4",
+                    "M5"
                   ],
                   "type": "string"
                 },
@@ -72765,7 +72849,8 @@
                     "M1",
                     "M2",
                     "M3",
-                    "M4"
+                    "M4",
+                    "M5"
                   ],
                   "type": "string"
                 },
@@ -73173,7 +73258,8 @@
                     "M1",
                     "M2",
                     "M3",
-                    "M4"
+                    "M4",
+                    "M5"
                   ],
                   "type": "string"
                 },
@@ -73260,6 +73346,48 @@
           }
         },
         "summary": "Ignore Sourced Accounts",
+        "tags": [
+          "sourcing"
+        ]
+      }
+    },
+    "/api/v2/sourcing/queue/route-to-partnerships": {
+      "post": {
+        "description": "These are partners, not customers: to Partner sourcing's review queue with their research, each sales row closing as routed.",
+        "operationId": "route_sourced_accounts_to_partnerships",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountIds"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Route Sourced Accounts To Partnerships",
         "tags": [
           "sourcing"
         ]
@@ -73432,7 +73560,8 @@
                     "M1",
                     "M2",
                     "M3",
-                    "M4"
+                    "M4",
+                    "M5"
                   ],
                   "type": "string"
                 },
@@ -73569,7 +73698,8 @@
                 "M1",
                 "M2",
                 "M3",
-                "M4"
+                "M4",
+                "M5"
               ],
               "title": "Motion",
               "type": "string"

@@ -14,4 +14,5 @@ export const BacklogRowMotion = {
   M2: 'M2',
   M3: 'M3',
   M4: 'M4',
+  M5: 'M5',
 } as const;

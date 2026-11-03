@@ -105,6 +105,9 @@ function SlotRow({ slot, editable, onSaved, onOpenLog }: { slot: SlotRead; edita
   );
 }
 
+/** Partnerships' own jobs (spec 46.12) are listed together, below the rest. */
+const isPartnerSlot = (key: string) => key.startsWith("partner.");
+
 /** The Studio workflows and agents the CRM calls: a webhook for a workflow, an ID for an agent. Swapping one is a settings change, not a deploy. */
 export function SlotsCard({ view, onSaved, onOpenLog }: { view: SourcingSettingsView; onSaved: Saved; onOpenLog: () => void }) {
   const [key, setKey] = useState("");
@@ -122,9 +125,17 @@ export function SlotsCard({ view, onSaved, onOpenLog }: { view: SourcingSettings
   };
   return (
     <SettingsCard tour="job-slots" title="Job slots" icon={<Plug aria-hidden className="size-4 text-fg-muted" />} description="Each job the CRM runs in Agent Studio, and the webhook or agent ID it runs it with.">
-      {view.slots.map((slot) => (
+      {view.slots.filter((slot) => !isPartnerSlot(slot.key)).map((slot) => (
         <SlotRow key={slot.key} slot={slot} editable={view.can_edit} onSaved={onSaved} onOpenLog={onOpenLog} />
       ))}
+      {view.slots.some((slot) => isPartnerSlot(slot.key)) ? (
+        <div data-tour="partner-job-slots">
+          <p className="border-t border-line px-4 pt-3 pb-1 text-xs font-medium text-fg-muted">Partnerships: off until its webhook or agent ID is in and it&apos;s turned on</p>
+          {view.slots.filter((slot) => isPartnerSlot(slot.key)).map((slot) => (
+            <SlotRow key={slot.key} slot={slot} editable={view.can_edit} onSaved={onSaved} onOpenLog={onOpenLog} />
+          ))}
+        </div>
+      ) : null}
       {view.can_edit ? (
         <div className="flex flex-wrap items-center gap-2 px-4 py-3">
           <Input aria-label="New slot name" placeholder="New slot, like outbound.send" value={key} onChange={(event) => setKey(event.target.value)} className="min-w-0 flex-1 basis-56 font-mono" />

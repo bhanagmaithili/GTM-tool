@@ -1,0 +1,46 @@
+{
+  "id": "route-to-partnerships",
+  "title": "Sending a partner to Partnerships",
+  "personas": [
+    "annie",
+    "admin"
+  ],
+  "feature": "partnerships",
+  "spec_sections": [
+    "46.6"
+  ],
+  "release": "v4.25-p-sourcing",
+  "version": "v4.25-p-sourcing",
+  "duration_min": 2,
+  "sandbox": "sourcing_route_v1",
+  "routes": [
+    "/sales-sourcing"
+  ],
+  "summary": "When an account in Account Research is a partner, not a customer, send it to Partnerships with its research.",
+  "learned": [
+    "Routing an Account Research row to Partnerships",
+    "What happens on the sales side",
+    "Routing a Marketing Inbound lead"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sales-sourcing",
+      "target": "research-row-0",
+      "text": "Open an account. Sometimes research finds a company that would partner with us rather than buy.",
+      "action": "click"
+    },
+    {
+      "id": "s2",
+      "target": "research-actions",
+      "text": "Then open Ignore's menu and choose \"It's a partner: route to Partnerships\". It goes to Partner sourcing's review queue with what research found, and this row closes as routed, kept in its history.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "target": "research-actions",
+      "text": "Nothing on the sales side is undone: the company's AE and SDR, its prospects and any campaign stay as they are. In Marketing Inbound, an account's menu has Route to Partnerships too: it goes straight to the partner backlog.",
+      "action": "next"
+    }
+  ]
+}

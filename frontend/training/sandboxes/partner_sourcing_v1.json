@@ -1,0 +1,129 @@
+{
+  "me": {
+    "role": "admin",
+    "is_admin": true,
+    "capabilities": [
+      "partner_workspace",
+      "review_partner_sourcing"
+    ],
+    "workspaces": [
+      "sales",
+      "partner"
+    ],
+    "home_workspace": "partner"
+  },
+  "reads": {
+    "/api/v2/sourcing/overview": {
+      "section": "partner",
+      "label": "Partnership Account Sourcing",
+      "can_run": false,
+      "can_set_up": false,
+      "connected": true,
+      "motions": [
+        {
+          "motion": "M3",
+          "label": "M3 SI partners",
+          "pending_review": 2,
+          "resubmitted": 0
+        }
+      ]
+    },
+    "/api/v2/sourcing/queue": {
+      "items": [
+        {
+          "id": "00000000-0000-4000-8000-000000000081",
+          "section": "partner",
+          "motion": "M3",
+          "domain": "northwind.example",
+          "company_name": "Northwind Consulting",
+          "status": "pending_review",
+          "verdict": "Target",
+          "tier": "A",
+          "icp_fit": 8,
+          "intent": 7,
+          "confidence": "high",
+          "is_test": false,
+          "comments": 0
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000082",
+          "section": "partner",
+          "motion": "M3",
+          "domain": "contoso.example",
+          "company_name": "Contoso Systems",
+          "status": "pending_review",
+          "verdict": "Needs review",
+          "tier": "B",
+          "icp_fit": 6,
+          "intent": 4,
+          "confidence": "medium",
+          "is_test": false,
+          "comments": 0
+        }
+      ],
+      "total": 2,
+      "limit": 50,
+      "offset": 0
+    },
+    "/api/v2/sourcing/queue/{id}": {
+      "id": "00000000-0000-4000-8000-000000000081",
+      "section": "partner",
+      "motion": "M3",
+      "domain": "northwind.example",
+      "company_name": "Northwind Consulting",
+      "status": "pending_review",
+      "verdict": "Target",
+      "tier": "A",
+      "icp_fit": 8,
+      "intent": 7,
+      "confidence": "high",
+      "is_test": false,
+      "research": {
+        "reason": "A boutique SI with an SAP and Workday practice that implements for mid-market clients.",
+        "revenue_metrics": [
+          {
+            "label": "Annual revenue",
+            "value": "$48M",
+            "source": "Company filing, 2026",
+            "url": "https://example.com/filing"
+          },
+          {
+            "label": "Annual revenue",
+            "value": "$50M",
+            "source": "Press release, 2026",
+            "url": "https://example.com/press"
+          }
+        ],
+        "key_signals": [
+          {
+            "title": "Hiring 6 implementation consultants",
+            "url": "https://example.com/jobs"
+          }
+        ],
+        "partner_types": [
+          "GSI"
+        ],
+        "platforms": [
+          {
+            "platform": "SAP",
+            "partner_tier": "Gold",
+            "certified_people": 45,
+            "source_url": "https://example.com/sap-partners"
+          },
+          {
+            "platform": "Workday",
+            "partner_tier": "Silver",
+            "certified_people": 12,
+            "source_url": "https://example.com/workday-partners"
+          }
+        ],
+        "practice": {
+          "name": "SAP implementation practice",
+          "consultants": 120,
+          "evidence": "Practice page lists 120 consultants",
+          "source_url": "https://example.com/practice"
+        }
+      }
+    }
+  }
+}

@@ -8,6 +8,6 @@ import type { GetSourcingQueueFacetsSection } from './getSourcingQueueFacetsSect
 
 export type GetSourcingQueueFacetsParams = {
 section: GetSourcingQueueFacetsSection;
-motion?: 'M1' | 'M2' | 'M3' | 'M4' | null;
+motion?: 'M1' | 'M2' | 'M3' | 'M4' | 'M5' | null;
 show_test?: boolean;
 };

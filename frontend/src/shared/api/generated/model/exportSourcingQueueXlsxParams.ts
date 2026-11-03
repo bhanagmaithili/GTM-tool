@@ -10,7 +10,7 @@ import type { ExportSourcingQueueXlsxSection } from './exportSourcingQueueXlsxSe
 export type ExportSourcingQueueXlsxParams = {
 sort?: ExportSourcingQueueXlsxSort;
 section: ExportSourcingQueueXlsxSection;
-motion?: 'M1' | 'M2' | 'M3' | 'M4' | null;
+motion?: 'M1' | 'M2' | 'M3' | 'M4' | 'M5' | null;
 status?: string[];
 verdict?: string | null;
 tier?: string | null;
