@@ -356,7 +356,12 @@ async def _not_an_sdr(session, user_id) -> None:
 async def _owners_to_account(session, deal: Deal, changed: dict) -> None:
     """A new AE or SDR on a live deal goes on its account, and so on the account's other live deals (spec 45.5)."""
     from app.services.sdr_reassignment import deal_owner_to_account
+    from gtm.modules.dealcycle import repoint
+    from gtm.platform.types import utc_now_naive
 
+    if "assigned_to_id" in changed or "sdr_id" in changed:
+        # Its waiting deal cycle drafts go from the new AE or SDR, never the old one's mailbox.
+        await repoint.for_deals(session, [deal.id], utc_now_naive())
     if deal.pipeline_type != "deal" or not deal_owners.live(deal.stage):
         return
     for key, is_sdr in (("assigned_to_id", False), ("sdr_id", True)):

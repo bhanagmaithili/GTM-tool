@@ -9,7 +9,8 @@ from sqlalchemy import and_, func, not_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
-from gtm.modules.dealcycle import acknowledge, contract, momentum, qualification, reading, store
+from gtm.modules.dealcycle import acknowledge, contract, momentum, qualification, reading, repoint, store
+from gtm.modules.dealcycle.senders import sender_for
 from gtm.modules.dealcycle.models import CommitmentRecord, DealDocumentRecord, DealDraftRecord, DealStateRecord, MeetingStateRecord
 from gtm.modules.dealcycle.schemas import (
     CommitmentView, CycleAttachment, CycleCard, CyclePage, DealCycleView, MeetingView, MyDeal, MyDealCycle, MyDecision, MyMeddpicc, MyMeeting, MyMissingNotes, SuggestedUpdate,
@@ -70,6 +71,19 @@ def _to_move(actor_id: uuid.UUID):
     return func.coalesce(DealRecord.assigned_to_id, DealRecord.sdr_id) == actor_id
 
 
+def _from(row: DealDraftRecord, deal: DealRecord) -> uuid.UUID | None:
+    """A waiting draft goes from its sender now; one on its way or gone, from whoever it went from."""
+    return sender_for(deal, row.prompt_key) if row.status in OPEN_DRAFTS else row.sender_id
+
+
+def _flags(row: DealDraftRecord, who: uuid.UUID | None, names: dict[Any, str]) -> list[str]:
+    flags = list(row.flags or [])
+    if who != row.sender_id:
+        old = names.get(row.sender_id, "someone who's left") if row.sender_id else "nobody"
+        flags.append(repoint.changed_note(old, names.get(who, "nobody"), "SDR" if row.prompt_key in repoint.SDR_SENDS else "AE"))
+    return flags
+
+
 async def page(session: AsyncSession, actor: Actor, *, rep_id: uuid.UUID | None, now: datetime) -> CyclePage:
     """Each card with the deal, why it's there, the draft and its attachments. John and Rakesh also see whatever's waiting on them."""
     pipeline = await pipeline_settings.load(session)
@@ -91,7 +105,7 @@ async def page(session: AsyncSession, actor: Actor, *, rep_id: uuid.UUID | None,
     failed = [(row, deal) for row, deal in failed if not (deal.assigned_to_id == person and acknowledge.sdr_sends(row, deal))]
     companies = {deal.company_id for rows in (drafts, failed, docs, sent) for _, deal in rows if deal.company_id}
     accounts = dict((await session.execute(select(AccountRecord.id, AccountRecord.name).where(AccountRecord.id.in_(companies)))).tuples().all()) if companies else {}
-    people = {row.sender_id for rows in (drafts, failed, sent) for row, _ in rows if row.sender_id} | {row.acknowledged_by_id for rows in (drafts, sent) for row, _ in rows if row.acknowledged_by_id}
+    people = {_from(row, deal) for rows in (drafts, failed, sent) for row, deal in rows if _from(row, deal)} | {row.sender_id for rows in (drafts, failed, sent) for row, _ in rows if row.sender_id} | {row.acknowledged_by_id for rows in (drafts, sent) for row, _ in rows if row.acknowledged_by_id}
     names = dict((await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_(people | {person})))).tuples().all())
     mains = await own_mailbox.main_addresses(session, people)
     signs = await own_mailbox.main_signatures(session, people)
@@ -99,19 +113,21 @@ async def page(session: AsyncSession, actor: Actor, *, rep_id: uuid.UUID | None,
 
     def draft_card(row: DealDraftRecord, deal: DealRecord) -> CycleCard:
         is_email = row.channel == EMAIL
+        # Who it goes from now (repoint.py). Looking writes nothing: approving it re-points it.
+        who = _from(row, deal)
         # A stored draft reads as it will go, and takes that at Approve, so nothing's written just by looking.
-        checked = reading.check_body(row.body, reading.greeted(row.to_emails, greeted), names.get(row.sender_id), row.prompt_key, signed=row.sender_id in signs, edited=row.edited) if is_email and row.status in OPEN_DRAFTS and (row.body or "").strip() else None
+        checked = reading.check_body(row.body, reading.greeted(row.to_emails, greeted), names.get(who), row.prompt_key, signed=who in signs, edited=row.edited) if is_email and row.status in OPEN_DRAFTS and (row.body or "").strip() else None
         shown = row.body if checked is None or row.edited else checked.text
         reads = draft_check.read_out(checked, row.body, edited=row.edited) if checked is not None else None
         only_reads = acknowledge.read_only_for(actor, row, deal)
-        sdr_first = (names.get(row.sender_id) or "Your SDR").split(" ")[0]
-        address = mains.get(row.sender_id) if row.sender_id else None
+        sdr_first = (names.get(who) or "Your SDR").split(" ")[0]
+        address = mains.get(who) if who else None
         return CycleCard(
-            sending_from=SendingFrom(kind=own_mailbox.OWN_KIND, email=address, note=None if address else "That person's Gmail isn't connected, so this can't go yet.", signature=signs.get(row.sender_id)) if is_email else None, message_check=reads,
+            sending_from=SendingFrom(kind=own_mailbox.OWN_KIND, email=address, note=None if address else "That person's Gmail isn't connected, so this can't go yet.", signature=signs.get(who)) if is_email else None, message_check=reads,
             id=row.id, type=row.channel, deal_id=deal.id, deal_name=deal.name, stage=deal.stage, stage_label=pipeline.label(deal.stage), account=accounts.get(deal.company_id), why=row.why, prompt_key=row.prompt_key, prompt_title=_title(row.prompt_key), prompt_version=row.prompt_version, status=row.status,
-            sender=PersonRef(id=row.sender_id, name=names.get(row.sender_id, "Former teammate")) if row.sender_id else None, to=row.to_emails or [], cc=row.cc_emails or [], subject=row.subject, body=shown, edited=row.edited, attachments=[CycleAttachment(**item) for item in row.attachments or []],
-            ae_checklist=row.ae_checklist or [], flags=row.flags or [], invite=row.invite, error=row.error, rewriting=row.drafting_run_id is not None, pricing_required=row.pricing_required, pricing_approved=row.pricing_approved_at is not None, pricing_first_approved=row.pricing_first_at is not None, pricing_waiting_on=_waiting_on(approvers, row.pricing_first_at, approver_names) if row.status == "needs_pricing" else None, can_approve_pricing=row.status == "needs_pricing" and _yours_to_approve(email, approvers, row.pricing_first_at),
-            can_act=not only_reads and (actor.is_admin or actor.user_id in (deal.assigned_to_id, deal.sdr_id, row.sender_id)), created_at=row.created_at,
+            sender=PersonRef(id=who, name=names.get(who, "Former teammate")) if who else None, to=row.to_emails or [], cc=row.cc_emails or [], subject=row.subject, body=shown, edited=row.edited, attachments=[CycleAttachment(**item) for item in row.attachments or []],
+            ae_checklist=row.ae_checklist or [], flags=_flags(row, who, names), invite=row.invite, error=row.error, rewriting=row.drafting_run_id is not None, pricing_required=row.pricing_required, pricing_approved=row.pricing_approved_at is not None, pricing_first_approved=row.pricing_first_at is not None, pricing_waiting_on=_waiting_on(approvers, row.pricing_first_at, approver_names) if row.status == "needs_pricing" else None, can_approve_pricing=row.status == "needs_pricing" and _yours_to_approve(email, approvers, row.pricing_first_at),
+            can_act=not only_reads and (actor.is_admin or actor.user_id in (deal.assigned_to_id, deal.sdr_id, who)), created_at=row.created_at,
             acknowledge_only=only_reads, copied_note=f"{sdr_first} sends this; you're copied" if only_reads else None,
             acknowledged_by=names.get(row.acknowledged_by_id) if row.acknowledged_by_id else None, acknowledged_at=row.acknowledged_at,
         )  # fmt: skip

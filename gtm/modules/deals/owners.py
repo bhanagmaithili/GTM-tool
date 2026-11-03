@@ -117,9 +117,13 @@ async def plan(session: AsyncSession, company_ids: Iterable[uuid.UUID] | None = 
 
 
 async def apply(session: AsyncSession, changes: list[Change], now: datetime, actor_id: uuid.UUID | None = None) -> int:
+    from gtm.modules.dealcycle import repoint  # the deal cycle imports this module
+
     for change in changes:
         await session.execute(update(DealRecord).where(DealRecord.id == change.deal_id).values(**change.taken, updated_at=now).execution_options(synchronize_session=False))
         await record(session, change.deal_id, change.taken, now, actor_id)
+    # Their waiting deal cycle drafts go from the new AE or SDR (3 Nov 2026).
+    await repoint.for_deals(session, [change.deal_id for change in changes], now)
     return len(changes)
 
 

@@ -23,8 +23,8 @@ NOT_YOURS = "Your SDR sends this, and you're copied. Acknowledge it instead."
 
 
 def sdr_sends(row: Any, deal: Any) -> bool:
-    """The SDR's own draft, on a deal whose AE is someone else."""
-    return deal.sdr_id is not None and deal.assigned_to_id is not None and deal.assigned_to_id != deal.sdr_id and row.sender_id == deal.sdr_id and row.prompt_key in SDR_SENDS
+    """The SDR's own draft, on a deal whose AE is someone else. It goes from whoever the SDR is now (repoint.py), whoever it was written for."""
+    return deal.sdr_id is not None and deal.assigned_to_id is not None and deal.assigned_to_id != deal.sdr_id and row.prompt_key in SDR_SENDS
 
 
 def read_only_for(actor: Actor, row: Any, deal: Any) -> bool:
@@ -35,7 +35,7 @@ def read_only_for(actor: Actor, row: Any, deal: Any) -> bool:
 def ae_only_reads(user_id: uuid.UUID) -> Any:
     """In SQL: the drafts this person, as the deal's AE, only reads."""
     d, deal = DealDraftRecord, DealRecord
-    return and_(deal.assigned_to_id == user_id, deal.sdr_id.is_not(None), deal.sdr_id != user_id, d.sender_id == deal.sdr_id, d.prompt_key.in_(SDR_SENDS))
+    return and_(deal.assigned_to_id == user_id, deal.sdr_id.is_not(None), deal.sdr_id != user_id, d.prompt_key.in_(SDR_SENDS))
 
 
 def refuse(actor: Actor, row: Any, deal: Any) -> None:

@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.gmail import Gmail, GmailError, build_raw, plain_links, with_signature
 from gtm.integrations.google_workspace import GoogleError, TokenSource, Workspace
-from gtm.modules.dealcycle import acknowledge, guards, intake, ladder, reading, singles, store, tell
+from gtm.modules.dealcycle import acknowledge, guards, intake, ladder, reading, repoint, singles, store, tell
 from gtm.modules.dealcycle.models import DealDocumentRecord, DealDraftRecord
 from gtm.modules.dealcycle.vocabulary import APPROVED, DOC_APPROVED, DOC_PENDING, DOC_READY, DOC_SKIPPED, DRAFT, EMAIL, FAILED, INVITE, ITEM_DRAFT, NEEDS_PRICING, OPEN_DRAFTS, SENDING, SENT, SKIPPED
 from gtm.modules.deals.models import DealRecord
@@ -77,6 +77,7 @@ async def _draft(session: AsyncSession, actor: Actor, draft_id: uuid.UUID) -> tu
 async def edit(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, body: CycleDraftEdit, now: datetime) -> DealDraftRecord:
     """A changed draft is looked at again: a price added or moved needs John or Rakesh, whatever they'd seen before."""
     row, deal = await _draft(session, actor, draft_id)
+    await repoint.repoint(session, row, deal, now)
     if row.status not in OPEN_DRAFTS:
         raise Conflict("It's already gone, or been skipped.")
     if body.subject is not None:
@@ -169,8 +170,11 @@ async def _reads_right(session: AsyncSession, row: DealDraftRecord) -> None:
 
 async def approve(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, now: datetime) -> DealDraftRecord:
     """A rep's click is the only thing that sends anything (rule 1). The worker sends it within a minute, from their own inbox."""
-    row, _ = await _draft(session, actor, draft_id)
+    row, deal = await _draft(session, actor, draft_id)
     await linkedin_settings.stop_if_out_of_date(session, actor.user_id)
+    # It goes from whoever sends it now, whoever it was written for.
+    await repoint.repoint(session, row, deal, now)
+    repoint.must_have_sender(row)
     if row.status == NEEDS_PRICING:
         raise Conflict("This one has pricing in it, so John or Rakesh has to approve it first.")
     if row.status != DRAFT:
@@ -336,6 +340,10 @@ async def run_sends(session: AsyncSession, gmail: Gmail, google: Workspace, toke
     await session.commit()
     sent = failed = 0
     for row in rows:
+        deal = await session.get(DealRecord, row.deal_id)
+        if deal is not None:
+            # Never from the mailbox of someone who's no longer the deal's AE or SDR.
+            await repoint.repoint(session, row, deal, now)
         everyone = [*(row.to_emails or []), *(row.cc_emails or [])]
         blocked = await session.scalar(select(ProspectRecord.email).where(ProspectRecord.do_not_contact.is_(True), ProspectRecord.email.in_(row.to_emails or [""])).limit(1))
         if blocked:
@@ -345,7 +353,7 @@ async def run_sends(session: AsyncSession, gmail: Gmail, google: Workspace, toke
             row.status, row.error = FAILED, BLOCKED_NOTE
             failed += 1
         elif row.sender_id is None:
-            row.status, row.error = FAILED, "This deal has nobody to send it."
+            row.status, row.error = FAILED, repoint.NOBODY
             failed += 1
         else:
             try:
