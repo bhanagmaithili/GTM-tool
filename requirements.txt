@@ -20,6 +20,8 @@ python-docx==1.1.2
 python-pptx==1.0.2
 lxml>=4.9.0
 celery[redis]==5.4.0
+# kombu 5.7 needs redis-py>=6.1, which celery 5.4's [redis] extra (<6) forbids.
+kombu==5.6.2
 PyJWT==2.15.1
 # Used directly for OAuth token encryption at rest; pinned rather than left to
 # arrive transitively via pywebpush/google-auth.
