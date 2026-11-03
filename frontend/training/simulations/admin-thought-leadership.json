@@ -1,0 +1,104 @@
+{
+  "id": "admin-thought-leadership",
+  "title": "Thought leadership (30 min)",
+  "personas": [
+    "admin"
+  ],
+  "feature": "thought-leadership",
+  "spec_sections": [
+    "47"
+  ],
+  "release": "v4.3",
+  "version": "v4.3",
+  "duration_min": 2,
+  "sandbox": "my_day_v1",
+  "routes": [
+    "/my-day"
+  ],
+  "summary": "Rakesh's daily list of posts worth a comment: investors, authors and big voices, with a competitor in the comments first.",
+  "learned": [
+    "What lands on the list",
+    "Competitor in the comments first",
+    "How items close or expire"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/my-day",
+      "text": "Posts by investors, authors and big voices on Beacon's themes come to one list for your daily 30 minutes of commenting.",
+      "action": "next",
+      "after": {
+        "update_sandbox": {
+          "set": {
+            "/api/v2/engage/mine": {
+              "engage": [],
+              "thought_leadership": [
+                {
+                  "id": "00000000-0000-4000-8000-00000000000b1",
+                  "kind": "post",
+                  "route": "rakesh",
+                  "high_intent": false,
+                  "deal_risk": false,
+                  "priority": 2,
+                  "account": null,
+                  "person_name": "Gokul Rajaram",
+                  "person_url": "https://www.linkedin.com/in/example/",
+                  "post_url": "https://www.linkedin.com/feed/update/urn:li:activity:7390000000000000001/",
+                  "post_author": "Gokul Rajaram",
+                  "post_text": "Outcomes beat outputs. The best teams measure customer value, not activity.",
+                  "why": "An investor's post on Beacon's theme, with a competitor pitching in the comments.",
+                  "engage_angle": "Say how implementation is where outcomes are won or lost.",
+                  "engaged_by": [
+                    {
+                      "name": "A competitor's CEO",
+                      "company": "Rocketlane",
+                      "kind": "competitor_comment",
+                      "comment": "This is exactly why we built Nitro."
+                    }
+                  ],
+                  "created_at": "2026-11-03T16:00:00Z"
+                },
+                {
+                  "id": "00000000-0000-4000-8000-00000000000b2",
+                  "kind": "post",
+                  "route": "rakesh",
+                  "high_intent": false,
+                  "deal_risk": false,
+                  "priority": 3,
+                  "account": null,
+                  "person_name": "Rod Cherkas",
+                  "person_url": "https://www.linkedin.com/in/example/",
+                  "post_url": "https://www.linkedin.com/feed/update/urn:li:activity:7390000000000000001/",
+                  "post_author": "Rod Cherkas",
+                  "post_text": "Why onboarding never ends.",
+                  "why": "An author on never-ending onboarding.",
+                  "engage_angle": "Share one example from a customer.",
+                  "engaged_by": [],
+                  "created_at": "2026-11-03T16:00:00Z"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "s2",
+      "target": "thought-leadership",
+      "text": "At most 15 show at once. A post where a competitor is pitching in the comments comes first, then by priority.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "target": "engage-row-0",
+      "text": "You see who from the competitor commented and what they said, why the post fits, and a talking point. Open post and Write comment take you to LinkedIn. You write the comment.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "target": "engage-row-1",
+      "text": "Done closes it. Watchtower also closes it when it sees your own comment or reaction. An item you don't get to is kept today and tomorrow, then it expires. Nothing is sent for you.",
+      "action": "next"
+    }
+  ]
+}

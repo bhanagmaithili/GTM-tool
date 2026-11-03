@@ -12,7 +12,7 @@ function webUrl(value: string | null | undefined): string | undefined {
   return value && /^https:\/\/(www\.)?linkedin\.com\//i.test(value) ? value : undefined;
 }
 
-function Row({ row, index, onDone }: { row: EngageRow; index: number; onDone: (row: EngageRow) => void }) {
+function Row({ row, index, ownList, onDone }: { row: EngageRow; index: number; ownList: boolean; onDone: (row: EngageRow) => void }) {
   const competitors = row.engaged_by.filter((who) => COMPETITOR.has(who.kind) && who.comment);
   const profile = webUrl(row.person_url);
   const post = webUrl(row.post_url);
@@ -36,7 +36,13 @@ function Row({ row, index, onDone }: { row: EngageRow; index: number; onDone: (r
         <p className="text-xs text-fg-muted">The post is a competitor's, so don't engage on it: like or comment on one of this person's own recent posts.</p>
       ) : null}
       <div className="flex flex-wrap items-center gap-2 pt-0.5">
-        {profile ? (
+        {ownList && post ? (
+          <Button asChild size="sm" variant="secondary">
+            <a href={post} target="_blank" rel="noreferrer noopener">
+              Open post
+            </a>
+          </Button>
+        ) : profile ? (
           <Button asChild size="sm" variant="secondary">
             <a href={profile} target="_blank" rel="noreferrer noopener">
               Open profile
@@ -58,7 +64,7 @@ function Row({ row, index, onDone }: { row: EngageRow; index: number; onDone: (r
   );
 }
 
-function List({ title, rows, tour, onDone }: { title: string; rows: EngageRow[]; tour: string; onDone: (row: EngageRow) => void }) {
+function List({ title, rows, tour, ownList = false, onDone }: { title: string; rows: EngageRow[]; tour: string; ownList?: boolean; onDone: (row: EngageRow) => void }) {
   if (!rows.length) return null;
   return (
     <Card data-tour={tour}>
@@ -73,7 +79,7 @@ function List({ title, rows, tour, onDone }: { title: string; rows: EngageRow[];
       <CardBody className="p-0">
         <ul className="divide-y divide-line-subtle">
           {rows.map((row, index) => (
-            <Row key={row.id} row={row} index={index} onDone={onDone} />
+            <Row key={row.id} row={row} index={index} ownList={ownList} onDone={onDone} />
           ))}
         </ul>
       </CardBody>
@@ -101,7 +107,7 @@ export function EngageOnLinkedIn() {
   return (
     <>
       <List title="Engage on LinkedIn" rows={data.engage} tour="engage-on-linkedin" onDone={(row) => void done(row)} />
-      <List title="Thought leadership (30 min)" rows={data.thought_leadership} tour="thought-leadership" onDone={(row) => void done(row)} />
+      <List title="Thought leadership (30 min)" rows={data.thought_leadership} tour="thought-leadership" ownList onDone={(row) => void done(row)} />
     </>
   );
 }

@@ -38,3 +38,11 @@ CLASSIFY_WAITS = timedelta(minutes=30)
 CLASSIFY_ATTEMPTS = 5
 CATEGORIES = ("high_intent", "warm_up", "thought_leadership", "market_intel", "ignore")
 CLASSIFY_ROUTES = ("account_owner", "ae_sdr", "sdr_only", "rakesh", "intel_digest", "sourcing", "ignore")
+
+# Who gets Rakesh's Thought leadership list and the weekly Market intel digest (47.3). The list shows at most 15 at once.
+RAKESH_EMAIL = "rakesh@beacon.li"
+THOUGHT_LEADERSHIP_SHOWN = 15
+# An item is on the list the day it arrives and the next day, then it expires. Days are Rakesh's.
+LIST_ZONE = "America/Los_Angeles"
+DIGEST_EVENT = "linkedin.market_intel"
+DIGEST_WEEKDAY, DIGEST_HOUR = 0, 8

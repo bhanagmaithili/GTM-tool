@@ -54,6 +54,7 @@ export function WatchListCard() {
     <div className="flex flex-col gap-4">
       <SettingsCard
         title="LinkedIn watch list"
+        tour="linkedin-watch-list"
         icon={<Eye aria-hidden className="size-4 text-fg-muted" />}
         status={<Badge tone={room ? "neutral" : "warning"}>{`${view.active} of ${view.max_active} active`}</Badge>}
         description="The competitors and influencers Watchtower reads on LinkedIn: the posts they comment on come into the CRM. Watchtower uses the list as it is at its next read."
@@ -150,7 +151,7 @@ export function WatchListCard() {
             Removed, with the posts they found kept: {archived.map((profile) => profile.name).join(", ")}. Add the same address again to bring one back.
           </p> : null}
       </SettingsCard>
-      <SettingsCard title="History" description="Every change to the watch list, newest first.">
+      <SettingsCard title="History" tour="linkedin-watch-history" description="Every change to the watch list, newest first.">
         <ul className="divide-y divide-line-subtle text-sm">
           {view.history.map((event, index) => (
             <li key={index} className="flex flex-wrap justify-between gap-2 px-4 py-2">

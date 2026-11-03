@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.linkedin_watch.models import EngageItemRecord, EngagementRecord, PostRecord
 from gtm.modules.linkedin_watch.schemas import EngageAck, EngageCheck, EngageChecks, EngagedBy, EngageList, EngageResult, EngageRow
-from gtm.modules.linkedin_watch.vocabulary import COMPETITOR_KINDS, SLACK, THOUGHT_LEADERSHIP, age_of
+from gtm.modules.linkedin_watch.vocabulary import COMPETITOR_KINDS, SLACK, THOUGHT_LEADERSHIP, THOUGHT_LEADERSHIP_SHOWN, age_of
 from gtm.platform.errors import NotFound
 from gtm.platform.schemas import PersonRef
 
@@ -50,8 +50,10 @@ async def mine(session: AsyncSession, user_id: uuid.UUID, now: datetime, *, show
         for row in (await session.scalars(select(EngagementRecord).where(EngagementRecord.post_ref.in_({post.id for _, post, _ in rows})).order_by(EngagementRecord.seen_at))).all():
             # The competitor's comment is what gives the rep the context (47.3).
             engaged.setdefault(row.post_ref, []).append(EngagedBy(name=row.who_name, company=row.who_company, kind=row.kind, comment=row.comment_snippet))
-    shown = [_row(item, post, account, engaged.get(post.id, [])) for item, post, account in rows]
-    return EngageList(engage=[row for row in shown if row.route != THOUGHT_LEADERSHIP], thought_leadership=[row for row in shown if row.route == THOUGHT_LEADERSHIP])
+    shown = [_row(item, post, account, engaged.get(post.id, [])) for item, post, account in rows if item.route != THOUGHT_LEADERSHIP]
+    # Rakesh's list: a competitor in the comments first, then priority, then newest. At most 15 at a time (47.3).
+    own = sorted((row for row in rows if row[0].route == THOUGHT_LEADERSHIP), key=lambda row: (not row[1].competitor_present, row[0].priority, -row[0].created_at.timestamp()))
+    return EngageList(engage=shown, thought_leadership=[_row(item, post, account, engaged.get(post.id, [])) for item, post, account in own[:THOUGHT_LEADERSHIP_SHOWN]])
 
 
 def _row(item: EngageItemRecord, post: PostRecord, account: str | None, engaged: list[EngagedBy]) -> EngageRow:
