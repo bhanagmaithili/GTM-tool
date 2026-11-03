@@ -137,7 +137,8 @@ def _ids_or_unassigned(col, values: tuple[str, ...]):
     if ids:
         clauses.append(col.in_(ids))
     if UNASSIGNED in values:
-        clauses.append(col.is_(None))
+        # Someone who's left owns nothing, so their accounts need an owner too (spec 45.5).
+        clauses.append(or_(col.is_(None), ~exists().where(UserRecord.id == col, UserRecord.is_active.is_(True))))
     return or_(*clauses) if clauses else None
 
 

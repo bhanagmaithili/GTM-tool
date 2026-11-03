@@ -1,7 +1,7 @@
 """The one-time deal owner clean-up (spec 45.3). Shows what it would do unless told to apply.
 
-Every deal whose owner is empty or someone who's left takes its account's AE, and one whose SDR has left takes the account's SDR.
-One someone set stays, an empty SDR stays (it's sourcing credit), and a won or lost deal stays as it was.
+Every deal whose owner is empty or someone who's left takes its account's AE, and one whose SDR has left takes the account's SDR. A slot pointing at someone the CRM no longer has at all, which the account can't fill, is cleared (spec 45.5).
+One someone set stays, an empty SDR stays (it's sourcing credit), and a won or lost deal keeps whose it was, unless that's someone the CRM no longer has.
 What the account can't fill is left for Annie, and listed.
 
     python -m gtm.tools.deal_owner_cleanup            # what would change, changing nothing
@@ -60,11 +60,16 @@ async def run(session, *, apply: bool) -> list[str]:
     left = [row for row in rows if row.pipeline_type == "deal" and owners.live(row.stage) and filled.get(row.id, {}).get("assigned_to_id", row.assigned_to_id) not in here]
     out += ["", f"Live deals still with no owner, for Annie: {len(left)}"]
     out += [f"  {row.name} | {row.stage} | {row.account or 'no account'} | owner: {who(row.assigned_to_id)}" for row in left]
-    gone = [row for row in rows if row.sdr_id is not None and row.sdr_id not in here and "sdr_id" not in filled.get(row.id, {})]
-    out += ["", f"SDR is someone who's left, and stays as the account has no SDR or the deal was won or lost: {len(gone)}"]
+    # Someone the CRM no longer has at all, and the account can't fill: never kept (spec 45.5).
+    cleared = [owners.Change(c.deal_id, {k: v for k, v in c.taken.items() if k not in filled.get(c.deal_id, {})}) for c in await owners.dangling(session)]
+    cleared = [change for change in cleared if change.taken]
+    out += ["", f"Pointing at someone the CRM no longer has, cleared: {len(cleared)}"]
+    out += [f"  {by_id[c.deal_id].name} | {by_id[c.deal_id].stage} | {by_id[c.deal_id].account or 'no account'} | {' and '.join(slot for key, slot in _SLOTS if key in c.taken)}: {who(getattr(by_id[c.deal_id], next(iter(c.taken))))} -> empty" for c in cleared]
+    gone = [row for row in rows if row.sdr_id in people and row.sdr_id not in here and "sdr_id" not in filled.get(row.id, {})]
+    out += ["", f"SDR was deactivated and stays, shown as Former user, as the account has no SDR or the deal was won or lost: {len(gone)}"]
     out += [f"  {row.name} | {row.stage} | {row.account or 'no account'} | SDR: {who(row.sdr_id)}" for row in gone]
     if apply:
-        await owners.apply(session, changes, utc_now_naive())
+        await owners.apply(session, changes + cleared, utc_now_naive())
     return out
 
 

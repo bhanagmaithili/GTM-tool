@@ -5,6 +5,8 @@
  * OpenAPI spec version: 2
  */
 import type { SendLimitsDownloadLink } from './sendLimitsDownloadLink';
+import type { SendLimitsDownloadNotes } from './sendLimitsDownloadNotes';
+import type { SendLimitsDownloadVersion } from './sendLimitsDownloadVersion';
 
 export interface SendLimits {
   /**
@@ -19,6 +21,10 @@ export interface SendLimits {
   daily_message_cap: number;
   /** The Google Drive link of the Watchtower zip. */
   download_link?: SendLimitsDownloadLink;
+  /** What's new in it, in a line or two. */
+  download_notes?: SendLimitsDownloadNotes;
+  /** Which version that file is (spec 42.4). */
+  download_version?: SendLimitsDownloadVersion;
   enabled: boolean;
   /** @pattern ^\d{2}:\d{2}$ */
   hours_end: string;

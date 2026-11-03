@@ -13,6 +13,7 @@ from datetime import date, datetime, timedelta
 from typing import Any
 
 from gtm.modules.deals.name_check import needs_a_look
+from gtm.modules.deals.owners import FORMER
 from gtm.modules.dealcycle.vocabulary import NO_MOMENTUM_STAGES
 from gtm.modules.intent.vocabulary import JUNK_TAG
 
@@ -81,8 +82,10 @@ class DealFilters:
     account_id: uuid.UUID | None = None
 
 
-def _slot(values: tuple[str, ...], person: uuid.UUID | None) -> bool:
-    return (UNASSIGNED in values) if person is None else str(person) in values
+def _slot(values: tuple[str, ...], person: Any) -> bool:
+    """Someone who's left counts as nobody (spec 45.5), though their own id still finds their deals."""
+    gone = person is None or person.name == FORMER
+    return (gone and UNASSIGNED in values) or (person is not None and str(person.id) in values)
 
 
 def no_meeting_date(card: Any) -> bool:
@@ -121,9 +124,9 @@ def matches(card: Any, f: DealFilters, today: date) -> bool:
     if f.stages and card.stage not in f.stages:
         return False
     # The person, not the column: an id left behind by someone who no longer exists shows nobody, so it's Unassigned.
-    if f.owners and not _slot(f.owners, card.owner.id if card.owner else None):
+    if f.owners and not _slot(f.owners, card.owner):
         return False
-    if f.sdrs and not _slot(f.sdrs, card.sdr.id if card.sdr else None):
+    if f.sdrs and not _slot(f.sdrs, card.sdr):
         return False
     if f.geographies:
         geo = region(card.geography)

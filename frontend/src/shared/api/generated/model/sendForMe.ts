@@ -5,9 +5,11 @@
  * OpenAPI spec version: 2
  */
 import type { SendForMeDownloadUrl } from './sendForMeDownloadUrl';
+import type { SendForMeLatestVersion } from './sendForMeLatestVersion';
 import type { SendForMeMode } from './sendForMeMode';
 import type { SendForMePausedUntil } from './sendForMePausedUntil';
 import type { SendForMeVersion } from './sendForMeVersion';
+import type { SendForMeWhatsNew } from './sendForMeWhatsNew';
 
 /**
  * What My day needs.
@@ -18,6 +20,8 @@ export interface SendForMe {
   connected: boolean;
   /** Downloads the Watchtower zip straight to their computer. */
   download_url?: SendForMeDownloadUrl;
+  /** The version the admin's file is. */
+  latest_version?: SendForMeLatestVersion;
   /** The version to update to. */
   min_version?: string;
   mode: SendForMeMode;
@@ -25,8 +29,11 @@ export interface SendForMe {
   /** Approved steps are waiting, it's working hours, and Watchtower hasn't checked in during the last hour. */
   open_linkedin: boolean;
   paused_until: SendForMePausedUntil;
+  /** A newer file than theirs is there, though theirs still sends. */
+  update_available?: boolean;
   /** Their Watchtower is older than the minimum, so nothing goes out until they update it. */
   update_required?: boolean;
   /** The version they're on. */
   version?: SendForMeVersion;
+  whats_new?: SendForMeWhatsNew;
 }

@@ -222,3 +222,5 @@ class DealDetail(DealCard):
     meddpicc: Meddpicc
     stakeholders: list[Stakeholder]
     journey: list[StageVisit]
+    owner_follows_account: bool = Field(False, description="It's live and on an account, so a new AE or SDR here goes on the account too (spec 45.5).")
+    other_live_deals: int = Field(0, description="The account's other live deals, which take it as well.")

@@ -23,7 +23,8 @@ DEFAULTS: dict[str, Any] = {
     "enabled": False,
     "daily_connect_cap": 15, "weekly_connect_cap": 70, "daily_message_cap": 30, "min_delay_s": 45, "max_delay_s": 120, "break_after_min": 8, "break_after_max": 12, "break_min_s": 300, "break_max_s": 600,
     "hours_start": "08:00", "hours_end": "18:00", "pending_invite_cap": 400, "withdraw_after_days": 21, "min_version": "0.3.3",
-    "download_link": "https://drive.google.com/file/d/1sDPDzCi0wio9W88NZtODoYUSyl7Xr4pw/view",
+    # Where reps download Watchtower, which version that file is, and what's new in it. Only an admin sets these: no link is built in (spec 42.5).
+    "download_link": None, "download_version": None, "download_notes": None,
 }  # fmt: skip
 HARD_MAX = {"daily_connect_cap": 25, "weekly_connect_cap": 90, "daily_message_cap": 40}
 MIN_DELAY_FLOOR = 30

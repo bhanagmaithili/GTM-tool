@@ -3,11 +3,12 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { MeRead, MyMailboxes } from "@/shared/api/generated/model";
+import type { MeRead, MyMailboxes, WatchtowerCard } from "@/shared/api/generated/model";
 import type { PersonalSync } from "@/shared/api/legacyIntegrations";
 import { toast, TooltipProvider } from "@/shared/ui";
 import { ConnectionsSection } from "./ConnectionsSection";
 import { connectors, nextStep } from "./connections";
+import { oldExtensionToo, watchtowerConnector } from "./watchtower";
 
 const status = vi.hoisted(() => ({ current: null as PersonalSync | null }));
 const personalSync = vi.hoisted(() => vi.fn(async () => status.current));
@@ -18,6 +19,20 @@ vi.mock("@/shared/api/generated/mailboxes/mailboxes", () => ({
 }));
 vi.mock("@/shared/lib/push", () => ({ listPushDevices: async () => [], getSubscriptionState: vi.fn(), enablePush: vi.fn(), disablePush: vi.fn() }));
 vi.mock("@/features/settings/mailboxes/NeverLogCard", () => ({ NeverLogCard: () => null }));
+const watchtower = vi.hoisted(() => ({ current: undefined as WatchtowerCard | undefined }));
+vi.mock("@/shared/api/generated/linkedin-send/linkedin-send", () => ({
+  useGetMyWatchtowerCard: () => ({ data: watchtower.current }),
+  reportWatchtowerDownloadTrouble: vi.fn(),
+}));
+vi.mock("@/features/training/TrainingProvider", () => ({ useTraining: () => ({ active: false, starting: false, run: vi.fn() }) }));
+
+const DOWNLOAD = "https://drive.google.com/uc?export=download&id=adminfile";
+function card(change: Partial<WatchtowerCard> = {}): WatchtowerCard {
+  return {
+    state: "running", version: "0.3.4", min_version: "0.3.4", checked_in_at: "2026-11-03T18:00:00Z", hours: "8 am to 6 pm US Eastern", connects_today: 3, connect_cap: 15,
+    off_reason: null, download_url: DOWNLOAD, latest_version: "0.3.4", whats_new: null, update_available: false, salesnav: null, ...change,
+  };
+}
 vi.mock("@/shared/ui", async (original) => ({ ...(await original<typeof import("@/shared/ui")>()), toast: { success: vi.fn(), error: vi.fn() } }));
 
 const ME: MeRead = { id: "u1", email: "ana@beacon.li", name: "Ana", role: "sdr", is_admin: false, impersonated_by: null, capabilities: [], flags: [] };
@@ -37,12 +52,47 @@ function renderSection() {
 
 describe("connections", () => {
   it("say what each one needs, and send everything Google covers through one sign-in", () => {
-    const none = connectors({ sync: { connected: false, backfill_completed: false }, mailboxes: undefined, phones: 0, extension: null });
-    expect(none.map((c) => [c.key, c.label])).toEqual([["google", "Not connected"], ["calendar", "Comes with Google"], ["send", "Comes with Google"], ["phone", "Not set up"], ["extension", "Not installed"]]);
+    const none = connectors({ sync: { connected: false, backfill_completed: false }, mailboxes: undefined, phones: 0, watchtower: card({ state: "not_installed", download_url: null }) });
+    expect(none.map((c) => [c.key, c.label])).toEqual([["google", "Not connected"], ["calendar", "Comes with Google"], ["send", "Comes with Google"], ["phone", "Not set up"], ["watchtower", "Not installed"]]);
     expect(nextStep(none)?.action).toEqual({ label: "Connect Google", kind: "google" });
-    const noSend = connectors({ sync: { ...HEALTHY, has_send_scope: false }, mailboxes: undefined, phones: 1, extension: "0.1.0" });
+    const noSend = connectors({ sync: { ...HEALTHY, has_send_scope: false }, mailboxes: undefined, phones: 1, watchtower: card() });
     expect(nextStep(noSend)).toMatchObject({ key: "send", action: { label: "Allow sending", kind: "google" } });
-    expect(connectors({ sync: HEALTHY, mailboxes: { state: "attention", mailboxes: [] }, phones: 1, extension: null })[0]).toMatchObject({ label: "A mailbox needs you", ready: false });
+    expect(connectors({ sync: HEALTHY, mailboxes: { state: "attention", mailboxes: [] }, phones: 1, watchtower: undefined })[0]).toMatchObject({ label: "A mailbox needs you", ready: false });
+  });
+
+  it("read Watchtower's state from the server, with Download right on the card", () => {
+    expect(watchtowerConnector(card())).toMatchObject({ title: "Watchtower (Chrome extension)", label: "Running", tone: "green", ready: true });
+    expect(watchtowerConnector(card({ state: "not_installed" })).action).toEqual({ label: "Download Watchtower", short: "Download", kind: "download", href: DOWNLOAD });
+    expect(watchtowerConnector(card({ state: "update_needed", download_url: null }))).toMatchObject({ label: "Update needed", tone: "amber", action: { label: "How to update", kind: "details" } });
+    expect(watchtowerConnector(card({ state: "not_running" }))).toMatchObject({ label: "Not running", tone: "amber", ready: false });
+    expect(watchtowerConnector(card({ update_available: true, latest_version: "0.3.5" })).action).toMatchObject({ label: "Download Watchtower 0.3.5", short: "Download 0.3.5", kind: "download" });
+    expect(watchtowerConnector(card()).does).not.toMatch(/company websites/);
+    expect(oldExtensionToo("2.1.0", card())).toBe(true);
+    expect(oldExtensionToo("0.3.4", card())).toBe(false);
+  });
+
+  it("show an SDR the Watchtower card with Download from the admin's link, or say there isn't one", async () => {
+    status.current = HEALTHY;
+    watchtower.current = card({ state: "not_installed", checked_in_at: null, version: null });
+    renderSection();
+    expect(await screen.findByText("Watchtower (Chrome extension)")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Download Watchtower/ })).toBeInTheDocument();  // On the card itself.
+    await userEvent.click(screen.getByRole("button", { name: "Show Watchtower (Chrome extension) details" }));
+    const downloads = screen.getAllByRole("link", { name: /Download Watchtower/ });
+    expect(downloads).toHaveLength(2);
+    expect(downloads.every((link) => link.getAttribute("href") === DOWNLOAD)).toBe(true);
+    expect(screen.getByText(/Load unpacked/)).toBeInTheDocument();
+    expect(screen.queryByText(/company websites/)).toBeNull();
+  });
+
+  it("say so when an admin hasn't set a download link", async () => {
+    status.current = HEALTHY;
+    watchtower.current = card({ state: "not_installed", download_url: null, checked_in_at: null, version: null });
+    renderSection();
+    await userEvent.click(await screen.findByRole("button", { name: "Show Watchtower (Chrome extension) details" }));
+    expect(screen.getByText("No download link yet. Ask an admin.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "How to install" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Download Watchtower/ })).toBeNull();
   });
 
   it("open on the first thing to fix, and Sync now waits for the run it asked for", async () => {

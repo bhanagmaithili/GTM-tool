@@ -4,10 +4,10 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.deals import meddpicc, stage_notes
+from gtm.modules.deals import meddpicc, owners, stage_notes
 from gtm.modules.deals.board import Card, attach_engagement, load_cards, to_card
 from gtm.platform import account_check
 from gtm.modules.deals.models import DealContactRecord, DealRecord, StageHistoryRecord
@@ -121,8 +121,19 @@ async def get_deal(session: AsyncSession, deal_id: uuid.UUID) -> DealDetail:
         external_source=d.external_source,
         close_reason=qualification.get("close_reason"), close_reason_detail=qualification.get("close_reason_detail"),
         meddpicc=_meddpicc(qualification), stakeholders=await _stakeholders(session, d.id),
-        journey=await _journey(session, card, settings),
+        journey=await _journey(session, card, settings), **await _owner_sync(session, d),
     )  # fmt: skip
+
+
+async def _owner_sync(session: AsyncSession, deal: DealRecord) -> dict[str, Any]:
+    """Whether a new AE or SDR here goes on the account, and to how many other live deals (spec 45.5)."""
+    if deal.company_id is None or deal.pipeline_type != "deal" or not owners.live(deal.stage):
+        return {"owner_follows_account": False, "other_live_deals": 0}
+    others = await session.scalar(
+        select(func.count()).select_from(DealRecord)
+        .where(DealRecord.company_id == deal.company_id, DealRecord.id != deal.id, DealRecord.deleted_at.is_(None), DealRecord.pipeline_type == "deal", DealRecord.stage.not_in(owners.NOT_OPEN))
+    )  # fmt: skip
+    return {"owner_follows_account": True, "other_live_deals": int(others or 0)}
 
 
 def qualification_changes(before: Any, after: Any) -> dict[str, dict[str, object]]:

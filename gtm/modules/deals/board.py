@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from gtm.modules.accounts.models import AccountRecord
-from gtm.modules.deals import meddpicc, stage_notes
+from gtm.modules.deals import meddpicc, owners, stage_notes
 from gtm.modules.deals.filters import UNKNOWN_SOURCE, DealFilters, close_date_passed, matches, matches_engagement, needs_attention, no_meeting_date, region
 from gtm.modules.deals.name_check import needs_a_look
 from gtm.modules.deals.models import DealContactRecord, DealRecord
@@ -129,8 +129,8 @@ async def load_cards(session: AsyncSession, settings: PipelineSettings, *, accou
         cards.append(Card(
             deal=deal,
             account_name=account_name,
-            owner=PersonRef(id=owner_user.id, name=owner_user.name) if owner_user else None,
-            sdr=PersonRef(id=sdr_user.id, name=sdr_user.name) if sdr_user else None,
+            owner=owners.ref(owner_user, deal.assigned_to_id),
+            sdr=owners.ref(sdr_user, deal.sdr_id),
             contact_count=int(count or 0),
             is_closed=deal.stage in closed,
             days_in_stage=(now - entered).days if entered else 0,

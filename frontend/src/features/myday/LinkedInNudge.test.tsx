@@ -23,7 +23,14 @@ describe("My day's LinkedIn notice", () => {
   it("says who to ask when no link is set", () => {
     state.data = { update_required: true, min_version: "0.3.3", version: "0.3.0", download_url: null, open_linkedin: false, approved: 0 };
     render(<LinkedInNudge />);
-    expect(screen.getByRole("status")).toHaveTextContent("Ask an admin to add it");
+    expect(screen.getByRole("status")).toHaveTextContent("No download link yet. Ask an admin.");
+  });
+
+  it("says a newer Watchtower is out, with Download, while theirs still sends", () => {
+    state.data = { update_required: false, update_available: true, latest_version: "0.3.5", version: "0.3.4", whats_new: "Makes the Beacon Watch list.", download_url: "https://drive.google.com/uc?export=download&id=file1", open_linkedin: false, approved: 0 };
+    render(<LinkedInNudge />);
+    expect(screen.getByRole("status")).toHaveTextContent("Watchtower 0.3.5 is out");
+    expect(screen.getByRole("link", { name: /Download/ })).toHaveAttribute("href", "https://drive.google.com/uc?export=download&id=file1");
   });
 
   it("says nothing when it's current and nothing's waiting", () => {

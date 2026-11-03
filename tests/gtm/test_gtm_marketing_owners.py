@@ -205,7 +205,9 @@ async def test_the_marketing_role_never_sets_a_shared_accounts_sourcing_pair(api
     from app.models.user import User
 
     marketer_id = await make_user(db_session, role="marketing")
-    sourcing_sdr, m_sdr, other = [await make_user(db_session, role="sdr", name=name) for name in ("Sourcing SDR", "Marketing SDR", "Other SDR")]
+    sourcing_sdr, m_sdr = [await make_user(db_session, role="sdr", name=name) for name in ("Sourcing SDR", "Marketing SDR")]
+    # An AE, as the bulk below makes them the marketing AE, and an SDR can only be an SDR (spec 45.5).
+    other = await make_user(db_session, role="ae", name="Other AE")
     shared = await make_account(db_session, name="Shared Co", sdr_id=sourcing_sdr, marketing_shared_at=NOW)
     sourcing = await make_prospect(db_session, shared, sdr_id=sourcing_sdr)
     lead = await make_prospect(db_session, shared, lead_origin="marketing")

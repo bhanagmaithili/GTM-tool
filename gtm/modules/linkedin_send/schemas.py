@@ -103,7 +103,9 @@ class SendLimits(BaseModel):
     hours_end: str = Field(pattern=r"^\d{2}:\d{2}$")
     pending_invite_cap: int = Field(ge=0)
     min_version: str = Field(DEFAULTS["min_version"], pattern=r"^\d+\.\d+\.\d+$", description="The oldest Watchtower that gets queue items.")
-    download_link: str | None = Field(DEFAULTS["download_link"], max_length=2000, description="The Google Drive link of the Watchtower zip.")
+    download_link: str | None = Field(None, max_length=2000, description="The Google Drive link of the Watchtower zip.")
+    download_version: str | None = Field(None, pattern=r"^\d+\.\d+\.\d+$", description="Which version that file is (spec 42.4).")
+    download_notes: str | None = Field(None, max_length=300, description="What's new in it, in a line or two.")
 
 
 class SendWarning(BaseModel):
@@ -137,6 +139,9 @@ class SendOverview(BaseModel):
     limits: SendLimits
     hard_max: dict[str, int]
     people: list[SendRepView]
+    download_url: str | None = Field(None, description="What Download fetches, so an admin can try it.")
+    download_saved_by: PersonRef | None = None
+    download_saved_at: UtcDatetime | None = None
 
 
 class SendRepChange(BaseModel):
@@ -158,6 +163,36 @@ class SendForMe(BaseModel):
     min_version: str = Field(DEFAULTS["min_version"], description="The version to update to.")
     version: str | None = Field(None, description="The version they're on.")
     download_url: str | None = Field(None, description="Downloads the Watchtower zip straight to their computer.")
+    latest_version: str | None = Field(None, description="The version the admin's file is.")
+    whats_new: str | None = None
+    update_available: bool = Field(False, description="A newer file than theirs is there, though theirs still sends.")
+
+
+class SalesNavLine(BaseModel):
+    last_sync_at: UtcDatetime | None
+    calibrated: bool
+    saves_on: bool
+
+
+WatchtowerState = Literal["not_installed", "update_needed", "off", "running", "not_running", "resting"]
+
+
+class WatchtowerCard(BaseModel):
+    """Settings → Connections, for anyone: how their Watchtower is doing, from what it last told the server (spec 42.1)."""
+
+    state: WatchtowerState
+    version: str | None
+    min_version: str
+    checked_in_at: UtcDatetime | None
+    hours: str = Field(description="When it sends: \"8 am to 6 pm US Eastern\", or \"any time\".")
+    connects_today: int
+    connect_cap: int
+    off_reason: str | None = Field(None, description="Who turned LinkedIn sending off, when it's off.")
+    download_url: str | None
+    latest_version: str | None
+    whats_new: str | None
+    update_available: bool
+    salesnav: SalesNavLine | None
 
 
 class SendTyped(BaseModel):

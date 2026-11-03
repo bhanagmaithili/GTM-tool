@@ -346,6 +346,24 @@ async def _begin_stage_transition(
     return updates
 
 
+async def _not_an_sdr(session, user_id) -> None:
+    """An AE can also be an SDR, but an SDR can only be an SDR (spec 45.5)."""
+    person = await session.get(User, user_id) if user_id else None
+    if person is not None and (person.role or "").lower() == deal_owners.SDR_ROLE:
+        raise ValidationError(deal_owners.NOT_AN_AE)
+
+
+async def _owners_to_account(session, deal: Deal, changed: dict) -> None:
+    """A new AE or SDR on a live deal goes on its account, and so on the account's other live deals (spec 45.5)."""
+    from app.services.sdr_reassignment import deal_owner_to_account
+
+    if deal.pipeline_type != "deal" or not deal_owners.live(deal.stage):
+        return
+    for key, is_sdr in (("assigned_to_id", False), ("sdr_id", True)):
+        if changed.get(key):
+            await deal_owner_to_account(session, deal, is_sdr=is_sdr)
+
+
 async def _finish_stage_transition(session, deal: Deal, *, source: str, at: datetime) -> None:
     """Side effects of a move, once the deal row carries its new stage."""
     if deal_owners.live(deal.stage):
@@ -573,6 +591,7 @@ async def create_deal(payload: DealCreate, session: DBSession, _user: CurrentUse
     # analytics and stakeholder linking have an anchor (Annie 2026-06-17).
     if not data.get("company_id"):
         raise ValidationError("A company is required to create a deal.")
+    await _not_an_sdr(session, data.get("assigned_to_id"))
 
     # Same account + same name (case-insensitive) as a live deal — almost
     # always an accidental duplicate (a rep manually creating a deal for a
@@ -773,6 +792,8 @@ async def bulk_update_deals(
         raise ValidationError("deal_ids is required")
     if len(payload.deal_ids) > 200:
         raise ValidationError("Too many deals in one bulk update (max 200)")
+    if payload.reassign:
+        await _not_an_sdr(session, payload.assigned_to_id)
 
     repo = DealRepository(session)
     now = datetime.utcnow()
@@ -868,6 +889,7 @@ async def bulk_update_deals(
         if stage_changed:
             await _finish_stage_transition(session, upd, source="bulk_update", at=now)
             moves.append(_StageMove(upd.name, previous_stage, upd.stage, now))
+        await _owners_to_account(session, upd, update_data)
 
     await session.commit()
     for deal_id, new_stage in updated_ids:
@@ -910,6 +932,8 @@ async def update_deal(
     if not can_see_deal(deal, _user, view_all):
         raise NotFoundError(f"Deal {deal_id} not found")
     update_data = payload.model_dump(exclude_unset=True)
+    also_account = update_data.pop("also_account", True)
+    await _not_an_sdr(session, update_data.get("assigned_to_id"))
     # Not columns: the win/loss reason travels beside a stage change, exactly
     # as on PATCH /deals/{id}/stage.
     close_reason = update_data.pop("reason", None)
@@ -1064,6 +1088,8 @@ async def update_deal(
 
     if stage_changed:
         await _finish_stage_transition(session, updated, source="deal_update", at=now)
+    if also_account:
+        await _owners_to_account(session, updated, update_data)
 
     if changes:
         activity = Activity(
