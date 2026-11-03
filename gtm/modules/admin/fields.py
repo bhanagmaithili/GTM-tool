@@ -44,6 +44,11 @@ def fingerprint(opts: list[PicklistOption]) -> str:
     return hashlib.sha256(json.dumps([option.model_dump() for option in opts], sort_keys=True).encode()).hexdigest()[:16]
 
 
+def edit_capability(entity: str, field: str) -> str | None:
+    """A capability whose holders may change the field's options as well as admins (Partnerships' tags: partner_workspace)."""
+    return _meta(entity, field).edit_capability if (entity, field) in registered() else None
+
+
 def anyone_edits(entity: str, field: str) -> bool:
     """Whether anyone signed in may change the field's options (unknown fields: no)."""
     return (entity, field) in registered() and _meta(entity, field).anyone_edits
@@ -58,7 +63,7 @@ async def read(session: AsyncSession, entity: str, field: str) -> FieldRead:
     current = await options(session, entity, field)
     return FieldRead(
         entity=entity, field=field, title=meta.title, description=meta.description, fixed=meta.fixed, template=meta.template,
-        values_from_label=meta.values_from_label, section=meta.section, items=meta.items, locked=list(meta.locked), anyone_edits=meta.anyone_edits,
+        values_from_label=meta.values_from_label, section=meta.section, items=meta.items, locked=list(meta.locked), anyone_edits=meta.anyone_edits, edit_capability=meta.edit_capability,
         groups=[FlagGroupRead(title=g.title, flags=g.flags, help=g.help, single=g.single, none=g.none, one_option=g.one_option) for g in meta.groups],
         options=current, version=fingerprint(current), defaults=defaults(entity, field), customized=customized,
         updated_at=row.updated_at if row else None, updated_by=PersonRef(id=editor.id, name=editor.name) if editor else None,

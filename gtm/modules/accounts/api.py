@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select, text
 
+from gtm.modules.accounts import partner_vocabulary  # noqa: F401  registers Partnerships' tags (46.4a)
 from gtm.modules.accounts import agents, opportunity, service
 from gtm.modules.accounts.engagement import account_engagement
 from gtm.modules.accounts.export import MAX_ROWS, export_csv

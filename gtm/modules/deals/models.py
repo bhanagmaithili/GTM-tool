@@ -23,6 +23,9 @@ class DealRecord(Base):
     pipeline_type: Mapped[str] = mapped_column(String, default="deal")
     # Sales or Partnerships (spec 46.4). A new deal takes the workspace it's made in (gtm.platform.workspace).
     workspace: Mapped[str] = mapped_column(String(16))
+    # A sales deal a partner brought in or helped with (spec 46.4), set by partner users; sales sees "Partner: <name>".
+    source_partner_company_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("companies.id", ondelete="SET NULL"))
+    partner_role: Mapped[str | None] = mapped_column(String(16))
     stage: Mapped[str] = mapped_column(String)
     value: Mapped[Decimal | None] = mapped_column(Numeric(15, 2))
     currency_code: Mapped[str | None] = mapped_column(String(3), default="USD")

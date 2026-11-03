@@ -122,3 +122,32 @@ class SourcingBatch(Base):
     created_by_email: Mapped[str | None] = mapped_column(String)
     created_at: Mapped[datetime] = mapped_column(DateTime)
     updated_at: Mapped[datetime] = mapped_column(DateTime)
+
+
+class CompanyWorkspaceRecord(Base):
+    """A company's own row in a workspace other than Sales (spec 46.4): its partner owners, status and tags.
+
+    Sales keeps its values on ``companies`` as before. A company is still one record per domain; this row is what
+    Partnerships knows about it, so each side has its own owners and deals.
+    """
+
+    __tablename__ = "company_workspace"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    company_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("companies.id", ondelete="CASCADE"))
+    workspace: Mapped[str] = mapped_column(String(16))
+    ae_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    sdr_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    status: Mapped[str | None] = mapped_column(String(32))
+    status_reason: Mapped[str | None] = mapped_column(Text)
+    tier: Mapped[str | None] = mapped_column(String(32))
+    motion: Mapped[str | None] = mapped_column(String(32))
+    partner_types: Mapped[list[str]] = mapped_column(JSONB, default=list)
+    source: Mapped[str | None] = mapped_column(String(64))
+    platforms: Mapped[list[str]] = mapped_column(JSONB, default=list)
+    practice: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    intent_level: Mapped[str | None] = mapped_column(String(16))
+    intent_updated_at: Mapped[datetime | None] = mapped_column(DateTime)
+    created_by_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+    updated_at: Mapped[datetime] = mapped_column(DateTime)

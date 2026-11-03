@@ -30,6 +30,7 @@ class FieldRead(BaseModel):
     items: str | None = Field(description="What an option's own choices are called, when picking it opens a second dropdown; None when the field has none.")
     locked: list[str] = Field(description="Values that can't be removed: the CRM relies on them.")
     anyone_edits: bool = Field(description="Anyone signed in may change the options, not only admins; resetting stays with admins.")
+    edit_capability: str | None = Field(None, description="People holding this capability may change the options too; resetting stays with admins.")
     groups: list[FlagGroupRead]
     options: list[PicklistOption]
     version: str = Field(description="Changes whenever the options do; send it back with a save to be told when someone changed them meanwhile.")

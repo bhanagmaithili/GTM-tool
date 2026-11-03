@@ -30,7 +30,8 @@ async def list_setting_fields(session: DbSession, _actor: CurrentActor) -> list[
 async def save_setting_field(entity: str, field: str, body: FieldUpdate, session: DbSession, actor: CurrentActor) -> FieldRead:
     """Replace a field's options (admins, or anyone for a field open to everyone). Values never change; new options get one
     from their label. Renamed choices carry through to records."""
-    if not fields.anyone_edits(entity, field):
+    capability = fields.edit_capability(entity, field)
+    if not fields.anyone_edits(entity, field) and not (capability and actor.can(capability)):
         _admin(actor)
     return await fields.save(session, entity, field, body.options, actor.user_id, body.renames, body.version)
 

@@ -81,7 +81,8 @@ class FieldMeta:
     option's own choices when picking it opens a second dropdown. ``locked``
     values can't be removed: the code relies on them. ``anyone_edits``: anyone
     signed in may change the options, not only admins (putting a field back on
-    the built-in options stays with admins).
+    the built-in options stays with admins). ``edit_capability``: people holding
+    it may change the options too (resetting still stays with admins).
     """
 
     title: str
@@ -94,6 +95,7 @@ class FieldMeta:
     items: str | None = None
     locked: tuple[str, ...] = ()
     anyone_edits: bool = False
+    edit_capability: str | None = None
 
 
 @dataclass(frozen=True)
