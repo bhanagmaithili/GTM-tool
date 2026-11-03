@@ -18,6 +18,9 @@ class AccountRef(BaseModel):
     id: uuid.UUID
     name: str
     domain: str
+    lead_origin: str | None = Field(None, description="marketing for a marketing-only account.")
+    marketing_channel: str | None = Field(None, description="The marketing channel the account came from, as stored.")
+    events: list[str] = Field(default_factory=list, description="The events the account came from.")
     status: str | None = Field(description="The account's status; parked accounts take their prospects out of the queue.")
 
 

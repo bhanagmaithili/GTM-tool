@@ -42,6 +42,7 @@ from app.services.gmail_oauth import (
     new_connect_state,
     set_connect_cookie,
 )
+from gtm.modules.linkedin_send import settings as linkedin_send_settings
 
 router = APIRouter(prefix="/personal-email-sync", tags=["personal-email-sync"])
 
@@ -275,6 +276,7 @@ async def send_personal_email(
     body = payload.get("body") or ""
     if not to or not subject or not body.strip():
         raise ValidationError("to, subject, and body are all required")
+    await linkedin_send_settings.stop_if_out_of_date(session, current_user.id)
 
     # Outbound always goes from the rep's PRIMARY mailbox, never an alternate.
     result = await session.execute(

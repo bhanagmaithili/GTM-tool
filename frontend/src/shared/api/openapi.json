@@ -1859,10 +1859,42 @@
             "title": "Domain",
             "type": "string"
           },
+          "events": {
+            "description": "The events the account came from.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Events",
+            "type": "array"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "lead_origin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "marketing for a marketing-only account.",
+            "title": "Lead Origin"
+          },
+          "marketing_channel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The marketing channel the account came from, as stored.",
+            "title": "Marketing Channel"
           },
           "name": {
             "title": "Name",
@@ -38036,6 +38068,24 @@
             "title": "Connected",
             "type": "boolean"
           },
+          "download_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Downloads the Watchtower zip straight to their computer.",
+            "title": "Download Url"
+          },
+          "min_version": {
+            "default": "0.3.3",
+            "description": "The version to update to.",
+            "title": "Min Version",
+            "type": "string"
+          },
           "mode": {
             "enum": [
               "auto",
@@ -38065,6 +38115,24 @@
               }
             ],
             "title": "Paused Until"
+          },
+          "update_required": {
+            "default": false,
+            "description": "Their Watchtower is older than the minimum, so nothing goes out until they update it.",
+            "title": "Update Required",
+            "type": "boolean"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The version they're on.",
+            "title": "Version"
           }
         },
         "required": [
@@ -38092,6 +38160,20 @@
             "title": "Daily Message Cap",
             "type": "integer"
           },
+          "download_link": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "https://drive.google.com/file/d/1sDPDzCi0wio9W88NZtODoYUSyl7Xr4pw/view",
+            "description": "The Google Drive link of the Watchtower zip.",
+            "title": "Download Link"
+          },
           "enabled": {
             "title": "Enabled",
             "type": "boolean"
@@ -38115,6 +38197,13 @@
             "minimum": 30.0,
             "title": "Min Delay S",
             "type": "integer"
+          },
+          "min_version": {
+            "default": "0.3.3",
+            "description": "The oldest Watchtower that gets queue items.",
+            "pattern": "^\\d+\\.\\d+\\.\\d+$",
+            "title": "Min Version",
+            "type": "string"
           },
           "pending_invite_cap": {
             "minimum": 0.0,
@@ -38389,8 +38478,26 @@
             "description": "The zone an admin set. None follows their browser.",
             "title": "Timezone Set"
           },
+          "update_required": {
+            "default": false,
+            "description": "That version is older than the minimum, so nothing is going out for them.",
+            "title": "Update Required",
+            "type": "boolean"
+          },
           "user": {
             "$ref": "#/components/schemas/PersonRef"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The Watchtower version they last checked in with.",
+            "title": "Version"
           },
           "waiting": {
             "title": "Waiting",

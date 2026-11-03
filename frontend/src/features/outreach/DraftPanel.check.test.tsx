@@ -8,6 +8,7 @@ import { DraftPanel } from "./DraftPanel";
 
 const api = vi.hoisted(() => ({ edit: vi.fn(), approve: vi.fn(), open: vi.fn(), tone: vi.fn() }));
 
+vi.mock("@/shared/api/generated/linkedin-send/linkedin-send", () => ({ useGetMyLinkedinSend: () => ({ data: undefined }) }));
 vi.mock("@/shared/api/generated/outreach/outreach", () => ({
   approveOutreachDraft: api.approve, discardOutreachDraft: vi.fn(), editOutreachDraft: api.edit, markOutreachDraftSent: vi.fn(), openOutreachDraft: api.open, readOutreachDraftTone: api.tone, regenerateOutreachDraft: vi.fn(), retryOutreachDraft: vi.fn(), skipOutreachDraft: vi.fn(), unapproveOutreachDraft: vi.fn(), sendOutreachDraftManually: vi.fn(),
 })); // prettier-ignore

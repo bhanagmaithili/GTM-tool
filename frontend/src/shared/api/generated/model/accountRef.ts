@@ -4,11 +4,19 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { AccountRefLeadOrigin } from './accountRefLeadOrigin';
+import type { AccountRefMarketingChannel } from './accountRefMarketingChannel';
 import type { AccountRefStatus } from './accountRefStatus';
 
 export interface AccountRef {
   domain: string;
+  /** The events the account came from. */
+  events?: string[];
   id: string;
+  /** marketing for a marketing-only account. */
+  lead_origin?: AccountRefLeadOrigin;
+  /** The marketing channel the account came from, as stored. */
+  marketing_channel?: AccountRefMarketingChannel;
   name: string;
   /** The account's status; parked accounts take their prospects out of the queue. */
   status: AccountRefStatus;

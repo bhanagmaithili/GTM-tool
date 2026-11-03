@@ -26,7 +26,8 @@ const ZONES = [
   { value: "Europe/London", label: "UK" },
   { value: "Asia/Kolkata", label: "India" },
 ];
-const HEADINGS = ["Rep", "On", "Mode", "Working hours in", "Requests today", "This week", "Messages today", "Accepted (7 days)", "Waiting", "Last check-in", "Status"];
+const HEADINGS = ["Rep", "On", "Mode", "Working hours in", "Requests today", "This week", "Messages today", "Accepted (7 days)", "Waiting", "Last check-in", "Watchtower", "Status"];
+const VERSION = /^\d+\.\d+\.\d+$/;
 
 function RepStatus({ person, off, onResume }: { person: SendRepView; off: boolean; onResume: () => void }) {
   if (!person.paused_until) return person.warnings.length ? <span className="text-xs text-fg-muted">{person.warnings.length} this week</span> : <span className="text-fg-muted">OK</span>;
@@ -59,7 +60,7 @@ function People({ view, onSaved }: { view: SendOverview; onSaved: (next: SendOve
   const save = (person: SendRepView, body: SendRepChange) => change(person, () => saveLinkedinSendPerson(person.user.id, body));
   return (
     <div className="min-w-0 overflow-x-auto">
-      <table className="w-full min-w-[46rem] text-left text-sm">
+      <table className="w-full min-w-[50rem] text-left text-sm">
         <thead className="text-xs text-fg-muted">
           <tr>
             {HEADINGS.map((label) => (
@@ -103,6 +104,7 @@ function People({ view, onSaved }: { view: SendOverview; onSaved: (next: SendOve
                 <td className="px-4 py-2 tabular-nums">{person.accepted_week}</td>
                 <td className="px-4 py-2 tabular-nums">{person.waiting}</td>
                 <td className="px-4 py-2 whitespace-nowrap text-fg-muted">{person.last_poll_at ? formatRelative(person.last_poll_at) : "Never"}</td>
+                <td className="px-4 py-2 whitespace-nowrap">{person.update_required ? <Badge tone="warning">{person.version ?? "Old"}: update</Badge> : <span className="text-fg-muted">{person.version ?? "None"}</span>}</td>
                 <td className="px-4 py-2 whitespace-nowrap">
                   <RepStatus person={person} off={off} onResume={() => void change(person, () => resumeLinkedinSendPerson(person.user.id))} />
                 </td>
@@ -145,7 +147,7 @@ export function LinkedInSendCard() {
       icon={<Linkedin aria-hidden className="size-4 text-fg-muted" />}
       status={draft.enabled ? <Badge tone="success">On</Badge> : <Badge tone="neutral">Off</Badge>}
       description="Watchtower sends a rep's approved connection requests and messages from their own LinkedIn, slowly, while their LinkedIn tab is open. It sends exactly the approved words and nothing else. Automating LinkedIn can get an account restricted, so the limits stay low."
-      save={editable ? { dirty, saving, onSave: save, onDiscard: discard, disabled: draft.min_delay_s > draft.max_delay_s } : undefined}
+      save={editable ? { dirty, saving, onSave: save, onDiscard: discard, disabled: draft.min_delay_s > draft.max_delay_s || !VERSION.test(draft.min_version ?? "") } : undefined}
     >
       <SettingRow label="Kill switch" description="Off stops every rep within 5 minutes. Their LinkedIn steps then stay manual tasks.">
         <Switch checked={draft.enabled} disabled={!editable} label={draft.enabled ? "Sending on" : "Sending off"} onChange={(enabled) => patch({ enabled })} />
@@ -174,6 +176,12 @@ export function LinkedInSendCard() {
       </SettingRow>
       <SettingRow label="Pending invitations" description="Requests stop for a rep with more than this many unanswered.">
         <NumberField label="Pending invitations" value={draft.pending_invite_cap} min={0} max={1000} disabled={!editable} onChange={(pending_invite_cap) => patch({ pending_invite_cap })} />
+      </SettingRow>
+      <SettingRow label="Minimum Watchtower version" description="Anyone older gets nothing to send, is told to update, and can't approve or send emails or LinkedIn messages until they do.">
+        <Input aria-label="Minimum Watchtower version" value={draft.min_version ?? ""} disabled={!editable} onChange={(event) => patch({ min_version: event.target.value.trim() })} className="w-28" />
+      </SettingRow>
+      <SettingRow label="Watchtower download link" description="A Google Drive file link. The file must be shared with Beacon.li (anyone at Beacon with the link) or reps can't download it.">
+        <Input aria-label="Watchtower download link" value={draft.download_link ?? ""} disabled={!editable} placeholder="https://drive.google.com/file/d/…" onChange={(event) => patch({ download_link: event.target.value })} className="w-72 max-w-full" />
       </SettingRow>
       <People view={view} onSaved={onSaved} />
     </SettingsCard>

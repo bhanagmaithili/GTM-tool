@@ -17,6 +17,7 @@ const state = vi.hoisted(() => ({
   createActivity: vi.fn(),
   refresh: vi.fn(),
   check: vi.fn(),
+  watchtower: {} as Record<string, unknown>,
 }));
 
 vi.mock("@/shared/api/generated/prospects/prospects", () => ({
@@ -27,7 +28,7 @@ vi.mock("@/shared/api/generated/sequences/sequences", () => ({
   useGetProspectSequences: () => ({ data: { current: { runs: [{ task_id: "t1", body: "Hi Ana, from the step" }] } } }),
 }));
 vi.mock("@/shared/api/generated/linkedin-send/linkedin-send", () => ({
-  useGetMyLinkedinSend: () => ({ data: { on: state.on, connected: state.connected } }),
+  useGetMyLinkedinSend: () => ({ data: { on: state.on, connected: state.connected, ...state.watchtower }, isFetching: false, refetch: vi.fn() }),
   sendTypedLinkedin: state.sendTyped,
   useGetContactLinkedinSend: () => ({ data: { steps: state.steps } }),
 }));
@@ -192,5 +193,25 @@ describe("LinkedInDialog", () => {
     expect(screen.getByRole("textbox")).toHaveValue("Hi Ana, from the step");
     expect(screen.getByRole("link", { name: "Review & send" })).toHaveAttribute("href", "/review-send");
     expect(screen.queryByRole("button", { name: /Send through Watchtower/ })).not.toBeInTheDocument();
+  });
+
+  it("stops Send and Copy and open when Watchtower is out of date, and still logs what's already gone", async () => {
+    state.on = true;
+    state.connected = true;
+    state.watchtower = { update_required: true, min_version: "0.3.3", version: "0.3.0", download_url: "https://drive.google.com/uc?export=download&id=file1" };
+    show();
+    fireEvent.change(await screen.findByLabelText("Message"), { target: { value: "Hi Ana" } });
+    fireEvent.click(await screen.findByRole("button", { name: /Send through Watchtower/ }));
+    expect(await screen.findByRole("dialog", { name: /Update Watchtower/ })).toBeInTheDocument();
+    expect(state.sendTyped).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Not now" }));
+    fireEvent.click(screen.getByRole("link", { name: /Copy and open in LinkedIn/ }));
+    expect(await screen.findByRole("dialog", { name: /Update Watchtower/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Not now" }));
+    fireEvent.click(screen.getByRole("button", { name: "Mark sent" }));
+    await waitFor(() => expect(state.createActivity).toHaveBeenCalled());
+    state.watchtower = {};
+    state.on = false;
+    state.connected = false;
   });
 });

@@ -1,0 +1,52 @@
+{
+  "id": "prospects-origin",
+  "title": "Find your event and marketing leads",
+  "personas": [
+    "ae",
+    "sdr",
+    "admin"
+  ],
+  "feature": "prospects",
+  "spec_sections": [
+    "44"
+  ],
+  "release": "v4.3",
+  "version": "v4.3",
+  "duration_min": 1,
+  "sandbox": "prospects_v1",
+  "routes": [
+    "/prospects"
+  ],
+  "summary": "Your event and marketing leads show in your lists once they have an SDR or an AE, with a tag saying where they came from, and Origin finds the rest.",
+  "learned": [
+    "Who shows in your lists",
+    "What the tag on a row means",
+    "What Origin does"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/prospects",
+      "target": "prospects-views",
+      "text": "A marketing or event lead now shows in the usual lists and in search as soon as they have an SDR or an AE. Mine includes the ones assigned to you.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "prospects-row-1",
+      "text": "A small tag says where they came from: the event, or the marketing channel. It's on their page too.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "target": "prospects-origin",
+      "text": "Origin picks who you're looking at. Sales is the usual list. Marketing shows every marketing lead, assigned or not, and lets you narrow it to a channel or an event. All shows everyone.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "text": "A marketing lead nobody's been assigned to stays on Marketing until someone is. Seeing someone changes nothing about reaching them: do not contact, cool-downs and your approval all still apply.",
+      "action": "next"
+    }
+  ]
+}

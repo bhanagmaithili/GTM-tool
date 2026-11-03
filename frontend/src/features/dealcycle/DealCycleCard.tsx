@@ -9,6 +9,7 @@ import type { CycleCard } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
 import { MessageCheckBox } from "@/features/reach/MessageCheckBox";
 import { useToneGate } from "@/features/reach/useToneGate";
+import { useWatchtowerGate } from "@/features/reach/WatchtowerUpdate";
 import { SendingFrom, SignedWith } from "@/features/reach/SendingFrom";
 import { Badge, Button, Field, Input, MessageEditor, MessageText, Tag, toast } from "@/shared/ui";
 
@@ -83,7 +84,9 @@ export function DealCycleCard({ card, tour, onChanged }: { card: CycleCard; tour
     }
   };
   const tone = useToneGate("email", null);
+  const watchtower = useWatchtowerGate();
   const approve = async () => {
+    if (!isDoc && !watchtower.pass()) return;
     if (card.type === "email") {
       const read = await tone.pass(card.body ?? "");
       if (!read.go) return;
@@ -202,6 +205,7 @@ export function DealCycleCard({ card, tour, onChanged }: { card: CycleCard; tour
           )}
         </footer>
       ) : null}
+      {watchtower.notice}
     </article>
   );
 }

@@ -14,7 +14,7 @@ from sqlalchemy import select, text
 
 from gtm.integrations.gmail import GmailError, HistoryTooOld, MailMessage, Tokens, text_of_signature
 from gtm.modules.notifications.models import NotificationRuleRecord, NotificationSendRecord
-from gtm.modules.outreach import actions, capacity, inbox_health, inbox_limits, inbox_sync, inboxes, page, sender
+from gtm.modules.outreach import actions, capacity, inbox_health, inbox_limits, inbox_sync, inboxes, page, placing, sender
 from gtm.modules.outreach.inboxes_api import gmail_dependency
 from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord
 from gtm.modules.outreach.schemas import InboxChange
@@ -325,9 +325,10 @@ async def test_it_never_sends_outside_the_window_or_over_the_cap(db_session, gma
     before = len(gmail.sent)
     await tick(db_session, gmail, moment())
     await fresh(db_session, full)
-    assert len(gmail.sent) == before and full.status == "approved" and full.capacity_wait and full.send_note == "Tomorrow (capacity)"
+    assert len(gmail.sent) == before and full.status == "approved" and full.capacity_wait and full.send_note == placing.FULL
+    assert full.scheduled_for == moment(hour=8, days=1)
     card = await page.card_of(db_session, full.id)
-    assert card.capacity_wait and card.send_note == "Tomorrow (capacity)"
+    assert card.capacity_wait and card.send_note == placing.FULL
     # The next day there's room, and the first send of that day goes.
     assert (await tick(db_session, gmail, moment(days=1)))["sent"] >= 1 and len(gmail.sent) == before + 1
 

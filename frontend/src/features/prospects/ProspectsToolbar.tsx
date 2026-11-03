@@ -23,10 +23,11 @@ const CALLS = [
   { value: "not_since_sdr", label: "Not since this SDR" },
   { value: "3plus", label: "3 or more" },
 ];
-const SOURCES = [
+// Sales is the default list: everyone but marketing leads, and the marketing leads someone's been assigned.
+const ORIGINS = [
   { value: "", label: "Sales" },
   { value: "marketing", label: "Marketing" },
-  { value: "all", label: "Everything" },
+  { value: "all", label: "All" },
 ];
 const PHONES = [
   { value: "", label: "Any" },
@@ -46,8 +47,8 @@ const ROLES = [...BUYING_ROLES.map(({ value, label }) => ({ value, label })), { 
 // Nothing ever writes Suppressed: a rejected person is suppressed for a while, and still reads Rejected.
 const PROSPECTING = [...PROSPECT_STATES.filter((state) => state.value !== "suppressed"), { value: "do_not_contact", label: "Do not contact" }, { value: "none", label: "Not prospected yet" }];
 
-type MoreKey = "account_status" | "prospect_status" | "email" | "phone" | "followup" | "calls" | "linkedin" | "event" | "sequence" | "origin" | "channel" | "call";
-const MORE_LABELS: Record<MoreKey, string> = { account_status: "Account status", prospect_status: "Prospecting", email: "Email", phone: "Phone", followup: "Follow-up", calls: "Calls", linkedin: "LinkedIn", event: "Event", sequence: "Old sequence status", origin: "Source", channel: "Channel", call: "Last call" };
+type MoreKey = "account_status" | "prospect_status" | "email" | "phone" | "followup" | "calls" | "linkedin" | "event" | "sequence" | "channel" | "call";
+const MORE_LABELS: Record<MoreKey, string> = { account_status: "Account status", prospect_status: "Prospecting", email: "Email", phone: "Phone", followup: "Follow-up", calls: "Calls", linkedin: "LinkedIn", event: "Event", sequence: "Old sequence status",  channel: "Channel", call: "Last call" };
 
 interface Props {
   state: ProspectListState;
@@ -74,11 +75,26 @@ export function ProspectsToolbar({ state, update, reset, hasFilters, options, te
       label="Channel"
       options={channelFilterOptions(channels, options?.events)}
       value={state.channel}
-      // Channels are marketing's, so picking one from the Sales view widens it to everything.
-      onChange={(next) => update({ channel: next, ...(next.length && !state.origin ? { origin: "all" } : {}) })}
+      // Channels are marketing's, so picking one from the Sales view moves to Marketing, where all of that channel's people are.
+      onChange={(next) => update({ channel: next, ...(next.length && !state.origin ? { origin: "marketing" } : {}) })}
     />
   );
-  const source = <SelectChip label="Source" options={SOURCES} value={state.origin} onChange={(origin) => update({ origin: origin as ProspectListState["origin"] })} />;
+  const event = (
+    <MultiSelect
+      label="Event"
+      options={[{ value: "__empty__", label: "No event" }, ...(options?.events ?? []).map((name) => ({ value: name, label: name }))]}
+      value={state.event}
+      // The same for an event: "No event" is about the list you're on, so it stays.
+      onChange={(next) => update({ event: next, ...(next.some((name) => name !== "__empty__") && !state.origin ? { origin: "marketing" } : {}) })}
+    />
+  );
+  const origin = (
+    <span data-tour="prospects-origin" className="inline-flex">
+      <SelectChip label="Origin" options={ORIGINS} value={state.origin} onChange={(next) => update({ origin: next as ProspectListState["origin"] })} />
+    </span>
+  );
+  // Marketing's second level: the channel or event, beside Origin once it's on Marketing or All.
+  const second = marketing || Boolean(state.origin);
   const lastCall = <MultiSelect label="Last call" options={filterOptions(options?.call_outcomes)} value={state.call} onChange={(call) => update({ call })} />;
 
   const visible = (
@@ -88,10 +104,11 @@ export function ProspectsToolbar({ state, update, reset, hasFilters, options, te
       {marketing ? null : lastCall}
       <MultiSelect label="AE" options={people} value={state.ae} onChange={(ae) => update({ ae })} />
       <MultiSelect label="SDR" options={people} value={state.sdr} onChange={(sdr) => update({ sdr })} />
-      {marketing ? (
+      {origin}
+      {second ? (
         <>
           {channel}
-          {source}
+          {event}
         </>
       ) : null}
     </>
@@ -106,15 +123,14 @@ export function ProspectsToolbar({ state, update, reset, hasFilters, options, te
       <SelectChip label="Follow-up" options={FOLLOWUPS} value={state.followup} onChange={(followup) => update({ followup: followup as ProspectListState["followup"] })} />
       <SelectChip label="Calls" options={CALLS} value={state.calls} onChange={(calls) => update({ calls: calls as ProspectListState["calls"] })} />
       <MultiSelect label="LinkedIn" options={[{ value: "not_contacted", label: "Not contacted" }, ...filterOptions(options?.linkedin_statuses)]} value={state.linkedin} onChange={(linkedin) => update({ linkedin })} />
-      <MultiSelect label="Event" options={[{ value: "__empty__", label: "No event" }, ...(options?.events ?? []).map((event) => ({ value: event, label: event }))]} value={state.event} onChange={(event) => update({ event, ...(event.length && !state.origin ? { origin: "all" } : {}) })} />
+      {second ? null : event}
       <MultiSelect label="Old sequence status" options={filterOptions(options?.sequence_statuses).filter((option) => !EMPTY_SEQUENCE_STATUSES.has(option.value))} value={state.sequence} onChange={(sequence) => update({ sequence })} />
-      {marketing ? null : source}
-      {marketing ? null : channel}
+      {second ? null : channel}
     </>
   );
   // Whatever is on under More shows in the row too, so nothing applied is ever out of sight.
   const owned = new Set(Object.keys(view?.patch ?? {}));
-  const keys: MoreKey[] = ["account_status", "prospect_status", "email", "phone", "followup", "calls", "linkedin", "event", "sequence", ...(marketing ? (["call"] as const) : (["origin", "channel"] as const))];
+  const keys: MoreKey[] = ["account_status", "prospect_status", "email", "phone", "followup", "calls", "linkedin", ...(second ? [] : (["event", "channel"] as const)), "sequence", ...(marketing ? (["call"] as const) : [])];
   const chips = keys
     .filter((key) => !owned.has(key) && (Array.isArray(state[key]) ? (state[key] as string[]).length : state[key]))
     .map((key) => ({ key, label: Array.isArray(state[key]) ? `${MORE_LABELS[key]}: ${(state[key] as string[]).length}` : MORE_LABELS[key], clear: { [key]: Array.isArray(state[key]) ? [] : "" } as Partial<ProspectListState> }));

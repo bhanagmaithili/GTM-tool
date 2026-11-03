@@ -22,7 +22,7 @@ from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.prospects.persona import classify_persona
 from gtm.modules.prospects.schemas import ProspectDetail, ProspectPatch
 from gtm.modules.prospects.service import PROVENANCE_KEY, get_prospect, load, provenance_of
-from gtm.modules.prospects.timezones import infer_timezone
+from gtm.modules.prospects.timezones import infer_timezone, location_of
 from gtm.platform.audit import bind_actor
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Conflict, Unprocessable
@@ -85,6 +85,7 @@ def refresh_derived(p: ProspectRecord, account: AccountRecord | None, changed: s
     if not explicit_timezone and ("phone" in changed or not p.timezone):
         inferred = infer_timezone(
             phone=p.phone,
+            contact_location=location_of(p),
             company_hq=account.headquarters if account else None,
             company_region=account.region if account else None,
             company_name=account.name if account else None,

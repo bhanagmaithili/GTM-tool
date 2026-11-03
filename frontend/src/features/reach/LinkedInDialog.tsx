@@ -1,5 +1,5 @@
 import { Copy, ExternalLink, Send } from "lucide-react";
-import { useState } from "react";
+import { useState, type MouseEvent } from "react";
 import { Link } from "react-router-dom";
 
 import { useRefreshTouches } from "@/features/calls/useRefreshTouches";
@@ -14,6 +14,7 @@ import { GuardFooter } from "./GuardFooter";
 import { MessageCheckBox } from "./MessageCheckBox";
 import { useMessageCheck } from "./useMessageCheck";
 import { useToneGate } from "./useToneGate";
+import { useWatchtowerGate } from "./WatchtowerUpdate";
 import { CONNECT_LIMIT, messageRows, useCloseGuard, type LinkedInTarget } from "./reach";
 
 type Kind = "sent" | "inmail" | "follow_up";
@@ -41,6 +42,7 @@ export function LinkedInDialog({ target, onClose }: { target: LinkedInTarget; on
   const reach = useGetProspectReach(id, { query: { staleTime: 30_000 } });
   const sequences = useGetProspectSequences(id, { query: { enabled: Boolean(target.taskId), staleTime: 30_000 } });
   const mine = useGetMyLinkedinSend({ query: { staleTime: 5 * 60_000 } });
+  const watchtower = useWatchtowerGate();
   const sentBefore = useGetContactLinkedinSend(id, { query: { staleTime: 60_000 } });
   const refresh = useRefreshTouches();
   const p = prospect.data;
@@ -68,7 +70,11 @@ export function LinkedInDialog({ target, onClose }: { target: LinkedInTarget; on
   const over = kind === "sent" && words.length > CONNECT_LIMIT;
   const canSend = connected && Boolean(profile) && !onReview && kind !== "inmail" && Boolean(words.trim()) && !over && !waiting;
 
-  const copyAndOpen = () => {
+  const copyAndOpen = (event: MouseEvent) => {
+    if (!watchtower.pass()) {
+      event.preventDefault();
+      return;
+    }
     setCopied(true);
     if (!words.trim()) return;
     // LinkedIn has to open from this press, so this doesn't hold it up: what it finds is here when they come back.
@@ -80,6 +86,7 @@ export function LinkedInDialog({ target, onClose }: { target: LinkedInTarget; on
   };
 
   const sendThrough = async () => {
+    if (!watchtower.pass()) return;
     setSaving(true);
     try {
       // A rep's own words are read when they press, and it holds once to show what it found.
@@ -196,6 +203,7 @@ export function LinkedInDialog({ target, onClose }: { target: LinkedInTarget; on
           <MessageCheckBox check={reads} onTake={setTyped} tone={{ reading: tone.reading, flags: tone.shown(words)?.flags, note: tone.shown(words)?.note }} />
         </div>
       )}
+      {watchtower.notice}
     </Dialog>
   );
 }

@@ -17,8 +17,10 @@ const state = vi.hoisted(() => ({
   refresh: vi.fn(),
   check: vi.fn(),
   tone: vi.fn(),
+  watchtower: undefined as unknown,
 }));
 
+vi.mock("@/shared/api/generated/linkedin-send/linkedin-send", () => ({ useGetMyLinkedinSend: () => ({ data: state.watchtower, isFetching: false, refetch: vi.fn() }) }));
 vi.mock("@/shared/api/generated/prospects/prospects", () => ({
   useGetProspect: () => ({ data: { id: "p1", name: "Ana Lee", email: "ana@initech.example", sequence_status: null, email_check: null, email_sendable: true }, refetch: vi.fn() }),
   useGetProspectReach: () => ({ data: state.reach, isPending: false }),
@@ -247,5 +249,20 @@ describe("EmailDialog", () => {
     fireEvent.click(screen.getByRole("link", { name: /Open in Gmail/ }));
     expect(screen.getByRole("status")).toHaveTextContent("It lands on their timeline by itself");
     expect(screen.queryByRole("button", { name: "Mark sent" })).toBeNull();
+  });
+
+  it("stops the send and Open in Gmail when Watchtower is out of date", async () => {
+    state.watchtower = { update_required: true, min_version: "0.3.3", version: "0.3.0", download_url: "https://drive.google.com/uc?export=download&id=file1" };
+    show();
+    write();
+    const send = await screen.findByRole("button", { name: /^Send$/ });
+    await waitFor(() => expect(send).toBeEnabled());
+    fireEvent.click(send);
+    expect(await screen.findByRole("dialog", { name: /Update Watchtower to 0\.3\.3 first/ })).toBeInTheDocument();
+    expect(state.sendEmail).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Not now" }));
+    fireEvent.click(screen.getByRole("link", { name: /Open in Gmail/ }));
+    expect(await screen.findByRole("dialog", { name: /Update Watchtower/ })).toBeInTheDocument();
+    state.watchtower = undefined;
   });
 });

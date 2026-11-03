@@ -3,6 +3,8 @@ import { HelpCircle, Play } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 
+import { WatchtowerUpdateSteps } from "@/features/reach/WatchtowerUpdate";
+import { useGetMyLinkedinSend } from "@/shared/api/generated/linkedin-send/linkedin-send";
 import { getGetTrainingQueryKey, laterForRelease, useGetTraining } from "@/shared/api/generated/training/training";
 import type { ReleaseView } from "@/shared/api/generated/model";
 import { Button, Dialog, Popover, PopoverContent, PopoverTrigger } from "@/shared/ui";
@@ -27,30 +29,34 @@ function markShown(): void {
   }
 }
 
-/** "What's new": once per login, for what's changed for this person (spec 32.4). */
+/** "What's new": once per login, for what's changed for this person (spec 32.4). An out-of-date Watchtower comes first, here, with the download. Skipping it here means a send stops them. */
 export function WhatsNew() {
   const queryClient = useQueryClient();
   const { active, run } = useTraining();
   const { data } = useGetTraining({ query: { enabled: !active, staleTime: 300_000 } });
+  const mine = useGetMyLinkedinSend({ query: { enabled: !active, staleTime: 300_000 } });
   const [release, setRelease] = useState<ReleaseView | null>(null);
+  const [closed, setClosed] = useState(shownThisVisit);
   useEffect(() => {
     if (!active && data?.whats_new.length && !shownThisVisit()) setRelease(data.whats_new[0]);
   }, [active, data]);
-  if (!release || !data || active) return null;
+  const update = !closed && mine.data?.update_required ? mine.data : null;
+  if ((!(release && data) && !update) || active) return null;
   const close = () => {
     markShown();
+    setClosed(true);
     setRelease(null);
   };
   const later = () => {
     close();
-    void laterForRelease(release.id).then(() => queryClient.invalidateQueries({ queryKey: getGetTrainingQueryKey() }));
+    if (release) void laterForRelease(release.id).then(() => queryClient.invalidateQueries({ queryKey: getGetTrainingQueryKey() }));
   };
-  const notes = data.personas.map((who) => release.notes[who]).filter(Boolean);
+  const notes = release && data ? data.personas.map((who) => release.notes[who]).filter(Boolean) : [];
   return (
     <Dialog
       open
       onOpenChange={(open) => !open && later()}
-      title={`What's new: ${release.title}`}
+      title={release ? `What's new: ${release.title}` : `Update Watchtower to ${update?.min_version}`}
       footer={
         <Button variant="ghost" onClick={later}>
           Later
@@ -58,15 +64,21 @@ export function WhatsNew() {
       }
     >
       <div className="flex flex-col gap-3 text-sm text-fg">
+        {update ? (
+          <section aria-label="Update Watchtower" className="flex flex-col gap-2 rounded-md border border-warning bg-warning-soft p-3">
+            {release ? <h3 className="font-medium">Update Watchtower to {update.min_version}</h3> : null}
+            <WatchtowerUpdateSteps mine={update} />
+          </section>
+        ) : null}
         {notes.map((line) => (
           <p key={line} className="break-words">
             {line}
           </p>
         ))}
         <ul className="flex flex-col gap-2">
-          {release.mine.map((id) => {
+          {(release?.mine ?? []).map((id) => {
             const simulation = simulationById(id);
-            if (!simulation || data.statuses.some((item) => item.simulation_id === id && item.status === "completed")) return null;
+            if (!simulation || data?.statuses.some((item) => item.simulation_id === id && item.status === "completed")) return null;
             return (
               <li key={id} className="flex flex-wrap items-center justify-between gap-2">
                 <span className="min-w-0 flex-1 basis-48 break-words">

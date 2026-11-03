@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
-from gtm.modules.linkedin_send import queue as linkedin_queue
+from gtm.modules.linkedin_send import queue as linkedin_queue, settings as linkedin_settings
 from gtm.modules.outreach import draft_check, drafter, inbox_limits, linkedin_touch, making, own_mailbox, page, sender, system_tasks, tone_read, touches
 from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord
 from gtm.modules.outreach.schemas import BulkApprove, BulkResult, BulkSkipped, DraftCard, DraftDetail, DraftEdit, ManualSend, RegenerateDraft, ToneReadResult
@@ -139,6 +139,7 @@ async def edit(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, body: D
 
 async def approve(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, now: datetime) -> DraftCard:
     draft, _ = await _draft(session, actor, draft_id)
+    await linkedin_settings.stop_if_out_of_date(session, actor.user_id)
     if reason := _approvable(draft, await session.get(ProspectRecord, draft.contact_id)) or await _reads_right(session, draft, now):
         raise Unprocessable(reason)
     await _approve(session, actor, draft, now)
@@ -149,6 +150,7 @@ async def approve(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, now:
 
 async def bulk_approve(session: AsyncSession, actor: Actor, body: BulkApprove, now: datetime) -> BulkResult:
     """One step type at a time, and only what someone has actually opened."""
+    await linkedin_settings.stop_if_out_of_date(session, actor.user_id)
     drafts = [(await _draft(session, actor, draft_id))[0] for draft_id in dict.fromkeys(body.ids)]
     if len({draft.channel for draft in drafts}) > 1:
         raise Unprocessable("Approve one step type at a time.")
@@ -262,6 +264,7 @@ def _compose_url(account: str, to: str | None, subject: str | None, body: str) -
 async def send_manually(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, now: datetime) -> ManualSend:
     """Gmail's compose window, filled in (spec 22.3). Reading what left the inbox is what marks it sent and links it back here."""
     draft, enrollment = await _draft(session, actor, draft_id)
+    await linkedin_settings.stop_if_out_of_date(session, actor.user_id)
     contact = await session.get(ProspectRecord, draft.contact_id)
     if draft.channel not in EMAIL_CHANNELS or draft.status != "approved":
         raise Unprocessable("Only an approved email can be sent by hand.")

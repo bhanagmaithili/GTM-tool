@@ -183,11 +183,12 @@ def _prospecting_clause(values: tuple[str, ...]):
 
 
 def origin_gate(marketing_view: bool):
-    """Marketing Inbound's people: a prospect with the marketing mark, or anyone at a marketing-only account. The
-    default list leaves them out, bar unmarked people at an old account an SDR worked (accounts/marketing.py)."""
+    """Marketing Inbound's people: a prospect with the marketing mark, or anyone at a marketing-only account. The sales
+    views show everyone else, and those of them with an SDR or an AE of their own: until someone is assigned, a marketing
+    lead is only on Marketing Inbound (spec 44.2). Unmarked people at an old account an SDR worked show regardless (accounts/marketing.py)."""
     if marketing_view:
         return or_(P.lead_origin == MARKETING, A.lead_origin == MARKETING)
-    return and_(or_(P.lead_origin.is_(None), P.lead_origin != MARKETING), outside_marketing_only())
+    return or_(and_(or_(P.lead_origin.is_(None), P.lead_origin != MARKETING), outside_marketing_only()), P.sdr_id.is_not(None), P.assigned_to_id.is_not(None))
 
 
 def apply_filters(stmt: Select, f: ProspectFilters) -> Select:
@@ -206,7 +207,7 @@ def apply_filters(stmt: Select, f: ProspectFilters) -> Select:
             clauses.append(and_(P.company_id.is_not(None), worked_out.is_(None)))
         stmt = stmt.where(or_(*clauses))
     if not f.account_id:
-        # Marketing leads live on their own list; "all" shows both.
+        # Marketing leads nobody's working live on their own list; "all" shows both.
         if f.origin != "all":
             stmt = stmt.where(origin_gate(f.origin == "marketing"))
         # Prospects of parked accounts leave the queue unless that status is asked for.
@@ -324,7 +325,7 @@ async def list_page(session: AsyncSession, f: ProspectFilters, sort: str, limit:
         order = (_search(f.q.strip())[1].asc(), *order)
     owner, sdr = aliased(UserRecord), aliased(UserRecord)
     stmt = (
-        filtered.add_columns(A.name, A.domain, A.additional_domains, account_lifecycle.worked_out_status(), owner, sdr, call_attempts(), last_touch(), lifecycle.worked_out_status())
+        filtered.add_columns(A.name, A.domain, A.additional_domains, account_lifecycle.worked_out_status(), owner, sdr, call_attempts(), last_touch(), lifecycle.worked_out_status(), A.lead_origin, A.marketing_channel, A.events)
         .outerjoin(owner, owner.id == P.assigned_to_id)
         .outerjoin(sdr, sdr.id == P.sdr_id)
         .order_by(*order)

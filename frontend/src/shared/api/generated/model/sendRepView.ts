@@ -11,6 +11,7 @@ import type { SendRepViewPausedUntil } from './sendRepViewPausedUntil';
 import type { SendRepViewTimezoneSeen } from './sendRepViewTimezoneSeen';
 import type { SendRepViewTimezoneSet } from './sendRepViewTimezoneSet';
 import type { PersonRef } from './personRef';
+import type { SendRepViewVersion } from './sendRepViewVersion';
 import type { SendWarning } from './sendWarning';
 
 export interface SendRepView {
@@ -29,7 +30,11 @@ export interface SendRepView {
   timezone_seen?: SendRepViewTimezoneSeen;
   /** The zone an admin set. None follows their browser. */
   timezone_set?: SendRepViewTimezoneSet;
+  /** That version is older than the minimum, so nothing is going out for them. */
+  update_required?: boolean;
   user: PersonRef;
+  /** The Watchtower version they last checked in with. */
+  version?: SendRepViewVersion;
   waiting: number;
   warnings: SendWarning[];
 }

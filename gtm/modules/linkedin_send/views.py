@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.linkedin_send import queue, settings as send_settings
+from gtm.modules.linkedin_send import queue, settings as send_settings, versions
 from gtm.modules.linkedin_send.models import LinkedInSendEventRecord, LinkedInSendHealthRecord, LinkedInSendItemRecord, LinkedInSendRepRecord
 from gtm.modules.linkedin_send.schemas import SendConfig, SendForContact, SendForMe, SendHours, SendLimits, SendOverview, SendRepView, SendWarning, SentStep
 from gtm.modules.linkedin_send.vocabulary import ACCEPTED, APPROVED, HARD_MAX, MIN_DELAY_FLOOR, NO_POLL_NUDGE, OPEN, SENT
@@ -42,7 +42,7 @@ async def config_for(session: AsyncSession, rep_id: uuid.UUID, tz_name: str | No
     return SendConfig(
         enabled=send_settings.is_on(limits, rep), mode=rep.mode, daily_connect_cap=limits["daily_connect_cap"], weekly_connect_cap=limits["weekly_connect_cap"], daily_message_cap=limits["daily_message_cap"], min_delay_s=limits["min_delay_s"], max_delay_s=limits["max_delay_s"],
         break_after=[limits["break_after_min"], limits["break_after_max"]], break_s=[limits["break_min_s"], limits["break_max_s"]], hours=SendHours(start=limits["hours_start"], end=limits["hours_end"], timezone=str(send_settings.zone_of(rep)), any_time=rep.any_hours),
-        pending_invite_cap=limits["pending_invite_cap"], withdraw_after_days=limits["withdraw_after_days"], paused_until=paused,
+        pending_invite_cap=limits["pending_invite_cap"], withdraw_after_days=limits["withdraw_after_days"], paused_until=paused, min_version=limits["min_version"], update_required=not versions.may_send(rep.last_client, limits["min_version"]),
     )  # fmt: skip
 
 
@@ -67,6 +67,7 @@ async def overview(session: AsyncSession, *, can_edit: bool, now: datetime) -> S
         people.append(SendRepView(
             user=PersonRef(id=user.id, name=user.name), enabled=rep.enabled if rep else False, mode=rep.mode if rep else "auto", connects_today=seen["connects_today"], connects_week=seen["connects_week"], messages_today=seen["messages_today"], accepted_week=accepted.get(user.id, 0),
             waiting=waiting.get(user.id, 0), last_poll_at=rep.last_poll_at if rep else None, paused_until=rep.paused_until if rep and rep.paused_until and rep.paused_until > now else None, pause_reason=rep.pause_reason if rep and rep.paused_until and rep.paused_until > now else None, timezone_set=rep.timezone_set if rep else None, timezone_seen=rep.timezone if rep else None, any_hours=rep.any_hours if rep else False, warnings=warnings.get(user.id, []),
+            version=versions.number_of(rep.last_client) if rep else None, update_required=send_settings.needs_update(limits, rep),
         ))  # fmt: skip
     return SendOverview(can_edit=can_edit, limits=SendLimits(**{key: limits[key] for key in SendLimits.model_fields}), hard_max={**HARD_MAX, "min_delay_s": MIN_DELAY_FLOOR}, people=people)
 
@@ -78,7 +79,11 @@ async def for_me(session: AsyncSession, rep_id: uuid.UUID, now: datetime) -> Sen
     approved = await session.scalar(select(func.count()).select_from(_q).where(_q.rep_user_id == rep_id, _q.status == APPROVED)) or 0
     paused = rep.paused_until if rep and rep.paused_until and rep.paused_until > now else None
     quiet = rep is None or rep.last_poll_at is None or now - rep.last_poll_at > NO_POLL_NUDGE
-    return SendForMe(on=on, connected=send_settings.has_watchtower(rep), mode=rep.mode if rep else "auto", approved=approved, open_linkedin=on and approved > 0 and paused is None and quiet and send_settings.in_hours(limits, rep, now), paused_until=paused)
+    update = send_settings.needs_update(limits, rep)
+    return SendForMe(
+        on=on, connected=send_settings.has_watchtower(rep), mode=rep.mode if rep else "auto", approved=approved, open_linkedin=on and approved > 0 and paused is None and quiet and not update and send_settings.in_hours(limits, rep, now), paused_until=paused,
+        update_required=update, min_version=limits["min_version"], version=versions.number_of(rep.last_client) if rep else None, download_url=send_settings.download_url(limits),
+    )  # fmt: skip
 
 
 async def for_contact(session: AsyncSession, contact_id: uuid.UUID) -> SendForContact:

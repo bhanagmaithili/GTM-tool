@@ -1,11 +1,23 @@
 import { Linkedin } from "lucide-react";
 
+import { WatchtowerUpdateSteps } from "@/features/reach/WatchtowerUpdate";
 import { useGetMyLinkedinSend } from "@/shared/api/generated/linkedin-send/linkedin-send";
 import { Button } from "@/shared/ui";
 
-/** On my own day: approved LinkedIn steps are waiting, and Watchtower hasn't checked in during the last hour. */
+/** On my own day: their Watchtower needs updating, or approved LinkedIn steps are waiting and it hasn't checked in during the last hour. */
 export function LinkedInNudge() {
   const mine = useGetMyLinkedinSend({ query: { staleTime: 5 * 60_000 } });
+  if (mine.data?.update_required) {
+    return (
+      <div role="status" data-tour="watchtower-update" className="flex flex-col gap-2 rounded-lg border border-warning bg-warning-soft p-3 text-sm">
+        <p className="flex items-center gap-2 font-medium text-fg">
+          <Linkedin aria-hidden className="size-4 shrink-0 text-fg-muted" />
+          Update Watchtower to {mine.data.min_version}
+        </p>
+        <WatchtowerUpdateSteps mine={mine.data} />
+      </div>
+    );
+  }
   if (!mine.data?.open_linkedin) return null;
   const count = mine.data.approved;
   return (

@@ -4,6 +4,7 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { SendLimitsDownloadLink } from './sendLimitsDownloadLink';
 
 export interface SendLimits {
   /**
@@ -16,6 +17,8 @@ export interface SendLimits {
    * @maximum 40
    */
   daily_message_cap: number;
+  /** The Google Drive link of the Watchtower zip. */
+  download_link?: SendLimitsDownloadLink;
   enabled: boolean;
   /** @pattern ^\d{2}:\d{2}$ */
   hours_end: string;
@@ -25,6 +28,11 @@ export interface SendLimits {
   max_delay_s: number;
   /** @minimum 30 */
   min_delay_s: number;
+  /**
+   * The oldest Watchtower that gets queue items.
+   * @pattern ^\d+\.\d+\.\d+$
+   */
+  min_version?: string;
   /** @minimum 0 */
   pending_invite_cap: number;
   /**

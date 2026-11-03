@@ -29,11 +29,12 @@ is the original, and tests/gtm/test_gtm_prospects_rules.py keeps the two in step
 from __future__ import annotations
 
 import re
-from typing import Optional
+from typing import Any, Optional
 
 import phonenumbers
 from phonenumbers import timezone as phone_timezone
 
+from gtm.modules.prospect_runs.vocabulary import PROSPECTING_KEY
 from gtm.modules.prospects.timezone_data import (
     COUNTRY_CODE_TO_ZONE,
     MULTI_ZONE_COUNTRIES,
@@ -44,6 +45,9 @@ from gtm.modules.prospects.timezone_data import (
     LOCATION_COUNTRY_TO_ZONE,
     US_STATE_CODE_TO_ZONE,
 )
+
+
+_PLACE_HEADER = re.compile(r"location|city|region|country|state|geography", re.I)
 
 
 def _normalize_phone(phone: Optional[str]) -> str:
@@ -153,6 +157,17 @@ def infer_timezone_from_location(location: Optional[str]) -> Optional[str]:
         if part in US_STATE_CODE_TO_ZONE:
             return US_STATE_CODE_TO_ZONE[part]
     return _infer_from_region_text(location)
+
+
+def location_of(contact: Any) -> Optional[str]:
+    """Where prospecting or an imported sheet said this person is."""
+    data = getattr(contact, "enrichment_data", None)
+    data = data if isinstance(data, dict) else {}
+    found = (data.get(PROSPECTING_KEY) or {}).get("location") if isinstance(data.get(PROSPECTING_KEY), dict) else None
+    if found:
+        return str(found)
+    extra = data.get("sheet_extra") if isinstance(data.get("sheet_extra"), dict) else {}
+    return next((str(value) for header, value in extra.items() if value and _PLACE_HEADER.search(str(header))), None)
 
 
 def infer_timezone(

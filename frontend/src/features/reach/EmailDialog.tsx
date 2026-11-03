@@ -1,5 +1,5 @@
 import { ExternalLink, Send } from "lucide-react";
-import { useState } from "react";
+import { useState, type MouseEvent } from "react";
 
 import { sequenceStatusAfterEmail } from "@/features/calls/callRules";
 import { useRefreshTouches } from "@/features/calls/useRefreshTouches";
@@ -16,6 +16,7 @@ import { SendingFrom, SignedWith } from "./SendingFrom";
 import { useOwnMailbox } from "./useOwnMailbox";
 import { useMessageCheck } from "./useMessageCheck";
 import { useToneGate } from "./useToneGate";
+import { useWatchtowerGate } from "./WatchtowerUpdate";
 import { useCloseGuard, type EmailTarget } from "./reach";
 
 const list = (addresses: string) => addresses.split(",").map((address) => address.trim()).filter(Boolean);
@@ -48,6 +49,7 @@ export function EmailDialog({ target, onClose }: { target: EmailTarget; onClose:
   const { connected, canSend } = mailbox;
   const reads = useMessageCheck(body, "email", target.prospectId, !readOnly && !stopped);
   const tone = useToneGate("email", target.prospectId);
+  const watchtower = useWatchtowerGate();
   const ready = to.trim() && subject.trim() && body.trim();
   const dirty = !opened && body !== (target.body ?? "") && Boolean(body.trim());
   const guard = useCloseGuard(dirty, onClose);
@@ -59,6 +61,7 @@ export function EmailDialog({ target, onClose }: { target: EmailTarget; onClose:
   const description = readOnly ? "You're viewing as someone else, so this is read-only." : canSend && !stopped ? "It goes on their timeline." : undefined;
 
   const send = async () => {
+    if (!watchtower.pass()) return;
     setSending(true);
     setFailed(null);
     const read = await tone.pass(body);
@@ -92,7 +95,11 @@ export function EmailDialog({ target, onClose }: { target: EmailTarget; onClose:
     }
   };
 
-  const openInGmail = () => {
+  const openInGmail = (event: MouseEvent) => {
+    if (!watchtower.pass()) {
+      event.preventDefault();
+      return;
+    }
     setOpened(true);
     if (body.length > MAX_GMAIL_BODY) toast.warning("Only the first 6,000 characters carried over to Gmail");
   };
@@ -224,6 +231,7 @@ export function EmailDialog({ target, onClose }: { target: EmailTarget; onClose:
           <MessageCheckBox check={reads} onTake={setBody} tone={{ reading: tone.reading, flags: tone.shown(body)?.flags, note: tone.shown(body)?.note }} />
         </div>
       )}
+      {watchtower.notice}
     </Dialog>
   );
 }

@@ -58,7 +58,7 @@ async def sends_through_watchtower(session, user: uuid.UUID) -> None:
     row = await linkedin_settings.row_of(session)
     row.settings = {**(row.settings or {}), "enabled": True}
     rep = await linkedin_settings.rep_of(session, user)
-    rep.enabled, rep.last_poll_at = True, datetime(2026, 11, 2, 18, 0)
+    rep.enabled, rep.last_poll_at, rep.last_client = True, datetime(2026, 11, 2, 18, 0), "watchtower/0.3.3"
     await session.flush()
 
 

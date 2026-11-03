@@ -143,6 +143,8 @@ async def build(session: AsyncSession, actor: Actor, rep_id: uuid.UUID | None, t
             groups["due_today"].append(card)
         else:
             groups["upcoming"].append(card)
+    # What's going next comes first, and anything with no time yet comes last.
+    groups["approved"].sort(key=lambda card: (card.scheduled_for is None, card.scheduled_for or now))
     waiting = await session.scalar(select(func.count()).select_from(_e).where(_e.sender_id == rep, _e.status == "queued")) or 0
     conf = await engine.settings(session)
     able = await capacity.daily_capacity(session, rep, conf, now)

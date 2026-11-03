@@ -7,7 +7,7 @@ import { Avatar, Button, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger
 import type { TouchChannel } from "@/features/sequences/LogTouchDialog";
 import { useChannelLabel } from "@/features/marketing/useChannels";
 import { AskZippy } from "@/features/zippy/AskZippy";
-import { LocalTime, OptionTag } from "./ProspectCells";
+import { LocalTime, OptionTag, OriginTag } from "./ProspectCells";
 import { useReach } from "@/features/reach/reach";
 import { safeLinkedIn } from "./links";
 import { BuyingRoleTag, TopFlag } from "./ProspectFlags";
@@ -39,7 +39,7 @@ export function ProspectHeader({ prospect: p, options, canEdit, canCall, canAskF
   const reach = useReach();
   const linkedin = safeLinkedIn(p.linkedin_url);
   const status = labelOf(options?.statuses, p.status);
-  const channelName = useChannelLabel(p.lead_origin === "marketing");
+  const channelName = useChannelLabel(p.lead_origin === "marketing" || p.account?.lead_origin === "marketing");
 
   return (
     <header className="border-b border-line px-4 pt-3 pb-4 md:px-6">
@@ -90,7 +90,7 @@ export function ProspectHeader({ prospect: p, options, canEdit, canCall, canAskF
             ) : null}
             <BuyingRoleTag value={p.buying_role} />
             <TopFlag prospect={p} now={now} reviewer={reviewer} />
-            {p.lead_origin === "marketing" ? <Tag color="green">Marketing{p.marketing_channel ? ` · ${channelName(p.marketing_channel)}` : ""}</Tag> : null}
+            <OriginTag prospect={p} channelName={channelName} />
           </div>
         </div>
 

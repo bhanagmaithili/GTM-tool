@@ -4,8 +4,10 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { SendForMeDownloadUrl } from './sendForMeDownloadUrl';
 import type { SendForMeMode } from './sendForMeMode';
 import type { SendForMePausedUntil } from './sendForMePausedUntil';
+import type { SendForMeVersion } from './sendForMeVersion';
 
 /**
  * What My day needs.
@@ -14,9 +16,17 @@ export interface SendForMe {
   approved: number;
   /** Watchtower has checked in from this rep's browser at least once, so it can send for them. */
   connected: boolean;
+  /** Downloads the Watchtower zip straight to their computer. */
+  download_url?: SendForMeDownloadUrl;
+  /** The version to update to. */
+  min_version?: string;
   mode: SendForMeMode;
   on: boolean;
   /** Approved steps are waiting, it's working hours, and Watchtower hasn't checked in during the last hour. */
   open_linkedin: boolean;
   paused_until: SendForMePausedUntil;
+  /** Their Watchtower is older than the minimum, so nothing goes out until they update it. */
+  update_required?: boolean;
+  /** The version they're on. */
+  version?: SendForMeVersion;
 }

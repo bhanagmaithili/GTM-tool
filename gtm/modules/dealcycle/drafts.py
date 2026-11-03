@@ -19,6 +19,7 @@ from gtm.modules.dealcycle import guards, intake, ladder, reading, singles, stor
 from gtm.modules.dealcycle.models import DealDocumentRecord, DealDraftRecord
 from gtm.modules.dealcycle.vocabulary import APPROVED, DOC_APPROVED, DOC_PENDING, DOC_READY, DOC_SKIPPED, DRAFT, EMAIL, FAILED, INVITE, ITEM_DRAFT, NEEDS_PRICING, OPEN_DRAFTS, SENDING, SENT, SKIPPED
 from gtm.modules.deals.models import DealRecord
+from gtm.modules.linkedin_send import settings as linkedin_settings
 from gtm.modules.outreach import own_mailbox
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sourcing.models import StudioRunRecord
@@ -168,6 +169,7 @@ async def _reads_right(session: AsyncSession, row: DealDraftRecord) -> None:
 async def approve(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, now: datetime) -> DealDraftRecord:
     """A rep's click is the only thing that sends anything (rule 1). The worker sends it within a minute, from their own inbox."""
     row, _ = await _draft(session, actor, draft_id)
+    await linkedin_settings.stop_if_out_of_date(session, actor.user_id)
     if row.status == NEEDS_PRICING:
         raise Conflict("This one has pricing in it, so John or Rakesh has to approve it first.")
     if row.status != DRAFT:

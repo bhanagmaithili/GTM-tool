@@ -1,7 +1,6 @@
 """Whose clock a time is on. The calendar invite says when a meeting is. The prospect's zone comes from the contact, then the company's HQ, and Pacific only if neither's known."""
 from __future__ import annotations
 
-import re
 from datetime import datetime, timezone
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -12,11 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.dealcycle.vocabulary import WATCH_TIMEZONE
 from gtm.modules.deals.models import DealContactRecord, DealRecord
-from gtm.modules.prospect_runs.vocabulary import PROSPECTING_KEY
 from gtm.modules.prospects.models import ProspectRecord
-from gtm.modules.prospects.timezones import infer_timezone_from_location
-
-_PLACE_HEADER = re.compile(r"location|city|region|country|state|geography", re.I)
+from gtm.modules.prospects.timezones import infer_timezone_from_location, location_of
 
 
 def known_zone(name: str | None) -> str | None:
@@ -38,17 +34,8 @@ def said_in(moment: datetime, zone: str) -> str:
     return f"{in_zone(moment, zone):%A %d %B at %H:%M} ({zone})"
 
 
-def _location_of(contact: ProspectRecord) -> str | None:
-    data = contact.enrichment_data if isinstance(contact.enrichment_data, dict) else {}
-    found = (data.get(PROSPECTING_KEY) or {}).get("location") if isinstance(data.get(PROSPECTING_KEY), dict) else None
-    if found:
-        return str(found)
-    extra = data.get("sheet_extra") if isinstance(data.get("sheet_extra"), dict) else {}
-    return next((str(value) for header, value in extra.items() if value and _PLACE_HEADER.search(str(header))), None)
-
-
 def zone_of_contact(contact: ProspectRecord) -> str | None:
-    return known_zone(contact.timezone) or infer_timezone_from_location(_location_of(contact))
+    return known_zone(contact.timezone) or infer_timezone_from_location(location_of(contact))
 
 
 def _emails_of(attendees: Any) -> list[str]:

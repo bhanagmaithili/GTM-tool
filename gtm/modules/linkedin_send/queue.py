@@ -8,7 +8,7 @@ from typing import Any
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.linkedin_send import health, settings as send_settings, typed
+from gtm.modules.linkedin_send import health, settings as send_settings, typed, versions
 from gtm.modules.linkedin_send.models import LinkedInSendItemRecord, LinkedInSendRepRecord
 from gtm.modules.linkedin_send.vocabulary import (
     ALREADY_CONNECTED,
@@ -17,6 +17,7 @@ from gtm.modules.linkedin_send.vocabulary import (
     BLOCKED_NOTE,
     CANCELLED,
     CONNECT,
+    CONNECT_FIXED_IN,
     FAILED,
     FAILED_NOTE,
     FAILURES_BEFORE_PAUSE,
@@ -37,7 +38,7 @@ from gtm.modules.linkedin_send.vocabulary import (
     WAITING_NOTE,
 )
 from gtm.modules.outreach import linkedin_touch
-from gtm.modules.outreach.models import ContactLinkedInLinkRecord, OutreachDraftRecord
+from gtm.modules.outreach.models import ContactLinkedInLinkRecord, OutreachDraftRecord, SendAttemptRecord
 from gtm.modules.outreach.vocabulary import LINKEDIN_CHANNELS, REPLY_CHANNELS
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences import engine, timing
@@ -117,12 +118,14 @@ def may_send_now(limits: dict[str, Any], rep: LinkedInSendRepRecord, now: dateti
     return send_settings.in_hours(limits, rep, now)
 
 
-async def next_items(session: AsyncSession, rep_id: uuid.UUID, limit: int, now: datetime) -> list[dict[str, Any]]:
-    """Their approved items, oldest first, never past the caps. With the switch off, a pause on, or outside working hours, nothing."""
+async def next_items(session: AsyncSession, rep_id: uuid.UUID, limit: int, now: datetime, *, client: str | None = None) -> list[dict[str, Any]]:
+    """Their approved items, oldest first, never past the caps. With the switch off, a pause on, outside working hours, or a Watchtower older than the minimum, nothing."""
     limits = await send_settings.load(session)
     rep = await send_settings.rep_of(session, rep_id)
     rep.last_poll_at, rep.updated_at = now, now
-    if not may_send_now(limits, rep, now):
+    if client:
+        rep.last_client = client[:100]
+    if not versions.may_send(rep.last_client, limits["min_version"]) or not may_send_now(limits, rep, now):
         await session.commit()
         return []
     room = await _room(session, limits, rep, rep_id, now)
@@ -158,7 +161,12 @@ async def _pause_after_failures(session: AsyncSession, rep: LinkedInSendRepRecor
     await health.report(session, rep.user_id, "failures", f"{rep.failures_in_row} sends in a row failed.", now, now)
 
 
-async def acknowledge(session: AsyncSession, rep_id: uuid.UUID, item_id: uuid.UUID, status: str, detail: str | None, sent_at: datetime | None, resolved_url: str | None, now: datetime) -> None:
+def record_attempt(session: AsyncSession, item: LinkedInSendItemRecord, result: str, detail: str | None, client: str | None, started: datetime | None, finished: datetime) -> None:
+    """Which Watchtower said what, as every try is kept (spec 40.10)."""
+    session.add(SendAttemptRecord(id=uuid.uuid4(), step_id=item.draft_id, queue_item_id=item.id, channel=f"linkedin_{item.kind}", attempt_no=item.attempts, started_at=started or finished, finished_at=finished, result=result, reason_text=(detail or None) and detail[:2000], client=(client or None) and client[:100]))
+
+
+async def acknowledge(session: AsyncSession, rep_id: uuid.UUID, item_id: uuid.UUID, status: str, detail: str | None, sent_at: datetime | None, resolved_url: str | None, now: datetime, *, client: str | None = None) -> None:
     item = await session.get(_q, item_id, with_for_update=True, populate_existing=True)
     if item is None or item.rep_user_id != rep_id:
         raise NotFound("That isn't on your queue.")
@@ -172,8 +180,15 @@ async def acknowledge(session: AsyncSession, rep_id: uuid.UUID, item_id: uuid.UU
     run = await session.get(RunRecord, draft.run_id) if draft is not None and draft.run_id else None
     item.attempts, item.detail, item.updated_at = item.attempts + 1, (detail or None) and detail[:2000], now
     item.resolved_profile_url = resolved_url or item.resolved_profile_url
+    client = client or rep.last_client
+    record_attempt(session, item, status, detail, client, item.picked_at, now)
+    # An old Watchtower's mistake says nothing about LinkedIn or this person: it's tried again, and it isn't held against the rep.
+    old_client = versions.older_than(client, CONNECT_FIXED_IN)
+    if status == NOT_CONNECTED and old_client:
+        status = FAILED
     item.status = status
-    rep.failures_in_row = rep.failures_in_row + 1 if status == FAILED else 0
+    if not (status == FAILED and old_client):
+        rep.failures_in_row = rep.failures_in_row + 1 if status == FAILED else 0
     if status == SENT:
         item.sent_at = sent_at or now
         if draft is not None:

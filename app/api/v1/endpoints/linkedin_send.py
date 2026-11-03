@@ -48,15 +48,15 @@ async def linkedin_config(session: DBSession, rep_id: RepId, tz: str | None = Qu
 
 
 @router.get("/linkedin/send-queue", response_model=SendQueue)
-async def linkedin_send_queue(session: DBSession, rep_id: RepId, limit: int = Query(default=10, ge=1, le=_MOST)) -> SendQueue:
-    """Approved items for the caller, oldest first, never more than today's remaining caps."""
-    return SendQueue(items=await queue.next_items(session, rep_id, limit, utc_now_naive()))
+async def linkedin_send_queue(session: DBSession, rep_id: RepId, limit: int = Query(default=10, ge=1, le=_MOST), x_beacon_client: str | None = Header(default=None)) -> SendQueue:
+    """Approved items for the caller, oldest first, never more than today's remaining caps. A Watchtower older than the minimum gets none."""
+    return SendQueue(items=await queue.next_items(session, rep_id, limit, utc_now_naive(), client=x_beacon_client))
 
 
 @router.post("/linkedin/send-queue/ack", status_code=status.HTTP_204_NO_CONTENT)
-async def linkedin_send_queue_ack(body: SendAck, session: DBSession, rep_id: RepId) -> None:
+async def linkedin_send_queue_ack(body: SendAck, session: DBSession, rep_id: RepId, x_beacon_client: str | None = Header(default=None)) -> None:
     sent_at = body.sent_at.replace(tzinfo=None) if body.sent_at else None
-    await queue.acknowledge(session, rep_id, body.item_id, body.status, body.detail, sent_at, body.resolved_profile_url, utc_now_naive())
+    await queue.acknowledge(session, rep_id, body.item_id, body.status, body.detail, sent_at, body.resolved_profile_url, utc_now_naive(), client=x_beacon_client)
 
 
 @router.post("/linkedin/events", response_model=SendEventsResult)

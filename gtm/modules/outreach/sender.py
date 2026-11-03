@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.gmail import Gmail, GmailError, build_raw
@@ -21,7 +21,8 @@ from gtm.integrations.google_workspace import GoogleError
 from gtm.modules.outreach import draft_check, inbox_health, inbox_limits as limits, own_mailbox
 from gtm.modules.outreach import touches
 from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord
-from gtm.modules.outreach.vocabulary import BOUNCE_HOLD, CLAIM_STALE_MINUTES, ELSEWHERE_HOLD, EMAIL_CHANNELS, GRADE_HOLD, INBOX_ACTIVE, INBOX_WARMING, MAX_LINKS, MAX_SEND_ATTEMPTS, REPLY_EMAIL, SEND_GAP_MINUTES, link_count
+from gtm.modules.outreach.placing import PERSONAL, last_sent, plan, sticky_inbox  # noqa: F401  callers reach these through the sender
+from gtm.modules.outreach.vocabulary import BOUNCE_HOLD, CLAIM_STALE_MINUTES, ELSEWHERE_HOLD, GRADE_HOLD, INBOX_ACTIVE, INBOX_WARMING, MAX_LINKS, MAX_SEND_ATTEMPTS, REPLY_EMAIL, SEND_GAP_MINUTES, link_count
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences import engine, rules, sending, timing
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, SequenceRecord
@@ -33,13 +34,6 @@ logger = logging.getLogger(__name__)
 _d = OutreachDraftRecord
 _e = EnrollmentRecord
 _i = OutreachInboxRecord
-PERSONAL = "personal"
-NO_INBOX = "No outreach inbox can send yet. Connect one in Settings → My outreach inboxes, or wait for its warm-up to finish."
-WARMING = "This inbox is still warming up, so the CRM won't send from it yet. You can send this by hand from it, but too much too soon can hurt its reputation."
-INBOX_DOWN = "The inbox that's been emailing them can't send right now, and follow-ups stay on one inbox. It waits until that inbox is back."
-FULL = "Tomorrow (capacity)"
-# The middle of the gap, for the time shown on a card. The real gap is chosen as each email goes.
-_AVERAGE_GAP = timedelta(minutes=sum(SEND_GAP_MINUTES) / 2)
 
 
 @dataclass
@@ -63,27 +57,9 @@ class SendJob:
     delivered: dict[str, str | None] | None = None
 
 
-async def last_sent(session: AsyncSession, enrollment_id: uuid.UUID) -> OutreachDraftRecord | None:
-    return await session.scalar(select(_d).where(_d.enrollment_id == enrollment_id, _d.channel == "email", _d.sent_at.is_not(None), _d.gmail_thread_id.is_not(None)).order_by(_d.sent_at.desc()).limit(1))
-
-
-async def sticky_inbox(session: AsyncSession, contact_id: uuid.UUID) -> uuid.UUID | None:
-    """The inbox this person has already heard from. All their later emails go from it (spec 22.3)."""
-    return await session.scalar(select(_d.outreach_inbox_id).where(_d.contact_id == contact_id, _d.channel == "email", _d.outreach_inbox_id.is_not(None), _d.sent_at.is_not(None)).order_by(_d.sent_at.desc()).limit(1))
-
-
-def _inbox_it_answers(draft: OutreachDraftRecord) -> uuid.UUID | None:
-    found = ((draft.inputs or {}).get("answers") or {}).get("inbox_id") if draft.channel == REPLY_EMAIL else None
-    return uuid.UUID(found) if found else None
-
-
 def subject_of_answer(draft: OutreachDraftRecord) -> str:
     original = str(((draft.inputs or {}).get("answers") or {}).get("subject") or "").strip()
     return original if original.lower().startswith("re:") else f"Re: {original}"
-
-
-def _wait(draft: OutreachDraftRecord, note: str, now: datetime, *, full: bool = False, until: datetime | None = None) -> None:
-    draft.capacity_wait, draft.send_note, draft.scheduled_for, draft.updated_at = full, note, until, now
 
 
 async def _expire_claims(session: AsyncSession, now: datetime) -> int:
@@ -111,76 +87,6 @@ async def _activate_ready(session: AsyncSession, now: datetime) -> None:
     for inbox in (await session.scalars(select(_i).where(_i.status == INBOX_WARMING))).all():
         if now >= limits.ready_from(inbox):
             inbox.status, inbox.updated_at = INBOX_ACTIVE, now
-
-
-async def plan(session: AsyncSession, now: datetime) -> int:
-    """Put each approved email on an inbox with a planned time. The time is what the card shows; the checks that matter come when it's taken."""
-    conf = await engine.settings(session)
-    outreach = outreach_settings(conf)
-    today, tomorrow = limits.today_of(conf, now), limits.tomorrow_starts(conf, now)
-    inboxes = {inbox.id: inbox for inbox in (await session.scalars(select(_i))).all()}
-    # What's been placed and can no longer go when it said comes back to be placed again.
-    placed = (await session.scalars(select(_d).where(_d.status == "scheduled", _d.claimed_at.is_(None), _d.channel.in_(EMAIL_CHANNELS), or_(_d.send_via.is_(None), _d.send_via != own_mailbox.OWN)))).all()
-    moved_on = await own_mailbox.on_live_deals(session, [draft.contact_id for draft in placed])
-    for draft in placed:
-        inbox = inboxes.get(draft.outreach_inbox_id)
-        late = draft.scheduled_for is None or draft.scheduled_for <= now
-        if draft.contact_id in moved_on or inbox is None or inbox.status != INBOX_ACTIVE or (late and limits.room(inbox, outreach, now, today) <= 0):
-            draft.status, draft.updated_at = "approved", now
-    taken = dict((await session.execute(
-        select(_d.outreach_inbox_id, func.count()).where(_d.status == "scheduled", _d.scheduled_for < tomorrow, _d.channel.in_(EMAIL_CHANNELS)).group_by(_d.outreach_inbox_id)
-    )).tuples().all())  # fmt: skip
-    latest = dict((await session.execute(select(_d.outreach_inbox_id, func.max(_d.scheduled_for)).where(_d.status == "scheduled", _d.channel.in_(EMAIL_CHANNELS)).group_by(_d.outreach_inbox_id))).tuples().all())
-    left = {inbox.id: limits.room(inbox, outreach, now, today) - taken.get(inbox.id, 0) for inbox in inboxes.values()}
-    free = {inbox.id: max(now, inbox.next_send_at or now, (latest[inbox.id] + _AVERAGE_GAP) if latest.get(inbox.id) else now) for inbox in inboxes.values()}
-    rows = (await session.execute(
-        select(_d, _e, SequenceRecord, RunRecord).join(_e, _e.id == _d.enrollment_id).join(SequenceRecord, SequenceRecord.id == _e.sequence_id).outerjoin(RunRecord, RunRecord.id == _d.run_id)
-        .where(_d.status == "approved", _d.channel.in_(EMAIL_CHANNELS), or_(_d.send_via.is_(None), _d.send_via != PERSONAL), or_(_e.status == "active", _d.channel == REPLY_EMAIL), SequenceRecord.reviewed.is_(True))
-        .order_by(func.coalesce(RunRecord.due_at, _d.created_at))
-    )).all()  # fmt: skip
-    # Follow-ups go first: someone who's already heard from us ahead of someone new (spec 21.4).
-    # An answer to a reply goes from the inbox they wrote to, as that's where the thread is.
-    found = [(row, _inbox_it_answers(row[0]) or await sticky_inbox(session, row[0].contact_id)) for row in rows]
-    live = await own_mailbox.on_live_deals(session, [row[0].contact_id for row in rows])
-    mains = await own_mailbox.main_addresses(session, [row[1].sender_id for row in rows])
-    placed_count = 0
-    for (draft, enrollment, sequence, run), sticky in sorted(found, key=lambda item: item[1] is None):
-        if draft.thread == "reply" and draft.channel != REPLY_EMAIL and await last_sent(session, enrollment.id) is None:
-            # What it was to follow never went out. A new thread needs a subject, so a rep has to look.
-            draft.status, draft.thread, draft.approved_at, draft.approved_by, draft.updated_at = "draft", "new", None, None, now
-            draft.error = "There's no earlier email for this to follow, so it needs a subject of its own."
-            continue
-        if draft.contact_id in live:
-            own_mailbox.place(draft, enrollment, sequence, run, mains.get(enrollment.sender_id), conf, now)
-            placed_count += draft.status == "scheduled"
-            continue
-        if sticky is not None:
-            inbox = inboxes.get(sticky)
-            if inbox is None or limits.cap_today(inbox, outreach, now) <= 0:
-                _wait(draft, INBOX_DOWN, now)
-                continue
-            choices = [inbox]
-        else:
-            choices = [inbox for inbox in inboxes.values() if inbox.user_id == enrollment.sender_id and limits.cap_today(inbox, outreach, now) > 0]
-            if not choices:
-                # Someone in warm-up can still go by hand (decision 4 in the plan). The CRM itself never sends in those 21 days.
-                warming = any(inbox.user_id == enrollment.sender_id and inbox.status == limits.INBOX_ACTIVE for inbox in inboxes.values())
-                _wait(draft, WARMING if warming else NO_INBOX, now, full=warming)
-                continue
-        best = max(choices, key=lambda item: left[item.id])
-        tz = timing.zone(enrollment.timezone, conf["workspace_timezone"])
-        window = engine.window_of(conf, sequence, enrollment.timezone)
-        if left[best.id] <= 0:
-            _wait(draft, FULL, now, full=True, until=timing.next_open(tomorrow, tz, window, 0))
-            continue
-        earliest = max(free[best.id], run.due_at if run is not None and run.due_at else now)
-        slot = earliest if timing.in_window(earliest, tz, window) else timing.next_open(earliest, tz, window, 0)
-        draft.status, draft.outreach_inbox_id, draft.scheduled_for, draft.capacity_wait, draft.send_note, draft.send_via, draft.updated_at = "scheduled", best.id, slot, False, None, "gmail_api", now
-        free[best.id] = slot + _AVERAGE_GAP
-        if slot < tomorrow:
-            left[best.id] -= 1
-        placed_count += 1
-    return placed_count
 
 
 def _hold(draft: OutreachDraftRecord, reason: str, now: datetime) -> None:

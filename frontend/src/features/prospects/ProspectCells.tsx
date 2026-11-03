@@ -7,6 +7,7 @@ import { isApiError } from "@/shared/api/http";
 import { assignProspect } from "@/shared/api/legacy";
 import { colorOf, hasFlag, labelOf } from "@/shared/lib/picklists";
 import { Person, PersonPicker, Popover, PopoverContent, PopoverTrigger, Tag, toast, Tooltip } from "@/shared/ui";
+import { originTag } from "./originTag";
 import { useRefreshProspects } from "./useRefreshProspects";
 
 export function Dash() {
@@ -155,4 +156,14 @@ export function AccountCell({ account, mismatch, options, href, compact = false 
       ) : null}
     </span>
   );
+}
+
+/** "Event: Technavik 2.0" or "Marketing: Google Ads", on a row and a prospect's page. */
+export function OriginTag({ prospect, channelName }: { prospect: Parameters<typeof originTag>[0]; channelName?: (value: string | null | undefined) => string }) {
+  const tag = originTag(prospect, channelName ?? (() => ""));
+  return tag ? (
+    <Tag color="green" title={tag} className="mt-0.5 block max-w-52 truncate">
+      {tag}
+    </Tag>
+  ) : null;
 }
