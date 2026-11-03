@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import {
-  approveDealDocument, approveDealDocumentPricing, approveDealDraft, approveDealDraftPricing, editDealDraft, regenerateDealDocument, regenerateDealDraft, skipDealDocument, skipDealDraft,
+  acknowledgeDealDraft, approveDealDocument, approveDealDocumentPricing, approveDealDraft, approveDealDraftPricing, editDealDraft, regenerateDealDocument, regenerateDealDraft, skipDealDocument, skipDealDraft,
 } from "@/shared/api/generated/deal-cycle/deal-cycle"; // prettier-ignore
 import type { CycleCard } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
@@ -207,6 +207,19 @@ export function DealCycleCard({ card, tour, onChanged }: { card: CycleCard; tour
           )}
         </footer>
       ) : null}
+      {card.acknowledge_only && !finished ? (
+        <footer className="flex flex-wrap items-center justify-between gap-2" data-tour="cycle-acknowledge">
+          <span className="min-w-0 flex-1 basis-48 text-xs text-fg-muted">{card.copied_note}</span>
+          {card.acknowledged_at ? (
+            <span className="text-xs text-fg-muted">Acknowledged</span>
+          ) : (
+            <Button size="sm" variant="primary" disabled={busy} onClick={() => void act(() => acknowledgeDealDraft(card.id), "Acknowledged")}>
+              Acknowledged
+            </Button>
+          )}
+        </footer>
+      ) : null}
+      {!card.acknowledge_only && card.acknowledged_by ? <p className="text-xs text-fg-muted">{card.acknowledged_by.split(" ")[0]} saw this</p> : null}
       {watchtower.notice}
     </article>
   );

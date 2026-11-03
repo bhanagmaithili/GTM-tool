@@ -54,6 +54,10 @@ class CycleCard(BaseModel):
     pricing_waiting_on: str | None = None
     can_approve_pricing: bool = False
     can_act: bool = False
+    acknowledge_only: bool = Field(False, description="Spec 52: your SDR sends this and you're copied. Read it, then Acknowledged.")
+    copied_note: str | None = Field(None, description='"<SDR> sends this; you\'re copied", on an acknowledge-only card.')
+    acknowledged_by: str | None = Field(None, description="Who acknowledged it (the deal's AE), shown on the SDR's card.")
+    acknowledged_at: UtcDatetime | None = None
     created_at: UtcDatetime
 
 
@@ -67,6 +71,7 @@ class CyclePage(BaseModel):
 
 class CycleCount(BaseModel):
     count: int
+    to_acknowledge: int = Field(0, description="Your SDR's drafts you're copied on and haven't acknowledged (spec 52). Not in count, which is what you can act on.")
 
 
 class CommitmentView(BaseModel):

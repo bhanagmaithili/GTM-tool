@@ -848,7 +848,7 @@ async def test_a_rewrite_with_no_words_anywhere_stays_as_it_came():
 
 
 async def test_a_draft_being_rewritten_cant_be_approved_until_its_new_words_arrive(db_session):
-    ae, _, _, deal = await scene(db_session)
+    _, sdr, _, deal = await scene(db_session)  # Thanks for the answers is the SDR's to send (spec 52).
     meeting_id = await meeting(db_session, deal)
     reply = {"classification": "answered_questions", "answers": ["40"], "drafts": [{"prompt_key": "deal.thanks_answers", "to": ["dana@acme.example"], "subject": "Thanks", "body": "Thanks Dana"}]}
     await finish(db_session, await fake_run(db_session, deal, event=REPLY, meeting_id=str(meeting_id)), {"reply": reply})
@@ -856,7 +856,7 @@ async def test_a_draft_being_rewritten_cant_be_approved_until_its_new_words_arri
     draft.drafting_run_id = (await fake_run(db_session, deal, event=REPLY)).id
     await db_session.flush()
     with pytest.raises(Conflict, match="being rewritten"):
-        await drafts.approve(db_session, ae, draft.id, NOW)
+        await drafts.approve(db_session, sdr, draft.id, NOW)
     draft.drafting_run_id = None
     await db_session.flush()
-    assert (await drafts.approve(db_session, ae, draft.id, NOW)).status == "approved"
+    assert (await drafts.approve(db_session, sdr, draft.id, NOW)).status == "approved"

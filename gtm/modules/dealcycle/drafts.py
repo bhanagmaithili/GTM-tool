@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.gmail import Gmail, GmailError, build_raw, plain_links, with_signature
 from gtm.integrations.google_workspace import GoogleError, TokenSource, Workspace
-from gtm.modules.dealcycle import guards, intake, ladder, reading, singles, store, tell
+from gtm.modules.dealcycle import acknowledge, guards, intake, ladder, reading, singles, store, tell
 from gtm.modules.dealcycle.models import DealDocumentRecord, DealDraftRecord
 from gtm.modules.dealcycle.vocabulary import APPROVED, DOC_APPROVED, DOC_PENDING, DOC_READY, DOC_SKIPPED, DRAFT, EMAIL, FAILED, INVITE, ITEM_DRAFT, NEEDS_PRICING, OPEN_DRAFTS, SENDING, SENT, SKIPPED
 from gtm.modules.deals.models import DealRecord
@@ -70,6 +70,7 @@ async def _draft(session: AsyncSession, actor: Actor, draft_id: uuid.UUID) -> tu
         raise NotFound("That draft isn't there any more.")
     deal = await _deal_of(session, row.deal_id)
     _may_act(actor, deal, row.sender_id)
+    acknowledge.refuse(actor, row, deal)
     return row, deal
 
 

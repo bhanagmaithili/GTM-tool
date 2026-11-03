@@ -36,6 +36,12 @@ function Section({ title, count, hint, tour, children }: { title: string; count:
 }
 
 /** Every step of a rep's campaigns that needs them: read it, change it, approve it. Nothing goes without this. */
+// What you can act on, and apart from it your SDR's drafts you're copied on (spec 52).
+const cycleLabel = (count: number, toAcknowledge: number) => {
+  const parts = [count ? `${count}` : null, toAcknowledge ? `${toAcknowledge} to acknowledge` : null].filter(Boolean);
+  return parts.length ? `Deal cycle (${parts.join(", ")})` : "Deal cycle";
+};
+
 export default function ReviewSendPage() {
   const queryClient = useQueryClient();
   const [params, setParams] = useSearchParams();
@@ -157,7 +163,7 @@ export default function ReviewSendPage() {
       />
       <div className="flex flex-col gap-5 overflow-y-auto px-4 pt-4 pb-24 md:px-6">
         <span data-tour="review-tabs">
-          <Segmented label="Which drafts" value={tab} onChange={setTab} options={[{ value: "prospecting", label: "Prospecting" }, { value: "cycle", label: cycleCount.data?.count ? `Deal cycle (${cycleCount.data.count})` : "Deal cycle" }]} />
+          <Segmented label="Which drafts" value={tab} onChange={setTab} options={[{ value: "prospecting", label: "Prospecting" }, { value: "cycle", label: cycleLabel(cycleCount.data?.count ?? 0, cycleCount.data?.to_acknowledge ?? 0) }]} />
         </span>
         {tab === "cycle" ? <DealCycleTab repId={repId} /> : null}
         {tab === "cycle" ? null : query.isLoading ? <Skeleton className="h-64" /> : null}

@@ -2030,7 +2030,7 @@ async def test_the_api_serves_each_page_and_checks_whos_asking(db_session, api):
     await db_session.commit()
     mine, theirs = bearer(token_for(ae.user_id)), bearer(token_for(other.user_id))
     assert (await api.get("/api/v2/deal-cycle/review", headers=mine)).json()["count"] == 1
-    assert (await api.get("/api/v2/deal-cycle/review/count", headers=mine)).json() == {"count": 1}
+    assert (await api.get("/api/v2/deal-cycle/review/count", headers=mine)).json() == {"count": 1, "to_acknowledge": 0}
     assert (await api.get(f"/api/v2/deal-cycle/deals/{deal.id}", headers=mine)).json()["open_cards"] == 1
     assert (await api.post(f"/api/v2/deal-cycle/drafts/{draft.id}/approve", headers=theirs)).status_code == 403
     assert (await api.post(f"/api/v2/deal-cycle/deals/{deal.id}/refresh", headers=theirs)).status_code == 403

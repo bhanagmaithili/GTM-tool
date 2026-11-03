@@ -96,6 +96,9 @@ class DealDraftRecord(Base):
     pricing_approved_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     pricing_approved_at: Mapped[datetime | None] = mapped_column(DateTime)
     approved_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    # The deal's AE saw the SDR's draft (spec 52). It's the SDR's to send.
+    acknowledged_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime)
     approved_at: Mapped[datetime | None] = mapped_column(DateTime)
     sent_at: Mapped[datetime | None] = mapped_column(DateTime)
     gmail_message_id: Mapped[str | None] = mapped_column(Text)

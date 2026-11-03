@@ -1,0 +1,38 @@
+{
+  "id": "ae-acknowledge-sdr-intro",
+  "title": "Acknowledge your SDR's intro",
+  "personas": [
+    "ae"
+  ],
+  "feature": "deal_cycle",
+  "spec_sections": [
+    "52"
+  ],
+  "release": "v4.24-ack",
+  "version": "v4.24-ack",
+  "duration_min": 1,
+  "sandbox": "ack_intro_v1",
+  "routes": [
+    "/review-send"
+  ],
+  "summary": "Your SDR's intro and its follow-ups go from their inbox, and you're copied. You read it and press Acknowledged.",
+  "learned": [
+    "Reading your SDR's draft",
+    "Acknowledging it"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/review-send?tab=cycle",
+      "target": "cycle-card-0",
+      "text": "This intro is your SDR's. It goes from Sam's inbox, to the buyer, and copies you. It shows what will go, word for word.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "cycle-acknowledge",
+      "text": "Sam sends it, so there's nothing to approve or edit. Press Acknowledged once you've read it. It leaves your queue and stays in the deal's history, and Sam sees that you saw it.",
+      "action": "next"
+    }
+  ]
+}

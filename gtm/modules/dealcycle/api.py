@@ -6,7 +6,7 @@ from typing import Any
 
 from fastapi import APIRouter, Query, Response
 
-from gtm.modules.dealcycle import commitments, dayreview, drafts, notes, stages, store, views
+from gtm.modules.dealcycle import acknowledge, commitments, dayreview, drafts, notes, stages, store, views
 from gtm.modules.dealcycle.schemas import (
     CommitmentChange, CycleCount, CyclePage, CycleSettings, CycleSettingsChange, DayReview, DealCycleView, LossReview, MyDealCycle, OwnerChoice, PastedNotes, QualifiedDecision,
 )  # fmt: skip
@@ -28,7 +28,8 @@ async def get_deal_cycle_review(session: DbSession, actor: CurrentActor, rep: uu
 
 @router.get("/review/count", response_model=CycleCount)
 async def get_deal_cycle_count(session: DbSession, actor: CurrentActor) -> CycleCount:
-    return CycleCount(count=await views.count_for(session, actor))
+    count, to_acknowledge = await views.count_for(session, actor)
+    return CycleCount(count=count, to_acknowledge=to_acknowledge)
 
 
 @router.patch("/drafts/{draft_id}", **_NO_CONTENT)
@@ -39,6 +40,12 @@ async def edit_deal_draft(draft_id: uuid.UUID, body: drafts.CycleDraftEdit, sess
 @router.post("/drafts/{draft_id}/approve", **_NO_CONTENT)
 async def approve_deal_draft(draft_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> None:
     await drafts.approve(session, actor, draft_id, utc_now_naive())
+
+
+@router.post("/drafts/{draft_id}/acknowledge", **_NO_CONTENT)
+async def acknowledge_deal_draft(draft_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> None:
+    """The deal's AE has read the SDR's draft (spec 52). It stays the SDR's to send."""
+    await acknowledge.acknowledge(session, actor, draft_id, utc_now_naive())
 
 
 @router.post("/drafts/{draft_id}/skip", **_NO_CONTENT)

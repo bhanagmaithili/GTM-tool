@@ -1109,6 +1109,77 @@ export const useEditDealDraft = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * The deal's AE has read the SDR's draft (spec 52). It stays the SDR's to send.
+ * @summary Acknowledge Deal Draft
+ */
+export const getAcknowledgeDealDraftUrl = (draftId: string,) => {
+
+
+  
+
+  return `/api/v2/deal-cycle/drafts/${draftId}/acknowledge`
+}
+
+export const acknowledgeDealDraft = async (draftId: string, options?: RequestInit): Promise<void> => {
+  
+  return apiFetch<void>(getAcknowledgeDealDraftUrl(draftId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getAcknowledgeDealDraftMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof acknowledgeDealDraft>>, TError,{draftId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof acknowledgeDealDraft>>, TError,{draftId: string}, TContext> => {
+
+const mutationKey = ['acknowledgeDealDraft'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof acknowledgeDealDraft>>, {draftId: string}> = (props) => {
+          const {draftId} = props ?? {};
+
+          return  acknowledgeDealDraft(draftId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AcknowledgeDealDraftMutationResult = NonNullable<Awaited<ReturnType<typeof acknowledgeDealDraft>>>
+    
+    export type AcknowledgeDealDraftMutationError = HTTPValidationError
+
+    /**
+ * @summary Acknowledge Deal Draft
+ */
+export const useAcknowledgeDealDraft = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof acknowledgeDealDraft>>, TError,{draftId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof acknowledgeDealDraft>>,
+        TError,
+        {draftId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getAcknowledgeDealDraftMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary Approve Deal Draft
  */
 export const getApproveDealDraftUrl = (draftId: string,) => {

@@ -5,11 +5,11 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, func, not_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
-from gtm.modules.dealcycle import contract, momentum, qualification, reading, store
+from gtm.modules.dealcycle import acknowledge, contract, momentum, qualification, reading, store
 from gtm.modules.dealcycle.models import CommitmentRecord, DealDocumentRecord, DealDraftRecord, DealStateRecord, MeetingStateRecord
 from gtm.modules.dealcycle.schemas import (
     CommitmentView, CycleAttachment, CycleCard, CyclePage, DealCycleView, MeetingView, MyDeal, MyDealCycle, MyDecision, MyMeddpicc, MyMeeting, MyMissingNotes, SuggestedUpdate,
@@ -86,9 +86,12 @@ async def page(session: AsyncSession, actor: Actor, *, rep_id: uuid.UUID | None,
     failed = (await session.execute(select(_d, DealRecord).join(DealRecord, DealRecord.id == _d.deal_id).where(DealRecord.deleted_at.is_(None), _d.status.in_(("approved", "sending", "failed")), who).order_by(_d.updated_at.desc()).limit(30))).all()
     docs = (await session.execute(select(_doc, DealRecord).join(DealRecord, DealRecord.id == _doc.deal_id).where(DealRecord.deleted_at.is_(None), _doc.status.in_(DOC_OPEN), who).order_by(_doc.created_at.desc()).limit(50))).all()
     sent = (await session.execute(select(_d, DealRecord).join(DealRecord, DealRecord.id == _d.deal_id).where(DealRecord.deleted_at.is_(None), _d.status == SENT, who).order_by(_d.sent_at.desc()).limit(SHOW_SENT))).all()
+    # The SDR's drafts are theirs to send: once the AE has seen one, or it's on its way, it leaves the AE's queue (spec 52).
+    drafts = [(row, deal) for row, deal in drafts if not (row.acknowledged_at and deal.assigned_to_id == person and acknowledge.sdr_sends(row, deal))]
+    failed = [(row, deal) for row, deal in failed if not (deal.assigned_to_id == person and acknowledge.sdr_sends(row, deal))]
     companies = {deal.company_id for rows in (drafts, failed, docs, sent) for _, deal in rows if deal.company_id}
     accounts = dict((await session.execute(select(AccountRecord.id, AccountRecord.name).where(AccountRecord.id.in_(companies)))).tuples().all()) if companies else {}
-    people = {row.sender_id for rows in (drafts, failed, sent) for row, _ in rows if row.sender_id}
+    people = {row.sender_id for rows in (drafts, failed, sent) for row, _ in rows if row.sender_id} | {row.acknowledged_by_id for rows in (drafts, sent) for row, _ in rows if row.acknowledged_by_id}
     names = dict((await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_(people | {person})))).tuples().all())
     mains = await own_mailbox.main_addresses(session, people)
     signs = await own_mailbox.main_signatures(session, people)
@@ -100,13 +103,17 @@ async def page(session: AsyncSession, actor: Actor, *, rep_id: uuid.UUID | None,
         checked = reading.check_body(row.body, reading.greeted(row.to_emails, greeted), names.get(row.sender_id), row.prompt_key, signed=row.sender_id in signs, edited=row.edited) if is_email and row.status in OPEN_DRAFTS and (row.body or "").strip() else None
         shown = row.body if checked is None or row.edited else checked.text
         reads = draft_check.read_out(checked, row.body, edited=row.edited) if checked is not None else None
+        only_reads = acknowledge.read_only_for(actor, row, deal)
+        sdr_first = (names.get(row.sender_id) or "Your SDR").split(" ")[0]
         address = mains.get(row.sender_id) if row.sender_id else None
         return CycleCard(
             sending_from=SendingFrom(kind=own_mailbox.OWN_KIND, email=address, note=None if address else "That person's Gmail isn't connected, so this can't go yet.", signature=signs.get(row.sender_id)) if is_email else None, message_check=reads,
             id=row.id, type=row.channel, deal_id=deal.id, deal_name=deal.name, stage=deal.stage, stage_label=pipeline.label(deal.stage), account=accounts.get(deal.company_id), why=row.why, prompt_key=row.prompt_key, prompt_title=_title(row.prompt_key), prompt_version=row.prompt_version, status=row.status,
             sender=PersonRef(id=row.sender_id, name=names.get(row.sender_id, "Former teammate")) if row.sender_id else None, to=row.to_emails or [], cc=row.cc_emails or [], subject=row.subject, body=shown, edited=row.edited, attachments=[CycleAttachment(**item) for item in row.attachments or []],
             ae_checklist=row.ae_checklist or [], flags=row.flags or [], invite=row.invite, error=row.error, rewriting=row.drafting_run_id is not None, pricing_required=row.pricing_required, pricing_approved=row.pricing_approved_at is not None, pricing_first_approved=row.pricing_first_at is not None, pricing_waiting_on=_waiting_on(approvers, row.pricing_first_at, approver_names) if row.status == "needs_pricing" else None, can_approve_pricing=row.status == "needs_pricing" and _yours_to_approve(email, approvers, row.pricing_first_at),
-            can_act=actor.is_admin or actor.user_id in (deal.assigned_to_id, deal.sdr_id, row.sender_id), created_at=row.created_at,
+            can_act=not only_reads and (actor.is_admin or actor.user_id in (deal.assigned_to_id, deal.sdr_id, row.sender_id)), created_at=row.created_at,
+            acknowledge_only=only_reads, copied_note=f"{sdr_first} sends this; you're copied" if only_reads else None,
+            acknowledged_by=names.get(row.acknowledged_by_id) if row.acknowledged_by_id else None, acknowledged_at=row.acknowledged_at,
         )  # fmt: skip
 
     def doc_card(row: DealDocumentRecord, deal: DealRecord) -> CycleCard:
@@ -122,11 +129,15 @@ async def page(session: AsyncSession, actor: Actor, *, rep_id: uuid.UUID | None,
     return CyclePage(rep=PersonRef(id=person, name=names.get(person, "Former teammate")), can_choose_rep=can_choose, cards=cards, sent=[draft_card(row, deal) for row, deal in sent], count=len(cards))
 
 
-async def count_for(session: AsyncSession, actor: Actor) -> int:
+async def count_for(session: AsyncSession, actor: Actor) -> tuple[int, int]:
+    """What you can act on, and, apart from it, your SDR's drafts you're copied on and haven't acknowledged (spec 52)."""
     who = _mine(actor.user_id)
-    drafts = await session.scalar(select(func.count()).select_from(_d).join(DealRecord, DealRecord.id == _d.deal_id).where(DealRecord.deleted_at.is_(None), _d.status.in_(OPEN_DRAFTS), who)) or 0
+    open_drafts = select(func.count()).select_from(_d).join(DealRecord, DealRecord.id == _d.deal_id).where(DealRecord.deleted_at.is_(None), _d.status.in_(OPEN_DRAFTS), who)
+    reads = acknowledge.ae_only_reads(actor.user_id)
+    drafts = await session.scalar(open_drafts if actor.is_admin else open_drafts.where(not_(reads))) or 0
+    to_acknowledge = 0 if actor.is_admin else await session.scalar(open_drafts.where(and_(reads, _d.acknowledged_at.is_(None)))) or 0
     docs = await session.scalar(select(func.count()).select_from(_doc).join(DealRecord, DealRecord.id == _doc.deal_id).where(DealRecord.deleted_at.is_(None), _doc.status == DOC_READY, who)) or 0
-    return drafts + docs
+    return drafts + docs, to_acknowledge
 
 
 async def deal_view(session: AsyncSession, actor: Actor, deal_id: uuid.UUID, now: datetime) -> DealCycleView:

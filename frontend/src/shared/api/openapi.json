@@ -8929,6 +8929,36 @@
             ],
             "title": "Account"
           },
+          "acknowledge_only": {
+            "default": false,
+            "description": "Spec 52: your SDR sends this and you're copied. Read it, then Acknowledged.",
+            "title": "Acknowledge Only",
+            "type": "boolean"
+          },
+          "acknowledged_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acknowledged At"
+          },
+          "acknowledged_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who acknowledged it (the deal's AE), shown on the SDR's card.",
+            "title": "Acknowledged By"
+          },
           "ae_checklist": {
             "default": [],
             "items": {
@@ -8973,6 +9003,18 @@
             },
             "title": "Cc",
             "type": "array"
+          },
+          "copied_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "\"<SDR> sends this; you're copied\", on an acknowledge-only card.",
+            "title": "Copied Note"
           },
           "created_at": {
             "format": "date-time",
@@ -9193,6 +9235,12 @@
         "properties": {
           "count": {
             "title": "Count",
+            "type": "integer"
+          },
+          "to_acknowledge": {
+            "default": 0,
+            "description": "Your SDR's drafts you're copied on and haven't acknowledged (spec 52). Not in count, which is what you can act on.",
+            "title": "To Acknowledge",
             "type": "integer"
           }
         },
@@ -53529,6 +53577,43 @@
           }
         },
         "summary": "Edit Deal Draft",
+        "tags": [
+          "deal-cycle"
+        ]
+      }
+    },
+    "/api/v2/deal-cycle/drafts/{draft_id}/acknowledge": {
+      "post": {
+        "description": "The deal's AE has read the SDR's draft (spec 52). It stays the SDR's to send.",
+        "operationId": "acknowledge_deal_draft",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draft_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Draft Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Acknowledge Deal Draft",
         "tags": [
           "deal-cycle"
         ]

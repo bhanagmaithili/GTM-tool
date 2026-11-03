@@ -7,4 +7,6 @@
 
 export interface CycleCount {
   count: number;
+  /** Your SDR's drafts you're copied on and haven't acknowledged (spec 52). Not in count, which is what you can act on. */
+  to_acknowledge?: number;
 }

@@ -5,8 +5,11 @@
  * OpenAPI spec version: 2
  */
 import type { CycleCardAccount } from './cycleCardAccount';
+import type { CycleCardAcknowledgedAt } from './cycleCardAcknowledgedAt';
+import type { CycleCardAcknowledgedBy } from './cycleCardAcknowledgedBy';
 import type { CycleAttachment } from './cycleAttachment';
 import type { CycleCardBody } from './cycleCardBody';
+import type { CycleCardCopiedNote } from './cycleCardCopiedNote';
 import type { CycleCardError } from './cycleCardError';
 import type { CycleCardInvite } from './cycleCardInvite';
 import type { CycleCardMessageCheck } from './cycleCardMessageCheck';
@@ -23,12 +26,19 @@ import type { CycleCardWhy } from './cycleCardWhy';
  */
 export interface CycleCard {
   account: CycleCardAccount;
+  /** Spec 52: your SDR sends this and you're copied. Read it, then Acknowledged. */
+  acknowledge_only?: boolean;
+  acknowledged_at?: CycleCardAcknowledgedAt;
+  /** Who acknowledged it (the deal's AE), shown on the SDR's card. */
+  acknowledged_by?: CycleCardAcknowledgedBy;
   ae_checklist?: string[];
   attachments?: CycleAttachment[];
   body?: CycleCardBody;
   can_act?: boolean;
   can_approve_pricing?: boolean;
   cc?: string[];
+  /** "<SDR> sends this; you're copied", on an acknowledge-only card. */
+  copied_note?: CycleCardCopiedNote;
   created_at: string;
   deal_id: string;
   deal_name: string;
