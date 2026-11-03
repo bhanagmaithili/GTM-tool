@@ -36,6 +36,8 @@ class LinkedInSendItemRecord(Base):
     resolved_profile_url: Mapped[str | None] = mapped_column(Text)
     # A rep pressed Send now: it goes first, and even outside their working hours (spec 43.2).
     send_now: Mapped[bool] = mapped_column(Boolean, default=False)
+    # The rep said they'd already sent this connection request (interim Mark sent): what Watchtower finds decides the step.
+    marked_by_rep: Mapped[bool] = mapped_column(Boolean, default=False)
     send_now_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

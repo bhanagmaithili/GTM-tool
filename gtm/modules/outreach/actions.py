@@ -77,13 +77,13 @@ async def _reads_right(session: AsyncSession, draft: OutreachDraftRecord, now: d
     return None
 
 
-async def _approve(session: AsyncSession, actor: Actor, draft: OutreachDraftRecord, now: datetime) -> None:
+async def _approve(session: AsyncSession, actor: Actor, draft: OutreachDraftRecord, now: datetime, *, marked_by_rep: bool = False) -> None:
     draft.status, draft.approved_by, draft.approved_at = "approved", actor.user_id, now
     delivery.clear(draft, now)
     draft.opened_at = draft.opened_at or now
     if draft.signal_id:
         await system_tasks.close(session, now=now, status="completed", system_key=f"signal_touch:{draft.id}")
-    await linkedin_queue.on_approved(session, draft, actor.user_id, now)
+    await linkedin_queue.on_approved(session, draft, actor.user_id, now, marked_by_rep=marked_by_rep)
 
 
 async def _not_with_watchtower(session: AsyncSession, draft_id: uuid.UUID, now: datetime) -> None:
@@ -258,6 +258,26 @@ async def mark_sent(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, no
     if run is not None:
         run.activity_id = activity_id
         await engine.advance(session, run, status="done", outcome="sent", at=now)
+    await session.commit()
+
+
+async def mark_connect_sent(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, now: datetime) -> None:
+    """Interim Mark sent, for a connection request the rep says they already sent (3 Nov 2026). It's approved as it stands and
+    goes to their Watchtower: an invitation or connection already there makes the step done; none, and Watchtower sends it now."""
+    draft, enrollment = await _draft(session, actor, draft_id)
+    if draft.channel != "linkedin_connect":
+        raise Unprocessable("Only a connection request can be marked sent here.")
+    if draft.status not in ("draft", "held"):
+        raise Unprocessable("It's already gone, or been approved.")
+    if not await linkedin_settings.sending_on(session, enrollment.sender_id if enrollment is not None else None):
+        raise Unprocessable("Watchtower isn't sending for you, so it can't check LinkedIn. Approve it and send it yourself, then Mark sent.")
+    contact = await session.get(ProspectRecord, draft.contact_id)
+    if contact is None or not (contact.linkedin_url or "").strip():
+        raise Unprocessable("They have no LinkedIn profile on file, so Watchtower can't check it.")
+    # A held card is approved as it stands, as Mark sent is the rep's say-so; a draft goes through the usual checks first.
+    if why := (_approvable(draft, contact) if draft.status == "draft" else "It's still being rewritten." if draft.drafting_run_id else None):
+        raise Unprocessable(why)
+    await _approve(session, actor, draft, now, marked_by_rep=True)
     await session.commit()
 
 

@@ -132,6 +132,7 @@ class SendRepView(BaseModel):
     any_hours: bool = Field(False, description="They chose any time in Watchtower, so hours don't hold their items.")
     version: str | None = Field(None, description="The Watchtower version they last checked in with.")
     update_required: bool = Field(False, description="That version is older than the minimum, so nothing is going out for them.")
+    marked_not_found_week: int = Field(0, description="Connection requests they marked sent that Watchtower didn't find, and sent, in the last 7 days.")
 
 
 class SendOverview(BaseModel):

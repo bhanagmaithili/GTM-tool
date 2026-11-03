@@ -12,6 +12,11 @@ from gtm.modules.linkedin_send import health, settings as send_settings, typed, 
 from gtm.modules.linkedin_send.models import LinkedInSendItemRecord, LinkedInSendRepRecord
 from gtm.modules.linkedin_send.vocabulary import (
     ALREADY_CONNECTED,
+    CONFIRMED_EARLIER,
+    CONFIRMED_VIA,
+    MARKED_NOTE,
+    NOT_FOUND_NOTE,
+    NOT_FOUND_VIA,
     APPROVED,
     BLOCKED,
     BLOCKED_NOTE,
@@ -53,7 +58,7 @@ def _kind(channel: str) -> str:
     return CONNECT if channel == "linkedin_connect" else MESSAGE
 
 
-async def on_approved(session: AsyncSession, draft: OutreachDraftRecord, approved_by: uuid.UUID | None, now: datetime) -> None:
+async def on_approved(session: AsyncSession, draft: OutreachDraftRecord, approved_by: uuid.UUID | None, now: datetime, *, marked_by_rep: bool = False) -> None:
     """Approving a LinkedIn step puts its words on the rep's queue, if Watchtower sends for them. If not, it stays as it was: theirs to send by hand."""
     if draft.channel not in LINKEDIN_CHANNELS:
         return
@@ -69,8 +74,8 @@ async def on_approved(session: AsyncSession, draft: OutreachDraftRecord, approve
         draft.send_note = BLOCKED_NOTE
         return
     await cancel_for_draft(session, draft.id, now)
-    session.add(_q(id=uuid.uuid4(), rep_user_id=rep_id, contact_id=draft.contact_id, draft_id=draft.id, campaign_step_id=draft.run_id, kind=_kind(draft.channel), text=(draft.body or "").strip(), status=APPROVED, approved_at=now, approved_by=approved_by, attempts=0, created_at=now, updated_at=now))
-    draft.send_note = WAITING_NOTE
+    session.add(_q(id=uuid.uuid4(), rep_user_id=rep_id, contact_id=draft.contact_id, draft_id=draft.id, campaign_step_id=draft.run_id, kind=_kind(draft.channel), text=(draft.body or "").strip(), status=APPROVED, approved_at=now, approved_by=approved_by, attempts=0, marked_by_rep=marked_by_rep, created_at=now, updated_at=now))
+    draft.send_note = MARKED_NOTE if marked_by_rep else WAITING_NOTE
     await session.flush()
 
 
@@ -194,7 +199,9 @@ async def acknowledge(session: AsyncSession, rep_id: uuid.UUID, item_id: uuid.UU
     item.status = status
     if not (status == FAILED and old_client):
         rep.failures_in_row = rep.failures_in_row + 1 if status == FAILED else 0
-    if status == SENT:
+    if item.marked_by_rep and draft is not None and status in (SENT, ALREADY_CONNECTED):
+        await _marked_by_rep(session, item, draft, rep_id, status, detail, sent_at or now, now)
+    elif status == SENT:
         item.sent_at = sent_at or now
         if draft is not None:
             await linkedin_touch.record_sent(session, draft, rep_id, item.sent_at, via="watchtower")
@@ -225,6 +232,25 @@ async def acknowledge(session: AsyncSession, rep_id: uuid.UUID, item_id: uuid.UU
         if rep.failures_in_row >= FAILURES_BEFORE_PAUSE:
             await _pause_after_failures(session, rep, now)
     await session.commit()
+
+
+async def _marked_by_rep(session: AsyncSession, item: LinkedInSendItemRecord, draft: OutreachDraftRecord, rep_id: uuid.UUID, status: str, detail: str | None, at: datetime, now: datetime) -> None:
+    """The rep said they'd already sent it. Watchtower found their invitation, or a connection: the step is done, logged as theirs.
+    It found neither and sent it now: logged as sent, said so on the card and the activity, and counted for admins."""
+    item.sent_at = at
+    already = status == ALREADY_CONNECTED or "pending" in (detail or "").lower()
+    if already:
+        await linkedin_touch.record_sent(session, draft, rep_id, at, via="watchtower", content=CONFIRMED_EARLIER, extra={"marked": CONFIRMED_VIA})
+        delivery.mark(draft, None, None, delivery.ALREADY_CONNECTED if status == ALREADY_CONNECTED else delivery.ALREADY_PENDING, now)
+        if status == ALREADY_CONNECTED:
+            await linkedin_touch.set_link(session, item.contact_id, rep_id, "connected", now)
+            contact = await session.get(ProspectRecord, item.contact_id)
+            if contact is not None and (contact.linkedin_status or "none") in ("none", "sent"):
+                contact.linkedin_status = "accepted"
+        return
+    await linkedin_touch.record_sent(session, draft, rep_id, at, via="watchtower", extra={"marked": NOT_FOUND_VIA}, content=f"{(draft.body or '').strip()}\n\n{NOT_FOUND_NOTE}".strip())
+    delivery.mark(draft, None, None, None, now)
+    draft.send_note = NOT_FOUND_NOTE
 
 
 async def _needs_you(session: AsyncSession, item: LinkedInSendItemRecord, draft: OutreachDraftRecord | None, status: str, detail: str | None, now: datetime) -> None:

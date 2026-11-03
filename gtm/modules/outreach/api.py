@@ -99,6 +99,12 @@ async def discard_outreach_draft(draft_id: uuid.UUID, session: DbSession, actor:
     await actions.discard(session, actor, draft_id, utc_now_naive())
 
 
+@router.post("/drafts/{draft_id}/mark-connect-sent", status_code=status.HTTP_204_NO_CONTENT)
+async def mark_outreach_connect_sent(draft_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> None:
+    """A connection request the rep says they already sent: Watchtower checks LinkedIn, and sends it only if it isn't there."""
+    await actions.mark_connect_sent(session, actor, draft_id, utc_now_naive())
+
+
 @router.post("/drafts/{draft_id}/mark-sent", status_code=status.HTTP_204_NO_CONTENT)
 async def mark_outreach_draft_sent(draft_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> None:
     """A LinkedIn step sent by hand: it's logged, and the campaign moves on."""

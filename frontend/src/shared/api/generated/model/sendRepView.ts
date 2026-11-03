@@ -22,6 +22,8 @@ export interface SendRepView {
   connects_week: number;
   enabled: boolean;
   last_poll_at: SendRepViewLastPollAt;
+  /** Connection requests they marked sent that Watchtower didn't find, and sent, in the last 7 days. */
+  marked_not_found_week?: number;
   messages_today: number;
   mode: SendRepViewMode;
   pause_reason: SendRepViewPauseReason;

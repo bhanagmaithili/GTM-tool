@@ -853,6 +853,77 @@ export const useDiscardOutreachDraft = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * A connection request the rep says they already sent: Watchtower checks LinkedIn, and sends it only if it isn't there.
+ * @summary Mark Outreach Connect Sent
+ */
+export const getMarkOutreachConnectSentUrl = (draftId: string,) => {
+
+
+  
+
+  return `/api/v2/outreach/drafts/${draftId}/mark-connect-sent`
+}
+
+export const markOutreachConnectSent = async (draftId: string, options?: RequestInit): Promise<void> => {
+  
+  return apiFetch<void>(getMarkOutreachConnectSentUrl(draftId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getMarkOutreachConnectSentMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markOutreachConnectSent>>, TError,{draftId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof markOutreachConnectSent>>, TError,{draftId: string}, TContext> => {
+
+const mutationKey = ['markOutreachConnectSent'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markOutreachConnectSent>>, {draftId: string}> = (props) => {
+          const {draftId} = props ?? {};
+
+          return  markOutreachConnectSent(draftId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MarkOutreachConnectSentMutationResult = NonNullable<Awaited<ReturnType<typeof markOutreachConnectSent>>>
+    
+    export type MarkOutreachConnectSentMutationError = HTTPValidationError
+
+    /**
+ * @summary Mark Outreach Connect Sent
+ */
+export const useMarkOutreachConnectSent = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markOutreachConnectSent>>, TError,{draftId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof markOutreachConnectSent>>,
+        TError,
+        {draftId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getMarkOutreachConnectSentMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * A LinkedIn step sent by hand: it's logged, and the campaign moves on.
  * @summary Mark Outreach Draft Sent
  */

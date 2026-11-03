@@ -15,6 +15,7 @@ import { useToneGate } from "@/features/reach/useToneGate";
 import { useWatchtowerGate } from "@/features/reach/WatchtowerUpdate";
 import { deliveryLine } from "@/features/delivery/deliveryWords";
 import { NeedsYouActions } from "@/features/delivery/NeedsYouActions";
+import { MarkConnectSent } from "./MarkConnectSent";
 import { useSendNow } from "@/features/delivery/useSendNow";
 import { TheirTime } from "@/features/reach/TheirTime";
 import { Context, Regenerate } from "./DraftContext";
@@ -236,6 +237,7 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
                 <Button data-tour="draft-skip" size="sm" variant="ghost" disabled={busy} onClick={() => void act(() => skipOutreachDraft(card.id), "It wasn't skipped", onDone)}>
                   <SkipForward aria-hidden className="size-3.5" /> Skip step
                 </Button>
+                {card.channel === "linkedin_connect" && watchtowerOn ? <MarkConnectSent draftId={card.id} disabled={busy} onDone={onDone} /> : null}
                 {card.channel !== "call_task" ? (
                   <Button size="sm" variant="ghost" disabled={busy} onClick={() => void act(() => discardOutreachDraft(card.id), "It wasn't discarded")}>
                     <Trash2 aria-hidden className="size-3.5" /> Discard

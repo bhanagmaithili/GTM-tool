@@ -42,6 +42,12 @@ RETRY_AFTER = timedelta(minutes=30)
 CONNECT_FIXED_IN = "0.3.3"
 
 WAITING_NOTE = "Waiting for Watchtower to send it from your LinkedIn."
+# Interim Mark sent on a connection request (3 Nov 2026): Watchtower checks LinkedIn before the step counts as done.
+MARKED_NOTE = "Watchtower will check LinkedIn. If your invitation is already there, the step is marked done. If it isn't, Watchtower sends this note now."
+CONFIRMED_EARLIER = "Sent on LinkedIn by the rep earlier, confirmed by Watchtower"
+NOT_FOUND_NOTE = "Marked sent, but Watchtower found no invitation and sent it now"
+# In the activity's metadata as "marked": what Watchtower found for a step the rep marked sent.
+CONFIRMED_VIA, NOT_FOUND_VIA = "confirmed_earlier", "not_found_sent_now"
 NOT_SENT_NOTE = "Not sent yet: Watchtower hasn't sent this in 3 working days. Approve it again, or skip it."
 NO_PROFILE_NOTE = "They have no LinkedIn profile on file, so Watchtower can't send this. Send it by hand, or skip it."
 BLOCKED_NOTE = "Not queued: outside production, Watchtower only sends to listed test addresses."
