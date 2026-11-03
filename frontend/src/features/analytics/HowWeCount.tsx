@@ -94,7 +94,7 @@ const SECTIONS: { title: string; items: [string, string][] }[] = [
       ],
       [
         "New meetings",
-        "For an AE: deals they own where the account reached Demo scheduled for the first time in the period, each once, the same rule as Meeting booked on the Funnel. A repeat meeting, or a deal coming back to Demo scheduled, isn't new. Meetings counts every meeting with prospects, repeats included.",
+        "For an AE: deals they own where the account reached Demo scheduled for the first time in the period, each once, the same rule as Meeting booked on the Funnel. A repeat meeting, a deal coming back to Demo scheduled, or a second deal at the account isn't new. Meetings counts every meeting with prospects, repeats included, on the day of the meeting. New meetings counts the day the deal got there, so a meeting booked for next week counts now and it can read higher than Meetings.",
       ],
       [
         "Who gets credit",

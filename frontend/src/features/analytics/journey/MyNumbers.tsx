@@ -43,7 +43,7 @@ export function MyNumbers({ scope }: { scope: AnalyticsScope }) {
         <StatTile label="Responded" value={formatNumber(me.responded)} detail={`${me.positive} positive · ${me.negative} negative`} />
         {ae ? (
           <>
-            <StatTile label="New meetings" value={formatNumber(me.new_meetings)} hint="Deals you own where the account reached Demo scheduled for the first time in the period, each once. A repeat meeting isn't new." detail={weekly?.demos_booked ? `Weekly target ${weekly.demos_booked}` : undefined} />
+            <StatTile label="New meetings" value={formatNumber(me.new_meetings)} hint="Deals you own where the account reached Demo scheduled for the first time in the period, each once, on the day it got there. A repeat meeting isn't new." detail={weekly?.demos_booked ? `Weekly target ${weekly.demos_booked}` : undefined} />
             <StatTile label="Demos held" value={formatNumber(me.demos)} detail={weekly?.demos_done ? `Weekly target ${weekly.demos_done}` : undefined} />
           </>
         ) : (
