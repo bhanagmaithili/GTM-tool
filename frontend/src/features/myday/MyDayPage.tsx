@@ -12,6 +12,7 @@ import { usePreference } from "@/shared/session/preferences";
 import { Button, ErrorState, Page, Skeleton } from "@/shared/ui";
 import { weekOf } from "./dayItems";
 import { WhatWentOut } from "@/features/delivery/WhatWentOut";
+import { EngageOnLinkedIn } from "./EngageOnLinkedIn";
 import { LinkedInNudge } from "./LinkedInNudge";
 import { DayHeader, type HeaderPrimary } from "./header/DayHeader";
 import { FirstSteps } from "./header/FirstSteps";
@@ -182,6 +183,7 @@ export function MyDayPage() {
             <div className="flex min-w-0 flex-col gap-4 xl:col-start-1">
               {isMe ? <LinkedInNudge /> : null}
               {isMe && config.sells ? <WhatWentOut /> : null}
+              {isMe ? <EngageOnLinkedIn /> : null}
               <Queue
                 items={listed}
                 ctx={ctx}

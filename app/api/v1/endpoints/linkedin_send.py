@@ -11,6 +11,8 @@ from app.core.dependencies import DBSession, DirectUser
 from app.core.exceptions import UnauthorizedError
 from gtm.modules.linkedin_send import events, health, queue, tokens, views
 from gtm.modules.linkedin_send.schemas import SendAck, SendConfig, SendEvents, SendEventsResult, SendHealth, SendQueue, SendToken
+from gtm.modules.linkedin_watch import engage, posts
+from gtm.modules.linkedin_watch.schemas import EngageAck, EngageAcked, EngageChecks, WatchedProfiles, WatchResults, WatchResultsTaken
 from gtm.modules.watchtower.matching import when
 from gtm.platform.identity import UserRecord
 from gtm.platform import access_log
@@ -59,6 +61,30 @@ async def linkedin_send_queue(
 async def linkedin_send_queue_ack(body: SendAck, session: DBSession, rep_id: RepId, x_beacon_client: str | None = Header(default=None)) -> None:
     sent_at = body.sent_at.replace(tzinfo=None) if body.sent_at else None
     await queue.acknowledge(session, rep_id, body.item_id, body.status, body.detail, sent_at, body.resolved_profile_url, utc_now_naive(), client=x_beacon_client)
+
+
+@router.get("/linkedin/competitor-watch", response_model=WatchedProfiles)
+async def linkedin_competitor_watch(session: DBSession, rep_id: RepId) -> WatchedProfiles:
+    """The watch list as it is now, for the one Watchtower that reads it (spec 47.8). Everyone else's gets an empty list."""
+    return await posts.watched_for(session, rep_id)
+
+
+@router.post("/linkedin/competitor-watch/results", response_model=WatchResultsTaken)
+async def linkedin_competitor_watch_results(body: WatchResults, session: DBSession, rep_id: RepId) -> WatchResultsTaken:
+    """One profile's read: every post into the store once, deduped on its id, else its author and text."""
+    return await posts.take_results(session, rep_id, body, utc_now_naive())
+
+
+@router.get("/linkedin/engage-checks", response_model=EngageChecks)
+async def linkedin_engage_checks(session: DBSession, rep_id: RepId) -> EngageChecks:
+    """This rep's open engage items, for Watchtower to look for in their own recent activity."""
+    return await engage.checks_for(session, rep_id, utc_now_naive())
+
+
+@router.post("/linkedin/engage-checks/ack", response_model=EngageAcked)
+async def linkedin_engage_checks_ack(body: EngageAck, session: DBSession, rep_id: RepId) -> EngageAcked:
+    """What Watchtower found for each item, found or not. A confirmed one closes for everyone it was for."""
+    return EngageAcked(closed=await engage.acknowledge(session, rep_id, body, utc_now_naive()))
 
 
 @router.post("/linkedin/events", response_model=SendEventsResult)

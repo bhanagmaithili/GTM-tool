@@ -1,0 +1,40 @@
+"""What the LinkedIn watch list, the post store and engage items can be (spec 47)."""
+from __future__ import annotations
+
+import re
+from datetime import timedelta
+from typing import Literal
+
+MAX_ACTIVE = 10
+WatchType = Literal["competitor", "influencer"]
+# How a watched profile's comment is labelled for the classifier. Only a competitor's can make deal risk (47.8).
+ENGAGED_AS = {"competitor": "competitor_comment", "influencer": "influencer_comment"}
+COMPETITOR_KINDS = ("competitor_comment", "competitor_reaction")
+SIGNADO, WATCH = "signado", "competitor_watch"
+# Who an engage item is for (47.2): the account's AE and SDR, the SDR alone, or one person's own list (Rakesh's Thought leadership).
+ROUTES = ("account_owner", "ae_sdr", "sdr_only", "rakesh")
+THOUGHT_LEADERSHIP = "rakesh"
+# Watchtower reports ages the way LinkedIn shows them, so its times are a day either way (handoff 21:45).
+SLACK = timedelta(days=1)
+# The reader hasn't reported for this long: the card says so.
+READER_STALE_AFTER = timedelta(days=2)
+PROFILE_URL = re.compile(r"linkedin\.com/in/([^/?#\s]+)", re.IGNORECASE)
+POST_URN = re.compile(r"urn:li:(activity|ugcPost|share):(\d+)", re.IGNORECASE)
+_AGE = re.compile(r"(\d+)\s*(mo|yr|y|w|d|h|m|s)\b", re.IGNORECASE)
+_UNITS = {"s": timedelta(seconds=1), "m": timedelta(minutes=1), "h": timedelta(hours=1), "d": timedelta(days=1), "w": timedelta(weeks=1), "mo": timedelta(days=30), "y": timedelta(days=365), "yr": timedelta(days=365)}
+
+
+def age_of(text: str | None) -> timedelta | None:
+    """LinkedIn's "3d", "2h", "1w", "4mo" or "1yr" as a length of time. None when it doesn't say."""
+    found = _AGE.search(text or "")
+    return int(found[1]) * _UNITS[found[2].lower()] if found else None
+
+# The Intent Tracking Agent's POSTS mode (47.2): its Studio slot, how many posts go in one call, and how long a call has before its posts go back in line.
+CLASSIFY_SLOT = "intent.agent_direct"
+CLASSIFY_BATCH = 15
+CLASSIFY_IN_FLIGHT = 3
+CLASSIFY_WAITS = timedelta(minutes=30)
+# A post the agent keeps failing on stays in the store, unclassified, and is tried this many times.
+CLASSIFY_ATTEMPTS = 5
+CATEGORIES = ("high_intent", "warm_up", "thought_leadership", "market_intel", "ignore")
+CLASSIFY_ROUTES = ("account_owner", "ae_sdr", "sdr_only", "rakesh", "intel_digest", "sourcing", "ignore")

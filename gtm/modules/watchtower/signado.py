@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.accounts.repo import find_by_domains
 from gtm.modules.intent.models import IntentSignalRecord, IntentWatchRecord
+from gtm.modules.linkedin_watch import posts
 from gtm.modules.sourcing.names import root_domain
 from gtm.modules.watchtower.matching import ContactHit, clip, contacts_by_person, excluded_companies, load_watched, person_key, trigger_watch, web_url
 from gtm.modules.watchtower.signado_fields import extra_of, mapped, monitor_of, read_lead
@@ -102,8 +103,9 @@ async def take_in(session: AsyncSession, body: Any, now: datetime, *, commit: bo
         triage = None if watch is not None or company_id else "candidate"
         # Signado listens to everyone, but a client is only checked when a champion moves (spec 15.1).
         triggers = watch is not None and strength == "strong" and watch.segment != "client"
+        signal_id = uuid.uuid4()
         inserted = await session.execute(insert(_s).values(
-            id=uuid.uuid4(), domain=(watch.domain if watch else domain) or None, deal_id=watch.deal_id if watch else None, sourcing_account_id=watch.sourcing_account_id if watch else None, source="signado", polarity="positive", type=engagement,
+            id=signal_id, domain=(watch.domain if watch else domain) or None, deal_id=watch.deal_id if watch else None, sourcing_account_id=watch.sourcing_account_id if watch else None, source="signado", polarity="positive", type=engagement,
             detail=text, date=clip(fields["date"], 40) or now.date().isoformat(), source_url=web_url(fields["post_url"]), strength=strength, is_trigger=triggers, contact_id=hit.id if hit else None, company_id=company_id, signal_key=_key_of(fields, engagement),
             person=clip(fields["person"]), person_url=web_url(fields["person_url"]), title=clip(fields["title"]), company_name=clip(fields["company"]), monitor=monitor, captured_at=now, triage=triage, created_at=now,
             extra=extra_of(fields),
@@ -113,6 +115,8 @@ async def take_in(session: AsyncSession, body: Any, now: datetime, *, commit: bo
             continue
         tally["stored"] += 1
         tally["candidates"] += 1 if triage else 0
+        # The same post goes in the post store, with this lead's engagement on it (spec 47.1).
+        await posts.from_signado(session, {**fields, "monitor": monitor, "text": text}, signal_id, now)
         if triggers and watch is not None:
             trigger_watch(watch, "signado", now)
             tally["triggered"] += 1

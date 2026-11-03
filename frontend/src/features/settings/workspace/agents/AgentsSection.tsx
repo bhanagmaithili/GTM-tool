@@ -19,6 +19,7 @@ import { ProspectingCard } from "./ProspectingCard";
 import { LinkedInSendCard } from "./LinkedInSendCard";
 import { SalesNavCard } from "./SalesNavCard";
 import { SlotsCard } from "./SlotsCard";
+import { WatchListCard } from "@/features/settings/workspace/watchlist/WatchListCard";
 import { CreditGuards } from "@/features/settings/admin/CreditGuards";
 
 const WINDOWS: { key: keyof ExclusionWindows; label: string; description?: string; max: number; unit: string }[] = [
@@ -63,7 +64,7 @@ function WindowsCard({ view, onSaved }: { view: SourcingSettingsView; onSaved: (
 }
 
 /** Agent Studio in one place: the IDs the CRM calls, when research runs, the Sales Navigator extension, how long accounts stay out, and every run. */
-export function AgentsSection(_props: SectionProps) {
+export function AgentsSection({ me }: SectionProps) {
   const queryClient = useQueryClient();
   const query = useGetSourcingSettings();
   const [testing, setTesting] = useState<{ motion: MotionSettingsMotion; label: string } | null>(null);
@@ -88,6 +89,7 @@ export function AgentsSection(_props: SectionProps) {
       <IntentCard />
       <SalesNavCard />
       <LinkedInSendCard />
+      {me.is_admin ? <WatchListCard /> : null}
       <CreditGuards />
       <WindowsCard view={view} onSaved={onSaved} />
       <RatesCard view={view} onSaved={onSaved} />

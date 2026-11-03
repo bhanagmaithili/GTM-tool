@@ -33,6 +33,7 @@ from gtm.modules.prospecting.people_api import router as people_router
 from gtm.modules.prospects.api import router as prospects_router
 from gtm.modules.reports.api import router as reports_router
 from gtm.modules.linkedin_send.api import router as linkedin_send_router
+from gtm.modules.linkedin_watch.api import router as linkedin_watch_router
 from gtm.modules.outreach.api import router as outreach_router
 from gtm.modules.migration.api import router as migration_router
 from gtm.modules.migration.set_aside_api import router as review_later_router
@@ -108,6 +109,7 @@ MODULE_ROUTERS: tuple[APIRouter, ...] = (
     sourcing_backlog_router,
     intent_router,
     watchtower_router,
+    linkedin_watch_router,
     events_router,
     notifications_router, deal_cycle_router, sales_library_router,
 )
