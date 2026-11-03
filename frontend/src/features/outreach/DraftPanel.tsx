@@ -6,16 +6,17 @@ import {
   approveOutreachDraft, discardOutreachDraft, editOutreachDraft, markOutreachDraftSent, openOutreachDraft, readOutreachDraftTone, regenerateOutreachDraft, retryOutreachDraft, skipOutreachDraft, unapproveOutreachDraft,
 } from "@/shared/api/generated/outreach/outreach"; // prettier-ignore
 import { isApiError } from "@/shared/api/http";
-import { formatDateTime } from "@/shared/lib/format";
 import { Button, Field, Input, Kbd, MessageEditor, Textarea, toast } from "@/shared/ui";
 import { MessageCheckBox } from "@/features/reach/MessageCheckBox";
 import { CONNECT_LIMIT, messageRows } from "@/features/reach/reach";
 import { SendingFrom, SignedWith } from "@/features/reach/SendingFrom";
 import { useToneGate } from "@/features/reach/useToneGate";
+import { useWatchtowerGate } from "@/features/reach/WatchtowerUpdate";
 import { Context, Regenerate } from "./DraftContext";
 import { PauseCampaignButton } from "./PauseCampaignButton";
 import { SendManually } from "./SendManually";
 import { useDraftTone } from "./useDraftTone";
+import { goesOut } from "./goesOut";
 
 const isLinkedIn = (channel: string) => channel === "linkedin_connect" || channel === "linkedin_message" || channel === "reply_linkedin";
 const typing = (target: EventTarget | null) => target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
@@ -42,6 +43,7 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
   const approvable = editable && !held && (card.channel === "linkedin_connect" || body.trim().length > 0);
   const kept = useDraftTone(card, editable);
   const gate = useToneGate(card.channel, card.contact.id, () => readOutreachDraftTone(card.id));
+  const watchtower = useWatchtowerGate();
   const toneNow = gate.shown(body) ?? kept.read;
 
   useEffect(() => {
@@ -79,6 +81,7 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
   const approve = () =>
     act(
       async () => {
+        if (!watchtower.pass()) return false;
         await save();
         // A rep's own words are read when they press, and it holds once to show what it found.
         if ((dirty || card.edited) && !(await gate.pass(body)).go) return false;
@@ -103,6 +106,7 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
   }, [approvable, busy, subject, body]);
 
   const copyAndOpen = async () => {
+    if (!watchtower.pass()) return;
     await navigator.clipboard?.writeText(card.body ?? "").catch(() => undefined);
     if (card.contact.linkedin_url) window.open(card.contact.linkedin_url, "_blank", "noopener,noreferrer");
     toast.success("Copied", { description: "Paste it into LinkedIn, then mark it sent here." });
@@ -188,7 +192,7 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
                 ) : (
                   <>
                     <span className="text-xs text-fg-muted">
-                      {card.status === "scheduled" && card.scheduled_for ? `Goes ${formatDateTime(card.scheduled_for)}${(card.sending_from?.email ?? card.inbox_email) ? ` from ${card.sending_from?.email ?? card.inbox_email}` : ""}.` : (card.send_note ?? "Finding it a slot.")}
+                      {card.scheduled_for && (card.status === "scheduled" || card.capacity_wait) ? `${goesOut(card.scheduled_for)}${(card.sending_from?.email ?? card.inbox_email) ? ` from ${card.sending_from?.email ?? card.inbox_email}` : ""}.${card.capacity_wait && card.send_note ? ` ${card.send_note}` : ""}` : (card.send_note ?? "Finding it a slot.")}
                     </span>
                     {card.capacity_wait ? <span data-tour="draft-send-manually"><SendManually card={card} onOpened={onChanged} /></span> : null}
                   </>
@@ -219,6 +223,7 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
           </div>
         )}
       </div>
+      {watchtower.notice}
     </div>
   );
 }

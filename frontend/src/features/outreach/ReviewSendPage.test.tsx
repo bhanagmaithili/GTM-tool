@@ -10,6 +10,7 @@ const api = vi.hoisted(() => ({ tone: vi.fn(async () => ({ ran: true, flags: [],
   data: null as unknown, manual: vi.fn(), retry: vi.fn(), open: vi.fn(), edit: vi.fn(), approve: vi.fn(), unapprove: vi.fn(), bulk: vi.fn(), regenerate: vi.fn(), skip: vi.fn(), discard: vi.fn(), markSent: vi.fn(), start: vi.fn(), dismiss: vi.fn(), finish: vi.fn(), setCall: vi.fn(), params: [] as unknown[],
 }));
 
+vi.mock("@/shared/api/generated/linkedin-send/linkedin-send", () => ({ useGetMyLinkedinSend: () => ({ data: undefined }) }));
 vi.mock("@tanstack/react-query", async (load) => ({ ...(await load<object>()), useQueryClient: () => ({ invalidateQueries: vi.fn() }) }));
 vi.mock("@/features/tasks/TaskWork", () => ({ TaskWork: () => null }));
 vi.mock("@/features/dealcycle/DealCycleTab", () => ({ DealCycleTab: () => <p>The deal cycle cards</p> }));
@@ -191,7 +192,7 @@ describe("Review & send", () => {
     api.data = page({ approved: [card({ status: "scheduled", scheduled_for: "2026-11-02T15:00:00Z", inbox_email: "ada@trybeacon.co" })] });
     show();
     openCard();
-    expect(screen.getByText(/from ada@trybeacon\.co/)).toBeTruthy();
+    expect(screen.getByText(/Goes out at .* \(your time\) from ada@trybeacon\.co/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Cancel" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Mark sent" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Send manually" })).toBeNull();
@@ -209,9 +210,8 @@ describe("Review & send", () => {
     const tab = { opener: {}, location: { href: "" }, close: vi.fn() };
     const open = vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window);
     api.manual.mockResolvedValue({ url: "https://mail.google.com/mail/u/ada/?view=cm", inbox_email: "ada@trybeacon.co" });
-    api.data = page({ approved: [card({ status: "approved", capacity_wait: true, send_note: "Tomorrow (capacity)" })] });
+    api.data = page({ approved: [card({ status: "approved", capacity_wait: true, send_note: "Today's limit on this inbox is used up.", scheduled_for: "2026-11-04T15:05:00Z" })] });
     show();
-    expect(screen.getAllByText("Tomorrow (capacity)").length).toBeGreaterThan(0);
     openCard();
     fireEvent.click(screen.getByRole("button", { name: "Send manually" }));
     expect(api.manual).not.toHaveBeenCalled();

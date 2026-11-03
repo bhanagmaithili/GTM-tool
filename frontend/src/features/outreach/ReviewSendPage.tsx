@@ -4,6 +4,7 @@ import { ClipboardCheck } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { DealCycleTab } from "@/features/dealcycle/DealCycleTab";
+import { useWatchtowerGate } from "@/features/reach/WatchtowerUpdate";
 import { TaskWork } from "@/features/tasks/TaskWork";
 import { useTaskWork } from "@/features/tasks/useTaskWork";
 import { useGetDealCycleCount } from "@/shared/api/generated/deal-cycle/deal-cycle";
@@ -47,6 +48,7 @@ export default function ReviewSendPage() {
   const data = query.data;
   const { data: team } = useListTeamMembers({ query: { enabled: Boolean(data?.can_choose_rep), staleTime: 5 * 60_000 } });
   const work = useTaskWork();
+  const watchtower = useWatchtowerGate();
   const [open, setOpen] = useState<string | null>(linked);
   const [selected, setSelected] = useState<Set<string>>(new Set());
 
@@ -83,6 +85,7 @@ export default function ReviewSendPage() {
   };
 
   const bulk = async () => {
+    if (!watchtower.pass()) return;
     try {
       const result = await bulkApproveOutreachDrafts({ ids: [...selected] });
       toast.success(`${formatNumber(result.approved)} approved`, { description: result.skipped.length ? `${result.skipped.length} left: ${result.skipped[0].reason}` : undefined });
@@ -202,6 +205,7 @@ export default function ReviewSendPage() {
           },
         }}
       />
+      {watchtower.notice}
     </Page>
   );
 }

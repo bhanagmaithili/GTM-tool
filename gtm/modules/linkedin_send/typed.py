@@ -32,6 +32,7 @@ async def send(session: AsyncSession, rep_id: uuid.UUID, contact_id: uuid.UUID, 
     words = text.strip()
     if not await send_settings.sending_on(session, rep_id):
         raise Unprocessable("Watchtower isn't connected for you, so copy it across and mark it sent.")
+    await send_settings.stop_if_out_of_date(session, rep_id)
     contact = await session.get(ProspectRecord, contact_id)
     if contact is None:
         raise NotFound("That prospect doesn't exist.")

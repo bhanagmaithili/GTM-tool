@@ -62,6 +62,11 @@ class OutreachDraftRecord(Base):
     capacity_wait: Mapped[bool] = mapped_column(Boolean, default=False)
     # Why an approved email isn't on its way yet.
     send_note: Mapped[str | None] = mapped_column(Text)
+    # Where it stands for the rep, and why, in words (spec 40.10).
+    delivery_state: Mapped[str | None] = mapped_column(String(16))
+    reason_code: Mapped[str | None] = mapped_column(String(40))
+    reason_text: Mapped[str | None] = mapped_column(Text)
+    next_attempt_at: Mapped[datetime | None] = mapped_column(DateTime)
     heyreach_ref: Mapped[str | None] = mapped_column(String(255))
     error: Mapped[str | None] = mapped_column(Text)
     # The Studio run writing it now, so it isn't asked for twice.
@@ -118,6 +123,26 @@ class InboxConnectRecord(Base):
     user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
     browser_digest: Mapped[str | None] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(DateTime)
+
+
+class SendAttemptRecord(Base):
+    """One try at one outbound step, and which client made it (spec 40.10). No step means a message a rep typed, which only has its queue item."""
+
+    __tablename__ = "send_attempt"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    step_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    queue_item_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    channel: Mapped[str] = mapped_column(String(20))
+    attempt_no: Mapped[int] = mapped_column(Integer)
+    started_at: Mapped[datetime] = mapped_column(DateTime)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime)
+    result: Mapped[str] = mapped_column(String(40))
+    reason_code: Mapped[str | None] = mapped_column(String(40))
+    reason_text: Mapped[str | None] = mapped_column(Text)
+    client: Mapped[str | None] = mapped_column(String(100))
+    inbox_email: Mapped[str | None] = mapped_column(String(320))
+    linkedin_account: Mapped[str | None] = mapped_column(String(255))
 
 
 class ContactLinkedInLinkRecord(Base):

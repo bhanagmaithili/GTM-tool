@@ -1,19 +1,24 @@
 """The kill switch, the limits and each rep's switch (spec 36.3 and 36.4). Kept apart from the queue, so the rule for a campaign's LinkedIn steps can ask without loading it."""
 from __future__ import annotations
 
+import re
 import uuid
 from datetime import datetime, time, timedelta
 from typing import Any
+from urllib.parse import urlparse
 
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.linkedin_send import versions
 from gtm.modules.linkedin_send.models import LinkedInSendRepRecord, LinkedInSendSettingsRecord
 from gtm.modules.linkedin_send.vocabulary import DEFAULTS, HARD_MAX, MIN_DELAY_FLOOR, OFF
 from gtm.modules.sequences import timing
 from gtm.platform.errors import Unprocessable
 
 _ONE = 1
+_DRIVE_HOSTS = ("drive.google.com", "docs.google.com")
+_DRIVE_FILE = (re.compile(r"/file/d/([\w-]+)"), re.compile(r"[?&]id=([\w-]+)"))
 
 
 async def row_of(session: AsyncSession) -> LinkedInSendSettingsRecord:
@@ -46,7 +51,25 @@ def checked(change: dict[str, Any]) -> dict[str, Any]:
         raise Unprocessable("The shortest pause can't be longer than the longest.")
     if timing.hhmm(change["hours_start"], time(8)) >= timing.hhmm(change["hours_end"], time(18)):
         raise Unprocessable("The working hours have to start before they end.")
-    return change
+    link = (change.get("download_link") or "").strip()
+    file_id = drive_file_id(link)
+    if link and file_id is None:
+        raise Unprocessable("That isn't a Google Drive file link.")
+    return {**change, "download_link": f"https://drive.google.com/file/d/{file_id}/view" if file_id else None}
+
+
+def drive_file_id(link: str | None) -> str | None:
+    """From any form of Drive file link (spec 42.4): /file/d/<id>/view, open?id=<id> or uc?id=<id>."""
+    parsed = urlparse((link or "").strip())
+    if parsed.hostname not in _DRIVE_HOSTS:
+        return None
+    return next((found[1] for pattern in _DRIVE_FILE if (found := pattern.search(f"{parsed.path}?{parsed.query}"))), None)
+
+
+def download_url(limits: dict[str, Any]) -> str | None:
+    """Downloads the file rather than opening Drive's preview."""
+    file_id = drive_file_id(limits.get("download_link"))
+    return f"https://drive.google.com/uc?export=download&id={file_id}" if file_id else None
 
 
 async def rep_of(session: AsyncSession, user_id: uuid.UUID) -> LinkedInSendRepRecord:
@@ -61,6 +84,19 @@ def is_on(limits: dict[str, Any], rep: LinkedInSendRepRecord | None) -> bool:
 def has_watchtower(rep: LinkedInSendRepRecord | None) -> bool:
     """It has checked in from their browser at least once. Turned on without it, a rep's campaign steps would wait on nothing."""
     return rep is not None and rep.last_poll_at is not None
+
+
+def needs_update(limits: dict[str, Any], rep: LinkedInSendRepRecord | None) -> bool:
+    """Watchtower sends for them, and theirs is too old to be given anything. Someone who hasn't connected one has nothing to update."""
+    return is_on(limits, rep) and has_watchtower(rep) and not versions.may_send(rep.last_client, limits["min_version"])
+
+
+async def stop_if_out_of_date(session: AsyncSession, user_id: uuid.UUID | None) -> None:
+    """A rep on an old Watchtower updates it before sending anything, email or LinkedIn. Logging what's already gone isn't sending, so it stays open."""
+    rep = await session.get(LinkedInSendRepRecord, user_id) if user_id else None
+    limits = await load(session)
+    if needs_update(limits, rep):
+        raise Unprocessable(f"Update Watchtower to {limits['min_version']} first. You're on {versions.number_of(rep.last_client) or 'an older version'}, and nothing can be sent from here until it's updated.")
 
 
 async def sending_on(session: AsyncSession, user_id: uuid.UUID | None) -> bool:

@@ -5,12 +5,14 @@ import type { DraftCard } from "@/shared/api/generated/model";
 import { sendOutreachDraftManually } from "@/shared/api/generated/outreach/outreach";
 import { isApiError } from "@/shared/api/http";
 import { Button, Dialog, toast } from "@/shared/ui";
+import { useWatchtowerGate } from "@/features/reach/WatchtowerUpdate";
 
 /** The way out when every inbox is full today: Gmail's compose window, filled in. */
 export function SendManually({ card, onOpened }: { card: DraftCard; onOpened: () => void }) {
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const personal = card.send_via === "personal";
+  const watchtower = useWatchtowerGate();
   const open = async () => {
     // Opened in the click, or the browser's popup blocker stops it.
     const tab = window.open("about:blank", "_blank");
@@ -34,16 +36,20 @@ export function SendManually({ card, onOpened }: { card: DraftCard; onOpened: ()
   };
   if (personal) {
     return (
-      <Button size="sm" disabled={busy} onClick={() => void open()}>
-        Open in Gmail <ExternalLink aria-hidden className="size-3" />
-      </Button>
+      <>
+        <Button size="sm" disabled={busy} onClick={() => watchtower.pass() && void open()}>
+          Open in Gmail <ExternalLink aria-hidden className="size-3" />
+        </Button>
+        {watchtower.notice}
+      </>
     );
   }
   return (
     <>
-      <Button size="sm" onClick={() => setAsking(true)}>
+      <Button size="sm" onClick={() => watchtower.pass() && setAsking(true)}>
         Send manually
       </Button>
+      {watchtower.notice}
       <Dialog
         open={asking}
         onOpenChange={(next) => !next && setAsking(false)}

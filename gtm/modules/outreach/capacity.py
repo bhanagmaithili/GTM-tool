@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.outreach import inbox_limits
 from gtm.modules.outreach.models import OutreachInboxRecord
-from gtm.modules.prospects.timezones import infer_timezone
+from gtm.modules.prospects.timezones import infer_timezone, location_of
 from gtm.modules.sequences import timing
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, SequenceRecord
 from gtm.modules.sequences.vocabulary import OPEN_RUN, outreach_settings
@@ -21,10 +21,10 @@ _EUROPE = ("united kingdom", "uk", "europe", "emea", "eu", "ireland", "germany",
 
 
 def timezone_for(contact: Any, account: Any) -> str | None:
-    """Their own, else their company's HQ, else New York for the US and London for the UK and EU (spec 22.3)."""
+    """Their own, else where they are, else their phone, else their company's HQ, else New York for the US and London for the UK and EU (spec 22.3 and 40.9)."""
     if contact.timezone:
         return contact.timezone
-    inferred = infer_timezone(phone=contact.phone, company_hq=account.headquarters if account else None, company_region=account.region if account else None, company_name=account.name if account else None)
+    inferred = infer_timezone(phone=contact.phone, contact_location=location_of(contact), company_hq=account.headquarters if account else None, company_region=account.region if account else None, company_name=account.name if account else None)
     if inferred:
         return inferred
     region = f"{(account.region or '') if account else ''} {(account.headquarters or '') if account else ''}".lower()

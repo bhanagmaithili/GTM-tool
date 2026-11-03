@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from gtm.modules.linkedin_send.vocabulary import HARD_MAX, MIN_DELAY_FLOOR
+from gtm.modules.linkedin_send.vocabulary import DEFAULTS, HARD_MAX, MIN_DELAY_FLOOR
 from gtm.platform.schemas import PersonRef
 from gtm.platform.types import UtcDatetime
 
@@ -41,6 +41,8 @@ class SendConfig(BaseModel):
     pending_invite_cap: int
     withdraw_after_days: int
     paused_until: UtcDatetime | None
+    min_version: str = Field(description="The oldest Watchtower that gets queue items.")
+    update_required: bool = Field(description="This Watchtower is older than that, so /send-queue returns nothing until it's updated.")
 
 
 class SendItem(BaseModel):
@@ -99,6 +101,8 @@ class SendLimits(BaseModel):
     hours_start: str = Field(pattern=r"^\d{2}:\d{2}$")
     hours_end: str = Field(pattern=r"^\d{2}:\d{2}$")
     pending_invite_cap: int = Field(ge=0)
+    min_version: str = Field(DEFAULTS["min_version"], pattern=r"^\d+\.\d+\.\d+$", description="The oldest Watchtower that gets queue items.")
+    download_link: str | None = Field(DEFAULTS["download_link"], max_length=2000, description="The Google Drive link of the Watchtower zip.")
 
 
 class SendWarning(BaseModel):
@@ -123,6 +127,8 @@ class SendRepView(BaseModel):
     timezone_set: str | None = Field(None, description="The zone an admin set. None follows their browser.")
     timezone_seen: str | None = Field(None, description="The zone their Watchtower last sent.")
     any_hours: bool = Field(False, description="They chose any time in Watchtower, so hours don't hold their items.")
+    version: str | None = Field(None, description="The Watchtower version they last checked in with.")
+    update_required: bool = Field(False, description="That version is older than the minimum, so nothing is going out for them.")
 
 
 class SendOverview(BaseModel):
@@ -147,6 +153,10 @@ class SendForMe(BaseModel):
     approved: int
     open_linkedin: bool = Field(description="Approved steps are waiting, it's working hours, and Watchtower hasn't checked in during the last hour.")
     paused_until: UtcDatetime | None
+    update_required: bool = Field(False, description="Their Watchtower is older than the minimum, so nothing goes out until they update it.")
+    min_version: str = Field(DEFAULTS["min_version"], description="The version to update to.")
+    version: str | None = Field(None, description="The version they're on.")
+    download_url: str | None = Field(None, description="Downloads the Watchtower zip straight to their computer.")
 
 
 class SendTyped(BaseModel):

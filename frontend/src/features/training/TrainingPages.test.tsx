@@ -7,8 +7,9 @@ import { TrainingSection } from "@/features/settings/admin/TrainingSection";
 import TrainingLibraryPage from "./TrainingLibraryPage";
 import { PageHelp, TrainingBanner, WhatsNew } from "./TrainingPrompts";
 
-const api = vi.hoisted(() => ({ home: null as unknown, report: null as unknown, run: vi.fn(), later: vi.fn(() => Promise.resolve()) }));
+const api = vi.hoisted(() => ({ watchtower: undefined as unknown, home: null as unknown, report: null as unknown, run: vi.fn(), later: vi.fn(() => Promise.resolve()) }));
 
+vi.mock("@/shared/api/generated/linkedin-send/linkedin-send", () => ({ useGetMyLinkedinSend: () => ({ data: api.watchtower }) }));
 vi.mock("@tanstack/react-query", async (load) => ({ ...(await load<object>()), useQueryClient: () => ({ invalidateQueries: vi.fn() }) }));
 vi.mock("./TrainingProvider", () => ({ useTraining: () => ({ active: false, starting: false, run: api.run }) }));
 vi.mock("@/shared/api/generated/training/training", () => ({
@@ -72,6 +73,35 @@ describe("the prompts", () => {
     first.unmount();
     show(<WhatsNew />);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("puts an out-of-date Watchtower in What's new, with the download", () => {
+    window.sessionStorage.clear();
+    api.watchtower = { update_required: true, min_version: "0.3.3", version: "0.3.0", download_url: "https://drive.google.com/uc?export=download&id=file1" };
+    show(<WhatsNew />);
+    const dialog = screen.getByRole("dialog", { name: /What's new/ });
+    expect(within(dialog).getByRole("region", { name: "Update Watchtower" })).toHaveTextContent("You're on 0.3.0, and the CRM needs 0.3.3");
+    expect(within(dialog).getByRole("link", { name: /Download Watchtower/ })).toHaveAttribute("href", "https://drive.google.com/uc?export=download&id=file1");
+    fireEvent.click(screen.getByRole("button", { name: "Later" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    api.watchtower = undefined;
+  });
+
+  it("shows it by itself with nothing new to say, and once a visit", () => {
+    window.sessionStorage.clear();
+    const home = api.home;
+    api.home = { ...(home as object), whats_new: [] };
+    api.watchtower = { update_required: true, min_version: "0.3.3", version: "0.3.0", download_url: "https://drive.google.com/uc?export=download&id=file1" };
+    const first = show(<WhatsNew />);
+    expect(screen.getByRole("dialog", { name: "Update Watchtower to 0.3.3" })).toBeInTheDocument();
+    const later = api.later.mock.calls.length;
+    fireEvent.click(screen.getByRole("button", { name: "Later" }));
+    expect(api.later.mock.calls.length).toBe(later);
+    first.unmount();
+    show(<WhatsNew />);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    api.home = home;
+    api.watchtower = undefined;
   });
 
   it("says what's still required", () => {

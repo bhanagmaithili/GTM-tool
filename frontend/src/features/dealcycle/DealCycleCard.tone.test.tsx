@@ -7,6 +7,7 @@ import { TooltipProvider } from "@/shared/ui";
 import { DealCycleCard } from "./DealCycleCard";
 
 const api = vi.hoisted(() => ({ approve: vi.fn(), tone: vi.fn() }));
+vi.mock("@/shared/api/generated/linkedin-send/linkedin-send", () => ({ useGetMyLinkedinSend: () => ({ data: undefined }) }));
 vi.mock("@/shared/api/generated/deal-cycle/deal-cycle", () => ({
   approveDealDocument: vi.fn(), approveDealDocumentPricing: vi.fn(), approveDealDraft: api.approve, approveDealDraftPricing: vi.fn(), editDealDraft: vi.fn(), regenerateDealDocument: vi.fn(), regenerateDealDraft: vi.fn(), skipDealDocument: vi.fn(), skipDealDraft: vi.fn(),
 })); // prettier-ignore
