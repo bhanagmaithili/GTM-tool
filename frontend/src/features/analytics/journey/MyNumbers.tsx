@@ -36,13 +36,16 @@ export function MyNumbers({ scope }: { scope: AnalyticsScope }) {
           <StatTile label="Coverage" value={`${Math.round(d.attainment.coverage ?? 0)}%`} />
         </div>
       ) : null}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <div className={cn("grid grid-cols-2 gap-3", ae ? "lg:grid-cols-3 xl:grid-cols-6" : "lg:grid-cols-5")}>
         <StatTile label="People reached" value={formatNumber(me.reached)} detail={scopeLabel(scope).toLowerCase()} />
         <StatTile label="Calls" value={formatNumber(me.calls)} detail={`${formatNumber(me.connected)} connected`} />
         <StatTile label="Emails" value={formatNumber(me.emails)} detail={weekly?.emails_sent ? `Weekly target ${weekly.emails_sent}` : undefined} />
         <StatTile label="Responded" value={formatNumber(me.responded)} detail={`${me.positive} positive · ${me.negative} negative`} />
         {ae ? (
-          <StatTile label="Demos held" value={formatNumber(me.demos)} detail={weekly?.demos_done ? `Weekly target ${weekly.demos_done}` : undefined} />
+          <>
+            <StatTile label="New meetings" value={formatNumber(me.new_meetings)} hint="Deals you own where the account reached Demo scheduled for the first time in the period, each once. A repeat meeting isn't new." detail={weekly?.demos_booked ? `Weekly target ${weekly.demos_booked}` : undefined} />
+            <StatTile label="Demos held" value={formatNumber(me.demos)} detail={weekly?.demos_done ? `Weekly target ${weekly.demos_done}` : undefined} />
+          </>
         ) : (
           <StatTile label="Meetings booked" value={formatNumber(me.booked)} detail={weekly?.demos_booked ? `Weekly target ${weekly.demos_booked}` : undefined} />
         )}

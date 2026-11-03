@@ -20,6 +20,7 @@ export type ActivityMetric =
   | "demos_done"
   | "demos_converted"
   | "ae_demos_scheduled"
+  | "ae_new_meetings"
   | "ae_demos_done"
   | "ae_demos_converted"
   | "either_demos_done"

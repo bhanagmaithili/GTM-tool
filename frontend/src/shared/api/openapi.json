@@ -34439,6 +34439,10 @@
             "title": "Negative",
             "type": "integer"
           },
+          "new_meetings": {
+            "title": "New Meetings",
+            "type": "integer"
+          },
           "overdue": {
             "title": "Overdue",
             "type": "integer"
@@ -34478,6 +34482,7 @@
           "linkedin",
           "accepted",
           "meetings",
+          "new_meetings",
           "booked",
           "demos",
           "qualified",

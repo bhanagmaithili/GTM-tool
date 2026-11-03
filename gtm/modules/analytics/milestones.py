@@ -48,14 +48,24 @@ async def milestones(session: AsyncSession, facts: Iterable[DealFact]) -> list[M
     return items
 
 
+def first_times(items: Iterable[Milestone], step: str) -> list[Milestone]:
+    """Each account's first time at a step. A tie goes to the lower deal id, so a number and its list pick the same deal."""
+    first: dict[uuid.UUID, Milestone] = {}
+    for item in items:
+        if item.step == step and (item.account not in first or (item.at, item.deal) < (first[item.account].at, first[item.account].deal)):
+            first[item.account] = item
+    return list(first.values())
+
+
 def count(items: Iterable[Milestone], step: str, window: Window, reps: Iterable[tuple[uuid.UUID, str]] = ()) -> int:
     """The team's number: accounts reaching a step for the first time in the period, each once. With (rep, role) pairs, the
     deals credited to them that moved into it in the period, each once, which is what the lists behind a rep's numbers hold."""
     pairs = list(reps)
     if pairs:
         return len({item.deal for item in items if item.step == step and item.at in window and any(item.credits(rep, role) for rep, role in pairs)})
-    first: dict[uuid.UUID, datetime] = {}
-    for item in items:
-        if item.step == step and (item.account not in first or item.at < first[item.account]):
-            first[item.account] = item.at
-    return sum(at in window for at in first.values())
+    return sum(item.at in window for item in first_times(items, step))
+
+
+def new_for(items: Iterable[Milestone], step: str, window: Window, rep: uuid.UUID, role: str) -> int:
+    """The team's number, for one person: the accounts reaching a step for the first time in the period on a deal credited to them."""
+    return sum(item.at in window and item.credits(rep, role) for item in first_times(items, step))
