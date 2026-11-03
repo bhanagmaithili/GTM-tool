@@ -13,6 +13,7 @@ from gtm.modules.linkedin_send.models import LinkedInSendItemRecord
 from gtm.modules.linkedin_send.vocabulary import RETRIED_NOTE
 from gtm.modules.outreach import actions, catchup, delivery, linkedin_backlog
 from gtm.modules.outreach.models import OutreachDraftRecord, SendAttemptRecord
+from gtm.modules.sequences import engine
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord
 from tests.gtm.test_gtm_linkedin_send import WORKING, _approved, _item
 from tests.gtm.test_gtm_outreach import company_for, connect_step, email_step, enrolled, person, rep_actor, sequence_with
@@ -41,7 +42,7 @@ async def _like_before_this_release(session, draft, item, *, status: str, detail
     """As production has them: no record of the attempt, and the CRM closed the step."""
     await session.execute(text("DELETE FROM send_attempt WHERE queue_item_id = :id"), {"id": item.id})
     item.status, item.detail, item.attempts, item.not_before, item.picked_at = status, detail, 1, None, WORKING
-    draft.status, draft.send_note = draft_status, None
+    draft.status, draft.send_note, draft.delivery_state, draft.reason_code, draft.reason_text, draft.next_attempt_at = draft_status, None, None, None, None, None
     if run_status and draft.run_id:
         run = await session.get(RunRecord, draft.run_id)
         run.status, run.outcome, run.done_at = run_status, status, WORKING
@@ -78,10 +79,13 @@ async def test_michael_goes_again_and_the_campaign_doesnt_move_twice(db_session)
     await actions.approve(db_session, rep, draft.id, WORKING)
     await queue.next_items(db_session, rep.user_id, 10, WORKING)
     item = await _item(db_session, draft.id)
+    # As go-live day left it: the CRM closed the step and the campaign moved on.
     await queue.acknowledge(db_session, rep.user_id, item.id, "not_connected", "no Connect button (Follow-only or connections hidden)", None, None, WORKING, client=FIXED)
+    await _like_before_this_release(db_session, draft, item, status="not_connected", detail="no Connect button (Follow-only or connections hidden)", draft_status="skipped")
+    await engine.advance(db_session, await db_session.get(RunRecord, draft.run_id), status="skipped", outcome="not_connected", at=WORKING)
+    await db_session.flush()
     await db_session.refresh(enrollment)
     assert enrollment.current_step == 2
-    await db_session.execute(text("DELETE FROM send_attempt WHERE queue_item_id = :id"), {"id": item.id})
     runs_before = len((await db_session.scalars(select(RunRecord).where(RunRecord.enrollment_id == enrollment.id))).all())
 
     report = await _run(db_session, apply=True)
@@ -132,7 +136,8 @@ async def test_what_it_replaced_is_kept_as_a_try(db_session):
 async def test_running_it_again_changes_nothing_more(db_session):
     rep = await rep_actor(db_session)
     await _acked(db_session, rep, "Mina", "failed", "Send button not found in the invite dialog")
-    await _acked(db_session, rep, "Paula", "profile_not_found", None)
+    paula, paula_item = await _acked(db_session, rep, "Paula", "profile_not_found", None)
+    await _like_before_this_release(db_session, paula, paula_item, status="profile_not_found", detail=None, draft_status="skipped", run_status="skipped")
     assert len((await _run(db_session, apply=True)).changes) == 2
     again = await _run(db_session, apply=True)
     assert again.changes == []
@@ -142,20 +147,32 @@ async def test_running_it_again_changes_nothing_more(db_session):
 async def test_a_fixed_watchtowers_no_connect_is_for_the_rep_not_another_go(db_session):
     rep = await rep_actor(db_session)
     draft, item = await _acked(db_session, rep, "Follow", "not_connected", "no Connect button (Follow-only or connections hidden)", client=FIXED)
+    kept = await db_session.scalar(select(SendAttemptRecord).where(SendAttemptRecord.queue_item_id == item.id))
+    assert kept.client == FIXED
+    # Closed by the CRM before this release, by a version whose word counts: it's opened for the rep's answer, and doesn't go again by itself.
+    item.status, item.detail, item.attempts, item.picked_at = "not_connected", "no Connect button (Follow-only or connections hidden)", 1, WORKING
+    draft.status, draft.delivery_state, draft.reason_code, draft.reason_text = "skipped", None, None, None
+    run = await db_session.get(RunRecord, draft.run_id)
+    run.status, run.outcome = "skipped", "not_connected"
+    await db_session.flush()
     report = await _run(db_session, apply=True)
     assert [one.after for one in report.changes] == ["needs_you"]
     await db_session.refresh(draft)
     await db_session.refresh(item)
-    assert (draft.delivery_state, draft.reason_code, item.status) == ("needs_you", "no_connect", "not_connected")
+    await db_session.refresh(run)
+    assert (draft.status, draft.delivery_state, draft.reason_code, item.status, run.status) == ("approved", "needs_you", "no_connect", "not_connected", "waiting")
     assert "no Connect" in draft.reason_text
+    assert await queue.next_items(db_session, rep.user_id, 10, LATER, client=FIXED) == []
 
 
 @pytest.mark.parametrize(("status", "detail", "code", "words"), [("profile_not_found", None, "profile_not_found", "LinkedIn profile not found"), ("blocked", "email required", "email_required", "wants their email"), ("blocked", "note limit", "note_limit", "No more invitation notes"), ("blocked", "note too long", "note_too_long", "over 300 characters")])
 async def test_what_only_the_rep_can_fix_is_handed_to_them_with_the_reason(db_session, status, detail, code, words):
     rep = await rep_actor(db_session)
-    draft, _ = await _acked(db_session, rep, "Paula", status, detail)
+    draft, item = await _acked(db_session, rep, "Paula", status, detail)
+    await _like_before_this_release(db_session, draft, item, status=status, detail=detail or "", draft_status="draft" if status == "blocked" else "skipped")
     await _run(db_session, apply=True)
     await db_session.refresh(draft)
+    assert draft.status == "approved"
     assert (draft.delivery_state, draft.reason_code) == ("needs_you", code) and words in draft.reason_text
 
 

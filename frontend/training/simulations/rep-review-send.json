@@ -50,6 +50,18 @@
       "action": "next"
     },
     {
+      "id": "s4-their-time",
+      "target": "their-time",
+      "text": "Their time says what time it is where they are. Amber means it's after hours there: it still goes when it should, inside their working hours. Unknown has a Set it link to their page.",
+      "action": "next"
+    },
+    {
+      "id": "s4-send-now",
+      "target": "draft-send-now",
+      "text": "Approve and send now sends it from your outreach inbox within a minute, instead of waiting for their working hours. When it's after hours there, it asks first, and you can keep it for its proper time.",
+      "action": "next"
+    },
+    {
       "id": "s5",
       "target": "draft-approve",
       "text": "Decide what happens to it.",
@@ -77,13 +89,18 @@
       "id": "s6-approve",
       "text": "It can still be cancelled from Approved until it goes. It goes from your outreach inbox, within its daily limit.",
       "action": "next",
-      "next": "end"
+      "next": "s7-time-zone"
     },
     {
       "id": "s6-skip",
       "text": "Skipped steps don't send. Use it when a step doesn't fit this person.",
       "action": "next",
-      "next": "end"
+      "next": "s7-time-zone"
+    },
+    {
+      "id": "s7-time-zone",
+      "text": "On Prospects, the Time zone filter and Working hours now find who you can reach right now, and Local time shows each person's time beside their account.",
+      "action": "next"
     }
   ]
 }

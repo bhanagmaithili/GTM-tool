@@ -68,4 +68,12 @@ needs_data?: boolean;
  * In a sequence right now.
  */
 campaign?: 'in' | null;
+/**
+ * Where they are: us_pacific, us_mountain, us_central, us_eastern, canada, uk_ireland, europe, india, apac, other, unknown.
+ */
+zone?: string[];
+/**
+ * A weekday, 08:00 to 17:30 where they are.
+ */
+working_now?: boolean;
 };

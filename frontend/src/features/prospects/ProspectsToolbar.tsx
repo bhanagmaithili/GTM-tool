@@ -1,7 +1,7 @@
 import { SlidersHorizontal, X } from "lucide-react";
 import { useState } from "react";
 
-import type { ProspectOptions, TeamMember } from "@/shared/api/generated/model";
+import type { ProspectOptions, TeamMember, ZoneCount } from "@/shared/api/generated/model";
 import { channelFilterOptions } from "@/shared/lib/channels";
 import { filterOptions } from "@/shared/lib/picklists";
 import { useSearchDraft } from "@/shared/lib/useSearchDraft";
@@ -61,10 +61,12 @@ interface Props {
   marketing: boolean;
   /** Filters the view itself set aren't repeated as chips. */
   view: View | undefined;
+  /** How many people are in each time zone group, given the other filters. */
+  zones?: ZoneCount[];
 }
 
 /** Search and the filters people use every day stay in sight; every applied filter stays visible as a chip. */
-export function ProspectsToolbar({ state, update, reset, hasFilters, options, team, marketing, view }: Props) {
+export function ProspectsToolbar({ state, update, reset, hasFilters, options, team, marketing, view, zones }: Props) {
   const [search, onSearch] = useSearchDraft(state.q, (q) => update({ q }));
   const [phoneFilters, setPhoneFilters] = useState(false);
   const channels = useMarketingChannels();
@@ -93,6 +95,17 @@ export function ProspectsToolbar({ state, update, reset, hasFilters, options, te
       <SelectChip label="Origin" options={ORIGINS} value={state.origin} onChange={(next) => update({ origin: next as ProspectListState["origin"] })} />
     </span>
   );
+  const zone = (
+    <>
+      <MultiSelect label="Time zone" options={(zones ?? []).map((group) => ({ value: group.region, label: `${group.label} (${group.count})` }))} value={state.zone} onChange={(next) => update({ zone: next })} />
+      <Button size="sm" variant={state.working_now ? "secondary" : "ghost"} aria-pressed={state.working_now} onClick={() => update({ working_now: !state.working_now })}>
+        Working hours now
+      </Button>
+      <Button size="sm" variant={state.zone.join() === "unknown" ? "secondary" : "ghost"} aria-pressed={state.zone.join() === "unknown"} onClick={() => update({ zone: state.zone.join() === "unknown" ? [] : ["unknown"] })}>
+        Unknown time zone
+      </Button>
+    </>
+  );
   // Marketing's second level: the channel or event, beside Origin once it's on Marketing or All.
   const second = marketing || Boolean(state.origin);
   const lastCall = <MultiSelect label="Last call" options={filterOptions(options?.call_outcomes)} value={state.call} onChange={(call) => update({ call })} />;
@@ -105,6 +118,7 @@ export function ProspectsToolbar({ state, update, reset, hasFilters, options, te
       <MultiSelect label="AE" options={people} value={state.ae} onChange={(ae) => update({ ae })} />
       <MultiSelect label="SDR" options={people} value={state.sdr} onChange={(sdr) => update({ sdr })} />
       {origin}
+      {zone}
       {second ? (
         <>
           {channel}

@@ -18,6 +18,7 @@ from app.repositories.deal import DealRepository
 from app.schemas.common import PaginatedResponse
 from app.services.icp_scorer import score_company
 from app.services.sdr_reassignment import sync_company_sdr_assignment_to_contacts
+from gtm.modules.deals import owners as deal_owners
 
 router = APIRouter(prefix="/companies", tags=["companies"])
 
@@ -59,6 +60,9 @@ async def _apply_company_update(session, company: Company, update_data: dict, ch
         setattr(company, key, value)
     if sdr_update_requested:
         await sync_company_sdr_assignment_to_contacts(session, company, previous_sdr_id)
+    if "assigned_to_id" in update_data:
+        # Its deals with no owner take the new AE (spec 45).
+        await deal_owners.follow_account(session, company.id, datetime.utcnow(), changed_by_id)
     # Keep the disable cascade identical to the account-sourcing update path:
     # both routes can park an account, so both must stop its outreach.
     if (

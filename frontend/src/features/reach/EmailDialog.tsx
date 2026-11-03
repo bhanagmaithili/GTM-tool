@@ -16,6 +16,8 @@ import { SendingFrom, SignedWith } from "./SendingFrom";
 import { useOwnMailbox } from "./useOwnMailbox";
 import { useMessageCheck } from "./useMessageCheck";
 import { useToneGate } from "./useToneGate";
+import { theirClock } from "@/shared/lib/zones";
+import { TheirTime, TheirTimes } from "./TheirTime";
 import { useWatchtowerGate } from "./WatchtowerUpdate";
 import { useCloseGuard, type EmailTarget } from "./reach";
 
@@ -42,6 +44,7 @@ export function EmailDialog({ target, onClose }: { target: EmailTarget; onClose:
   // The server said no to who it's addressed to: no Send and no Gmail, until the address changes.
   const [refused, setRefused] = useState(false);
   const [opened, setOpened] = useState(false);
+  const [askLate, setAskLate] = useState(false);
   const to = typedTo ?? target.to ?? p?.email ?? "";
 
   const readOnly = Boolean(me?.impersonated_by);
@@ -60,8 +63,15 @@ export function EmailDialog({ target, onClose }: { target: EmailTarget; onClose:
   const title = target.reply ? (name ? `Reply to ${name}` : "Reply") : name ? `Email ${name}` : "New email";
   const description = readOnly ? "You're viewing as someone else, so this is read-only." : canSend && !stopped ? "It goes on their timeline." : undefined;
 
-  const send = async () => {
+  const late = known && list(to).length <= 1 ? theirClock(p?.their_timezone ?? p?.timezone) : null;
+  // After hours where they are, it asks first (spec 43.1). It never stops a send.
+  const send = async (afterHoursOk = false) => {
     if (!watchtower.pass()) return;
+    if (late?.afterHours && !afterHoursOk) {
+      setAskLate(true);
+      return;
+    }
+    setAskLate(false);
     setSending(true);
     setFailed(null);
     const read = await tone.pass(body);
@@ -174,6 +184,7 @@ export function EmailDialog({ target, onClose }: { target: EmailTarget; onClose:
       ) : (
         <div className="flex flex-col gap-3">
           {reach.data?.note ? <p className="rounded-md bg-surface-overlay px-3 py-2 text-sm text-fg-muted">{reach.data.note}</p> : null}
+          {readOnly ? null : list(to).length > 1 || !known ? <TheirTimes emails={list(to)} /> : <TheirTime timezone={p?.their_timezone ?? p?.timezone} prospectId={prospectId} />}
           {mailbox.loaded && !canSend && !readOnly ? (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-surface-overlay px-3 py-2 text-sm text-fg">
               <span>{connected ? "Your Gmail isn't allowed to send from the CRM yet." : "Your Gmail isn't connected, so this can't send from here."} You can still open it in Gmail.</span>
@@ -232,6 +243,27 @@ export function EmailDialog({ target, onClose }: { target: EmailTarget; onClose:
         </div>
       )}
       {watchtower.notice}
+      {askLate && late ? (
+        <Dialog
+          open
+          onOpenChange={(next) => !next && setAskLate(false)}
+          title="Send now anyway?"
+          footer={
+            <>
+              <Button variant="ghost" onClick={() => setAskLate(false)}>
+                Not now
+              </Button>
+              <Button variant="primary" onClick={() => void send(true)}>
+                Send now
+              </Button>
+            </>
+          }
+        >
+          <p className="text-sm text-fg">
+            It's {late.time} for {name ?? "them"} ({late.region}). Send now anyway?
+          </p>
+        </Dialog>
+      ) : null}
     </Dialog>
   );
 }

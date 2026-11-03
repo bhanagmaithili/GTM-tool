@@ -36,6 +36,7 @@ describe("a card when Watchtower is out of date", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     api.watchtower = OLD;
+    api.refetch.mockResolvedValue(undefined);
     api.tone.mockResolvedValue({ ran: true, flags: [], note: null });
     api.edit.mockResolvedValue(undefined);
     api.approve.mockResolvedValue(undefined);
@@ -48,8 +49,11 @@ describe("a card when Watchtower is out of date", () => {
     expect(api.approve).not.toHaveBeenCalled();
     expect(within(stopped).getByText(/You're on 0\.3\.0/)).toBeTruthy();
     expect(within(stopped).getByRole("link", { name: /Download Watchtower/ }).getAttribute("href")).toContain("uc?export=download&id=file1");
+    // Still on the old version after saying they've updated: it stays blocked, and says why.
     fireEvent.click(within(stopped).getByRole("button", { name: "I've updated" }));
     expect(api.refetch).toHaveBeenCalled();
+    expect(await within(stopped).findByRole("status")).toHaveTextContent(/still sees 0\.3\.0, so this stays blocked/);
+    expect(api.approve).not.toHaveBeenCalled();
     fireEvent.click(within(stopped).getByRole("button", { name: "Not now" }));
     expect(screen.queryByRole("dialog", { name: /Update Watchtower/ })).toBeNull();
   });

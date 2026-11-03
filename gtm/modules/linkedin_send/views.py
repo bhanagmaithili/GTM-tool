@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime, timedelta
+from typing import NamedTuple
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -112,17 +113,26 @@ async def save_rep(session: AsyncSession, user_id: uuid.UUID, enabled: bool | No
     await session.commit()
 
 
-async def statuses_for(session: AsyncSession, draft_ids: list[uuid.UUID]) -> dict[uuid.UUID, tuple[str, str | None]]:
+class Sending(NamedTuple):
+    """A draft's latest queue item, as Review & send reads it."""
+
+    chip: str | None = None
+    why: str | None = None
+    status: str | None = None
+    attempts: int = 0
+
+
+async def statuses_for(session: AsyncSession, draft_ids: list[uuid.UUID]) -> dict[uuid.UUID, Sending]:
     """Each draft's latest queue item, as Review & send's chip: Waiting, Sent or Failed, and why."""
     if not draft_ids:
         return {}
     link = ContactLinkedInLinkRecord
     rows = (await session.execute(
-        select(_q.draft_id, _q.status, _q.detail, _q.kind, link.status.label("link")).outerjoin(link, (link.contact_id == _q.contact_id) & (link.user_id == _q.rep_user_id))
+        select(_q.draft_id, _q.status, _q.detail, _q.kind, _q.attempts, link.status.label("link")).outerjoin(link, (link.contact_id == _q.contact_id) & (link.user_id == _q.rep_user_id))
         .where(_q.draft_id.in_(draft_ids), _q.status != "cancelled").order_by(_q.approved_at)
     )).all()  # fmt: skip
-    found: dict[uuid.UUID, tuple[str, str | None]] = {}
+    found: dict[uuid.UUID, Sending] = {}
     for row in rows:
         accepted = row.status == SENT and row.kind == "connect" and row.link in ("connected", "messaged", "replied")
-        found[row.draft_id] = ("Accepted" if accepted else chip(row.status), row.detail if row.status not in (*OPEN, SENT) else None)
+        found[row.draft_id] = Sending("Accepted" if accepted else chip(row.status), row.detail if row.status not in (*OPEN, SENT) else None, row.status, row.attempts)
     return found

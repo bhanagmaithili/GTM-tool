@@ -8734,6 +8734,22 @@
         "title": "ContactConflict",
         "type": "object"
       },
+      "ContactDeliveries": {
+        "properties": {
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/StepDelivery"
+            },
+            "title": "Steps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "steps"
+        ],
+        "title": "ContactDeliveries",
+        "type": "object"
+      },
       "ContactReview": {
         "properties": {
           "buying_role": {
@@ -9563,6 +9579,22 @@
               "$ref": "#/components/schemas/ReviewItem"
             },
             "title": "Escalations",
+            "type": "array"
+          },
+          "no_owner": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ReviewItem"
+            },
+            "title": "No Owner",
+            "type": "array"
+          },
+          "owner_choices": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PersonRef"
+            },
+            "title": "Owner Choices",
             "type": "array"
           }
         },
@@ -11645,6 +11677,278 @@
         "title": "DeletedProspect",
         "type": "object"
       },
+      "Deliveries": {
+        "properties": {
+          "can_choose_rep": {
+            "title": "Can Choose Rep",
+            "type": "boolean"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/DeliveryCounts"
+          },
+          "email_lines": {
+            "items": {
+              "$ref": "#/components/schemas/EmailLine"
+            },
+            "title": "Email Lines",
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveryItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "no_inbox": {
+            "description": "None of this rep's outreach inboxes can send today.",
+            "title": "No Inbox",
+            "type": "boolean"
+          },
+          "rep": {
+            "$ref": "#/components/schemas/PersonRef"
+          }
+        },
+        "required": [
+          "rep",
+          "can_choose_rep",
+          "counts",
+          "items",
+          "email_lines",
+          "no_inbox"
+        ],
+        "title": "Deliveries",
+        "type": "object"
+      },
+      "DeliveryCounts": {
+        "properties": {
+          "needs_you": {
+            "title": "Needs You",
+            "type": "integer"
+          },
+          "queued": {
+            "title": "Queued",
+            "type": "integer"
+          },
+          "retrying": {
+            "title": "Retrying",
+            "type": "integer"
+          },
+          "sent": {
+            "title": "Sent",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sent",
+          "queued",
+          "retrying",
+          "needs_you"
+        ],
+        "title": "DeliveryCounts",
+        "type": "object"
+      },
+      "DeliveryItem": {
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it went, or when it's due to.",
+            "title": "At"
+          },
+          "attempt": {
+            "default": 0,
+            "title": "Attempt",
+            "type": "integer"
+          },
+          "attempts_max": {
+            "default": 3,
+            "title": "Attempts Max",
+            "type": "integer"
+          },
+          "body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "channel": {
+            "title": "Channel",
+            "type": "string"
+          },
+          "channel_label": {
+            "title": "Channel Label",
+            "type": "string"
+          },
+          "contact_id": {
+            "format": "uuid",
+            "title": "Contact Id",
+            "type": "string"
+          },
+          "earlier": {
+            "default": false,
+            "description": "It's been waiting on them since before today.",
+            "title": "Earlier",
+            "type": "boolean"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "from_go_live": {
+            "default": false,
+            "description": "Part of the one-time group of what go-live day left for this rep.",
+            "title": "From Go Live",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "inbox_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inbox Email"
+          },
+          "kind": {
+            "description": "A campaign step's words, or a manual task beside the campaign.",
+            "enum": [
+              "step",
+              "task"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "linkedin_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linkedin Url"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "next_attempt_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Attempt At"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why, in words for a rep. Never a raw code.",
+            "title": "Reason"
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason Code"
+          },
+          "state": {
+            "description": "needs_review, queued, sending, sent, done_by_hand, retrying, needs_you, bounced or skipped.",
+            "title": "State",
+            "type": "string"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "contact_id",
+          "name",
+          "account",
+          "channel",
+          "channel_label",
+          "state",
+          "reason",
+          "at"
+        ],
+        "title": "DeliveryItem",
+        "type": "object"
+      },
       "DigestAccount": {
         "properties": {
           "account": {
@@ -12004,6 +12308,16 @@
             ],
             "title": "Approved At"
           },
+          "attempt": {
+            "default": 0,
+            "title": "Attempt",
+            "type": "integer"
+          },
+          "attempts_max": {
+            "default": 3,
+            "title": "Attempts Max",
+            "type": "integer"
+          },
           "body": {
             "anyOf": [
               {
@@ -12036,6 +12350,30 @@
           },
           "contact": {
             "$ref": "#/components/schemas/DraftContact"
+          },
+          "delivery_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why, in words for a rep.",
+            "title": "Delivery Reason"
+          },
+          "delivery_state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "needs_review, queued, sending, sent, done_by_hand, retrying, needs_you, bounced or skipped (spec 40.2).",
+            "title": "Delivery State"
           },
           "drafting": {
             "description": "Studio is writing it now.",
@@ -12124,6 +12462,18 @@
             ],
             "description": "How the words read, while they can still change."
           },
+          "next_attempt_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Attempt At"
+          },
           "opened": {
             "title": "Opened",
             "type": "boolean"
@@ -12138,6 +12488,18 @@
               }
             ],
             "title": "Ps Line"
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What kind of reason, so a card can offer to edit the words when they're the problem.",
+            "title": "Reason Code"
           },
           "scheduled_for": {
             "anyOf": [
@@ -12726,6 +13088,42 @@
           }
         },
         "title": "EmailCheck",
+        "type": "object"
+      },
+      "EmailLine": {
+        "properties": {
+          "cap": {
+            "title": "Cap",
+            "type": "integer"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "next_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next At"
+          },
+          "sent": {
+            "title": "Sent",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "email",
+          "sent",
+          "cap",
+          "next_at"
+        ],
+        "title": "EmailLine",
         "type": "object"
       },
       "EmailMessage": {
@@ -26991,6 +27389,12 @@
             "title": "Ramp Week 2",
             "type": "integer"
           },
+          "send_now_outside_hours": {
+            "default": true,
+            "description": "Reps can send now outside the person's hours (spec 43.3).",
+            "title": "Send Now Outside Hours",
+            "type": "boolean"
+          },
           "window_end": {
             "title": "Window End",
             "type": "string"
@@ -27097,6 +27501,12 @@
             "title": "Ramp Week 2",
             "type": "integer"
           },
+          "send_now_outside_hours": {
+            "default": true,
+            "description": "Reps can send now outside the person's hours (spec 43.3).",
+            "title": "Send Now Outside Hours",
+            "type": "boolean"
+          },
           "stages": {
             "items": {
               "$ref": "#/components/schemas/gtm__modules__outreach__schemas__StageOption"
@@ -27133,6 +27543,20 @@
           "stages"
         ],
         "title": "OutreachSettingsView",
+        "type": "object"
+      },
+      "OwnerChoice": {
+        "properties": {
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id"
+        ],
+        "title": "OwnerChoice",
         "type": "object"
       },
       "PaceStep": {
@@ -31525,6 +31949,18 @@
             "title": "Talking Points",
             "type": "array"
           },
+          "their_timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The zone their time is shown in: their own, else where they are, their phone or their company's HQ (spec 41.3).",
+            "title": "Their Timezone"
+          },
           "timezone": {
             "anyOf": [
               {
@@ -35893,6 +36329,14 @@
             "description": "Why this rep's campaign email can't go, when none of their inboxes can send.",
             "title": "Inbox Note"
           },
+          "needs_you": {
+            "description": "Approved steps that can't go without the rep: Retry, Do it by hand or Skip.",
+            "items": {
+              "$ref": "#/components/schemas/DraftCard"
+            },
+            "title": "Needs You",
+            "type": "array"
+          },
           "overdue": {
             "items": {
               "$ref": "#/components/schemas/DraftCard"
@@ -38301,6 +38745,50 @@
           }
         },
         "title": "SendMessage",
+        "type": "object"
+      },
+      "SendNowResult": {
+        "properties": {
+          "going": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Going",
+            "type": "array"
+          },
+          "skipped": {
+            "items": {
+              "$ref": "#/components/schemas/SendNowSkipped"
+            },
+            "title": "Skipped",
+            "type": "array"
+          }
+        },
+        "required": [
+          "going",
+          "skipped"
+        ],
+        "title": "SendNowResult",
+        "type": "object"
+      },
+      "SendNowSkipped": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "reason"
+        ],
+        "title": "SendNowSkipped",
         "type": "object"
       },
       "SendOverview": {
@@ -42233,6 +42721,195 @@
         "title": "Step",
         "type": "object"
       },
+      "StepAttempt": {
+        "properties": {
+          "attempt_no": {
+            "title": "Attempt No",
+            "type": "integer"
+          },
+          "client": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "inbox_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inbox Email"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "result": {
+            "description": "In words for a rep.",
+            "title": "Result",
+            "type": "string"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "attempt_no",
+          "started_at",
+          "finished_at",
+          "result",
+          "reason",
+          "client",
+          "inbox_email"
+        ],
+        "title": "StepAttempt",
+        "type": "object"
+      },
+      "StepDelivery": {
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "attempts": {
+            "items": {
+              "$ref": "#/components/schemas/StepAttempt"
+            },
+            "title": "Attempts",
+            "type": "array"
+          },
+          "channel": {
+            "title": "Channel",
+            "type": "string"
+          },
+          "channel_label": {
+            "title": "Channel Label",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "next_attempt_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Attempt At"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason Code"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "step_index": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step Index"
+          }
+        },
+        "required": [
+          "id",
+          "channel",
+          "channel_label",
+          "step_index",
+          "state",
+          "reason",
+          "at",
+          "attempts"
+        ],
+        "title": "StepDelivery",
+        "type": "object"
+      },
+      "StepDoneByHand": {
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "title": "StepDoneByHand",
+        "type": "object"
+      },
       "StepIn": {
         "description": "One step as the builder saves it; steps are saved whole, in order.",
         "properties": {
@@ -42512,6 +43189,68 @@
           "variants"
         ],
         "title": "StepResult",
+        "type": "object"
+      },
+      "StepRetry": {
+        "properties": {
+          "text": {
+            "anyOf": [
+              {
+                "maxLength": 8000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The words to send instead, when the problem was the words. Pressing Retry approves them.",
+            "title": "Text"
+          }
+        },
+        "title": "StepRetry",
+        "type": "object"
+      },
+      "StepSendNow": {
+        "properties": {
+          "after_hours_ok": {
+            "default": false,
+            "description": "The rep saw it's after hours where the person is, and said send anyway.",
+            "title": "After Hours Ok",
+            "type": "boolean"
+          },
+          "approve": {
+            "default": false,
+            "description": "Approve it as it stands first: Approve and send now.",
+            "title": "Approve",
+            "type": "boolean"
+          }
+        },
+        "title": "StepSendNow",
+        "type": "object"
+      },
+      "StepsSendNow": {
+        "properties": {
+          "after_hours_ok": {
+            "default": false,
+            "title": "After Hours Ok",
+            "type": "boolean"
+          },
+          "ids": {
+            "description": "At most 20 at a time, and still a minute apart.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "title": "StepsSendNow",
         "type": "object"
       },
       "SuggestedUpdate": {
@@ -43484,6 +44223,50 @@
           "sent_from"
         ],
         "title": "TestMailSent",
+        "type": "object"
+      },
+      "TheirTime": {
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "prospect_id": {
+            "format": "uuid",
+            "title": "Prospect Id",
+            "type": "string"
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Their own, else where they are, their phone or their company's HQ. None when nothing says.",
+            "title": "Timezone"
+          }
+        },
+        "required": [
+          "email",
+          "prospect_id",
+          "name",
+          "timezone"
+        ],
+        "title": "TheirTime",
         "type": "object"
       },
       "ThinAccount": {
@@ -45422,6 +46205,29 @@
           "starters"
         ],
         "title": "ZippyStatus",
+        "type": "object"
+      },
+      "ZoneCount": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "region": {
+            "title": "Region",
+            "type": "string"
+          }
+        },
+        "required": [
+          "region",
+          "label",
+          "count"
+        ],
+        "title": "ZoneCount",
         "type": "object"
       },
       "gtm__modules__deals__schemas__StageOption": {
@@ -50630,6 +51436,53 @@
           }
         },
         "summary": "Confirm Deal Loss Review",
+        "tags": [
+          "deal-cycle"
+        ]
+      }
+    },
+    "/api/v2/deal-cycle/deals/{deal_id}/owner": {
+      "post": {
+        "description": "Set owner, on a deal with nobody on it (spec 45.2).",
+        "operationId": "set_deal_owner",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Deal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnerChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Deal Owner",
         "tags": [
           "deal-cycle"
         ]
@@ -59166,6 +60019,149 @@
         ]
       }
     },
+    "/api/v2/outreach/contacts/{contact_id}/deliveries": {
+      "get": {
+        "operationId": "get_contact_deliveries",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "contact_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Contact Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactDeliveries"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Contact Deliveries",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/deliveries": {
+      "get": {
+        "description": "A rep sees their own. Admins and the sales head choose whose.",
+        "operationId": "get_deliveries",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "rep",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Rep"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tz"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Deliveries"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Deliveries",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
     "/api/v2/outreach/draft-now": {
       "post": {
         "description": "An admin's test of the drafter: one contact, at any hour. It writes a draft and sends nothing.",
@@ -60674,6 +61670,341 @@
         ]
       }
     },
+    "/api/v2/outreach/steps/send-now": {
+      "post": {
+        "description": "Send selected now: each one, or why it can't go.",
+        "operationId": "send_outreach_steps_now",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepsSendNow"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SendNowResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send Outreach Steps Now",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/steps/{step_id}/done-by-hand": {
+      "post": {
+        "operationId": "outreach_step_done_by_hand",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "step_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Step Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepDoneByHand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Outreach Step Done By Hand",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/steps/{step_id}/retry": {
+      "post": {
+        "operationId": "retry_outreach_step",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "step_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Step Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepRetry"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Retry Outreach Step",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/steps/{step_id}/send-now": {
+      "post": {
+        "description": "Within a minute, whatever the time is where they are. Every other rule still holds.",
+        "operationId": "send_outreach_step_now",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "step_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Step Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepSendNow"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send Outreach Step Now",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/steps/{step_id}/skip": {
+      "post": {
+        "operationId": "skip_outreach_step",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "step_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Step Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Skip Outreach Step",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/task-steps/{task_id}/done-by-hand": {
+      "post": {
+        "operationId": "outreach_task_done_by_hand",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepDoneByHand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Outreach Task Done By Hand",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/task-steps/{task_id}/retry": {
+      "post": {
+        "operationId": "retry_outreach_task",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Retry Outreach Task",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/task-steps/{task_id}/skip": {
+      "post": {
+        "operationId": "skip_outreach_task",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Skip Outreach Task",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
     "/api/v2/plan/attainment": {
       "get": {
         "description": "Quota attainment and pipeline coverage for a fiscal quarter. Admins and the Head of Sales see every AE; anyone else, their own.",
@@ -62165,6 +63496,33 @@
             }
           },
           {
+            "description": "Where they are: us_pacific, us_mountain, us_central, us_eastern, canada, uk_ireland, europe, india, apac, other, unknown.",
+            "in": "query",
+            "name": "zone",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Where they are: us_pacific, us_mountain, us_central, us_eastern, canada, uk_ireland, europe, india, apac, other, unknown.",
+              "items": {
+                "type": "string"
+              },
+              "title": "Zone",
+              "type": "array"
+            }
+          },
+          {
+            "description": "A weekday, 08:00 to 17:30 where they are.",
+            "in": "query",
+            "name": "working_now",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "A weekday, 08:00 to 17:30 where they are.",
+              "title": "Working Now",
+              "type": "boolean"
+            }
+          },
+          {
             "in": "query",
             "name": "limit",
             "required": false,
@@ -62837,6 +64195,33 @@
               "description": "In a sequence right now.",
               "title": "Campaign"
             }
+          },
+          {
+            "description": "Where they are: us_pacific, us_mountain, us_central, us_eastern, canada, uk_ireland, europe, india, apac, other, unknown.",
+            "in": "query",
+            "name": "zone",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Where they are: us_pacific, us_mountain, us_central, us_eastern, canada, uk_ireland, europe, india, apac, other, unknown.",
+              "items": {
+                "type": "string"
+              },
+              "title": "Zone",
+              "type": "array"
+            }
+          },
+          {
+            "description": "A weekday, 08:00 to 17:30 where they are.",
+            "in": "query",
+            "name": "working_now",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "A weekday, 08:00 to 17:30 where they are.",
+              "title": "Working Now",
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -62862,6 +64247,536 @@
           }
         },
         "summary": "Get Prospect Summary",
+        "tags": [
+          "prospects"
+        ]
+      }
+    },
+    "/api/v2/prospects/their-times": {
+      "get": {
+        "operationId": "get_their_times",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "email",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 320,
+              "title": "Email",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TheirTime"
+                  },
+                  "title": "Response Get Their Times",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Their Times",
+        "tags": [
+          "prospects"
+        ]
+      }
+    },
+    "/api/v2/prospects/zone-counts": {
+      "get": {
+        "description": "How many people are in each time zone group, given every other filter.",
+        "operationId": "get_prospect_zone_counts",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "mine",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Mine",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "owner",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Owner",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ae",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Ae",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sdr",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Sdr",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Status",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "account_status",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Account Status",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "persona",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Persona",
+              "type": "array"
+            }
+          },
+          {
+            "description": "Buying role, or none.",
+            "in": "query",
+            "name": "role",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Buying role, or none.",
+              "items": {
+                "type": "string"
+              },
+              "title": "Role",
+              "type": "array"
+            }
+          },
+          {
+            "description": "ready, pending_review, rejected, suppressed, none, or do_not_contact.",
+            "in": "query",
+            "name": "prospect_status",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "ready, pending_review, rejected, suppressed, none, or do_not_contact.",
+              "items": {
+                "type": "string"
+              },
+              "title": "Prospect Status",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sequence",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Sequence",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "call",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Call",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "linkedin",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Linkedin",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "email",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Email",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "event",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Event",
+              "type": "array"
+            }
+          },
+          {
+            "description": "Marketing channel: a key for any of its options, or key:option for one.",
+            "in": "query",
+            "name": "channel",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Marketing channel: a key for any of its options, or key:option for one.",
+              "items": {
+                "type": "string"
+              },
+              "title": "Channel",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "account_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Account Id"
+            }
+          },
+          {
+            "description": "late: a campaign step more than a working day past due and not done.",
+            "in": "query",
+            "name": "outreach",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "const": "late",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "late: a campaign step more than a working day past due and not done.",
+              "title": "Outreach"
+            }
+          },
+          {
+            "in": "query",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "marketing",
+                    "all"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          },
+          {
+            "in": "query",
+            "name": "followup",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "today",
+                    "overdue",
+                    "week"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Followup"
+            }
+          },
+          {
+            "description": "never: nobody has ever called them. not_since_sdr: called, but not since their current SDR took them. 3plus: three or more calls since then.",
+            "in": "query",
+            "name": "calls",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "never",
+                    "not_since_sdr",
+                    "3plus"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "never: nobody has ever called them. not_since_sdr: called, but not since their current SDR took them. 3plus: three or more calls since then.",
+              "title": "Calls"
+            }
+          },
+          {
+            "description": "Has a real meeting, coming up or held.",
+            "in": "query",
+            "name": "meetings_booked",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Has a real meeting, coming up or held.",
+              "title": "Meetings Booked",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "On a live deal someone is working now; Reprospect doesn't count.",
+            "in": "query",
+            "name": "open_deal",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "On a live deal someone is working now; Reprospect doesn't count.",
+              "title": "Open Deal",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "emails_opened",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Emails Opened",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Your time zone, for 'today' and 'overdue'.",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "default": "UTC",
+              "description": "Your time zone, for 'today' and 'overdue'.",
+              "maxLength": 64,
+              "title": "Tz",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Has a number we don't know to be wrong, or doesn't.",
+            "in": "query",
+            "name": "phone",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "has",
+                    "missing"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Has a number we don't know to be wrong, or doesn't.",
+              "title": "Phone"
+            }
+          },
+          {
+            "description": "Missing an email, LinkedIn or title, and not marked do not contact.",
+            "in": "query",
+            "name": "needs_data",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Missing an email, LinkedIn or title, and not marked do not contact.",
+              "title": "Needs Data",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "In a sequence right now.",
+            "in": "query",
+            "name": "campaign",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "const": "in",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "In a sequence right now.",
+              "title": "Campaign"
+            }
+          },
+          {
+            "description": "Where they are: us_pacific, us_mountain, us_central, us_eastern, canada, uk_ireland, europe, india, apac, other, unknown.",
+            "in": "query",
+            "name": "zone",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Where they are: us_pacific, us_mountain, us_central, us_eastern, canada, uk_ireland, europe, india, apac, other, unknown.",
+              "items": {
+                "type": "string"
+              },
+              "title": "Zone",
+              "type": "array"
+            }
+          },
+          {
+            "description": "A weekday, 08:00 to 17:30 where they are.",
+            "in": "query",
+            "name": "working_now",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "A weekday, 08:00 to 17:30 where they are.",
+              "title": "Working Now",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ZoneCount"
+                  },
+                  "title": "Response Get Prospect Zone Counts",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Prospect Zone Counts",
         "tags": [
           "prospects"
         ]

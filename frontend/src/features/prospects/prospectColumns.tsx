@@ -40,6 +40,7 @@ export interface ColumnContext {
 export const PROSPECT_COLUMNS: ColumnOption[] = [
   { id: "name_asc", label: "Prospect", locked: true },
   { id: "company_asc", label: "Account" },
+  { id: "local_time", label: "Local time", defaultHidden: true },
   { id: "channel", label: "Channel" },
   { id: "persona", label: "Buying role" },
   { id: "reach", label: "Reach" },
@@ -52,7 +53,6 @@ export const PROSPECT_COLUMNS: ColumnOption[] = [
   { id: "followup", label: "Follow-up", defaultHidden: true },
   { id: "email", label: "Email address", defaultHidden: true },
   { id: "phone", label: "Phone number", defaultHidden: true },
-  { id: "local_time", label: "Local time", defaultHidden: true },
   { id: "sdr", label: "SDR", defaultHidden: true },
   { id: "ae", label: "AE", defaultHidden: true },
   { id: "linkedin", label: "LinkedIn status", defaultHidden: true },
@@ -63,7 +63,8 @@ export const PROSPECT_COLUMNS: ColumnOption[] = [
 
 /** The same columns, with what this persona sees before choosing anything. */
 export function columnsForPersona(persona: AccountsPersona): ColumnOption[] {
-  const on = persona === "ops" ? ["team", "recent"] : persona === "lead" ? ["team"] : persona === "marketing" ? ["team", "recent"] : [];
+  // AEs and SDRs see what time it is for each person (spec 41.1).
+  const on = persona === "ops" ? ["team", "recent"] : persona === "lead" ? ["team"] : persona === "marketing" ? ["team", "recent"] : ["local_time"];
   const off = persona === "ops" || persona === "marketing" ? ["campaign", "call"] : persona === "lead" ? ["call"] : [];
   return PROSPECT_COLUMNS.map((column) => (on.includes(column.id) ? { ...column, defaultHidden: false } : off.includes(column.id) ? { ...column, defaultHidden: true } : column));
 }
@@ -100,6 +101,7 @@ export function prospectColumns(ctx: ColumnContext): ColumnDef<ProspectListItem,
         </div>
       ),
     },
+    { id: "local_time", header: "Local time", meta: DESK, cell: ({ row: { original: p } }) => <LocalTime timezone={p.timezone} now={ctx.now} /> },
     {
       id: "company_asc",
       header: "Account",
@@ -204,7 +206,6 @@ export function prospectColumns(ctx: ColumnContext): ColumnDef<ProspectListItem,
         );
       },
     },
-    { id: "local_time", header: "Local time", meta: DESK, cell: ({ row: { original: p } }) => <LocalTime timezone={p.timezone} now={ctx.now} /> },
     {
       id: "sdr",
       header: "SDR",

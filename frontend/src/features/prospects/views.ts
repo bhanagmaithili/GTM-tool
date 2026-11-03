@@ -69,7 +69,7 @@ export function applyView(state: ProspectListState, view: Pick<View, "patch"> & 
 /** Filters added on top of the view, so "Reset view" can say so. */
 export function isEdited(state: ProspectListState, view: View | undefined): boolean {
   if (!view) return false;
-  const clean = applyView({ ...state, status: [], call: [], linkedin: [], event: [], channel: [], sequence: [], ae: [], sdr: [], q: "" }, view);
-  const keys = ["status", "call", "linkedin", "event", "channel", "sequence", "ae", "sdr", "role", "prospect_status", "email", "account_status", "owner"] as const;
-  return Boolean(state.q) || keys.some((key) => state[key].join() !== clean[key].join()) || state.phone !== clean.phone || state.calls !== clean.calls || state.followup !== clean.followup || state.origin !== clean.origin || state.needs_data !== clean.needs_data || state.open_deal !== clean.open_deal;
+  const clean = applyView({ ...state, status: [], call: [], linkedin: [], event: [], channel: [], zone: [], working_now: false, sequence: [], ae: [], sdr: [], q: "" }, view);
+  const keys = ["status", "call", "linkedin", "event", "channel", "zone", "sequence", "ae", "sdr", "role", "prospect_status", "email", "account_status", "owner"] as const;
+  return Boolean(state.q) || keys.some((key) => state[key].join() !== clean[key].join()) || state.phone !== clean.phone || state.calls !== clean.calls || state.followup !== clean.followup || state.origin !== clean.origin || state.needs_data !== clean.needs_data || state.working_now !== clean.working_now || state.open_deal !== clean.open_deal;
 }

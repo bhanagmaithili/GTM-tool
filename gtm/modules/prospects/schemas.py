@@ -132,7 +132,21 @@ class ProspectReach(BaseModel):
     note: str | None = Field(None, description="Something to know before writing, that doesn't stop them.")
 
 
+class ZoneCount(BaseModel):
+    region: str
+    label: str
+    count: int
+
+
+class TheirTime(BaseModel):
+    email: str
+    prospect_id: uuid.UUID
+    name: str | None
+    timezone: str | None = Field(description="Their own, else where they are, their phone or their company's HQ. None when nothing says.")
+
+
 class ProspectDetail(ProspectListItem):
+    their_timezone: str | None = Field(None, description="The zone their time is shown in: their own, else where they are, their phone or their company's HQ (spec 41.3).")
     first_name: str
     last_name: str
     additional_phones: list[PhoneNumber]

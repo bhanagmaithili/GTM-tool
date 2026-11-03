@@ -5,7 +5,9 @@ import { Link } from "react-router-dom";
 import type { AccountRef, PersonRef, PicklistOption, ProspectOptions, TeamMember } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
 import { assignProspect } from "@/shared/api/legacy";
+import { cn } from "@/shared/lib/cn";
 import { colorOf, hasFlag, labelOf } from "@/shared/lib/picklists";
+import { theirClock } from "@/shared/lib/zones";
 import { Person, PersonPicker, Popover, PopoverContent, PopoverTrigger, Tag, toast, Tooltip } from "@/shared/ui";
 import { originTag } from "./originTag";
 import { useRefreshProspects } from "./useRefreshProspects";
@@ -96,26 +98,13 @@ export function ProspectStatusCell({ status, options, onEdit }: { status: string
 /** The time where the prospect is now, so reps call during working hours. */
 export function LocalTime({ timezone, now = new Date() }: { timezone: string | null; now?: Date }) {
   if (!timezone) return <Dash />;
-  let time: string;
-  let offset: string;
-  let hour: number;
-  try {
-    time = new Intl.DateTimeFormat(undefined, { timeZone: timezone, hour: "numeric", minute: "2-digit" }).format(now);
-    offset = new Intl.DateTimeFormat("en-US", { timeZone: timezone, timeZoneName: "short" }).formatToParts(now).find((part) => part.type === "timeZoneName")?.value ?? "";
-    hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: timezone, hour: "numeric", hourCycle: "h23" }).format(now));
-  } catch {
-    // Not an IANA zone (an old free-text value): show it as stored.
-    return <span className="text-fg-muted">{timezone}</span>;
-  }
-  // "America/New_York" → "New York": a place reads faster than an offset.
-  const place = timezone.split("/").pop()?.replace(/_/g, " ") ?? timezone;
-  const working = hour >= 9 && hour < 18;
+  const clock = theirClock(timezone, now, false);
+  // Not an IANA zone (an old free-text value): show it as stored.
+  if (!clock) return <span className="text-fg-muted">{timezone}</span>;
   return (
-    <Tooltip content={`${timezone} (${offset}) · ${working ? "within" : "outside"} working hours`}>
-      <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-        <span aria-hidden className={working ? "size-1.5 rounded-full bg-success" : "size-1.5 rounded-full bg-fg-subtle"} />
-        <span className="text-fg tabular-nums">{time}</span>
-        <span className="text-xs text-fg-subtle">{place}</span>
+    <Tooltip content={`${timezone} · ${clock.afterHours ? "outside" : "within"} 08:00 to 17:30 there`}>
+      <span className={cn("whitespace-nowrap tabular-nums", clock.afterHours ? "text-warning" : "text-fg")}>
+        {clock.time}, {clock.region}
       </span>
     </Tooltip>
   );

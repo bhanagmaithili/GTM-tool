@@ -2,6 +2,7 @@ import type {
   AlertView,
   Callable,
   CloseDate,
+  DeliveryItem,
   EngagementBrief,
   FirstMeeting,
   FollowUp,
@@ -60,6 +61,7 @@ export interface ToFix {
 }
 
 interface Sources {
+  needs_you: DeliveryItem;
   deal_drafts: { count: number };
   campaign_steps: { count: number };
   pricing: InboxItem;

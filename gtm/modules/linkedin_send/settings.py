@@ -12,11 +12,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.linkedin_send import versions
 from gtm.modules.linkedin_send.models import LinkedInSendRepRecord, LinkedInSendSettingsRecord
-from gtm.modules.linkedin_send.vocabulary import DEFAULTS, HARD_MAX, MIN_DELAY_FLOOR, OFF
+from gtm.modules.linkedin_send.vocabulary import DEFAULTS, HARD_MAX, MIN_DELAY_FLOOR, OFF, RETRY_AFTER
 from gtm.modules.sequences import timing
 from gtm.platform.errors import Unprocessable
 
 _ONE = 1
+# Watchtower checks in every 5 minutes while it's on. Three missed check-ins means it isn't running (spec 40.5).
+NOT_RUNNING_AFTER = timedelta(minutes=15)
 _DRIVE_HOSTS = ("drive.google.com", "docs.google.com")
 _DRIVE_FILE = (re.compile(r"/file/d/([\w-]+)"), re.compile(r"[?&]id=([\w-]+)"))
 
@@ -125,6 +127,18 @@ def next_working_morning(rep: LinkedInSendRepRecord | None, limits: dict[str, An
     while day.weekday() >= 5:
         day += timedelta(days=1)
     return datetime.combine(day, timing.hhmm(limits["hours_start"], time(8)), tzinfo=zone).astimezone(timing.UTC).replace(tzinfo=None)
+
+
+def next_try(rep: LinkedInSendRepRecord | None, limits: dict[str, Any], now: datetime) -> datetime:
+    """When a failed send goes again: at least half an hour on, and inside their working hours (spec 40.6)."""
+    soon = now + RETRY_AFTER
+    if in_hours(limits, rep, soon):
+        return soon
+    local = soon.replace(tzinfo=timing.UTC).astimezone(zone_of(rep))
+    start = timing.hhmm(limits["hours_start"], time(8))
+    if local.weekday() < 5 and local.time() < start:
+        return datetime.combine(local.date(), start, tzinfo=zone_of(rep)).astimezone(timing.UTC).replace(tzinfo=None)
+    return next_working_morning(rep, limits, soon)
 
 
 def working_days_since(rep: LinkedInSendRepRecord | None, since: datetime, now: datetime) -> int:

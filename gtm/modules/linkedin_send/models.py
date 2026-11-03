@@ -34,6 +34,9 @@ class LinkedInSendItemRecord(Base):
     # A failed send waits for the next working day.
     not_before: Mapped[datetime | None] = mapped_column(DateTime)
     resolved_profile_url: Mapped[str | None] = mapped_column(Text)
+    # A rep pressed Send now: it goes first, and even outside their working hours (spec 43.2).
+    send_now: Mapped[bool] = mapped_column(Boolean, default=False)
+    send_now_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 

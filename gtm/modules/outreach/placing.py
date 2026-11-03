@@ -124,8 +124,10 @@ async def _check_placed(session: AsyncSession, book: _Book, inboxes: dict[uuid.U
     for draft, enrollment, sequence in placed:
         inbox = inboxes.get(draft.outreach_inbox_id)
         when = draft.scheduled_for or now
-        if draft.contact_id in moved_on or inbox is None or inbox.status != INBOX_ACTIVE or not book.still_good(inbox, when, *_clock(enrollment, sequence, conf)):
-            draft.status, draft.updated_at = "approved", now
+        pressed = draft.send_now_at is not None and book.room(inbox, now) > 0 if inbox is not None else False
+        if draft.contact_id in moved_on or inbox is None or inbox.status != INBOX_ACTIVE or not (pressed or book.still_good(inbox, when, *_clock(enrollment, sequence, conf))):
+            # Send now couldn't happen, so it waits for its proper time like any other.
+            draft.status, draft.send_now_at, draft.send_now_by, draft.updated_at = "approved", None, None, now
             continue
         book.hold(inbox, max(when, now))
 

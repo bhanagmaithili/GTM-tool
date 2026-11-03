@@ -45,6 +45,8 @@ export interface OutreachSettingsView {
    * @maximum 200
    */
   ramp_week_2: number;
+  /** Reps can send now outside the person's hours (spec 43.3). */
+  send_now_outside_hours?: boolean;
   stages: GtmModulesOutreachSchemasStageOption[];
   templates: TemplateOption[];
   window_end: string;

@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import type { ProspectDetail } from "@/shared/api/generated/model";
 import { Button } from "@/shared/ui";
 import { CallHistory } from "@/features/calls/CallHistory";
+import { StepDeliveries } from "@/features/delivery/StepDeliveries";
 import type { TouchChannel } from "@/features/sequences/LogTouchDialog";
 import { ProspectSequence } from "@/features/sequences/ProspectSequence";
 
@@ -25,6 +26,7 @@ export function OutreachTab({ prospect, now, canCall, onLogCall, onCallStep, onT
   return (
     <div className="flex flex-col gap-6">
       <ProspectSequence prospect={prospect} now={now} onCallStep={onCallStep} onTouchStep={onTouchStep} />
+      <StepDeliveries prospectId={prospect.id} now={now} />
       <section id="calls" className="flex flex-col gap-3">
         <h2 className="text-sm font-semibold text-fg">Calls</h2>
         <CallHistory

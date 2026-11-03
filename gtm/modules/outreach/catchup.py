@@ -10,13 +10,14 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import String, Text, column, or_, select, table, update
+from sqlalchemy import String, column, or_, select, table, update
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.linkedin_send import queue, versions
 from gtm.modules.linkedin_send.models import LinkedInSendItemRecord
 from gtm.modules.linkedin_send.vocabulary import APPROVED, BLOCKED, CANCELLED, CONNECT_FIXED_IN, FAILED, NOT_CONNECTED, PROFILE_NOT_FOUND, RETRIED_NOTE, SKIPPED_BY_REP
+from gtm.modules.outreach.delivery import MAY_HAVE_GONE
 from gtm.modules.outreach import delivery, making
 from gtm.modules.outreach.models import OutreachDraftRecord, SendAttemptRecord
 from gtm.modules.outreach.vocabulary import EMAIL_CHANNELS, OPEN_DRAFT, REPLY_CHANNELS
@@ -27,14 +28,13 @@ from gtm.platform.identity import UserRecord
 # 2 Nov 2026, 06:00 Pacific.
 GO_LIVE = datetime(2026, 11, 2, 14, 0)
 NO_CONNECT = "no connect button"
-MAY_HAVE_GONE = "This may or may not have gone"
 CLOSED_NO_LOG = "This LinkedIn task was closed without a log. If you sent it, mark it done by hand. If you didn't, send it or skip it."
 GMAIL_RETRY = "Gmail didn't accept it. Trying again."
 
 _d = OutreachDraftRecord
 _e = EnrollmentRecord
 _q = LinkedInSendItemRecord
-_t = table("tasks", column("id", UUID(as_uuid=True)), column("status", String), column("source", String), column("title", Text), column("assigned_to_id", UUID(as_uuid=True)), column("enrollment_id", UUID(as_uuid=True)), column("step_id", UUID(as_uuid=True)), column("updated_at"), column("delivery_state", String), column("reason_code", String), column("reason_text", Text))
+_t = delivery.tasks
 _activities = table("activities", column("contact_id", UUID(as_uuid=True)), column("type", String), column("created_at"))
 
 
@@ -59,6 +59,13 @@ class Report:
     def count(self, rep: str, before: str, after: str) -> None:
         self.before[(rep, before)] += 1
         self.after[(rep, after)] += 1
+
+
+def _still_theirs(draft: OutreachDraftRecord, item: LinkedInSendItemRecord) -> bool:
+    """Not gone, not thrown away, and not skipped by the rep: only an ack ever closed a step as skipped with one of these results, bar blocked, which went back to the rep."""
+    if draft.status in ("discarded", "sent"):
+        return False
+    return draft.status != "skipped" or item.status != BLOCKED
 
 
 def _old_watchtower(attempts: list[SendAttemptRecord]) -> bool:
@@ -91,13 +98,10 @@ async def _send_again(session: AsyncSession, draft: OutreachDraftRecord, item: L
     if not attempts:
         # An item back on the queue is one that failed and is due another go.
         queue.record_attempt(session, item, FAILED if item.status == APPROVED else item.status, item.detail, None, item.picked_at, item.updated_at)
-    item.status, item.picked_at, item.not_before, item.attempts, item.detail, item.updated_at = APPROVED, None, None, 0, RETRIED_NOTE, now
-    # Handed back to the rep after failing, so the approval goes back on: it's the same words.
-    draft.approved_by, draft.approved_at = draft.approved_by or item.approved_by, draft.approved_at or item.approved_at
-    draft.status, draft.send_note, draft.delivery_state, draft.reason_code, draft.reason_text, draft.updated_at = APPROVED, RETRIED_NOTE, delivery.QUEUED, "watchtower_fix", RETRIED_NOTE, now
-    # The campaign has already moved on, so when this goes it ends by itself (engine.advance).
-    if run is not None and run.status == "skipped":
-        run.status, run.outcome, run.done_at, run.updated_at = "waiting", None, None, now
+    item.detail = RETRIED_NOTE
+    delivery.reopen(draft, item, run, now)
+    draft.send_note = RETRIED_NOTE
+    delivery.mark(draft, delivery.QUEUED, "watchtower_fix", RETRIED_NOTE, now)
 
 
 async def _linkedin(session: AsyncSession, report: Report, since: datetime, *, apply: bool, now: datetime) -> dict[uuid.UUID, Any]:
@@ -121,12 +125,14 @@ async def _linkedin(session: AsyncSession, report: Report, since: datetime, *, a
                     await _send_again(session, draft, item, run, attempts, now)
                 continue
             report.left.append(Change(who, person, draft.channel, before, before, why_not, f"draft {draft.id}"))
-        elif item.status in (PROFILE_NOT_FOUND, BLOCKED, NOT_CONNECTED, SKIPPED_BY_REP) and draft.status not in ("discarded", "sent") and draft.delivery_state != delivery.NEEDS_YOU:
+        elif item.status in (PROFILE_NOT_FOUND, BLOCKED, NOT_CONNECTED, SKIPPED_BY_REP) and _still_theirs(draft, item) and draft.delivery_state != delivery.NEEDS_YOU:
             code, words = delivery.linkedin_reason(item.status, item.detail, item.kind)
             report.count(who, before, delivery.NEEDS_YOU)
             report.changes.append(Change(who, person, draft.channel, before, delivery.NEEDS_YOU, words, f"draft {draft.id}"))
             if apply:
-                draft.delivery_state, draft.reason_code, draft.reason_text, draft.updated_at = delivery.NEEDS_YOU, code, words, now
+                # Before spec 40 the CRM closed these or handed them back. It's open again, for the rep's Retry, Do it by hand or Skip.
+                delivery.reopen(draft, item, run, now, requeue=False)
+                delivery.mark(draft, delivery.NEEDS_YOU, code, words, now)
             continue
         report.count(who, before, before)
     return latest

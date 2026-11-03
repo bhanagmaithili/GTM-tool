@@ -37,6 +37,7 @@ import type {
   HTTPValidationError,
   LossReview,
   MyDealCycle,
+  OwnerChoice,
   PastedNotes,
   QualifiedDecision
 } from '.././model';
@@ -459,6 +460,79 @@ export const useConfirmDealLossReview = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getConfirmDealLossReviewMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Set owner, on a deal with nobody on it (spec 45.2).
+ * @summary Set Deal Owner
+ */
+export const getSetDealOwnerUrl = (dealId: string,) => {
+
+
+  
+
+  return `/api/v2/deal-cycle/deals/${dealId}/owner`
+}
+
+export const setDealOwner = async (dealId: string,
+    ownerChoice: OwnerChoice, options?: RequestInit): Promise<void> => {
+  
+  return apiFetch<void>(getSetDealOwnerUrl(dealId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      ownerChoice,)
+  }
+);}
+
+
+
+
+export const getSetDealOwnerMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setDealOwner>>, TError,{dealId: string;data: OwnerChoice}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setDealOwner>>, TError,{dealId: string;data: OwnerChoice}, TContext> => {
+
+const mutationKey = ['setDealOwner'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setDealOwner>>, {dealId: string;data: OwnerChoice}> = (props) => {
+          const {dealId,data} = props ?? {};
+
+          return  setDealOwner(dealId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetDealOwnerMutationResult = NonNullable<Awaited<ReturnType<typeof setDealOwner>>>
+    export type SetDealOwnerMutationBody = OwnerChoice
+    export type SetDealOwnerMutationError = HTTPValidationError
+
+    /**
+ * @summary Set Deal Owner
+ */
+export const useSetDealOwner = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setDealOwner>>, TError,{dealId: string;data: OwnerChoice}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setDealOwner>>,
+        TError,
+        {dealId: string;data: OwnerChoice},
+        TContext
+      > => {
+
+      const mutationOptions = getSetDealOwnerMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

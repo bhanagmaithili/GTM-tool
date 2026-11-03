@@ -34,7 +34,8 @@
             "email_sendable": true,
             "phone": "+1 415 555 0100",
             "why_this_person": "Runs implementation at Acme Payroll, and their team of 40 is hiring.",
-            "buying_role": "economic_buyer"
+            "buying_role": "economic_buyer",
+            "timezone": "America/New_York"
           },
           "account": {
             "id": "00000000-0000-4000-8000-000000000041",

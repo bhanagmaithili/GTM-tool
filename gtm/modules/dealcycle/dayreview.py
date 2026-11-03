@@ -14,11 +14,11 @@ from gtm.modules.dealcycle import momentum, store, tell
 from gtm.modules.dealcycle.models import CommitmentRecord, DealDocumentRecord, DealDraftRecord, DealStateRecord, ReminderRecord
 from gtm.modules.dealcycle.schemas import DayReview, ReviewDeal, ReviewItem
 from gtm.modules.dealcycle.vocabulary import AE_STEPS, BELL_ANSWERED, BELL_UPDATE, DOC_READY, DRAFT_WAITING_HOURS, OPEN, OPEN_DRAFTS, REVIEW_TAGS
-from gtm.modules.deals import stages as pipeline_settings
+from gtm.modules.deals import owners, stages as pipeline_settings
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.notifications.events import crm_url
 from gtm.platform.auth import Actor
-from gtm.platform.errors import Forbidden, NotFound
+from gtm.platform.errors import Conflict, Forbidden, NotFound, Unprocessable
 from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import PersonRef
 
@@ -38,11 +38,12 @@ async def can_view(session: AsyncSession, actor: Actor) -> bool:
 async def build(session: AsyncSession, now: datetime) -> DayReview:
     pipeline = await pipeline_settings.load(session)
     live = {deal.id: deal for deal in (await session.scalars(select(DealRecord).where(DealRecord.deleted_at.is_(None)))).all()}
-    owners = {deal.assigned_to_id for deal in live.values() if deal.assigned_to_id}
-    names = dict((await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_(owners)))).tuples().all()) if owners else {}
+    held = {deal.assigned_to_id for deal in live.values() if deal.assigned_to_id}
+    # Someone who's left owns nothing: asking them would reach nobody (spec 45.2).
+    names = dict((await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_(held), UserRecord.is_active.is_(True)))).tuples().all()) if held else {}
 
     def owner(deal: DealRecord) -> PersonRef | None:
-        return PersonRef(id=deal.assigned_to_id, name=names.get(deal.assigned_to_id, "Former teammate")) if deal.assigned_to_id else None
+        return PersonRef(id=deal.assigned_to_id, name=names[deal.assigned_to_id]) if deal.assigned_to_id in names else None
 
     def item(deal: DealRecord, text: str, since: datetime | None) -> ReviewItem:
         return ReviewItem(deal_id=deal.id, deal_name=deal.name, owner=owner(deal), text=text, since=since, days=store.business_days_between(since, now) if since else 0)
@@ -76,7 +77,34 @@ async def build(session: AsyncSession, now: datetime) -> DayReview:
         item(live[row.deal_id], row.title, row.updated_at)
         for row in (await session.scalars(select(DealDocumentRecord).where(DealDocumentRecord.status == DOC_READY, DealDocumentRecord.updated_at < old))).all() if row.deal_id in live
     ]  # fmt: skip
-    return DayReview(deals=deals, escalations=escalations, commitments=commitments, decisions=decisions, drafts=drafts)
+    no_owner = sorted(
+        (item(deal, owners.NO_OWNER, deal.created_at) for deal in live.values() if deal.pipeline_type == "deal" and owners.live(deal.stage) and owner(deal) is None),
+        key=lambda row: row.deal_name.lower(),
+    )  # fmt: skip
+    return DayReview(deals=deals, escalations=escalations, commitments=commitments, decisions=decisions, drafts=drafts, no_owner=no_owner, owner_choices=await owner_choices(session))
+
+
+async def owner_choices(session: AsyncSession) -> list[PersonRef]:
+    """Who can take a deal, AEs first."""
+    rows = (await session.execute(select(UserRecord.id, UserRecord.name, UserRecord.role).where(UserRecord.is_active.is_(True), UserRecord.role.in_(owners.CAN_OWN)))).all()
+    return [PersonRef(id=row.id, name=row.name) for row in sorted(rows, key=lambda row: (row.role not in ("ae", "sales_head"), row.name.lower()))]
+
+
+async def set_owner(session: AsyncSession, actor: Actor, deal_id: uuid.UUID, user_id: uuid.UUID, now: datetime) -> None:
+    """Set owner, on a deal that has none. One that has someone stays theirs."""
+    if not await can_view(session, actor):
+        raise Forbidden("Only Rakesh, John and admins can set an owner from here.")
+    deal = await session.get(DealRecord, deal_id)
+    if deal is None or deal.deleted_at is not None:
+        raise NotFound("That deal isn't there any more.")
+    if deal.assigned_to_id in await owners.present(session, [deal.assigned_to_id]):
+        raise Conflict("This deal has an owner now. Change it on the deal.")
+    person = await session.get(UserRecord, user_id)
+    if person is None or not person.is_active or person.role not in owners.CAN_OWN:
+        raise Unprocessable("Pick someone on the team.")
+    deal.assigned_to_id, deal.updated_at = person.id, now
+    await session.execute(_activities.insert().values(id=uuid.uuid4(), deal_id=deal.id, type="field_change", source="system", content=f"Owner set to {person.name}", created_by_id=actor.user_id, created_at=now))
+    await session.commit()
 
 
 def digest(review: DayReview) -> tuple[int, str]:
@@ -87,11 +115,11 @@ def digest(review: DayReview) -> tuple[int, str]:
         if rows:
             lines.append(f"{rows[0].engagement.label}:")
             lines += [f"- {row.deal_name} ({row.owner.name if row.owner else 'no AE'}): {'; '.join(row.flags) or row.engagement.reason}" for row in rows]
-    for title, rows in (("Escalations open", review.escalations), ("Overdue commitments", review.commitments), ("Qualified decisions pending", review.decisions), ("Drafts waiting over 24 hours", review.drafts)):
+    for title, rows in (("Live deals with no owner", review.no_owner), ("Escalations open", review.escalations), ("Overdue commitments", review.commitments), ("Qualified decisions pending", review.decisions), ("Drafts waiting over 24 hours", review.drafts)):
         if rows:
             lines.append(f"{title}:")
             lines += [f"- {row.deal_name}: {row.text}" for row in rows]
-    count = len(review.deals) + len(review.escalations) + len(review.commitments) + len(review.decisions) + len(review.drafts)
+    count = len(review.deals) + len(review.no_owner) + len(review.escalations) + len(review.commitments) + len(review.decisions) + len(review.drafts)
     return count, "\n".join(lines)
 
 
@@ -101,6 +129,8 @@ async def ask_for_update(session: AsyncSession, actor: Actor, deal_id: uuid.UUID
     deal = await session.get(DealRecord, deal_id)
     if deal is None or deal.deleted_at is not None:
         raise NotFound("That deal isn't there any more.")
+    if deal.assigned_to_id not in await owners.present(session, [deal.assigned_to_id]):
+        raise Unprocessable(f"{owners.NO_OWNER}, so there's nobody to ask. Set an owner first.")
     await tell.nudge(session, deal.assigned_to_id, BELL_UPDATE, f"{actor.name} asked for an update on {deal.name}", f"Add a note or a next step on the deal: {crm_url(f'/deals/{deal.id}')}", deal, now, dedupe=f"update-asked:{deal.id}:{now:%Y%m%d%H%M}")
     state = await store.state_of(session, deal.id)
     state.update_asked_at, state.update_asked_by_id, state.update_answered_at, state.update_answer = now, actor.user_id, None, None

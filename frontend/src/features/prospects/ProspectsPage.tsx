@@ -6,7 +6,7 @@ import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 
 import type { ColumnLayout } from "@/shared/lib/columns";
 import type { ProspectListItem } from "@/shared/api/generated/model";
-import { useGetProspectOptions, useGetProspectSummary, useListProspects } from "@/shared/api/generated/prospects/prospects";
+import { useGetProspectOptions, useGetProspectSummary, useGetProspectZoneCounts, useListProspects } from "@/shared/api/generated/prospects/prospects";
 import { useListTeamMembers } from "@/shared/api/generated/team/team";
 import { columnsFor, pickColumns, resolveColumns } from "@/shared/lib/columns";
 import { datedFilename, downloadCsv } from "@/shared/lib/csv";
@@ -71,6 +71,7 @@ export function ProspectsPage() {
   const reviewer = usesReviewerViews(persona, canSales, canPartner);
   const { views, counts, currentView, pickView, edited, offerSave, resetView, saved, openSaved, saveCurrent, savedActiveId } = useProspectViews({ me, persona, reviewer, state, update });
   const { data: options } = useGetProspectOptions({ query: { staleTime: FIVE_MINUTES } });
+  const zoneCounts = useGetProspectZoneCounts(filters, { query: { staleTime: 60_000 } });
   const { data: team } = useListTeamMembers({ query: { staleTime: FIVE_MINUTES } });
   const [grouped, setGrouped] = usePreference<boolean>("prospects.group_by_account", false);
   // Whichever way someone got to the list of who's waiting, the buttons are there.
@@ -209,7 +210,7 @@ export function ProspectsPage() {
       <ViewTabs views={views} counts={counts} active={state.view} edited={edited} onPick={pickView} onReset={resetView}>
         <ProspectSavedViews views={saved.views} activeId={savedActiveId} onOpen={openSaved} onSave={saveCurrent} onDelete={saved.remove} offerSave={offerSave} readOnly={Boolean(me?.impersonated_by)} />
       </ViewTabs>
-      <ProspectsToolbar state={state} update={update} reset={resetView} hasFilters={edited} options={options} team={team} marketing={persona === "marketing"} view={currentView} />
+      <ProspectsToolbar state={state} update={update} reset={resetView} hasFilters={edited} options={options} team={team} marketing={persona === "marketing"} view={currentView} zones={zoneCounts.data} />
       <ProspectStats
         summary={summary.data}
         state={state}

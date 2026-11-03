@@ -264,15 +264,18 @@ async def test_another_reps_item_isnt_theirs_to_report(db_session):
         await queue.acknowledge(db_session, other.user_id, (await _item(db_session, draft.id)).id, "skipped_by_rep", None, None, None, WORKING)
 
 
-@pytest.mark.parametrize("status", ["not_connected", "profile_not_found", "skipped_by_rep"])
-async def test_a_final_answer_ends_the_step_and_the_campaign_carries_on(db_session, status):
+@pytest.mark.parametrize(("status", "words"), [("not_connected", "no Connect"), ("profile_not_found", "profile not found"), ("skipped_by_rep", "Send wasn't clicked"), ("blocked", "stopped this one")])
+async def test_a_final_answer_waits_for_the_rep_with_the_reason(db_session, status, words):
     rep = await rep_actor(db_session)
     draft = await _approved(db_session, rep)
     item_id = (await queue.next_items(db_session, rep.user_id, 10, WORKING))[0]["item_id"]
     await queue.acknowledge(db_session, rep.user_id, item_id, status, "why", None, None, WORKING)
+    fresh = await db_session.get(OutreachDraftRecord, draft.id, populate_existing=True)
+    assert (fresh.status, fresh.delivery_state) == ("approved", "needs_you") and words in fresh.reason_text
+    # The step waits for their answer rather than closing by itself.
     run = await db_session.get(RunRecord, draft.run_id, populate_existing=True)
-    assert (run.status, run.outcome) == ("skipped", status)
-    assert (await draft_of(db_session, draft.contact_id)).channel == "email"
+    assert run.status == "waiting"
+    assert await queue.next_items(db_session, rep.user_id, 10, WORKING) == []
 
 
 async def test_already_connected_records_it_and_moves_on(db_session):
@@ -284,31 +287,47 @@ async def test_already_connected_records_it_and_moves_on(db_session):
     assert (await draft_of(db_session, draft.contact_id)).channel == "linkedin_message"
 
 
-@pytest.mark.parametrize("status", ["limit_reached", "blocked"])
-async def test_stopped_by_linkedin_goes_back_to_the_rep(db_session, status):
+async def test_a_limit_waits_for_tomorrow_and_isnt_a_try(db_session):
     rep = await rep_actor(db_session)
     draft = await _approved(db_session, rep)
     item_id = (await queue.next_items(db_session, rep.user_id, 10, WORKING))[0]["item_id"]
-    await queue.acknowledge(db_session, rep.user_id, item_id, status, None, None, None, WORKING)
+    await queue.acknowledge(db_session, rep.user_id, item_id, "limit_reached", None, None, None, WORKING)
     fresh = await db_session.get(OutreachDraftRecord, draft.id, populate_existing=True)
-    assert fresh.status == "draft" and "wasn't sent" in fresh.send_note
+    item = await _item(db_session, draft.id)
+    assert (fresh.status, fresh.delivery_state) == ("approved", "queued") and "limit is used up" in fresh.reason_text
+    assert (item.status, item.attempts) == ("approved", 0) and item.not_before > WORKING + timedelta(hours=6)
+    assert await queue.next_items(db_session, rep.user_id, 10, WORKING) == []
 
 
-async def test_a_failure_tries_once_more_the_next_working_day_then_goes_back(db_session):
+async def test_a_failure_goes_again_half_an_hour_on_up_to_three_tries_then_its_the_reps(db_session):
     rep = await rep_actor(db_session)
     draft = await _approved(db_session, rep)
-    friday_morning = datetime(2026, 11, 6, 18, 0)
-    item_id = (await queue.next_items(db_session, rep.user_id, 10, friday_morning))[0]["item_id"]
-    await queue.acknowledge(db_session, rep.user_id, item_id, "failed", "button missing", None, None, friday_morning)
-    item = await _item(db_session, draft.id)
-    assert item.status == "approved" and item.not_before.weekday() == 0
-    assert await queue.next_items(db_session, rep.user_id, 10, friday_morning + timedelta(hours=1)) == []
-    monday = friday_morning + timedelta(days=3)
-    assert [row["item_id"] for row in await queue.next_items(db_session, rep.user_id, 10, monday)] == [item_id]
-    await queue.acknowledge(db_session, rep.user_id, item_id, "failed", "again", None, None, monday)
-    assert (await _item(db_session, draft.id)).status == "failed"
+    item_id = (await queue.next_items(db_session, rep.user_id, 10, WORKING))[0]["item_id"]
+    at = WORKING
+    for attempt in (1, 2):
+        await queue.acknowledge(db_session, rep.user_id, item_id, "failed", "button missing", None, None, at)
+        item = await _item(db_session, draft.id)
+        fresh = await db_session.get(OutreachDraftRecord, draft.id, populate_existing=True)
+        assert (item.status, item.attempts, item.not_before) == ("approved", attempt, at + timedelta(minutes=30))
+        assert (fresh.delivery_state, fresh.next_attempt_at) == ("retrying", at + timedelta(minutes=30))
+        assert await queue.next_items(db_session, rep.user_id, 10, at + timedelta(minutes=29)) == []
+        at += timedelta(minutes=30)
+        assert [row["item_id"] for row in await queue.next_items(db_session, rep.user_id, 10, at)] == [item_id]
+    await queue.acknowledge(db_session, rep.user_id, item_id, "failed", "again", None, None, at)
     fresh = await db_session.get(OutreachDraftRecord, draft.id, populate_existing=True)
-    assert fresh.status == "draft" and "couldn't send" in fresh.send_note
+    assert (await _item(db_session, draft.id)).status == "failed"
+    assert (fresh.status, fresh.delivery_state) == ("approved", "needs_you")
+
+
+async def test_a_retry_near_the_end_of_the_day_waits_for_the_next_working_morning(db_session):
+    rep = await rep_actor(db_session)
+    draft = await _approved(db_session, rep)
+    # A Friday, 5:45 pm in Los Angeles.
+    friday_evening = datetime(2026, 11, 7, 1, 45)
+    item_id = (await queue.next_items(db_session, rep.user_id, 10, friday_evening))[0]["item_id"]
+    await queue.acknowledge(db_session, rep.user_id, item_id, "failed", "button missing", None, None, friday_evening)
+    item = await _item(db_session, draft.id)
+    assert item.not_before == datetime(2026, 11, 9, 16, 0)
 
 
 async def test_three_failures_in_a_row_pause_the_rep(db_session):

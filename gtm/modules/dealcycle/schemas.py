@@ -224,6 +224,13 @@ class DayReview(BaseModel):
     commitments: list[ReviewItem]
     decisions: list[ReviewItem]
     drafts: list[ReviewItem]
+    # Live deals nobody owns, and who Set owner offers (spec 45.2).
+    no_owner: list[ReviewItem] = []
+    owner_choices: list[PersonRef] = []
+
+
+class OwnerChoice(BaseModel):
+    user_id: uuid.UUID
 
 
 class CycleSettings(BaseModel):

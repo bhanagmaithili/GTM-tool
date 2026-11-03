@@ -53,6 +53,7 @@ class SendItem(BaseModel):
     linkedin_url: str
     text: str
     campaign_step_id: uuid.UUID | None
+    send_now: bool = Field(False, description="A rep pressed Send now: it goes first, and even outside their working hours, inside the limits.")
 
 
 class SendQueue(BaseModel):

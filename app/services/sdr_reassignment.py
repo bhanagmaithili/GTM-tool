@@ -9,6 +9,7 @@ from app.repositories.visibility import unscoped_for_background_job
 from app.models.company import Company
 from app.models.contact import Contact
 from app.services.sequences import follow_owner_change
+from gtm.modules.deals import owners as deal_owners
 
 
 class CascadeResult(NamedTuple):
@@ -176,6 +177,8 @@ async def sync_company_sdr_assignment_to_contacts(
         session.add(contact)
         moved.append(contact)
 
+    # Its deals with no SDR take the new one too (spec 45).
+    await deal_owners.follow_account(session, company.id, datetime.utcnow())
     return CascadeResult(contacts=list(contacts), moved=moved, kept_divergent=kept_divergent)
 
 
@@ -212,4 +215,6 @@ async def sync_company_ae_assignment_to_contacts(
         session.add(contact)
         moved.append(contact)
 
+    # Its deals with no owner take the new AE. One that has an owner keeps it (spec 45).
+    await deal_owners.follow_account(session, company.id, datetime.utcnow())
     return CascadeResult(contacts=list(contacts), moved=moved, kept_divergent=kept_divergent)

@@ -18,9 +18,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.gmail import Gmail, GmailError, build_raw
 from gtm.integrations.google_workspace import GoogleError
-from gtm.modules.outreach import draft_check, inbox_health, inbox_limits as limits, own_mailbox
+from gtm.modules.outreach import delivery, draft_check, inbox_health, inbox_limits as limits, own_mailbox, send_now
 from gtm.modules.outreach import touches
-from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord
+from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord, SendAttemptRecord
 from gtm.modules.outreach.placing import PERSONAL, last_sent, plan, sticky_inbox  # noqa: F401  callers reach these through the sender
 from gtm.modules.outreach.vocabulary import BOUNCE_HOLD, CLAIM_STALE_MINUTES, ELSEWHERE_HOLD, GRADE_HOLD, INBOX_ACTIVE, INBOX_WARMING, MAX_LINKS, MAX_SEND_ATTEMPTS, REPLY_EMAIL, SEND_GAP_MINUTES, link_count
 from gtm.modules.prospects.models import ProspectRecord
@@ -68,7 +68,8 @@ async def _expire_claims(session: AsyncSession, now: datetime) -> int:
     for draft in stale:
         inbox = await session.get(_i, draft.outreach_inbox_id) if draft.outreach_inbox_id else None
         draft.status, draft.claimed_at, draft.updated_at = "failed", None, now
-        draft.error = f"This may or may not have gone. Check the Sent folder of {inbox.email if inbox else 'its inbox'} before trying again."
+        draft.error = f"{delivery.MAY_HAVE_GONE}. Check the Sent folder of {inbox.email if inbox else 'its inbox'} before trying again."
+        delivery.mark(draft, delivery.NEEDS_YOU, "may_have_gone", draft.error, now)
         run = await session.get(RunRecord, draft.run_id) if draft.run_id else None
         if run is not None and run.status == "sending":
             run.status, run.attention, run.updated_at = "attention", draft.error, now
@@ -123,7 +124,7 @@ async def _prepare(session: AsyncSession, inbox: OutreachInboxRecord | own_mailb
     sequence = await session.get(SequenceRecord, enrollment.sequence_id)
     tz = timing.zone(enrollment.timezone, conf["workspace_timezone"])
     window = engine.window_of(conf, sequence, enrollment.timezone)
-    if not timing.in_window(now, tz, window):
+    if draft.send_now_at is None and not timing.in_window(now, tz, window):
         draft.scheduled_for, draft.updated_at = timing.next_open(now, tz, window, 0), now
         return None
     words = (draft.body or "").strip()
@@ -181,13 +182,19 @@ async def claim(session: AsyncSession, now: datetime) -> list[SendJob]:
     conf = await engine.settings(session)
     outreach = outreach_settings(conf)
     today = limits.today_of(conf, now)
-    inboxes = (await session.scalars(select(_i).where(_i.status == INBOX_ACTIVE, or_(_i.next_send_at.is_(None), _i.next_send_at <= now)).with_for_update(skip_locked=True))).all()
+    # Send now doesn't wait for the gap since the inbox's last email, but it's still one a minute, never past the limit (spec 43.1).
+    pressed = select(_d.id).where(_d.outreach_inbox_id == _i.id, _d.status == "scheduled", _d.claimed_at.is_(None), _d.send_now_at.is_not(None)).exists()
+    inboxes = (await session.scalars(select(_i).where(_i.status == INBOX_ACTIVE, or_(_i.next_send_at.is_(None), _i.next_send_at <= now, pressed)).with_for_update(skip_locked=True))).all()
     jobs = []
     for inbox in inboxes:
         limits.roll(inbox, today)
         if limits.room(inbox, outreach, now, today) <= 0:
             continue
-        due = (await session.scalars(select(_d).where(_d.outreach_inbox_id == inbox.id, _d.status == "scheduled", _d.claimed_at.is_(None), _d.scheduled_for <= now).order_by(_d.scheduled_for).limit(20).with_for_update(skip_locked=True))).all()
+        gap_over = inbox.next_send_at is None or inbox.next_send_at <= now
+        due = (await session.scalars(
+            select(_d).where(_d.outreach_inbox_id == inbox.id, _d.status == "scheduled", _d.claimed_at.is_(None), _d.scheduled_for <= now, *(() if gap_over else (_d.send_now_at.is_not(None),)))
+            .order_by(_d.send_now_at.is_(None), _d.scheduled_for).limit(20).with_for_update(skip_locked=True)
+        )).all()  # fmt: skip
         for draft in due:
             if job := await _prepare(session, inbox, draft, conf, now):
                 jobs.append(job)
@@ -206,7 +213,8 @@ async def _give_back(session: AsyncSession, job: SendJob, inbox: OutreachInboxRe
 
 
 async def _failed(session: AsyncSession, job: SendJob, draft: OutreachDraftRecord, error: str, now: datetime) -> None:
-    draft.status, draft.error, draft.updated_at = "failed", error, now
+    draft.status, draft.error = "failed", error
+    delivery.mark(draft, delivery.NEEDS_YOU, "gmail_error", f"{delivery.GMAIL_FAILED} {error}", now)
     run = await session.get(RunRecord, job.run_id) if job.run_id else None
     if run is not None:
         run.status, run.attention, run.error, run.updated_at = "attention", error, error[:2000], now
@@ -228,11 +236,31 @@ async def _not_sent(session: AsyncSession, job: SendJob, inbox: OutreachInboxRec
     elif error.permanent or draft.send_attempts >= MAX_SEND_ATTEMPTS:
         await _failed(session, job, draft, str(error), now)
     else:
-        draft.scheduled_for = now + timedelta(minutes=10 * draft.send_attempts)
+        draft.scheduled_for = await _next_try(session, draft, now)
+        delivery.mark(draft, delivery.RETRYING, "gmail_error", delivery.GMAIL_FAILED, now, next_at=draft.scheduled_for)
+
+
+async def _next_try(session: AsyncSession, draft: OutreachDraftRecord, now: datetime) -> datetime:
+    """A temporary failure goes again at least half an hour on, inside the person's hours (spec 40.6)."""
+    enrollment = await session.get(_e, draft.enrollment_id)
+    sequence = await session.get(SequenceRecord, enrollment.sequence_id) if enrollment is not None else None
+    conf = await engine.settings(session)
+    tz_name = enrollment.timezone if enrollment is not None else None
+    tz, window = timing.zone(tz_name, conf["workspace_timezone"]), engine.window_of(conf, sequence, tz_name)
+    return timing.next_open(now + delivery.RETRY_AFTER, tz, window, 0)
+
+
+def _tried(session: AsyncSession, job: SendJob, draft: OutreachDraftRecord, result: str, words: str | None, now: datetime) -> None:
+    session.add(SendAttemptRecord(
+        id=uuid.uuid4(), step_id=draft.id, channel=draft.channel, attempt_no=draft.send_attempts, started_at=now, finished_at=now, result=result, reason_text=words, client="gmail_api", inbox_email=job.from_email,
+        override=draft.send_now_at is not None, pressed_by=draft.send_now_by,
+    ))  # fmt: skip
 
 
 async def _record(session: AsyncSession, job: SendJob, draft: OutreachDraftRecord, sent: dict[str, str | None], now: datetime) -> None:
-    draft.status, draft.sent_at, draft.claimed_at, draft.updated_at = "sent", now, None, now
+    draft.status, draft.sent_at, draft.claimed_at = "sent", now, None
+    delivery.mark(draft, None, draft.reason_code if draft.send_now_at else None, await send_now.sent_words(session, draft), now)
+    _tried(session, job, draft, "sent", None, now)
     draft.gmail_message_id, draft.gmail_thread_id, draft.rfc_message_id = sent.get("gmail_id"), sent.get("thread_id"), sent.get("message_id")
     activity_id = await touches.log_email(
         session, contact_id=job.contact_id, by=job.sender_id, source="campaign", content=job.body, subject=job.subject, sender=job.from_email, to=job.to, message_id=sent.get("message_id"),
@@ -254,6 +282,7 @@ async def deliver(sessions: Any, gmail: Gmail, job: SendJob, now: datetime, toke
             raw = build_raw(from_email=job.from_email, from_name=job.from_name, to=job.to, subject=job.subject, body=job.body, in_reply_to=job.in_reply_to, references=job.references)
             taken = await gmail.send(token, raw, job.thread_id)
         except (GmailError, GoogleError) as error:
+            _tried(session, job, draft, "failed", str(error), now)
             await _not_sent(session, job, inbox, draft, error, now)
             await session.commit()
             return False

@@ -96,6 +96,12 @@ class DraftCard(BaseModel):
     bounced: bool = False
     watchtower: str | None = Field(None, description="Where Watchtower has got with a LinkedIn step: Waiting, Sent, Accepted or Failed.")
     watchtower_detail: str | None = Field(None, description="Why it failed.")
+    delivery_state: str | None = Field(None, description="needs_review, queued, sending, sent, done_by_hand, retrying, needs_you, bounced or skipped (spec 40.2).")
+    delivery_reason: str | None = Field(None, description="Why, in words for a rep.")
+    reason_code: str | None = Field(None, description="What kind of reason, so a card can offer to edit the words when they're the problem.")
+    next_attempt_at: UtcDatetime | None = None
+    attempt: int = 0
+    attempts_max: int = 3
     contact: DraftContact
     account: DraftAccount | None
     sending_from: SendingFrom | None = Field(None, description="For an email: where it goes from.")
@@ -246,6 +252,7 @@ class ReviewPage(BaseModel):
     approved: list[DraftCard]
     upcoming: list[DraftCard]
     sent_today: list[DraftCard]
+    needs_you: list[DraftCard] = Field(default_factory=list, description="Approved steps that can't go without the rep: Retry, Do it by hand or Skip.")
     waiting_for_watchtower: list[DraftCard] = Field(default_factory=list, description="Approved LinkedIn steps Watchtower hasn't sent yet.")
     watchtower_on: bool = Field(False, description="Watchtower sends this rep's LinkedIn steps once they're approved.")
     waiting_for_room: int = Field(description="People waiting for room in this rep's day.")
@@ -360,6 +367,7 @@ class OutreachSettings(BaseModel):
     ramp_week_2: int = Field(ge=1, le=200)
     bounce_pause_rate: float = Field(gt=0, le=1)
     new_per_day: int | None = Field(None, ge=0, le=500, description="The most new people a rep starts in a day. Empty: whatever their inboxes can carry.")
+    send_now_outside_hours: bool = Field(True, description="Reps can send now outside the person's hours (spec 43.3).")
     email_checks_per_day: int = Field(40, ge=0, le=500, description="How many emails a rep can check in a day. Each one is a MoltSets lookup.")
     late_stages: list[str] = Field(default_factory=list, description="Someone whose account has an open deal in one of these can't join a campaign.")
 

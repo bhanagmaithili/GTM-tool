@@ -6,6 +6,7 @@
  */
 import type { ReviewItem } from './reviewItem';
 import type { ReviewDeal } from './reviewDeal';
+import type { PersonRef } from './personRef';
 
 export interface DayReview {
   commitments: ReviewItem[];
@@ -13,4 +14,6 @@ export interface DayReview {
   decisions: ReviewItem[];
   drafts: ReviewItem[];
   escalations: ReviewItem[];
+  no_owner?: ReviewItem[];
+  owner_choices?: PersonRef[];
 }

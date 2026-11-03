@@ -111,6 +111,7 @@ DEFAULT_OUTREACH: dict = {
     "bounce_pause_rate": 0.02,
     "new_per_day": None,
     "email_checks_per_day": 40,
+    "send_now_outside_hours": True,
     "late_stages": ["poc_agreed", "poc_wip", "poc_done", "commercial_negotiation", "msa_review"],
 }
 REPLY_SCOPES: dict[str, str] = {"person": "Only that person stops", "company": "Everyone at their company stops"}

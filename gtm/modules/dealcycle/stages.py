@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.dealcycle import ladder, store
 from gtm.modules.dealcycle.models import DealStateRecord
 from gtm.modules.dealcycle.vocabulary import HELD_STAGE, IMPORTED_SOURCE, ITEM_QUALIFIED, LOST, LOST_STAGE, NOT_QUALIFIED_STAGES, QUALIFIED_STAGE, QUALIFY_BUSINESS_DAYS
-from gtm.modules.deals import stage_notes
+from gtm.modules.deals import owners, stage_notes
 from gtm.modules.deals.models import DealRecord, StageHistoryRecord
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Conflict, Forbidden, NotFound, Unprocessable
@@ -37,6 +37,7 @@ async def start_qualifying(session: AsyncSession, deal: DealRecord, now: datetim
 async def held(session: AsyncSession, deal: DealRecord, summary: str, now: datetime) -> None:
     """The first meeting has notes: the one stage move the agent makes by itself, with the summary as its note."""
     _move(session, deal, HELD_STAGE, by=None, note=summary or "The first meeting happened, and its notes are on the deal.", reason="other", moved_by="agent", now=now)
+    await owners.fill(session, deal, now)
     await start_qualifying(session, deal, now)
 
 
@@ -56,6 +57,7 @@ async def decide_qualified(session: AsyncSession, actor: Actor, deal_id: uuid.UU
     cleaned = (reason or "").strip()
     if qualified:
         _move(session, deal, QUALIFIED_STAGE, by=actor.user_id, note=cleaned or "Marked qualified after the demo.", reason="other", moved_by="rep", now=now)
+        await owners.fill(session, deal, now)
     else:
         if len(cleaned) < MIN_REASON:
             raise Unprocessable("Say why it isn't qualified, in a few words.")

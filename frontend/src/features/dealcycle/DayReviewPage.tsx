@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { CalendarCheck } from "lucide-react";
+import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 
 import { EngagementChip } from "@/features/engagement/EngagementChip";
@@ -9,9 +10,10 @@ import { isApiError } from "@/shared/api/http";
 import { formatRelative } from "@/shared/lib/format";
 import { useNow } from "@/shared/lib/useNow";
 import { Button, EmptyState, ErrorState, IconMark, Page, PageHeader, Skeleton, toast } from "@/shared/ui";
+import { SetOwner } from "./SetOwner";
 import { waitingOnAnswer } from "./waitingOnAnswer";
 
-function Items({ title, items }: { title: string; items: ReviewItem[] }) {
+function Items({ title, items, action }: { title: string; items: ReviewItem[]; action?: (item: ReviewItem) => ReactNode }) {
   if (!items.length) return null;
   return (
     <section aria-label={title} className="flex flex-col gap-2">
@@ -31,6 +33,7 @@ function Items({ title, items }: { title: string; items: ReviewItem[] }) {
               </span>
             </span>
             {item.days ? <span className="text-xs text-fg-muted tabular-nums">{item.days} business days</span> : null}
+            {action?.(item)}
           </li>
         ))}
       </ul>
@@ -53,7 +56,7 @@ export default function DayReviewPage() {
     }
   };
   const data = query.data;
-  const nothing = data && !data.deals.length && !data.escalations.length && !data.commitments.length && !data.decisions.length && !data.drafts.length;
+  const nothing = data && !data.deals.length && !data.no_owner?.length && !data.escalations.length && !data.commitments.length && !data.decisions.length && !data.drafts.length;
   return (
     <Page>
       <PageHeader icon={<IconMark><CalendarCheck /></IconMark>} title="Day review" description="Deals that aren't Engaged, escalations, overdue commitments, pending decisions and old drafts." />
@@ -90,9 +93,13 @@ export default function DayReviewPage() {
                     {row.flags.length ? <p className="break-words text-xs text-fg-muted">{row.flags.join("; ")}</p> : null}
                     <p className="text-xs text-fg-subtle">{row.last_activity_at ? `Last activity ${formatRelative(row.last_activity_at)}` : "No activity on record"}</p>
                   </div>
-                  <Button size="sm" disabled={!row.owner || waitingOnAnswer(row.update_asked_at, row.update_answered_at, now)} data-tour={`review-ask-${index}`} onClick={() => void ask(row.deal_id)}>
-                    {waitingOnAnswer(row.update_asked_at, row.update_answered_at, now) ? `Asked ${formatRelative(row.update_asked_at, now)}` : row.update_asked_at ? "Ask again" : "Ask AE for update"}
-                  </Button>
+                  {row.owner ? (
+                    <Button size="sm" disabled={waitingOnAnswer(row.update_asked_at, row.update_answered_at, now)} data-tour={`review-ask-${index}`} onClick={() => void ask(row.deal_id)}>
+                      {waitingOnAnswer(row.update_asked_at, row.update_answered_at, now) ? `Asked ${formatRelative(row.update_asked_at, now)}` : row.update_asked_at ? "Ask again" : "Ask AE for update"}
+                    </Button>
+                  ) : (
+                    <SetOwner dealId={row.deal_id} dealName={row.deal_name} />
+                  )}
                 </li>
               ))}
             </ul>
@@ -100,6 +107,7 @@ export default function DayReviewPage() {
         ) : null}
         {data ? (
           <>
+            <Items title="Live deals with no owner" items={data.no_owner ?? []} action={(item) => <SetOwner dealId={item.deal_id} dealName={item.deal_name} quiet />} />
             <Items title="Escalations open" items={data.escalations} />
             <Items title="Overdue commitments" items={data.commitments} />
             <Items title="Qualified decisions pending" items={data.decisions} />

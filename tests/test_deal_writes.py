@@ -75,6 +75,8 @@ def no_side_effects(monkeypatch):
     monkeypatch.setattr(deals, "record_stage_transition", AsyncMock())
     # What the stage note asks has its own tests (tests/gtm/test_gtm_stage_notes.py).
     monkeypatch.setattr(deals.stage_notes, "stages_needing_note", AsyncMock(return_value=frozenset()))
+    # Who owns a deal that moves to a live stage has its own tests (tests/gtm/test_gtm_deal_owners.py).
+    monkeypatch.setattr(deals.deal_owners, "fill", AsyncMock(return_value={}))
 
     async def fake_update(self, obj, data, *, commit=True):
         for key, value in data.items():
@@ -444,6 +446,8 @@ async def test_a_new_deal_takes_an_empty_ae_and_sdr_from_its_account_and_works_o
 
     monkeypatch.setattr(deals.DealRepository, "create", keep)
     create_env.session.get = AsyncMock(return_value=SimpleNamespace(assigned_to_id=ae, sdr_id=sdr, lead_origin=None))
+    # Everyone here is still on the team. Someone who's left is in tests/gtm/test_gtm_deal_owners.py.
+    monkeypatch.setattr(deals.deal_owners, "present", AsyncMock(side_effect=lambda session, ids: {who for who in ids if who}))
 
     payload = deals.DealCreate(name="Acme", company_id=uuid4(), stage="demo_scheduled", meeting_booked_from="Call", source="inbound")
     await deals.create_deal(payload, create_env.session, _user())

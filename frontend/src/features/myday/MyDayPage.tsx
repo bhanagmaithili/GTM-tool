@@ -11,6 +11,7 @@ import { useMe } from "@/shared/session/me";
 import { usePreference } from "@/shared/session/preferences";
 import { Button, ErrorState, Page, Skeleton } from "@/shared/ui";
 import { weekOf } from "./dayItems";
+import { WhatWentOut } from "@/features/delivery/WhatWentOut";
 import { LinkedInNudge } from "./LinkedInNudge";
 import { DayHeader, type HeaderPrimary } from "./header/DayHeader";
 import { FirstSteps } from "./header/FirstSteps";
@@ -82,12 +83,12 @@ export function MyDayPage() {
     () =>
       d
         ? buildQueue(
-            { day: d, cycle: data.cycle, alerts: data.alerts, review: data.review, reviewer: data.reviewerCounts, dayReview: data.dayReview, prospectsToReview: data.prospectsToReview, closeDatesSnoozed: isMe && closeDatesSnoozed === weekOf(now) },
+            { day: d, needsYou: data.needsYou, cycle: data.cycle, alerts: data.alerts, review: data.review, reviewer: data.reviewerCounts, dayReview: data.dayReview, prospectsToReview: data.prospectsToReview, closeDatesSnoozed: isMe && closeDatesSnoozed === weekOf(now) },
             persona,
             now,
           )
         : [],
-    [d, data.cycle, data.alerts, data.review, data.reviewerCounts, data.dayReview, data.prospectsToReview, closeDatesSnoozed, isMe, persona, now],
+    [d, data.needsYou, data.cycle, data.alerts, data.review, data.reviewerCounts, data.dayReview, data.prospectsToReview, closeDatesSnoozed, isMe, persona, now],
   );
   const state = useMemo(() => (d ? nowState(d, data.cycle, groupQueue(items), now) : null), [d, data.cycle, items, now]);
   const listed = useMemo(() => (state ? items.filter((item) => !shownByNow(state)(item.id)) : items), [items, state]);
@@ -180,6 +181,7 @@ export function MyDayPage() {
             ) : null}
             <div className="flex min-w-0 flex-col gap-4 xl:col-start-1">
               {isMe ? <LinkedInNudge /> : null}
+              {isMe && config.sells ? <WhatWentOut /> : null}
               <Queue
                 items={listed}
                 ctx={ctx}

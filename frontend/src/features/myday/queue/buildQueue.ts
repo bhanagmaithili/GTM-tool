@@ -1,4 +1,4 @@
-import type { AlertView, DayReview, InboxItem, MyDay, MyDealCycle, TaskItem } from "@/shared/api/generated/model";
+import type { AlertView, DayReview, DeliveryItem, InboxItem, MyDay, MyDealCycle, TaskItem } from "@/shared/api/generated/model";
 import { DAY, type DayPersona } from "../roleConfig";
 import { dealRows, qualifyRows } from "./dealRows";
 import { bucketFor, rank, type RankFacts } from "./rank";
@@ -13,11 +13,14 @@ export interface QueueInput {
   dayReview?: DayReview;
   /** Prospects waiting for review: the person's own, or the team's for a reviewer. */
   prospectsToReview?: { count: number; mine: boolean };
+  /** Sends that can't go without this person: top of Do now until they're handled. */
+  needsYou?: DeliveryItem[];
   /** "Not this week" on the close dates. */
   closeDatesSnoozed?: boolean;
 }
 
 const VERBS: Record<QueueKind, QueueVerb> = {
+  needs_you: "do",
   deal_drafts: "approve",
   campaign_steps: "approve",
   pricing: "approve",
@@ -194,7 +197,7 @@ function bells({ day, dayReview }: QueueInput, shown: QueueItem[], hides: Readon
 /** Everything the agents and the CRM want from this person today, each thing once, in the order to do them. */
 export function buildQueue(input: QueueInput, persona: DayPersona, now: Date): QueueItem[] {
   const { hides } = DAY[persona];
-  const shown = [...approvals(input, now), ...meetings(input, now), ...decisions(input, now), ...work(input, now), ...deals(input, now)].filter((item) => !hides.has(item.kind));
+  const shown = [...(input.needsYou ?? []).map((item) => make("needs_you", `${item.kind}:${item.id}`, item, now)), ...approvals(input, now), ...meetings(input, now), ...decisions(input, now), ...work(input, now), ...deals(input, now)].filter((item) => !hides.has(item.kind));
   return rank([...shown, ...bells(input, shown, hides, now)]);
 }
 

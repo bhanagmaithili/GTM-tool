@@ -42,6 +42,8 @@ export interface OutreachSettings {
    * @maximum 200
    */
   ramp_week_2: number;
+  /** Reps can send now outside the person's hours (spec 43.3). */
+  send_now_outside_hours?: boolean;
   window_end: string;
   window_start: string;
 }

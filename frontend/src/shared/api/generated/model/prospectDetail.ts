@@ -51,6 +51,7 @@ import type { ProspectDetailSequenceStatus } from './prospectDetailSequenceStatu
 import type { ProspectDetailSourceDetail } from './prospectDetailSourceDetail';
 import type { ProspectDetailStatus } from './prospectDetailStatus';
 import type { ProspectDetailStatusReason } from './prospectDetailStatusReason';
+import type { ProspectDetailTheirTimezone } from './prospectDetailTheirTimezone';
 import type { ProspectDetailTimezone } from './prospectDetailTimezone';
 import type { ProspectDetailTitle } from './prospectDetailTitle';
 import type { ProspectDetailTouchCount } from './prospectDetailTouchCount';
@@ -140,6 +141,8 @@ export interface ProspectDetail {
   status: ProspectDetailStatus;
   status_reason: ProspectDetailStatusReason;
   talking_points: string[];
+  /** The zone their time is shown in: their own, else where they are, their phone or their company's HQ (spec 41.3). */
+  their_timezone?: ProspectDetailTheirTimezone;
   timezone: ProspectDetailTimezone;
   title: ProspectDetailTitle;
   touch_count: ProspectDetailTouchCount;
