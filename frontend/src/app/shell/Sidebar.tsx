@@ -1,5 +1,5 @@
 import { GraduationCap, MessageSquarePlus, MessagesSquare, PanelLeftClose, PanelLeftOpen, Search, Settings, Sparkles, UsersRound, type LucideIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { useLayoutEffect, type ReactNode } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 
 import { useGetFeedbackSummary } from "@/shared/api/generated/feedback/feedback";
@@ -10,7 +10,8 @@ import { useGetDealCycleCount } from "@/shared/api/generated/deal-cycle/deal-cyc
 import { useGetReviewCount } from "@/shared/api/generated/outreach/outreach";
 import { useGetSourcingBadges } from "@/shared/api/generated/sourcing/sourcing";
 import { cn } from "@/shared/lib/cn";
-import { useCan, useMe } from "@/shared/session/me";
+import { canDo, useCan, useMe } from "@/shared/session/me";
+import { isMirrored, setWorkingIn, useWorkingIn, workspaceOfPath } from "@/shared/session/workspace";
 import { Button, Kbd, Tooltip } from "@/shared/ui";
 import { AccountMenu } from "./AccountMenu";
 import { BeaconWordmark } from "./BeaconWordmark";
@@ -19,6 +20,7 @@ import { isActive, navFor } from "./nav";
 import { PageHelp } from "@/features/training/TrainingPrompts";
 import { Notifications } from "./Notifications";
 import { QuickCreate } from "./QuickCreate";
+import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
 
 const IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 
@@ -108,6 +110,11 @@ export function Sidebar({ collapsed = false, onToggleCollapsed, onOpenSearch, on
   // What "Do now" lists (due by tonight, up to a week late), not every open task: a number worth acting on.
   const review = useGetReviewCount({ tz: Intl.DateTimeFormat().resolvedOptions().timeZone }, { query: { refetchInterval: 60_000 } });
   const cycle = useGetDealCycleCount({ query: { refetchInterval: 60_000 } });
+  const workspace = useWorkingIn(me?.home_workspace === "partner" ? "partner" : "sales");
+  // A sales page with no partner version yet (Prospects, say) is Sales, so the menu says so.
+  useLayoutEffect(() => {
+    if (workspaceOfPath(pathname) === "sales" && !isMirrored(pathname)) setWorkingIn("sales");
+  }, [pathname]);
   const due = useGetMyDayCount({ tz: Intl.DateTimeFormat().resolvedOptions().timeZone }, { query: { refetchInterval: 60_000, refetchOnWindowFocus: true, staleTime: 30_000 } });
 
   return (
@@ -126,6 +133,8 @@ export function Sidebar({ collapsed = false, onToggleCollapsed, onOpenSearch, on
           </Tooltip>
         ) : null}
       </div>
+
+      {me?.workspaces?.includes("partner") ? <WorkspaceSwitcher workspace={workspace} collapsed={collapsed} onNavigate={onNavigate} /> : null}
 
       <div className={cn("flex shrink-0 gap-1.5 px-3 pb-3", collapsed && "flex-col items-center px-0")}>
         {collapsed ? (
@@ -160,7 +169,7 @@ export function Sidebar({ collapsed = false, onToggleCollapsed, onOpenSearch, on
       </div>
 
       <nav aria-label="Main" className={cn("min-h-0 flex-1 overflow-y-auto px-3 pb-3", collapsed && "px-2")}>
-        {navFor((capability) => Boolean(me && (me.is_admin || me.capabilities.includes(capability)))).map((group, index) => (
+        {navFor((capability) => canDo(me, capability), workspace).map((group, index) => (
           <div key={group.label ?? index} className={cn(index > 0 && "mt-4")}>
             {group.label && !collapsed ? <p className="mb-1 px-2 text-2xs font-medium text-fg-subtle">{group.label}</p> : null}
             <div className="flex flex-col gap-px">

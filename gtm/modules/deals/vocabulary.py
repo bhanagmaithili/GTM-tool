@@ -8,6 +8,7 @@ reason, a use case or which MEDDPICC evidence, without a deploy.
 from __future__ import annotations
 
 from gtm.modules.marketing.channels import MarketingChannels
+from gtm.modules.deals import partner_stages
 from gtm.platform.picklists import PicklistOption as O
 from gtm.platform.picklists import FieldMeta, FlagGroup, register
 
@@ -157,6 +158,7 @@ STAGE_RULES = register(ENTITY, "stage_rules", [
     O(value="on_hold", label="On Hold", flags={"asks_close_reason": True, "needs_note": True}),
     O(value="nurture", label="Nurture", flags={"lost_after_qualified": True, "needs_note": True}),
     O(value="reprospect", label="Reprospect", flags={"needs_note": True}),
+    *(O(value=str(rule["value"]), label=str(rule["label"]), flags=dict(rule["flags"])) for rule in partner_stages.STAGE_RULES),  # type: ignore[call-overload]
 ], FieldMeta(title="Stage rules", description="What a deal needs at each stage.", section="pipeline", groups=(FlagGroup("Stage note", {"needs_note": "Needs a note"}, help="A rep moving a deal here says what happened, why, and whether to keep watching it for intent. Moves by agents and imports are exempt."), FlagGroup("Close date", {"shows_close_date": "Shows the close date"}), FlagGroup("Close reason", {"requires_close_reason": "Required", "asks_close_reason": "Asked for"}, single=True, none="Not asked"), FlagGroup("Use case", {"requires_use_case": "A use case is required"}), FlagGroup("Value", {"requires_value": "A value is required"}, help="A deal without a value is asked for one when it moves here, so the pipeline and the forecast have a number."), FlagGroup("First-year ACV", {"requires_first_year_acv": "The first-year ACV is required"}, help="What the deal counts toward its AE's quota on the sales plan. The move asks for it, starting from the deal's value."), FlagGroup("Counts as", {"counts_as_lost": "Lost", "lost_after_qualified": "Lost once qualified"}, single=True, none="Neither", help="Decides win rate: a lost deal counts against it. “Lost once qualified” counts as lost only if the deal had been qualified; earlier it's a disqualification, which doesn't."), FlagGroup("Converted prospects", {"starts_converted_prospects": "Converting a prospect starts the deal here"}, one_option=True), FlagGroup("MEDDPICC evidence to enter", {f"gate_{dimension.value}": dimension.label for dimension in MEDDPICC_DIMENSIONS}))))  # fmt: skip
 
 # Email starters on the deal page. The label names the template; the hint is

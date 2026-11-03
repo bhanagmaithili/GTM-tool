@@ -16,6 +16,9 @@ from sqlalchemy import JSON, Integer, column, select, table
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.deals import partner_stages
+from gtm.platform import workspace
+
 DEFAULT_STAGES: list[dict[str, str]] = [
     {"id": "reprospect", "label": "REPROSPECT", "group": "active", "color": "#8b5cf6"},
     {"id": "demo_scheduled", "label": "DEMO SCHEDULED", "group": "active", "color": "#4f6ddf"},
@@ -105,10 +108,10 @@ class PipelineSettings:
             return None
 
 
-def normalize_stages(value: Any) -> list[Stage]:
+def normalize_stages(value: Any, defaults: list[dict[str, str]] = DEFAULT_STAGES) -> list[Stage]:
     """The classic ``normalize_deal_stage_settings``: dedupe, clean labels."""
     if not isinstance(value, list) or not value:
-        return [Stage(s["id"], s["label"], s["group"], s["color"]) for s in DEFAULT_STAGES]
+        return [Stage(s["id"], s["label"], s["group"], s["color"]) for s in defaults]
     stages: list[dict[str, str]] = []
     seen: set[str] = set()
     for raw in value:
@@ -125,24 +128,34 @@ def normalize_stages(value: Any) -> list[Stage]:
         color = str(raw.get("color") or "#94a3b8").strip() or "#94a3b8"
         stages.append({"id": stage_id, "label": label, "group": group, "color": color})
     if not stages:
-        return normalize_stages(None)
+        return normalize_stages(None, defaults)
     return [Stage(s["id"], s["label"], s["group"], s["color"]) for s in stages]
 
 
-def normalize_funnel(config: Any, stage_ids: list[str]) -> tuple[dict[str, list[str]], list[str]]:
+def normalize_funnel(config: Any, stage_ids: list[str], defaults: dict[str, list[str]] = DEFAULT_FUNNEL) -> tuple[dict[str, list[str]], list[str]]:
     """The classic summary-settings rules: buckets keep configured stages only, else the defaults."""
     raw = config if isinstance(config, dict) else {}
     allowed = set(stage_ids)
     funnel = {}
     for key in FUNNEL_KEYS:
-        chosen = [stage for stage in raw.get(key, DEFAULT_FUNNEL[key]) or [] if stage in allowed]
-        funnel[key] = chosen or [stage for stage in DEFAULT_FUNNEL[key] if stage in allowed]
+        chosen = [stage for stage in raw.get(key, defaults[key]) or [] if stage in allowed]
+        funnel[key] = chosen or [stage for stage in defaults[key] if stage in allowed]
     cards = raw.get("visible_cards")
     visible = [card for card in cards if card in SUMMARY_CARDS] if isinstance(cards, list) else []
     return funnel, visible or list(SUMMARY_CARDS)
 
 
 async def load(session: AsyncSession) -> PipelineSettings:
+    """The pipeline of the workspace the session works in (spec 46.5)."""
+    if workspace.current(session) == workspace.PARTNER:
+        saved_stages, saved_funnel = await partner_stages.stored(session)
+        stages = normalize_stages(saved_stages, partner_stages.DEFAULT_STAGES)
+        funnel, visible = normalize_funnel(saved_funnel, [stage.id for stage in stages], partner_stages.DEFAULT_FUNNEL)
+        # The partner funnel row also keeps its stall limits and probabilities, which sales keeps in analytics_settings.
+        extra = saved_funnel if isinstance(saved_funnel, dict) else {}
+        stall = extra.get("stuck_thresholds_days") or partner_stages.DEFAULT_STALL_DAYS
+        odds = {**partner_stages.DEFAULT_PROBABILITIES, **(extra.get("stage_probabilities") or {})}
+        return PipelineSettings(stages, funnel, visible, dict(stall), odds)
     row = (await session.execute(select(_settings).where(_settings.c.id == 1))).first()
     stages = normalize_stages(row.deal_stage_settings if row else None)
     funnel, visible = normalize_funnel(row.deal_funnel_config if row else None, [stage.id for stage in stages])

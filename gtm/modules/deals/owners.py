@@ -17,6 +17,7 @@ from gtm.modules.accounts.lifecycle import NOT_OPEN
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.dealcycle.vocabulary import LOST_STAGE, WON_STAGE
 from gtm.modules.deals.models import DealRecord
+from gtm.platform import workspace
 from gtm.platform.identity import UserRecord
 
 OWNER_SET = "Owner set to the account AE"
@@ -61,7 +62,12 @@ def _taken(owner: Any, sdr: Any, account_owner: Any, account_sdr: Any, here: set
 
 
 async def missing(session: AsyncSession, company_id: uuid.UUID | None, owner: uuid.UUID | None, sdr: uuid.UUID | None, *, new: bool = False) -> dict[str, uuid.UUID]:
-    """What a deal on this account with this owner and SDR takes from the account. Nothing, when both are someone who's here."""
+    """What a deal on this account with this owner and SDR takes from the account. Nothing, when both are someone who's here.
+
+    The account's AE and SDR are its sales owners, so a partner deal never takes them (spec 46.4).
+    """
+    if workspace.current(session) == workspace.PARTNER:
+        return {}
     account = await session.get(AccountRecord, company_id) if company_id else None
     if account is None:
         return {}

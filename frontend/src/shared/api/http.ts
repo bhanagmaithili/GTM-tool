@@ -7,6 +7,8 @@
  * prompt instead of losing typed work.
  */
 
+import { requestWorkspace, WORKSPACE_HEADER } from "@/shared/session/workspace";
+
 export const API_BASE = import.meta.env.VITE_API_URL ?? "";
 // The legacy session token. Cookie sessions replace it later (PLAN §4.8).
 const TOKEN_KEY = "beacon_token";
@@ -15,13 +17,15 @@ export const SESSION_EXPIRED_EVENT = "beacon:session-expired";
 // The Chrome extension's build marks every request, so its edits read "Chrome extension" in the history.
 const CLIENT = import.meta.env.VITE_CLIENT === "extension" ? "extension" : null;
 
-function baseHeaders(init?: HeadersInit): Headers {
+function baseHeaders(url: string, init?: HeadersInit): Headers {
   const headers = new Headers(init);
   const token = readToken();
   // Starting a view-as session names the admin's own token, whichever one is active.
   if (token && !headers.has("Authorization")) headers.set("Authorization", `Bearer ${token}`);
   headers.set("traceparent", traceparent());
   if (CLIENT) headers.set("X-Beacon-Client", CLIENT);
+  // A /partners/ page works in Partnerships (spec 46.2). Sales requests stay exactly as they were, with no header.
+  if (!headers.has(WORKSPACE_HEADER) && requestWorkspace(url) === "partner") headers.set(WORKSPACE_HEADER, "partner");
   return headers;
 }
 
@@ -82,7 +86,7 @@ export function traceparent(): string {
 }
 
 export async function apiFetch<T>(url: string, options: RequestInit = {}): Promise<T> {
-  const headers = baseHeaders(options.headers);
+  const headers = baseHeaders(url, options.headers);
   if (options.body && !(options.body instanceof FormData) && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
@@ -102,7 +106,7 @@ export async function apiFetch<T>(url: string, options: RequestInit = {}): Promi
 
 /** A file download (a PDF, an image) with the session attached, as a Blob. */
 export async function apiBlob(url: string): Promise<Blob> {
-  const headers = baseHeaders();
+  const headers = baseHeaders(url);
   const response = await fetch(`${API_BASE}${url}`, { headers });
   if (response.status === 401) window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
   if (!response.ok) throw ApiError.fromBody(response.status, await response.text());
@@ -117,7 +121,7 @@ export default apiFetch;
  * `ApiError` like `apiFetch`; `signal` stops reading (the server finishes and saves).
  */
 export async function apiStream(url: string, body: unknown, onEvent: (event: unknown) => void, signal?: AbortSignal): Promise<void> {
-  const headers = baseHeaders({ "Content-Type": "application/json", Accept: "text/event-stream" });
+  const headers = baseHeaders(url, { "Content-Type": "application/json", Accept: "text/event-stream" });
   const response = await fetch(`${API_BASE}${url}`, { method: "POST", headers, body: JSON.stringify(body), signal });
   if (response.status === 401) window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
   if (!response.ok || !response.body) {

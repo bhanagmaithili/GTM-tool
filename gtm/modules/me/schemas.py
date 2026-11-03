@@ -3,7 +3,7 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class MeRead(BaseModel):
@@ -16,6 +16,9 @@ class MeRead(BaseModel):
     capabilities: list[str]
     personal_capabilities: list[str] = []
     flags: list[str]
+    workspaces: list[str] = Field(default_factory=lambda: ["sales"], description="Where you can work: sales, and partner with Partnerships (spec 46.1).")
+    home_workspace: str = Field("sales", description="Where you open: the one you last chose, else Partnerships for the partnerships team and Sales for "
+                                "everyone else (spec 46.3).")
 
 
 class Preference(BaseModel):

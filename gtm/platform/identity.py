@@ -1,7 +1,8 @@
 """Users as gtm sees them, and what each person may do: their role's permissions, plus any granted to them personally.
 
 The one list of permissions is ``PERMISSIONS``; the legacy app reads it through ``capabilities_for`` too, so both apps
-always agree. Admins can do everything. Record access inside the team stays open by owner decision (anyone edits or
+always agree. Admins can do everything except what ``OPT_IN`` lists, which even an admin holds only when it's given to
+them (working in Partnerships, spec 46.1). Record access inside the team stays open by owner decision (anyone edits or
 deletes meetings, deletes prospects and completes a teammate's sequence tasks; deals are workspace-wide), so none of
 these gate a record; they gate workspace-level powers.
 """
@@ -64,8 +65,13 @@ PERMISSIONS: tuple[Permission, ...] = (
     Permission("review_partner_sourcing", "Review partner sourcing", "See Partnership Account Sourcing, run its research and review its queue.", "Sourcing"),
     Permission("manage_sourcing", "Set up sourcing", "Change Studio webhooks and agent IDs, research schedules and targets, and how long accounts stay excluded.", "Sourcing"),
     Permission("view_audit_log", "Read the audit log", "See who viewed as whom, changed permissions, exported, wiped or deleted in bulk.", "Admin"),
+    Permission("partner_workspace", "Work in Partnerships", "See the Partnerships workspace: partner sourcing, accounts, prospects, pipeline, My day "
+               "and analytics. Admins don't have it unless it's given to them.", "Partnerships"),
 )
 CAPABILITIES = tuple(p.key for p in PERMISSIONS)
+# Nobody has these by role, admins included: only a personal grant (or a role turned on in Settings) gives them.
+OPT_IN = frozenset({"partner_workspace"})
+ADMIN_CAPABILITIES = frozenset(CAPABILITIES) - OPT_IN
 BY_KEY = {p.key: p for p in PERMISSIONS}
 CAPABILITY_DEFAULTS: dict[str, dict[str, bool]] = {role: {p.key: role in p.roles for p in PERMISSIONS} for role in EDITABLE_ROLES}
 # The old all-in-one "manage the team" power, split on 2026-10-27; a role that still only has it gets every part.
@@ -107,7 +113,7 @@ class UserPermissionRecord(Base):
 def resolve_role(role: str, configured: Any) -> frozenset[str]:
     """A role's permissions: the defaults, with whatever Settings changed (the stored role permissions)."""
     if role in ADMIN_ROLES:
-        return frozenset(CAPABILITIES)
+        return ADMIN_CAPABILITIES
     defaults = CAPABILITY_DEFAULTS.get(role)
     if defaults is None:
         # Unknown or blank roles get nothing, as in the legacy app.
@@ -131,9 +137,9 @@ async def personal(session: AsyncSession, user_id: uuid.UUID) -> dict[str, bool]
 
 
 def resolve_person(role: str, configured: Any, grants: dict[str, bool]) -> frozenset[str]:
-    """Everything for admins; otherwise the role's permissions, then what's given to (true) or taken from (false) the person."""
+    """Everything for admins (an opt-in one only when given); otherwise the role's permissions, then what's given to (true) or taken from (false) the person."""
     if role in ADMIN_ROLES:
-        return frozenset(CAPABILITIES)
+        return ADMIN_CAPABILITIES | {cap for cap, allowed in grants.items() if allowed and cap in OPT_IN}
     granted = set(resolve_role(role, configured))
     for cap, allowed in grants.items():
         (granted.add if allowed else granted.discard)(cap)
@@ -142,6 +148,4 @@ def resolve_person(role: str, configured: Any, grants: dict[str, bool]) -> froze
 
 async def capabilities_for(session: AsyncSession, role: str, user_id: uuid.UUID | None = None) -> frozenset[str]:
     """What someone may do (see ``resolve_person``)."""
-    if role in ADMIN_ROLES:
-        return frozenset(CAPABILITIES)
     return resolve_person(role, await role_permissions(session), await personal(session, user_id) if user_id is not None else {})

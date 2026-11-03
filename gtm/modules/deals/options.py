@@ -35,6 +35,8 @@ async def get_options(session: AsyncSession) -> DealOptions:
         if name and name.lower() not in {event.lower() for event in events}:
             events.append(name)
     lists = {field: await picklists.options(session, ENTITY, name) for field, name in _LISTS.items()}
+    # One rules list serves both pipelines; each workspace gets only its own stages' rules (spec 46.5).
+    lists["stage_rules"] = [rule for rule in lists["stage_rules"] if rule.value in {stage.id for stage in settings.stages}]
     return DealOptions(
         stages=[
             StageOption(

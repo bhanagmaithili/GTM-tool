@@ -11,7 +11,7 @@ from sqlalchemy import text
 from gtm.platform import errors
 from gtm.platform.audit import bind_actor
 from gtm.platform.auth import CurrentActor
-from gtm.platform.identity import CAPABILITIES
+from gtm.platform.identity import ADMIN_CAPABILITIES
 from tests.gtm.factories import bearer, make_user, token_for
 
 PROBLEM_JSON = "application/problem+json"
@@ -73,13 +73,14 @@ async def test_me_returns_identity_role_capabilities_and_flags(api, db_session):
     assert body["flags"] == ["accounts_v2"]
 
 
-async def test_admins_get_every_capability(api, db_session):
+async def test_admins_get_every_capability_but_the_opt_in_ones(api, db_session):
     user_id = await make_user(db_session, role="admin")
 
     body = (await api.get("/api/v2/me", headers=bearer(token_for(user_id, "admin")))).json()
 
     assert body["is_admin"] is True
-    assert set(body["capabilities"]) == set(CAPABILITIES)
+    assert set(body["capabilities"]) == set(ADMIN_CAPABILITIES)
+    assert "partner_workspace" not in body["capabilities"]
 
 
 async def test_unknown_roles_get_no_capabilities(api, db_session):

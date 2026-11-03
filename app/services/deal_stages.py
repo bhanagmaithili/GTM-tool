@@ -4,6 +4,8 @@ from typing import Any
 
 
 from app.models.settings import WorkspaceSettings
+from gtm.modules.deals import partner_stages
+from gtm.platform import workspace
 
 
 DEFAULT_DEAL_STAGE_SETTINGS: list[dict[str, Any]] = [
@@ -64,6 +66,10 @@ def normalize_deal_stage_settings(value: list[dict[str, Any]] | None) -> list[di
 
 
 async def get_configured_deal_stages(session) -> list[dict[str, Any]]:
+    # The partner pipeline has its own stages (spec 46.5); a partner request validates against those.
+    if workspace.current(session) == workspace.PARTNER:
+        saved, _funnel = await partner_stages.stored(session)
+        return normalize_deal_stage_settings(saved) if saved else [dict(item) for item in partner_stages.DEFAULT_STAGES]
     row = await session.get(WorkspaceSettings, 1)
     if row is None:
         return [dict(item) for item in DEFAULT_DEAL_STAGE_SETTINGS]
@@ -127,7 +133,7 @@ async def get_closed_deal_stage_ids(session) -> set[str]:
 async def get_configured_default_deal_stage(session) -> str:
     stages = await get_configured_deal_stages(session)
     first_active = next((stage["id"] for stage in stages if stage["group"] == "active"), None)
-    return first_active or "reprospect"
+    return first_active or (partner_stages.FIRST_STAGE if workspace.current(session) == workspace.PARTNER else "reprospect")
 
 
 async def get_or_create_workspace_settings_row(session):

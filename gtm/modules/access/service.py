@@ -13,13 +13,14 @@ from gtm.platform.access_log import ACTIONS, AccessEventRecord
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Forbidden, NotFound, Unprocessable
 from gtm.platform.identity import (
-    ADMIN_ROLES, BY_KEY, EDITABLE_ROLES, PERMISSIONS, UserPermissionRecord, UserRecord, WorkspaceSettingsRecord, resolve_person, resolve_role,
+    ADMIN_ROLES, BY_KEY, EDITABLE_ROLES, OPT_IN, PERMISSIONS, UserPermissionRecord, UserRecord, WorkspaceSettingsRecord, resolve_person, resolve_role,
     role_permissions,
 )  # fmt: skip
 from gtm.platform.schemas import PersonRef
 
 # Admins can already do everything, so a permission of their own only says something about reviewing: that it's their job, and My Day leads with it.
-ADMIN_JOBS = frozenset({"review_sales_sourcing", "review_partner_sourcing"})
+# And an opt-in one (working in Partnerships) is theirs only when given.
+ADMIN_JOBS = frozenset({"review_sales_sourcing", "review_partner_sourcing", *OPT_IN})
 
 
 def can_edit(actor: Actor) -> bool:
@@ -79,7 +80,7 @@ async def save_personal(session: AsyncSession, actor: Actor, user_id: uuid.UUID,
     user = await session.get(UserRecord, user_id)
     if user is None or not user.is_active:
         raise NotFound("No active teammate with that id.")
-    if user.role in ADMIN_ROLES and (body.capability not in ADMIN_JOBS or body.allowed is False):
+    if user.role in ADMIN_ROLES and (body.capability not in ADMIN_JOBS or (body.allowed is False and body.capability not in OPT_IN)):
         raise Unprocessable(f"{user.name} is an admin and may already do everything.")
     label = BY_KEY[body.capability].label
     if body.allowed is None:

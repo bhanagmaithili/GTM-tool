@@ -16,7 +16,7 @@ from fastapi import Depends, Request
 from gtm.platform.config import get_settings
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Forbidden, Unauthorized
-from gtm.platform.identity import ADMIN_ROLES, UserRecord, capabilities_for
+from gtm.platform.identity import ADMIN_ROLES, OPT_IN, UserRecord, capabilities_for
 
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
@@ -35,7 +35,7 @@ class Actor:
         return self.role in ADMIN_ROLES
 
     def can(self, capability: str) -> bool:
-        return self.is_admin or capability in self.capabilities
+        return (self.is_admin and capability not in OPT_IN) or capability in self.capabilities
 
 
 def _bearer_token(request: Request) -> str | None:

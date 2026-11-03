@@ -1,0 +1,276 @@
+{
+  "me": {
+    "role": "admin",
+    "is_admin": true,
+    "capabilities": [
+      "partner_workspace",
+      "review_partner_sourcing"
+    ],
+    "workspaces": [
+      "sales",
+      "partner"
+    ],
+    "home_workspace": "partner"
+  },
+  "reads": {
+    "/api/v2/deals": {
+      "items": [
+        {
+          "id": "52000000-0000-4000-8000-000000000001",
+          "name": "Northwind Consulting – SAP practice",
+          "stage": "p_first_meeting_done",
+          "account": {
+            "id": "12000000-0000-4000-8000-000000000001",
+            "name": "Northwind Consulting"
+          },
+          "owner": {
+            "id": "00000000-0000-4000-8000-000000000009",
+            "name": "Priya Shah"
+          },
+          "sdr": null,
+          "value": 0,
+          "currency": "USD",
+          "next_step": "Agree the pilot scope with their SAP practice head",
+          "next_step_due_at": "2026-11-05T03:44:30.302Z",
+          "next_step_updated_at": null,
+          "days_in_stage": 6,
+          "engagement": {
+            "state": "engaged",
+            "label": "Engaged",
+            "reason": "Both sides active",
+            "last_at": null
+          },
+          "contact_count": 3,
+          "created_at": "2026-09-23T03:44:30.302Z",
+          "updated_at": "2026-11-01T03:44:30.302Z",
+          "last_activity_at": "2026-10-30T03:44:30.302Z",
+          "tags": [],
+          "use_case": [],
+          "region": "",
+          "commit": false,
+          "is_marketing_lead": false,
+          "stalled": false,
+          "stall_threshold_days": 14,
+          "close_date": null,
+          "close_date_est": null,
+          "forecast_category": null,
+          "geography": null,
+          "health": null,
+          "health_score": null,
+          "marketing_source": null,
+          "meddpicc_score": null,
+          "priority": null,
+          "source": null
+        },
+        {
+          "id": "52000000-0000-4000-8000-000000000002",
+          "name": "Fabrikam Partners – Salesforce pilot",
+          "stage": "p_pilot_live",
+          "account": {
+            "id": "12000000-0000-4000-8000-000000000002",
+            "name": "Fabrikam Partners"
+          },
+          "owner": {
+            "id": "00000000-0000-4000-8000-000000000009",
+            "name": "Priya Shah"
+          },
+          "sdr": null,
+          "value": 40000,
+          "currency": "USD",
+          "next_step": "Review the first implementation with their delivery lead",
+          "next_step_due_at": "2026-11-05T03:44:30.302Z",
+          "next_step_updated_at": null,
+          "days_in_stage": 6,
+          "engagement": {
+            "state": "engaged",
+            "label": "Engaged",
+            "reason": "Both sides active",
+            "last_at": null
+          },
+          "contact_count": 3,
+          "created_at": "2026-09-23T03:44:30.302Z",
+          "updated_at": "2026-11-01T03:44:30.302Z",
+          "last_activity_at": "2026-10-30T03:44:30.302Z",
+          "tags": [],
+          "use_case": [],
+          "region": "",
+          "commit": false,
+          "is_marketing_lead": false,
+          "stalled": false,
+          "stall_threshold_days": 14,
+          "close_date": null,
+          "close_date_est": null,
+          "forecast_category": null,
+          "geography": null,
+          "health": null,
+          "health_score": null,
+          "marketing_source": null,
+          "meddpicc_score": null,
+          "priority": null,
+          "source": null
+        },
+        {
+          "id": "52000000-0000-4000-8000-000000000003",
+          "name": "Contoso Digital – ServiceNow",
+          "stage": "p_identified",
+          "account": {
+            "id": "12000000-0000-4000-8000-000000000003",
+            "name": "Contoso Digital"
+          },
+          "owner": {
+            "id": "00000000-0000-4000-8000-000000000009",
+            "name": "Priya Shah"
+          },
+          "sdr": null,
+          "value": 0,
+          "currency": "USD",
+          "next_step": "Book the first meeting",
+          "next_step_due_at": "2026-11-05T03:44:30.302Z",
+          "next_step_updated_at": null,
+          "days_in_stage": 6,
+          "engagement": {
+            "state": "engaged",
+            "label": "Engaged",
+            "reason": "Both sides active",
+            "last_at": null
+          },
+          "contact_count": 3,
+          "created_at": "2026-09-23T03:44:30.302Z",
+          "updated_at": "2026-11-01T03:44:30.302Z",
+          "last_activity_at": "2026-10-30T03:44:30.302Z",
+          "tags": [],
+          "use_case": [],
+          "region": "",
+          "commit": false,
+          "is_marketing_lead": false,
+          "stalled": false,
+          "stall_threshold_days": 14,
+          "close_date": null,
+          "close_date_est": null,
+          "forecast_category": null,
+          "geography": null,
+          "health": null,
+          "health_score": null,
+          "marketing_source": null,
+          "meddpicc_score": null,
+          "priority": null,
+          "source": null
+        }
+      ],
+      "summary": {}
+    },
+    "/api/v2/deals/options": {
+      "stages": [
+        {
+          "id": "p_identified",
+          "label": "Identified",
+          "group": "active",
+          "color": "purple"
+        },
+        {
+          "id": "p_first_meeting_scheduled",
+          "label": "First meeting scheduled",
+          "group": "active",
+          "color": "blue"
+        },
+        {
+          "id": "p_first_meeting_done",
+          "label": "First meeting done",
+          "group": "active",
+          "color": "blue"
+        },
+        {
+          "id": "p_fit_confirmed",
+          "label": "Partner fit confirmed",
+          "group": "active",
+          "color": "purple"
+        },
+        {
+          "id": "p_pilot_scoping",
+          "label": "Pilot scoping",
+          "group": "active",
+          "color": "teal"
+        },
+        {
+          "id": "p_pilot_live",
+          "label": "Pilot live",
+          "group": "active",
+          "color": "teal"
+        },
+        {
+          "id": "p_agreement",
+          "label": "Partner agreement",
+          "group": "active",
+          "color": "amber"
+        },
+        {
+          "id": "p_signed",
+          "label": "Signed",
+          "group": "active",
+          "color": "green"
+        },
+        {
+          "id": "p_enabled",
+          "label": "Enabled",
+          "group": "active",
+          "color": "teal"
+        },
+        {
+          "id": "p_active",
+          "label": "Active",
+          "group": "active",
+          "color": "green"
+        },
+        {
+          "id": "p_not_a_fit",
+          "label": "Not a fit",
+          "group": "closed",
+          "color": "gray"
+        },
+        {
+          "id": "p_on_hold",
+          "label": "On hold",
+          "group": "closed",
+          "color": "purple"
+        },
+        {
+          "id": "p_lost",
+          "label": "Lost",
+          "group": "closed",
+          "color": "gray"
+        },
+        {
+          "id": "p_dormant",
+          "label": "Dormant",
+          "group": "closed",
+          "color": "gray"
+        }
+      ],
+      "stage_rules": [
+        {
+          "value": "p_not_a_fit",
+          "label": "Not a fit",
+          "flags": {
+            "needs_note": true
+          }
+        },
+        {
+          "value": "p_lost",
+          "label": "Lost",
+          "flags": {
+            "needs_note": true
+          }
+        }
+      ],
+      "visible_cards": [
+        "active",
+        "inactive",
+        "tofu",
+        "mofu",
+        "bofu",
+        "total"
+      ]
+    }
+  },
+  "writes": {}
+}
