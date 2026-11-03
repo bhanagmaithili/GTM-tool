@@ -247,10 +247,24 @@ async def detail(session: AsyncSession, account_id: uuid.UUID) -> SourcedAccount
     )  # fmt: skip
 
 
+def _health_issue(issue: dict[str, Any]) -> HealthIssue:
+    """One issue as Studio reported it, read so that no odd value can fail the page that lists it.
+
+    Studio sends ``recovered`` as a count (0, 1, 2...), so a number means "recovered" when it's above 0. A field of the
+    wrong kind reads as not given rather than raising."""
+    recovered, round_ = issue.get("recovered"), issue.get("round")
+    texts = {key: str(issue[key]) if isinstance(issue.get(key), (str, int, float)) and not isinstance(issue.get(key), bool) else None for key in ("step", "type", "source_id", "tool", "error")}
+    return HealthIssue(
+        round=round_ if isinstance(round_, int) and not isinstance(round_, bool) else None,
+        recovered=recovered if isinstance(recovered, bool) else recovered > 0 if isinstance(recovered, (int, float)) else None,
+        **texts,
+    )
+
+
 def run_view(run: StudioRunRecord, names: dict[uuid.UUID, str]) -> RunRead:
     counts = run.counts or {}
     health = run.health if isinstance(run.health, dict) else {}
-    issues = [HealthIssue(**{key: issue.get(key) for key in HealthIssue.model_fields}) for issue in (health.get("issues") or []) if isinstance(issue, dict)]
+    issues = [_health_issue(issue) for issue in (health.get("issues") or []) if isinstance(issue, dict)]
     qualified, ended = counts.get("qualified_count"), run.status in ("succeeded", "failed")
     return RunRead(
         id=run.id, job_slot=run.job_slot, workflow_id=run.workflow_id, execution_id=run.execution_id, status=run.status, section=run.section, motion=run.motion,
