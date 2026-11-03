@@ -89,7 +89,11 @@ class FeedbackEdit(BaseModel):
 
 
 class FeedbackMove(BaseModel):
+    """What happens next. Mark as done also says what changed, as the email to whoever raised it carries that."""
+
     action: FeedbackAction
+    what_changed: str | None = Field(default=None, max_length=2_000)
+    where_to_check: str | None = Field(default=None, max_length=500)
 
 
 class FeedbackDuplicateOf(BaseModel):

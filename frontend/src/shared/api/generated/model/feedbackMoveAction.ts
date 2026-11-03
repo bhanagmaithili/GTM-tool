@@ -15,6 +15,7 @@ export const FeedbackMoveAction = {
   ask_approval: 'ask_approval',
   approve: 'approve',
   send_back: 'send_back',
+  mark_done: 'mark_done',
   ignore: 'ignore',
   restore: 'restore',
 } as const;

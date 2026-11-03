@@ -5,7 +5,14 @@
  * OpenAPI spec version: 2
  */
 import type { FeedbackMoveAction } from './feedbackMoveAction';
+import type { FeedbackMoveWhatChanged } from './feedbackMoveWhatChanged';
+import type { FeedbackMoveWhereToCheck } from './feedbackMoveWhereToCheck';
 
+/**
+ * What happens next. Mark as done also says what changed, as the email to whoever raised it carries that.
+ */
 export interface FeedbackMove {
   action: FeedbackMoveAction;
+  what_changed?: FeedbackMoveWhatChanged;
+  where_to_check?: FeedbackMoveWhereToCheck;
 }

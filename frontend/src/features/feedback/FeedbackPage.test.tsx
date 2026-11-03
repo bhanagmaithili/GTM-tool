@@ -150,17 +150,11 @@ describe("the Feedback board", () => {
     it("only an approver can stop work being built", () => {
       api.items = [item({ stage: "building" })];
       const { unmount } = show();
-      expect(buttons()).toEqual(["Stop and send back"]);
+      expect(buttons()).toEqual(["Mark as done", "Stop and send back"]);
       unmount();
       api.summary = REVIEWER;
       show();
-      expect(buttons()).toEqual([]);
-    });
-
-    it("nobody moves built work by hand", () => {
-      api.items = [item({ stage: "built" })];
-      show();
-      expect(buttons()).toEqual([]);
+      expect(buttons()).toEqual(["Mark as done"]);
     });
 
     it.each([
@@ -220,7 +214,7 @@ describe("the Feedback board", () => {
     expect(screen.queryByLabelText("Proposed solution")).not.toBeInTheDocument();
     expect(screen.getByText(/Approved by Rakesh V/)).toBeInTheDocument();
     expect(screen.getByText("Due in 5 hours")).toBeInTheDocument();
-    expect(buttons()).toEqual(["Send back"]);
+    expect(buttons()).toEqual(["Mark as done", "Send back"]);
   });
 
   it("says when priority work is late, and shows what's been built and what's stopped to ask", () => {

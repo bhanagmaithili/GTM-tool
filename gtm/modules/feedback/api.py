@@ -81,7 +81,7 @@ async def edit_feedback(feedback_id: uuid.UUID, body: FeedbackEdit, session: DbS
 
 @router.post("/{feedback_id}/move", response_model=FeedbackItem)
 async def move_feedback(feedback_id: uuid.UUID, body: FeedbackMove, session: DbSession, actor: CurrentActor) -> FeedbackItem:
-    return await board.move(session, actor, await _on_the_board(session, actor), feedback_id, body.action, utc_now_naive())
+    return await board.move(session, actor, await _on_the_board(session, actor), feedback_id, body, utc_now_naive())
 
 
 @router.post("/{feedback_id}/duplicate", response_model=FeedbackItem)
