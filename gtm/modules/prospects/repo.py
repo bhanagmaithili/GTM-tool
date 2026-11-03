@@ -331,6 +331,8 @@ def visible(f: ProspectFilters) -> Select:
     return apply_filters(select(P).outerjoin(A, A.id == P.company_id).where(in_this_workspace(P.company_id, nullable=True)), f)
 
 
+_partner_rows = table("company_workspace", column("company_id"), column("workspace", String), column("ae_id"), column("sdr_id"))
+
 SORTS = {
     "recent": lambda: (P.created_at.desc(), P.id.desc()),
     "name_asc": lambda: (func.lower(func.concat(P.first_name, " ", P.last_name)).asc(), P.id.desc()),
@@ -350,10 +352,15 @@ async def list_page(session: AsyncSession, f: ProspectFilters, sort: str, limit:
     if f.q and f.q.strip() and sort == "recent":
         order = (_search(f.q.strip())[1].asc(), *order)
     owner, sdr = aliased(UserRecord), aliased(UserRecord)
+    owner_id, sdr_id = P.assigned_to_id, P.sdr_id
+    if workspace.current() == workspace.PARTNER:
+        # In Partnerships a person's team is their company's partner AE and SDR (46.4).
+        filtered = filtered.outerjoin(_partner_rows, and_(_partner_rows.c.company_id == P.company_id, _partner_rows.c.workspace == workspace.PARTNER))
+        owner_id, sdr_id = _partner_rows.c.ae_id, _partner_rows.c.sdr_id
     stmt = (
         filtered.add_columns(A.name, A.domain, A.additional_domains, account_lifecycle.worked_out_status(), owner, sdr, call_attempts(), last_touch(), lifecycle.worked_out_status(), A.lead_origin, A.marketing_channel, A.events)
-        .outerjoin(owner, owner.id == P.assigned_to_id)
-        .outerjoin(sdr, sdr.id == P.sdr_id)
+        .outerjoin(owner, owner.id == owner_id)
+        .outerjoin(sdr, sdr.id == sdr_id)
         .order_by(*order)
         .limit(limit)
         .offset(offset)

@@ -60,6 +60,7 @@ async def test_partner_prospects_are_the_people_at_partner_accounts_and_mine_is_
     assert {row["id"] for row in listed["items"]} == {str(pia), str(owen)}
     mine = (await api.get("/api/v2/prospects", params={"origin": "all", "mine": "true"}, headers={**headers, workspace.HEADER: "partner"})).json()
     assert [row["id"] for row in mine["items"]] == [str(pia)]
+    assert mine["items"][0]["owner"]["id"] == str(shahruk.user_id)  # Partnerships' owner, not the contact's own (Sales')
     in_sales = (await api.get("/api/v2/prospects", params={"origin": "all"}, headers=bearer(token_for(sales_rep.user_id, "ae")))).json()
     assert str(sam) in {row["id"] for row in in_sales["items"]} and not {str(pia), str(owen)} & {row["id"] for row in in_sales["items"]}
 
