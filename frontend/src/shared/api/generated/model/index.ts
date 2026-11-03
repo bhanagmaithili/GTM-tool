@@ -797,6 +797,7 @@ export * from './emailLine';
 export * from './emailLineNextAt';
 export * from './emailMessage';
 export * from './emailMessageAiSummary';
+export * from './emailMessageBody';
 export * from './emailMessageCcAddrs';
 export * from './emailMessageFromAddr';
 export * from './emailMessageIntent';

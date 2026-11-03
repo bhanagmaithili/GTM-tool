@@ -13,7 +13,7 @@ const event = (overrides: Partial<TimelineEvent>): TimelineEvent => ({
   ...overrides,
 });  // prettier-ignore
 
-const EMAIL = event({ body: `Hi Dana,\n${"We'd love to show you the pilot. ".repeat(30)}`, details: { email_from: "riley@beacon.li", email_to: "dana@appian.com", email_cc: "priya@appian.com" } });
+const EMAIL = event({ body: `Hi Dana,\n${"We'd love to show you the pilot. ".repeat(30)}\nThe end, Riley\n\nOn Mon, 27 Oct 2026, Dana <dana@appian.com> wrote:\n> Send me the deck`, details: { email_from: "riley@beacon.li", email_to: "dana@appian.com", email_cc: "priya@appian.com" } });
 const CALL = event({ id: "activity:2", kind: "call", title: "Call · connected", details: { recording_url: "https://calls.example/1" } });
 
 function renderTimeline(fetchPage: (cursor: string | undefined, kinds: TimelineKind[]) => Promise<TimelinePage>) {
@@ -43,12 +43,14 @@ describe("Timeline", () => {
     await waitFor(() => expect(fetchPage).toHaveBeenLastCalledWith(undefined, []));
   });
 
-  it("shows who an email went to and folds a long one", async () => {
+  it("shows who an email went to, all of a long one, and its history a click away", async () => {
     renderTimeline(async () => ({ items: [EMAIL], next_cursor: null }));
     const recipients = await screen.findByText((_, element) => element?.tagName === "P" && Boolean(element.textContent?.startsWith("From")));
     expect(recipients).toHaveTextContent("From riley@beacon.li · To dana@appian.com · Cc priya@appian.com");
-    await userEvent.click(screen.getByRole("button", { name: "Show all" }));
-    expect(screen.getByRole("button", { name: "Show less" })).toBeInTheDocument();
+    expect(screen.getByText(/The end, Riley/)).toBeInTheDocument();
+    expect(screen.queryByText(/Send me the deck/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Show earlier messages" }));
+    expect(screen.getByText(/Send me the deck/)).toBeInTheDocument();
   });
 
   it("says when nothing matches the kinds picked", async () => {

@@ -13463,6 +13463,18 @@
             "title": "At",
             "type": "string"
           },
+          "body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The whole email as synced, quoted history included; the page folds the history.",
+            "title": "Body"
+          },
           "cc_addrs": {
             "anyOf": [
               {

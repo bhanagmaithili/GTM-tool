@@ -89,13 +89,17 @@ def _normalize(text: str | None) -> str:
     return " ".join((text or "").strip().lower().split())
 
 
+# An email is now stored whole (spec 53.3); what the AI reads of it stays as before.
+BODY_CHARS = 2000
+
+
 def _activity_text(activity: Activity) -> str:
     metadata = activity.event_metadata if isinstance(activity.event_metadata, dict) else {}
     parts: list[str] = []
     for value in (
         activity.email_subject,
         activity.ai_summary,
-        activity.content,
+        (activity.content or "")[:BODY_CHARS],
         metadata.get("thread_latest_message_text"),
         metadata.get("thread_context_excerpt"),
         metadata.get("google_doc_transcript"),

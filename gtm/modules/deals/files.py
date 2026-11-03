@@ -41,6 +41,7 @@ class EmailMessage(BaseModel):
     to_addrs: str | None
     cc_addrs: str | None
     preview: str | None
+    body: str | None = Field(default=None, description="The whole email as synced, quoted history included; the page folds the history.")
     ai_summary: str | None
     intent: str | None = Field(description="What the AI read into it, e.g. a stage move the buyer agreed to.")
     at: UtcDatetime
@@ -87,7 +88,7 @@ async def email_threads(session: AsyncSession, deal_id: uuid.UUID) -> list[Email
         key = str(meta.get("gmail_thread_id") or row.email_message_id or row.id)
         message = EmailMessage(
             id=row.id, message_id=row.email_message_id, subject=row.email_subject, from_addr=row.email_from,
-            to_addrs=row.email_to, cc_addrs=row.email_cc, preview=(row.content or "")[:PREVIEW] or None,
+            to_addrs=row.email_to, cc_addrs=row.email_cc, preview=(row.content or "")[:PREVIEW] or None, body=(row.content or "").strip() or None,
             ai_summary=row.ai_summary, intent=_intent(meta), at=row.created_at,
         )  # fmt: skip
         if key not in threads:

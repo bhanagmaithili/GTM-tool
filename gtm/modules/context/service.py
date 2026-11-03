@@ -27,6 +27,8 @@ from gtm.platform.identity import UserRecord
 
 SIGNAL_WINDOW = timedelta(days=90)
 MAX_TOUCHES = 200
+# A synced email is stored whole (spec 53.3); the context keeps what it had before.
+BODY_CHARS = 2000
 MAX_MEETINGS = 50
 _MATCH_CALL = timedelta(hours=3)
 _RESEARCH_FIELDS = ("verdict", "tier", "icp_fit", "intent", "reason", "fit_type", "category", "key_signals", "icp_why", "intent_why")
@@ -134,11 +136,11 @@ async def _activity_parts(session: AsyncSession, contact_ids: list[uuid.UUID], d
         if meta.get("event") in ("email_opened", "email_link_clicked"):
             continue
         empty["touches"].append({
-            "channel": kind, "direction": "in" if inbound else "out", "date": _iso(row.created_at), "subject": row.email_subject or meta.get("subject"), "body": row.content or meta.get("body"), "step_index": row.step_number,
+            "channel": kind, "direction": "in" if inbound else "out", "date": _iso(row.created_at), "subject": row.email_subject or meta.get("subject"), "body": (row.content or meta.get("body") or "")[:BODY_CHARS] or None, "step_index": row.step_number,
             "rep": names.get(row.created_by_id),
         })  # fmt: skip
         if inbound:
-            empty["replies"].append({"date": _iso(row.created_at), "category": meta.get("reply_category"), "summary": row.ai_summary, "text": row.content or meta.get("body")})
+            empty["replies"].append({"date": _iso(row.created_at), "category": meta.get("reply_category"), "summary": row.ai_summary, "text": (row.content or meta.get("body") or "")[:BODY_CHARS] or None})
         if row.type == "call":
             summary = row.ai_summary or next((item.ai_summary for item in recordings if item.ai_summary and abs(item.created_at - row.created_at) <= _MATCH_CALL), None)
             empty["calls"].append({"date": _iso(row.created_at), "disposition": meta.get("call_disposition") or row.call_outcome, "ai_summary": summary})

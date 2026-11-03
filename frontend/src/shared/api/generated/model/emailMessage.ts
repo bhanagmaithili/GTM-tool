@@ -5,6 +5,7 @@
  * OpenAPI spec version: 2
  */
 import type { EmailMessageAiSummary } from './emailMessageAiSummary';
+import type { EmailMessageBody } from './emailMessageBody';
 import type { EmailMessageCcAddrs } from './emailMessageCcAddrs';
 import type { EmailMessageFromAddr } from './emailMessageFromAddr';
 import type { EmailMessageIntent } from './emailMessageIntent';
@@ -16,6 +17,8 @@ import type { EmailMessageToAddrs } from './emailMessageToAddrs';
 export interface EmailMessage {
   ai_summary: EmailMessageAiSummary;
   at: string;
+  /** The whole email as synced, quoted history included; the page folds the history. */
+  body?: EmailMessageBody;
   cc_addrs: EmailMessageCcAddrs;
   from_addr: EmailMessageFromAddr;
   id: string;
