@@ -5,6 +5,7 @@ click. The approved solution is kept as it was. Every move records who and when.
 """
 from __future__ import annotations
 
+import os
 import uuid
 from datetime import datetime, timedelta
 from typing import Any
@@ -15,9 +16,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.feedback import tell
 from gtm.modules.feedback.access import Access
 from gtm.modules.feedback.models import FeedbackActivityRecord, FeedbackRecord
-from gtm.modules.feedback.schemas import FeedbackActivityItem, FeedbackCounts, FeedbackEdit, FeedbackItem, FeedbackList, FeedbackRef
+from gtm.modules.feedback.schemas import FeedbackActivityItem, FeedbackCounts, FeedbackEdit, FeedbackItem, FeedbackList, FeedbackMove, FeedbackRef
 from gtm.modules.feedback.vocabulary import (
-    BUILDING, BUILT, DUPLICATE, EDITABLE, IGNORED, LIVE, ON_ROADMAP, OPEN, PRIORITY, PRIORITY_HOURS, READY, REVIEW, ROADMAP, TABS, WAITING, FeedbackAction, FeedbackTab,
+    BUILDING, BUILT, DUPLICATE, EDITABLE, IGNORED, LIVE, ON_ROADMAP, OPEN, PRIORITY, PRIORITY_HOURS, READY, REVIEW, ROADMAP, TABS, WAITING, FeedbackTab,
 )  # fmt: skip
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Conflict, Forbidden, NotFound, Unprocessable
@@ -140,10 +141,29 @@ def _from(row: FeedbackRecord, *stages: str) -> None:
         raise Conflict("Someone's already moved this. Refresh to see where it is now.")
 
 
-async def move(session: AsyncSession, actor: Actor, access: Access, feedback_id: uuid.UUID, action: FeedbackAction, now: datetime) -> FeedbackItem:
+def _running_build() -> str | None:
+    """The commit this server was built from, if its image was told. Without that it reads "unknown"."""
+    running = (os.getenv("BEACON_GIT_SHA") or "").strip()
+    return running if running and running != "unknown" else None
+
+
+async def _mark_done(session: AsyncSession, actor: Actor, row: FeedbackRecord, body: FeedbackMove, now: datetime) -> None:
+    """A reviewer closes it from the board. It's Live, everyone who raised it hears what changed, and nobody still needs to look."""
+    what_changed = (body.what_changed or "").strip()
+    if not what_changed:
+        raise Unprocessable("Say what changed. The email to whoever raised this carries it.")
+    row.what_changed, row.where_to_check = what_changed, (body.where_to_check or "").strip() or None
+    row.live_at, row.live_sha, row.blocked_question = now, _running_build(), None
+    move_to(session, row, LIVE, now, actor_id=actor.user_id)
+    await tell.live(session, row, heading_of(row), now)
+    await tell.settled(session, row.id, now)
+
+
+async def move(session: AsyncSession, actor: Actor, access: Access, feedback_id: uuid.UUID, body: FeedbackMove, now: datetime) -> FeedbackItem:
     _need(access.review, "Only a reviewer can move feedback.")
     row = await _locked(session, feedback_id)
     who = {"actor_id": actor.user_id}
+    action = body.action
     if action == "fix_on_priority":
         _from(row, REVIEW)
         row.track = PRIORITY
@@ -174,6 +194,9 @@ async def move(session: AsyncSession, actor: Actor, access: Access, feedback_id:
         row.blocked_question = None
         move_to(session, row, ROADMAP if row.track == ON_ROADMAP else REVIEW, now, **who)
         await tell.settled(session, row.id, now)
+    elif action == "mark_done":
+        _from(row, READY, BUILDING, BUILT)
+        await _mark_done(session, actor, row, body, now)
     elif action == "ignore":
         _from(row, REVIEW, ROADMAP)
         move_to(session, row, IGNORED, now, **who)
