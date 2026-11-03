@@ -191,6 +191,29 @@ def contact_visibility_filter(user_id: UUID, role: Optional[str] = None):
     return true()
 
 
+def marketing_lead_filter():
+    """A marketing-marked prospect, or any prospect of a marketing-marked account. Needs Company joined."""
+    return or_(Contact.lead_origin == "marketing", Company.lead_origin == "marketing")
+
+
+def sales_view_filter():
+    """Who the sales views show (spec 44.2, the same rule as gtm's origin_gate): everyone but marketing leads, and those
+    with an SDR or an AE of their own. An UNMARKED prospect on a marketing account an SDR has already worked shows regardless.
+    Needs Company joined."""
+    is_marketing = marketing_lead_filter()
+    return or_(
+        and_(
+            or_(Contact.lead_origin.is_(None), Contact.lead_origin != "marketing"),
+            or_(
+                ~func.coalesce(is_marketing, False),
+                and_(Company.lead_origin == "marketing", worked_marketing_account()),
+            ),
+        ),
+        Contact.sdr_id.isnot(None),
+        Contact.assigned_to_id.isnot(None),
+    )
+
+
 def active_account_contact_filter():
     """Predicate: the contact's ACCOUNT is not disabled (not_a_fit/dnd) or
     soft-deleted.
@@ -481,30 +504,12 @@ class ContactRepository(BaseRepository[Contact]):
                 count_stmt = count_stmt.where(status_filter)
 
         # Lead-origin gate. Marketing Inbound leads (a marketing-marked prospect,
-        # or any prospect of a marketing-marked account) live ONLY on the
-        # Marketing Inbound page: every other list leaves them out. origin=
-        # "marketing" shows only them; origin="all" skips the gate. A view
-        # scoped to one account always shows that account's own prospects.
+        # or any prospect of a marketing-marked account) that nobody's working live
+        # ONLY on the Marketing Inbound page. origin="marketing" shows all of them;
+        # origin="all" skips the gate. A view scoped to one account always shows
+        # that account's own prospects.
         if origin != "all" and not company_id:
-            is_marketing = or_(
-                Contact.lead_origin == "marketing",
-                Company.lead_origin == "marketing",
-            )
-            # Default lists leave marketing-marked prospects out. An UNMARKED prospect on a
-            # marketing account an SDR has already worked still shows (the account shows in both views).
-            origin_gate = (
-                is_marketing
-                if origin == "marketing"
-                else and_(
-                    # A prospect with its own marketing mark (or event-tag mark) lives
-                    # ONLY in Marketing Inbound, even when its account has been worked.
-                    or_(Contact.lead_origin.is_(None), Contact.lead_origin != "marketing"),
-                    or_(
-                        ~func.coalesce(is_marketing, False),
-                        and_(Company.lead_origin == "marketing", worked_marketing_account()),
-                    ),
-                )
-            )
+            origin_gate = marketing_lead_filter() if origin == "marketing" else sales_view_filter()
             base_stmt = base_stmt.where(origin_gate)
             count_stmt = count_stmt.where(origin_gate)
 

@@ -111,7 +111,7 @@ export function ProspectsPage() {
 
   const offered = useMemo(() => columnsFor(columnsForPersona(persona), state.origin), [persona, state.origin]);
   const resolved = useMemo(() => resolveColumns(offered, layout), [layout, offered]);
-  const channelLabel = useChannelLabel(Boolean(state.origin));
+  const channelLabel = useChannelLabel();
   const columns = useMemo(() => {
     const picked = pickColumns(
       prospectColumns({

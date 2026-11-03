@@ -124,6 +124,8 @@ export * from './accountPatchVcInvestors';
 export * from './accountPatchVertical';
 export * from './accountPatchWhyNow';
 export * from './accountRef';
+export * from './accountRefLeadOrigin';
+export * from './accountRefMarketingChannel';
 export * from './accountRefStatus';
 export * from './accountResearch';
 export * from './accountResearchAnalyzedAt';

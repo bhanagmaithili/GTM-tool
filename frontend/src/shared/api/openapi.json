@@ -1859,10 +1859,42 @@
             "title": "Domain",
             "type": "string"
           },
+          "events": {
+            "description": "The events the account came from.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Events",
+            "type": "array"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "lead_origin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "marketing for a marketing-only account.",
+            "title": "Lead Origin"
+          },
+          "marketing_channel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The marketing channel the account came from, as stored.",
+            "title": "Marketing Channel"
           },
           "name": {
             "title": "Name",

@@ -307,9 +307,11 @@
           },
           "calls": 0,
           "email_opens": 0,
-          "events": [],
-          "lead_origin": null,
-          "marketing_channel": null,
+          "events": [
+            "Technavik 2.0"
+          ],
+          "lead_origin": "marketing",
+          "marketing_channel": "events:Technavik 2.0",
           "domain_mismatch": false,
           "last_touch_at": null,
           "next_followup_at": null,

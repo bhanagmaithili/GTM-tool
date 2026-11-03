@@ -148,8 +148,8 @@ async def list_prospects(session: AsyncSession, filters: ProspectFilters, sort: 
     rows, total = await repo.list_page(session, filters, sort, paging.limit, paging.offset)
     items = []
     enrolled = await campaigns.current_for(session, [row[0].id for row in rows])
-    for p, name, domain, aliases, status, owner, sdr, calls, touched, worked_out in rows:
-        account = AccountRef(id=p.company_id, name=name, domain=domain, status=status) if p.company_id and name else None
+    for p, name, domain, aliases, status, owner, sdr, calls, touched, worked_out, account_origin, account_channel, account_events in rows:
+        account = AccountRef(id=p.company_id, name=name, domain=domain, status=status, lead_origin=account_origin, marketing_channel=account_channel, events=list(account_events or [])) if p.company_id and name else None
         mismatch = domain_mismatch(p.email, domain, aliases) if account else False
         items.append(ProspectListItem(**_item_fields(p, account, owner, sdr, calls, touched, mismatch, worked_out), campaign=enrolled.get(p.id)))
     return Page(items=items, total=total, limit=paging.limit, offset=paging.offset)
@@ -209,7 +209,7 @@ async def get_prospect(session: AsyncSession, prospect_id: uuid.UUID) -> Prospec
     p, a, owner_user, sdr_user, calls, touched, worked_out, account_status = row
     account = None
     if a is not None and a.deleted_at is None:
-        account = AccountRef(id=a.id, name=a.name, domain=a.domain, status=account_status)
+        account = AccountRef(id=a.id, name=a.name, domain=a.domain, status=account_status, lead_origin=a.lead_origin, marketing_channel=a.marketing_channel, events=list(a.events or []))
     mismatch = domain_mismatch(p.email, a.domain, a.additional_domains) if account else False
     phones = [
         PhoneNumber(number=str(item.get("number")), label=item.get("label"))

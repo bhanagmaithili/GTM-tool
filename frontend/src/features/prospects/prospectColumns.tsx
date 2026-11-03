@@ -10,7 +10,7 @@ import { Avatar, Tag, Tooltip } from "@/shared/ui";
 import type { AccountsPersona } from "@/features/accounts/persona";
 import { ChannelCell } from "@/features/marketing/ChannelCell";
 import { CampaignCell } from "./CampaignCell";
-import { AccountCell, Dash, LocalTime, OptionTag, ProspectOwnerCell, ProspectStatusCell } from "./ProspectCells";
+import { AccountCell, Dash, LocalTime, OptionTag, OriginTag, ProspectOwnerCell, ProspectStatusCell } from "./ProspectCells";
 import { emailState } from "./agentFields";
 import { FindEmail } from "./FindEmail";
 import { telHref } from "./links";
@@ -90,6 +90,7 @@ export function prospectColumns(ctx: ColumnContext): ColumnDef<ProspectListItem,
                 <TopFlag prospect={p} now={ctx.now} reviewer={ctx.reviewer} />
               </span>
               <span className="block max-w-52 truncate text-xs text-fg-subtle max-md:hidden">{p.title ?? "No title"}</span>
+              <OriginTag prospect={p} channelName={ctx.channelLabel} />
             </span>
           </Link>
           <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-fg-muted md:hidden">

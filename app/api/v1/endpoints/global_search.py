@@ -1,7 +1,7 @@
 from typing import Optional
 
 from fastapi import APIRouter, Query
-from sqlalchemy import and_, func, literal, or_, select
+from sqlalchemy import and_, func, literal, or_, select, true
 from sqlalchemy.sql.elements import ColumnElement
 from sqlmodel import SQLModel
 
@@ -10,10 +10,11 @@ from app.models.company import Company
 from app.models.contact import Contact
 from app.models.deal import Deal
 from app.repositories.company import CompanyRepository, company_visibility_filter
-from app.repositories.contact import ContactRepository, visible_contact_restriction
+from app.repositories.contact import ContactRepository, sales_view_filter, visible_contact_restriction
 from app.repositories.deal import DealRepository, deal_visibility_filter
 from app.models.meeting import Meeting
 from app.models.task import Task
+from app.services.record_access import is_marketing_role
 
 router = APIRouter(prefix="/search", tags=["global-search"])
 
@@ -114,6 +115,8 @@ async def global_search(
                 (await ContactRepository.visible_to(session, current_user))
                 .add_columns(Company.name.label("company_name"))
                 .outerjoin(Company, Contact.company_id == Company.id)
+                # A marketing lead nobody's working stays out of search, except for marketing (spec 44.2).
+                .where(true() if is_marketing_role(current_user) else sales_view_filter())
                 .where(
                     or_(
                         Contact.first_name.ilike(pattern),
