@@ -1,0 +1,58 @@
+{
+  "id": "admin-meddpicc-approve",
+  "title": "Approve a move that's short of its MEDDPICC",
+  "personas": [
+    "admin"
+  ],
+  "feature": "pipeline",
+  "spec_sections": [
+    "MEDDPICC levels and stage rules"
+  ],
+  "release": "v4.4-meddpicc",
+  "version": "v4.4-meddpicc",
+  "duration_min": 2,
+  "sandbox": "deal_meddpicc_request_v1",
+  "routes": [
+    "/deals"
+  ],
+  "summary": "When an AE asks to move a deal that's short of what its stage asks, the Head of Sales approves it (the deal moves) or declines with what to do first.",
+  "learned": [
+    "Where a request waits",
+    "Approving moves the deal; the gap stays until the AE catches up",
+    "Declining says what to do first"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/deals/00000000-0000-4000-8000-000000000091?tab=meddpicc",
+      "target": "stage-request",
+      "text": "Ada asks to move Northwind Health to POC agreed. You see her reason and what's short. The bell and email you got open here.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "stage-request-note",
+      "text": "Add a note for Ada. To decline, it's what she should do first; to approve, it's optional.",
+      "action": "type",
+      "value": "Fine for Friday. Get Priya to confirm the budget at the kickoff."
+    },
+    {
+      "id": "s3",
+      "target": "stage-request-approve",
+      "text": "Approve it. The deal moves, and its history says you let it through. The gap stays, so Ada is still reminded until it's caught up.",
+      "action": "click",
+      "after": {
+        "toast": {
+          "type": "success",
+          "text": "Northwind Health - Beacon moved to POC agreed"
+        }
+      }
+    },
+    {
+      "id": "s4",
+      "text": "You and admins never ask yourselves: when you move a deal that's short, the dialog offers Move anyway, with your reason. Admins set each stage's levels in Settings \u2192 Pipeline \u2192 Stage rules, and what each level means in Fields & options.",
+      "action": "next",
+      "next": "end"
+    }
+  ]
+}

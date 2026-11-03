@@ -8,6 +8,7 @@ import {
   getGetDealQueryKey,
   getListDealsQueryKey,
 } from "@/shared/api/generated/deals/deals";
+import { getGetDealReadinessQueryKey, getListPendingMeddpiccQueryKey } from "@/shared/api/generated/meddpicc/meddpicc";
 import { getGetDealTimelineQueryKey } from "@/shared/api/generated/timeline/timeline";
 
 /** Refresh every view of deals after a change made through the classic write path. */
@@ -18,7 +19,8 @@ export function useRefreshDeals() {
       const keys = [
         getListDealsQueryKey(),
         getGetDealOptionsQueryKey(),
-        ...(dealId ? [getGetDealQueryKey(dealId), getGetDealHistoryQueryKey(dealId), getGetDealTimelineQueryKey(dealId), getGetDealEngagementQueryKey(dealId)] : []),
+        getListPendingMeddpiccQueryKey(),
+        ...(dealId ? [getGetDealQueryKey(dealId), getGetDealHistoryQueryKey(dealId), getGetDealTimelineQueryKey(dealId), getGetDealEngagementQueryKey(dealId), getGetDealReadinessQueryKey(dealId)] : []),
       ];
       for (const key of keys) void queryClient.invalidateQueries({ queryKey: key });
     },

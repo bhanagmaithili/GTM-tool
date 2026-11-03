@@ -2,10 +2,12 @@ import { useRef } from "react";
 
 import { cn } from "@/shared/lib/cn";
 import { useSlidingIndicator } from "./motion";
+import { Tooltip } from "./overlay";
 
 interface SegmentedProps<Value extends string> {
   label: string;
-  options: { value: Value; label: string }[];
+  /** ``hint`` shows on hover: what the choice means. */
+  options: { value: Value; label: string; hint?: string }[];
   value: Value;
   onChange: (value: Value) => void;
   disabled?: boolean;
@@ -27,7 +29,7 @@ export function Segmented<Value extends string>({ label, options, value, onChang
     >
       {options.map((option) => {
         const active = option.value === value;
-        return (
+        const button = (
           <button
             key={option.value}
             type="button"
@@ -48,6 +50,13 @@ export function Segmented<Value extends string>({ label, options, value, onChang
             />
             {option.label}
           </button>
+        );
+        return option.hint ? (
+          <Tooltip key={option.value} content={option.hint}>
+            {button}
+          </Tooltip>
+        ) : (
+          button
         );
       })}
     </div>

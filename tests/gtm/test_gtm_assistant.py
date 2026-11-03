@@ -13,6 +13,7 @@ from sqlalchemy import text
 from gtm.modules.assistant import engine
 from gtm.modules.dealcycle.models import CommitmentRecord, DealStateRecord
 from gtm.modules.intent.models import IntentAlertRecord
+from gtm.modules.meddpicc import readiness
 from gtm.platform import ai
 from gtm.platform.types import utc_now_naive
 from tests.gtm.factories import bearer, make_account, make_deal, make_user, token_for
@@ -251,7 +252,8 @@ async def test_a_stage_that_asks_for_the_first_year_acv_gets_it_before_the_card(
     assert card["payload"]["first_year_acv"] == 120000 and "First-year ACV: 120,000 USD" in card["lines"]
 
 
-async def test_a_stage_that_needs_a_value_gets_one_before_the_card(api, db_session, claude):
+async def test_a_stage_that_needs_a_value_gets_one_before_the_card(api, db_session, claude, monkeypatch):
+    monkeypatch.setattr(readiness, "shortfalls", lambda *_: [])  # what the stage asks of MEDDPICC: the next test
     ae = await make_user(db_session, role="ae")
     deal = await make_deal(db_session, await make_account(db_session), stage="commercial_negotiation", assigned_to_id=ae)
     thread = await _thread(api, token_for(ae, "ae"))
@@ -267,6 +269,22 @@ async def test_a_stage_that_needs_a_value_gets_one_before_the_card(api, db_sessi
     missing = claude.requests[1]["body"]["messages"][-1]["content"][0]
     assert missing["is_error"] is True and "needs a value" in missing["content"]
     assert next(e["card"] for e in events if e["type"] == "card")["payload"]["changes"]["value"] == 250000
+
+
+async def test_zippy_wont_propose_a_move_short_of_the_stages_meddpicc_and_says_whats_short(api, db_session, claude):
+    ae = await make_user(db_session, role="ae")
+    deal = await make_deal(db_session, await make_account(db_session), stage="demo_done", assigned_to_id=ae, value=60000, use_case=["implementation"])
+    thread = await _thread(api, token_for(ae, "ae"))
+    claude.script = [
+        _stream({"type": "tool_use", "id": "toolu_1", "name": "propose_deal_update", "input": {"deal_id": str(deal), "stage": "Qualified Lead", "use_cases": []}}, stop="tool_use"),
+        _stream({"type": "text", "text": "It needs more MEDDPICC first."}),
+    ]
+
+    events = _events((await api.post(f"/api/v2/assistant/threads/{thread}/messages", json={"text": "Qualify it"}, headers=bearer(token_for(ae, "ae")))).text)
+
+    refused = claude.requests[1]["body"]["messages"][-1]["content"][0]
+    assert refused["is_error"] is True and "needs more MEDDPICC first: Identified Pain: Validated needed, you have Not started" in refused["content"]
+    assert not [e for e in events if e["type"] == "card"]
 
 
 async def test_spend_is_tracked_limited_and_shown_to_admins_only(api, db_session, claude):

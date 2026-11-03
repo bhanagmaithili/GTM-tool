@@ -14,6 +14,7 @@ from gtm.modules.dealcycle.models import DealStateRecord
 from gtm.modules.dealcycle.vocabulary import HELD_STAGE, IMPORTED_SOURCE, ITEM_QUALIFIED, LOST, LOST_STAGE, NOT_QUALIFIED_STAGES, QUALIFIED_STAGE, QUALIFY_BUSINESS_DAYS
 from gtm.modules.deals import owners, stage_notes
 from gtm.modules.deals.models import DealRecord, StageHistoryRecord
+from gtm.modules.meddpicc import readiness
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Conflict, Forbidden, NotFound, Unprocessable
 
@@ -56,6 +57,9 @@ async def decide_qualified(session: AsyncSession, actor: Actor, deal_id: uuid.UU
         raise Conflict("That's already been decided.")
     cleaned = (reason or "").strip()
     if qualified:
+        gates = await readiness.load(session)
+        if short := readiness.shortfalls(deal.qualification, gates, deal.stage, QUALIFIED_STAGE):
+            raise Unprocessable(f"{gates.label(QUALIFIED_STAGE)} needs more MEDDPICC first: {'; '.join(item.problem() for item in short)}. Update it on the deal's MEDDPICC tab, or move the deal from its page to ask the Head of Sales.")
         _move(session, deal, QUALIFIED_STAGE, by=actor.user_id, note=cleaned or "Marked qualified after the demo.", reason="other", moved_by="rep", now=now)
         await owners.fill(session, deal, now)
     else:

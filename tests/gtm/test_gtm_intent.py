@@ -24,6 +24,16 @@ from gtm.platform.identity import UserPermissionRecord
 from tests.gtm.factories import add_activity, bearer, link_stakeholder, make_account, make_deal, make_prospect, make_user, token_for
 from tests.gtm.sourcing_helpers import FakeStudio
 
+
+@pytest.fixture(autouse=True)
+def _meddpicc_asks_nothing(monkeypatch):
+    """What a stage asks of MEDDPICC before a move has its own tests (test_gtm_meddpicc_moves.py)."""
+    from unittest.mock import AsyncMock
+
+    from app.api.v1.endpoints import deals as classic_deals
+
+    monkeypatch.setattr(classic_deals, "_check_meddpicc", AsyncMock())
+
 NOW = datetime(2026, 10, 29, 12, 0)  # A Thursday.
 TODAY = NOW.date()
 INTENT_WORKFLOW = "6ae4e694ad6068e510e41545"

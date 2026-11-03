@@ -77,6 +77,9 @@ def no_side_effects(monkeypatch):
     monkeypatch.setattr(deals.stage_notes, "stages_needing_note", AsyncMock(return_value=frozenset()))
     # Who owns a deal that moves to a live stage has its own tests (tests/gtm/test_gtm_deal_owners.py).
     monkeypatch.setattr(deals.deal_owners, "fill", AsyncMock(return_value={}))
+    # What a stage asks of MEDDPICC has its own tests (tests/gtm/test_gtm_meddpicc_moves.py).
+    monkeypatch.setattr(deals, "_check_meddpicc", AsyncMock())
+    monkeypatch.setattr(deals, "_check_meddpicc_bulk", AsyncMock())
 
     async def fake_update(self, obj, data, *, commit=True):
         for key, value in data.items():

@@ -34,7 +34,6 @@ KINDS: dict[str, Kind] = {
     "lead_waiting": Kind("Lead waiting", "action", "urgent"),
     "first_meeting_unmarked": Kind("Mark a first meeting", "action", "urgent"),
     "meeting_follow_up_missing": Kind("Update the deal", "action"),
-    "meddpicc_behind": Kind("Update MEDDPICC", "action"),
     "deal_review_due": Kind("Deal review", "action"),
     "pipeline_coverage_low": Kind("Pipeline coverage", "action"),
     "sdr_behind_pace": Kind("Behind pace", "action"),
@@ -49,6 +48,12 @@ KINDS: dict[str, Kind] = {
     "deal_pricing_approval": Kind("Pricing to approve", "action", "urgent"),
     "deal_update_asked": Kind("Update asked for", "action", "urgent"),
     "deal_update_answered": Kind("Update answered", "updates"),
+    # MEDDPICC (gtm/modules/meddpicc): the morning reminder, a move for the Head of Sales to approve, and the answer. The
+    # morning reminder took over from meddpicc_behind, one deal at a time; migration 236 put its open ones away.
+    "meddpicc_behind": Kind("Update MEDDPICC", "action"),
+    "meddpicc_pending": Kind("MEDDPICC pending", "action"),
+    "meddpicc_request": Kind("Move to approve", "action", "urgent"),
+    "meddpicc_request_answered": Kind("Move answered", "updates"),
     "feedback_received": Kind("Feedback", "action"),  # gtm/modules/feedback/tell.py
     "feedback_needs_you": Kind("Feedback to approve", "action", "urgent"),
     # News.
@@ -75,7 +80,7 @@ RETIRED: dict[str, Kind] = {
 LABELS: dict[str, Kind] = {**RETIRED, **KINDS}
 # Needs action kinds My day already lists from the records themselves (the follow-up, the deal's next step, the suggested
 # deal), so its inbox panel leaves them out rather than show the same work twice. Retired kinds go too: nothing here acts on them.
-SHOWN_ON_MY_DAY = frozenset({"prospect_followup_due", "next_step_due", "meeting_booked_suggest_deal", "meddpicc_behind", *RETIRED})
+SHOWN_ON_MY_DAY = frozenset({"prospect_followup_due", "next_step_due", "meeting_booked_suggest_deal", "meddpicc_behind", "meddpicc_pending", *RETIRED})
 NEWS = Kind("Update", "updates", "fyi")
 
 

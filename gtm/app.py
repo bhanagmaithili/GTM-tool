@@ -25,6 +25,7 @@ from gtm.modules.library.api import router as library_router
 from gtm.modules.mailboxes.api import router as mailboxes_router
 from gtm.modules.marketing.api import router as marketing_router
 from gtm.modules.me.api import router as me_router
+from gtm.modules.meddpicc.api import router as meddpicc_router
 from gtm.modules.meetings.api import router as meetings_router
 from gtm.modules.myday.api import router as myday_router
 from gtm.modules.plan.api import router as plan_router
@@ -65,6 +66,7 @@ MODULE_ROUTERS: tuple[APIRouter, ...] = (
     accounts_router,
     prospects_router,
     deals_router,
+    meddpicc_router,
     timeline_router,
     campaign_timeline_router,
     calls_router,

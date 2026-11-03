@@ -1,0 +1,88 @@
+{
+  "id": "rep-meddpicc-move",
+  "title": "Move a deal that's short of its MEDDPICC",
+  "personas": [
+    "ae"
+  ],
+  "feature": "pipeline",
+  "spec_sections": [
+    "MEDDPICC levels and stage rules"
+  ],
+  "release": "v4.4-meddpicc",
+  "version": "v4.4-meddpicc",
+  "duration_min": 3,
+  "sandbox": "deal_meddpicc_v1",
+  "routes": [
+    "/deals"
+  ],
+  "summary": "Each stage asks for a level on some MEDDPICC items, and Beacon AI checks your notes back it. You set the level; when a move falls short you fix it, or ask the Head of Sales.",
+  "learned": [
+    "What a stage asks of MEDDPICC",
+    "Why a move is held, and how Beacon AI reads your notes",
+    "How to ask the Head of Sales to let it through"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/deals/00000000-0000-4000-8000-000000000091",
+      "target": "deal-move-stage",
+      "text": "Northwind Health's POC is agreed. Move the deal.",
+      "action": "click"
+    },
+    {
+      "id": "s2",
+      "target": "stage-option-poc_agreed",
+      "text": "Choose POC agreed.",
+      "action": "click"
+    },
+    {
+      "id": "s3",
+      "target": "move-readiness",
+      "text": "POC agreed asks for a level on each of these items, with what earlier stages asked. Green ones are there. Yes, move it stays off until the rest are.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "target": "move-item-metrics",
+      "text": "Your level for Metrics is Validated, but Beacon AI read the notes and they only back Identified: Dana gave the 90 days, with no target yet. Write what shows it and press Save and check again, or set the level you can back.",
+      "action": "next"
+    },
+    {
+      "id": "s5",
+      "target": "move-item-compelling_event",
+      "text": "Compelling Event and Budget are new. POC agreed asks for the event Confirmed and the budget Validated. Hover a level to see what it means.",
+      "action": "next"
+    },
+    {
+      "id": "s6",
+      "target": "ask-head-of-sales",
+      "text": "The board signs off on Friday, so you want it moved now. Ask the Head of Sales.",
+      "action": "click"
+    },
+    {
+      "id": "s7",
+      "target": "stage-request-reason",
+      "text": "Say why it should move although it's short. The Head of Sales sees what's missing too.",
+      "action": "type",
+      "value": "Their board signs off the April go-live on Friday, and Dana is bringing Priya to the POC kickoff."
+    },
+    {
+      "id": "s8",
+      "target": "stage-request-send",
+      "text": "Send it. The Head of Sales gets a bell and an email, and you hear back the same way.",
+      "action": "click",
+      "after": {
+        "toast": {
+          "type": "success",
+          "text": "Asked the Head of Sales"
+        }
+      }
+    },
+    {
+      "id": "s9",
+      "text": "Each morning, MEDDPICC pending lists your deals that are behind their stage, and Open in CRM starts with the first. On Pipeline, the MEDDPICC pending filter shows the same deals.",
+      "action": "next",
+      "next": "end"
+    }
+  ]
+}

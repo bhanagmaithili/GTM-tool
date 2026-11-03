@@ -54,6 +54,8 @@ def deal_filters(
     stalled: bool = False,
     high_intent: Annotated[bool, Query(description="Only deals with a High intent alert open.")] = False,
     name_mismatch: Annotated[bool, Query(description="Only deals whose name shows no trace of their account.")] = False,
+    meddpicc_pending: Annotated[bool, Query(description="Only deals whose MEDDPICC is behind what their stage asks.")] = False,
+    waiting_on_head_of_sales: Annotated[bool, Query(description="Only deals with a move waiting on the Head of Sales.")] = False,
     account_id: uuid.UUID | None = None,
 ) -> DealFilters:
     return DealFilters(
@@ -61,7 +63,8 @@ def deal_filters(
         geographies=tuple(geography), tags=tuple(tag), sources=tuple(source), marketing=tuple(marketing),
         events=tuple(event), priorities=tuple(priority), healths=tuple(h.lower() for h in health), close=tuple(close),
         close_month=close_month, next_step=tuple(next_step), activity=tuple(activity), engagement=tuple(engagement), contacts=tuple(contacts),
-        committed=committed, close_passed=close_passed, needs_attention=needs_attention, stalled=stalled, high_intent=high_intent, name_mismatch=name_mismatch, account_id=account_id,
+        committed=committed, close_passed=close_passed, needs_attention=needs_attention, stalled=stalled, high_intent=high_intent, name_mismatch=name_mismatch,
+        meddpicc_pending=meddpicc_pending, waiting_on_head_of_sales=waiting_on_head_of_sales, account_id=account_id,
     )  # fmt: skip
 
 

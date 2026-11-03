@@ -93,14 +93,16 @@ async def test_needs_action_expires_after_two_weeks_and_shows_on_my_day_without_
     assert (await api.get(f"/api/v2/my-day?tz=UTC&person={me}", headers=bearer(token_for(admin, "admin")))).json()["inbox"] == []
 
 
-async def test_a_meddpicc_alert_opens_on_its_tab_and_my_day_shows_its_own_row_instead(api, db_session):
+async def test_the_meddpicc_reminder_opens_its_first_deal_to_work_down_the_list_and_my_day_shows_its_own_rows_instead(api, db_session):
     me = await make_user(db_session, role="ae")
     token = token_for(me, "ae")
     deal = await make_deal(db_session, await make_account(db_session, name="Acme", domain="acme.example"), name="Acme - Beacon")
-    await _note(db_session, me, "meddpicc_behind", "Update MEDDPICC on Acme - Beacon", {"deal_id": str(deal)})
+    await _note(db_session, me, "meddpicc_pending", "MEDDPICC pending on 4 deals", {"deal_id": str(deal)})
+    await _note(db_session, me, "meddpicc_request", "Ada asks to move Acme - Beacon to POC WIP", {"deal_id": str(deal)})
     page = (await api.get("/api/v2/inbox?box=action", headers=bearer(token))).json()
-    assert page["items"][0]["link"] == f"/deals/{deal}?tab=meddpicc" and page["items"][0]["kind_label"] == "Update MEDDPICC"
-    assert (await api.get("/api/v2/my-day?tz=UTC", headers=bearer(token))).json()["inbox"] == []
+    links = {item["kind_label"]: item["link"] for item in page["items"]}
+    assert links == {"MEDDPICC pending": f"/deals/{deal}?tab=meddpicc&pending=1", "Move to approve": f"/deals/{deal}?tab=meddpicc"}
+    assert [item["kind_label"] for item in (await api.get("/api/v2/my-day?tz=UTC", headers=bearer(token))).json()["inbox"]] == ["Move to approve"]
 
 
 async def test_only_admins_and_the_sales_head_switch_rules_on_and_only_replies_and_meddpicc_start_on(api, db_session):
@@ -108,7 +110,7 @@ async def test_only_admins_and_the_sales_head_switch_rules_on_and_only_replies_a
     john = await make_user(db_session, role="admin", name="John")
     ae = token_for(await make_user(db_session, role="ae"), "ae")
     rules = (await api.get("/api/v2/alerts/rules", headers=bearer(ae))).json()
-    assert rules["can_edit"] is False and {r["key"] for r in rules["rules"] if r["enabled"]} == {"reply_received", "meddpicc_behind"}
+    assert rules["can_edit"] is False and {r["key"] for r in rules["rules"] if r["enabled"]} == {"reply_received", "meddpicc_pending"}
     assert {r["key"] for r in rules["rules"]} >= {"first_meeting_unmarked", "deal_review_due", "pipeline_coverage_low", "plan_watch"}
     body = {"enabled": True, "settings": {"remind_after_hours": 24, "escalate_to": [str(john)]}}
     assert (await api.put("/api/v2/alerts/rules/first_meeting_unmarked", json=body, headers=bearer(ae))).status_code == 403

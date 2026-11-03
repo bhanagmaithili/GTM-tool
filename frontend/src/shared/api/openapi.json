@@ -4745,6 +4745,27 @@
         "title": "ApproveOlderAccounts",
         "type": "object"
       },
+      "AskToMove": {
+        "properties": {
+          "reason": {
+            "description": "Why the deal should move although it's short.",
+            "maxLength": 2000,
+            "minLength": 10,
+            "title": "Reason",
+            "type": "string"
+          },
+          "to_stage": {
+            "title": "To Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "to_stage",
+          "reason"
+        ],
+        "title": "AskToMove",
+        "type": "object"
+      },
       "AssignAccounts": {
         "properties": {
           "ae_id": {
@@ -9967,6 +9988,14 @@
             ],
             "title": "Marketing Source"
           },
+          "meddpicc_pending": {
+            "description": "What the deal's stage asks of MEDDPICC that it doesn't have yet, in words. Empty when it's caught up, or its stage isn't reminded about.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Meddpicc Pending",
+            "type": "array"
+          },
           "meddpicc_score": {
             "anyOf": [
               {
@@ -10121,6 +10150,12 @@
               }
             ],
             "title": "Value"
+          },
+          "waiting_on_head_of_sales": {
+            "default": false,
+            "description": "Its AE has asked the Head of Sales to let a move through.",
+            "title": "Waiting On Head Of Sales",
+            "type": "boolean"
           },
           "watch_until": {
             "anyOf": [
@@ -10777,6 +10812,14 @@
           "meddpicc": {
             "$ref": "#/components/schemas/Meddpicc"
           },
+          "meddpicc_pending": {
+            "description": "What the deal's stage asks of MEDDPICC that it doesn't have yet, in words. Empty when it's caught up, or its stage isn't reminded about.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Meddpicc Pending",
+            "type": "array"
+          },
           "meddpicc_score": {
             "anyOf": [
               {
@@ -10983,6 +11026,12 @@
               }
             ],
             "title": "Value"
+          },
+          "waiting_on_head_of_sales": {
+            "default": false,
+            "description": "Its AE has asked the Head of Sales to let a move through.",
+            "title": "Waiting On Head Of Sales",
+            "type": "boolean"
           },
           "watch_until": {
             "anyOf": [
@@ -11281,6 +11330,14 @@
             "title": "Marketing Sources",
             "type": "array"
           },
+          "meddpicc_definitions": {
+            "description": "What each level means for each item: value \"<item>:<level>\", the hint is the definition.",
+            "items": {
+              "$ref": "#/components/schemas/PicklistOption"
+            },
+            "title": "Meddpicc Definitions",
+            "type": "array"
+          },
           "meddpicc_dimensions": {
             "items": {
               "$ref": "#/components/schemas/PicklistOption"
@@ -11383,6 +11440,7 @@
           "meeting_from",
           "meddpicc_levels",
           "meddpicc_dimensions",
+          "meddpicc_definitions",
           "email_templates",
           "zippy_documents",
           "tags",
@@ -11605,6 +11663,22 @@
           "status"
         ],
         "title": "Decision",
+        "type": "object"
+      },
+      "Decline": {
+        "properties": {
+          "note": {
+            "description": "What the AE should do first.",
+            "maxLength": 2000,
+            "minLength": 3,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "note"
+        ],
+        "title": "Decline",
         "type": "object"
       },
       "DeletedProspect": {
@@ -19893,6 +19967,86 @@
         "title": "IntentSignalNote",
         "type": "object"
       },
+      "ItemCheck": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "level": {
+            "description": "The AE's own level, 0 to 3.",
+            "title": "Level",
+            "type": "integer"
+          },
+          "needed": {
+            "description": "The level the stage asks, 1 to 3 (Identified, Validated, Confirmed).",
+            "title": "Needed",
+            "type": "integer"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          },
+          "state": {
+            "description": "ok; level: the AE's level is short; unread: the notes need reading; notes: they don't back the level.",
+            "enum": [
+              "ok",
+              "level",
+              "unread",
+              "notes"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "supports": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The level Beacon AI's latest read of the notes backs; None when the notes changed since, or there's been no read.",
+            "title": "Supports"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the notes back that level, in Beacon AI's words.",
+            "title": "Why"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "needed",
+          "level",
+          "supports",
+          "why",
+          "state",
+          "problem"
+        ],
+        "title": "ItemCheck",
+        "type": "object"
+      },
       "ItemCreate": {
         "properties": {
           "category": {
@@ -23250,6 +23404,12 @@
             ],
             "title": "Notes"
           },
+          "scored": {
+            "default": true,
+            "description": "Counts in the score and the forecast. Compelling Event and Budget don't: stage rules ask for them, nothing else.",
+            "title": "Scored",
+            "type": "boolean"
+          },
           "summary": {
             "anyOf": [
               {
@@ -23260,6 +23420,37 @@
               }
             ],
             "title": "Summary"
+          },
+          "supports": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The level Beacon AI's latest read says the notes back; None when the notes changed since, or there's been no read.",
+            "title": "Supports"
+          },
+          "supports_sources": {
+            "description": "Where it saw it: \"Call, 2026-10-30\".",
+            "items": {
+              "type": "string"
+            },
+            "title": "Supports Sources",
+            "type": "array"
+          },
+          "supports_why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supports Why"
           },
           "updated_at": {
             "anyOf": [
@@ -26193,6 +26384,7 @@
       "MyMeddpicc": {
         "properties": {
           "at": {
+            "description": "When it moved there.",
             "format": "date-time",
             "title": "At",
             "type": "string"
@@ -26207,7 +26399,7 @@
             "type": "string"
           },
           "gaps": {
-            "description": "What's still weak, most wanted first.",
+            "description": "What the stage asks that it doesn't have: \"Champion: Validated needed, you have Identified\".",
             "items": {
               "type": "string"
             },
@@ -26215,7 +26407,7 @@
             "type": "array"
           },
           "happened": {
-            "description": "What MEDDPICC hasn't caught up with: \"Meeting held\", \"Email from them\", \"Moved to POC WIP\"\u2026",
+            "description": "The stage whose MEDDPICC it's behind: \"Moved to POC WIP\".",
             "title": "Happened",
             "type": "string"
           },
@@ -26229,7 +26421,7 @@
                 "type": "null"
               }
             ],
-            "description": "When it was last updated, if ever.",
+            "description": "When its MEDDPICC was last updated, if ever.",
             "title": "Looked At"
           },
           "stage_label": {
@@ -28177,6 +28369,60 @@
           "resume_comment"
         ],
         "title": "PauseView",
+        "type": "object"
+      },
+      "PendingDeal": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          },
+          "stage_label": {
+            "title": "Stage Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "stage",
+          "stage_label",
+          "missing"
+        ],
+        "title": "PendingDeal",
+        "type": "object"
+      },
+      "PendingDeals": {
+        "properties": {
+          "deals": {
+            "description": "The AE's deals whose MEDDPICC is behind what their stage asks, in the order the reminder lists them.",
+            "items": {
+              "$ref": "#/components/schemas/PendingDeal"
+            },
+            "title": "Deals",
+            "type": "array"
+          }
+        },
+        "required": [
+          "deals"
+        ],
+        "title": "PendingDeals",
         "type": "object"
       },
       "PeopleCounts": {
@@ -34164,6 +34410,100 @@
           "pct"
         ],
         "title": "Rate",
+        "type": "object"
+      },
+      "Readiness": {
+        "properties": {
+          "can_approve": {
+            "description": "You can approve or decline the waiting request.",
+            "title": "Can Approve",
+            "type": "boolean"
+          },
+          "can_ask": {
+            "description": "You can ask the Head of Sales to approve this move.",
+            "title": "Can Ask",
+            "type": "boolean"
+          },
+          "can_move_anyway": {
+            "description": "You approve moves yourself, so you can move it anyway with a reason.",
+            "title": "Can Move Anyway",
+            "type": "boolean"
+          },
+          "exempt": {
+            "description": "A move backward, into a closed stage, or to where the deal is: nothing is asked.",
+            "title": "Exempt",
+            "type": "boolean"
+          },
+          "items": {
+            "description": "Everything the stage asks, stages before it included, in order.",
+            "items": {
+              "$ref": "#/components/schemas/ItemCheck"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "read_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read At"
+          },
+          "read_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the notes couldn't be read just now, when they couldn't.",
+            "title": "Read Note"
+          },
+          "ready": {
+            "title": "Ready",
+            "type": "boolean"
+          },
+          "request": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StageRequestView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The deal's request waiting on the Head of Sales, if there is one."
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          },
+          "stage_label": {
+            "title": "Stage Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stage",
+          "stage_label",
+          "exempt",
+          "items",
+          "ready",
+          "read_at",
+          "read_note",
+          "request",
+          "can_ask",
+          "can_move_anyway",
+          "can_approve"
+        ],
+        "title": "Readiness",
         "type": "object"
       },
       "RecordLink": {
@@ -42027,6 +42367,119 @@
           "built_in"
         ],
         "title": "StageRead",
+        "type": "object"
+      },
+      "StageRequestView": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "deal_id": {
+            "format": "uuid",
+            "title": "Deal Id",
+            "type": "string"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "decided_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "decision_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Note"
+          },
+          "from_stage": {
+            "title": "From Stage",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "requested_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "enum": [
+              "waiting",
+              "approved",
+              "declined",
+              "withdrawn",
+              "moved_anyway"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "to_label": {
+            "title": "To Label",
+            "type": "string"
+          },
+          "to_stage": {
+            "title": "To Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "deal_id",
+          "from_stage",
+          "to_stage",
+          "to_label",
+          "missing",
+          "reason",
+          "requested_by",
+          "status",
+          "decided_by",
+          "decision_note",
+          "created_at",
+          "decided_at"
+        ],
+        "title": "StageRequestView",
         "type": "object"
       },
       "StageRow": {
@@ -52844,6 +53297,30 @@
             }
           },
           {
+            "description": "Only deals whose MEDDPICC is behind what their stage asks.",
+            "in": "query",
+            "name": "meddpicc_pending",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Only deals whose MEDDPICC is behind what their stage asks.",
+              "title": "Meddpicc Pending",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Only deals with a move waiting on the Head of Sales.",
+            "in": "query",
+            "name": "waiting_on_head_of_sales",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Only deals with a move waiting on the Head of Sales.",
+              "title": "Waiting On Head Of Sales",
+              "type": "boolean"
+            }
+          },
+          {
             "in": "query",
             "name": "account_id",
             "required": false,
@@ -53185,6 +53662,66 @@
         ]
       }
     },
+    "/api/v2/deals/{deal_id}/meddpicc/read": {
+      "post": {
+        "description": "Have Beacon AI read the deal's notes now, if they've changed since the last read, then say where the move stands.",
+        "operationId": "read_deal_notes",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Deal Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "stage",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Stage"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Readiness"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Deal Notes",
+        "tags": [
+          "meddpicc"
+        ]
+      }
+    },
     "/api/v2/deals/{deal_id}/meetings": {
       "get": {
         "description": "The deal's meetings: what's coming up, and what happened at each call, with who was there, who spoke, tl;dv's\nnotes, the next steps and the result. A recorded call shows once, as its calendar meeting.",
@@ -53273,6 +53810,66 @@
         ]
       }
     },
+    "/api/v2/deals/{deal_id}/readiness": {
+      "get": {
+        "description": "What moving the deal to ``stage`` asks (its own stage when left out), and where the AE's levels and the notes stand on each.",
+        "operationId": "get_deal_readiness",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Deal Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "stage",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Stage"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Readiness"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Deal Readiness",
+        "tags": [
+          "meddpicc"
+        ]
+      }
+    },
     "/api/v2/deals/{deal_id}/stage-notes": {
       "get": {
         "description": "Every note left on the way into a stage, newest first.",
@@ -53318,6 +53915,60 @@
         "summary": "Get Deal Stage Notes",
         "tags": [
           "deals"
+        ]
+      }
+    },
+    "/api/v2/deals/{deal_id}/stage-requests": {
+      "post": {
+        "description": "Ask the Head of Sales to let a move through that's short of what its stage asks.",
+        "operationId": "ask_to_move",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Deal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskToMove"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StageRequestView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ask To Move",
+        "tags": [
+          "meddpicc"
         ]
       }
     },
@@ -57759,6 +58410,57 @@
         "summary": "Set My Preference",
         "tags": [
           "me"
+        ]
+      }
+    },
+    "/api/v2/meddpicc/pending": {
+      "get": {
+        "description": "An AE's deals whose MEDDPICC is behind their stage (yours when no one's named), as the morning reminder lists them.",
+        "operationId": "list_pending_meddpicc",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "owner",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Owner"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PendingDeals"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Pending Meddpicc",
+        "tags": [
+          "meddpicc"
         ]
       }
     },
@@ -70392,6 +71094,103 @@
         "summary": "Save Sourcing Windows",
         "tags": [
           "sourcing"
+        ]
+      }
+    },
+    "/api/v2/stage-requests/{request_id}/decline": {
+      "post": {
+        "description": "The deal stays where it is, and its AE is told what to do first. Approving is the move itself, through the deals API.",
+        "operationId": "decline_move",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Decline"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StageRequestView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decline Move",
+        "tags": [
+          "meddpicc"
+        ]
+      }
+    },
+    "/api/v2/stage-requests/{request_id}/withdraw": {
+      "post": {
+        "operationId": "withdraw_move",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StageRequestView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Withdraw Move",
+        "tags": [
+          "meddpicc"
         ]
       }
     },

@@ -127,12 +127,13 @@ describe("deals", () => {
     expect(screen.getByRole("link", { name: "Open" })).toHaveAttribute("href", "/deals/d2?tab=cycle");
   });
 
-  it("asks for MEDDPICC with what happened and what's open, and goes to its tab", () => {
-    const source = { deal_id: "d3", deal_name: "Acme", stage_label: "POC WIP", happened: "Meeting held", at: "2026-11-01T15:00:00Z", looked_at: null, gaps: ["Champion", "Metrics", "Paper Process", "Competition"] };
+  it("lists what the stage asks that the deal is short of, and goes to its tab to work down the list", () => {
+    const gaps = ["Champion: Validated needed, you have Identified", "Metrics: Validated needed, the notes back Identified", "Budget: Validated needed, you have Not started", "Paper Process: Identified needed, you have Not started"];
+    const source = { deal_id: "d3", deal_name: "Acme", stage_label: "POC WIP", happened: "Moved to POC WIP", at: "2026-11-01T15:00:00Z", looked_at: null, gaps };
     show({ kind: "meddpicc", source } as never);
-    expect(screen.getByText("Acme · Update MEDDPICC")).toBeInTheDocument();
-    expect(screen.getByText(/^Meeting held .* · Still open: Champion, Metrics, Paper Process \+1$/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Update" })).toHaveAttribute("href", "/deals/d3?tab=meddpicc");
+    expect(screen.getByText("Acme · MEDDPICC pending")).toBeInTheDocument();
+    expect(screen.getByText(/^Moved to POC WIP .* · Champion: Validated needed, you have Identified; Metrics: .*; Budget: .* \+1$/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Update" })).toHaveAttribute("href", "/deals/d3?tab=meddpicc&pending=1");
   });
 });
 

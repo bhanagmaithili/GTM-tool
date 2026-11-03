@@ -217,6 +217,8 @@ class DealCycleSettingsRecord(Base):
     # Given edit access to every deal folder, so the files survive staff changes.
     document_editors: Mapped[list[str]] = mapped_column(JSONB, default=list)
     last_watch_on: Mapped[date | None] = mapped_column(Date)
+    # The morning the MEDDPICC reminder last went (gtm.modules.meddpicc.digest).
+    meddpicc_digest_on: Mapped[date | None] = mapped_column(Date)
     # Nothing from before the deal cycle went live gets reminders or decisions asked of it.
     started_at: Mapped[datetime | None] = mapped_column(DateTime)
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

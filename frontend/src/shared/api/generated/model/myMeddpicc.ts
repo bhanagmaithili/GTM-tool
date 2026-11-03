@@ -7,14 +7,15 @@
 import type { MyMeddpiccLookedAt } from './myMeddpiccLookedAt';
 
 export interface MyMeddpicc {
+  /** When it moved there. */
   at: string;
   deal_id: string;
   deal_name: string;
-  /** What's still weak, most wanted first. */
+  /** What the stage asks that it doesn't have: "Champion: Validated needed, you have Identified". */
   gaps: string[];
-  /** What MEDDPICC hasn't caught up with: "Meeting held", "Email from them", "Moved to POC WIP"… */
+  /** The stage whose MEDDPICC it's behind: "Moved to POC WIP". */
   happened: string;
-  /** When it was last updated, if ever. */
+  /** When its MEDDPICC was last updated, if ever. */
   looked_at: MyMeddpiccLookedAt;
   stage_label: string;
 }

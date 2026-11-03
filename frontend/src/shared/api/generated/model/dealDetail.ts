@@ -89,6 +89,8 @@ export interface DealDetail {
   latest_note?: DealDetailLatestNote;
   marketing_source: DealDetailMarketingSource;
   meddpicc: Meddpicc;
+  /** What the deal's stage asks of MEDDPICC that it doesn't have yet, in words. Empty when it's caught up, or its stage isn't reminded about. */
+  meddpicc_pending?: string[];
   meddpicc_score: DealDetailMeddpiccScore;
   meeting_booked_from: DealDetailMeetingBookedFrom;
   meeting_booked_with: DealDetailMeetingBookedWith;
@@ -120,5 +122,7 @@ export interface DealDetail {
   updated_at: string;
   use_case: string[];
   value: DealDetailValue;
+  /** Its AE has asked the Head of Sales to let a move through. */
+  waiting_on_head_of_sales?: boolean;
   watch_until?: DealDetailWatchUntil;
 }

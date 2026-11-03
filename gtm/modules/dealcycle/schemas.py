@@ -181,10 +181,10 @@ class MyMeddpicc(BaseModel):
     deal_id: uuid.UUID
     deal_name: str
     stage_label: str
-    happened: str = Field(description='What MEDDPICC hasn\'t caught up with: "Meeting held", "Email from them", "Moved to POC WIP"…')
-    at: UtcDatetime
-    looked_at: UtcDatetime | None = Field(description="When it was last updated, if ever.")
-    gaps: list[str] = Field(description="What's still weak, most wanted first.")
+    happened: str = Field(description='The stage whose MEDDPICC it\'s behind: "Moved to POC WIP".')
+    at: UtcDatetime = Field(description="When it moved there.")
+    looked_at: UtcDatetime | None = Field(description="When its MEDDPICC was last updated, if ever.")
+    gaps: list[str] = Field(description='What the stage asks that it doesn\'t have: "Champion: Validated needed, you have Identified".')
 
 
 class MyDealCycle(BaseModel):

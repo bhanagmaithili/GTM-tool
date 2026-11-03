@@ -57,21 +57,20 @@ function closeDateParts(item: ItemOf<"close_date">, ctx: RowContext): RowParts {
 
 function meddpiccParts(item: ItemOf<"meddpicc">, ctx: RowContext): RowParts {
   const row = item.source;
-  const href = `/deals/${row.deal_id}?tab=meddpicc`;
+  const href = `/deals/${row.deal_id}?tab=meddpicc&pending=1`;
   const more = row.gaps.length > 3 ? ` +${row.gaps.length - 3}` : "";
-  const title = `${row.deal_name} · Update MEDDPICC`;
+  const title = `${row.deal_name} · MEDDPICC pending`;
   return {
     kind: "meddpicc",
     mark: <ClipboardCheck />,
     title,
     href,
-    subtitle: `${row.happened} ${formatRelative(row.at, ctx.now)} · Still open: ${row.gaps.slice(0, 3).join(", ")}${more}`,
+    subtitle: `${row.happened} ${formatRelative(row.at, ctx.now)} · ${row.gaps.slice(0, 3).join("; ")}${more}`,
     primary: (ink) => (
       <PrimaryLink to={href} ink={ink}>
         Update
       </PrimaryLink>
     ),
-    menu: <MenuItem onSelect={() => ctx.meddpiccReviewed(row.deal_id)}>Nothing new</MenuItem>,
     label: `${title}, ${row.happened}`,
   };
 }

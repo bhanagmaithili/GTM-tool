@@ -22,6 +22,8 @@ from gtm.modules.engagement import service as engagement
 from gtm.modules.engagement.schemas import EngagementBrief, EngagementCount
 from gtm.modules.engagement.summary import STATES, Summary
 from gtm.modules.intent import alerts as intent_alerts
+from gtm.modules.meddpicc import readiness
+from gtm.modules.meddpicc import requests as stage_requests
 from gtm.modules.deals.stages import FUNNEL_KEYS, PipelineSettings
 from gtm.modules.deals.stages import load as load_settings
 from gtm.modules.deals.vocabulary import ENTITY
@@ -71,6 +73,8 @@ class Card:
     latest_note: LatestStageNote | None = None  # the card's tooltip
     blink: Any = None  # the alert the blinker's showing, if it should blink
     flags: dict[str, Any] = field(default_factory=dict)
+    meddpicc_pending: list[str] = field(default_factory=list)  # what its stage asks of MEDDPICC that it doesn't have
+    waiting_on_head_of_sales: bool = False  # a move the AE asked the Head of Sales to let through
 
     def __getattr__(self, name: str) -> Any:
         # Row attributes (stage, tags, next_step, ...) read straight through.
@@ -114,7 +118,9 @@ async def load_cards(session: AsyncSession, settings: PipelineSettings, *, accou
         stmt = stmt.where(DealRecord.id == deal_id)
     now = utc_now_naive()
     closed = settings.closed_ids
-    dated = picklists.with_flag(await picklists.options(session, ENTITY, "stage_rules"), "shows_close_date")
+    stage_rules = await picklists.options(session, ENTITY, "stage_rules")
+    dated = picklists.with_flag(stage_rules, "shows_close_date")
+    gates = readiness.build(settings, stage_rules)
     sources = {option.value for option in await picklists.options(session, ENTITY, "source")}
     cards = []
     for deal, account_name, owner_user, sdr_user, count in (await session.execute(stmt)).all():
@@ -133,7 +139,11 @@ async def load_cards(session: AsyncSession, settings: PipelineSettings, *, accou
             shows_close_date=deal.stage in dated,
             source_choice=deal.source if deal.source in sources else UNKNOWN_SOURCE,
             flags=meddpicc.flag_matrix(deal.qualification, now=now),
+            meddpicc_pending=[item.problem() for item in readiness.pending(deal.qualification, gates, deal.stage)],
         ))  # fmt: skip
+    waiting = await stage_requests.waiting(session, [card.deal.id for card in cards])
+    for card in cards:
+        card.waiting_on_head_of_sales = card.deal.id in waiting
     return cards
 
 
@@ -173,6 +183,7 @@ def to_card(card: Card) -> dict[str, Any]:
         "tags": card.tags, "contact_count": card.contact_count, "last_activity_at": d.last_activity_at,
         "engagement": card.engagement, "commit": card.commit,
         "meddpicc_score": meddpicc.score(d.qualification), "forecast_category": card.flags["forecast_category"],
+        "meddpicc_pending": card.meddpicc_pending, "waiting_on_head_of_sales": card.waiting_on_head_of_sales,
         "source": d.source, "geography": d.geography, "region": region(d.geography),
         "is_marketing_lead": bool(d.is_marketing_lead), "marketing_source": d.marketing_source,
         "use_case": [str(item) for item in d.use_case or [] if item], "created_at": d.created_at, "updated_at": d.updated_at,

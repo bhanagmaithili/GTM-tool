@@ -34,6 +34,7 @@ celery_app = Celery(
         "app.tasks.sourcing",
         "app.tasks.deal_cycle",
         "app.tasks.feedback",
+        "app.tasks.meddpicc",
         # Sweeps expired rows out of zippy_generated_docs. Pulls in
         # zippy_docs.storage only (model + session), never the document
         # generators — the worker still has no reason to import python-docx.
@@ -268,6 +269,11 @@ celery_app.conf.update(
         "deal-cycle-tick": {
             "task": "app.tasks.deal_cycle.deal_cycle_tick",
             "schedule": 60,
+        },
+        # Each morning from 06:00 PT: MEDDPICC pending, one list per AE, after reading the notes that changed.
+        "meddpicc-morning": {
+            "task": "app.tasks.meddpicc.meddpicc_morning",
+            "schedule": 900,
         },
         # The AI read of new feedback. Does nothing until an approver turns it on in Settings → Feedback.
         "feedback-tick": {

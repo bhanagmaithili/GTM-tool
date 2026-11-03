@@ -3187,6 +3187,16 @@ async def refresh_system_tasks_for_entity(session: AsyncSession, entity_type: st
         session.add(deal)
 
 
+async def _meddpicc_allows(session: AsyncSession, deal: Deal, stage: str) -> None:
+    """An accepted move is still the rep's move, so it needs what the stage asks of MEDDPICC, as every move does."""
+    from app.core.exceptions import ValidationError
+    from gtm.modules.meddpicc import readiness
+
+    gates = await readiness.load(session)
+    if short := readiness.shortfalls(deal.qualification, gates, deal.stage, stage):
+        raise ValidationError(f"{gates.label(stage)} needs more MEDDPICC first: {'; '.join(item.problem() for item in short)}. Update it on the deal, or move it from the deal page to ask the Head of Sales.")
+
+
 async def apply_task_action(
     session: AsyncSession,
     task: Task,
@@ -3214,6 +3224,7 @@ async def apply_task_action(
             raise ValueError(f"Invalid deal stage: {payload.get('stage')!r}")
         repo = DealRepository(session)
         deal = await repo.get_or_raise(deal_id)
+        await _meddpicc_allows(session, deal, stage)
         previous_stage = deal.stage
         # Audit rows BEFORE repo.update (which commits): the stage write and
         # its history land in one transaction. deal_stage_history is the ONLY
@@ -3599,6 +3610,7 @@ async def apply_task_action(
             raise ValueError(f"Invalid target_stage: {payload.get('target_stage')!r}")
         repo = DealRepository(session)
         deal = await repo.get_or_raise(deal_id)
+        await _meddpicc_allows(session, deal, target_stage)
         previous_stage = deal.stage
         # Audit rows BEFORE repo.update (which commits) — same one-transaction
         # rule as every stage write: no history row, no outcome metrics.

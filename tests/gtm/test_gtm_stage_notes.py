@@ -27,6 +27,16 @@ from gtm.platform import picklists
 from gtm.platform.errors import Unprocessable
 from tests.gtm.factories import bearer, make_account, make_deal, make_user, token_for
 
+
+@pytest.fixture(autouse=True)
+def _meddpicc_asks_nothing(monkeypatch):
+    """What a stage asks of MEDDPICC before a move has its own tests (test_gtm_meddpicc_moves.py)."""
+    from unittest.mock import AsyncMock
+
+    from app.api.v1.endpoints import deals as classic_deals
+
+    monkeypatch.setattr(classic_deals, "_check_meddpicc", AsyncMock())
+
 TODAY = date.today()
 NOW = datetime.utcnow()
 TEXT = "They went quiet after the pricing call last week."

@@ -57,6 +57,8 @@ class DealCard(BaseModel):
     commit: bool
     meddpicc_score: int | None
     forecast_category: Forecast
+    meddpicc_pending: list[str] = Field(default_factory=list, description="What the deal's stage asks of MEDDPICC that it doesn't have yet, in words. Empty when it's caught up, or its stage isn't reminded about.")
+    waiting_on_head_of_sales: bool = Field(False, description="Its AE has asked the Head of Sales to let a move through.")
     source: str | None
     geography: str | None
     region: str = Field(description="India, America or Rest of the World; empty when unset.")
@@ -129,6 +131,7 @@ class DealOptions(BaseModel):
     meeting_from: list[PicklistOption]
     meddpicc_levels: list[PicklistOption]
     meddpicc_dimensions: list[PicklistOption]
+    meddpicc_definitions: list[PicklistOption] = Field(description='What each level means for each item: value "<item>:<level>", the hint is the definition.')
     email_templates: list[PicklistOption] = Field(description="Email starters: the hint's first line is the subject; {account} and {ae} are filled in.")
     zippy_documents: list[PicklistOption] = Field(description="Create with Zippy: the hint is the request; {account}, {stage}, {ae}, {value} are filled in.")
     tags: list[str]
@@ -140,12 +143,16 @@ class MeddpiccDimension(BaseModel):
     label: str
     level: int
     flag: Flag
+    scored: bool = Field(True, description="Counts in the score and the forecast. Compelling Event and Budget don't: stage rules ask for them, nothing else.")
     notes: str | None
     summary: str | None
     updated_at: UtcDatetime | None
     contact_name: str | None
     ai_reason: str | None
     ai_confidence: str | None
+    supports: int | None = Field(None, description="The level Beacon AI's latest read says the notes back; None when the notes changed since, or there's been no read.")
+    supports_why: str | None = None
+    supports_sources: list[str] = Field(default_factory=list, description='Where it saw it: "Call, 2026-10-30".')
 
 
 class Meddpicc(BaseModel):

@@ -12,6 +12,7 @@ import { colorOf } from "@/shared/lib/picklists";
 import { Avatar, Tag, Tooltip } from "@/shared/ui";
 import { Blinker } from "@/features/intent/HighIntent";
 import { StageNoteHint } from "./DealStageNotes";
+import { MeddpiccTags } from "./MeddpiccTag";
 import { isPast, shortDate, showsCloseDate } from "./dealSignals";
 
 interface Props {
@@ -95,6 +96,7 @@ export function DealCard({ deal, options, now, selected, active = false, onSelec
           </Tooltip>
         ) : null}
         {deal.commit ? <Tag color="green">Commit</Tag> : null}
+        <MeddpiccTags deal={deal} />
       </div>
 
       {deal.next_step ? (
