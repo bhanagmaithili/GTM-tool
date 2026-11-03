@@ -59,3 +59,16 @@ async def stored(session: Any) -> tuple[Any, Any]:
     """The saved partner stages and funnel, or None for each that's never been saved."""
     row = (await session.execute(select(_settings.c.partner_stage_settings, _settings.c.partner_funnel_config).where(_settings.c.id == 1))).first()
     return (row.partner_stage_settings, row.partner_funnel_config) if row else (None, None)
+
+
+async def ids(session: Any) -> set[str]:
+    """The partner pipeline's stage ids, whichever workspace is asking."""
+    saved, _funnel = await stored(session)
+    rows = saved if isinstance(saved, list) and saved else DEFAULT_STAGES
+    return {str(row.get("id")) for row in rows if isinstance(row, dict) and row.get("id")}
+
+
+async def own_rules(session: Any, rules: list[Any], workspace: str) -> list[Any]:
+    """One stage rules list serves both pipelines (spec 46.5): Partnerships gets its own stages' rules, Sales every other one."""
+    partner = await ids(session)
+    return [rule for rule in rules if (rule.value in partner) == (workspace == "partner")]

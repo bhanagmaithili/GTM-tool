@@ -89,7 +89,7 @@ def _new_id(label: str, taken: set[str], prefix: str = "") -> str:
     return value
 
 
-def _stages(incoming: list[StageWrite], current: list[deal_stages.Stage], prefix: str = "") -> list[tuple[StageWrite, dict[str, str]]]:
+def _stages(incoming: list[StageWrite], current: list[deal_stages.Stage], prefix: str = "", reserved: frozenset[str] = frozenset()) -> list[tuple[StageWrite, dict[str, str]]]:
     """Each stage as it will be stored, paired with what was sent; ids only ever come from the server."""
     if not incoming:
         raise Unprocessable("Keep at least one stage.")
@@ -105,7 +105,7 @@ def _stages(incoming: list[StageWrite], current: list[deal_stages.Stage], prefix
         stage_id = (stage.id or "").strip()
         if stage_id and stage_id not in known:
             raise Unprocessable(f"“{label}” isn't a stage any more. Reload and try again.")
-        stage_id = stage_id or _new_id(label, taken | set(known), prefix)
+        stage_id = stage_id or _new_id(label, taken | set(known) | reserved, prefix)
         if stage_id in taken:
             raise Unprocessable(f"“{label}” is in the list twice.")
         taken.add(stage_id)
@@ -182,7 +182,7 @@ async def save(session: AsyncSession, body: PipelineWrite, actor_id: uuid.UUID) 
     defaults = (partner_stages.DEFAULT_STAGES, partner_stages.DEFAULT_FUNNEL) if partner else (deal_stages.DEFAULT_STAGES, deal_stages.DEFAULT_FUNNEL)
     current = deal_stages.normalize_stages(getattr(row, stage_column) if row else None, defaults[0])
     # A new partner stage's id starts p_ too, so it can never be read as a sales stage.
-    saved = _stages(body.stages, current, "p_" if partner else "")
+    saved = _stages(body.stages, current, "p_" if partner else "", frozenset() if partner else frozenset(await partner_stages.ids(session)))
     ids = {stored["id"] for _, stored in saved}
     removed = [stage for stage in current if stage.id not in ids]
     if any(stage.id == BUILT_IN for stage in removed):

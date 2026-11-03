@@ -16,10 +16,11 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
+from gtm.modules.deals import partner_stages
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.deals.vocabulary import CLOSE_REASONS, ENTITY
 from gtm.modules.sourcing.models import CommentAudioRecord
-from gtm.platform import picklists
+from gtm.platform import picklists, workspace
 from gtm.platform.db import Base
 from gtm.platform.errors import NotFound, Unprocessable
 
@@ -73,7 +74,8 @@ def _clean(value: str | None) -> str | None:
 
 
 async def stages_needing_note(session: AsyncSession) -> frozenset[str]:
-    return picklists.with_flag(await picklists.options(session, ENTITY, "stage_rules"), "needs_note")
+    rules = await partner_stages.own_rules(session, await picklists.options(session, ENTITY, "stage_rules"), workspace.current(session))
+    return picklists.with_flag(rules, "needs_note")
 
 
 def reasons() -> frozenset[str]:

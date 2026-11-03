@@ -233,3 +233,15 @@ async def test_each_pipeline_gets_its_own_stage_rules(api, db_session):
     assert all(rule["flags"].get("needs_note") for rule in partner)
     assert next(rule for rule in partner if rule["value"] == "p_lost")["flags"]["counts_as_lost"] is True
     assert sales and not any(rule["value"].startswith("p_") for rule in sales)
+
+
+async def test_partner_closed_lanes_need_a_stage_note_and_sales_is_unchanged(db_session):
+    from gtm.modules.deals import stage_notes
+
+    sales = await stage_notes.stages_needing_note(db_session)
+    assert not any(stage.startswith("p_") for stage in sales) and "closed_lost" in sales
+    workspace.scope(db_session, "partner")
+    try:
+        assert await stage_notes.stages_needing_note(db_session) == {"p_signed", "p_not_a_fit", "p_on_hold", "p_lost", "p_dormant"}
+    finally:
+        workspace.scope(db_session, "sales")
