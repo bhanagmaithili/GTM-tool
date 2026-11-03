@@ -9,6 +9,7 @@ from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.outreach import message_check
+from gtm.modules.outreach.delivery import DONE_BY_HAND
 from gtm.modules.outreach.models import OutreachDraftRecord
 from gtm.modules.outreach.vocabulary import OPEN_DRAFT
 from gtm.modules.sequences.merge import render
@@ -52,7 +53,8 @@ async def close_for_run(session: AsyncSession, run_id: uuid.UUID, run_status: st
     status = "skipped" if run_status == "skipped" else "sent" if run_status in ("sent", "done") else None
     if status is None:
         return
-    await session.execute(update(_d).where(_d.run_id == run_id, _d.status.in_(OPEN_DRAFT)).values(status=status, updated_at=at, **({"sent_at": at} if status == "sent" else {})))
+    # A step that's done with its words still open was done some other way, by hand.
+    await session.execute(update(_d).where(_d.run_id == run_id, _d.status.in_(OPEN_DRAFT)).values(status=status, updated_at=at, delivery_state=DONE_BY_HAND if status == "sent" else None, **({"sent_at": at} if status == "sent" else {})))
 
 
 async def close_for_enrollment(session: AsyncSession, enrollment_id: uuid.UUID, at: datetime) -> None:

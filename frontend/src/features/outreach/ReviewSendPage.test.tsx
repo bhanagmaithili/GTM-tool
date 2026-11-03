@@ -231,13 +231,12 @@ describe("Review & send", () => {
     expect(screen.queryByRole("button", { name: /Approve/ })).toBeNull();
   });
 
-  it("offers another try after a failed send", async () => {
-    api.retry.mockResolvedValue({});
-    api.data = page({ due_today: [card({ status: "failed", error: "Gmail couldn't send it (400)." })] });
+  it("offers Retry after a failed send", async () => {
+    api.data = page({ needs_you: [card({ status: "failed", error: "Gmail said no.", delivery_state: "needs_you", delivery_reason: "Gmail didn't accept it." })] });
     show();
     openCard();
-    fireEvent.click(screen.getByRole("button", { name: /Try again/ }));
-    await waitFor(() => expect(api.retry).toHaveBeenCalledWith("d1"));
+    expect(await screen.findByRole("button", { name: /Retry/ })).toBeTruthy();
+    expect(screen.getAllByText(/Gmail didn't accept it/).length).toBeGreaterThan(0);
   });
 
   it("marks a bounced email in what went today", () => {

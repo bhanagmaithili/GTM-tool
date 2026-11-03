@@ -7,13 +7,15 @@ import { formatDateTime, formatRelative } from "@/shared/lib/format";
 import { useNow } from "@/shared/lib/useNow";
 import { Badge, Tag, Tooltip } from "@/shared/ui";
 import { DraftPanel } from "./DraftPanel";
-import { goesOut } from "./goesOut";
+import { clockTime, goesOut } from "./goesOut";
 
 const ICON: Record<string, typeof Mail> = { email: Mail, reply_email: Mail, linkedin_connect: Linkedin, linkedin_message: Linkedin, reply_linkedin: Linkedin, call_task: Phone };
 const WATCHTOWER_TONE: Record<string, "neutral" | "info" | "success" | "danger"> = { Waiting: "neutral", Sent: "info", Accepted: "success", Failed: "danger" };
 
 function whenText(card: DraftCard, now: Date): string | null {
   if (card.sent_at) return `Sent ${formatRelative(card.sent_at, now)}`;
+  if (card.delivery_state === "needs_you") return "Needs you";
+  if (card.delivery_state === "retrying" && card.next_attempt_at) return `Retrying at ${clockTime(card.next_attempt_at, now)}`;
   if (card.capacity_wait && !card.scheduled_for) return "Waiting for its inbox";
   if (card.watchtower === "Waiting") return null;
   if (card.status === "approved" || card.status === "scheduled") return card.scheduled_for && (card.status === "scheduled" || card.capacity_wait) ? goesOut(card.scheduled_for, now) : "Approved";

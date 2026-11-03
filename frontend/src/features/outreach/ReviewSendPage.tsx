@@ -160,6 +160,9 @@ export default function ReviewSendPage() {
             <CampaignStarts starts={data.starts} onChanged={refresh} />
             <PausedCampaigns paused={data.paused} onChanged={refresh} />
             {data.waiting_for_room ? <p className="text-xs text-fg-muted">{formatNumber(data.waiting_for_room)} waiting for room in your day. They start on their own as your inboxes free up.</p> : null}
+            <Section title="Needs you" count={data.needs_you?.length ?? 0} hint="These can't go without you.">
+              {data.needs_you?.map((card) => row(card))}
+            </Section>
             <Section title="Replies to answer" count={data.replies.length} tour="review-replies">
               {data.replies.map((card, index) => row(card, false, `reply-row-${index}`))}
             </Section>

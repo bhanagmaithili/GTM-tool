@@ -60,6 +60,9 @@ class FakeGmail:
     def connect_url(self, state: str) -> str:
         return f"https://google.test/auth?state={state}"
 
+    async def sent_to(self, access_token: str, address: str, subject: str) -> bool:
+        return any(item["message"]["To"] == address and subject in (item["message"]["Subject"] or "") for item in self.sent)
+
     async def exchange_code(self, code: str, now: datetime) -> Tokens:
         return Tokens(f"access-{code}", now + timedelta(hours=1), self.refresh_token, ["gmail.send"])
 
@@ -542,14 +545,18 @@ async def test_a_gmail_hiccup_tries_again_and_gives_the_count_back(db_session, g
     gmail.fail_send = GmailError("Gmail couldn't send it (500).", status=500)
     await tick(db_session, gmail, moment())
     await fresh(db_session, draft)
-    assert draft.status == "scheduled" and draft.claimed_at is None and draft.scheduled_for == moment() + timedelta(minutes=10)
+    assert draft.status == "scheduled" and draft.claimed_at is None and draft.scheduled_for == moment() + timedelta(minutes=30)
+    assert (draft.delivery_state, draft.next_attempt_at) == ("retrying", moment() + timedelta(minutes=30)) and "Gmail didn't accept" in draft.reason_text
     inbox = await db_session.get(_i, draft.outreach_inbox_id)
     assert inbox.sent_today == 0 and inbox.last_error
     run = await db_session.get(RunRecord, draft.run_id)
     assert run.status == "waiting"
     gmail.fail_send = None
     inbox.next_send_at = None
-    assert (await tick(db_session, gmail, moment() + timedelta(minutes=10)))["sent"] == 1
+    assert (await tick(db_session, gmail, moment() + timedelta(minutes=29)))["sent"] == 0
+    assert (await tick(db_session, gmail, moment() + timedelta(minutes=30)))["sent"] == 1
+    await fresh(db_session, draft)
+    assert (draft.status, draft.delivery_state, draft.next_attempt_at) == ("sent", None, None)
 
 
 async def test_after_three_failures_or_a_permanent_one_a_rep_decides(db_session, gmail):
@@ -562,7 +569,7 @@ async def test_after_three_failures_or_a_permanent_one_a_rep_decides(db_session,
     run = await db_session.get(RunRecord, draft.run_id)
     assert run.status == "attention"
     review = await page.build(db_session, rep, None, "UTC", moment())
-    assert [card.id for card in review.due_today + review.overdue] == [draft.id]
+    assert [card.id for card in review.needs_you] == [draft.id] and review.needs_you[0].delivery_state == "needs_you"
     gmail.fail_send = None
     card = await actions.retry(db_session, rep, draft.id, moment())
     assert card.status == "approved" and card.error is None and (await db_session.get(RunRecord, draft.run_id)).status == "waiting"

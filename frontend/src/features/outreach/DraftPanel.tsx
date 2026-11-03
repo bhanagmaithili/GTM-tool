@@ -1,17 +1,20 @@
-import { Copy, ExternalLink, Phone, RefreshCw, SkipForward, Trash2 } from "lucide-react";
+import { Copy, ExternalLink, Phone, SkipForward, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import type { DraftCard, DraftDetail } from "@/shared/api/generated/model";
 import {
-  approveOutreachDraft, discardOutreachDraft, editOutreachDraft, markOutreachDraftSent, openOutreachDraft, readOutreachDraftTone, regenerateOutreachDraft, retryOutreachDraft, skipOutreachDraft, unapproveOutreachDraft,
+  approveOutreachDraft, discardOutreachDraft, editOutreachDraft, markOutreachDraftSent, openOutreachDraft, readOutreachDraftTone, regenerateOutreachDraft, skipOutreachDraft, unapproveOutreachDraft,
 } from "@/shared/api/generated/outreach/outreach"; // prettier-ignore
 import { isApiError } from "@/shared/api/http";
 import { Button, Field, Input, Kbd, MessageEditor, Textarea, toast } from "@/shared/ui";
 import { MessageCheckBox } from "@/features/reach/MessageCheckBox";
 import { CONNECT_LIMIT, messageRows } from "@/features/reach/reach";
 import { SendingFrom, SignedWith } from "@/features/reach/SendingFrom";
+import { cn } from "@/shared/lib/cn";
 import { useToneGate } from "@/features/reach/useToneGate";
 import { useWatchtowerGate } from "@/features/reach/WatchtowerUpdate";
+import { deliveryLine } from "@/features/delivery/deliveryWords";
+import { NeedsYouActions } from "@/features/delivery/NeedsYouActions";
 import { Context, Regenerate } from "./DraftContext";
 import { PauseCampaignButton } from "./PauseCampaignButton";
 import { SendManually } from "./SendManually";
@@ -159,8 +162,16 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
             {card.status === "draft" && card.send_note ? <p className="rounded-md border border-line bg-surface-overlay px-3 py-2 text-sm text-fg">{card.send_note}</p> : null}
           </>
         )}
+        {card.delivery_state === "needs_you" || card.delivery_state === "retrying" ? (
+          <p role="status" className={cn("rounded-md px-3 py-2 text-sm text-fg", card.delivery_state === "needs_you" ? "bg-danger-soft" : "bg-warning-soft")}>
+            {deliveryLine({ state: card.delivery_state, channel: card.channel, reason: card.delivery_reason, next_attempt_at: card.next_attempt_at, attempt: card.attempt, attempts_max: card.attempts_max })}
+          </p>
+        ) : null}
         {readOnly ? null : (
           <div className="flex flex-wrap items-center gap-1.5">
+            {card.delivery_state === "needs_you" ? (
+              <NeedsYouActions step={{ id: card.id, channel: card.channel, name: card.contact.name ?? "them", email: card.contact.email, linkedin_url: card.contact.linkedin_url, subject: card.subject, body: card.body, reason_code: card.reason_code }} onDone={onDone} />
+            ) : null}
             {editable ? (
               <>
                 <Button size="sm" variant="primary" data-tour="draft-approve" disabled={busy || !approvable} onClick={() => void approve()}>
@@ -169,7 +180,7 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
                 <Regenerate busy={busy} onGo={(instruction) => void act(() => regenerateOutreachDraft(card.id, { instruction: instruction || null }), "It couldn't be rewritten")} />
               </>
             ) : null}
-            {card.status === "approved" || card.status === "scheduled" ? (
+            {(card.status === "approved" || card.status === "scheduled") && card.delivery_state !== "needs_you" ? (
               <>
                 {card.watchtower === "Waiting" ? (
                   <span className="text-xs text-fg-muted">{card.send_note ?? "Waiting for Watchtower to send it from your LinkedIn."}</span>
@@ -202,18 +213,13 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
                 </Button>
               </>
             ) : null}
-            {card.status === "failed" ? (
-              <Button size="sm" variant="primary" disabled={busy} onClick={() => void act(() => retryOutreachDraft(card.id), "It couldn't be tried again")}>
-                <RefreshCw aria-hidden className="size-3.5" /> Try again
-              </Button>
-            ) : null}
             {card.status !== "sent" ? <PauseCampaignButton enrollmentId={card.enrollment_id} name={card.contact.name} account={card.account ? { id: card.account.id, name: card.account.name } : undefined} disabled={busy} onChanged={onDone} /> : null}
-            {card.status === "draft" || card.status === "held" || card.status === "failed" ? (
+            {card.status === "draft" || card.status === "held" ? (
               <>
                 <Button data-tour="draft-skip" size="sm" variant="ghost" disabled={busy} onClick={() => void act(() => skipOutreachDraft(card.id), "It wasn't skipped", onDone)}>
                   <SkipForward aria-hidden className="size-3.5" /> Skip step
                 </Button>
-                {card.channel !== "call_task" && card.status !== "failed" ? (
+                {card.channel !== "call_task" ? (
                   <Button size="sm" variant="ghost" disabled={busy} onClick={() => void act(() => discardOutreachDraft(card.id), "It wasn't discarded")}>
                     <Trash2 aria-hidden className="size-3.5" /> Discard
                   </Button>

@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.linkedin_send import queue as linkedin_queue, settings as linkedin_settings
-from gtm.modules.outreach import draft_check, drafter, inbox_limits, linkedin_touch, making, own_mailbox, page, sender, system_tasks, tone_read, touches
+from gtm.modules.outreach import delivery, draft_check, drafter, inbox_limits, linkedin_touch, making, own_mailbox, page, sender, system_tasks, tone_read, touches
 from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord
 from gtm.modules.outreach.schemas import BulkApprove, BulkResult, BulkSkipped, DraftCard, DraftDetail, DraftEdit, ManualSend, RegenerateDraft, ToneReadResult
 from gtm.modules.outreach.vocabulary import CONNECT_NOTE_LIMIT, EMAIL_CHANNELS, LINKEDIN_CHANNELS, MAX_LINKS, REPLY_EMAIL, WRITTEN_CHANNELS, link_count
@@ -78,7 +78,8 @@ async def _reads_right(session: AsyncSession, draft: OutreachDraftRecord, now: d
 
 
 async def _approve(session: AsyncSession, actor: Actor, draft: OutreachDraftRecord, now: datetime) -> None:
-    draft.status, draft.approved_by, draft.approved_at, draft.updated_at = "approved", actor.user_id, now, now
+    draft.status, draft.approved_by, draft.approved_at = "approved", actor.user_id, now
+    delivery.clear(draft, now)
     draft.opened_at = draft.opened_at or now
     if draft.signal_id:
         await system_tasks.close(session, now=now, status="completed", system_key=f"signal_touch:{draft.id}")
@@ -176,8 +177,9 @@ async def unapprove(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, no
     if draft.claimed_at is not None:
         raise Unprocessable("It's going now, so it's too late to cancel.")
     await _not_with_watchtower(session, draft_id, now)
-    draft.status, draft.approved_by, draft.approved_at, draft.scheduled_for, draft.updated_at = "draft", None, None, None, now
+    draft.status, draft.approved_by, draft.approved_at, draft.scheduled_for = "draft", None, None, None
     draft.capacity_wait, draft.send_note, draft.manual_opened_at = False, None, None
+    delivery.clear(draft, now)
     if draft.sent_at is None:
         draft.outreach_inbox_id = None
     card = await _card(session, draft)
@@ -205,6 +207,7 @@ async def skip(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, now: da
     if run is None or run.status not in ("scheduled", "waiting", "attention", "queued"):
         raise Unprocessable("This step is already over.")
     await _not_with_watchtower(session, draft.id, now)
+    delivery.clear(draft, now)
     await engine.skip(session, run)
     await session.commit()
 
@@ -242,9 +245,11 @@ async def mark_sent(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, no
     if not personal_email:
         await _not_with_watchtower(session, draft.id, now)
         await linkedin_touch.record_sent(session, draft, actor.user_id, now)
+        delivery.mark(draft, delivery.DONE_BY_HAND, None, None, now)
         await session.commit()
         return
-    draft.status, draft.sent_at, draft.updated_at = "sent", now, now
+    draft.status, draft.sent_at = "sent", now
+    delivery.mark(draft, delivery.DONE_BY_HAND, None, None, now)
     contact = await session.get(ProspectRecord, draft.contact_id)
     activity_id = await touches.log_email(session, contact_id=draft.contact_id, by=actor.user_id, source="campaign", content=draft.body, subject=draft.subject, sender=actor.email, to=contact.email if contact else None, message_id=None, metadata={"event": "email_sent_manually", "step_index": draft.step_index, "draft_id": str(draft.id)}, now=now)
     if draft.signal_id:
@@ -304,7 +309,8 @@ async def retry(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, now: d
     draft, _ = await _draft(session, actor, draft_id)
     if draft.status != "failed" or draft.bounced_at is not None:
         raise Unprocessable("Only a send that failed can be tried again.")
-    draft.status, draft.error, draft.send_attempts, draft.updated_at = "approved", None, 0, now
+    draft.status, draft.error, draft.send_attempts = "approved", None, 0
+    delivery.clear(draft, now)
     run = await session.get(RunRecord, draft.run_id) if draft.run_id else None
     if run is not None and run.status == "attention":
         run.status, run.attention, run.updated_at = "waiting", None, now

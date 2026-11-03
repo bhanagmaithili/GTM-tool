@@ -122,7 +122,7 @@ async def test_the_same_answer_from_a_fixed_watchtower_is_believed(db_session):
     await queue.acknowledge(db_session, rep.user_id, item.id, "not_connected", "no Connect button (Follow-only or connections hidden)", None, None, WORKING, client=FIXED)
     await db_session.refresh(item)
     await db_session.refresh(draft)
-    assert (item.status, draft.status) == ("not_connected", "skipped")
+    assert (item.status, draft.status, draft.delivery_state, draft.reason_code) == ("not_connected", "approved", "needs_you", "no_connect")
 
 
 async def test_an_old_watchtowers_failures_dont_pause_the_rep_but_a_fixed_ones_do(db_session):

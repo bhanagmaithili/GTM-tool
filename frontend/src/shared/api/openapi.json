@@ -8734,6 +8734,22 @@
         "title": "ContactConflict",
         "type": "object"
       },
+      "ContactDeliveries": {
+        "properties": {
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/StepDelivery"
+            },
+            "title": "Steps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "steps"
+        ],
+        "title": "ContactDeliveries",
+        "type": "object"
+      },
       "ContactReview": {
         "properties": {
           "buying_role": {
@@ -11645,6 +11661,278 @@
         "title": "DeletedProspect",
         "type": "object"
       },
+      "Deliveries": {
+        "properties": {
+          "can_choose_rep": {
+            "title": "Can Choose Rep",
+            "type": "boolean"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/DeliveryCounts"
+          },
+          "email_lines": {
+            "items": {
+              "$ref": "#/components/schemas/EmailLine"
+            },
+            "title": "Email Lines",
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveryItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "no_inbox": {
+            "description": "None of this rep's outreach inboxes can send today.",
+            "title": "No Inbox",
+            "type": "boolean"
+          },
+          "rep": {
+            "$ref": "#/components/schemas/PersonRef"
+          }
+        },
+        "required": [
+          "rep",
+          "can_choose_rep",
+          "counts",
+          "items",
+          "email_lines",
+          "no_inbox"
+        ],
+        "title": "Deliveries",
+        "type": "object"
+      },
+      "DeliveryCounts": {
+        "properties": {
+          "needs_you": {
+            "title": "Needs You",
+            "type": "integer"
+          },
+          "queued": {
+            "title": "Queued",
+            "type": "integer"
+          },
+          "retrying": {
+            "title": "Retrying",
+            "type": "integer"
+          },
+          "sent": {
+            "title": "Sent",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sent",
+          "queued",
+          "retrying",
+          "needs_you"
+        ],
+        "title": "DeliveryCounts",
+        "type": "object"
+      },
+      "DeliveryItem": {
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it went, or when it's due to.",
+            "title": "At"
+          },
+          "attempt": {
+            "default": 0,
+            "title": "Attempt",
+            "type": "integer"
+          },
+          "attempts_max": {
+            "default": 3,
+            "title": "Attempts Max",
+            "type": "integer"
+          },
+          "body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "channel": {
+            "title": "Channel",
+            "type": "string"
+          },
+          "channel_label": {
+            "title": "Channel Label",
+            "type": "string"
+          },
+          "contact_id": {
+            "format": "uuid",
+            "title": "Contact Id",
+            "type": "string"
+          },
+          "earlier": {
+            "default": false,
+            "description": "It's been waiting on them since before today.",
+            "title": "Earlier",
+            "type": "boolean"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "from_go_live": {
+            "default": false,
+            "description": "Part of the one-time group of what go-live day left for this rep.",
+            "title": "From Go Live",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "inbox_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inbox Email"
+          },
+          "kind": {
+            "description": "A campaign step's words, or a manual task beside the campaign.",
+            "enum": [
+              "step",
+              "task"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "linkedin_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linkedin Url"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "next_attempt_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Attempt At"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why, in words for a rep. Never a raw code.",
+            "title": "Reason"
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason Code"
+          },
+          "state": {
+            "description": "needs_review, queued, sending, sent, done_by_hand, retrying, needs_you, bounced or skipped.",
+            "title": "State",
+            "type": "string"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "contact_id",
+          "name",
+          "account",
+          "channel",
+          "channel_label",
+          "state",
+          "reason",
+          "at"
+        ],
+        "title": "DeliveryItem",
+        "type": "object"
+      },
       "DigestAccount": {
         "properties": {
           "account": {
@@ -12004,6 +12292,16 @@
             ],
             "title": "Approved At"
           },
+          "attempt": {
+            "default": 0,
+            "title": "Attempt",
+            "type": "integer"
+          },
+          "attempts_max": {
+            "default": 3,
+            "title": "Attempts Max",
+            "type": "integer"
+          },
           "body": {
             "anyOf": [
               {
@@ -12036,6 +12334,30 @@
           },
           "contact": {
             "$ref": "#/components/schemas/DraftContact"
+          },
+          "delivery_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why, in words for a rep.",
+            "title": "Delivery Reason"
+          },
+          "delivery_state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "needs_review, queued, sending, sent, done_by_hand, retrying, needs_you, bounced or skipped (spec 40.2).",
+            "title": "Delivery State"
           },
           "drafting": {
             "description": "Studio is writing it now.",
@@ -12124,6 +12446,18 @@
             ],
             "description": "How the words read, while they can still change."
           },
+          "next_attempt_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Attempt At"
+          },
           "opened": {
             "title": "Opened",
             "type": "boolean"
@@ -12138,6 +12472,18 @@
               }
             ],
             "title": "Ps Line"
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What kind of reason, so a card can offer to edit the words when they're the problem.",
+            "title": "Reason Code"
           },
           "scheduled_for": {
             "anyOf": [
@@ -12726,6 +13072,42 @@
           }
         },
         "title": "EmailCheck",
+        "type": "object"
+      },
+      "EmailLine": {
+        "properties": {
+          "cap": {
+            "title": "Cap",
+            "type": "integer"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "next_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next At"
+          },
+          "sent": {
+            "title": "Sent",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "email",
+          "sent",
+          "cap",
+          "next_at"
+        ],
+        "title": "EmailLine",
         "type": "object"
       },
       "EmailMessage": {
@@ -35862,6 +36244,14 @@
             "description": "Why this rep's campaign email can't go, when none of their inboxes can send.",
             "title": "Inbox Note"
           },
+          "needs_you": {
+            "description": "Approved steps that can't go without the rep: Retry, Do it by hand or Skip.",
+            "items": {
+              "$ref": "#/components/schemas/DraftCard"
+            },
+            "title": "Needs You",
+            "type": "array"
+          },
           "overdue": {
             "items": {
               "$ref": "#/components/schemas/DraftCard"
@@ -42202,6 +42592,195 @@
         "title": "Step",
         "type": "object"
       },
+      "StepAttempt": {
+        "properties": {
+          "attempt_no": {
+            "title": "Attempt No",
+            "type": "integer"
+          },
+          "client": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "inbox_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inbox Email"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "result": {
+            "description": "In words for a rep.",
+            "title": "Result",
+            "type": "string"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "attempt_no",
+          "started_at",
+          "finished_at",
+          "result",
+          "reason",
+          "client",
+          "inbox_email"
+        ],
+        "title": "StepAttempt",
+        "type": "object"
+      },
+      "StepDelivery": {
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "attempts": {
+            "items": {
+              "$ref": "#/components/schemas/StepAttempt"
+            },
+            "title": "Attempts",
+            "type": "array"
+          },
+          "channel": {
+            "title": "Channel",
+            "type": "string"
+          },
+          "channel_label": {
+            "title": "Channel Label",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "next_attempt_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Attempt At"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason Code"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "step_index": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step Index"
+          }
+        },
+        "required": [
+          "id",
+          "channel",
+          "channel_label",
+          "step_index",
+          "state",
+          "reason",
+          "at",
+          "attempts"
+        ],
+        "title": "StepDelivery",
+        "type": "object"
+      },
+      "StepDoneByHand": {
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "title": "StepDoneByHand",
+        "type": "object"
+      },
       "StepIn": {
         "description": "One step as the builder saves it; steps are saved whole, in order.",
         "properties": {
@@ -42481,6 +43060,25 @@
           "variants"
         ],
         "title": "StepResult",
+        "type": "object"
+      },
+      "StepRetry": {
+        "properties": {
+          "text": {
+            "anyOf": [
+              {
+                "maxLength": 8000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The words to send instead, when the problem was the words. Pressing Retry approves them.",
+            "title": "Text"
+          }
+        },
+        "title": "StepRetry",
         "type": "object"
       },
       "SuggestedUpdate": {
@@ -59135,6 +59733,149 @@
         ]
       }
     },
+    "/api/v2/outreach/contacts/{contact_id}/deliveries": {
+      "get": {
+        "operationId": "get_contact_deliveries",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "contact_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Contact Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactDeliveries"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Contact Deliveries",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/deliveries": {
+      "get": {
+        "description": "A rep sees their own. Admins and the sales head choose whose.",
+        "operationId": "get_deliveries",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "rep",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Rep"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tz"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Deliveries"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Deliveries",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
     "/api/v2/outreach/draft-now": {
       "post": {
         "description": "An admin's test of the drafter: one contact, at any hour. It writes a draft and sends nothing.",
@@ -60638,6 +61379,252 @@
           }
         },
         "summary": "Save Outreach Settings",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/steps/{step_id}/done-by-hand": {
+      "post": {
+        "operationId": "outreach_step_done_by_hand",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "step_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Step Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepDoneByHand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Outreach Step Done By Hand",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/steps/{step_id}/retry": {
+      "post": {
+        "operationId": "retry_outreach_step",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "step_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Step Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepRetry"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Retry Outreach Step",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/steps/{step_id}/skip": {
+      "post": {
+        "operationId": "skip_outreach_step",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "step_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Step Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Skip Outreach Step",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/task-steps/{task_id}/done-by-hand": {
+      "post": {
+        "operationId": "outreach_task_done_by_hand",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepDoneByHand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Outreach Task Done By Hand",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/task-steps/{task_id}/retry": {
+      "post": {
+        "operationId": "retry_outreach_task",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Retry Outreach Task",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/task-steps/{task_id}/skip": {
+      "post": {
+        "operationId": "skip_outreach_task",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Skip Outreach Task",
         "tags": [
           "outreach"
         ]

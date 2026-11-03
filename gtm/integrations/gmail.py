@@ -66,6 +66,7 @@ class Gmail(Protocol):
     async def rfc_message_id(self, access_token: str, gmail_id: str) -> str | None: ...
     async def added_since(self, access_token: str, history_id: str) -> tuple[list[str], str | None]: ...
     async def recent_ids(self, access_token: str) -> list[str]: ...
+    async def sent_to(self, access_token: str, address: str, subject: str) -> bool: ...
     async def message(self, access_token: str, gmail_id: str) -> MailMessage | None: ...
 
 
@@ -333,6 +334,15 @@ class GmailClient:
         if response.status_code >= 400:
             raise _problem(response, "read new mail")
         return [str(item["id"]) for item in response.json().get("messages") or [] if item.get("id")]
+
+    async def sent_to(self, access_token: str, address: str, subject: str) -> bool:
+        """Whether this inbox has lately sent this person an email with this subject."""
+        words = subject.replace('"', " ").strip()
+        query = f'in:sent to:{address} newer_than:7d' + (f' subject:"{words}"' if words else "")
+        response = await self._call("GET", "/messages", access_token, "check what's been sent", params={"q": query, "maxResults": 1})
+        if response.status_code >= 400:
+            raise _problem(response, "check what's been sent")
+        return bool(response.json().get("messages"))
 
     async def message(self, access_token: str, gmail_id: str) -> MailMessage | None:
         response = await self._call("GET", f"/messages/{gmail_id}", access_token, "read it", params={"format": "full"})

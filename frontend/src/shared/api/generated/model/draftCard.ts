@@ -8,13 +8,17 @@ import type { DraftCardAccount } from './draftCardAccount';
 import type { DraftCardApprovedAt } from './draftCardApprovedAt';
 import type { DraftCardBody } from './draftCardBody';
 import type { DraftContact } from './draftContact';
+import type { DraftCardDeliveryReason } from './draftCardDeliveryReason';
+import type { DraftCardDeliveryState } from './draftCardDeliveryState';
 import type { DraftCardDueAt } from './draftCardDueAt';
 import type { DraftCardError } from './draftCardError';
 import type { DraftCardGoal } from './draftCardGoal';
 import type { DraftCardHoldReason } from './draftCardHoldReason';
 import type { DraftCardInboxEmail } from './draftCardInboxEmail';
 import type { DraftCardMessageCheck } from './draftCardMessageCheck';
+import type { DraftCardNextAttemptAt } from './draftCardNextAttemptAt';
 import type { DraftCardPsLine } from './draftCardPsLine';
+import type { DraftCardReasonCode } from './draftCardReasonCode';
 import type { DraftCardScheduledFor } from './draftCardScheduledFor';
 import type { DraftCardSendNote } from './draftCardSendNote';
 import type { DraftCardSendVia } from './draftCardSendVia';
@@ -30,6 +34,8 @@ import type { DraftCardWatchtowerDetail } from './draftCardWatchtowerDetail';
 export interface DraftCard {
   account: DraftCardAccount;
   approved_at: DraftCardApprovedAt;
+  attempt?: number;
+  attempts_max?: number;
   body: DraftCardBody;
   bounced?: boolean;
   /** Every inbox is full today, so it waits for tomorrow unless it's sent by hand. */
@@ -37,6 +43,10 @@ export interface DraftCard {
   channel: string;
   channel_label: string;
   contact: DraftContact;
+  /** Why, in words for a rep. */
+  delivery_reason?: DraftCardDeliveryReason;
+  /** needs_review, queued, sending, sent, done_by_hand, retrying, needs_you, bounced or skipped (spec 40.2). */
+  delivery_state?: DraftCardDeliveryState;
   /** Studio is writing it now. */
   drafting: boolean;
   due_at: DraftCardDueAt;
@@ -50,8 +60,11 @@ export interface DraftCard {
   inbox_email?: DraftCardInboxEmail;
   /** How the words read, while they can still change. */
   message_check?: DraftCardMessageCheck;
+  next_attempt_at?: DraftCardNextAttemptAt;
   opened: boolean;
   ps_line: DraftCardPsLine;
+  /** What kind of reason, so a card can offer to edit the words when they're the problem. */
+  reason_code?: DraftCardReasonCode;
   scheduled_for: DraftCardScheduledFor;
   /** Why an approved email isn't on its way yet. */
   send_note?: DraftCardSendNote;

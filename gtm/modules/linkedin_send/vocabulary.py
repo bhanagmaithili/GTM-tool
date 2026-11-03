@@ -34,14 +34,14 @@ FAILURES_BEFORE_PAUSE = 3
 PICK_GOES_STALE = timedelta(minutes=30)
 UNSENT_AFTER_WORKING_DAYS = 3
 NO_POLL_NUDGE = timedelta(hours=1)
-MAX_TRIES = 2
+# A temporary failure goes again at least this long after, up to this many tries, and then it's the rep's (spec 40.6).
+MAX_TRIES = 3
+RETRY_AFTER = timedelta(minutes=30)
 # Versions before this missed Connect links on LinkedIn's new profile page, so their "not connected" can't be believed (spec 40.2).
 CONNECT_FIXED_IN = "0.3.3"
 
 WAITING_NOTE = "Waiting for Watchtower to send it from your LinkedIn."
 NOT_SENT_NOTE = "Not sent yet: Watchtower hasn't sent this in 3 working days. Approve it again, or skip it."
-STOPPED_NOTE = "LinkedIn stopped this one, so it wasn't sent. Approve it again, or skip it."
-FAILED_NOTE = "Watchtower couldn't send this one. Approve it again, or skip it."
 NO_PROFILE_NOTE = "They have no LinkedIn profile on file, so Watchtower can't send this. Send it by hand, or skip it."
 BLOCKED_NOTE = "Not queued: outside production, Watchtower only sends to listed test addresses."
 RETRIED_NOTE = "Retried after a Watchtower fix."

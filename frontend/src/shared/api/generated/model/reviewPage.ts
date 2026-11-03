@@ -19,6 +19,8 @@ export interface ReviewPage {
   finished: FinishedCampaign[];
   /** Why this rep's campaign email can't go, when none of their inboxes can send. */
   inbox_note?: ReviewPageInboxNote;
+  /** Approved steps that can't go without the rep: Retry, Do it by hand or Skip. */
+  needs_you?: DraftCard[];
   overdue: DraftCard[];
   paused: PauseView[];
   rep: PersonRef;

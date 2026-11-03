@@ -19,7 +19,6 @@ from gtm.modules.linkedin_send.vocabulary import (
     CONNECT,
     CONNECT_FIXED_IN,
     FAILED,
-    FAILED_NOTE,
     FAILURES_BEFORE_PAUSE,
     LIMIT_REACHED,
     MAX_TRIES,
@@ -33,11 +32,10 @@ from gtm.modules.linkedin_send.vocabulary import (
     PROFILE_NOT_FOUND,
     SENT,
     SKIPPED_BY_REP,
-    STOPPED_NOTE,
     UNSENT_AFTER_WORKING_DAYS,
     WAITING_NOTE,
 )
-from gtm.modules.outreach import linkedin_touch
+from gtm.modules.outreach import delivery, linkedin_touch
 from gtm.modules.outreach.models import ContactLinkedInLinkRecord, OutreachDraftRecord, SendAttemptRecord
 from gtm.modules.outreach.vocabulary import LINKEDIN_CHANNELS, REPLY_CHANNELS
 from gtm.modules.prospects.models import ProspectRecord
@@ -193,6 +191,7 @@ async def acknowledge(session: AsyncSession, rep_id: uuid.UUID, item_id: uuid.UU
         item.sent_at = sent_at or now
         if draft is not None:
             await linkedin_touch.record_sent(session, draft, rep_id, item.sent_at, via="watchtower")
+            delivery.mark(draft, None, None, delivery.ALREADY_PENDING if "pending" in (detail or "").lower() else None, now)
         else:
             await typed.record_sent(session, item, rep_id, item.sent_at)
     elif status == ALREADY_CONNECTED:
@@ -201,28 +200,44 @@ async def acknowledge(session: AsyncSession, rep_id: uuid.UUID, item_id: uuid.UU
         if contact is not None and (contact.linkedin_status or "none") in ("none", "sent"):
             contact.linkedin_status = "accepted"
         await _end_step(session, draft, run, status, now)
+        if draft is not None:
+            delivery.mark(draft, None, None, delivery.ALREADY_CONNECTED, now)
         await _tell_if_typed(session, item, draft, status, now)
-    elif status in (NOT_CONNECTED, PROFILE_NOT_FOUND, SKIPPED_BY_REP):
-        await _end_step(session, draft, run, status, now)
-        await _tell_if_typed(session, item, draft, status, now)
-    elif status in (LIMIT_REACHED, BLOCKED):
-        await _back(session, item, draft, status, STOPPED_NOTE, now)
+    elif status in (NOT_CONNECTED, PROFILE_NOT_FOUND, SKIPPED_BY_REP, BLOCKED):
+        await _needs_you(session, item, draft, status, detail, now)
+    elif status == LIMIT_REACHED:
+        await _waits_for_tomorrow(session, item, draft, rep, status, now)
     elif status == FAILED:
         limits = await send_settings.load(session)
         if item.attempts < MAX_TRIES:
-            item.status, item.picked_at, item.not_before = APPROVED, None, send_settings.next_working_morning(rep, limits, now)
+            item.status, item.picked_at, item.not_before = APPROVED, None, send_settings.next_try(rep, limits, now)
+            if draft is not None:
+                delivery.mark(draft, delivery.RETRYING, "failed", delivery.LINKEDIN_FAILED, now, next_at=item.not_before)
         else:
-            await _back(session, item, draft, status, FAILED_NOTE, now)
+            await _needs_you(session, item, draft, status, detail, now)
         if rep.failures_in_row >= FAILURES_BEFORE_PAUSE:
             await _pause_after_failures(session, rep, now)
     await session.commit()
 
 
-async def _back(session: AsyncSession, item: LinkedInSendItemRecord, draft: OutreachDraftRecord | None, status: str, note: str, now: datetime) -> None:
-    if draft is not None:
-        await back_to_rep(session, draft, note, now)
-    else:
+async def _needs_you(session: AsyncSession, item: LinkedInSendItemRecord, draft: OutreachDraftRecord | None, status: str, detail: str | None, now: datetime) -> None:
+    """It can't go without the rep. The step waits for them: Retry, Do it by hand or Skip (spec 40.6)."""
+    if draft is None:
         await _tell_if_typed(session, item, draft, status, now)
+        return
+    code, words = delivery.linkedin_reason(status, detail, item.kind)
+    delivery.mark(draft, delivery.NEEDS_YOU, code, words, now)
+    draft.send_note = None
+
+
+async def _waits_for_tomorrow(session: AsyncSession, item: LinkedInSendItemRecord, draft: OutreachDraftRecord | None, rep: LinkedInSendRepRecord, status: str, now: datetime) -> None:
+    """Hitting a limit isn't a try, and nothing's wrong with the step."""
+    if draft is None:
+        await _tell_if_typed(session, item, draft, status, now)
+        return
+    item.status, item.picked_at, item.attempts = APPROVED, None, max(item.attempts - 1, 0)
+    item.not_before = send_settings.next_working_morning(rep, await send_settings.load(session), now)
+    delivery.mark(draft, delivery.QUEUED, "limit_reached", delivery.LIMIT_USED, now, next_at=item.not_before)
 
 
 async def _tell_if_typed(session: AsyncSession, item: LinkedInSendItemRecord, draft: OutreachDraftRecord | None, status: str, now: datetime) -> None:
