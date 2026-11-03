@@ -68,12 +68,15 @@ async def due(session: AsyncSession, now: datetime) -> bool:
 
 
 async def send(session: AsyncSession, now: datetime, *, test_email: str | None = None) -> int:
-    """Build the digest and hand it to the notification rule. A test goes only to the person who asked."""
+    """Build the digest and hand it to the notification rule. A test goes only to the person who asked.
+
+    A week with nothing in it is recorded as the week's digest but not sent, so nobody gets four "Nothing new." lines."""
     test = test_email is not None
     body, counts = await build(session, now - timedelta(days=7), test=test)
     rule = await session.scalar(select(NotificationRuleRecord).where(NotificationRuleRecord.event == DIGEST_EVENT, NotificationRuleRecord.enabled.is_(True)).limit(1))
+    empty = not any(counts[key] for key in ("competitor_profiles", "narratives", "events", "customers"))
     queued = 0
-    if rule is not None:
+    if rule is not None and (test or not empty):
         week = week_start(now)
         details = {"tokens": {"week": f"{week:%-d %b}", "digest": body, "url": crm_url("/my-day")}, "dedupe": f"market-intel:{week}"}
         settings = await notification_settings.load(session)

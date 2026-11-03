@@ -119,3 +119,13 @@ async def test_the_digest_goes_out_monday_morning_once_and_a_test_goes_to_one_pe
     assert real.id and customer.id and fake.id
     test_rows = (await db_session.scalars(select(NotificationSendRecord).where(NotificationSendRecord.event == "linkedin.market_intel", NotificationSendRecord.is_test.is_(True)))).all()
     assert [row.recipients for row in test_rows] == [["rakesh@beacon.li"]] and "A test narrative" in test_rows[0].body and "Our benchmark report" not in test_rows[0].body
+
+
+async def test_a_week_with_nothing_in_it_counts_as_sent_but_emails_nobody(db_session):
+    await _team(db_session)
+    monday = (NOW - timedelta(days=NOW.weekday())).replace(hour=18)
+    assert await digest.due(db_session, monday)
+    assert await digest.send(db_session, monday) == 0
+    assert not await digest.due(db_session, monday + timedelta(minutes=1))  # The week is done; the tick doesn't retry it every minute.
+    assert not (await db_session.scalars(select(NotificationSendRecord).where(NotificationSendRecord.event == "linkedin.market_intel"))).all()
+    assert await digest.send(db_session, monday, test_email="rakesh@beacon.li") == 1  # A test still goes to the one who asked.
