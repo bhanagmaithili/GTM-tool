@@ -12,7 +12,6 @@ import { ROLE_INFO } from "../team/roles";
 import { SettingsCard } from "../ui/SettingsCard";
 import { useDraft } from "../useDraft";
 import { PersonalPermissions } from "./PersonalPermissions";
-import { OPT_IN } from "@/shared/session/me";
 
 const ROLES = ["ae", "sdr", "marketing"] as const;
 type Roles = Record<string, string[]>;
@@ -75,7 +74,7 @@ export function PermissionsSection({ canEdit }: SectionProps) {
       <SettingsCard
         title="What each role can do"
         icon={<ShieldCheck aria-hidden className="size-4 text-fg-muted" />}
-        description="Admins can do everything except work in Partnerships, which is given person by person. Switch on what the other roles may do as well. Every change goes in the access log."
+        description="Admins can do everything. Switch on what the other roles may do as well. Every change goes in the access log."
         save={{ dirty, onSave: () => void onSave(), onDiscard: discard, label: "Save permissions" }}
         readOnlyNote={editable ? undefined : "Only admins can change permissions."}
       >
@@ -110,8 +109,7 @@ export function PermissionsSection({ canEdit }: SectionProps) {
                         <p className="text-xs text-fg-muted">{permission.does}</p>
                       </td>
                       <td className="px-2 py-2.5 text-center">
-                        {/* An opt-in permission isn't an admin's by role: it's given person by person, below. */}
-                        <Switch checked={!OPT_IN.includes(permission.key)} disabled label={`Admins: ${permission.label}`} onChange={() => undefined} />
+                        <Switch checked disabled label={`Admins: ${permission.label}`} onChange={() => undefined} />
                       </td>
                       {ROLES.map((role) => (
                         <td key={role} className="px-2 py-2.5 text-center">

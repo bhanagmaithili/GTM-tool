@@ -18,6 +18,7 @@ from gtm.platform.auth import Actor
 from gtm.platform.config import get_settings
 from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import PersonRef
+from gtm.platform import workspace
 
 tasks = table(
     "tasks",
@@ -34,7 +35,7 @@ _contacts = table(
     column("company_id", UUID), column("email", String), column("phone", String), column("linkedin_url", String),
     column("timezone", String), column("sequence_status", String), column("linkedin_status", String), column("do_not_contact", Boolean),
 )  # fmt: skip
-_deals = table("deals", column("id", UUID), column("name", String), column("company_id", UUID))
+_deals = workspace.table("deals", column("id", UUID), column("name", String), column("company_id", UUID))
 _companies = table("companies", column("id", UUID), column("name", String), column("domain", String))
 _enrollments = table("enrollments", column("id", UUID), column("sequence_id", UUID))
 _sequences = table("sequences", column("id", UUID), column("name", String))

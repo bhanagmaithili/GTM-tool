@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from sqlalchemy import Boolean, Numeric, String, column, table
 from sqlalchemy.dialects.postgresql import ARRAY, UUID
+from gtm.platform import workspace
 
 companies = table(
     "companies",
@@ -14,7 +15,7 @@ companies = table(
 )  # fmt: skip
 contacts = table("contacts", column("id", UUID), column("company_id", UUID), column("lead_origin", String), column("marketing_added_at"), column("created_at"))
 deal_contacts = table("deal_contacts", column("deal_id", UUID), column("contact_id", UUID))
-deals = table(
+deals = workspace.table(
     "deals",
     column("id", UUID), column("company_id", UUID), column("name", String), column("value", Numeric), column("currency_code", String),
     column("close_date_est"), column("meeting_booked_with", String), column("pipeline_type", String),

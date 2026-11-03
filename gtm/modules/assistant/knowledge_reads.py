@@ -10,6 +10,7 @@ from sqlalchemy import text
 from gtm.modules.assistant.toolkit import Tool, ToolContext, Verbatim
 from gtm.modules.calls import repo as calls
 from gtm.modules.knowledge import retrieval
+from gtm.platform import workspace
 from gtm.platform.errors import BadRequest, NotFound
 
 TRANSCRIPT = 14_000  # characters of transcript a debrief reads
@@ -48,7 +49,8 @@ async def _names(ctx: ToolContext, prospect_id: uuid.UUID | None, deal_id: uuid.
             name = " ".join(part for part in (row.first_name, row.last_name) if part) or "Prospect"
             out["prospect"] = {"name": name, "url": ctx.ref("prospect", prospect_id, name)}
     if deal_id:
-        name = await ctx.session.scalar(text("SELECT name FROM deals WHERE id = :id"), {"id": deal_id})
+        # Raw SQL isn't scoped by the workspace listener, so this says which workspace's deals it may name (spec 46.2).
+        name = await ctx.session.scalar(text("SELECT name FROM deals WHERE id = :id AND workspace = :workspace"), {"id": deal_id, "workspace": workspace.current(ctx.session)})
         if name:
             out["deal"] = {"name": name, "url": ctx.ref("deal", deal_id, name)}
     return out

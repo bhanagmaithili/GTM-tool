@@ -23,8 +23,9 @@ from gtm.modules.meetings.work import hidden_ids
 from gtm.modules.plan.first_meetings import Context, in_month, local_day
 from gtm.modules.plan.schemas import AeCard, AeDeal, FirstMeeting, PlanSettings
 from gtm.modules.plan.sdr import gate, measure
+from gtm.platform import workspace
 
-_deals = table(
+_deals = workspace.table(
     "deals", column("id", UUID), column("name", String), column("company_id", UUID), column("stage", String), column("value", Numeric),
     column("currency_code", String), column("first_year_acv", Numeric), column("founder_role", String), column("close_date", Date),
     column("assigned_to_id", UUID), column("deleted_at", DateTime), column("next_step_updated_at", DateTime),

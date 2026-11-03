@@ -28,6 +28,7 @@ from gtm.platform.errors import BadRequest
 from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import PersonRef
 from gtm.platform.types import UtcDatetime
+from gtm.platform import workspace
 
 router = APIRouter(prefix="/timeline", tags=["timeline"])
 
@@ -62,7 +63,7 @@ _meetings = table(
     column("external_source", String), column("is_internal"), column("manually_linked", Boolean),
 )  # fmt: skip
 _contacts = table("contacts", column("id", UUID), column("company_id", UUID), column("first_name"), column("last_name"), column("email"))
-_deals = table("deals", column("id", UUID), column("company_id", UUID), column("name", String), column("deleted_at"))
+_deals = workspace.table("deals", column("id", UUID), column("company_id", UUID), column("name", String), column("deleted_at"))
 _deal_contacts = table("deal_contacts", column("deal_id", UUID), column("contact_id", UUID))
 _companies = table("companies", column("id", UUID), column("enrichment_cache", JSONB))
 

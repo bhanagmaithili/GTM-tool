@@ -25,6 +25,7 @@ from gtm.modules.reports.calls import Call
 from gtm.modules.reports.periods import Clock, Period, business_days_before
 from gtm.modules.reports.schemas import BookedProspect, PodReport, PodRow, PodTotals, ReportLink, ReportPeriod
 from gtm.platform.config import get_settings
+from gtm.platform import workspace
 
 # Each pod's block in workspace_settings.sync_schedule_settings, and the classic defaults for its sales day.
 POD_BLOCKS = {
@@ -43,7 +44,7 @@ _recordings = table(
 )  # fmt: skip
 _contacts = table("contacts", column("id", UUID), column("first_name", String), column("last_name", String), column("title", String), column("company_id", UUID))
 _companies = table("companies", column("id", UUID), column("name", String), column("events", ARRAY(String)))
-_deals = table("deals", column("id", UUID), column("name", String), column("company_id", UUID), column("is_marketing_lead", Boolean), column("deleted_at", DateTime))
+_deals = workspace.table("deals", column("id", UUID), column("name", String), column("company_id", UUID), column("is_marketing_lead", Boolean), column("deleted_at", DateTime))
 _meetings = table(
     "meetings", column("id", UUID), column("title", String), column("deal_id", UUID), column("company_id", UUID),
     column("scheduled_at", DateTime), column("status", String), column("is_internal", Boolean),

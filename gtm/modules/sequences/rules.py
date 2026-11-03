@@ -26,8 +26,9 @@ from gtm.modules.sequences.vocabulary import OPEN_ENROLLMENT, outreach_settings
 from gtm.platform.access_log import AccessEventRecord
 from gtm.platform.domains import is_personal_mail
 from gtm.platform.identity import UserRecord
+from gtm.platform import workspace
 
-_deals = table("deals", column("id", UUID), column("name", String), column("company_id", UUID), column("stage", String),
+_deals = workspace.table("deals", column("id", UUID), column("name", String), column("company_id", UUID), column("stage", String),
                column("assigned_to_id", UUID), column("created_at"), column("deleted_at"))  # fmt: skip
 _deal_contacts = table("deal_contacts", column("deal_id", UUID), column("contact_id", UUID))
 _meetings = table("meetings", column("id", UUID), column("company_id", UUID), column("created_at"), column("status", String),

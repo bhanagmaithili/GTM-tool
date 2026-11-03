@@ -21,13 +21,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.dealcycle.vocabulary import BELL_BRIEF
 from gtm.modules.inbox.kinds import kind_of, kinds_in
 from gtm.modules.inbox.schemas import InboxBox, InboxCounts, InboxItem, InboxPage, InboxRecord
+from gtm.platform import workspace
 
 NOTIFICATIONS = table(
     "notifications", column("id", UUID), column("user_id", UUID), column("type", String), column("title", String), column("body", Text),
     column("action_payload", JSONB), column("read_at", DateTime), column("dismissed_at", DateTime), column("accepted_at", DateTime),
     column("snoozed_until", DateTime(timezone=True)), column("created_at", DateTime), column("updated_at", DateTime),
 )  # fmt: skip
-_deals = table("deals", column("id", UUID), column("name", String))
+_deals = workspace.table("deals", column("id", UUID), column("name", String))
 _contacts = table("contacts", column("id", UUID), column("first_name", String), column("last_name", String))
 _companies = table("companies", column("id", UUID), column("name", String))
 _meetings = table("meetings", column("id", UUID), column("title", String))

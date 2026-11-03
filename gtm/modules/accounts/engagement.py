@@ -25,12 +25,13 @@ from gtm.platform.identity import UserRecord
 from gtm.platform.picklists import options
 from gtm.platform.schemas import PersonRef
 from gtm.platform.types import utc_now_naive
+from gtm.platform import workspace
 
 _contacts = table(
     "contacts", column("id", UUID), column("company_id", UUID), column("first_name", String), column("last_name", String),
     column("title", String), column("persona", String), column("buying_role", String), column("prospect_status", String), column("sequence_status", String),
 )  # fmt: skip
-_deals = table("deals", column("id", UUID), column("company_id", UUID), column("deleted_at"))
+_deals = workspace.table("deals", column("id", UUID), column("company_id", UUID), column("deleted_at"))
 _activities = table("activities", column("id", UUID), column("type", String), column("contact_id", UUID), column("deal_id", UUID), column("created_by_id", UUID), column("created_at"))
 
 TOUCHES = ("call", "email", "linkedin", "meeting", "whatsapp")

@@ -16,6 +16,7 @@ from gtm.modules.meetings.schemas import MeetingAccount, MeetingAttendee, Meetin
 from gtm.platform.domains import is_internal_address
 from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import PersonRef
+from gtm.platform import workspace
 
 meetings = table(
     "meetings",
@@ -32,7 +33,7 @@ meetings = table(
 companies = table(
     "companies", column("id", UUID), column("name", String), column("domain", String), column("assigned_to_id", UUID), column("sdr_id", UUID),
 )  # fmt: skip
-deals = table(
+deals = workspace.table(
     "deals", column("id", UUID), column("name", String), column("stage", String), column("assigned_to_id", UUID),
     column("sdr_id", UUID), column("deleted_at"),
 )  # fmt: skip

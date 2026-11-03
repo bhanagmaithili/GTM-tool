@@ -24,8 +24,9 @@ from gtm.modules.plan.schemas import FirstMeeting, Scorecard
 from gtm.modules.alerts import trends
 from gtm.modules.alerts.schemas import Alert, AlertTask
 from gtm.platform.identity import UserRecord
+from gtm.platform import workspace
 
-_deals = table(
+_deals = workspace.table(
     "deals", column("id", UUID), column("name", String), column("stage", String), column("assigned_to_id", UUID), column("company_id", UUID),
     column("stage_entered_at", DateTime), column("created_at", DateTime), column("next_step_updated_at", DateTime), column("deleted_at", DateTime),
 )  # fmt: skip

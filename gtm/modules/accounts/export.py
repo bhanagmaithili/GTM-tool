@@ -11,7 +11,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import Boolean, String, column, select, table
+from sqlalchemy import Boolean, String, column, select
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -23,9 +23,10 @@ from gtm.modules.accounts.repo import AccountFilters, ListRow
 from gtm.modules.accounts.schemas import AccountSort
 from gtm.modules.accounts.vocabulary import DISPOSITION_LABELS, LANE_LABELS, STATUS_LABELS, TIER_LABELS, UNRESOLVED_DOMAIN_SUFFIX, engagement_of
 from gtm.modules.deals import stages
+from gtm.platform import workspace
 
 MAX_ROWS = 10_000
-_deals = table(
+_deals = workspace.table(
     "deals",
     column("company_id", UUID), column("stage", String), column("pipeline_type", String), column("is_marketing_lead", Boolean), column("deleted_at"),
 )  # fmt: skip

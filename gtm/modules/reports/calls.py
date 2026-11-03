@@ -25,6 +25,7 @@ from sqlalchemy.types import DateTime
 from gtm.modules.prospects import vocabulary as _prospect_vocabulary  # noqa: F401  (registers the dispositions)
 from gtm.platform import picklists
 from gtm.platform.identity import UserRecord
+from gtm.platform import workspace
 
 CONNECTED_OUTCOMES = frozenset({"connected", "answered", "completed", "success", "callback"})
 NOT_CONNECTED_OUTCOMES = frozenset({"missed", "no_answer", "not_answered", "voicemail", "left_voicemail", "failed", "busy", "attempted"})
@@ -36,7 +37,7 @@ _activities = table(
     column("content", Text), column("call_outcome", String), column("call_duration", Integer), column("aircall_user_name", String),
     column("created_by_id", UUID), column("contact_id", UUID), column("deal_id", UUID), column("metadata", JSONB), column("created_at", DateTime),
 )  # fmt: skip
-_deals = table("deals", column("id", UUID), column("assigned_to_id", UUID))
+_deals = workspace.table("deals", column("id", UUID), column("assigned_to_id", UUID))
 _contacts = table("contacts", column("id", UUID), column("assigned_to_id", UUID))
 
 

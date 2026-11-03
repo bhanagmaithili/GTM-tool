@@ -40,7 +40,7 @@ DEFAULT_FUNNEL: dict[str, list[str]] = {
 DEFAULT_STALL_DAYS: dict[str, int] = {"p_first_meeting_done": 14, "p_fit_confirmed": 21, "p_pilot_scoping": 21, "p_pilot_live": 30, "p_agreement": 21}
 DEFAULT_PROBABILITIES: dict[str, float] = {}
 # Stage notes as in sales (46.5): the closed lanes, and Signed as sales has Closed won. Lost always counts as lost; Not a fit
-# and Dormant only once the partner was qualified, as in sales. Migration 240 adds these to a workspace's saved rules.
+# and Dormant only once the partner was qualified, as in sales. Migration 250 adds these to a workspace's saved rules.
 STAGE_RULES: list[dict[str, object]] = [
     {"value": "p_signed", "label": "Signed", "flags": {"shows_close_date": True, "needs_note": True}},
     {"value": "p_not_a_fit", "label": "Not a fit", "flags": {"requires_close_reason": True, "lost_after_qualified": True, "needs_note": True}},

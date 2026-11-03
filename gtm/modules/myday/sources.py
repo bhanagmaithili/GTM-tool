@@ -21,6 +21,7 @@ from gtm.modules.outreach.vocabulary import REPLY_CATEGORIES, REPLY_KEY
 from gtm.modules.prospects import followups as followups_done
 from gtm.platform.clock import LocalDay
 from gtm.platform.types import utc_now_naive
+from gtm.platform import workspace
 
 contacts = table(
     "contacts",
@@ -33,7 +34,7 @@ contacts = table(
 companies = table(
     "companies", column("id", UUID), column("name", String), column("account_status", String), column("marketing_channel", String),
 )  # fmt: skip
-_deals = table(
+_deals = workspace.table(
     "deals",
     column("id", UUID), column("name", String), column("assigned_to_id", UUID), column("sdr_id", UUID), column("deleted_at"),
     column("company_id", UUID), column("stage", String), column("pipeline_type", String),

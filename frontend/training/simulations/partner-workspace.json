@@ -45,7 +45,7 @@
     {
       "id": "s4",
       "target": "workspace-switcher",
-      "text": "Your sales deals are where they were: choose Sales to see them. Nobody outside the partnerships team sees Partnerships or its deals.",
+      "text": "Your sales deals are where they were: choose Sales to see them. Only admins and the people given Partnerships see it and its deals.",
       "action": "next"
     }
   ]

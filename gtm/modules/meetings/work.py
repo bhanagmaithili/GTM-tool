@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.dealcycle.vocabulary import CLOSED, WON_STAGE
 from gtm.modules.meetings.models import MeetingIgnoreRecord
 from gtm.platform.domains import OUR_DOMAINS, TEST_PROSPECT_PATTERN
+from gtm.platform import workspace
 
 Span = Literal["one", "days_30", "days_60", "forever"]
 
@@ -30,7 +31,7 @@ _m = table(
     column("scheduled_at"), column("status", String), column("external_source", String), column("external_source_id", String), column("owner_user_id", UUID(as_uuid=True)),
     column("is_internal", Boolean), column("attendees", JSONB),
 ).alias("work_meeting")  # fmt: skip
-_d = table("deals", column("id", UUID(as_uuid=True)), column("company_id", UUID(as_uuid=True)), column("stage", String), column("stage_entered_at"), column("deleted_at"))
+_d = workspace.table("deals", column("id", UUID(as_uuid=True)), column("company_id", UUID(as_uuid=True)), column("stage", String), column("stage_entered_at"), column("deleted_at"))
 _c = table("contacts", column("id", UUID(as_uuid=True)), column("company_id", UUID(as_uuid=True)))
 # Google names each meeting of a repeating invite after its series: abc123_20261209T150000Z.
 _REPEATS = re.compile(r"^(.+)_\d{8}(?:T\d{6}Z)?$")

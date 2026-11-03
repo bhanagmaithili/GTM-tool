@@ -1,12 +1,13 @@
 """The Partnerships workspace's foundation (spec 46): deals carry a workspace, the partner pipeline has its own stages, and four people may work there.
 
-Revision ID: 240
-Revises: 233
+Revision ID: 250
+Revises: 235
 Create Date: 2026-11-03
 
 Every deal there is now stays Sales (the column's default), so nothing changes for anyone in Sales. The partner stages (46.5) get
-their own columns beside the sales ones; empty means the defaults in gtm/modules/deals/partner_stages.py. ``partner_workspace`` is
-given to the four people 46.1 names, by email, unless someone already decided otherwise for them. And one release row.
+their own columns beside the sales ones; empty means the defaults in gtm/modules/deals/partner_stages.py. Admins hold
+``partner_workspace`` by role; it's also given to the four people 46.1 names, by email, unless someone already decided otherwise
+for them, which makes Partnerships where Shahrukh and Anandraj open. And one release row.
 """
 import json
 import uuid
@@ -16,8 +17,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects.postgresql import JSONB
 
-revision = "240"
-down_revision = "233"
+revision = "250"
+down_revision = "235"
 branch_labels = None
 depends_on = None
 
@@ -41,8 +42,9 @@ _NOTES = {
         "My day and analytics follow in the next releases."
     ),
     "admin": (
-        "Roles & permissions has a new permission, Work in Partnerships. Admins don't have it unless it's given to them; Shahrukh, Anandraj, "
-        "Rakesh and John have it. Settings > Pipeline has a Sales | Partnerships choice for whoever works in both."
+        "Admins can open Partnerships with the switcher at the top of the sidebar: Partner sourcing and the partner pipeline are there now. "
+        "Roles & permissions has a new permission, Work in Partnerships, which admins have and others can be given. Settings > Pipeline "
+        "has a Sales | Partnerships choice. You still open in Sales."
     ),
 }
 

@@ -10,7 +10,7 @@ import { useGetDealCycleCount } from "@/shared/api/generated/deal-cycle/deal-cyc
 import { useGetReviewCount } from "@/shared/api/generated/outreach/outreach";
 import { useGetSourcingBadges } from "@/shared/api/generated/sourcing/sourcing";
 import { cn } from "@/shared/lib/cn";
-import { canDo, useCan, useMe } from "@/shared/session/me";
+import { useCan, useMe } from "@/shared/session/me";
 import { isMirrored, setWorkingIn, useWorkingIn, workspaceOfPath } from "@/shared/session/workspace";
 import { Button, Kbd, Tooltip } from "@/shared/ui";
 import { AccountMenu } from "./AccountMenu";
@@ -169,7 +169,7 @@ export function Sidebar({ collapsed = false, onToggleCollapsed, onOpenSearch, on
       </div>
 
       <nav aria-label="Main" className={cn("min-h-0 flex-1 overflow-y-auto px-3 pb-3", collapsed && "px-2")}>
-        {navFor((capability) => canDo(me, capability), workspace).map((group, index) => (
+        {navFor((capability) => Boolean(me && (me.is_admin || me.capabilities.includes(capability))), workspace).map((group, index) => (
           <div key={group.label ?? index} className={cn(index > 0 && "mt-4")}>
             {group.label && !collapsed ? <p className="mb-1 px-2 text-2xs font-medium text-fg-subtle">{group.label}</p> : null}
             <div className="flex flex-col gap-px">

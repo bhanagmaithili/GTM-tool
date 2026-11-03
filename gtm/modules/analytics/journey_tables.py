@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from sqlalchemy import Boolean, Integer, Numeric, String, Text, column, table
 from sqlalchemy.dialects.postgresql import JSONB, UUID
+from gtm.platform import workspace
 
 accounts = table(
     "companies",
@@ -53,7 +54,7 @@ meetings = table(
 )  # fmt: skip
 qualifications = table("meeting_qualifications", column("id", UUID))
 cycle_state = table("deal_cycle_state", column("deal_id", UUID), column("momentum", String))
-open_deals = table(
+open_deals = workspace.table(
     "deals",
     column("id", UUID), column("company_id", UUID), column("stage", String), column("value", Numeric), column("assigned_to_id", UUID),
     column("pipeline_type", String), column("deleted_at"), column("name", String), column("first_year_acv", Numeric),

@@ -5,9 +5,11 @@ Pages under ``/partners/`` send ``X-Workspace: partner``. The middleware lets th
 sees only that workspace's rows of the tables in ``SCOPED_TABLES``, so one sales service serves both workspaces and a
 sales page can never show a partner row. No header means Sales, so nothing changes for anyone who never sends one.
 
-A background job works in Sales unless it calls ``scope(session, "partner")``. A read that must see both workspaces (a
-domain lookup, the "Also a sales account" line) passes ``ALL_WORKSPACES`` as execution options. Core ``table(...)``
-queries and raw SQL aren't covered, so each one that reads a scoped table filters by hand.
+A Core read of a scoped table uses ``workspace.table(...)``, which reads only the current workspace's rows wherever it's
+used (a test fails on a plain ``table(...)`` of one). Raw SQL isn't covered, so each one on a scoped table filters by hand.
+
+A background job works in Sales unless it calls ``scope(session, "partner")``. An ORM read that must see both workspaces
+(a domain lookup, the "Also a sales account" line) passes ``ALL_WORKSPACES`` as execution options.
 """
 from __future__ import annotations
 
@@ -19,11 +21,12 @@ from typing import Any, Literal, get_args
 import jwt
 from fastapi import FastAPI, Request
 from fastapi.responses import Response
-from sqlalchemy import event, literal_column, select
+from sqlalchemy import String, bindparam, column, event, literal_column, select
+from sqlalchemy import table as sa_table
+from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.orm import Mapper, ORMExecuteState, Session, with_loader_criteria
 from sqlalchemy.orm.util import LoaderCriteriaOption
-from sqlalchemy.sql import visitors
-from sqlalchemy.sql.expression import Alias, ColumnClause, TableClause
+from sqlalchemy.sql.expression import ColumnClause, TableClause
 
 Workspace = Literal["sales", "partner"]
 WORKSPACES: tuple[str, ...] = get_args(Workspace)
@@ -47,24 +50,32 @@ def current(session: Any = None) -> Workspace:
 
 
 def scope(session: Any, workspace: Workspace) -> None:
-    """Make every later query on this session (sync or async) see only ``workspace``."""
+    """Make every later query on this session (sync or async), and Core reads in this task, see only ``workspace``.
+
+    A job works in one workspace at a time, so the task's Core reads follow its session.
+    """
     session.info[_INFO_KEY] = workspace
+    _current.set(workspace)
 
 
 def workspaces_of(actor: Any) -> list[str]:
     return [SALES, PARTNER] if CAPABILITY in actor.capabilities else [SALES]
 
 
-# Who leads sales opens in Sales even with Partnerships; everyone else with Partnerships is on the partnerships team (46.3).
+# Who leads sales opens in Sales even when given Partnerships (46.3, Rakesh 2 Nov).
 SALES_LEADS = frozenset({"ceo", "sales_head"})
 
 
-def home_workspace(actor: Any, last: Any) -> Workspace:
-    """Where someone opens: the workspace they last chose, if they still may work there, else by their job."""
+def home_workspace(actor: Any, last: Any, *, given: bool) -> Workspace:
+    """Where someone opens: the workspace they last chose, if they still may work there.
+
+    Otherwise someone given Partnerships personally is on the partnerships team and opens there, unless they lead sales.
+    Admins hold it by role, to route accounts and leads there, and open in Sales.
+    """
     mine = workspaces_of(actor)
     if last in mine:
         return last  # type: ignore[no-any-return]
-    return PARTNER if PARTNER in mine and actor.role not in SALES_LEADS else SALES
+    return PARTNER if given and PARTNER in mine and actor.role not in SALES_LEADS else SALES
 
 
 def _registries() -> list[Any]:
@@ -75,65 +86,49 @@ def _registries() -> list[Any]:
     return [Base.registry, default_registry]
 
 
-_found: dict[int, tuple[type, ...]] = {}
+_found: list[tuple[type, ...]] = []
+
+
+@event.listens_for(Mapper, "after_mapper_constructed")
+def _a_model_was_added(_mapper: Any, _cls: Any) -> None:
+    # A worker imports models as it needs them, so the list is worked out again after any arrives.
+    _found.clear()
 
 
 def scoped_classes() -> tuple[type, ...]:
-    """Every mapped class, in either app, over a scoped table. Each must map ``workspace`` (a test checks).
-
-    Worked out again whenever a model is imported late (a worker loads modules as it needs them), so none is missed.
-    """
-    mappers = [mapper for registry in _registries() for mapper in list(registry.mappers)]
-    if (cached := _found.get(len(mappers))) is not None:
-        return cached
-    found = tuple(
-        mapper.class_ for mapper in mappers
-        if isinstance(mapper, Mapper) and getattr(mapper.local_table, "name", None) in SCOPED_TABLES and "workspace" in mapper.columns
-    )  # fmt: skip
-    _found.clear()
-    _found[len(mappers)] = found
-    return found
+    """Every mapped class, in either app, over a scoped table. Each must map ``workspace`` (a test checks)."""
+    if not _found:
+        _found.append(tuple(
+            mapper.class_ for registry in _registries() for mapper in list(registry.mappers)
+            if getattr(mapper.local_table, "name", None) in SCOPED_TABLES and "workspace" in mapper.columns
+        ))  # fmt: skip
+    return _found[0]
 
 
-def _scoped_table(from_: Any) -> TableClause | None:
-    """The lightweight ``table("deals", ...)`` behind a FROM (itself or an alias of it), if it's a scoped one."""
-    base = from_.element if isinstance(from_, Alias) else from_
-    return base if type(base) is TableClause and base.name in SCOPED_TABLES else None
+class ScopedTable(TableClause):
+    """A lightweight Core ``table(...)`` of a scoped table: wherever it's read, it reads only the current workspace's rows."""
+
+    inherit_cache = True
 
 
-def scope_core(statement: Any, workspace: str) -> Any:
-    """Core reads of a scoped table read a same-named subquery of only this workspace's rows instead.
+def table(name: str, *columns: ColumnClause[Any]) -> ScopedTable:
+    """``sqlalchemy.table`` for a scoped table. A Core read of one must use this (a test checks)."""
+    assert name in SCOPED_TABLES, f"{name} has no workspace column"
+    return ScopedTable(name, *columns)
 
-    A Core ``table(...)`` declares only the columns its module reads, never ``workspace``, so the filter is written
-    against the real table inside the subquery. An UPDATE or DELETE on one gets the filter added to its WHERE.
-    """
-    froms = (element for element in visitors.iterate(statement) if isinstance(element, (TableClause, Alias)))
-    if not any(_scoped_table(element) is not None for element in froms):
-        return statement
-    target = getattr(statement, "table", None)
-    if (statement.is_update or statement.is_delete) and (base := _scoped_table(target)) is not None:
-        statement = statement.where(literal_column(f"{base.name}.workspace") == workspace)
-    swapped: dict[Any, Any] = {}
 
-    def swap(from_: Any) -> Any:
-        if from_ not in swapped:
-            base = _scoped_table(from_)
-            assert base is not None
-            only = select(*base.c).where(literal_column(f"{base.name}.workspace") == workspace)
-            swapped[from_] = only.subquery(from_.name)
-        return swapped[from_]
-
-    def replace(element: Any) -> Any:
-        if element is target:
-            return None
-        if isinstance(element, (TableClause, Alias)) and _scoped_table(element) is not None:
-            return swap(element)
-        table_of = getattr(element, "table", None) if isinstance(element, ColumnClause) else None
-        if table_of is not None and table_of is not target and _scoped_table(table_of) is not None:
-            return swap(table_of).c[element.key]
-        return None
-
-    return visitors.replacement_traverse(statement, {}, replace)
+@compiles(ScopedTable)
+def _only_this_workspaces_rows(element: ScopedTable, compiler: Any, **kw: Any) -> str:
+    """Read as a same-named subquery of the workspace's rows. The value is bound when the query runs, so one cached
+    statement serves both workspaces. An UPDATE or DELETE names the table itself; the listener adds its WHERE."""
+    if kw.get("iscrud") or not kw.get("asfrom"):
+        return str(compiler.visit_table(element, **kw))
+    real = sa_table(element.name, *(column(c.name) for c in element.c), column("workspace"))
+    rows = select(*(real.c[c.name] for c in element.c)).where(real.c.workspace == bindparam("only_workspace", callable_=_current.get, type_=String))
+    inner = f"({compiler.process(rows, asfrom=False)})"
+    # An alias of this table names the subquery itself ("... AS touched_deals"); an alias further out doesn't.
+    aliased = getattr(kw.get("enclosing_alias"), "element", None) is element
+    return inner if aliased else f"{inner} AS {compiler.preparer.format_table(element)}"
 
 
 @event.listens_for(Session, "do_orm_execute")
@@ -146,7 +141,10 @@ def _only_this_workspace(state: ORMExecuteState) -> None:
     if any(isinstance(option, LoaderCriteriaOption) and option.root_entity in scoped_classes() for option in state.statement._with_options):
         return
     workspace = current(state.session)
-    statement = scope_core(state.statement, workspace)
+    statement = state.statement
+    target = getattr(statement, "table", None)
+    if (state.is_update or state.is_delete) and isinstance(target, ScopedTable):
+        statement = statement.where(literal_column(f"{target.name}.workspace") == workspace)
     state.statement = statement.options(
         *(with_loader_criteria(cls, cls.workspace == workspace, include_aliases=True) for cls in scoped_classes())  # type: ignore[attr-defined]
     )

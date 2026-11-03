@@ -15,6 +15,7 @@ from gtm.modules.reports.calls import CONNECTED_OUTCOMES
 from gtm.platform.errors import NotFound
 from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import PersonRef
+from gtm.platform import workspace
 
 _activities = table(
     "activities",
@@ -31,7 +32,7 @@ _recordings = table(
     column("failure_reason", Text), column("created_at"), column("deleted_at"),
 )  # fmt: skip
 _contacts = table("contacts", column("id", UUID), column("first_name", String), column("last_name", String))
-_deals = table("deals", column("id", UUID), column("name", String))
+_deals = workspace.table("deals", column("id", UUID), column("name", String))
 _deal_contacts = table("deal_contacts", column("deal_id", UUID), column("contact_id", UUID))
 
 CALL_LIMIT = 100

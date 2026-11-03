@@ -1,6 +1,6 @@
 """Partnerships is a workspace of its own (spec 46.1, 46.2, 46.15).
 
-Only people given ``partner_workspace`` may work there, admins included, and the API refuses everyone else. A request
+Admins and the people given ``partner_workspace`` may work there, and the API refuses everyone else. A request
 in one workspace sees only that workspace's deals, through the ORM and through Core tables alike, so no sales page can
 show a partner deal and the partner pages are the same pages reading partner rows.
 """
@@ -9,13 +9,13 @@ from __future__ import annotations
 import uuid
 
 import pytest
-from sqlalchemy import column, exists, select, table, text, update
+from sqlalchemy import column, exists, func, select, text, update
 
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.deals import stages
 from gtm.modules.deals.models import DealRecord
 from gtm.platform import workspace
-from gtm.platform.identity import ADMIN_CAPABILITIES, capabilities_for
+from gtm.platform.identity import capabilities_for
 from gtm.platform.types import utc_now_naive
 from tests.gtm.factories import bearer, make_account, make_deal, make_user, token_for
 
@@ -50,16 +50,17 @@ def test_every_model_of_a_scoped_table_maps_its_workspace():
     assert names >= {"gtm.modules.deals.models.DealRecord", "app.models.deal.Deal"}
 
 
-async def test_admins_need_it_given_and_the_four_can_be_given_it(db_session):
-    admin = await make_user(db_session, role="admin")
-    assert workspace.CAPABILITY not in await capabilities_for(db_session, "admin", admin)
-    assert workspace.CAPABILITY not in ADMIN_CAPABILITIES
-    await _grant(db_session, admin)
-    assert workspace.CAPABILITY in await capabilities_for(db_session, "admin", admin)
+async def test_admins_have_it_and_anyone_else_only_when_given(db_session):
+    for role in ("admin", "superadmin", "ceo", "sales_head"):
+        assert workspace.CAPABILITY in await capabilities_for(db_session, role, await make_user(db_session, role=role)), role
+    rep = await make_user(db_session, role="ae")
+    assert workspace.CAPABILITY not in await capabilities_for(db_session, "ae", rep)
+    await _grant(db_session, rep)
+    assert workspace.CAPABILITY in await capabilities_for(db_session, "ae", rep)
 
 
 async def test_people_without_it_get_403_and_a_wrong_workspace_400(api, db_session):
-    for role in ("ae", "sdr", "admin", "ceo"):
+    for role in ("ae", "sdr", "marketing", "marketing_head"):
         _, headers = await _person(db_session, role)
         answer = await api.get("/api/v2/deals", headers={**headers, **PARTNER})
         assert answer.status_code == 403, role
@@ -98,7 +99,7 @@ async def test_sales_pages_never_show_a_partner_deal(api, db_session, path):
     )
     answer = await api.get(path, headers=headers)
     assert answer.status_code == 200, answer.text[:300]
-    for partner_only in (str(partner_id), "Westernacher - Partnership", "p_pilot_scoping", "p_identified", "PILOT SCOPING"):
+    for partner_only in (str(partner_id), "Westernacher - Partnership", "p_pilot_scoping", "p_identified", "PILOT SCOPING", "p_lost", "p_not_a_fit"):
         assert partner_only not in answer.text, partner_only
 
 
@@ -124,7 +125,7 @@ async def test_the_legacy_app_reads_only_this_workspace_too(db_session):
 
 async def test_core_tables_read_only_this_workspace(db_session):
     account, sales_id, partner_id = await _two_deals(db_session)
-    deals = table("deals", column("id"), column("company_id"), column("stage"))
+    deals = workspace.table("deals", column("id"), column("company_id"), column("stage"))
     aliased = deals.alias("other_deals")
 
     async def ids(statement) -> set:
@@ -133,6 +134,9 @@ async def test_core_tables_read_only_this_workspace(db_session):
     assert await ids(select(deals.c.id).where(deals.c.company_id == account)) == {sales_id}
     assert await ids(select(aliased.c.id).where(aliased.c.company_id == account)) == {sales_id}
     has_deal = exists(select(1).select_from(deals).where(deals.c.company_id == AccountRecord.id, deals.c.stage == "p_pilot_scoping"))
+    # Counted from a subquery, as the lists count their rows: the table keeps its own name inside.
+    wrapped = select(AccountRecord.id).where(AccountRecord.id.in_(select(deals.c.company_id))).subquery()
+    assert await db_session.scalar(select(func.count()).select_from(wrapped).where(wrapped.c.id == account)) == 1
     assert await ids(select(AccountRecord.id).where(AccountRecord.id == account, has_deal)) == set()
     await db_session.execute(update(deals).where(deals.c.company_id == account).values(stage="demo_scheduled"))
     workspace.scope(db_session, "partner")
@@ -164,10 +168,14 @@ async def test_a_new_deal_joins_the_workspace_it_is_made_in(db_session):
 
 async def test_me_says_where_someone_works_and_opens(api, db_session):
     _, ae = await _person(db_session, "ae")
+    _, admin = await _person(db_session, "admin")
     _, partner_admin = await _person(db_session, "admin", partner=True)
     _, ceo = await _person(db_session, "ceo", partner=True)
     me = (await api.get("/api/v2/me", headers=ae)).json()
     assert me["workspaces"] == ["sales"] and me["home_workspace"] == "sales"
+    # An admin has it by role and opens in Sales; one given it personally is on the partnerships team.
+    me = (await api.get("/api/v2/me", headers=admin)).json()
+    assert me["workspaces"] == ["sales", "partner"] and me["home_workspace"] == "sales"
     assert (await api.get("/api/v2/me", headers=partner_admin)).json()["home_workspace"] == "partner"
     me = (await api.get("/api/v2/me", headers=ceo)).json()
     assert me["workspaces"] == ["sales", "partner"] and me["home_workspace"] == "sales"
@@ -245,3 +253,52 @@ async def test_partner_closed_lanes_need_a_stage_note_and_sales_is_unchanged(db_
         assert await stage_notes.stages_needing_note(db_session) == {"p_signed", "p_not_a_fit", "p_on_hold", "p_lost", "p_dormant"}
     finally:
         workspace.scope(db_session, "sales")
+
+
+async def test_a_partner_deal_owner_never_becomes_the_sales_account_owner(db_session):
+    """Spec 45.5 writes a live deal's new AE onto its account. The account's AE is its sales owner, so a partner deal doesn't."""
+    from app.models.deal import Deal
+    from app.services.sdr_reassignment import deal_owner_to_account
+
+    account, sales_id, partner_id = await _two_deals(db_session)
+    partner_ae, sales_ae = await make_user(db_session, role="admin"), await make_user(db_session, role="ae")
+    await db_session.execute(text("UPDATE deals SET assigned_to_id = :who WHERE id = :id"), {"who": partner_ae, "id": partner_id})
+    await db_session.execute(text("UPDATE deals SET assigned_to_id = :who WHERE id = :id"), {"who": sales_ae, "id": sales_id})
+    owner = text("SELECT assigned_to_id FROM companies WHERE id = :id")
+    workspace.scope(db_session, "partner")
+    try:
+        await deal_owner_to_account(db_session, await db_session.get(Deal, partner_id), is_sdr=False)
+        await db_session.flush()
+    finally:
+        workspace.scope(db_session, "sales")
+    assert await db_session.scalar(owner, {"id": account}) is None
+    await deal_owner_to_account(db_session, await db_session.get(Deal, sales_id), is_sdr=False)
+    await db_session.flush()
+    assert await db_session.scalar(owner, {"id": account}) == sales_ae
+
+
+async def test_assigning_a_partner_queue_row_never_writes_the_sales_owner_or_starts_sales_outreach(db_session):
+    """On production today the tick writes ``companies.assigned_to_id`` and starts a sales campaign for any assigned row."""
+    from app.tasks.sourcing import sync_assignments
+    from gtm.modules.sourcing import backlog
+    from tests.gtm.test_gtm_sourcing_backlog import actor_for, add, backlog_row
+
+    ae = await make_user(db_session, role="ae", name="Ada AE", email="ada@beacon.test")
+    admin = actor_for(await make_user(db_session, role="admin", name="Annie"))
+    existing = await make_account(db_session, name="Westernacher", domain="westernacher.com")
+    row, sales_row = await add(
+        db_session, backlog_row("westernacher.com", company_name="Westernacher", section="partner", motion="M3"), backlog_row("salesco.com", company_name="Sales Co"),
+    )  # fmt: skip
+
+    await backlog.assign(db_session, admin, {"partner"}, [row.id], ae, utc_now_naive())
+    await backlog.assign(db_session, admin, {"sales"}, [sales_row.id], ae, utc_now_naive())
+    assert row.status == "assigned" and row.assigned_ae_id == ae
+    row_id, row_class = row.id, type(row)
+
+    assert await sync_assignments(db_session) == 1  # Only the sales row.
+    db_session.expire_all()
+    company = await db_session.get(AccountRecord, existing)
+    assert company.assigned_to_id is None and company.assigned_rep is None
+    assert (await db_session.get(row_class, row_id)).assign_synced_at is None
+    titles = (await db_session.execute(text("SELECT title FROM notifications WHERE user_id = :u"), {"u": ae})).scalars().all()
+    assert titles == ["New account: Sales Co"]
