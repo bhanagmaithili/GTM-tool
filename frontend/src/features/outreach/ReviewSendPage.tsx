@@ -5,11 +5,12 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 
 import { DealCycleTab } from "@/features/dealcycle/DealCycleTab";
 import { useWatchtowerGate } from "@/features/reach/WatchtowerUpdate";
+import { theirClock } from "@/shared/lib/zones";
 import { TaskWork } from "@/features/tasks/TaskWork";
 import { useTaskWork } from "@/features/tasks/useTaskWork";
 import { useGetDealCycleCount } from "@/shared/api/generated/deal-cycle/deal-cycle";
 import type { DraftCard } from "@/shared/api/generated/model";
-import { bulkApproveOutreachDrafts, getGetReviewCountQueryKey, getGetReviewPageQueryKey, useGetReviewPage } from "@/shared/api/generated/outreach/outreach";
+import { bulkApproveOutreachDrafts, getGetReviewCountQueryKey, getGetReviewPageQueryKey, sendOutreachStepsNow, useGetReviewPage } from "@/shared/api/generated/outreach/outreach";
 import { useListTeamMembers } from "@/shared/api/generated/team/team";
 import { isApiError } from "@/shared/api/http";
 import { formatNumber } from "@/shared/lib/format";
@@ -93,6 +94,22 @@ export default function ReviewSendPage() {
       refresh();
     } catch (error) {
       toast.error(isApiError(error) ? error.message : "They weren't approved");
+    }
+  };
+
+  // At most 20 at a time, and still a minute apart (spec 43.1). It asks once if any of them is after hours there.
+  const emailsPicked = [...selected].map((id) => cards.get(id)).filter((card): card is DraftCard => card?.channel === "email");
+  const bulkNow = async () => {
+    if (!watchtower.pass()) return;
+    const late = emailsPicked.filter((card) => theirClock(card.contact.timezone)?.afterHours);
+    if (late.length && !window.confirm(`${late.length} of them ${late.length === 1 ? "is" : "are"} after hours where they are. Send now anyway?`)) return;
+    try {
+      const result = await sendOutreachStepsNow({ ids: emailsPicked.map((card) => card.id), after_hours_ok: true });
+      toast.success(`${formatNumber(result.going.length)} going now, a minute apart`, { description: result.skipped.length ? `${result.skipped.length} didn't: ${result.skipped[0].reason}` : undefined });
+      setSelected(new Set());
+      refresh();
+    } catch (error) {
+      toast.error(isApiError(error) ? error.message : "They didn't go");
     }
   };
 
@@ -194,6 +211,11 @@ export default function ReviewSendPage() {
           <Button size="sm" variant="primary" onClick={() => void bulk()}>
             Approve
           </Button>
+          {emailsPicked.length && emailsPicked.length <= 20 ? (
+            <Button size="sm" onClick={() => void bulkNow()}>
+              Send selected now
+            </Button>
+          ) : null}
           <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
             Clear
           </Button>

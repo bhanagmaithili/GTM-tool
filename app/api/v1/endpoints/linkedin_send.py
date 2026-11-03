@@ -48,9 +48,11 @@ async def linkedin_config(session: DBSession, rep_id: RepId, tz: str | None = Qu
 
 
 @router.get("/linkedin/send-queue", response_model=SendQueue)
-async def linkedin_send_queue(session: DBSession, rep_id: RepId, limit: int = Query(default=10, ge=1, le=_MOST), x_beacon_client: str | None = Header(default=None)) -> SendQueue:
-    """Approved items for the caller, oldest first, never more than today's remaining caps. A Watchtower older than the minimum gets none."""
-    return SendQueue(items=await queue.next_items(session, rep_id, limit, utc_now_naive(), client=x_beacon_client))
+async def linkedin_send_queue(
+    session: DBSession, rep_id: RepId, limit: int = Query(default=10, ge=1, le=_MOST), send_now_only: bool = Query(default=False, description="Only what a rep pressed Send now on, for outside working hours."), x_beacon_client: str | None = Header(default=None)
+) -> SendQueue:
+    """Approved items for the caller, Send now first, then oldest first, never more than today's remaining caps. A Watchtower older than the minimum gets none."""
+    return SendQueue(items=await queue.next_items(session, rep_id, limit, utc_now_naive(), client=x_beacon_client, send_now_only=send_now_only))
 
 
 @router.post("/linkedin/send-queue/ack", status_code=status.HTTP_204_NO_CONTENT)

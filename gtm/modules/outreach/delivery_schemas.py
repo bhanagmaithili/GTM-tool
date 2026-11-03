@@ -62,6 +62,26 @@ class StepRetry(BaseModel):
     text: str | None = Field(None, max_length=8000, description="The words to send instead, when the problem was the words. Pressing Retry approves them.")
 
 
+class StepSendNow(BaseModel):
+    approve: bool = Field(False, description="Approve it as it stands first: Approve and send now.")
+    after_hours_ok: bool = Field(False, description="The rep saw it's after hours where the person is, and said send anyway.")
+
+
+class StepsSendNow(BaseModel):
+    ids: list[uuid.UUID] = Field(min_length=1, max_length=20, description="At most 20 at a time, and still a minute apart.")
+    after_hours_ok: bool = False
+
+
+class SendNowSkipped(BaseModel):
+    id: uuid.UUID
+    reason: str
+
+
+class SendNowResult(BaseModel):
+    going: list[uuid.UUID]
+    skipped: list[SendNowSkipped]
+
+
 class StepDoneByHand(BaseModel):
     note: str | None = Field(None, max_length=2000)
 

@@ -7,10 +7,11 @@ import { getGetDeliveriesQueryKey, getGetReviewPageQueryKey, useGetDeliveries } 
 import type { DeliveryItem } from "@/shared/api/generated/model";
 import { cn } from "@/shared/lib/cn";
 import { useNow } from "@/shared/lib/useNow";
-import { Segmented, Tag } from "@/shared/ui";
+import { Button, Segmented, Tag } from "@/shared/ui";
 import { deliveryLine, STATE_COLORS, STATE_LABELS } from "./deliveryWords";
 import { TheirTime } from "@/features/reach/TheirTime";
 import { NeedsYouActions } from "./NeedsYouActions";
+import { useSendNow } from "./useSendNow";
 
 const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
 type TabName = "needs_you" | "queued" | "sent";
@@ -23,6 +24,8 @@ function inTab(item: DeliveryItem, tab: TabName): boolean {
 }
 
 function Row({ item, now, onDone }: { item: DeliveryItem; now: Date; onDone: () => void }) {
+  const sendNow = useSendNow(onDone);
+  const waiting = item.kind === "step" && (item.state === "queued" || item.state === "retrying");
   return (
     <li className="flex flex-col gap-1.5 py-2.5">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
@@ -38,6 +41,14 @@ function Row({ item, now, onDone }: { item: DeliveryItem; now: Date; onDone: () 
       {item.state === "needs_you" ? (
         <div className="flex flex-wrap items-center gap-1.5">
           <NeedsYouActions step={item} onDone={onDone} />
+        </div>
+      ) : null}
+      {waiting ? (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Button size="xs" disabled={sendNow.busy} onClick={() => sendNow.send({ id: item.id, channel: item.channel, name: item.name, timezone: item.timezone, scheduled_for: item.at })}>
+            Send now
+          </Button>
+          {sendNow.notice}
         </div>
       ) : null}
     </li>

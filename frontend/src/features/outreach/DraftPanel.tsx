@@ -15,6 +15,7 @@ import { useToneGate } from "@/features/reach/useToneGate";
 import { useWatchtowerGate } from "@/features/reach/WatchtowerUpdate";
 import { deliveryLine } from "@/features/delivery/deliveryWords";
 import { NeedsYouActions } from "@/features/delivery/NeedsYouActions";
+import { useSendNow } from "@/features/delivery/useSendNow";
 import { TheirTime } from "@/features/reach/TheirTime";
 import { Context, Regenerate } from "./DraftContext";
 import { PauseCampaignButton } from "./PauseCampaignButton";
@@ -48,6 +49,8 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
   const kept = useDraftTone(card, editable);
   const gate = useToneGate(card.channel, card.contact.id, () => readOutreachDraftTone(card.id));
   const watchtower = useWatchtowerGate();
+  const sendNow = useSendNow(onDone);
+  const nowStep = { id: card.id, channel: card.channel, name: card.contact.name ?? "them", timezone: card.contact.timezone, scheduled_for: card.scheduled_for };
   const toneNow = gate.shown(body) ?? kept.read;
 
   useEffect(() => {
@@ -181,8 +184,18 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
                 <Button size="sm" variant="primary" data-tour="draft-approve" disabled={busy || !approvable} onClick={() => void approve()}>
                   {gate.anyway(body) ? "Approve anyway" : watchtowerOn && isLinkedIn(card.channel) ? "Approve: Watchtower sends it from your LinkedIn" : "Approve & next"} <Kbd>A</Kbd>
                 </Button>
+                {card.channel === "email" || card.channel === "reply_email" ? (
+                  <Button size="sm" data-tour="draft-send-now" disabled={busy || !approvable} onClick={() => sendNow.send(nowStep, true)}>
+                    Approve and send now
+                  </Button>
+                ) : null}
                 <Regenerate busy={busy} onGo={(instruction) => void act(() => regenerateOutreachDraft(card.id, { instruction: instruction || null }), "It couldn't be rewritten")} />
               </>
+            ) : null}
+            {(card.status === "approved" || card.status === "scheduled") && (card.delivery_state === "queued" || card.delivery_state === "retrying") && (card.watchtower === "Waiting" || !isLinkedIn(card.channel)) && card.send_via !== "personal" ? (
+              <Button size="sm" disabled={busy || sendNow.busy} onClick={() => sendNow.send(nowStep)}>
+                Send now
+              </Button>
             ) : null}
             {(card.status === "approved" || card.status === "scheduled") && card.delivery_state !== "needs_you" ? (
               <>
@@ -234,6 +247,7 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
         )}
       </div>
       {watchtower.notice}
+      {sendNow.notice}
     </div>
   );
 }

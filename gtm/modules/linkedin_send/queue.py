@@ -116,20 +116,24 @@ def may_send_now(limits: dict[str, Any], rep: LinkedInSendRepRecord, now: dateti
     return send_settings.in_hours(limits, rep, now)
 
 
-async def next_items(session: AsyncSession, rep_id: uuid.UUID, limit: int, now: datetime, *, client: str | None = None) -> list[dict[str, Any]]:
-    """Their approved items, oldest first, never past the caps. With the switch off, a pause on, outside working hours, or a Watchtower older than the minimum, nothing."""
+async def next_items(session: AsyncSession, rep_id: uuid.UUID, limit: int, now: datetime, *, client: str | None = None, send_now_only: bool = False) -> list[dict[str, Any]]:
+    """Their approved items, Send now first, then oldest first, never past the caps. With the switch off, a pause on, or a Watchtower older than the minimum, nothing.
+    Outside working hours, only what a rep pressed Send now on (spec 43.2)."""
     limits = await send_settings.load(session)
     rep = await send_settings.rep_of(session, rep_id)
     rep.last_poll_at, rep.updated_at = now, now
     if client:
         rep.last_client = client[:100]
-    if not versions.may_send(rep.last_client, limits["min_version"]) or not may_send_now(limits, rep, now):
+    paused = rep.paused_until is not None and rep.paused_until > now
+    if not versions.may_send(rep.last_client, limits["min_version"]) or not send_settings.is_on(limits, rep) or paused:
         await session.commit()
         return []
+    only_pressed = send_now_only or not send_settings.in_hours(limits, rep, now)
     room = await _room(session, limits, rep, rep_id, now)
     rows = (await session.execute(
         select(_q, _d, ProspectRecord, EnrollmentRecord).outerjoin(_d, _d.id == _q.draft_id).join(ProspectRecord, ProspectRecord.id == _q.contact_id).outerjoin(EnrollmentRecord, EnrollmentRecord.id == _d.enrollment_id)
-        .where(_q.rep_user_id == rep_id, _q.status == APPROVED, (_q.not_before.is_(None)) | (_q.not_before <= now)).order_by(_q.approved_at, _q.id).with_for_update(of=_q, skip_locked=True)
+        .where(_q.rep_user_id == rep_id, _q.status == APPROVED, (_q.not_before.is_(None)) | (_q.not_before <= now), *((_q.send_now.is_(True),) if only_pressed else ()))
+        .order_by(_q.send_now.desc(), _q.approved_at, _q.id).with_for_update(of=_q, skip_locked=True)
     )).all()  # fmt: skip
     items = []
     for item, draft, contact, enrollment in rows:
@@ -143,7 +147,7 @@ async def next_items(session: AsyncSession, rep_id: uuid.UUID, limit: int, now: 
             continue
         room[item.kind] -= 1
         item.status, item.picked_at, item.updated_at = PICKED, now, now
-        items.append({"item_id": item.id, "kind": item.kind, "contact_id": item.contact_id, "name": contact.name, "linkedin_url": item.resolved_profile_url or contact.linkedin_url, "text": item.text, "campaign_step_id": item.campaign_step_id})
+        items.append({"item_id": item.id, "kind": item.kind, "contact_id": item.contact_id, "name": contact.name, "linkedin_url": item.resolved_profile_url or contact.linkedin_url, "text": item.text, "campaign_step_id": item.campaign_step_id, "send_now": item.send_now})
     await session.commit()
     return items
 
@@ -161,7 +165,10 @@ async def _pause_after_failures(session: AsyncSession, rep: LinkedInSendRepRecor
 
 def record_attempt(session: AsyncSession, item: LinkedInSendItemRecord, result: str, detail: str | None, client: str | None, started: datetime | None, finished: datetime) -> None:
     """Which Watchtower said what, as every try is kept (spec 40.10)."""
-    session.add(SendAttemptRecord(id=uuid.uuid4(), step_id=item.draft_id, queue_item_id=item.id, channel=f"linkedin_{item.kind}", attempt_no=item.attempts, started_at=started or finished, finished_at=finished, result=result, reason_text=(detail or None) and detail[:2000], client=(client or None) and client[:100]))
+    session.add(SendAttemptRecord(
+        id=uuid.uuid4(), step_id=item.draft_id, queue_item_id=item.id, channel=f"linkedin_{item.kind}", attempt_no=item.attempts, started_at=started or finished, finished_at=finished, result=result,
+        reason_text=(detail or None) and detail[:2000], client=(client or None) and client[:100], override=bool(item.send_now), pressed_by=item.send_now_by,
+    ))  # fmt: skip
 
 
 async def acknowledge(session: AsyncSession, rep_id: uuid.UUID, item_id: uuid.UUID, status: str, detail: str | None, sent_at: datetime | None, resolved_url: str | None, now: datetime, *, client: str | None = None) -> None:

@@ -5,7 +5,7 @@ import { useState } from "react";
 import type { OutreachSettings } from "@/shared/api/generated/model";
 import { getGetOutreachSettingsQueryKey, saveOutreachSettings, useGetOutreachSettings } from "@/shared/api/generated/outreach/outreach";
 import { isApiError } from "@/shared/api/http";
-import { ErrorState, Input, MultiSelect, Select, Skeleton, toast } from "@/shared/ui";
+import { ErrorState, Input, MultiSelect, Select, Skeleton, Switch, toast } from "@/shared/ui";
 import type { SectionProps } from "@/features/settings/sectionProps";
 import { NumberField } from "@/features/settings/ui/fields";
 import { SettingRow, SettingsCard } from "@/features/settings/ui/SettingsCard";
@@ -67,6 +67,9 @@ export function OutreachSection({ canEdit }: SectionProps) {
         </SettingRow>
         <SettingRow label="New people a day, per rep" description="Empty: whatever their inboxes can carry after follow-ups.">
           <Input type="number" min={0} max={500} aria-label="New people a day, per rep" value={draft.new_per_day ?? ""} disabled={!editable} onChange={(event) => patch({ new_per_day: event.target.value === "" ? null : Number(event.target.value) })} className="w-24" />
+        </SettingRow>
+        <SettingRow label="Reps can send now outside the person's hours" description="Send now asks first when it's after hours for them. Off, it only sends now inside their hours.">
+          <Switch checked={draft.send_now_outside_hours ?? true} disabled={!editable} label={draft.send_now_outside_hours === false ? "Only inside their hours" : "Outside their hours too"} onChange={(send_now_outside_hours) => patch({ send_now_outside_hours })} />
         </SettingRow>
         <SettingRow label="Email checks a day, per rep" description="Validate email on a card. Each one is a MoltSets lookup.">
           <Input type="number" min={0} max={500} aria-label="Email checks a day, per rep" value={draft.email_checks_per_day ?? 40} disabled={!editable} onChange={(event) => patch({ email_checks_per_day: Number(event.target.value) })} className="w-24" />

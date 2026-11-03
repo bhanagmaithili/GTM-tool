@@ -56,6 +56,12 @@
       "action": "next"
     },
     {
+      "id": "s4-send-now",
+      "target": "draft-send-now",
+      "text": "Approve and send now sends it from your outreach inbox within a minute, instead of waiting for their working hours. When it's after hours there, it asks first, and you can keep it for its proper time.",
+      "action": "next"
+    },
+    {
       "id": "s5",
       "target": "draft-approve",
       "text": "Decide what happens to it.",

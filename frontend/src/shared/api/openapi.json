@@ -27347,6 +27347,12 @@
             "title": "Ramp Week 2",
             "type": "integer"
           },
+          "send_now_outside_hours": {
+            "default": true,
+            "description": "Reps can send now outside the person's hours (spec 43.3).",
+            "title": "Send Now Outside Hours",
+            "type": "boolean"
+          },
           "window_end": {
             "title": "Window End",
             "type": "string"
@@ -27452,6 +27458,12 @@
             "minimum": 1.0,
             "title": "Ramp Week 2",
             "type": "integer"
+          },
+          "send_now_outside_hours": {
+            "default": true,
+            "description": "Reps can send now outside the person's hours (spec 43.3).",
+            "title": "Send Now Outside Hours",
+            "type": "boolean"
           },
           "stages": {
             "items": {
@@ -38674,6 +38686,50 @@
         "title": "SendMessage",
         "type": "object"
       },
+      "SendNowResult": {
+        "properties": {
+          "going": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Going",
+            "type": "array"
+          },
+          "skipped": {
+            "items": {
+              "$ref": "#/components/schemas/SendNowSkipped"
+            },
+            "title": "Skipped",
+            "type": "array"
+          }
+        },
+        "required": [
+          "going",
+          "skipped"
+        ],
+        "title": "SendNowResult",
+        "type": "object"
+      },
+      "SendNowSkipped": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "reason"
+        ],
+        "title": "SendNowSkipped",
+        "type": "object"
+      },
       "SendOverview": {
         "properties": {
           "can_edit": {
@@ -43091,6 +43147,49 @@
           }
         },
         "title": "StepRetry",
+        "type": "object"
+      },
+      "StepSendNow": {
+        "properties": {
+          "after_hours_ok": {
+            "default": false,
+            "description": "The rep saw it's after hours where the person is, and said send anyway.",
+            "title": "After Hours Ok",
+            "type": "boolean"
+          },
+          "approve": {
+            "default": false,
+            "description": "Approve it as it stands first: Approve and send now.",
+            "title": "Approve",
+            "type": "boolean"
+          }
+        },
+        "title": "StepSendNow",
+        "type": "object"
+      },
+      "StepsSendNow": {
+        "properties": {
+          "after_hours_ok": {
+            "default": false,
+            "title": "After Hours Ok",
+            "type": "boolean"
+          },
+          "ids": {
+            "description": "At most 20 at a time, and still a minute apart.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "title": "StepsSendNow",
         "type": "object"
       },
       "SuggestedUpdate": {
@@ -61463,6 +61562,48 @@
         ]
       }
     },
+    "/api/v2/outreach/steps/send-now": {
+      "post": {
+        "description": "Send selected now: each one, or why it can't go.",
+        "operationId": "send_outreach_steps_now",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepsSendNow"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SendNowResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send Outreach Steps Now",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
     "/api/v2/outreach/steps/{step_id}/done-by-hand": {
       "post": {
         "operationId": "outreach_step_done_by_hand",
@@ -61550,6 +61691,53 @@
           }
         },
         "summary": "Retry Outreach Step",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/steps/{step_id}/send-now": {
+      "post": {
+        "description": "Within a minute, whatever the time is where they are. Every other rule still holds.",
+        "operationId": "send_outreach_step_now",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "step_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Step Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepSendNow"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send Outreach Step Now",
         "tags": [
           "outreach"
         ]

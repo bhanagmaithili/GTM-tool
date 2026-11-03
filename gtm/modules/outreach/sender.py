@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.gmail import Gmail, GmailError, build_raw
 from gtm.integrations.google_workspace import GoogleError
-from gtm.modules.outreach import delivery, draft_check, inbox_health, inbox_limits as limits, own_mailbox
+from gtm.modules.outreach import delivery, draft_check, inbox_health, inbox_limits as limits, own_mailbox, send_now
 from gtm.modules.outreach import touches
 from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord, SendAttemptRecord
 from gtm.modules.outreach.placing import PERSONAL, last_sent, plan, sticky_inbox  # noqa: F401  callers reach these through the sender
@@ -124,7 +124,7 @@ async def _prepare(session: AsyncSession, inbox: OutreachInboxRecord | own_mailb
     sequence = await session.get(SequenceRecord, enrollment.sequence_id)
     tz = timing.zone(enrollment.timezone, conf["workspace_timezone"])
     window = engine.window_of(conf, sequence, enrollment.timezone)
-    if not timing.in_window(now, tz, window):
+    if draft.send_now_at is None and not timing.in_window(now, tz, window):
         draft.scheduled_for, draft.updated_at = timing.next_open(now, tz, window, 0), now
         return None
     words = (draft.body or "").strip()
@@ -182,13 +182,19 @@ async def claim(session: AsyncSession, now: datetime) -> list[SendJob]:
     conf = await engine.settings(session)
     outreach = outreach_settings(conf)
     today = limits.today_of(conf, now)
-    inboxes = (await session.scalars(select(_i).where(_i.status == INBOX_ACTIVE, or_(_i.next_send_at.is_(None), _i.next_send_at <= now)).with_for_update(skip_locked=True))).all()
+    # Send now doesn't wait for the gap since the inbox's last email, but it's still one a minute, never past the limit (spec 43.1).
+    pressed = select(_d.id).where(_d.outreach_inbox_id == _i.id, _d.status == "scheduled", _d.claimed_at.is_(None), _d.send_now_at.is_not(None)).exists()
+    inboxes = (await session.scalars(select(_i).where(_i.status == INBOX_ACTIVE, or_(_i.next_send_at.is_(None), _i.next_send_at <= now, pressed)).with_for_update(skip_locked=True))).all()
     jobs = []
     for inbox in inboxes:
         limits.roll(inbox, today)
         if limits.room(inbox, outreach, now, today) <= 0:
             continue
-        due = (await session.scalars(select(_d).where(_d.outreach_inbox_id == inbox.id, _d.status == "scheduled", _d.claimed_at.is_(None), _d.scheduled_for <= now).order_by(_d.scheduled_for).limit(20).with_for_update(skip_locked=True))).all()
+        gap_over = inbox.next_send_at is None or inbox.next_send_at <= now
+        due = (await session.scalars(
+            select(_d).where(_d.outreach_inbox_id == inbox.id, _d.status == "scheduled", _d.claimed_at.is_(None), _d.scheduled_for <= now, *(() if gap_over else (_d.send_now_at.is_not(None),)))
+            .order_by(_d.send_now_at.is_(None), _d.scheduled_for).limit(20).with_for_update(skip_locked=True)
+        )).all()  # fmt: skip
         for draft in due:
             if job := await _prepare(session, inbox, draft, conf, now):
                 jobs.append(job)
@@ -245,12 +251,15 @@ async def _next_try(session: AsyncSession, draft: OutreachDraftRecord, now: date
 
 
 def _tried(session: AsyncSession, job: SendJob, draft: OutreachDraftRecord, result: str, words: str | None, now: datetime) -> None:
-    session.add(SendAttemptRecord(id=uuid.uuid4(), step_id=draft.id, channel=draft.channel, attempt_no=draft.send_attempts, started_at=now, finished_at=now, result=result, reason_text=words, client="gmail_api", inbox_email=job.from_email))
+    session.add(SendAttemptRecord(
+        id=uuid.uuid4(), step_id=draft.id, channel=draft.channel, attempt_no=draft.send_attempts, started_at=now, finished_at=now, result=result, reason_text=words, client="gmail_api", inbox_email=job.from_email,
+        override=draft.send_now_at is not None, pressed_by=draft.send_now_by,
+    ))  # fmt: skip
 
 
 async def _record(session: AsyncSession, job: SendJob, draft: OutreachDraftRecord, sent: dict[str, str | None], now: datetime) -> None:
     draft.status, draft.sent_at, draft.claimed_at = "sent", now, None
-    delivery.clear(draft, now)
+    delivery.mark(draft, None, draft.reason_code if draft.send_now_at else None, await send_now.sent_words(session, draft), now)
     _tried(session, job, draft, "sent", None, now)
     draft.gmail_message_id, draft.gmail_thread_id, draft.rfc_message_id = sent.get("gmail_id"), sent.get("thread_id"), sent.get("message_id")
     activity_id = await touches.log_email(

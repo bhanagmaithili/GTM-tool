@@ -67,6 +67,9 @@ class OutreachDraftRecord(Base):
     reason_code: Mapped[str | None] = mapped_column(String(40))
     reason_text: Mapped[str | None] = mapped_column(Text)
     next_attempt_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # A rep pressed Send now (spec 43): it goes within a minute, whatever the time is for the person.
+    send_now_at: Mapped[datetime | None] = mapped_column(DateTime)
+    send_now_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     heyreach_ref: Mapped[str | None] = mapped_column(String(255))
     error: Mapped[str | None] = mapped_column(Text)
     # The Studio run writing it now, so it isn't asked for twice.
@@ -143,6 +146,9 @@ class SendAttemptRecord(Base):
     client: Mapped[str | None] = mapped_column(String(100))
     inbox_email: Mapped[str | None] = mapped_column(String(320))
     linkedin_account: Mapped[str | None] = mapped_column(String(255))
+    # Sent now by a rep, rather than when the CRM would have sent it (spec 43.3).
+    override: Mapped[bool] = mapped_column(Boolean, default=False)
+    pressed_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
 
 
 class ContactLinkedInLinkRecord(Base):

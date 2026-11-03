@@ -56,10 +56,13 @@ import type {
   ResumeBody,
   ReviewCount,
   ReviewPage,
+  SendNowResult,
   StartCampaign,
   StartResult,
   StepDoneByHand,
   StepRetry,
+  StepSendNow,
+  StepsSendNow,
   TestMailSent,
   ToneReadResult
 } from '.././model';
@@ -3080,6 +3083,78 @@ export const useSaveOutreachSettings = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * Send selected now: each one, or why it can't go.
+ * @summary Send Outreach Steps Now
+ */
+export const getSendOutreachStepsNowUrl = () => {
+
+
+  
+
+  return `/api/v2/outreach/steps/send-now`
+}
+
+export const sendOutreachStepsNow = async (stepsSendNow: StepsSendNow, options?: RequestInit): Promise<SendNowResult> => {
+  
+  return apiFetch<SendNowResult>(getSendOutreachStepsNowUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      stepsSendNow,)
+  }
+);}
+
+
+
+
+export const getSendOutreachStepsNowMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendOutreachStepsNow>>, TError,{data: StepsSendNow}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof sendOutreachStepsNow>>, TError,{data: StepsSendNow}, TContext> => {
+
+const mutationKey = ['sendOutreachStepsNow'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof sendOutreachStepsNow>>, {data: StepsSendNow}> = (props) => {
+          const {data} = props ?? {};
+
+          return  sendOutreachStepsNow(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SendOutreachStepsNowMutationResult = NonNullable<Awaited<ReturnType<typeof sendOutreachStepsNow>>>
+    export type SendOutreachStepsNowMutationBody = StepsSendNow
+    export type SendOutreachStepsNowMutationError = HTTPValidationError
+
+    /**
+ * @summary Send Outreach Steps Now
+ */
+export const useSendOutreachStepsNow = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendOutreachStepsNow>>, TError,{data: StepsSendNow}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof sendOutreachStepsNow>>,
+        TError,
+        {data: StepsSendNow},
+        TContext
+      > => {
+
+      const mutationOptions = getSendOutreachStepsNowMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary Outreach Step Done By Hand
  */
 export const getOutreachStepDoneByHandUrl = (stepId: string,) => {
@@ -3220,6 +3295,79 @@ export const useRetryOutreachStep = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getRetryOutreachStepMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Within a minute, whatever the time is where they are. Every other rule still holds.
+ * @summary Send Outreach Step Now
+ */
+export const getSendOutreachStepNowUrl = (stepId: string,) => {
+
+
+  
+
+  return `/api/v2/outreach/steps/${stepId}/send-now`
+}
+
+export const sendOutreachStepNow = async (stepId: string,
+    stepSendNow: StepSendNow, options?: RequestInit): Promise<void> => {
+  
+  return apiFetch<void>(getSendOutreachStepNowUrl(stepId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      stepSendNow,)
+  }
+);}
+
+
+
+
+export const getSendOutreachStepNowMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendOutreachStepNow>>, TError,{stepId: string;data: StepSendNow}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof sendOutreachStepNow>>, TError,{stepId: string;data: StepSendNow}, TContext> => {
+
+const mutationKey = ['sendOutreachStepNow'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof sendOutreachStepNow>>, {stepId: string;data: StepSendNow}> = (props) => {
+          const {stepId,data} = props ?? {};
+
+          return  sendOutreachStepNow(stepId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SendOutreachStepNowMutationResult = NonNullable<Awaited<ReturnType<typeof sendOutreachStepNow>>>
+    export type SendOutreachStepNowMutationBody = StepSendNow
+    export type SendOutreachStepNowMutationError = HTTPValidationError
+
+    /**
+ * @summary Send Outreach Step Now
+ */
+export const useSendOutreachStepNow = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendOutreachStepNow>>, TError,{stepId: string;data: StepSendNow}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof sendOutreachStepNow>>,
+        TError,
+        {stepId: string;data: StepSendNow},
+        TContext
+      > => {
+
+      const mutationOptions = getSendOutreachStepNowMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

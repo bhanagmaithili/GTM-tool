@@ -17,6 +17,8 @@ from gtm.modules.sequences import timing
 from gtm.platform.errors import Unprocessable
 
 _ONE = 1
+# Watchtower checks in every 5 minutes while it's on. Three missed check-ins means it isn't running (spec 40.5).
+NOT_RUNNING_AFTER = timedelta(minutes=15)
 _DRIVE_HOSTS = ("drive.google.com", "docs.google.com")
 _DRIVE_FILE = (re.compile(r"/file/d/([\w-]+)"), re.compile(r"[?&]id=([\w-]+)"))
 
