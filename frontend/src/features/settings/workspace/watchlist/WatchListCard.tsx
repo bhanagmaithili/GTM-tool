@@ -3,7 +3,7 @@ import { Eye, Plus } from "lucide-react";
 import { useState } from "react";
 
 import {
-  addLinkedinWatchProfile, archiveLinkedinWatchProfile, editLinkedinWatchProfile, getGetLinkedinWatchListQueryKey, setLinkedinWatchReader, useGetLinkedinWatchList,
+  addLinkedinWatchProfile, archiveLinkedinWatchProfile, editLinkedinWatchProfile, getGetLinkedinWatchListQueryKey, setLinkedinWatchClassify, setLinkedinWatchReader, useGetLinkedinWatchList,
 } from "@/shared/api/generated/linkedin-watch/linkedin-watch";
 import type { WatchList, WatchProfileIn, WatchProfileView } from "@/shared/api/generated/model";
 import { useListTeamMembers } from "@/shared/api/generated/team/team";
@@ -85,6 +85,16 @@ export function WatchListCard() {
               </option>
             ))}
           </Select>
+        </SettingRow>
+        <SettingRow
+          label="Sort new posts with the Intent Tracking Agent"
+          description={
+            view.classify_on
+              ? `${view.posts_waiting} post${view.posts_waiting === 1 ? "" : "s"} waiting${view.posts_stuck ? `, ${view.posts_stuck} the agent failed on five times (kept, not sent again)` : ""}.${view.classify_error ? ` Last problem: ${view.classify_error}` : ""}`
+              : "Off. Sorting spends Studio credits, so it starts only when you switch it on. Posts are stored either way."
+          }
+        >
+          <Switch checked={view.classify_on} disabled={busy !== null} label="Sort new posts" onChange={(on) => void run("classify", () => setLinkedinWatchClassify({ on })).catch(() => undefined)} />
         </SettingRow>
         <div className="min-w-0 overflow-x-auto">
           <table className="w-full min-w-[44rem] text-left text-sm">

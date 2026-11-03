@@ -46288,6 +46288,19 @@
         "title": "WarmIntroPerson",
         "type": "object"
       },
+      "WatchClassifyChange": {
+        "properties": {
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "title": "WatchClassifyChange",
+        "type": "object"
+      },
       "WatchEventView": {
         "properties": {
           "at": {
@@ -46318,6 +46331,23 @@
             "title": "Active",
             "type": "integer"
           },
+          "classify_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the agent's last call ended without an answer, if it did.",
+            "title": "Classify Error"
+          },
+          "classify_on": {
+            "description": "New posts are sent to the Intent Tracking Agent to be sorted. Off until Rakesh says go: it spends Studio credits.",
+            "title": "Classify On",
+            "type": "boolean"
+          },
           "history": {
             "items": {
               "$ref": "#/components/schemas/WatchEventView"
@@ -46327,6 +46357,16 @@
           },
           "max_active": {
             "title": "Max Active",
+            "type": "integer"
+          },
+          "posts_stuck": {
+            "description": "Posts the agent has failed on five times. They're kept, and not sent again.",
+            "title": "Posts Stuck",
+            "type": "integer"
+          },
+          "posts_waiting": {
+            "description": "Posts not sorted yet, including any the agent is working on.",
+            "title": "Posts Waiting",
             "type": "integer"
           },
           "profiles": {
@@ -46372,6 +46412,10 @@
           "reader",
           "reader_last_report_at",
           "reader_stale",
+          "classify_on",
+          "posts_waiting",
+          "posts_stuck",
+          "classify_error",
           "history"
         ],
         "title": "WatchList",
@@ -57979,6 +58023,48 @@
           }
         },
         "summary": "Get Linkedin Watch List",
+        "tags": [
+          "linkedin-watch"
+        ]
+      }
+    },
+    "/api/v2/linkedin-watch/classify": {
+      "put": {
+        "description": "Send new posts to the Intent Tracking Agent to be sorted, or stop. It spends Studio credits, so it starts off.",
+        "operationId": "set_linkedin_watch_classify",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WatchClassifyChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Linkedin Watch Classify",
         "tags": [
           "linkedin-watch"
         ]

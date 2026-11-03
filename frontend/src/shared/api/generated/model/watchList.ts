@@ -4,6 +4,7 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { WatchListClassifyError } from './watchListClassifyError';
 import type { WatchEventView } from './watchEventView';
 import type { WatchProfileView } from './watchProfileView';
 import type { WatchListReader } from './watchListReader';
@@ -11,8 +12,16 @@ import type { WatchListReaderLastReportAt } from './watchListReaderLastReportAt'
 
 export interface WatchList {
   active: number;
+  /** Why the agent's last call ended without an answer, if it did. */
+  classify_error: WatchListClassifyError;
+  /** New posts are sent to the Intent Tracking Agent to be sorted. Off until Rakesh says go: it spends Studio credits. */
+  classify_on: boolean;
   history: WatchEventView[];
   max_active: number;
+  /** Posts the agent has failed on five times. They're kept, and not sent again. */
+  posts_stuck: number;
+  /** Posts not sorted yet, including any the agent is working on. */
+  posts_waiting: number;
   profiles: WatchProfileView[];
   /** Whose Watchtower reads the list. Everyone else's gets nothing. */
   reader: WatchListReader;

@@ -12,9 +12,9 @@ from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.linkedin_watch.models import EngagementRecord, WatchEventRecord, WatchProfileRecord, WatchSettingsRecord
+from gtm.modules.linkedin_watch.models import ClassifyBatchRecord, EngagementRecord, PostRecord, WatchEventRecord, WatchProfileRecord, WatchSettingsRecord
 from gtm.modules.linkedin_watch.schemas import WatchEventView, WatchList, WatchProfileChange, WatchProfileIn, WatchProfileView
-from gtm.modules.linkedin_watch.vocabulary import MAX_ACTIVE, PROFILE_URL, READER_STALE_AFTER
+from gtm.modules.linkedin_watch.vocabulary import CLASSIFY_ATTEMPTS, MAX_ACTIVE, PROFILE_URL, READER_STALE_AFTER
 from gtm.platform.errors import Conflict, NotFound, Unprocessable
 from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import PersonRef
@@ -23,7 +23,7 @@ _p = WatchProfileRecord
 _SHOWN_EVENTS = 20
 _SAID = {
     "add": "added {name}", "restore": "added {name} back", "edit": "edited {name}", "pause": "paused {name}", "resume": "resumed {name}", "archive": "removed {name}",
-    "reader": "set the reader to {name}",
+    "reader": "set the reader to {name}", "classify_on": "switched on sorting new posts with the agent", "classify_off": "switched off sorting new posts with the agent",
 }  # fmt: skip
 
 
@@ -125,6 +125,14 @@ async def archive(session: AsyncSession, actor_id: uuid.UUID, profile_id: uuid.U
     await session.commit()
 
 
+async def set_classify(session: AsyncSession, actor_id: uuid.UUID, on: bool, now: datetime) -> None:
+    row = await settings_of(session)
+    if row.classify_on != on:
+        row.classify_on, row.updated_by_id, row.updated_at = on, actor_id, now
+        session.add(WatchEventRecord(action="classify_on" if on else "classify_off", actor_id=actor_id, at=now, detail={}))
+    await session.commit()
+
+
 async def set_reader(session: AsyncSession, actor_id: uuid.UUID, user_id: uuid.UUID, now: datetime) -> None:
     person = await session.get(UserRecord, user_id)
     if person is None or not person.is_active:
@@ -148,6 +156,11 @@ async def view(session: AsyncSession, now: datetime) -> WatchList:
     )).all()}  # fmt: skip
     last_report = max((p.last_checked_at for p in profiles if p.last_checked_at), default=None)
     named = {p.id: p.name for p in profiles}
+    unsorted = PostRecord.classified_at.is_(None)
+    waiting = await session.scalar(select(func.count()).select_from(PostRecord).where(unsorted)) or 0
+    stuck = await session.scalar(select(func.count()).select_from(PostRecord).where(unsorted, PostRecord.classify_attempts >= CLASSIFY_ATTEMPTS)) or 0
+    last_error = await session.scalar(select(ClassifyBatchRecord.error).where(ClassifyBatchRecord.status.in_(("failed", "expired"))).order_by(ClassifyBatchRecord.sent_at.desc()).limit(1))
+    on = bool((await settings_of(session)).classify_on)
     return WatchList(
         profiles=[
             WatchProfileView(
@@ -160,5 +173,6 @@ async def view(session: AsyncSession, now: datetime) -> WatchList:
         active=sum(1 for p in profiles if p.active and p.archived_at is None), max_active=MAX_ACTIVE,
         reader=PersonRef(id=reader, name=people.get(reader, "Former user")) if reader else None, reader_last_report_at=last_report,
         reader_stale=reader is not None and (last_report is None or now - last_report > READER_STALE_AFTER),
+        classify_on=on, posts_waiting=waiting, posts_stuck=stuck, classify_error=last_error,
         history=[WatchEventView(at=e.at, who=people.get(e.actor_id, "Someone") if e.actor_id else "Someone", said=_SAID.get(e.action, e.action).format(name=(e.detail or {}).get("name") or named.get(e.profile_id) or "a profile")) for e in events],
     )  # fmt: skip

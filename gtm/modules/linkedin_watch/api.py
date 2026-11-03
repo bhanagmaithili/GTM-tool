@@ -7,7 +7,7 @@ from typing import Any
 from fastapi import APIRouter, Response
 
 from gtm.modules.linkedin_watch import engage, watchlist
-from gtm.modules.linkedin_watch.schemas import EngageList, WatchList, WatchProfileChange, WatchProfileIn, WatchReaderChange
+from gtm.modules.linkedin_watch.schemas import EngageList, WatchClassifyChange, WatchList, WatchProfileChange, WatchProfileIn, WatchReaderChange
 from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Forbidden
@@ -56,6 +56,14 @@ async def set_linkedin_watch_reader(body: WatchReaderChange, session: DbSession,
     """Whose Watchtower reads the list. Everyone else's gets nothing."""
     _admin(actor)
     await watchlist.set_reader(session, actor.user_id, body.user_id, utc_now_naive())
+    return await watchlist.view(session, utc_now_naive())
+
+
+@router.put("/linkedin-watch/classify", response_model=WatchList)
+async def set_linkedin_watch_classify(body: WatchClassifyChange, session: DbSession, actor: CurrentActor) -> WatchList:
+    """Send new posts to the Intent Tracking Agent to be sorted, or stop. It spends Studio credits, so it starts off."""
+    _admin(actor)
+    await watchlist.set_classify(session, actor.user_id, body.on, utc_now_naive())
     return await watchlist.view(session, utc_now_naive())
 
 

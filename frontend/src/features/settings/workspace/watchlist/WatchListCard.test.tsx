@@ -10,7 +10,7 @@ const api = vi.hoisted(() => ({ data: null as WatchList | null }));
 vi.mock("@/shared/api/generated/linkedin-watch/linkedin-watch", () => ({
   useGetLinkedinWatchList: () => ({ data: api.data, isLoading: false, error: null }),
   getGetLinkedinWatchListQueryKey: () => ["watch"],
-  addLinkedinWatchProfile: vi.fn(), editLinkedinWatchProfile: vi.fn(), archiveLinkedinWatchProfile: vi.fn(), setLinkedinWatchReader: vi.fn(),
+  addLinkedinWatchProfile: vi.fn(), editLinkedinWatchProfile: vi.fn(), archiveLinkedinWatchProfile: vi.fn(), setLinkedinWatchReader: vi.fn(), setLinkedinWatchClassify: vi.fn(),
 }));
 vi.mock("@/shared/api/generated/team/team", () => ({ useListTeamMembers: () => ({ data: [{ id: "r", name: "Rakesh Vaddadi", role: "superadmin" }] }) }));
 
@@ -22,7 +22,7 @@ const profile = (index: number, change: Partial<WatchProfileView> = {}): WatchPr
 function show(change: Partial<WatchList> = {}) {
   api.data = {
     profiles: [...Array.from({ length: 10 }, (_, index) => profile(index)), profile(10, { active: false, name: "Paused one" })], active: 10, max_active: 10,
-    reader: { id: "r", name: "Rakesh Vaddadi" }, reader_last_report_at: null, reader_stale: true, history: [{ at: "2026-11-03T10:00:00Z", who: "Annie Gupta", said: "paused Paused one" }], ...change,
+    reader: { id: "r", name: "Rakesh Vaddadi" }, reader_last_report_at: null, reader_stale: true, classify_on: false, posts_waiting: 0, posts_stuck: 0, classify_error: null, history: [{ at: "2026-11-03T10:00:00Z", who: "Annie Gupta", said: "paused Paused one" }], ...change,
   };
   render(
     <QueryClientProvider client={new QueryClient()}>
@@ -44,5 +44,18 @@ describe("LinkedIn watch list", () => {
   it("says when the reader's Watchtower hasn't reported", () => {
     show();
     expect(screen.getByText(/hasn't reported yet/)).toBeInTheDocument();
+  });
+
+  it("starts with sorting off and says why, then shows what's waiting once it's on", () => {
+    show();
+    expect(screen.getByRole("switch", { name: "Sort new posts" })).not.toBeChecked();
+    expect(screen.getByText(/Sorting spends Studio credits/)).toBeInTheDocument();
+  });
+
+  it("shows how many posts wait, the stuck ones and the agent's last problem when sorting is on", () => {
+    show({ classify_on: true, posts_waiting: 4, posts_stuck: 1, classify_error: "Studio answered 500" });
+    expect(screen.getByRole("switch", { name: "Sort new posts" })).toBeChecked();
+    expect(screen.getByText(/4 posts waiting, 1 the agent failed on five times/)).toBeInTheDocument();
+    expect(screen.getByText(/Last problem: Studio answered 500/)).toBeInTheDocument();
   });
 });

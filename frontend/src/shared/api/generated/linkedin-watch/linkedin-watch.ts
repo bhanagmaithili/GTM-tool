@@ -27,6 +27,7 @@ import type {
   EngageList,
   GetMyEngageItemsParams,
   HTTPValidationError,
+  WatchClassifyChange,
   WatchList,
   WatchProfileChange,
   WatchProfileIn,
@@ -319,6 +320,78 @@ export function useGetLinkedinWatchList<TData = Awaited<ReturnType<typeof getLin
 
 
 /**
+ * Send new posts to the Intent Tracking Agent to be sorted, or stop. It spends Studio credits, so it starts off.
+ * @summary Set Linkedin Watch Classify
+ */
+export const getSetLinkedinWatchClassifyUrl = () => {
+
+
+  
+
+  return `/api/v2/linkedin-watch/classify`
+}
+
+export const setLinkedinWatchClassify = async (watchClassifyChange: WatchClassifyChange, options?: RequestInit): Promise<WatchList> => {
+  
+  return apiFetch<WatchList>(getSetLinkedinWatchClassifyUrl(),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      watchClassifyChange,)
+  }
+);}
+
+
+
+
+export const getSetLinkedinWatchClassifyMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setLinkedinWatchClassify>>, TError,{data: WatchClassifyChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setLinkedinWatchClassify>>, TError,{data: WatchClassifyChange}, TContext> => {
+
+const mutationKey = ['setLinkedinWatchClassify'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setLinkedinWatchClassify>>, {data: WatchClassifyChange}> = (props) => {
+          const {data} = props ?? {};
+
+          return  setLinkedinWatchClassify(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetLinkedinWatchClassifyMutationResult = NonNullable<Awaited<ReturnType<typeof setLinkedinWatchClassify>>>
+    export type SetLinkedinWatchClassifyMutationBody = WatchClassifyChange
+    export type SetLinkedinWatchClassifyMutationError = HTTPValidationError
+
+    /**
+ * @summary Set Linkedin Watch Classify
+ */
+export const useSetLinkedinWatchClassify = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setLinkedinWatchClassify>>, TError,{data: WatchClassifyChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setLinkedinWatchClassify>>,
+        TError,
+        {data: WatchClassifyChange},
+        TContext
+      > => {
+
+      const mutationOptions = getSetLinkedinWatchClassifyMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary Add Linkedin Watch Profile
  */
 export const getAddLinkedinWatchProfileUrl = () => {

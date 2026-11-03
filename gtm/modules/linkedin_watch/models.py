@@ -58,6 +58,8 @@ class WatchSettingsRecord(Base):
     reader_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
     updated_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
     updated_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # Off until Rakesh says go (47.10): sorting posts spends Studio credits. The agent's slot is shared with other jobs, so it can't be the switch.
+    classify_on: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
 class PostRecord(Base):
@@ -86,6 +88,34 @@ class PostRecord(Base):
     competitor_present: Mapped[bool | None] = mapped_column(Boolean)
     competitor_customer: Mapped[bool | None] = mapped_column(Boolean)
     classified_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # Who the author is in the CRM (47.2), looked at once and again if the post waits a day.
+    crm_company_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("companies.id", ondelete="SET NULL"))
+    crm_status: Mapped[str | None] = mapped_column(String(16))
+    crm_deal_stage: Mapped[str | None] = mapped_column(String(32))
+    crm_domain: Mapped[str | None] = mapped_column(Text)
+    crm_ae: Mapped[str | None] = mapped_column(Text)
+    crm_sdr: Mapped[str | None] = mapped_column(Text)
+    crm_matched_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # What the classifier said beyond the columns above, and where a retry stands.
+    seniority: Mapped[str | None] = mapped_column(String(12))
+    company_guess: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    classify_attempts: Mapped[int] = mapped_column(Integer, default=0)
+    classify_batch_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("post_classify_batch.id", ondelete="SET NULL"))
+    routed_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+class ClassifyBatchRecord(Base):
+    """Up to 15 posts sent to the Intent Tracking Agent together. The answer comes back on its own, or the posts go back in line."""
+
+    __tablename__ = "post_classify_batch"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    status: Mapped[str] = mapped_column(String(12), default="sent")
+    post_count: Mapped[int] = mapped_column(Integer, default=0)
+    sent_at: Mapped[datetime] = mapped_column(DateTime)
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime)
+    error: Mapped[str | None] = mapped_column(Text)
+    answered: Mapped[int | None] = mapped_column(Integer)
 
 
 class EngagementRecord(Base):

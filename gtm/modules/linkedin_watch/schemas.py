@@ -62,7 +62,15 @@ class WatchList(BaseModel):
     reader: PersonRef | None = Field(description="Whose Watchtower reads the list. Everyone else's gets nothing.")
     reader_last_report_at: UtcDatetime | None
     reader_stale: bool = Field(description="The reader's Watchtower hasn't reported for two days.")
+    classify_on: bool = Field(description="New posts are sent to the Intent Tracking Agent to be sorted. Off until Rakesh says go: it spends Studio credits.")
+    posts_waiting: int = Field(description="Posts not sorted yet, including any the agent is working on.")
+    posts_stuck: int = Field(description="Posts the agent has failed on five times. They're kept, and not sent again.")
+    classify_error: str | None = Field(description="Why the agent's last call ended without an answer, if it did.")
     history: list[WatchEventView]
+
+
+class WatchClassifyChange(BaseModel):
+    on: bool
 
 
 # Watchtower's side (handoff 21:45).
