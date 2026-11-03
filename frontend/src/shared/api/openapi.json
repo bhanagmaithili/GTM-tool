@@ -4801,6 +4801,31 @@
         "title": "AssignmentWindow",
         "type": "object"
       },
+      "Attached": {
+        "description": "A new account candidate's signals, moved onto its account.",
+        "properties": {
+          "account_id": {
+            "format": "uuid",
+            "title": "Account Id",
+            "type": "string"
+          },
+          "account_name": {
+            "title": "Account Name",
+            "type": "string"
+          },
+          "moved": {
+            "title": "Moved",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "account_id",
+          "account_name",
+          "moved"
+        ],
+        "title": "Attached",
+        "type": "object"
+      },
       "Attainment": {
         "properties": {
           "attainment": {
@@ -38116,6 +38141,37 @@
             "description": "Whether the server has Signado's webhook secret.",
             "title": "Signado Connected",
             "type": "boolean"
+          },
+          "signado_last_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When Signado's last call came, signed or not.",
+            "title": "Signado Last At"
+          },
+          "signado_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What went wrong with the last call, in words.",
+            "title": "Signado Problem"
+          },
+          "signado_stored_30d": {
+            "default": 0,
+            "description": "Leads stored from Signado in the last 30 days.",
+            "title": "Signado Stored 30D",
+            "type": "integer"
           }
         },
         "required": [
@@ -71563,6 +71619,50 @@
           }
         },
         "summary": "List Signal Triage",
+        "tags": [
+          "watchtower"
+        ]
+      }
+    },
+    "/api/v2/watchtower/triage/{signal_id}/attach": {
+      "post": {
+        "description": "Add as account's last step: moves a new account candidate onto its account. 404 \"Not in the CRM yet.\" until the company's been added.",
+        "operationId": "attach_signal_triage",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "signal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Signal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Attached"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Attach Signal Triage",
         "tags": [
           "watchtower"
         ]

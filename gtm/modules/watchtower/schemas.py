@@ -113,6 +113,9 @@ class SalesNavOverview(BaseModel):
     people: list[SalesNavPersonView]
     last_filled_on: str | None = None
     signado_connected: bool = Field(description="Whether the server has Signado's webhook secret.")
+    signado_last_at: UtcDatetime | None = Field(None, description="When Signado's last call came, signed or not.")
+    signado_stored_30d: int = Field(0, description="Leads stored from Signado in the last 30 days.")
+    signado_problem: str | None = Field(None, description="What went wrong with the last call, in words.")
 
 
 class SalesNavPersonChange(BaseModel):
@@ -161,3 +164,11 @@ class TriagePage(BaseModel):
     offset: int
     candidates: int = 0
     unmatched: int = 0
+
+
+class Attached(BaseModel):
+    """A new account candidate's signals, moved onto its account."""
+
+    account_id: uuid.UUID
+    account_name: str
+    moved: int

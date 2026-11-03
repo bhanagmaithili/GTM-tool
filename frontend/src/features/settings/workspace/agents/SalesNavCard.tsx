@@ -5,11 +5,12 @@ import { useState } from "react";
 import type { SalesNavOverview, SalesNavSettings } from "@/shared/api/generated/model";
 import { fillSalesnavQueues, getGetSalesnavSettingsQueryKey, saveSalesnavSettings, useGetSalesnavSettings } from "@/shared/api/generated/watchtower/watchtower";
 import { isApiError } from "@/shared/api/http";
-import { Badge, Button, ErrorState, Input, Skeleton, Switch, toast } from "@/shared/ui";
+import { Button, ErrorState, Input, Skeleton, Switch, toast } from "@/shared/ui";
 import { NumberField } from "@/features/settings/ui/fields";
 import { SettingRow, SettingsCard } from "@/features/settings/ui/SettingsCard";
 import { useDraft } from "@/features/settings/useDraft";
 import { SalesNavPeople } from "./SalesNavPeople";
+import { SignadoRow } from "./SignadoRow";
 
 /** Watchtower: the extension each AE runs on their own Sales Navigator, and the Signado listening beside it. */
 export function SalesNavCard() {
@@ -79,9 +80,7 @@ export function SalesNavCard() {
       <SettingRow label="Longest wait between saves">
         <NumberField label="Longest wait between saves" value={draft.max_delay_s} min={5} max={600} unit="seconds" disabled={!editable} onChange={(max_delay_s) => patch({ max_delay_s })} />
       </SettingRow>
-      <SettingRow label="Signado" description={view.signado_connected ? "Leads arrive by webhook as they happen." : "Set SIGNADO_WEBHOOK_SECRET on the server. Until then, the webhook refuses everything."}>
-        {view.signado_connected ? <Badge tone="success">Connected</Badge> : <Badge tone="warning">Not connected</Badge>}
-      </SettingRow>
+      <SignadoRow view={view} />
       <SalesNavPeople view={view} onSaved={onSaved} />
     </SettingsCard>
   );

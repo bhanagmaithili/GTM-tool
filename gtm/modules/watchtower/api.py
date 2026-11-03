@@ -6,7 +6,7 @@ import uuid
 from fastapi import APIRouter, status
 
 from gtm.modules.watchtower import config, queue, triage
-from gtm.modules.watchtower.schemas import Calibration, CalibrationUpload, FillResult, SalesNavOverview, SalesNavPersonChange, SalesNavSettings, TriagePage
+from gtm.modules.watchtower.schemas import Attached, Calibration, CalibrationUpload, FillResult, SalesNavOverview, SalesNavPersonChange, SalesNavSettings, TriagePage
 from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Forbidden
@@ -77,6 +77,13 @@ async def list_signal_triage(session: DbSession, actor: CurrentActor, paging: Pa
     """New account candidates from Signado, or Sales Navigator signals that match nothing."""
     _require_review(actor)
     return await triage.listed(session, which, paging.limit, paging.offset)
+
+
+@router.post("/triage/{signal_id}/attach", response_model=Attached)
+async def attach_signal_triage(signal_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> Attached:
+    """Add as account's last step: moves a new account candidate onto its account. 404 "Not in the CRM yet." until the company's been added."""
+    _require_review(actor)
+    return await triage.attach(session, signal_id)
 
 
 @router.post("/triage/{signal_id}/dismiss", status_code=status.HTTP_204_NO_CONTENT)

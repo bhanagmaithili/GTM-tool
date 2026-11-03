@@ -1,13 +1,13 @@
 """The routes the Watchtower extension and Signado call, under /api/v1 because those are the named contract. The work lives in gtm.modules.watchtower."""
-from typing import Any
 from uuid import UUID
 
-from fastapi import APIRouter, Body, Header, HTTPException, Query, status
+from fastapi import APIRouter, Header, Query, Request, status
+from fastapi.responses import JSONResponse
 
 from app.core.dependencies import CurrentUser, DBSession
 from app.services.notifications import create_notification
 from gtm.modules.notifications import events as notification_events
-from gtm.modules.watchtower import config, queue, signado, signals
+from gtm.modules.watchtower import config, queue, signado_hook, signals
 from gtm.modules.watchtower.schemas import CalibrationBody, ExtensionConfig, QueueAck, SignalsBody, SignalsResult, WatchQueue
 from gtm.platform.types import utc_now_naive
 
@@ -53,8 +53,7 @@ async def salesnav_calibration(body: CalibrationBody, session: DBSession, user: 
 
 
 @router.post("/signals/webhook/signado")
-async def signado_webhook(session: DBSession, body: Any = Body(...), x_beacon_webhook_secret: str | None = Header(default=None)) -> dict[str, int]:
-    """Leads from Signado. No user signs in here: Signado proves itself with a shared secret."""
-    if not signado.authorized(x_beacon_webhook_secret):
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "The webhook secret is missing or wrong.")
-    return await signado.take_in(session, body, utc_now_naive())
+async def signado_webhook(request: Request, session: DBSession) -> JSONResponse:
+    """Leads from Signado. No user signs in here: each call is signed (x-signado-signature, HMAC-SHA256 of the body), and kept as it came."""
+    received = await signado_hook.receive(session, await request.body(), dict(request.headers), utc_now_naive())
+    return JSONResponse(received.result, status_code=received.status)

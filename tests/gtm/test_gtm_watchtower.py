@@ -447,7 +447,7 @@ async def test_a_signado_lead_at_a_watched_company_is_stored_and_a_strong_one_tr
     contact = await make_prospect(db_session, company, linkedin_url=JANE)
     await watchlist.reconcile(db_session, NOW)
     tally = await signado.take_in(db_session, {"leads": [lead()]}, NOW)
-    assert tally == {"received": 1, "stored": 1, "duplicates": 0, "candidates": 0, "ignored": 0, "triggered": 1}
+    assert tally == {"received": 1, "stored": 1, "duplicates": 0, "candidates": 0, "ignored": 0, "triggered": 1, "needs_mapping": 0}
     row = (await stored(db_session, source="signado"))[0]
     assert (row.domain, row.deal_id, row.contact_id, row.company_id, row.type, row.monitor, row.detail, row.source_url, row.date, row.strength, row.triage) == ("acme.com", deal, contact, company, "comment", "Rocketlane", "Great post", "https://linkedin.com/feed/9", "2026-10-28", "strong", None)
     assert (await watch_of(db_session, "acme.com")).trigger_reason == "signado"

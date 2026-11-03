@@ -7,6 +7,8 @@
 import type { SalesNavOverviewLastFilledOn } from './salesNavOverviewLastFilledOn';
 import type { SalesNavPersonView } from './salesNavPersonView';
 import type { SalesNavSettings } from './salesNavSettings';
+import type { SalesNavOverviewSignadoLastAt } from './salesNavOverviewSignadoLastAt';
+import type { SalesNavOverviewSignadoProblem } from './salesNavOverviewSignadoProblem';
 
 export interface SalesNavOverview {
   can_edit: boolean;
@@ -15,4 +17,10 @@ export interface SalesNavOverview {
   settings: SalesNavSettings;
   /** Whether the server has Signado's webhook secret. */
   signado_connected: boolean;
+  /** When Signado's last call came, signed or not. */
+  signado_last_at?: SalesNavOverviewSignadoLastAt;
+  /** What went wrong with the last call, in words. */
+  signado_problem?: SalesNavOverviewSignadoProblem;
+  /** Leads stored from Signado in the last 30 days. */
+  signado_stored_30d?: number;
 }

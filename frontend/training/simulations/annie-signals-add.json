@@ -1,0 +1,45 @@
+{
+  "id": "annie-signals-add",
+  "title": "Add a Signado lead as an account",
+  "personas": [
+    "annie",
+    "admin"
+  ],
+  "feature": "signado",
+  "spec_sections": [
+    "14.4"
+  ],
+  "release": "v4.3",
+  "version": "v4.3",
+  "duration_min": 1,
+  "sandbox": "annie_signals_v1",
+  "routes": [
+    "/sales-sourcing"
+  ],
+  "summary": "Signado hears people at companies we don't have yet. Add as account brings one in the usual way, with its signal.",
+  "learned": [
+    "Where Signado's new account candidates wait",
+    "Adding one as an account",
+    "What happens to its signal"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sales-sourcing?tab=signals",
+      "target": "signals-add-0",
+      "text": "Signado heard someone at a company we don't have yet. Who it is, what they did and the post are in the row. A lead at an account we already have never lands here: it goes straight onto that account.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "signals-add-0",
+      "text": "Add as account adds the company the usual way, as Account Sourcing's Add account does, and moves this signal onto it, with any others for the same company. One marked do not target is refused, with the reason.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "text": "Once it's an account, the signal shows on its page under Signals, and the account goes on through the backlog like any other. Dismiss takes a lead off the list for good.",
+      "action": "next"
+    }
+  ]
+}

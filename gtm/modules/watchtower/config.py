@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.sourcing.models import SourcingSettingsRecord
 from gtm.modules.sourcing.settings import load as load_settings
+from gtm.modules.watchtower import signado_hook
 from gtm.modules.watchtower.models import SalesNavPersonRecord, SalesNavQueueRecord, SalesNavRunRecord
 from gtm.modules.watchtower.schemas import Calibration, ExtensionConfig, SalesNavOverview, SalesNavPersonChange, SalesNavPersonView, SalesNavSettings
 from gtm.modules.watchtower.vocabulary import COUNTED_SAVES, DEFAULT_SALESNAV, MAX_CALIBRATION_BYTES, RETRYABLE
@@ -108,8 +109,10 @@ async def overview(session: AsyncSession, *, can_edit: bool, now: datetime) -> S
             last_client=person.last_client if person else None, alerts_read=run.alerts_read if run else 0, signals_stored=run.signals_stored if run else 0, saves_today=saves.get(user.id, 0), errors_today=errors.get(user.id, 0),
             last_error=last_errors.get(user.id), pending=pending.get(user.id, 0), saved_total=saved.get(user.id, 0), calibration_at=person.calibration_at if person else None,
         ))  # fmt: skip
+    signado = await signado_hook.status(session, now)
     return SalesNavOverview(
         can_edit=can_edit, settings=SalesNavSettings(**{key: settings[key] for key in SalesNavSettings.model_fields}), people=people, last_filled_on=settings.get("last_filled_on"), signado_connected=bool(get_settings().signado_webhook_secret),
+        signado_last_at=signado.last_at, signado_stored_30d=signado.stored_30d, signado_problem=signado.problem,
     )  # fmt: skip
 
 
