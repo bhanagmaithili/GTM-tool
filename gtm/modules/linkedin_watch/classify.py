@@ -12,7 +12,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.studio import Studio, StudioError, StudioNotConnected, studio_client
@@ -73,7 +73,7 @@ async def send_due(session: AsyncSession, now: datetime, studio: Studio | None =
     if out >= CLASSIFY_IN_FLIGHT:
         return 0
     posts = list((await session.scalars(
-        select(PostRecord).where(PostRecord.classified_at.is_(None), PostRecord.classify_batch_id.is_(None), PostRecord.classify_attempts < CLASSIFY_ATTEMPTS)
+        select(PostRecord).where(PostRecord.classified_at.is_(None), PostRecord.archived_at.is_(None), PostRecord.classify_batch_id.is_(None), PostRecord.classify_attempts < CLASSIFY_ATTEMPTS)
         .order_by(PostRecord.first_seen_at).limit(CLASSIFY_BATCH).with_for_update(skip_locked=True)
     )).all())  # fmt: skip
     if not posts:
@@ -167,7 +167,7 @@ async def take(session: AsyncSession, body: dict[str, Any], now: datetime) -> di
 
 async def waiting(session: AsyncSession) -> tuple[int, int]:
     """Posts still to classify, and how many of those have used every try."""
-    unclassified = PostRecord.classified_at.is_(None)
+    unclassified = and_(PostRecord.classified_at.is_(None), PostRecord.archived_at.is_(None))
     total = await session.scalar(select(func.count()).select_from(PostRecord).where(unclassified)) or 0
     stuck = await session.scalar(select(func.count()).select_from(PostRecord).where(unclassified, PostRecord.classify_attempts >= CLASSIFY_ATTEMPTS)) or 0
     return total, stuck

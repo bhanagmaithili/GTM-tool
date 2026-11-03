@@ -65,7 +65,7 @@ async def send_due(session: AsyncSession, now: datetime, studio: Studio | None =
     if await session.scalar(select(StudioRunRecord.id).where(StudioRunRecord.job_slot == SIGNALS_SLOT, StudioRunRecord.status.in_(ACTIVE_RUN_STATES)).limit(1)):
         return 0
     candidates = (await session.scalars(
-        select(PostRecord).where(PostRecord.route == "sourcing", PostRecord.classified_at.is_not(None), PostRecord.sourcing_at.is_(None)).order_by(PostRecord.is_test, PostRecord.priority, PostRecord.classified_at).limit(200)
+        select(PostRecord).where(PostRecord.route == "sourcing", PostRecord.classified_at.is_not(None), PostRecord.sourcing_at.is_(None), PostRecord.archived_at.is_(None)).order_by(PostRecord.is_test, PostRecord.priority, PostRecord.classified_at).limit(200)
     )).all()  # fmt: skip
     if not candidates:
         return 0

@@ -10,7 +10,7 @@ const api = vi.hoisted(() => ({ data: null as WatchList | null }));
 vi.mock("@/shared/api/generated/linkedin-watch/linkedin-watch", () => ({
   useGetLinkedinWatchList: () => ({ data: api.data, isLoading: false, error: null }),
   getGetLinkedinWatchListQueryKey: () => ["watch"],
-  addLinkedinWatchProfile: vi.fn(), editLinkedinWatchProfile: vi.fn(), archiveLinkedinWatchProfile: vi.fn(), setLinkedinWatchReader: vi.fn(), setLinkedinWatchClassify: vi.fn(),
+  addLinkedinWatchProfile: vi.fn(), editLinkedinWatchProfile: vi.fn(), archiveLinkedinWatchProfile: vi.fn(), setLinkedinWatchReader: vi.fn(), setLinkedinWatchClassify: vi.fn(), addLinkedinWatchTestPosts: vi.fn(), sendLinkedinWatchTestDigest: vi.fn(), archiveLinkedinWatchTestData: vi.fn(),
 }));
 vi.mock("@/shared/api/generated/team/team", () => ({ useListTeamMembers: () => ({ data: [{ id: "r", name: "Rakesh Vaddadi", role: "superadmin" }] }) }));
 
@@ -22,7 +22,7 @@ const profile = (index: number, change: Partial<WatchProfileView> = {}): WatchPr
 function show(change: Partial<WatchList> = {}) {
   api.data = {
     profiles: [...Array.from({ length: 10 }, (_, index) => profile(index)), profile(10, { active: false, name: "Paused one" })], active: 10, max_active: 10,
-    reader: { id: "r", name: "Rakesh Vaddadi" }, reader_last_report_at: null, reader_stale: true, classify_on: false, posts_waiting: 0, posts_stuck: 0, classify_error: null, history: [{ at: "2026-11-03T10:00:00Z", who: "Annie Gupta", said: "paused Paused one" }], ...change,
+    reader: { id: "r", name: "Rakesh Vaddadi" }, reader_last_report_at: null, reader_stale: true, classify_on: false, posts_waiting: 0, posts_stuck: 0, classify_error: null, test_posts: 0, test_items: 0, history: [{ at: "2026-11-03T10:00:00Z", who: "Annie Gupta", said: "paused Paused one" }], ...change,
   };
   render(
     <QueryClientProvider client={new QueryClient()}>
@@ -57,5 +57,18 @@ describe("LinkedIn watch list", () => {
     expect(screen.getByRole("switch", { name: "Sort new posts" })).toBeChecked();
     expect(screen.getByText(/4 posts waiting, 1 the agent failed on five times/)).toBeInTheDocument();
     expect(screen.getByText(/Last problem: Studio answered 500/)).toBeInTheDocument();
+  });
+
+  it("says how much test data there is and only offers to archive it when there is some", () => {
+    show();
+    expect(screen.getByText("0 test posts, 0 open")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Archive test data" })).toBeDisabled();
+  });
+
+  it("offers to archive when test data exists", () => {
+    show({ test_posts: 3, test_items: 2 });
+    expect(screen.getByText("3 test posts, 2 open")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Archive test data" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Send test digest to Rakesh" })).toBeEnabled();
   });
 });

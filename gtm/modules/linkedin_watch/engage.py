@@ -9,7 +9,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
@@ -53,7 +53,8 @@ async def mine(session: AsyncSession, user_id: uuid.UUID, now: datetime, *, show
     shown = [_row(item, post, account, engaged.get(post.id, [])) for item, post, account in rows if item.route != THOUGHT_LEADERSHIP]
     # Rakesh's list: a competitor in the comments first, then priority, then newest. At most 15 at a time (47.3).
     own = sorted((row for row in rows if row[0].route == THOUGHT_LEADERSHIP), key=lambda row: (not row[1].competitor_present, row[0].priority, -row[0].created_at.timestamp()))
-    return EngageList(engage=shown, thought_leadership=[_row(item, post, account, engaged.get(post.id, [])) for item, post, account in own[:THOUGHT_LEADERSHIP_SHOWN]])
+    hidden = 0 if show_test else await session.scalar(select(func.count()).select_from(_i).where(_for(user_id, now, show_test=True), _i.is_test.is_(True))) or 0
+    return EngageList(test_items=hidden, engage=shown, thought_leadership=[_row(item, post, account, engaged.get(post.id, [])) for item, post, account in own[:THOUGHT_LEADERSHIP_SHOWN]])
 
 
 def _row(item: EngageItemRecord, post: PostRecord, account: str | None, engaged: list[EngagedBy]) -> EngageRow:

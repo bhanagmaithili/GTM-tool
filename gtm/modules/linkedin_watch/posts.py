@@ -34,17 +34,18 @@ def _person_key(url: str | None) -> str:
     return found[1].lower() if found else (url or "").strip().lower().rstrip("/")
 
 
-def author_key(author_url: str | None, text: str | None) -> str | None:
+def author_key(author_url: str | None, text: str | None, salt: str = "") -> str | None:
+    """A test post is salted, so it never matches a real one by its author and text."""
     words = " ".join((text or "").lower().split())[:120]
     if not author_url or not words:
         return None
-    return hashlib.sha256(f"{_person_key(author_url)}|{words}".encode()).hexdigest()
+    return hashlib.sha256(f"{salt}{_person_key(author_url)}|{words}".encode()).hexdigest()
 
 
 async def store_post(session: AsyncSession, *, post_url: str | None, post_id: str | None, author_name: str | None, author_url: str | None, author_headline: str | None,
                      author_company: str | None, text: str | None, post_age: str | None, now: datetime, is_test: bool = False) -> tuple[PostRecord, bool]:  # fmt: skip
     """The post, found or kept. Second is whether it's new."""
-    pid, akey = post_id_of(post_url, post_id), author_key(author_url, text)
+    pid, akey = post_id_of(post_url, post_id), author_key(author_url, text, "test|" if is_test else "")
     matches = [clause for clause in ((PostRecord.post_id == pid) if pid else None, (PostRecord.author_key == akey) if akey else None) if clause is not None]
     found = await session.scalar(select(PostRecord).where(or_(*matches)).limit(1)) if matches else None
     if found is not None:

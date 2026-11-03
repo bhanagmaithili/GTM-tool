@@ -28,4 +28,8 @@ export interface WatchList {
   reader_last_report_at: WatchListReaderLastReportAt;
   /** The reader's Watchtower hasn't reported for two days. */
   reader_stale: boolean;
+  /** Test items still open in someone's My day. */
+  test_items: number;
+  /** Test posts in the store, not archived. */
+  test_posts: number;
 }

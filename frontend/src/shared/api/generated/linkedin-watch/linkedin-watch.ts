@@ -27,11 +27,15 @@ import type {
   EngageList,
   GetMyEngageItemsParams,
   HTTPValidationError,
+  TestArchived,
+  TestDigestSent,
   WatchClassifyChange,
   WatchList,
   WatchProfileChange,
   WatchProfileIn,
-  WatchReaderChange
+  WatchReaderChange,
+  WatchResults,
+  WatchResultsTaken
 } from '.././model';
 
 import { apiFetch } from '../../http';
@@ -675,6 +679,220 @@ export const useSetLinkedinWatchReader = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getSetLinkedinWatchReaderMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Test mode: put every test post away and close every test item. Nothing is deleted.
+ * @summary Archive Linkedin Watch Test Data
+ */
+export const getArchiveLinkedinWatchTestDataUrl = () => {
+
+
+  
+
+  return `/api/v2/linkedin-watch/test/archive`
+}
+
+export const archiveLinkedinWatchTestData = async ( options?: RequestInit): Promise<TestArchived> => {
+  
+  return apiFetch<TestArchived>(getArchiveLinkedinWatchTestDataUrl(),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getArchiveLinkedinWatchTestDataMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof archiveLinkedinWatchTestData>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof archiveLinkedinWatchTestData>>, TError,void, TContext> => {
+
+const mutationKey = ['archiveLinkedinWatchTestData'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof archiveLinkedinWatchTestData>>, void> = () => {
+          
+
+          return  archiveLinkedinWatchTestData(requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ArchiveLinkedinWatchTestDataMutationResult = NonNullable<Awaited<ReturnType<typeof archiveLinkedinWatchTestData>>>
+    
+    export type ArchiveLinkedinWatchTestDataMutationError = unknown
+
+    /**
+ * @summary Archive Linkedin Watch Test Data
+ */
+export const useArchiveLinkedinWatchTestData = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof archiveLinkedinWatchTestData>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof archiveLinkedinWatchTestData>>,
+        TError,
+        void,
+        TContext
+      > => {
+
+      const mutationOptions = getArchiveLinkedinWatchTestDataMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Test mode: the market intel digest made from test posts only, to Rakesh alone.
+ * @summary Send Linkedin Watch Test Digest
+ */
+export const getSendLinkedinWatchTestDigestUrl = () => {
+
+
+  
+
+  return `/api/v2/linkedin-watch/test/digest`
+}
+
+export const sendLinkedinWatchTestDigest = async ( options?: RequestInit): Promise<TestDigestSent> => {
+  
+  return apiFetch<TestDigestSent>(getSendLinkedinWatchTestDigestUrl(),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getSendLinkedinWatchTestDigestMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendLinkedinWatchTestDigest>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof sendLinkedinWatchTestDigest>>, TError,void, TContext> => {
+
+const mutationKey = ['sendLinkedinWatchTestDigest'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof sendLinkedinWatchTestDigest>>, void> = () => {
+          
+
+          return  sendLinkedinWatchTestDigest(requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SendLinkedinWatchTestDigestMutationResult = NonNullable<Awaited<ReturnType<typeof sendLinkedinWatchTestDigest>>>
+    
+    export type SendLinkedinWatchTestDigestMutationError = unknown
+
+    /**
+ * @summary Send Linkedin Watch Test Digest
+ */
+export const useSendLinkedinWatchTestDigest = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendLinkedinWatchTestDigest>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof sendLinkedinWatchTestDigest>>,
+        TError,
+        void,
+        TContext
+      > => {
+
+      const mutationOptions = getSendLinkedinWatchTestDigestMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Test mode: posts as if a watched profile had commented on them. Marked as test everywhere.
+ * @summary Add Linkedin Watch Test Posts
+ */
+export const getAddLinkedinWatchTestPostsUrl = () => {
+
+
+  
+
+  return `/api/v2/linkedin-watch/test/posts`
+}
+
+export const addLinkedinWatchTestPosts = async (watchResults: WatchResults, options?: RequestInit): Promise<WatchResultsTaken> => {
+  
+  return apiFetch<WatchResultsTaken>(getAddLinkedinWatchTestPostsUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      watchResults,)
+  }
+);}
+
+
+
+
+export const getAddLinkedinWatchTestPostsMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addLinkedinWatchTestPosts>>, TError,{data: WatchResults}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addLinkedinWatchTestPosts>>, TError,{data: WatchResults}, TContext> => {
+
+const mutationKey = ['addLinkedinWatchTestPosts'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addLinkedinWatchTestPosts>>, {data: WatchResults}> = (props) => {
+          const {data} = props ?? {};
+
+          return  addLinkedinWatchTestPosts(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddLinkedinWatchTestPostsMutationResult = NonNullable<Awaited<ReturnType<typeof addLinkedinWatchTestPosts>>>
+    export type AddLinkedinWatchTestPostsMutationBody = WatchResults
+    export type AddLinkedinWatchTestPostsMutationError = HTTPValidationError
+
+    /**
+ * @summary Add Linkedin Watch Test Posts
+ */
+export const useAddLinkedinWatchTestPosts = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addLinkedinWatchTestPosts>>, TError,{data: WatchResults}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof addLinkedinWatchTestPosts>>,
+        TError,
+        {data: WatchResults},
+        TContext
+      > => {
+
+      const mutationOptions = getAddLinkedinWatchTestPostsMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

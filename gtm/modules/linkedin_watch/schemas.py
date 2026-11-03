@@ -66,11 +66,22 @@ class WatchList(BaseModel):
     posts_waiting: int = Field(description="Posts not sorted yet, including any the agent is working on.")
     posts_stuck: int = Field(description="Posts the agent has failed on five times. They're kept, and not sent again.")
     classify_error: str | None = Field(description="Why the agent's last call ended without an answer, if it did.")
+    test_posts: int = Field(description="Test posts in the store, not archived.")
+    test_items: int = Field(description="Test items still open in someone's My day.")
     history: list[WatchEventView]
 
 
 class WatchClassifyChange(BaseModel):
     on: bool
+
+
+class TestDigestSent(BaseModel):
+    queued: int = Field(description="Emails queued. A test digest goes to Rakesh alone.")
+
+
+class TestArchived(BaseModel):
+    posts: int
+    items: int
 
 
 # Watchtower's side (handoff 21:45).
@@ -106,6 +117,7 @@ class WatchResults(BaseModel):
     status: str = Field("ok", max_length=500)
     checked_at: UtcDatetime | None = None
     posts: list[SeenPost] = Field(default_factory=list, max_length=200)
+    test: bool = Field(False, description="Admins only: these posts are test data. They're marked, kept out of real lists, digests and alerts, and can be archived in one click.")
 
 
 class WatchResultsTaken(BaseModel):
@@ -178,5 +190,6 @@ class EngageRow(BaseModel):
 
 
 class EngageList(BaseModel):
+    test_items: int = Field(0, description="Open test items for you, hidden unless you ask to show them. Admins only.")
     engage: list[EngageRow] = Field(description="Engage on LinkedIn: deal risk first, then high intent, then warm-ups.")
     thought_leadership: list[EngageRow] = Field(description="Your own list, like Rakesh's Thought leadership (30 min).")

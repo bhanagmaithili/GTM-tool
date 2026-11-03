@@ -37,7 +37,7 @@ def week_start(now: datetime) -> date:
 
 
 async def build(session: AsyncSession, since: datetime, *, test: bool) -> tuple[str, dict[str, int]]:
-    posts = (await session.scalars(select(PostRecord).where(PostRecord.first_seen_at >= since, PostRecord.is_test.is_(test)).order_by(PostRecord.priority.asc().nulls_last(), PostRecord.first_seen_at.desc()))).all()
+    posts = (await session.scalars(select(PostRecord).where(PostRecord.first_seen_at >= since, PostRecord.is_test.is_(test), PostRecord.archived_at.is_(None)).order_by(PostRecord.priority.asc().nulls_last(), PostRecord.first_seen_at.desc()))).all()
     ids = {post.id for post in posts}
     rows = (await session.execute(
         select(WatchProfileRecord.name, WatchProfileRecord.company, func.count(), func.count(func.distinct(EngagementRecord.post_ref)))

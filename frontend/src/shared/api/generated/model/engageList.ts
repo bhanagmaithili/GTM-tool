@@ -9,6 +9,8 @@ import type { EngageRow } from './engageRow';
 export interface EngageList {
   /** Engage on LinkedIn: deal risk first, then high intent, then warm-ups. */
   engage: EngageRow[];
+  /** Open test items for you, hidden unless you ask to show them. Admins only. */
+  test_items?: number;
   /** Your own list, like Rakesh's Thought leadership (30 min). */
   thought_leadership: EngageRow[];
 }

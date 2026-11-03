@@ -13344,6 +13344,12 @@
             "title": "Engage",
             "type": "array"
           },
+          "test_items": {
+            "default": 0,
+            "description": "Open test items for you, hidden unless you ask to show them. Admins only.",
+            "title": "Test Items",
+            "type": "integer"
+          },
           "thought_leadership": {
             "description": "Your own list, like Rakesh's Thought leadership (30 min).",
             "items": {
@@ -38826,6 +38832,144 @@
         "title": "SectionOverview",
         "type": "object"
       },
+      "SeenPost": {
+        "properties": {
+          "comment_age": {
+            "anyOf": [
+              {
+                "maxLength": 16,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment Age"
+          },
+          "competitor_comment_snippet": {
+            "anyOf": [
+              {
+                "maxLength": 5000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Competitor Comment Snippet"
+          },
+          "post_age": {
+            "anyOf": [
+              {
+                "maxLength": 16,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Post Age"
+          },
+          "post_author_company": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Post Author Company"
+          },
+          "post_author_headline": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Post Author Headline"
+          },
+          "post_author_name": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Post Author Name"
+          },
+          "post_author_url": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Post Author Url"
+          },
+          "post_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Post Id"
+          },
+          "post_text_snippet": {
+            "anyOf": [
+              {
+                "maxLength": 5000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Post Text Snippet"
+          },
+          "post_url": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Post Url"
+          },
+          "seen_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seen At"
+          }
+        },
+        "title": "SeenPost",
+        "type": "object"
+      },
       "SendForContact": {
         "properties": {
           "label": {
@@ -44621,6 +44765,38 @@
         "title": "TemplateOption",
         "type": "object"
       },
+      "TestArchived": {
+        "properties": {
+          "items": {
+            "title": "Items",
+            "type": "integer"
+          },
+          "posts": {
+            "title": "Posts",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "posts",
+          "items"
+        ],
+        "title": "TestArchived",
+        "type": "object"
+      },
+      "TestDigestSent": {
+        "properties": {
+          "queued": {
+            "description": "Emails queued. A test digest goes to Rakesh alone.",
+            "title": "Queued",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "queued"
+        ],
+        "title": "TestDigestSent",
+        "type": "object"
+      },
       "TestMailSent": {
         "properties": {
           "sent_from": {
@@ -46403,6 +46579,16 @@
             "description": "The reader's Watchtower hasn't reported for two days.",
             "title": "Reader Stale",
             "type": "boolean"
+          },
+          "test_items": {
+            "description": "Test items still open in someone's My day.",
+            "title": "Test Items",
+            "type": "integer"
+          },
+          "test_posts": {
+            "description": "Test posts in the store, not archived.",
+            "title": "Test Posts",
+            "type": "integer"
           }
         },
         "required": [
@@ -46416,6 +46602,8 @@
           "posts_waiting",
           "posts_stuck",
           "classify_error",
+          "test_posts",
+          "test_items",
           "history"
         ],
         "title": "WatchList",
@@ -46689,6 +46877,91 @@
           "user_id"
         ],
         "title": "WatchReaderChange",
+        "type": "object"
+      },
+      "WatchResults": {
+        "properties": {
+          "checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "posts": {
+            "items": {
+              "$ref": "#/components/schemas/SeenPost"
+            },
+            "maxItems": 200,
+            "title": "Posts",
+            "type": "array"
+          },
+          "profile_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Id"
+          },
+          "profile_url": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Url"
+          },
+          "status": {
+            "default": "ok",
+            "maxLength": 500,
+            "title": "Status",
+            "type": "string"
+          },
+          "test": {
+            "default": false,
+            "description": "Admins only: these posts are test data. They're marked, kept out of real lists, digests and alerts, and can be archived in one click.",
+            "title": "Test",
+            "type": "boolean"
+          }
+        },
+        "title": "WatchResults",
+        "type": "object"
+      },
+      "WatchResultsTaken": {
+        "properties": {
+          "engagements": {
+            "title": "Engagements",
+            "type": "integer"
+          },
+          "new_posts": {
+            "title": "New Posts",
+            "type": "integer"
+          },
+          "posts": {
+            "title": "Posts",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "posts",
+          "new_posts",
+          "engagements"
+        ],
+        "title": "WatchResultsTaken",
         "type": "object"
       },
       "WatchingChange": {
@@ -58246,6 +58519,92 @@
           }
         },
         "summary": "Set Linkedin Watch Reader",
+        "tags": [
+          "linkedin-watch"
+        ]
+      }
+    },
+    "/api/v2/linkedin-watch/test/archive": {
+      "post": {
+        "description": "Test mode: put every test post away and close every test item. Nothing is deleted.",
+        "operationId": "archive_linkedin_watch_test_data",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestArchived"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Archive Linkedin Watch Test Data",
+        "tags": [
+          "linkedin-watch"
+        ]
+      }
+    },
+    "/api/v2/linkedin-watch/test/digest": {
+      "post": {
+        "description": "Test mode: the market intel digest made from test posts only, to Rakesh alone.",
+        "operationId": "send_linkedin_watch_test_digest",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestDigestSent"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Send Linkedin Watch Test Digest",
+        "tags": [
+          "linkedin-watch"
+        ]
+      }
+    },
+    "/api/v2/linkedin-watch/test/posts": {
+      "post": {
+        "description": "Test mode: posts as if a watched profile had commented on them. Marked as test everywhere.",
+        "operationId": "add_linkedin_watch_test_posts",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WatchResults"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchResultsTaken"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Linkedin Watch Test Posts",
         "tags": [
           "linkedin-watch"
         ]

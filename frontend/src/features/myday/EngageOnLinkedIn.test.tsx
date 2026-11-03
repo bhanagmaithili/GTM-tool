@@ -6,9 +6,12 @@ import { describe, expect, it, vi } from "vitest";
 import type { EngageRow } from "@/shared/api/generated/model";
 import { EngageOnLinkedIn } from "./EngageOnLinkedIn";
 
-const api = vi.hoisted(() => ({ data: null as unknown, done: vi.fn(async () => undefined) }));
+const api = vi.hoisted(() => ({ data: null as unknown, done: vi.fn(async () => undefined), asked: vi.fn() }));
 vi.mock("@/shared/api/generated/linkedin-watch/linkedin-watch", () => ({
-  useGetMyEngageItems: () => ({ data: api.data }),
+  useGetMyEngageItems: (...args: unknown[]) => {
+    api.asked(...args);
+    return { data: api.data };
+  },
   markEngageItemDone: api.done,
   getGetMyEngageItemsQueryKey: () => ["engage"],
 }));
@@ -30,6 +33,7 @@ function show() {
 describe("Engage on LinkedIn", () => {
   it("shows deal risk with the competitor's comment, and both buttons on a post that isn't a competitor's", async () => {
     api.data = {
+      test_items: 0,
       engage: [row({ id: "risk", deal_risk: true, engaged_by: [{ name: "Srikrishnan Ganesan", company: "Rocketlane", kind: "competitor_comment", comment: "Congrats!" }] }), row({ id: "warm", high_intent: false, kind: "profile" })],
       thought_leadership: [],
     };
@@ -44,8 +48,22 @@ describe("Engage on LinkedIn", () => {
     expect(api.done).toHaveBeenCalledWith("risk");
   });
 
+  it("offers to show test items only when an admin has some, and asks for them when it's switched on", async () => {
+    api.data = { test_items: 2, engage: [], thought_leadership: [] };
+    show();
+    await userEvent.click(screen.getByRole("switch", { name: "Show test items" }));
+    expect(api.asked).toHaveBeenLastCalledWith({ show_test: true }, expect.anything());
+    expect(screen.getByText(/Show test items/)).toBeInTheDocument();
+  });
+
+  it("has no test switch for anyone else", () => {
+    api.data = { test_items: 0, engage: [row({})], thought_leadership: [] };
+    show();
+    expect(screen.queryByRole("switch", { name: "Show test items" })).toBeNull();
+  });
+
   it("shows nothing when there's nothing to engage on", () => {
-    api.data = { engage: [], thought_leadership: [] };
+    api.data = { test_items: 0, engage: [], thought_leadership: [] };
     show();
     expect(screen.queryByText("Engage on LinkedIn")).toBeNull();
   });

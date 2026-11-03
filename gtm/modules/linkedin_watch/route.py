@@ -84,7 +84,7 @@ async def route_post(session: AsyncSession, post: PostRecord, now: datetime, *, 
 
 async def route_new(session: AsyncSession, now: datetime) -> dict[str, int]:
     """Every sorted post that hasn't been routed yet, once."""
-    posts = (await session.scalars(select(PostRecord).where(PostRecord.classified_at.is_not(None), PostRecord.routed_at.is_(None)).order_by(PostRecord.classified_at).limit(_BATCH))).all()
+    posts = (await session.scalars(select(PostRecord).where(PostRecord.classified_at.is_not(None), PostRecord.routed_at.is_(None), PostRecord.archived_at.is_(None)).order_by(PostRecord.classified_at).limit(_BATCH))).all()
     rakesh = await session.scalar(select(UserRecord.id).where(func.lower(UserRecord.email) == RAKESH_EMAIL, UserRecord.is_active.is_(True)))
     items = 0
     for post in posts:

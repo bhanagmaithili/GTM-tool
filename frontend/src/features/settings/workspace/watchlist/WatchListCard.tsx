@@ -11,6 +11,7 @@ import { isApiError } from "@/shared/api/http";
 import { formatRelative } from "@/shared/lib/format";
 import { Badge, Button, ErrorState, Select, Skeleton, Switch, Tag, toast } from "@/shared/ui";
 import { SettingRow, SettingsCard } from "@/features/settings/ui/SettingsCard";
+import { TestModeCard } from "./TestModeCard";
 import { WatchProfileDialog } from "./WatchProfileDialog";
 
 function Checked({ profile }: { profile: WatchProfileView }) {
@@ -161,6 +162,7 @@ export function WatchListCard() {
           ))}
         </ul>
       </SettingsCard>
+      <TestModeCard view={view} />
       {editing ? <WatchProfileDialog profile={editing === "new" ? null : editing} canActivate={room} onClose={() => setEditing(null)} onSave={save} /> : null}
     </div>
   );

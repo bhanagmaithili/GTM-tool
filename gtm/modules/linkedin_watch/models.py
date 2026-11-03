@@ -105,6 +105,8 @@ class PostRecord(Base):
     # Sent to Sourcing 3 (47.4), or why it wasn't: recent (the domain went in the last 90 days), known, no_domain, capped.
     sourcing_at: Mapped[datetime | None] = mapped_column(DateTime)
     sourcing_note: Mapped[str | None] = mapped_column(String(16))
+    # Test posts only: put away in one click. Nothing is deleted.
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime)
 
 
 class ClassifyBatchRecord(Base):

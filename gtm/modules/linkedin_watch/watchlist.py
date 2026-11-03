@@ -8,11 +8,11 @@ import uuid
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.linkedin_watch.models import ClassifyBatchRecord, EngagementRecord, PostRecord, WatchEventRecord, WatchProfileRecord, WatchSettingsRecord
+from gtm.modules.linkedin_watch.models import ClassifyBatchRecord, EngageItemRecord, EngagementRecord, PostRecord, WatchEventRecord, WatchProfileRecord, WatchSettingsRecord
 from gtm.modules.linkedin_watch.schemas import WatchEventView, WatchList, WatchProfileChange, WatchProfileIn, WatchProfileView
 from gtm.modules.linkedin_watch.vocabulary import CLASSIFY_ATTEMPTS, MAX_ACTIVE, PROFILE_URL, READER_STALE_AFTER
 from gtm.platform.errors import Conflict, NotFound, Unprocessable
@@ -156,11 +156,13 @@ async def view(session: AsyncSession, now: datetime) -> WatchList:
     )).all()}  # fmt: skip
     last_report = max((p.last_checked_at for p in profiles if p.last_checked_at), default=None)
     named = {p.id: p.name for p in profiles}
-    unsorted = PostRecord.classified_at.is_(None)
+    unsorted = and_(PostRecord.classified_at.is_(None), PostRecord.archived_at.is_(None))
     waiting = await session.scalar(select(func.count()).select_from(PostRecord).where(unsorted)) or 0
     stuck = await session.scalar(select(func.count()).select_from(PostRecord).where(unsorted, PostRecord.classify_attempts >= CLASSIFY_ATTEMPTS)) or 0
     last_error = await session.scalar(select(ClassifyBatchRecord.error).where(ClassifyBatchRecord.status.in_(("failed", "expired"))).order_by(ClassifyBatchRecord.sent_at.desc()).limit(1))
     on = bool((await settings_of(session)).classify_on)
+    test_posts = await session.scalar(select(func.count()).select_from(PostRecord).where(PostRecord.is_test.is_(True), PostRecord.archived_at.is_(None))) or 0
+    test_items = await session.scalar(select(func.count()).select_from(EngageItemRecord).where(EngageItemRecord.is_test.is_(True), EngageItemRecord.closed_at.is_(None))) or 0
     return WatchList(
         profiles=[
             WatchProfileView(
@@ -173,6 +175,6 @@ async def view(session: AsyncSession, now: datetime) -> WatchList:
         active=sum(1 for p in profiles if p.active and p.archived_at is None), max_active=MAX_ACTIVE,
         reader=PersonRef(id=reader, name=people.get(reader, "Former user")) if reader else None, reader_last_report_at=last_report,
         reader_stale=reader is not None and (last_report is None or now - last_report > READER_STALE_AFTER),
-        classify_on=on, posts_waiting=waiting, posts_stuck=stuck, classify_error=last_error,
+        classify_on=on, posts_waiting=waiting, posts_stuck=stuck, classify_error=last_error, test_posts=test_posts, test_items=test_items,
         history=[WatchEventView(at=e.at, who=people.get(e.actor_id, "Someone") if e.actor_id else "Someone", said=_SAID.get(e.action, e.action).format(name=(e.detail or {}).get("name") or named.get(e.profile_id) or "a profile")) for e in events],
     )  # fmt: skip

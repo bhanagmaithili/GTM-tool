@@ -1,10 +1,11 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Linkedin } from "lucide-react";
+import { useState } from "react";
 
 import { getGetMyEngageItemsQueryKey, markEngageItemDone, useGetMyEngageItems } from "@/shared/api/generated/linkedin-watch/linkedin-watch";
 import type { EngageRow } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
-import { Button, Card, CardBody, CardHeader, Tag, toast } from "@/shared/ui";
+import { Button, Card, CardBody, CardHeader, Switch, Tag, toast } from "@/shared/ui";
 
 const COMPETITOR = new Set(["competitor_comment", "competitor_reaction"]);
 
@@ -93,7 +94,8 @@ function List({ title, rows, tour, ownList = false, onDone }: { title: string; r
  */
 export function EngageOnLinkedIn() {
   const queryClient = useQueryClient();
-  const query = useGetMyEngageItems(undefined, { query: { refetchInterval: 5 * 60_000 } });
+  const [showTest, setShowTest] = useState(false);
+  const query = useGetMyEngageItems(showTest ? { show_test: true } : undefined, { query: { refetchInterval: 5 * 60_000 } });
   const done = async (row: EngageRow) => {
     try {
       await markEngageItemDone(row.id);
@@ -106,6 +108,12 @@ export function EngageOnLinkedIn() {
   if (!data) return null;
   return (
     <>
+      {(data.test_items ?? 0) > 0 || showTest ? (
+        <label className="flex items-center justify-end gap-2 text-xs text-fg-muted">
+          Show test items{data.test_items ? ` (${data.test_items})` : ""}
+          <Switch checked={showTest} label="Show test items" onChange={setShowTest} />
+        </label>
+      ) : null}
       <List title="Engage on LinkedIn" rows={data.engage} tour="engage-on-linkedin" onDone={(row) => void done(row)} />
       <List title="Thought leadership (30 min)" rows={data.thought_leadership} tour="thought-leadership" ownList onDone={(row) => void done(row)} />
     </>

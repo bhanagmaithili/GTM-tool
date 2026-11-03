@@ -11,7 +11,7 @@ from app.core.dependencies import DBSession, DirectUser
 from app.core.exceptions import UnauthorizedError
 from gtm.modules.linkedin_send import events, health, queue, tokens, views
 from gtm.modules.linkedin_send.schemas import SendAck, SendConfig, SendEvents, SendEventsResult, SendHealth, SendQueue, SendToken
-from gtm.modules.linkedin_watch import engage, posts
+from gtm.modules.linkedin_watch import engage, posts, testmode
 from gtm.modules.linkedin_watch.schemas import EngageAck, EngageAcked, EngageChecks, WatchedProfiles, WatchResults, WatchResultsTaken
 from gtm.modules.watchtower.matching import when
 from gtm.platform.identity import UserRecord
@@ -72,6 +72,8 @@ async def linkedin_competitor_watch(session: DBSession, rep_id: RepId) -> Watche
 @router.post("/linkedin/competitor-watch/results", response_model=WatchResultsTaken)
 async def linkedin_competitor_watch_results(body: WatchResults, session: DBSession, rep_id: RepId) -> WatchResultsTaken:
     """One profile's read: every post into the store once, deduped on its id, else its author and text."""
+    if body.test:
+        return await testmode.inject(session, rep_id, body, utc_now_naive())
     return await posts.take_results(session, rep_id, body, utc_now_naive())
 
 

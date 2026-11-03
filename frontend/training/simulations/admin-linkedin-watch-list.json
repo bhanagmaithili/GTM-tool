@@ -19,7 +19,8 @@
   "learned": [
     "Adding, pausing and removing profiles",
     "Who reads the list",
-    "The sorting switch and the history"
+    "The sorting switch and the history",
+    "Test mode, and putting test data away"
   ],
   "steps": [
     {
@@ -130,6 +131,12 @@
       "id": "s4",
       "target": "linkedin-watch-history",
       "text": "History lists every change to the list and who made it. Nothing is ever deleted.",
+      "action": "next"
+    },
+    {
+      "id": "s5",
+      "target": "linkedin-watch-test",
+      "text": "Test mode adds a set of posts as if a watched profile had commented on them. They go through the real sorting and routing, but they're marked, kept out of everyone's real lists, the digest and alerts, and one click puts them all away.",
       "action": "next"
     }
   ]
