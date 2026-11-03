@@ -986,6 +986,8 @@ export * from './feedbackKeyViewScope';
 export * from './feedbackList';
 export * from './feedbackMove';
 export * from './feedbackMoveAction';
+export * from './feedbackMoveWhatChanged';
+export * from './feedbackMoveWhereToCheck';
 export * from './feedbackRef';
 export * from './feedbackSent';
 export * from './feedbackSummary';

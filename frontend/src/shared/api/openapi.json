@@ -16431,6 +16431,7 @@
         "type": "object"
       },
       "FeedbackMove": {
+        "description": "What happens next. Mark as done also says what changed, as the email to whoever raised it carries that.",
         "properties": {
           "action": {
             "enum": [
@@ -16439,11 +16440,36 @@
               "ask_approval",
               "approve",
               "send_back",
+              "mark_done",
               "ignore",
               "restore"
             ],
             "title": "Action",
             "type": "string"
+          },
+          "what_changed": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "What Changed"
+          },
+          "where_to_check": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Where To Check"
           }
         },
         "required": [
@@ -34877,6 +34903,10 @@
             "title": "Negative",
             "type": "integer"
           },
+          "new_meetings": {
+            "title": "New Meetings",
+            "type": "integer"
+          },
           "overdue": {
             "title": "Overdue",
             "type": "integer"
@@ -34916,6 +34946,7 @@
           "linkedin",
           "accepted",
           "meetings",
+          "new_meetings",
           "booked",
           "demos",
           "qualified",

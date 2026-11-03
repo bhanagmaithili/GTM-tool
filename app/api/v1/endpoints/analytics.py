@@ -602,6 +602,7 @@ def _meeting_reporting_timestamp(row, *, window_end: datetime) -> datetime:
 
 _OWNED_DEAL_LISTS = {
     "ae_demos_scheduled": "demo_scheduled",
+    "ae_new_meetings": "demo_scheduled",
     "ae_demos_done": "demo_done",
     "ae_demos_converted": "qualified_lead",
     "either_demos_done": "demo_done",
@@ -612,6 +613,24 @@ _OWNED_DEAL_LISTS = {
 def _counted_deals() -> tuple:
     """The deals a rep's number can count: in the deal pipeline, not deleted, not a simulation's."""
     return (Deal.pipeline_type == "deal", Deal.deleted_at.is_(None), real_deal())
+
+
+async def _first_times_at_stage(session, stage: str, geographies: set[str]) -> set[tuple[UUID, datetime]]:
+    """Each account's first move into a stage, as gtm/modules/analytics/milestones.py counts it. A deal with no account stands alone."""
+    rows = (
+        await session.execute(
+            select(DealStageHistory.deal_id, DealStageHistory.changed_at, Deal.company_id, Deal.geography)
+            .join(Deal, Deal.id == DealStageHistory.deal_id)
+            .where(func.lower(DealStageHistory.to_stage) == stage, *_counted_deals())
+        )
+    ).all()
+    first: dict[UUID, tuple[datetime, UUID]] = {}
+    for row in rows:
+        if geographies and _normalize_geography_key(row.geography) not in geographies:
+            continue
+        account = row.company_id or row.deal_id
+        first[account] = min(first.get(account, (row.changed_at, row.deal_id)), (row.changed_at, row.deal_id))
+    return {(deal, at) for at, deal in first.values()}
 
 
 async def _build_meeting_stage_gate(session, stage_settings, meetings=None):
@@ -1103,7 +1122,7 @@ async def sales_activity_drilldown(
         Literal[
             "emails", "manual_emails", "instantly_emails", "email_replies", "calls", "connected_calls", "live_calls",
             "linkedin_reachouts", "meetings", "total", "demos_scheduled", "demos_done",
-            "demos_converted", "ae_demos_scheduled", "ae_demos_done", "ae_demos_converted",
+            "demos_converted", "ae_demos_scheduled", "ae_new_meetings", "ae_demos_done", "ae_demos_converted",
             "either_demos_done", "either_demos_converted",
         ],
         Query(description="Activity metric to inspect"),
@@ -1716,6 +1735,9 @@ async def sales_activity_drilldown(
                 ).order_by(DealStageHistory.changed_at.desc())
             )
         ).all()
+        if metric == "ae_new_meetings":
+            firsts = await _first_times_at_stage(session, target_stage, filter_geographies)
+            ae_hist_rows = [r for r in ae_hist_rows if (r.deal_id, r.changed_at) in firsts]
         seen_ae_dd: set[UUID] = set()
         unique_ae: list = []
         for r in sorted(ae_hist_rows, key=lambda x: x.changed_at):

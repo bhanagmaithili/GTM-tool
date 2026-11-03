@@ -19,7 +19,7 @@ ON_ROADMAP = "roadmap"
 FeedbackStage = Literal["review", "roadmap", "waiting_approval", "ready", "building", "built", "live", "ignored", "duplicate"]
 FeedbackTab = Literal["review", "roadmap", "ready", "live", "closed"]
 FeedbackCategory = Literal["bug", "enhancement", "feature_request"]
-FeedbackAction = Literal["fix_on_priority", "add_to_roadmap", "ask_approval", "approve", "send_back", "ignore", "restore"]
+FeedbackAction = Literal["fix_on_priority", "add_to_roadmap", "ask_approval", "approve", "send_back", "mark_done", "ignore", "restore"]
 
 TABS: dict[str, tuple[str, ...]] = {
     "review": (REVIEW,),
