@@ -8,12 +8,14 @@ import type { ProspectListState } from "./useProspectListState";
 vi.mock("@/features/marketing/useChannels", () => ({ useMarketingChannels: () => [{ value: "events", label: "Events", flags: { needs_event: true } }, { value: "linkedin_ads", label: "LinkedIn Ads", flags: {}, items: [] }] }));
 
 const update = vi.fn();
-const state = (fields: Partial<ProspectListState> = {}) => ({ q: "", origin: "", channel: [], event: [], status: [], role: [], ae: [], sdr: [], call: [], account_status: [], prospect_status: [], email: [], linkedin: [], sequence: [], phone: "", followup: "", calls: "", ...fields }) as unknown as ProspectListState;
+const state = (fields: Partial<ProspectListState> = {}) => ({ q: "", origin: "", channel: [], event: [], zone: [], working_now: false, status: [], role: [], ae: [], sdr: [], call: [], account_status: [], prospect_status: [], email: [], linkedin: [], sequence: [], phone: "", followup: "", calls: "", ...fields }) as unknown as ProspectListState;
+
+const ZONES = [{ region: "us_eastern", label: "US Eastern", count: 12 }, { region: "india", label: "India", count: 3 }, { region: "unknown", label: "Unknown", count: 40 }];
 
 function show(fields: Partial<ProspectListState> = {}, marketing = false) {
   render(
     <TooltipProvider>
-      <ProspectsToolbar state={state(fields)} update={update} reset={vi.fn()} hasFilters={false} options={{ events: ["Technavik 2.0"] } as never} team={[]} marketing={marketing} view={undefined} />
+      <ProspectsToolbar state={state(fields)} update={update} reset={vi.fn()} hasFilters={false} options={{ events: ["Technavik 2.0"] } as never} team={[]} marketing={marketing} view={undefined} zones={ZONES} />
     </TooltipProvider>,
   );
 }
@@ -70,5 +72,34 @@ describe("the Origin filter", () => {
     expect(update).toHaveBeenLastCalledWith({ event: ["__empty__"] });
     fireEvent.click(screen.getByText("Technavik 2.0"));
     expect(update).toHaveBeenCalledWith(expect.objectContaining({ origin: "marketing" }));
+  });
+});
+
+describe("the Time zone filter", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("lists each group with how many are in it", () => {
+    show();
+    fireEvent.click(chip(/^Time zone/));
+    expect(screen.getByText("US Eastern (12)")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("India (3)"));
+    expect(update).toHaveBeenCalledWith({ zone: ["india"] });
+  });
+
+  it("has Working hours now and Unknown time zone beside it", () => {
+    show();
+    fireEvent.click(screen.getByRole("button", { name: "Working hours now" }));
+    expect(update).toHaveBeenCalledWith({ working_now: true });
+    fireEvent.click(screen.getByRole("button", { name: "Unknown time zone" }));
+    expect(update).toHaveBeenCalledWith({ zone: ["unknown"] });
+  });
+
+  it("shows when they're on, and turns off again", () => {
+    show({ working_now: true, zone: ["unknown"] });
+    expect(screen.getByRole("button", { name: "Working hours now" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Unknown time zone" }));
+    expect(update).toHaveBeenCalledWith({ zone: [] });
   });
 });

@@ -17,6 +17,7 @@ from gtm.modules.prospect_runs.vocabulary import CONFLICTS_KEY, PROSPECTING_KEY
 from gtm.modules.prospects import campaigns, followups, lifecycle, repo
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.prospects.repo import ProspectFilters
+from gtm.modules.prospects.timezones import their_zone
 from gtm.modules.prospects.schemas import (
     AccountRef,
     FieldConflict,
@@ -226,6 +227,7 @@ async def get_prospect(session: AsyncSession, prospect_id: uuid.UUID) -> Prospec
         fields["next_followup_at"] = None if met else p.next_followup_at
     return ProspectDetail(
         **fields,
+        their_timezone=their_zone(p, a),
         first_name=p.first_name,
         last_name=p.last_name,
         additional_phones=phones,

@@ -9,6 +9,7 @@ import type { CycleCard } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
 import { MessageCheckBox } from "@/features/reach/MessageCheckBox";
 import { useToneGate } from "@/features/reach/useToneGate";
+import { TheirTimes } from "@/features/reach/TheirTime";
 import { useWatchtowerGate } from "@/features/reach/WatchtowerUpdate";
 import { SendingFrom, SignedWith } from "@/features/reach/SendingFrom";
 import { Badge, Button, Field, Input, MessageEditor, MessageText, Tag, toast } from "@/shared/ui";
@@ -149,6 +150,7 @@ export function DealCycleCard({ card, tour, onChanged }: { card: CycleCard; tour
             {card.to?.length ? ` to ${card.to.join(", ")}` : ""}
             {card.cc?.length ? `, copying ${card.cc.join(", ")}` : ""}
           </p>
+          {card.type === "email" && card.to?.length ? <TheirTimes emails={card.to} /> : null}
           {card.subject ? <p className="break-words font-medium text-fg">{card.subject}</p> : null}
           {card.rewriting ? <p className="text-fg-muted">Being rewritten…</p> : <p className="whitespace-pre-wrap break-words text-fg" data-tour="cycle-body"><MessageText text={card.body ?? ""} /></p>}
         </div>

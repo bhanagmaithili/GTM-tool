@@ -13,7 +13,7 @@ from gtm.modules.engagement.schemas import EngagementDetail
 from gtm.modules.meetings import records as meeting_records
 from gtm.modules.meetings.records import RecordMeetings
 from gtm.modules.prospect_runs.schemas import FindStarted
-from gtm.modules.prospects import commands, decide, history, intel, more_contacts, reach, service
+from gtm.modules.prospects import commands, decide, history, intel, more_contacts, reach, service, zones
 from gtm.modules.prospects.repo import ProspectFilters
 from gtm.modules.prospects.schemas import (
     DeletedProspect,
@@ -26,6 +26,8 @@ from gtm.modules.prospects.schemas import (
     ProspectPatch,
     ProspectSort,
     ProspectSummary,
+    TheirTime,
+    ZoneCount,
 )
 from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.db import DbSession
@@ -37,7 +39,8 @@ router = APIRouter(prefix="/prospects", tags=["prospects"])
 Many = Annotated[list[str], Query()]
 
 
-def prospect_filters(
+async def prospect_filters(
+    session: DbSession,
     actor: CurrentActor,
     q: str | None = None,
     mine: bool = False,
@@ -67,8 +70,11 @@ def prospect_filters(
     phone: Annotated[Literal["has", "missing"] | None, Query(description="Has a number we don't know to be wrong, or doesn't.")] = None,
     needs_data: Annotated[bool, Query(description="Missing an email, LinkedIn or title, and not marked do not contact.")] = False,
     campaign: Annotated[Literal["in"] | None, Query(description="In a sequence right now.")] = None,
+    zone: Annotated[list[str], Query(description="Where they are: us_pacific, us_mountain, us_central, us_eastern, canada, uk_ireland, europe, india, apac, other, unknown.")] = [],
+    working_now: Annotated[bool, Query(description="A weekday, 08:00 to 17:30 where they are.")] = False,
 ) -> ProspectFilters:
     """Search ignores "mine": a rep can find any prospect before claiming it."""
+    matched = await zones.matching(session, tuple(zone), working_now, utc_now_naive())
     return ProspectFilters(
         q=q,
         mine_for=actor.user_id if mine else None,
@@ -98,6 +104,8 @@ def prospect_filters(
         open_deal=open_deal,
         needs_data=needs_data,
         campaign=campaign,
+        zone_names=matched[0] if matched else None,
+        zone_unknown=bool(matched and matched[1]),
     )
 
 
@@ -118,6 +126,17 @@ async def list_prospects(session: DbSession, filters: Filters, paging: Paging, s
 @router.get("/summary", response_model=ProspectSummary)
 async def get_prospect_summary(session: DbSession, filters: Filters) -> ProspectSummary:
     return await service.summarize(session, filters)
+
+
+@router.get("/zone-counts", response_model=list[ZoneCount])
+async def get_prospect_zone_counts(session: DbSession, filters: Filters) -> list[ZoneCount]:
+    """How many people are in each time zone group, given every other filter."""
+    return await zones.counts(session, filters)
+
+
+@router.get("/their-times", response_model=list[TheirTime])
+async def get_their_times(session: DbSession, _actor: CurrentActor, email: Annotated[list[str], Query(max_length=320)] = []) -> list[TheirTime]:
+    return await zones.their_times(session, email[:20])
 
 
 @router.get("/options", response_model=ProspectOptions)

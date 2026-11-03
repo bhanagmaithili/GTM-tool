@@ -15,6 +15,7 @@ import { useToneGate } from "@/features/reach/useToneGate";
 import { useWatchtowerGate } from "@/features/reach/WatchtowerUpdate";
 import { deliveryLine } from "@/features/delivery/deliveryWords";
 import { NeedsYouActions } from "@/features/delivery/NeedsYouActions";
+import { TheirTime } from "@/features/reach/TheirTime";
 import { Context, Regenerate } from "./DraftContext";
 import { PauseCampaignButton } from "./PauseCampaignButton";
 import { SendManually } from "./SendManually";
@@ -161,6 +162,9 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
             {card.ps_line ? <p className="text-sm break-words text-fg-muted">{card.ps_line}</p> : null}
             {card.status === "draft" && card.send_note ? <p className="rounded-md border border-line bg-surface-overlay px-3 py-2 text-sm text-fg">{card.send_note}</p> : null}
           </>
+        )}
+        {card.channel === "call_task" ? null : (
+          <TheirTime timezone={card.contact.timezone} prospectId={card.contact.id} goesAt={card.status === "scheduled" && card.channel !== "linkedin_connect" && card.channel !== "linkedin_message" ? card.scheduled_for : null} />
         )}
         {card.delivery_state === "needs_you" || card.delivery_state === "retrying" ? (
           <p role="status" className={cn("rounded-md px-3 py-2 text-sm text-fg", card.delivery_state === "needs_you" ? "bg-danger-soft" : "bg-warning-soft")}>

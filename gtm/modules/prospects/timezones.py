@@ -170,6 +170,25 @@ def location_of(contact: Any) -> Optional[str]:
     return next((str(value) for header, value in extra.items() if value and _PLACE_HEADER.search(str(header))), None)
 
 
+_US_WORDS = ("united states", "usa", "north america", "america")
+_EUROPE_WORDS = ("united kingdom", "uk", "europe", "emea", "eu", "ireland", "germany", "france", "netherlands", "spain")
+
+
+def their_zone(contact: Any, account: Any) -> Optional[str]:
+    """Their own, else where they are, else their phone, else their company's HQ, else New York for the US and London for the UK and EU (spec 22.3, 40.9 and 41.3)."""
+    if contact.timezone:
+        return contact.timezone
+    inferred = infer_timezone(phone=contact.phone, contact_location=location_of(contact), company_hq=account.headquarters if account else None, company_region=account.region if account else None, company_name=account.name if account else None)
+    if inferred:
+        return inferred
+    region = f"{(account.region or '') if account else ''} {(account.headquarters or '') if account else ''}".lower()
+    if any(word in region for word in _US_WORDS):
+        return "America/New_York"
+    if any(word in region for word in _EUROPE_WORDS):
+        return "Europe/London"
+    return None
+
+
 def infer_timezone(
     *,
     phone: Optional[str],

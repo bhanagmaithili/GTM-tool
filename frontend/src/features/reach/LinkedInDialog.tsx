@@ -14,6 +14,7 @@ import { GuardFooter } from "./GuardFooter";
 import { MessageCheckBox } from "./MessageCheckBox";
 import { useMessageCheck } from "./useMessageCheck";
 import { useToneGate } from "./useToneGate";
+import { TheirTime } from "./TheirTime";
 import { useWatchtowerGate } from "./WatchtowerUpdate";
 import { CONNECT_LIMIT, messageRows, useCloseGuard, type LinkedInTarget } from "./reach";
 
@@ -192,6 +193,7 @@ export function LinkedInDialog({ target, onClose }: { target: LinkedInTarget; on
             )}
           </p>
           {reach.data?.note ? <p className="rounded-md bg-surface-overlay px-3 py-2 text-fg-muted">{reach.data.note}</p> : null}
+          <TheirTime timezone={p?.their_timezone ?? p?.timezone} prospectId={id} />
           {waiting ? <p className="rounded-md bg-warning-soft px-3 py-2 text-fg">Watchtower already has a message waiting for them. Sending this by hand too would reach them twice.</p> : null}
           {p && !profile ? <p className="text-fg-muted">There's no LinkedIn profile on file for them yet.</p> : null}
           <fieldset disabled={readOnly || saving} className="flex flex-col gap-3">

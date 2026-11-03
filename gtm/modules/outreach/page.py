@@ -18,6 +18,7 @@ from gtm.modules.outreach.vocabulary import CHANNEL_LABELS, EMAIL_CHANNELS, OPEN
 from gtm.modules.prospect_runs import email_views
 from gtm.modules.prospect_runs.email_schemas import EmailCheck
 from gtm.modules.prospects.models import ProspectRecord
+from gtm.modules.prospects.timezones import their_zone
 from gtm.modules.sequences import engine, rules, timing
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, SequenceRecord, StepRecord
 from gtm.platform.auth import Actor
@@ -74,7 +75,7 @@ def _card(row: Any, totals: dict[uuid.UUID, int], sends: dict[uuid.UUID, linkedi
         send_via=draft.send_via, inbox_email=inbox_email, capacity_wait=draft.capacity_wait, send_note=draft.send_note, bounced=draft.bounced_at is not None, watchtower=sending.chip, watchtower_detail=sending.why,
         delivery_state=state, delivery_reason=draft.reason_text or (draft.error if state == delivery.NEEDS_YOU else None), reason_code=draft.reason_code, next_attempt_at=draft.next_attempt_at, attempt=sending.attempts if draft.channel not in EMAIL_CHANNELS else draft.send_attempts, attempts_max=delivery.MAX_ATTEMPTS,
         contact=DraftContact(
-            id=contact.id, name=contact.name, title=contact.title, email=contact.email, email_sendable=rules.can_be_emailed(contact), phone=contact.phone, linkedin_url=contact.linkedin_url, timezone=enrollment.timezone or contact.timezone, buying_role=contact.buying_role,
+            id=contact.id, name=contact.name, title=contact.title, email=contact.email, email_sendable=rules.can_be_emailed(contact), phone=contact.phone, linkedin_url=contact.linkedin_url, timezone=enrollment.timezone or their_zone(contact, account), buying_role=contact.buying_role,
             why_this_person=contact.why_this_person, email_check=(checks or {}).get(contact.id) if draft.channel in EMAIL_CHANNELS else None,
         ),
         account=DraftAccount(id=account.id, name=account.name, domain=account.domain) if account is not None else None,

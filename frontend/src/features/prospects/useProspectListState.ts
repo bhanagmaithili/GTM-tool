@@ -4,7 +4,7 @@ import { useSearchParams } from "react-router-dom";
 import type { ListProspectsParams, ListProspectsSort } from "@/shared/api/generated/model";
 
 export const PAGE_SIZE = 50;
-const LIST_FIELDS = ["status", "account_status", "role", "prospect_status", "sequence", "call", "linkedin", "email", "event", "ae", "sdr", "owner", "channel"] as const;
+const LIST_FIELDS = ["status", "account_status", "role", "prospect_status", "sequence", "call", "linkedin", "email", "event", "zone", "ae", "sdr", "owner", "channel"] as const;
 type ListField = (typeof LIST_FIELDS)[number];
 
 export type ProspectSort = ListProspectsSort;
@@ -28,6 +28,8 @@ export interface ProspectListState extends Record<ListField, string[]> {
   campaign: "" | "in";
   /** On a live deal someone is working. */
   open_deal: boolean;
+  /** A weekday, 08:00 to 17:30 where they are. */
+  working_now: boolean;
   /** The view this state started from (views.ts). */
   view: string;
   sort: ProspectSort;
@@ -68,6 +70,7 @@ function parse(params: URLSearchParams, defaultMine: boolean): ProspectListState
     needs_data: params.get("needs_data") === "1",
     campaign: oneOf(params.get("campaign"), ["in"] as const),
     open_deal: params.get("open_deal") === "1",
+    working_now: params.get("working_now") === "1",
     view: params.get("view") ?? "",
     sort: (params.get("sort") as ProspectSort | null) ?? DEFAULT_SORT,
     page: Math.max(0, Number(params.get("page") ?? 0) || 0),
@@ -84,6 +87,7 @@ function serialize(state: ProspectListState, defaultMine: boolean): URLSearchPar
   if (state.needs_data) params.set("needs_data", "1");
   if (state.campaign) params.set("campaign", state.campaign);
   if (state.open_deal) params.set("open_deal", "1");
+  if (state.working_now) params.set("working_now", "1");
   if (state.view) params.set("view", state.view);
   for (const field of LIST_FIELDS) state[field].forEach((value) => params.append(field, value));
   if (state.sort !== DEFAULT_SORT) params.set("sort", state.sort);
@@ -106,6 +110,7 @@ export function toQuery(state: ProspectListState, withPaging = true): ListProspe
     ...(state.needs_data ? { needs_data: true } : {}),
     ...(state.campaign ? { campaign: state.campaign } : {}),
     ...(state.open_deal ? { open_deal: true } : {}),
+    ...(state.working_now ? { working_now: true } : {}),
     tz: TIME_ZONE,
     ...(withPaging ? { sort: state.sort, limit: PAGE_SIZE, offset: state.page * PAGE_SIZE } : {}),
   };
@@ -157,7 +162,8 @@ export function useProspectListState({ defaultMine }: { defaultMine: boolean }) 
     LIST_FIELDS.reduce((count, field) => count + (state[field].length ? 1 : 0), 0) +
     [state.origin, state.followup, state.calls, state.phone, state.campaign].filter(Boolean).length +
     (state.meetings ? 1 : 0) +
-    (state.open_deal ? 1 : 0);
+    (state.open_deal ? 1 : 0) +
+    (state.working_now ? 1 : 0);
   const query = useMemo(() => toQuery(state), [state]);
   const filters = useMemo(() => toQuery(state, false), [state]);
 

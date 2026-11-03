@@ -9,6 +9,7 @@ import { cn } from "@/shared/lib/cn";
 import { useNow } from "@/shared/lib/useNow";
 import { Segmented, Tag } from "@/shared/ui";
 import { deliveryLine, STATE_COLORS, STATE_LABELS } from "./deliveryWords";
+import { TheirTime } from "@/features/reach/TheirTime";
 import { NeedsYouActions } from "./NeedsYouActions";
 
 const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -33,6 +34,7 @@ function Row({ item, now, onDone }: { item: DeliveryItem; now: Date; onDone: () 
         {item.state === "needs_you" || item.state === "queued" ? null : <Tag color={STATE_COLORS[item.state] ?? "gray"}>{STATE_LABELS[item.state] ?? item.state}</Tag>}
       </div>
       <p className="text-sm break-words text-fg-muted">{deliveryLine(item, now)}</p>
+      {item.state === "queued" || item.state === "retrying" ? <TheirTime timezone={item.timezone} prospectId={item.contact_id} goesAt={item.channel === "email" || item.channel === "reply_email" ? item.at : null} /> : null}
       {item.state === "needs_you" ? (
         <div className="flex flex-wrap items-center gap-1.5">
           <NeedsYouActions step={item} onDone={onDone} />

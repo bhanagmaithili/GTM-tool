@@ -28,6 +28,8 @@ import type {
   EngagementDetail,
   FindStarted,
   GetProspectSummaryParams,
+  GetProspectZoneCountsParams,
+  GetTheirTimesParams,
   HTTPValidationError,
   ListDeletedProspectsParams,
   ListProspectsParams,
@@ -43,7 +45,9 @@ import type {
   ProspectReview,
   ProspectSummary,
   RecordMeetings,
-  Reviewed
+  Reviewed,
+  TheirTime,
+  ZoneCount
 } from '.././model';
 
 import { apiFetch } from '../../http';
@@ -61,7 +65,7 @@ export const getListProspectsUrl = (params?: ListProspectsParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
-    const explodeParameters = ["owner","ae","sdr","status","account_status","persona","role","prospect_status","sequence","call","linkedin","email","event","channel"];
+    const explodeParameters = ["owner","ae","sdr","status","account_status","persona","role","prospect_status","sequence","call","linkedin","email","event","channel","zone"];
 
     if (Array.isArray(value) && explodeParameters.includes(key)) {
       value.forEach((v) => {
@@ -600,7 +604,7 @@ export const getGetProspectSummaryUrl = (params?: GetProspectSummaryParams,) => 
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
-    const explodeParameters = ["owner","ae","sdr","status","account_status","persona","role","prospect_status","sequence","call","linkedin","email","event","channel"];
+    const explodeParameters = ["owner","ae","sdr","status","account_status","persona","role","prospect_status","sequence","call","linkedin","email","event","channel","zone"];
 
     if (Array.isArray(value) && explodeParameters.includes(key)) {
       value.forEach((v) => {
@@ -697,6 +701,235 @@ export function useGetProspectSummary<TData = Awaited<ReturnType<typeof getProsp
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetProspectSummaryQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * @summary Get Their Times
+ */
+export const getGetTheirTimesUrl = (params?: GetTheirTimesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ["email"];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : v.toString());
+      });
+      return;
+    }
+      
+    
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/prospects/their-times?${stringifiedParams}` : `/api/v2/prospects/their-times`
+}
+
+export const getTheirTimes = async (params?: GetTheirTimesParams, options?: RequestInit): Promise<TheirTime[]> => {
+  
+  return apiFetch<TheirTime[]>(getGetTheirTimesUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetTheirTimesQueryKey = (params?: GetTheirTimesParams,) => {
+    return [
+    `/api/v2/prospects/their-times`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getGetTheirTimesQueryOptions = <TData = Awaited<ReturnType<typeof getTheirTimes>>, TError = HTTPValidationError>(params?: GetTheirTimesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTheirTimes>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTheirTimesQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTheirTimes>>> = ({ signal }) => getTheirTimes(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTheirTimes>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetTheirTimesQueryResult = NonNullable<Awaited<ReturnType<typeof getTheirTimes>>>
+export type GetTheirTimesQueryError = HTTPValidationError
+
+
+export function useGetTheirTimes<TData = Awaited<ReturnType<typeof getTheirTimes>>, TError = HTTPValidationError>(
+ params: undefined |  GetTheirTimesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTheirTimes>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTheirTimes>>,
+          TError,
+          Awaited<ReturnType<typeof getTheirTimes>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetTheirTimes<TData = Awaited<ReturnType<typeof getTheirTimes>>, TError = HTTPValidationError>(
+ params?: GetTheirTimesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTheirTimes>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTheirTimes>>,
+          TError,
+          Awaited<ReturnType<typeof getTheirTimes>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetTheirTimes<TData = Awaited<ReturnType<typeof getTheirTimes>>, TError = HTTPValidationError>(
+ params?: GetTheirTimesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTheirTimes>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Their Times
+ */
+
+export function useGetTheirTimes<TData = Awaited<ReturnType<typeof getTheirTimes>>, TError = HTTPValidationError>(
+ params?: GetTheirTimesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTheirTimes>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetTheirTimesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * How many people are in each time zone group, given every other filter.
+ * @summary Get Prospect Zone Counts
+ */
+export const getGetProspectZoneCountsUrl = (params?: GetProspectZoneCountsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ["owner","ae","sdr","status","account_status","persona","role","prospect_status","sequence","call","linkedin","email","event","channel","zone"];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : v.toString());
+      });
+      return;
+    }
+      
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/prospects/zone-counts?${stringifiedParams}` : `/api/v2/prospects/zone-counts`
+}
+
+export const getProspectZoneCounts = async (params?: GetProspectZoneCountsParams, options?: RequestInit): Promise<ZoneCount[]> => {
+  
+  return apiFetch<ZoneCount[]>(getGetProspectZoneCountsUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetProspectZoneCountsQueryKey = (params?: GetProspectZoneCountsParams,) => {
+    return [
+    `/api/v2/prospects/zone-counts`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getGetProspectZoneCountsQueryOptions = <TData = Awaited<ReturnType<typeof getProspectZoneCounts>>, TError = HTTPValidationError>(params?: GetProspectZoneCountsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectZoneCounts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetProspectZoneCountsQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getProspectZoneCounts>>> = ({ signal }) => getProspectZoneCounts(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getProspectZoneCounts>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetProspectZoneCountsQueryResult = NonNullable<Awaited<ReturnType<typeof getProspectZoneCounts>>>
+export type GetProspectZoneCountsQueryError = HTTPValidationError
+
+
+export function useGetProspectZoneCounts<TData = Awaited<ReturnType<typeof getProspectZoneCounts>>, TError = HTTPValidationError>(
+ params: undefined |  GetProspectZoneCountsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectZoneCounts>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProspectZoneCounts>>,
+          TError,
+          Awaited<ReturnType<typeof getProspectZoneCounts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetProspectZoneCounts<TData = Awaited<ReturnType<typeof getProspectZoneCounts>>, TError = HTTPValidationError>(
+ params?: GetProspectZoneCountsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectZoneCounts>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProspectZoneCounts>>,
+          TError,
+          Awaited<ReturnType<typeof getProspectZoneCounts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetProspectZoneCounts<TData = Awaited<ReturnType<typeof getProspectZoneCounts>>, TError = HTTPValidationError>(
+ params?: GetProspectZoneCountsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectZoneCounts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Prospect Zone Counts
+ */
+
+export function useGetProspectZoneCounts<TData = Awaited<ReturnType<typeof getProspectZoneCounts>>, TError = HTTPValidationError>(
+ params?: GetProspectZoneCountsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectZoneCounts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetProspectZoneCountsQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

@@ -31881,6 +31881,18 @@
             "title": "Talking Points",
             "type": "array"
           },
+          "their_timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The zone their time is shown in: their own, else where they are, their phone or their company's HQ (spec 41.3).",
+            "title": "Their Timezone"
+          },
           "timezone": {
             "anyOf": [
               {
@@ -44053,6 +44065,50 @@
         "title": "TestMailSent",
         "type": "object"
       },
+      "TheirTime": {
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "prospect_id": {
+            "format": "uuid",
+            "title": "Prospect Id",
+            "type": "string"
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Their own, else where they are, their phone or their company's HQ. None when nothing says.",
+            "title": "Timezone"
+          }
+        },
+        "required": [
+          "email",
+          "prospect_id",
+          "name",
+          "timezone"
+        ],
+        "title": "TheirTime",
+        "type": "object"
+      },
       "ThinAccount": {
         "description": "Prospecting has been, and it isn't ready for a rep: fewer than 3 ready contacts, or no buyer or champion.",
         "properties": {
@@ -45989,6 +46045,29 @@
           "starters"
         ],
         "title": "ZippyStatus",
+        "type": "object"
+      },
+      "ZoneCount": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "region": {
+            "title": "Region",
+            "type": "string"
+          }
+        },
+        "required": [
+          "region",
+          "label",
+          "count"
+        ],
+        "title": "ZoneCount",
         "type": "object"
       },
       "gtm__modules__deals__schemas__StageOption": {
@@ -63121,6 +63200,33 @@
             }
           },
           {
+            "description": "Where they are: us_pacific, us_mountain, us_central, us_eastern, canada, uk_ireland, europe, india, apac, other, unknown.",
+            "in": "query",
+            "name": "zone",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Where they are: us_pacific, us_mountain, us_central, us_eastern, canada, uk_ireland, europe, india, apac, other, unknown.",
+              "items": {
+                "type": "string"
+              },
+              "title": "Zone",
+              "type": "array"
+            }
+          },
+          {
+            "description": "A weekday, 08:00 to 17:30 where they are.",
+            "in": "query",
+            "name": "working_now",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "A weekday, 08:00 to 17:30 where they are.",
+              "title": "Working Now",
+              "type": "boolean"
+            }
+          },
+          {
             "in": "query",
             "name": "limit",
             "required": false,
@@ -63793,6 +63899,33 @@
               "description": "In a sequence right now.",
               "title": "Campaign"
             }
+          },
+          {
+            "description": "Where they are: us_pacific, us_mountain, us_central, us_eastern, canada, uk_ireland, europe, india, apac, other, unknown.",
+            "in": "query",
+            "name": "zone",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Where they are: us_pacific, us_mountain, us_central, us_eastern, canada, uk_ireland, europe, india, apac, other, unknown.",
+              "items": {
+                "type": "string"
+              },
+              "title": "Zone",
+              "type": "array"
+            }
+          },
+          {
+            "description": "A weekday, 08:00 to 17:30 where they are.",
+            "in": "query",
+            "name": "working_now",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "A weekday, 08:00 to 17:30 where they are.",
+              "title": "Working Now",
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -63818,6 +63951,536 @@
           }
         },
         "summary": "Get Prospect Summary",
+        "tags": [
+          "prospects"
+        ]
+      }
+    },
+    "/api/v2/prospects/their-times": {
+      "get": {
+        "operationId": "get_their_times",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "email",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 320,
+              "title": "Email",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TheirTime"
+                  },
+                  "title": "Response Get Their Times",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Their Times",
+        "tags": [
+          "prospects"
+        ]
+      }
+    },
+    "/api/v2/prospects/zone-counts": {
+      "get": {
+        "description": "How many people are in each time zone group, given every other filter.",
+        "operationId": "get_prospect_zone_counts",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "mine",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Mine",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "owner",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Owner",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ae",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Ae",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sdr",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Sdr",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Status",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "account_status",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Account Status",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "persona",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Persona",
+              "type": "array"
+            }
+          },
+          {
+            "description": "Buying role, or none.",
+            "in": "query",
+            "name": "role",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Buying role, or none.",
+              "items": {
+                "type": "string"
+              },
+              "title": "Role",
+              "type": "array"
+            }
+          },
+          {
+            "description": "ready, pending_review, rejected, suppressed, none, or do_not_contact.",
+            "in": "query",
+            "name": "prospect_status",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "ready, pending_review, rejected, suppressed, none, or do_not_contact.",
+              "items": {
+                "type": "string"
+              },
+              "title": "Prospect Status",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sequence",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Sequence",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "call",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Call",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "linkedin",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Linkedin",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "email",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Email",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "event",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Event",
+              "type": "array"
+            }
+          },
+          {
+            "description": "Marketing channel: a key for any of its options, or key:option for one.",
+            "in": "query",
+            "name": "channel",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Marketing channel: a key for any of its options, or key:option for one.",
+              "items": {
+                "type": "string"
+              },
+              "title": "Channel",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "account_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Account Id"
+            }
+          },
+          {
+            "description": "late: a campaign step more than a working day past due and not done.",
+            "in": "query",
+            "name": "outreach",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "const": "late",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "late: a campaign step more than a working day past due and not done.",
+              "title": "Outreach"
+            }
+          },
+          {
+            "in": "query",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "marketing",
+                    "all"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          },
+          {
+            "in": "query",
+            "name": "followup",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "today",
+                    "overdue",
+                    "week"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Followup"
+            }
+          },
+          {
+            "description": "never: nobody has ever called them. not_since_sdr: called, but not since their current SDR took them. 3plus: three or more calls since then.",
+            "in": "query",
+            "name": "calls",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "never",
+                    "not_since_sdr",
+                    "3plus"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "never: nobody has ever called them. not_since_sdr: called, but not since their current SDR took them. 3plus: three or more calls since then.",
+              "title": "Calls"
+            }
+          },
+          {
+            "description": "Has a real meeting, coming up or held.",
+            "in": "query",
+            "name": "meetings_booked",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Has a real meeting, coming up or held.",
+              "title": "Meetings Booked",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "On a live deal someone is working now; Reprospect doesn't count.",
+            "in": "query",
+            "name": "open_deal",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "On a live deal someone is working now; Reprospect doesn't count.",
+              "title": "Open Deal",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "emails_opened",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Emails Opened",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Your time zone, for 'today' and 'overdue'.",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "default": "UTC",
+              "description": "Your time zone, for 'today' and 'overdue'.",
+              "maxLength": 64,
+              "title": "Tz",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Has a number we don't know to be wrong, or doesn't.",
+            "in": "query",
+            "name": "phone",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "has",
+                    "missing"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Has a number we don't know to be wrong, or doesn't.",
+              "title": "Phone"
+            }
+          },
+          {
+            "description": "Missing an email, LinkedIn or title, and not marked do not contact.",
+            "in": "query",
+            "name": "needs_data",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Missing an email, LinkedIn or title, and not marked do not contact.",
+              "title": "Needs Data",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "In a sequence right now.",
+            "in": "query",
+            "name": "campaign",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "const": "in",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "In a sequence right now.",
+              "title": "Campaign"
+            }
+          },
+          {
+            "description": "Where they are: us_pacific, us_mountain, us_central, us_eastern, canada, uk_ireland, europe, india, apac, other, unknown.",
+            "in": "query",
+            "name": "zone",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Where they are: us_pacific, us_mountain, us_central, us_eastern, canada, uk_ireland, europe, india, apac, other, unknown.",
+              "items": {
+                "type": "string"
+              },
+              "title": "Zone",
+              "type": "array"
+            }
+          },
+          {
+            "description": "A weekday, 08:00 to 17:30 where they are.",
+            "in": "query",
+            "name": "working_now",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "A weekday, 08:00 to 17:30 where they are.",
+              "title": "Working Now",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ZoneCount"
+                  },
+                  "title": "Response Get Prospect Zone Counts",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Prospect Zone Counts",
         "tags": [
           "prospects"
         ]

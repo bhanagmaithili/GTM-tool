@@ -67,6 +67,9 @@ class ProspectFilters:
     linkedin_statuses: tuple[str, ...] = ()
     email_states: tuple[str, ...] = ()
     events: tuple[str, ...] = ()
+    # Spec 41.1. The zone names come from zones.matching: a filter on time zone, or None for none.
+    zone_names: tuple[str, ...] | None = None
+    zone_unknown: bool = False
     channels: tuple[str, ...] = ()
     account_id: uuid.UUID | None = None
     # late: a campaign step more than a working day past due and not done.
@@ -240,6 +243,11 @@ def apply_filters(stmt: Select, f: ProspectFilters) -> Select:
         stmt = stmt.where(P.sequence_status.in_(f.sequence_statuses))
     if f.channels:
         stmt = stmt.where(channel_clause(P.marketing_channel, f.channels))
+    if f.zone_names is not None:
+        known = [P.timezone.in_(f.zone_names)] if f.zone_names else []
+        if f.zone_unknown:
+            known.append(or_(P.timezone.is_(None), P.timezone == ""))
+        stmt = stmt.where(or_(*known) if known else false())
     if f.events:
         named = [e for e in f.events if e != EMPTY]
         events = [P.events.overlap(named)] if named else []

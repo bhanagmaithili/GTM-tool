@@ -16,6 +16,7 @@ import { SendingFrom, SignedWith } from "./SendingFrom";
 import { useOwnMailbox } from "./useOwnMailbox";
 import { useMessageCheck } from "./useMessageCheck";
 import { useToneGate } from "./useToneGate";
+import { TheirTime, TheirTimes } from "./TheirTime";
 import { useWatchtowerGate } from "./WatchtowerUpdate";
 import { useCloseGuard, type EmailTarget } from "./reach";
 
@@ -174,6 +175,7 @@ export function EmailDialog({ target, onClose }: { target: EmailTarget; onClose:
       ) : (
         <div className="flex flex-col gap-3">
           {reach.data?.note ? <p className="rounded-md bg-surface-overlay px-3 py-2 text-sm text-fg-muted">{reach.data.note}</p> : null}
+          {readOnly ? null : list(to).length > 1 || !known ? <TheirTimes emails={list(to)} /> : <TheirTime timezone={p?.their_timezone ?? p?.timezone} prospectId={prospectId} />}
           {mailbox.loaded && !canSend && !readOnly ? (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-surface-overlay px-3 py-2 text-sm text-fg">
               <span>{connected ? "Your Gmail isn't allowed to send from the CRM yet." : "Your Gmail isn't connected, so this can't send from here."} You can still open it in Gmail.</span>
