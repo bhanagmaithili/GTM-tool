@@ -40,25 +40,36 @@ export function WatchtowerUpdateSteps({ mine }: { mine: SendForMe }) {
 export function useWatchtowerGate() {
   const mine = useGetMyLinkedinSend({ query: { staleTime: 5 * 60_000 } });
   const [stopped, setStopped] = useState(false);
+  // They've said they updated and the CRM still sees the old version. It can be a few minutes behind, or the download can be the old one.
+  const [stillOld, setStillOld] = useState(false);
   const data = mine.data?.update_required ? mine.data : null;
+  const close = () => {
+    setStopped(false);
+    setStillOld(false);
+  };
   const notice =
     stopped && data ? (
       <Dialog
         open
-        onOpenChange={(open) => !open && setStopped(false)}
+        onOpenChange={(open) => !open && close()}
         title={`Update Watchtower to ${data.min_version} first`}
         footer={
           <>
-            <Button variant="ghost" onClick={() => setStopped(false)}>
+            <Button variant="ghost" onClick={close}>
               Not now
             </Button>
-            <Button loading={mine.isFetching} onClick={() => void mine.refetch()}>
+            <Button loading={mine.isFetching} onClick={() => void mine.refetch().then(() => setStillOld(true))}>
               I've updated
             </Button>
           </>
         }
       >
         <WatchtowerUpdateSteps mine={data} />
+        {stillOld ? (
+          <p role="status" className="mt-3 rounded-md bg-warning-soft px-3 py-2 text-sm text-fg">
+            The CRM still sees {data.version ?? "an older version"}, so this stays blocked. Watchtower reports its version when it next checks in, within about 5 minutes of reloading it. If it still says {data.version ?? "that"} after that, the download may be an old file: ask an admin to replace it.
+          </p>
+        ) : null}
       </Dialog>
     ) : null;
   return {
