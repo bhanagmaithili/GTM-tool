@@ -1,0 +1,73 @@
+{
+  "id": "partner-accounts",
+  "title": "Partner accounts",
+  "personas": [
+    "partner"
+  ],
+  "feature": "partnerships",
+  "spec_sections": [
+    "46.4",
+    "46.4a"
+  ],
+  "release": "v4.24-p-accounts",
+  "version": "v4.24-p-accounts",
+  "duration_min": 2,
+  "sandbox": "partner_accounts_v1",
+  "routes": [
+    "/partners/accounts",
+    "/partners/accounts/12000000-0000-4000-8000-000000000101"
+  ],
+  "summary": "Partnerships has its own Accounts: each partner's owners, its tags, and the sales deals it brought.",
+  "learned": [
+    "Finding a partner by its tags",
+    "Who owns a partner account",
+    "When Sales works the company too",
+    "Naming a partner on a sales deal"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/partners/accounts",
+      "target": "nav-partners-accounts",
+      "text": "Accounts is in the Partnerships menu now. It lists the partners your team works, with their own owners: Sales keeps its owners for the same company.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "partner-account-filters",
+      "text": "Filter by any tag: partner type, platforms, tier, motion and source, or by partner AE and SDR. A partner with several platforms shows under each.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "target": "partner-accounts-list",
+      "text": "Each row is one partner: its owners, its tags, its live partner deals and when it was last touched. Open one to work it.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "route": "/partners/accounts/12000000-0000-4000-8000-000000000101",
+      "target": "partner-also-sales",
+      "text": "When Sales works the company too, its record says so: the sales AE and the stage of the sales deal. Sales never sees the partner side.",
+      "action": "next"
+    },
+    {
+      "id": "s5",
+      "target": "partner-owners",
+      "text": "Pick the partner AE and SDR from the partnerships team. The SDR can't also be the AE, and the account's live partner deals take the same pair.",
+      "action": "next"
+    },
+    {
+      "id": "s6",
+      "target": "partner-tags",
+      "text": "Tag the partner here. The lists are in Settings > Fields & options > Partnerships, and anyone in Partnerships can add to them. No tag is needed to move a deal.",
+      "action": "next"
+    },
+    {
+      "id": "s7",
+      "target": "partner-sales-deals",
+      "text": "Name this partner on a sales deal it sourced, influenced or co-sold. The sales team sees only \"Partner: Northwind Consulting\" on that deal.",
+      "action": "next"
+    }
+  ]
+}

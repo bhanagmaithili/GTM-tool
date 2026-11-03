@@ -7,7 +7,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Query
 
 from gtm.modules.partner_accounts import reads, writes
-from gtm.modules.partner_accounts.schemas import PartnerAccountChange, PartnerAccountPage, PartnerAccountRecord, PartnerPerson, SalesDealLink
+from gtm.modules.partner_accounts.schemas import PartnerAccountChange, PartnerAccountPage, PartnerAccountRecord, PartnerPerson, SalesDealLink, SalesDealOption
 from gtm.platform.auth import require_capability
 from gtm.platform.db import DbSession
 from gtm.platform.errors import NotFound
@@ -36,6 +36,12 @@ async def list_partner_accounts(
 async def partner_team(session: DbSession) -> list[PartnerPerson]:
     """Who may own a partner account: everyone who works in Partnerships."""
     return await writes.team(session)
+
+
+@router.get("/sales-deal-options", response_model=list[SalesDealOption])
+async def sales_deal_options(session: DbSession, q: Annotated[str, Query(min_length=2, max_length=100)]) -> list[SalesDealOption]:
+    """Sales deals to name a partner on, by deal or account name."""
+    return await reads.sales_deal_options(session, q)
 
 
 @router.get("/{company_id}", response_model=PartnerAccountRecord)

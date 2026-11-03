@@ -35,6 +35,7 @@ import type { DealDetailNextStep } from './dealDetailNextStep';
 import type { DealDetailNextStepDueAt } from './dealDetailNextStepDueAt';
 import type { DealDetailNextStepUpdatedAt } from './dealDetailNextStepUpdatedAt';
 import type { DealDetailOwner } from './dealDetailOwner';
+import type { DealDetailPartner } from './dealDetailPartner';
 import type { DealDetailPriority } from './dealDetailPriority';
 import type { DealDetailQualificationReason } from './dealDetailQualificationReason';
 import type { DealDetailSdr } from './dealDetailSdr';
@@ -106,6 +107,8 @@ export interface DealDetail {
   owner: DealDetailOwner;
   /** It's live and on an account, so a new AE or SDR here goes on the account too (spec 45.5). */
   owner_follows_account?: boolean;
+  /** The partner that sourced, influenced or co-sold it (spec 46.4). Sales sees only this name. */
+  partner?: DealDetailPartner;
   /** P0, P1 or P2. */
   priority: DealDetailPriority;
   qualification_reason: DealDetailQualificationReason;

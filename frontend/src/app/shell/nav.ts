@@ -1,4 +1,4 @@
-import { BriefcaseBusiness, Building2, Calculator, CalendarDays, CalendarPlus, ChartColumnBig, CheckSquare, Database, Inbox, KanbanSquare, ListChecks, Megaphone, Radar, Repeat, Sun, Target, UserPlus, Users, type LucideIcon, ClipboardCheck, CalendarCheck } from "lucide-react";
+import { BriefcaseBusiness, Building2, Calculator, CalendarDays, CalendarPlus, ChartColumnBig, CheckSquare, Database, Handshake, Inbox, KanbanSquare, ListChecks, Megaphone, Radar, Repeat, Sun, Target, UserPlus, Users, type LucideIcon, ClipboardCheck, CalendarCheck } from "lucide-react";
 
 import type { Workspace } from "@/shared/session/workspace";
 
@@ -90,7 +90,7 @@ export const NAV: NavGroup[] = [
  * already lives. The rest of 46.3's list joins as each part is built.
  */
 export const PARTNER_NAV: NavGroup[] = [
-  { items: [{ label: "Pipeline", icon: KanbanSquare, to: "/partners/deals" }] },
+  { items: [{ label: "Pipeline", icon: KanbanSquare, to: "/partners/deals" }, { label: "Accounts", icon: Handshake, to: "/partners/accounts" }] },
   {
     label: "Sourcing",
     items: [{ label: "Partner sourcing", icon: Radar, to: "/partner-sourcing", capability: "review_partner_sourcing", badge: "partner_sourcing" }],

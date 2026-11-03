@@ -15,6 +15,10 @@ the table, so it takes only those rows with it.
 251 is the last migration on main today. 252 to 254 belong to other builds; whoever merges re-points ``down_revision``
 at the last one merged before this, so the chain keeps one head.
 """
+import json
+import uuid
+from datetime import datetime
+
 import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects.postgresql import JSONB, UUID
@@ -23,6 +27,20 @@ revision = "255"
 down_revision = "251"
 branch_labels = None
 depends_on = None
+
+VERSION = "v4.24-p-accounts"
+_NOTES = {
+    "partner": (
+        "Partnerships has its own Accounts. Each partner has a partner AE and SDR from the partnerships team, and its live partner deals "
+        "take the same pair. Tag partners by type, platforms, tier, motion and source, and filter the list by any of them. A partner's record "
+        "says when Sales works the company too, and lists the sales deals it sourced, influenced or co-sold: name the partner on one from there."
+    ),
+    "admin": (
+        "Partnerships has its own Accounts, with partner owners and tags. Anyone in Partnerships can add to the tag lists in Settings > Fields "
+        "& options > Partnerships. A company only Partnerships works stays out of Sales lists, counts and search. Sales deals a partner brought "
+        "show \"Partner: <name>\"."
+    ),
+}
 
 
 def upgrade() -> None:
@@ -63,9 +81,17 @@ def upgrade() -> None:
         "  WHERE workspace = 'partner' AND deleted_at IS NULL AND company_id IS NOT NULL ORDER BY company_id, created_at"
         ") AS first ON CONFLICT DO NOTHING"
     )
+    op.get_bind().execute(
+        sa.text(
+            "INSERT INTO release (id, version, released_at, title, notes_by_persona, simulation_ids, simulation_personas, required) "
+            "VALUES (:id, :version, :at, 'Partner accounts', CAST(:notes AS jsonb), CAST(:sims AS jsonb), CAST(:who AS jsonb), false) ON CONFLICT DO NOTHING"
+        ),
+        {"id": uuid.uuid4(), "version": VERSION, "at": datetime(2026, 11, 4), "notes": json.dumps(_NOTES), "sims": json.dumps(["partner-accounts"]), "who": json.dumps({"partner-accounts": ["partner"]})},
+    )
 
 
 def downgrade() -> None:
+    op.get_bind().execute(sa.text("DELETE FROM release WHERE version = :version"), {"version": VERSION})
     op.drop_index("ix_deals_source_partner_company", table_name="deals")
     op.drop_constraint("ck_deals_partner_role", "deals", type_="check")
     op.drop_column("deals", "partner_role")

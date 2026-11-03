@@ -16,6 +16,7 @@ const ENTITIES: { key: string; label: string }[] = [
   { key: "call", label: "Calls" },
   { key: "touch", label: "Email and WhatsApp touches" },
   { key: "knowledge", label: "Team knowledge" },
+  { key: "partner", label: "Partnerships" },
 ];
 
 const keyOf = (field: FieldRead) => `${field.entity}.${field.field}`;
@@ -28,6 +29,7 @@ function matches(field: FieldRead, query: string): boolean {
 
 /** Every dropdown's options in one place: pick a field, change what it offers. */
 export function FieldsSection({ me, canEdit }: SectionProps) {
+  const mayEditWith = (capability: string | null | undefined) => !!capability && (me.capabilities ?? []).includes(capability);
   const fields = useListSettingFields({ query: { staleTime: 60_000 } });
   const [params, setParams] = useSearchParams();
   const [query, setQuery] = useState("");
@@ -77,8 +79,8 @@ export function FieldsSection({ me, canEdit }: SectionProps) {
         </nav>
       </Card>
       {selected ? (
-        // A field open to everyone (the marketing channels) is editable by anyone signed in as themselves.
-        <FieldEditor key={keyOf(selected)} field={selected} canEdit={canEdit || (selected.anyone_edits && !me.impersonated_by)} canReset={canEdit} />
+        // A field open to everyone (the marketing channels), or to a capability's holders (Partnerships' tags), is editable by them as themselves.
+        <FieldEditor key={keyOf(selected)} field={selected} canEdit={canEdit || ((selected.anyone_edits || mayEditWith(selected.edit_capability)) && !me.impersonated_by)} canReset={canEdit} />
       ) : (
         <EmptyState title="Pick a field" description="Choose a field on the left to see its options." />
       )}

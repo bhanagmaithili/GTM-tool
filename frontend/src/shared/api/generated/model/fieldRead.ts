@@ -5,6 +5,7 @@
  * OpenAPI spec version: 2
  */
 import type { PicklistOption } from './picklistOption';
+import type { FieldReadEditCapability } from './fieldReadEditCapability';
 import type { FlagGroupRead } from './flagGroupRead';
 import type { FieldReadItems } from './fieldReadItems';
 import type { FieldReadTemplate } from './fieldReadTemplate';
@@ -17,6 +18,8 @@ export interface FieldRead {
   customized: boolean;
   defaults: PicklistOption[];
   description: string;
+  /** People holding this capability may change the options too; resetting stays with admins. */
+  edit_capability?: FieldReadEditCapability;
   entity: string;
   field: string;
   /** Options can be renamed, recoloured, reordered and re-flagged, but not added or removed. */

@@ -1,0 +1,126 @@
+import { keepPreviousData } from "@tanstack/react-query";
+import type { ColumnDef } from "@tanstack/react-table";
+import { Handshake } from "lucide-react";
+import { useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
+
+import { useListPartnerAccounts, usePartnerTeam } from "@/shared/api/generated/partner-accounts/partner-accounts";
+import type { ListPartnerAccountsParams, PartnerAccountRow } from "@/shared/api/generated/model";
+import { formatNumber, formatRelative } from "@/shared/lib/format";
+import { DataTable, EmptyState, IconMark, MultiSelect, Page, PageHeader, Pagination, SearchInput, Segmented, Tag, Toolbar } from "@/shared/ui";
+import { TAG_LABELS, usePartnerTags, type PartnerTagField } from "./usePartnerTags";
+
+const LIMIT = 50;
+type Filters = Record<PartnerTagField | "ae" | "sdr", string[]>;
+const NONE: Filters = { partner_type: [], platforms: [], tier: [], motion: [], source: [], ae: [], sdr: [] };
+
+const tags = (values: string[]) =>
+  values.length ? (
+    <span className="flex flex-wrap gap-1">
+      {values.map((value) => (
+        <Tag key={value}>{value}</Tag>
+      ))}
+    </span>
+  ) : (
+    <span className="text-fg-subtle">None</span>
+  );
+
+const columns: ColumnDef<PartnerAccountRow, unknown>[] = [
+  {
+    id: "name",
+    header: "Account",
+    cell: ({ row }) => (
+      <span className="flex flex-col">
+        <span className="font-medium text-fg">{row.original.name}</span>
+        <span className="text-xs text-fg-muted">{row.original.domain}</span>
+      </span>
+    ),
+  },
+  { id: "ae", header: "Partner AE", cell: ({ row }) => row.original.ae?.name ?? <span className="text-fg-subtle">No owner</span> },
+  { id: "sdr", header: "Partner SDR", cell: ({ row }) => row.original.sdr?.name ?? <span className="text-fg-subtle">No SDR</span> },
+  { id: "partner_types", header: "Partner type", cell: ({ row }) => tags(row.original.partner_types) },
+  { id: "tier", header: "Tier", cell: ({ row }) => row.original.tier ?? "—" },
+  { id: "motion", header: "Motion", cell: ({ row }) => row.original.motion ?? "—" },
+  { id: "platforms", header: "Platforms", cell: ({ row }) => tags(row.original.platforms) },
+  { id: "status", header: "Status", cell: ({ row }) => row.original.status ?? "—" },
+  { id: "deals", header: "Partner deals", cell: ({ row }) => <span className="tabular-nums">{row.original.partner_deals}</span> },
+  { id: "touched", header: "Last touch", cell: ({ row }) => (row.original.last_touch_at ? formatRelative(row.original.last_touch_at) : "Never") },
+];
+
+/** Partnerships > Accounts (spec 46.4): the companies the partnerships team works, every tag filterable (46.4a). */
+export function PartnerAccountsPage() {
+  const navigate = useNavigate();
+  const options = usePartnerTags();
+  const { data: team } = usePartnerTeam();
+  const [query, setQuery] = useState("");
+  const [filters, setFilters] = useState<Filters>(NONE);
+  const [sort, setSort] = useState<"name" | "last_touch">("name");
+  const [offset, setOffset] = useState(0);
+  const params: ListPartnerAccountsParams = {
+    q: query.trim() || undefined,
+    partner_type: filters.partner_type,
+    platform: filters.platforms,
+    tier: filters.tier,
+    motion: filters.motion,
+    source: filters.source,
+    ae: filters.ae,
+    sdr: filters.sdr,
+    sort,
+    limit: LIMIT,
+    offset,
+  };
+  const list = useListPartnerAccounts(params, { query: { placeholderData: keepPreviousData } });
+  const people = useMemo(() => (team ?? []).map((person) => ({ value: person.id, label: person.name })), [team]);
+  const set = (key: keyof Filters) => (value: string[]) => {
+    setFilters((current) => ({ ...current, [key]: value }));
+    setOffset(0);
+  };
+
+  return (
+    <Page>
+      <PageHeader
+        title="Accounts"
+        eyebrow="Partnerships"
+        icon={
+          <IconMark>
+            <Handshake className="size-4" />
+          </IconMark>
+        }
+        meta={list.data ? formatNumber(list.data.total) : undefined}
+        description="The partners the partnerships team works. A company Sales works too says so on its record."
+      />
+      <Toolbar className="flex-wrap" data-tour="partner-account-filters">
+        <SearchInput value={query} onChange={(next) => { setQuery(next); setOffset(0); }} placeholder="Find a partner" aria-label="Find a partner" /> {/* prettier-ignore */}
+        {(Object.keys(TAG_LABELS) as PartnerTagField[]).map((field) => (
+          <MultiSelect key={field} label={TAG_LABELS[field]} options={options[field]} value={filters[field]} onChange={set(field)} />
+        ))}
+        <MultiSelect label="Partner AE" options={people} value={filters.ae} onChange={set("ae")} />
+        <MultiSelect label="Partner SDR" options={people} value={filters.sdr} onChange={set("sdr")} />
+        <Segmented
+          label="Sort"
+          value={sort}
+          onChange={setSort}
+          options={[
+            { value: "name", label: "A to Z" },
+            { value: "last_touch", label: "Last touch" },
+          ]}
+        />
+      </Toolbar>
+      <div data-tour="partner-accounts-list" className="contents">
+      <DataTable
+        columns={columns}
+        rows={list.data?.items}
+        getRowId={(row) => row.id}
+        isLoading={list.isLoading}
+        error={list.error}
+        onRetry={() => void list.refetch()}
+        onRowClick={(row) => navigate(`/partners/accounts/${row.id}`)}
+        empty={<EmptyState title="No partner accounts here" description="Approved partner sourcing rows and partner deals bring their companies here." />}
+      />
+      </div>
+      {list.data ? <Pagination total={list.data.total} limit={LIMIT} offset={offset} onOffsetChange={setOffset} /> : null}
+    </Page>
+  );
+}
+
+export default PartnerAccountsPage;

@@ -95,3 +95,10 @@ class PartnerPerson(BaseModel):
     id: uuid.UUID
     name: str
     role: str
+
+
+class SalesDealOption(BaseModel):
+    id: uuid.UUID
+    name: str
+    account: str | None
+    partner: str | None = Field(description="The partner already named on it, if any.")

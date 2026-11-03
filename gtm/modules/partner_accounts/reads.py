@@ -18,7 +18,7 @@ from gtm.modules.accounts.models import AccountRecord as A
 from gtm.modules.accounts.models import CompanyWorkspaceRecord as W
 from gtm.modules.deals import stages
 from gtm.modules.deals.models import DealRecord as D
-from gtm.modules.partner_accounts.schemas import AlsoSales, PartnerAccountPage, PartnerAccountRecord, PartnerAccountRow, PartnerDealRef, SourcedSalesDeal
+from gtm.modules.partner_accounts.schemas import SalesDealOption, AlsoSales, PartnerAccountPage, PartnerAccountRecord, PartnerAccountRow, PartnerDealRef, SourcedSalesDeal
 from gtm.platform import workspace
 from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import PersonRef
@@ -121,3 +121,15 @@ async def record(session: AsyncSession, company_id: uuid.UUID) -> PartnerAccount
         deals=[PartnerDealRef(id=d.id, name=d.name, stage=d.stage, stage_label=partner_pipeline.label(d.stage), value=d.value, ae=_ref(people, d.assigned_to_id)) for d in partner_deals],
         sourced_sales_deals=[SourcedSalesDeal(id=d.id, name=d.name, stage_label=sales_labels.get(d.stage, d.stage), role=d.partner_role or "sourced", ae=_ref(people, d.assigned_to_id)) for d in sourced],
     )  # fmt: skip
+
+
+async def sales_deal_options(session: AsyncSession, q: str, limit: int = 20) -> list[SalesDealOption]:
+    """Sales deals a partner user can name the partner on, found by deal or account name."""
+    pattern, partner = f"%{q.strip()}%", A.__table__.alias("named_partner")
+    stmt = (
+        select(D.id, D.name, A.name.label("account"), partner.c.name.label("partner"))
+        .outerjoin(A, A.id == D.company_id).outerjoin(partner, partner.c.id == D.source_partner_company_id)
+        .where(D.workspace == workspace.SALES, D.deleted_at.is_(None), or_(D.name.ilike(pattern), A.name.ilike(pattern)))
+        .order_by(func.lower(D.name)).limit(limit).execution_options(**workspace.ALL_WORKSPACES)
+    )  # fmt: skip
+    return [SalesDealOption(id=row.id, name=row.name, account=row.account, partner=row.partner) for row in (await session.execute(stmt)).all()]

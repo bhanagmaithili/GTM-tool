@@ -160,3 +160,18 @@ async def test_a_partner_names_itself_on_a_sales_deal_and_sales_sees_only_its_na
     assert (await api.post(f"/api/v2/partner-accounts/{partner_co}/sales-deals", json={"deal_id": str(own), "role": "sourced"}, headers=partner)).status_code == 422
     unlinked = await api.delete(f"/api/v2/partner-accounts/{partner_co}/sales-deals/{sales_deal}", headers=partner)
     assert unlinked.json()["sourced_sales_deals"] == [] and (await api.get(f"/api/v2/deals/{sales_deal}", headers=admin_headers)).json()["partner"] is None
+
+
+async def test_a_partner_user_finds_sales_deals_to_name_the_partner_on(api, db_session):
+    _, headers = await _person(db_session, "ae", partner=True)
+    customer = await make_account(db_session, name="Globex", domain=f"g{uuid.uuid4().hex[:6]}.com")
+    await make_deal(db_session, customer, name="Globex - Beacon", stage="demo_done")
+    await make_deal(db_session, customer, name="Globex - Partnership", stage="p_identified", workspace="partner")
+    found = (await api.get("/api/v2/partner-accounts/sales-deal-options", params={"q": "globex"}, headers={**headers, workspace.HEADER: "partner"})).json()
+    assert [option["name"] for option in found] == ["Globex - Beacon"] and found[0]["account"] == "Globex"
+
+
+async def test_partner_accounts_ship_with_whats_new_and_their_simulation(db_session):
+    release = (await db_session.execute(text("SELECT notes_by_persona, simulation_ids, simulation_personas FROM release WHERE version = 'v4.24-p-accounts'"))).one()
+    assert set(release.notes_by_persona) == {"partner", "admin"} and release.simulation_ids == ["partner-accounts"]
+    assert release.simulation_personas == {"partner-accounts": ["partner"]}

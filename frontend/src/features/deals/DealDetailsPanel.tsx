@@ -113,6 +113,12 @@ export function DealDetailsPanel({ deal, options, team, canEdit, save }: Props) 
             onSave={(next) => save({ source: next })}
           />
         </Row>
+        {/* Named by the partnerships team on a deal a partner brought or helped with (spec 46.4). Sales sees only the name. */}
+        {deal.partner ? (
+          <Row label="Partner">
+            <span className="py-1 text-sm text-fg">{deal.partner}</span>
+          </Row>
+        ) : null}
         {pick("meeting_booked_with", "Meeting with", options?.meeting_with, deal.meeting_booked_with, "Their level")}
         {pick("meeting_booked_from", "Booked from", options?.meeting_from, deal.meeting_booked_from, "The channel")}
         <Row label="Use cases">
