@@ -12,6 +12,7 @@ from sqlalchemy import select, text
 
 from app.api.v1.endpoints import deals as classic
 from app.core.exceptions import ValidationError
+from gtm.modules.deals import partner_stages
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.deals.vocabulary import STAGE_RULES
 from gtm.modules.meddpicc import readiness
@@ -56,6 +57,15 @@ def test_moving_back_into_a_closed_stage_or_nowhere_asks_nothing():
     assert readiness.exempt(GATES, "poc_wip", "qualified_lead") and readiness.exempt(GATES, "poc_wip", "cold") and readiness.exempt(GATES, "poc_wip", "poc_wip")
     assert not readiness.exempt(GATES, "demo_done", "qualified_lead") and not readiness.exempt(GATES, "cold", "qualified_lead")
     assert readiness.shortfalls({}, GATES, "poc_wip", "cold") == []
+
+
+def test_a_partner_deal_is_never_held_by_the_sales_meddpicc_levels():
+    """Partnerships (46) has its own stages; the sales levels ask nothing of a move between them, or of a deal sitting in one."""
+    assert not any(flag.startswith("gate_") for rule in partner_stages.STAGE_RULES for flag in rule["flags"])  # type: ignore[attr-defined]
+    stages = [row["id"] for row in partner_stages.DEFAULT_STAGES] + [str(rule["value"]) for rule in partner_stages.STAGE_RULES]
+    for to_stage in stages:
+        assert readiness.shortfalls({}, GATES, partner_stages.FIRST_STAGE, to_stage) == []
+        assert readiness.pending({}, GATES, to_stage) == []
 
 
 def test_an_item_passes_only_when_the_aes_level_and_the_notes_both_reach_it():
