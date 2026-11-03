@@ -13,7 +13,7 @@ from gtm.modules.sourcing.schemas import (
     SourcedAccountDetail, ExclusionWindows, KnownDomain, MotionChange, MotionSettings, QueueFacets, QueuePage, QueueSort, RunPage, RunRead, RunStart, SectionOverview,
     SlotChange, SlotCheck, SlotCreate, SlotRead, SourcingSettingsView, WindowsChange, FxRates,
 )  # fmt: skip
-from gtm.modules.sourcing.vocabulary import MOTION_LABELS, MOTIONS, REVIEW_CAPABILITY, SECTION_OF, SHOWN_STATUSES, TEST_RUN_DEFAULTS, Motion, Section
+from gtm.modules.sourcing.vocabulary import MOTION_LABELS, MOTIONS, REVIEW_CAPABILITY, SECTION_OF, SHOWN_STATUSES, TEST_RUN_DEFAULTS, Motion, Section, may_review
 from gtm.platform import access_log
 from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.db import DbSession
@@ -26,7 +26,7 @@ XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
 def _may_review(actor: Actor, section: str) -> bool:
-    return actor.can(REVIEW_CAPABILITY[section])
+    return may_review(actor.can, section)
 
 
 def _require_section(actor: Actor, section: str) -> None:

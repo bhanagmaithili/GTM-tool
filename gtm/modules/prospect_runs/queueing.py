@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.customers import customers_among
 from gtm.modules.accounts.models import AccountRecord
-from gtm.modules.prospect_runs.vocabulary import ACCOUNT_MODES, FIX_SLOT, PERSON_MODES, REVERIFY_AFTER, SLOT, SLOTS
+from gtm.modules.prospect_runs.vocabulary import ACCOUNT_MODES, FIX_SLOT, PARTNER_SLOT, PERSON_MODES, REVERIFY_AFTER, SLOT, SLOTS
 from gtm.modules.sourcing.models import SourcingAccountRecord, StudioJobSlotRecord, StudioRunRecord
 from gtm.modules.sourcing.vocabulary import ACTIVE_RUN_STATES
 from gtm.platform.config import get_settings
@@ -21,8 +21,10 @@ def automatic_allowed() -> bool:
     return settings.is_production or settings.sourcing_enable_nonprod_schedule
 
 
-async def usable_slot(session: AsyncSession, mode: str = "new") -> StudioJobSlotRecord | None:
-    slot = await session.get(StudioJobSlotRecord, FIX_SLOT if mode in PERSON_MODES else SLOT)
+async def usable_slot(session: AsyncSession, mode: str = "new", section: str | None = None) -> StudioJobSlotRecord | None:
+    """A partner account's people are found by Partnerships' own workflow, and only once an admin has turned it on."""
+    key = PARTNER_SLOT if section == "partner" and mode not in PERSON_MODES else FIX_SLOT if mode in PERSON_MODES else SLOT
+    slot = await session.get(StudioJobSlotRecord, key)
     return slot if slot is not None and slot.ready else None
 
 
@@ -59,7 +61,7 @@ async def on_assignment(session: AsyncSession, row: SourcingAccountRecord, now: 
     """A rep is about to work this account: its people are checked again if that was a while ago, and found if they never were."""
     if row.company_id is None or not automatic_allowed():
         return None
-    slot = await usable_slot(session)
+    slot = await usable_slot(session, section=row.section)
     company = await session.get(AccountRecord, row.company_id)
     if slot is None or company is None:
         return None

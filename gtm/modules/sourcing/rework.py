@@ -15,6 +15,9 @@ from gtm.modules.sourcing.models import ReviewCommentRecord, SourcingAccountReco
 from gtm.modules.sourcing.vocabulary import ACTIVE_RUN_STATES, RETURNS_TO
 
 SLOT = "sourcing.rework"
+# A partner row is re-researched by Partnerships' own agent once it's on (spec 46.12); until then, by the shared one.
+PARTNER_SLOT = "partner.rework"
+SLOTS = (SLOT, PARTNER_SLOT)
 MODE = "REWORK"
 _a = SourcingAccountRecord
 _c = ReviewCommentRecord
@@ -39,17 +42,24 @@ def apply_resubmission(row: SourcingAccountRecord, research: dict[str, Any], cha
 
 async def plan(session: AsyncSession, now: datetime) -> int:
     """Every account waiting on a re-research gets one, once its comments have words. It waits if the agent isn't set up yet."""
-    slot = await session.get(StudioJobSlotRecord, SLOT)
-    if slot is None or not slot.ready:
+    shared, partner = await session.get(StudioJobSlotRecord, SLOT), await session.get(StudioJobSlotRecord, PARTNER_SLOT)
+    shared = shared if shared is not None and shared.ready else None
+    partner = partner if partner is not None and partner.ready else shared
+    if shared is None and partner is None:
         await session.commit()
         return 0
     transcribing = exists().where(_c.sourcing_account_id == _a.id, _c.transcript_status == "pending", _c.purpose == "comment")
-    going = exists().where(StudioRunRecord.job_slot == SLOT, StudioRunRecord.status.in_(ACTIVE_RUN_STATES), StudioRunRecord.request["sourcing_account_id"].astext == cast(_a.id, String))
+    going = exists().where(StudioRunRecord.job_slot.in_(SLOTS), StudioRunRecord.status.in_(ACTIVE_RUN_STATES), StudioRunRecord.request["sourcing_account_id"].astext == cast(_a.id, String))
     rows = (await session.scalars(select(_a).where(_a.status == "rework_requested", _a.is_test.is_(False), ~transcribing, ~going).order_by(_a.updated_at).limit(_BATCH))).all()
+    queued = 0
     for row in rows:
-        session.add(StudioRunRecord(id=uuid.uuid4(), job_slot=SLOT, workflow_id=slot.studio_id, status="queued", section=row.section, is_test=False, queued_at=now, counts={}, skipped=[], request={"mode": MODE, "sourcing_account_id": str(row.id)}))
+        slot = partner if row.section == "partner" else shared
+        if slot is None:
+            continue
+        session.add(StudioRunRecord(id=uuid.uuid4(), job_slot=slot.key, workflow_id=slot.studio_id, status="queued", section=row.section, is_test=False, queued_at=now, counts={}, skipped=[], request={"mode": MODE, "sourcing_account_id": str(row.id)}))
+        queued += 1
     await session.commit()
-    return len(rows)
+    return queued
 
 
 async def build(session: AsyncSession, run: StudioRunRecord) -> dict[str, Any]:

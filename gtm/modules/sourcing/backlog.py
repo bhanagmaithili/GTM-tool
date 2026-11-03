@@ -17,6 +17,7 @@ from gtm.modules.accounts import repo as accounts_repo
 from gtm.modules.accounts import service as accounts_service
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.intent import alerts as intent_alerts
+from gtm.modules.partner_accounts import sourcing as partner_sourcing
 from gtm.modules.plan import rules as plan_rules
 from gtm.modules.plan.calendar import quarter_of
 from gtm.modules.prospect_runs import queueing as prospect_queueing
@@ -28,9 +29,10 @@ from gtm.modules.sourcing.queue_fields import latest_signals
 from gtm.modules.sourcing.review import Outcome, locked_rows
 from gtm.modules.sourcing.schemas import ActionItem, AssignmentWindow, BacklogOverview, BacklogRow, BacklogSort, BacklogView, ThinAccount
 from gtm.modules.sourcing.vocabulary import UNASSIGNED_STATUSES
+from gtm.platform import workspace
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Unprocessable
-from gtm.platform.identity import UserRecord
+from gtm.platform.identity import UserRecord, capabilities_for
 from gtm.platform.schemas import PersonRef
 
 _a = SourcingAccountRecord
@@ -197,6 +199,8 @@ async def assign(session: AsyncSession, actor: Actor, allowed: set[str], ids: li
     if ae is None or not ae.is_active:
         raise Unprocessable("That person isn't an active teammate.")
     candidates = await locked_rows(session, allowed, ids)
+    if any(row.section == "partner" for row in candidates) and workspace.CAPABILITY not in await capabilities_for(session, ae.role, ae.id):
+        raise Unprocessable("Partner accounts are owned by the partnerships team. Pick someone who works in Partnerships.")
     companies = await ensure_companies(session, actor, [row for row in candidates if row.status in (*UNASSIGNED_STATUSES, "snoozed")])
     outcome = Outcome()
     # Creating companies committed, so the rows are locked again before they change.
@@ -206,6 +210,10 @@ async def assign(session: AsyncSession, actor: Actor, allowed: set[str], ids: li
             continue
         row.company_id = row.company_id or companies.get(row.domain)
         row.status, row.assigned_ae_id, row.assigned_at, row.assign_synced_at, row.snoozed_until, row.updated_at = "assigned", ae_id, now, None, None, now
+        if row.section == "partner" and row.company_id:
+            # Partnerships' own owner, never the sales AE or sales outreach (spec 46.4). Nothing is left for the sales sync.
+            await partner_sourcing.own(session, row.company_id, ae_id, row.research, row.motion, row.tier, actor.user_id, now)
+            row.assign_synced_at = now
         await prospect_queueing.on_assignment(session, row, now)
         outcome.changed += 1
     await session.commit()

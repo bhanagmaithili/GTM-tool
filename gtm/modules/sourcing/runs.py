@@ -151,7 +151,7 @@ async def _after_failure(session: AsyncSession, run: StudioRunRecord, now: datet
         await outreach_replies.note_failure(session, run, now)
     elif run.job_slot in DEAL_CYCLE_SLOTS:
         await deal_cycle_intake.note_failure(session, run)
-    elif run.job_slot == rework.SLOT and not unknown_domains.is_lookup(run):
+    elif run.job_slot in rework.SLOTS and not unknown_domains.is_lookup(run):
         await rework.note_failure(session, run, run.error, now)
 
 
@@ -170,7 +170,7 @@ async def _payload_for(session: AsyncSession, run: StudioRunRecord, now: datetim
         return await outreach_replies.build(session, run, now)
     if run.job_slot in DEAL_CYCLE_SLOTS:
         return await deal_cycle_payload.build(session, run, now)
-    if run.job_slot == rework.SLOT:
+    if run.job_slot in rework.SLOTS:
         return await rework.build(session, run)
     return await build_payload(session, run, now.date())
 
@@ -263,7 +263,7 @@ async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, ou
     if run.job_slot in PROSPECT_SLOTS:
         ending = prospect_batches.finish if prospect_batches.is_batch(run) else prospect_results.finish
     else:
-        ending = {INTENT_SLOT: intent_results.finish, event_sweeps.SLOT: event_sweeps.finish, DRAFTER_SLOT: outreach_drafter.finish, REPLY_SLOT: outreach_replies.finish, rework.SLOT: rework.finish, **dict.fromkeys(DEAL_CYCLE_SLOTS, deal_cycle_intake.finish)}.get(run.job_slot)
+        ending = {INTENT_SLOT: intent_results.finish, event_sweeps.SLOT: event_sweeps.finish, DRAFTER_SLOT: outreach_drafter.finish, REPLY_SLOT: outreach_replies.finish, **dict.fromkeys(rework.SLOTS, rework.finish), **dict.fromkeys(DEAL_CYCLE_SLOTS, deal_cycle_intake.finish)}.get(run.job_slot)
     if ending is not None and not unknown_domains.is_lookup(run):
         await ending(session, run, status=status, output=output, error=error, now=now, partial=partial)
         return

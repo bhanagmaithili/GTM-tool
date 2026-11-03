@@ -1,16 +1,26 @@
 """The sections, motions and states sourcing works in. Agent logic and ICP rules live in Studio, never here."""
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Literal, get_args
 
 Section = Literal["sales", "partner"]
-Motion = Literal["M1", "M2", "M3", "M4"]
+Motion = Literal["M1", "M2", "M3", "M4", "M5"]
 
-SECTION_OF: dict[str, str] = {"M1": "sales", "M2": "sales", "M4": "sales", "M3": "partner"}
+# M3 and M5 targets belong to Partnerships (spec 46.6). M5 comes back from partner research; it has no run of its own.
+SECTION_OF: dict[str, str] = {"M1": "sales", "M2": "sales", "M4": "sales", "M3": "partner", "M5": "partner"}
 SECTION_LABELS: dict[str, str] = {"sales": "Sales Account Sourcing", "partner": "Partnership Account Sourcing"}
-MOTION_LABELS: dict[str, str] = {"M1": "M1 Enterprise", "M2": "M2 Mid-market & SMB", "M3": "M3 SI partners", "M4": "M4 Support automation"}
-MOTIONS: tuple[str, ...] = get_args(Motion)
+MOTION_LABELS: dict[str, str] = {"M1": "M1 Enterprise", "M2": "M2 Mid-market & SMB", "M3": "M3 SI partners", "M4": "M4 Support automation", "M5": "M5 Partners"}
+# The motions that run on a schedule and have settings of their own.
+MOTIONS: tuple[str, ...] = ("M1", "M2", "M3", "M4")
+# Every motion a result may carry.
+RESULT_MOTIONS: tuple[str, ...] = get_args(Motion)
 REVIEW_CAPABILITY: dict[str, str] = {"sales": "review_sales_sourcing", "partner": "review_partner_sourcing"}
+
+
+def may_review(can: Callable[[str], bool], section: str) -> bool:
+    """Reviewing a section's sourcing: its own capability, and for Partner sourcing also working in Partnerships (spec 46.1)."""
+    return can(REVIEW_CAPABILITY[section]) and (section != "partner" or can("partner_workspace"))
 
 # What waits for a person in Account Research, and so what a queue shows until someone asks for another status.
 OPEN_STATUSES: tuple[str, ...] = ("pending_review", "rework_requested", "resubmitted")

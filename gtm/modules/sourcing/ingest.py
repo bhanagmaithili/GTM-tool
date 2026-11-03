@@ -20,7 +20,7 @@ from gtm.modules.sourcing import settings as sourcing_settings
 from gtm.modules.sourcing.dedupe import Dropped, Gate, Passed
 from gtm.modules.sourcing.models import SourcingAccountRecord, SourcingOtherRecord, StudioRunRecord
 from gtm.modules.sourcing.names import normalize_name, root_domain
-from gtm.modules.sourcing.vocabulary import CONFIDENCES, MOTIONS, SECTION_OF, TIERS, VERDICTS
+from gtm.modules.sourcing.vocabulary import CONFIDENCES, RESULT_MOTIONS, SECTION_OF, TIERS, VERDICTS
 from gtm.platform.types import utc_now_naive
 
 _FENCE = re.compile(r"^\s*```[a-zA-Z]*\s*|\s*```\s*$")
@@ -203,18 +203,26 @@ async def _store_others(session: AsyncSession, run: StudioRunRecord, others: lis
         tally.others_stored += 1
 
 
+def _motion_of(run: StudioRunRecord, account: dict[str, Any]) -> str | None:
+    """The run's motion, unless the account names another of the same section: a partner run's M5 targets stay M5."""
+    own = account.get("motion")
+    if own in RESULT_MOTIONS and (run.motion is None or SECTION_OF[own] == SECTION_OF.get(run.motion)):
+        return str(own)
+    return run.motion
+
+
 async def apply(session: AsyncSession, run: StudioRunRecord, output: dict[str, Any], today: date) -> Tally:
     """Insert a run's ``accounts`` and ``cross_routed`` through the gate and store its ``others``. The caller commits."""
     skip = await known.build(session, today)
     gate = Gate(skip)
     rates = sourcing_settings.rates_of(await sourcing_settings.load(session))
     tally = Tally()
-    accounts = [(account, run.motion or account.get("motion"), False) for account in _list(output.get("accounts")) if isinstance(account, dict) and (run.motion or account.get("motion") in MOTIONS)]
+    accounts = [(account, _motion_of(run, account), False) for account in _list(output.get("accounts")) if isinstance(account, dict) and _motion_of(run, account)]
     extras: list[Any] = []
     for account in _list(output.get("cross_routed")):
         if not isinstance(account, dict):
             continue
-        if account.get("motion") in MOTIONS:
+        if account.get("motion") in RESULT_MOTIONS:
             accounts.append((account, account["motion"], True))
         else:
             extras.append(account)  # Routed nowhere we have a queue for ("Out"): known, not queued.

@@ -7,7 +7,9 @@ from typing import Literal
 SLOT = "prospecting"
 # Finding or fixing one person is a single agent's job, not the workflow's (spec 29.3).
 FIX_SLOT = "prospecting.fix"
-SLOTS = (SLOT, FIX_SLOT)
+# Partnerships finds its partners' people with its own workflow (spec 46.12); the results come back the same way.
+PARTNER_SLOT = "partner.prospecting"
+SLOTS = (SLOT, FIX_SLOT, PARTNER_SLOT)
 VERIFY_EMAIL = "verify_email"
 PERSON_MODES = frozenset({"fix_contact", "replace", VERIFY_EMAIL})
 Mode = Literal["new", "reverify", "fix_contact", "replace"]

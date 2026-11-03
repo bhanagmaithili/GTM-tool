@@ -6,8 +6,8 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query
 
-from gtm.modules.partner_accounts import reads, writes
-from gtm.modules.partner_accounts.schemas import PartnerAccountChange, PartnerAccountPage, PartnerAccountRecord, PartnerPerson, SalesDealLink, SalesDealOption
+from gtm.modules.partner_accounts import reads, routing, writes
+from gtm.modules.partner_accounts.schemas import PartnerAccountChange, PartnerAccountPage, PartnerAccountRecord, PartnerPerson, RouteResult, RouteToPartnerships, SalesDealLink, SalesDealOption
 from gtm.platform.auth import require_capability
 from gtm.platform.db import DbSession
 from gtm.platform.errors import NotFound, Unprocessable
@@ -54,6 +54,13 @@ async def partner_team(session: DbSession) -> list[PartnerPerson]:
 async def sales_deal_options(session: DbSession, q: Annotated[str, Query(min_length=2, max_length=100)]) -> list[SalesDealOption]:
     """Sales deals to name a partner on, by deal or account name."""
     return await reads.sales_deal_options(session, q)
+
+
+@router.post("/route-from-marketing", response_model=RouteResult)
+async def route_from_marketing(body: RouteToPartnerships, session: DbSession) -> RouteResult:
+    """A Marketing Inbound company is a partner: to the partner backlog, unassigned. Nothing on the sales side changes."""
+    routed = await routing.from_marketing(session, body.company_id)
+    return RouteResult(routed=routed, message="In the partner backlog, ready to assign." if routed else "It's already in Partner sourcing.")
 
 
 @router.get("/{company_id}", response_model=PartnerAccountRecord)

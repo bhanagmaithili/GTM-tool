@@ -6,10 +6,12 @@ import uuid
 from fastapi import APIRouter, Response
 from sqlalchemy import select
 
+from gtm.modules.partner_accounts import routing as partner_routing
 from gtm.modules.sourcing import review
 from gtm.modules.sourcing.models import CommentAudioRecord, ReviewCommentRecord, SourcingAccountRecord
 from gtm.modules.sourcing.schemas import AccountIds, CommentOnAccounts, IgnoreAccounts, ReviewResult, SkippedAccount
-from gtm.modules.sourcing.vocabulary import REVIEW_CAPABILITY
+from gtm.modules.sourcing.vocabulary import REVIEW_CAPABILITY, may_review
+from gtm.platform import workspace
 from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Forbidden, NotFound
@@ -19,7 +21,7 @@ router = APIRouter(prefix="/sourcing", tags=["sourcing"])
 
 
 def allowed_sections(actor: Actor) -> set[str]:
-    return {section for section, capability in REVIEW_CAPABILITY.items() if actor.can(capability)}
+    return {section for section in REVIEW_CAPABILITY if may_review(actor.can, section)}
 
 
 def result_of(outcome: review.Outcome) -> ReviewResult:
@@ -30,6 +32,14 @@ def result_of(outcome: review.Outcome) -> ReviewResult:
 async def approve_sourced_accounts(body: AccountIds, session: DbSession, actor: CurrentActor) -> ReviewResult:
     """Move these to Account Backlog."""
     return result_of(await review.approve(session, actor.user_id, allowed_sections(actor), body.ids, utc_now_naive()))
+
+
+@router.post("/queue/route-to-partnerships", response_model=ReviewResult)
+async def route_sourced_accounts_to_partnerships(body: AccountIds, session: DbSession, actor: CurrentActor) -> ReviewResult:
+    """These are partners, not customers: to Partner sourcing's review queue with their research, each sales row closing as routed."""
+    if "sales" not in allowed_sections(actor) or not actor.can(workspace.CAPABILITY):
+        raise Forbidden("Routing to Partnerships takes reviewing Account Research and working in Partnerships.")
+    return result_of(await partner_routing.from_research(session, actor.user_id, body.ids, utc_now_naive()))
 
 
 @router.post("/queue/ignore", response_model=ReviewResult)

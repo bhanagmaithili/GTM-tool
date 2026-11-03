@@ -102,3 +102,12 @@ class SalesDealOption(BaseModel):
     name: str
     account: str | None
     partner: str | None = Field(description="The partner already named on it, if any.")
+
+
+class RouteToPartnerships(BaseModel):
+    company_id: uuid.UUID
+
+
+class RouteResult(BaseModel):
+    routed: bool
+    message: str
