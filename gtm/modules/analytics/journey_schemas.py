@@ -217,6 +217,7 @@ class RepActivity(BaseModel):
     linkedin: int
     accepted: int
     meetings: int
+    new_meetings: int
     booked: int
     demos: int
     qualified: int

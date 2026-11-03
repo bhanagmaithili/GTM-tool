@@ -93,8 +93,12 @@ const SECTIONS: { title: string; items: [string, string][] }[] = [
         "Different people whose call connected or who emailed back. Positive and negative are their latest outcome.",
       ],
       [
+        "New meetings",
+        "For an AE: deals they own where the account reached Demo scheduled for the first time in the period, each once, the same rule as Meeting booked on the Funnel. A repeat meeting, a deal coming back to Demo scheduled, or a second deal at the account isn't new. Meetings counts every meeting with prospects, repeats included, on the day of the meeting. New meetings counts the day the deal got there, so a meeting booked for next week counts now and it can read higher than Meetings.",
+      ],
+      [
         "Who gets credit",
-        "Calls and LinkedIn: whoever logged them. Meetings booked: the deal's SDR. Demos: the deal's SDR on the SDR table, its AE on the AE table, and either under Also selling.",
+        "Calls and LinkedIn: whoever logged them. Meetings booked: the deal's SDR. New meetings: the deal's AE. Demos: the deal's SDR on the SDR table, its AE on the AE table, and either under Also selling.",
       ],
       [
         "Campaigns",

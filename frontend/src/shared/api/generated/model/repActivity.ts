@@ -18,6 +18,7 @@ export interface RepActivity {
   meetings: number;
   name: string;
   negative: number;
+  new_meetings: number;
   overdue: number;
   positive: number;
   qualified: number;
