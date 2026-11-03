@@ -80,17 +80,23 @@ async def view(session: AsyncSession, actor: Actor) -> OutreachSettingsView:
     )  # fmt: skip
 
 
-async def save(session: AsyncSession, actor: Actor, body: OutreachSettings) -> OutreachSettingsView:
-    if not actor.can("manage_sequences"):
-        raise Forbidden("Only someone who manages sequences can change this.")
+def _domains_of(values: list[str]) -> list[str]:
+    """Outreach domains, and the already warmed ones among them, are real domains and never beacon.li."""
     domains = []
-    for value in body.domains:
+    for value in values:
         domain = root_domain(value)
         if not domain:
             raise Unprocessable(f"{value} isn't a domain.")
         if domain == PROTECTED_DOMAIN:
             raise Unprocessable("Outreach inboxes can't be on beacon.li. Use a separate outreach domain.")
         domains.append(domain)
+    return domains
+
+
+async def save(session: AsyncSession, actor: Actor, body: OutreachSettings) -> OutreachSettingsView:
+    if not actor.can("manage_sequences"):
+        raise Forbidden("Only someone who manages sequences can change this.")
+    domains, warmed = _domains_of(body.domains), _domains_of(body.warmed_domains)
     if not _TIME.fullmatch(body.window_start) or not _TIME.fullmatch(body.window_end) or body.window_start >= body.window_end:
         raise Unprocessable("The send window needs a start before its end, like 08:00 to 17:30.")
     if body.ramp_week_1 > body.ramp_week_2 or body.ramp_week_2 > body.inbox_cap:
@@ -101,5 +107,5 @@ async def save(session: AsyncSession, actor: Actor, body: OutreachSettings) -> O
             raise Unprocessable("The default template has to be a live, reviewed sequence.")
     data = body.model_dump(mode="json")
     current = outreach_settings(await engine.settings(session))
-    await _store(session, actor, {"outreach": {**current, **data, "domains": sorted(set(domains))}})
+    await _store(session, actor, {"outreach": {**current, **data, "domains": sorted(set(domains)), "warmed_domains": sorted(set(warmed))}})
     return await view(session, actor)

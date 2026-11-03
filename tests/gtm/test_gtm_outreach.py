@@ -930,9 +930,10 @@ async def test_outreach_settings_say_whats_wrong(db_session):
     good = {"domains": ["try-acme.com"], "ps_line": "P.S.", "window_start": "08:00", "window_end": "17:30", "inbox_cap": 30, "ramp_week_1": 15, "ramp_week_2": 25, "bounce_pause_rate": 0.02, "late_stages": ["poc_wip"]}
     view = await outreach_settings.save(db_session, admin, OutreachSettings(**good))
     assert view.domains == ["try-acme.com"] and view.ps_line == "P.S." and any(stage.id == "poc_wip" for stage in view.stages) and view.templates
+    assert view.warmed_domains == ["beaconli.co", "beaconli.com"]  # Already warmed (49.8), until an admin changes it.
     with pytest.raises(Forbidden):
         await outreach_settings.save(db_session, rep, OutreachSettings(**good))
-    for change, problem in (({"domains": ["beacon.li"]}, "beacon.li"), ({"domains": ["nope"]}, "isn't a domain"), ({"window_end": "07:00"}, "send window"), ({"ramp_week_1": 26}, "ramp"), ({"ramp_week_2": 31}, "ramp"), ({"default_sequence_id": uuid.uuid4()}, "live, reviewed")):
+    for change, problem in (({"domains": ["beacon.li"]}, "beacon.li"), ({"domains": ["nope"]}, "isn't a domain"), ({"window_end": "07:00"}, "send window"), ({"ramp_week_1": 26}, "ramp"), ({"ramp_week_2": 31}, "ramp"), ({"default_sequence_id": uuid.uuid4()}, "live, reviewed"), ({"warmed_domains": ["beacon.li"]}, "beacon.li"), ({"warmed_domains": ["nope"]}, "isn't a domain")):
         with pytest.raises(Unprocessable, match=problem):
             await outreach_settings.save(db_session, admin, OutreachSettings(**{**good, **change}))
 

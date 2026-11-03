@@ -23413,7 +23413,7 @@
           },
           "home_workspace": {
             "default": "sales",
-            "description": "Where you open: the one you last chose, else Partnerships for the partnerships team and Sales for everyone else (spec 46.3).",
+            "description": "Where you open: the one you last chose, else Partnerships for people given it personally (the partnerships team) and Sales for everyone else (spec 46.3).",
             "title": "Home Workspace",
             "type": "string"
           },
@@ -27872,6 +27872,15 @@
             "title": "Send Now Outside Hours",
             "type": "boolean"
           },
+          "warmed_domains": {
+            "description": "Already warmed (spec 49.8): a new outreach inbox on one of these starts active, with warm-up waived and the normal cap and ramp.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Warmed Domains",
+            "type": "array"
+          },
           "window_end": {
             "title": "Window End",
             "type": "string"
@@ -27996,6 +28005,15 @@
               "$ref": "#/components/schemas/TemplateOption"
             },
             "title": "Templates",
+            "type": "array"
+          },
+          "warmed_domains": {
+            "description": "Already warmed (spec 49.8): a new outreach inbox on one of these starts active, with warm-up waived and the normal cap and ramp.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Warmed Domains",
             "type": "array"
           },
           "window_end": {

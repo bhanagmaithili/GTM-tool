@@ -49,6 +49,11 @@ export interface OutreachSettingsView {
   send_now_outside_hours?: boolean;
   stages: GtmModulesOutreachSchemasStageOption[];
   templates: TemplateOption[];
+  /**
+   * Already warmed (spec 49.8): a new outreach inbox on one of these starts active, with warm-up waived and the normal cap and ramp.
+   * @maxItems 50
+   */
+  warmed_domains?: string[];
   window_end: string;
   window_start: string;
 }

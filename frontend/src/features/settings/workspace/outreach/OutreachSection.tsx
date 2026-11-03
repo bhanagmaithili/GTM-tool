@@ -19,6 +19,7 @@ export function OutreachSection({ canEdit }: SectionProps) {
   const query = useGetOutreachSettings();
   const { draft, patch, dirty, discard } = useDraft<OutreachSettings>(query.data);
   const [domains, setDomains] = useState<string | null>(null);
+  const [warmed, setWarmed] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   if (query.isLoading) return <Skeleton className="h-96" />;
   if (query.error || !query.data || !draft) return <ErrorState title="Outreach settings didn't load" />;
@@ -30,6 +31,7 @@ export function OutreachSection({ canEdit }: SectionProps) {
       const { can_edit: _canEdit, templates: _templates, stages: _stages, ...body } = draft as typeof view;
       queryClient.setQueryData(getGetOutreachSettingsQueryKey(), await saveOutreachSettings(body));
       setDomains(null);
+      setWarmed(null);
       toast.success("Outreach saved");
     } catch (error) {
       toast.error(isApiError(error) ? error.message : "Couldn't save that");
@@ -78,6 +80,9 @@ export function OutreachSection({ canEdit }: SectionProps) {
       <SettingsCard title="Outreach inboxes" icon={<Inbox aria-hidden className="size-4 text-fg-muted" />} description="The domains reps' outreach inboxes live on, and how hard each one works." save={saveBar}>
         <SettingRow label="Outreach domains" description="Never beacon.li." stacked>
           <Input aria-label="Outreach domains" placeholder="getbeacon.io, trybeacon.co" value={domains ?? (draft.domains ?? []).join(", ")} disabled={!editable} onChange={(event) => { setDomains(event.target.value); patch({ domains: toList(event.target.value) }); }} /> {/* prettier-ignore */}
+        </SettingRow>
+        <SettingRow label="Already warmed domains" description="A new inbox on one of these starts sending at once, warm-up waived. It still climbs the ramp to the cap. Never beacon.li." stacked>
+          <Input aria-label="Already warmed domains" placeholder="beaconli.com, beaconli.co" value={warmed ?? (draft.warmed_domains ?? []).join(", ")} disabled={!editable} onChange={(event) => { setWarmed(event.target.value); patch({ warmed_domains: toList(event.target.value) }); }} /> {/* prettier-ignore */}
         </SettingRow>
         <SettingRow label="Emails a day, per inbox">
           <NumberField label="Emails a day, per inbox" value={draft.inbox_cap} min={1} max={200} disabled={!editable} onChange={(inbox_cap) => patch({ inbox_cap })} />

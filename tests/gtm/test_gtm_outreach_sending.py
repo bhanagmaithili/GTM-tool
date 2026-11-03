@@ -189,6 +189,36 @@ async def test_connecting_keeps_the_token_sealed_and_a_link_works_once(db_sessio
     assert "refresh-1" not in view.model_dump_json() and "fernet:" not in view.model_dump_json()
 
 
+async def test_an_inbox_on_an_already_warmed_domain_sends_from_today_and_still_ramps(db_session, gmail):
+    rep = await rep_actor(db_session, inboxes=0)
+    outreach = outreach_settings(await engine.settings(db_session))
+    assert outreach["warmed_domains"] == ["beaconli.com", "beaconli.co"]  # The default (spec 49.8).
+    await _store(db_session, rep, {"outreach": {**outreach, "domains": ["beaconli.com"]}})
+    gmail.address = "ada@beaconli.com"
+    url, _ = await inboxes.start_connect(db_session, rep, gmail, moment())
+    assert "outreach_inbox=connected" in await inboxes.finish_connect(db_session, gmail, "code", url.rpartition("=")[2], None, None, moment())
+    inbox, = await inboxes_of(db_session, rep)
+    assert inbox.status == "active" and inbox.warmup_waived_at == moment() and inbox_limits.ready_from(inbox) == moment()
+    assert inbox_limits.cap_today(inbox, outreach, moment()) == outreach["ramp_week_1"]  # The normal ramp, from today.
+
+
+async def test_an_inbox_on_any_other_domain_still_warms_up_and_one_already_connected_is_left_alone(db_session, gmail):
+    rep = await rep_actor(db_session, inboxes=0)
+    outreach = outreach_settings(await engine.settings(db_session))
+    await _store(db_session, rep, {"outreach": {**outreach, "domains": ["trybeacon.co", "beaconli.com"]}})
+    url, _ = await inboxes.start_connect(db_session, rep, gmail, moment())
+    await inboxes.finish_connect(db_session, gmail, "code", url.rpartition("=")[2], None, None, moment())
+    inbox, = await inboxes_of(db_session, rep)
+    assert inbox.status == "warming" and inbox.warmup_waived_at is None
+    other = await rep_actor(db_session, inboxes=0)
+    await make_inbox(db_session, other, "bo@beaconli.com")
+    gmail.address = "bo@beaconli.com"
+    url, _ = await inboxes.start_connect(db_session, other, gmail, moment())
+    await inboxes.finish_connect(db_session, gmail, "code", url.rpartition("=")[2], None, None, moment())
+    kept, = await inboxes_of(db_session, other)
+    assert kept.warmup_waived_at is None  # Connected before the setting: it keeps its own warm-up.
+
+
 @pytest.mark.parametrize(("address", "problem"), [("ada@beacon.li", "protected"), ("ada@gmail.com", "domain")])
 async def test_only_an_outreach_domain_can_connect(db_session, gmail, address, problem):
     rep = await rep_actor(db_session, inboxes=0)

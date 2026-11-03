@@ -10,7 +10,7 @@ export interface MeRead {
   capabilities: string[];
   email: string;
   flags: string[];
-  /** Where you open: the one you last chose, else Partnerships for the partnerships team and Sales for everyone else (spec 46.3). */
+  /** Where you open: the one you last chose, else Partnerships for people given it personally (the partnerships team) and Sales for everyone else (spec 46.3). */
   home_workspace?: string;
   id: string;
   impersonated_by: MeReadImpersonatedBy;

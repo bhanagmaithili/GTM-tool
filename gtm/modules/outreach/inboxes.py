@@ -6,6 +6,7 @@ import hmac
 import secrets
 import uuid
 from datetime import date, datetime, time, timedelta
+from typing import Any
 from urllib.parse import urlencode, urlparse
 
 from sqlalchemy import delete, func, select
@@ -151,6 +152,9 @@ async def finish_connect(session: AsyncSession, gmail: Gmail, code: str | None, 
         return _back(outreach_inbox="google")
     if inbox is None:
         inbox = _i(id=uuid.uuid4(), user_id=row.user_id, email=email, domain=domain, status=INBOX_WARMING, warmup_started_at=now, created_at=now, updated_at=now)
+        if already_warmed(domain, outreach):
+            # Warmed elsewhere already (49.8): it sends from today, and still climbs the ramp to the cap.
+            inbox.status, inbox.warmup_waived_at = INBOX_ACTIVE, now
         session.add(inbox)
     elif inbox.status == INBOX_DISCONNECTED:
         # A pause stays until an admin lifts it, so disconnecting and connecting again can't get round one.
@@ -163,6 +167,11 @@ async def finish_connect(session: AsyncSession, gmail: Gmail, code: str | None, 
         inbox.last_error = "The signature couldn't be read. Try refreshing it."
     await session.commit()
     return _back(outreach_inbox="connected", email=email)
+
+
+def already_warmed(domain: str, outreach: dict[str, Any]) -> bool:
+    listed = {str(item).lower() for item in outreach.get("warmed_domains") or []}
+    return domain.lower() in listed or (root_domain(domain) or "") in listed
 
 
 async def _inbox(session: AsyncSession, actor: Actor, inbox_id: uuid.UUID) -> OutreachInboxRecord:

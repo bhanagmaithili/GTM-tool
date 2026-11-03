@@ -358,6 +358,7 @@ class FinishedChoice(BaseModel):
 
 class OutreachSettings(BaseModel):
     domains: list[str] = Field(default_factory=list, max_length=50)
+    warmed_domains: list[str] = Field(default_factory=lambda: ["beaconli.com", "beaconli.co"], max_length=50, description="Already warmed (spec 49.8): a new outreach inbox on one of these starts active, with warm-up waived and the normal cap and ramp.")
     default_sequence_id: uuid.UUID | None = None
     ps_line: str = Field(max_length=500)
     window_start: str

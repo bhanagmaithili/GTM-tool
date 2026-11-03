@@ -44,6 +44,11 @@ export interface OutreachSettings {
   ramp_week_2: number;
   /** Reps can send now outside the person's hours (spec 43.3). */
   send_now_outside_hours?: boolean;
+  /**
+   * Already warmed (spec 49.8): a new outreach inbox on one of these starts active, with warm-up waived and the normal cap and ramp.
+   * @maxItems 50
+   */
+  warmed_domains?: string[];
   window_end: string;
   window_start: string;
 }

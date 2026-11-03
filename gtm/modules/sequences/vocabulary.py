@@ -99,6 +99,8 @@ DEFAULT_SETTINGS: dict = {
 # Campaigns' own rules (Settings → Outreach, spec section 28).
 DEFAULT_OUTREACH: dict = {
     "domains": [],
+    # Domains whose mailboxes are already warmed elsewhere (spec 49.8): a new outreach inbox on one starts active, warm-up waived.
+    "warmed_domains": ["beaconli.com", "beaconli.co"],
     "default_sequence_id": None,
     "ps_line": "P.S. If this isn't a priority, just reply 'no thanks' and I won't follow up.",
     "window_start": "08:00",
