@@ -1,15 +1,12 @@
 """Partnerships' own prospects, campaigns and Review & send (spec 46.4, 46.7, 46.8; step 4a).
 
 Revision ID: 260
-Revises: 258
+Revises: 259
 Create Date: 2026-11-04
 
 Campaign templates, the people in them, their drafts, LinkedIn steps and tasks carry a workspace (46.4). Every row there
 is now stays Sales (the column's default), so nothing changes for anyone in Sales. A partial index finds Partnerships'
 rows. And one release row.
-
-Revises 258 for now; whoever merges re-points ``down_revision`` at main's single head (259 once the interim LinkedIn fix
-is in), so the chain keeps one head.
 """
 import json
 import uuid
@@ -19,7 +16,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "260"
-down_revision = "258"
+down_revision = "259"
 branch_labels = None
 depends_on = None
 
