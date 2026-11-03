@@ -2,11 +2,12 @@
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta
-from typing import Any
+from typing import Any, Iterable
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.gmail import Gmail, GmailError
+from gtm.modules.outreach import main_mailbox
 from gtm.modules.outreach.models import OutreachInboxRecord
 from gtm.modules.outreach.vocabulary import INBOX_ACTIVE, INBOX_DISCONNECTED, WARMUP_DAYS
 from gtm.modules.sequences import timing
@@ -67,8 +68,22 @@ def mark_disconnected(inbox: OutreachInboxRecord, error: str, now: datetime) -> 
     inbox.oauth_refresh_token, inbox.oauth_access_token, inbox.oauth_access_expires_at, inbox.next_send_at = None, None, None, None
 
 
+def is_alias(inbox: OutreachInboxRecord) -> bool:
+    return getattr(inbox, "kind", None) == "alias"
+
+
+def lost_grant(inbox: OutreachInboxRecord, error: str, now: datetime) -> None:
+    """Google won't take the grant behind it. An alias has none of its own: its main mailbox needs reconnecting, and the alias waits for that."""
+    if is_alias(inbox):
+        inbox.last_error, inbox.updated_at = f"{error} Your main mailbox needs reconnecting in Settings > Connections.", now
+        return
+    mark_disconnected(inbox, error, now)
+
+
 async def access_token(session: AsyncSession, gmail: Gmail, inbox: OutreachInboxRecord, now: datetime) -> str:
-    """A token good for the next couple of minutes, kept so each minute's work doesn't ask Google for a new one."""
+    """A token good for the next couple of minutes, kept so each minute's work doesn't ask Google for a new one. An alias uses its main mailbox's (spec 49.4)."""
+    if is_alias(inbox):
+        return await main_mailbox.access_token(session, gmail, inbox.user_id, now)
     cached = unseal(inbox.oauth_access_token)
     if cached and inbox.oauth_access_expires_at and inbox.oauth_access_expires_at > now + _TOKEN_MARGIN:
         return cached
@@ -78,3 +93,22 @@ async def access_token(session: AsyncSession, gmail: Gmail, inbox: OutreachInbox
     tokens = await gmail.refresh(refresh, now)
     inbox.oauth_access_token, inbox.oauth_access_expires_at, inbox.updated_at = seal(tokens.access_token), tokens.expires_at, now
     return tokens.access_token
+
+
+def mailbox_of(inbox: OutreachInboxRecord) -> Any:
+    """The main mailbox an alias sends through, whose daily limit it shares with its other aliases. None for a mailbox of its own."""
+    return inbox.send_via_mailbox_id if is_alias(inbox) else None
+
+
+def mailbox_used(inboxes: Iterable[OutreachInboxRecord], mailbox_id: Any, today: date) -> int:
+    """Outreach from all of a main mailbox's aliases today, by the CRM and by hand. The rep's own mail from the main address isn't outreach, so never counts."""
+    return sum(sum(sent_on(inbox, today)) for inbox in inboxes if mailbox_id is not None and mailbox_of(inbox) == mailbox_id)
+
+
+def room_with_mailbox(inbox: OutreachInboxRecord, inboxes: Iterable[OutreachInboxRecord], outreach: dict[str, Any], now: datetime, today: date) -> int:
+    """What it can still send today: its own room, and for an alias no more than its main mailbox has left across its aliases (spec 49.4)."""
+    left = room(inbox, outreach, now, today)
+    mailbox = mailbox_of(inbox)
+    if mailbox is None:
+        return left
+    return min(left, int(outreach["alias_mailbox_cap"]) - mailbox_used(inboxes, mailbox, today))

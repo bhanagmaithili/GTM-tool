@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.gmail import Gmail, GmailError, build_raw
 from gtm.integrations.google_workspace import GoogleError
-from gtm.modules.outreach import delivery, draft_check, inbox_health, inbox_limits as limits, own_mailbox, send_now
+from gtm.modules.outreach import alias_send, delivery, draft_check, inbox_health, inbox_limits as limits, main_mailbox, own_mailbox, send_now
 from gtm.modules.outreach import touches
 from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord, SendAttemptRecord
 from gtm.modules.outreach.placing import PERSONAL, last_sent, plan, sticky_inbox  # noqa: F401  callers reach these through the sender
@@ -172,7 +172,7 @@ async def _prepare(session: AsyncSession, inbox: OutreachInboxRecord | own_mailb
         run.status, run.claimed_at, run.attempts, run.updated_at = "sending", now, run.attempts + 1, now
     inbox.sent_today, inbox.next_send_at, inbox.updated_at = inbox.sent_today + 1, now + timedelta(minutes=gap), now
     return SendJob(
-        draft_id=draft.id, inbox_id=inbox.id, run_id=draft.run_id, contact_id=draft.contact_id, sender_id=enrollment.sender_id, to=contact.email.strip(), from_email=inbox.email, from_name=owner.name if owner else None, subject=subject,
+        draft_id=draft.id, inbox_id=inbox.id, run_id=draft.run_id, contact_id=draft.contact_id, sender_id=enrollment.sender_id, to=contact.email.strip(), from_email=getattr(inbox, "send_as_address", None) or inbox.email, from_name=getattr(inbox, "from_name", None) or (owner.name if owner else None), subject=subject,
         body="\n\n".join(part for part in (words, inbox.signature, draft.ps_line) if part), in_reply_to=in_reply_to, references=references, thread_id=thread_id, counted_on=inbox.counted_on,
     )  # fmt: skip
 
@@ -185,11 +185,19 @@ async def claim(session: AsyncSession, now: datetime) -> list[SendJob]:
     # Send now doesn't wait for the gap since the inbox's last email, but it's still one a minute, never past the limit (spec 43.1).
     pressed = select(_d.id).where(_d.outreach_inbox_id == _i.id, _d.status == "scheduled", _d.claimed_at.is_(None), _d.send_now_at.is_not(None)).exists()
     inboxes = (await session.scalars(select(_i).where(_i.status == INBOX_ACTIVE, or_(_i.next_send_at.is_(None), _i.next_send_at <= now, pressed)).with_for_update(skip_locked=True))).all()
+    # An alias shares its main mailbox's daily limit with its other aliases (spec 49.4), and waits while that mailbox needs reconnecting.
+    aliases = (await session.scalars(select(_i).where(_i.kind == "alias"))).all()
+    mains: dict[uuid.UUID, Any] = {}
     jobs = []
     for inbox in inboxes:
         limits.roll(inbox, today)
-        if limits.room(inbox, outreach, now, today) <= 0:
+        if limits.room_with_mailbox(inbox, aliases, outreach, now, today) <= 0:
             continue
+        if limits.is_alias(inbox):
+            if inbox.user_id not in mains:
+                mains[inbox.user_id] = await main_mailbox.of(session, inbox.user_id)
+            if mains[inbox.user_id] is None or not mains[inbox.user_id].healthy:
+                continue
         gap_over = inbox.next_send_at is None or inbox.next_send_at <= now
         due = (await session.scalars(
             select(_d).where(_d.outreach_inbox_id == inbox.id, _d.status == "scheduled", _d.claimed_at.is_(None), _d.scheduled_for <= now, *(() if gap_over else (_d.send_now_at.is_not(None),)))
@@ -228,7 +236,7 @@ async def _not_sent(session: AsyncSession, job: SendJob, inbox: OutreachInboxRec
         # Their own Gmail can't be used right now, so it waits for that. It doesn't go from anywhere else.
         draft.status, draft.send_via, draft.send_note, draft.scheduled_for = "approved", None, own_mailbox.NO_OWN_GMAIL, None
     elif error.reconnect and inbox is not None:
-        limits.mark_disconnected(inbox, str(error), now)
+        limits.lost_grant(inbox, str(error), now)
         draft.status = "approved"
     elif error.limited and inbox is not None:
         await inbox_health.pause(session, inbox, str(error), now)
@@ -279,6 +287,12 @@ async def deliver(sessions: Any, gmail: Gmail, job: SendJob, now: datetime, toke
             return False
         try:
             token = await limits.access_token(session, gmail, inbox, now) if job.inbox_id else await tokens(session).access_token(job.sender_id)
+            if inbox is not None and limits.is_alias(inbox) and not await alias_send.accepted(gmail, token, job.from_email):
+                _tried(session, job, draft, "failed", alias_send.REFUSED, now)
+                await _give_back(session, job, inbox, draft, now)
+                await alias_send.refused(session, inbox, draft, now)
+                await session.commit()
+                return False
             raw = build_raw(from_email=job.from_email, from_name=job.from_name, to=job.to, subject=job.subject, body=job.body, in_reply_to=job.in_reply_to, references=job.references)
             taken = await gmail.send(token, raw, job.thread_id)
         except (GmailError, GoogleError) as error:

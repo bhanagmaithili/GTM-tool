@@ -281,8 +281,9 @@ async def mark_connect_sent(session: AsyncSession, actor: Actor, draft_id: uuid.
     await session.commit()
 
 
-def _compose_url(account: str, to: str | None, subject: str | None, body: str) -> str:
-    query = urlencode({"view": "cm", "fs": "1", "to": to or "", "su": subject or "", "body": body})
+def _compose_url(account: str, to: str | None, subject: str | None, body: str, send_as: str | None = None) -> str:
+    """An alias is written from its main mailbox's Gmail, with the alias already chosen in From (spec 49.6)."""
+    query = urlencode({"view": "cm", "fs": "1", "to": to or "", "su": subject or "", "body": body, **({"from": send_as} if send_as else {})})
     return f"https://mail.google.com/mail/u/{quote(account)}/?{query}"
 
 
@@ -312,7 +313,7 @@ async def send_manually(session: AsyncSession, actor: Actor, draft_id: uuid.UUID
         raise Unprocessable("It can go by hand once its inboxes are full for the day.")
     conf = await engine.settings(session)
     outreach, today = outreach_settings(conf), inbox_limits.today_of(conf, now)
-    sticky = await sender.sticky_inbox(session, draft.contact_id)
+    sticky = await sender.sticky_inbox(session, draft.contact_id) or draft.chosen_inbox_id
     inboxes = (await session.scalars(select(OutreachInboxRecord).where(OutreachInboxRecord.id == sticky if sticky else OutreachInboxRecord.user_id == enrollment.sender_id))).all()
     # A warming inbox can't be sent from by the CRM, but a rep can use it by hand: they've seen the warning on the card.
     able = [inbox for inbox in inboxes if inbox.status == inbox_limits.INBOX_ACTIVE]
@@ -321,6 +322,9 @@ async def send_manually(session: AsyncSession, actor: Actor, draft_id: uuid.UUID
     inbox = max(able, key=lambda item: inbox_limits.room(item, outreach, now, today))
     draft.manual_opened_at, draft.outreach_inbox_id, draft.updated_at = now, inbox.id, now
     await session.commit()
+    if inbox_limits.is_alias(inbox):
+        main = (await own_mailbox.main_addresses(session, [inbox.user_id])).get(inbox.user_id) or "0"
+        return ManualSend(url=_compose_url(main, contact.email, subject, words, send_as=inbox.send_as_address or inbox.email), inbox_email=inbox.email)
     return ManualSend(url=_compose_url(inbox.email, contact.email, subject, words), inbox_email=inbox.email)
 
 

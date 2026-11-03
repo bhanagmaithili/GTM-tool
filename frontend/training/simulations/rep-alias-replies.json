@@ -1,0 +1,51 @@
+{
+  "id": "rep-alias-replies",
+  "title": "Replies to your alias",
+  "personas": [
+    "ae",
+    "sdr",
+    "admin"
+  ],
+  "feature": "review_send",
+  "spec_sections": [
+    "49"
+  ],
+  "release": "v4.21-aliases",
+  "version": "v4.21-aliases",
+  "duration_min": 2,
+  "sandbox": "alias_replies_v1",
+  "routes": [
+    "/review-send"
+  ],
+  "summary": "A reply to your alias lands in your main inbox. The CRM matches it to the person and the reply agent reads it, as with any outreach inbox.",
+  "learned": [
+    "Where replies to an alias arrive",
+    "How they're matched",
+    "Bounces and manual sends from an alias"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/review-send",
+      "target": "reply-decision-0",
+      "text": "Dana replied to ada@beaconli.com. It arrived in your main beacon.li inbox: an alias has no inbox of its own, and nothing else needs watching.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "The CRM matched it by its Gmail thread first, then by the To or Delivered-To address being your alias, then by who sent it. Their campaign waits, and the reply agent reads it.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "target": "reply-row-0",
+      "text": "Open the suggested answer. It goes back from the same alias, in the same thread.",
+      "action": "click"
+    },
+    {
+      "id": "s4",
+      "text": "Mail you send by hand from the alias in Gmail counts toward that alias's day. A bounce counts against the alias it came from, and too many pause only that alias, never your main mailbox.",
+      "action": "next"
+    }
+  ]
+}

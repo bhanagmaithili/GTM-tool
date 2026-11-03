@@ -8,7 +8,8 @@ from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import RedirectResponse
 
 from gtm.integrations.gmail import Gmail, gmail_client
-from gtm.modules.outreach import inboxes
+from gtm.modules.outreach import aliases, inboxes
+from gtm.modules.outreach.alias_schemas import AliasAdd, AliasOptions
 from gtm.modules.outreach.inboxes import CONNECT_COOKIE, STATE_TTL
 from gtm.modules.outreach.schemas import ConnectLink, InboxChange, InboxesOverview, InboxSignature, TestMailSent
 from gtm.platform.auth import CurrentActor
@@ -43,6 +44,17 @@ async def connect_outreach_inbox(response: Response, session: DbSession, actor: 
 async def outreach_inbox_callback(request: Request, session: DbSession, gmail: GoogleMail, code: str | None = Query(None), state: str | None = Query(None), error: str | None = Query(None)) -> RedirectResponse:
     target = await inboxes.finish_connect(session, gmail, code, state, request.cookies.get(CONNECT_COOKIE), error, utc_now_naive())
     return RedirectResponse(target, status_code=302)
+
+
+@router.get("/aliases", response_model=AliasOptions)
+async def get_outreach_aliases(session: DbSession, actor: CurrentActor, gmail: GoogleMail) -> AliasOptions:
+    """The send-as aliases of your main mailbox, and which can be an outreach identity (spec 49.3)."""
+    return await aliases.options(session, actor, gmail, utc_now_naive())
+
+
+@router.post("/aliases", response_model=InboxesOverview)
+async def add_outreach_alias(body: AliasAdd, session: DbSession, actor: CurrentActor, gmail: GoogleMail) -> InboxesOverview:
+    return await aliases.add(session, actor, gmail, body.address, utc_now_naive())
 
 
 @router.patch("/{inbox_id}", response_model=InboxesOverview)

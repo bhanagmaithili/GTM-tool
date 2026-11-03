@@ -5,6 +5,7 @@
  * OpenAPI spec version: 2
  */
 import type { SendingFromEmail } from './sendingFromEmail';
+import type { SendingFromInboxId } from './sendingFromInboxId';
 import type { SendingFromKind } from './sendingFromKind';
 import type { SendingFromNote } from './sendingFromNote';
 import type { SendingFromSignature } from './sendingFromSignature';
@@ -15,6 +16,8 @@ import type { SendingFromSignature } from './sendingFromSignature';
 export interface SendingFrom {
   /** The address, or None when there's nothing that can send it yet. */
   email: SendingFromEmail;
+  /** The outreach identity it goes from, when it's one. */
+  inbox_id?: SendingFromInboxId;
   kind: SendingFromKind;
   /** Why there's no address. */
   note?: SendingFromNote;

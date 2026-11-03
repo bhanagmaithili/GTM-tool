@@ -1,0 +1,176 @@
+{
+  "me": {
+    "role": "ae",
+    "is_admin": false,
+    "capabilities": [
+      "manage_own_pipeline"
+    ]
+  },
+  "reads": {
+    "/api/v2/outreach/inboxes": {
+      "connect_blocked": null,
+      "max_inboxes": 2,
+      "default_cap": 30,
+      "domains": [
+        "beaconli.com",
+        "beaconli.co"
+      ],
+      "is_admin": false,
+      "inboxes": [
+        {
+          "id": "00000000-0000-4000-8000-000000000102",
+          "email": "ada@beaconli.com",
+          "domain": "beaconli.com",
+          "kind": "alias",
+          "sends_through": "ada@beacon.li",
+          "status": "active",
+          "owner": {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "Ada Rep"
+          },
+          "warmup_started_at": "2026-11-03T00:00:00Z",
+          "can_send_from": "2026-11-03T00:00:00Z",
+          "warmup_waived": true,
+          "daily_cap": null,
+          "cap_today": 15,
+          "sent_today": 3,
+          "sent_today_manual": 0,
+          "sent_7d": 3,
+          "bounces_7d": 0,
+          "paused_reason": null,
+          "last_error": null,
+          "signature": "Ada Rep\nBeacon",
+          "last_synced_at": null,
+          "can_change": true
+        }
+      ]
+    },
+    "/api/v1/personal-email-sync/status": {
+      "connected": true,
+      "has_send_scope": true,
+      "email_address": "ada@beacon.li",
+      "signature": "Ada Rep\nBeacon"
+    },
+    "/api/v2/outreach/inboxes/aliases": {
+      "state": "ready",
+      "main_email": "ada@beacon.li",
+      "options": [
+        {
+          "address": "ada@beaconli.co",
+          "display_name": "Ada Rep",
+          "usable": true,
+          "reason": null
+        },
+        {
+          "address": "ada@beaconli.com",
+          "display_name": "Ada Rep",
+          "usable": false,
+          "reason": "It's already an outreach identity."
+        },
+        {
+          "address": "ada.new@beaconli.com",
+          "display_name": null,
+          "usable": false,
+          "reason": "Gmail hasn't verified it yet. Finish verifying it in Gmail, under Settings > Accounts > Send mail as."
+        },
+        {
+          "address": "ada@beacon.li",
+          "display_name": "Ada Rep",
+          "usable": false,
+          "reason": "That's your main address. Outreach goes from an alias of it."
+        }
+      ]
+    },
+    "/api/v2/outreach/review": {
+      "rep": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "name": "Ada Rep"
+      },
+      "due_today": [
+        {
+          "id": "00000000-0000-4000-8000-000000000011",
+          "enrollment_id": "00000000-0000-4000-8000-000000000021",
+          "channel": "email",
+          "channel_label": "Email",
+          "step_index": 1,
+          "step_total": 10,
+          "goal": "Open the conversation",
+          "sequence_name": "Beacon 19-day",
+          "status": "draft",
+          "thread": "new",
+          "subject": "Your Q1 rollout",
+          "body": "Hi Dana, saw your team is hiring for implementation.\n\nTeams like yours usually lose the most time moving customer data. Worth a look?",
+          "contact": {
+            "id": "00000000-0000-4000-8000-000000000031",
+            "name": "Dana Lee",
+            "title": "VP Professional Services",
+            "email": "dana@acmepayroll.example",
+            "email_sendable": true,
+            "phone": "+1 415 555 0100",
+            "why_this_person": "Runs implementation at Acme Payroll, and their team of 40 is hiring.",
+            "buying_role": "economic_buyer",
+            "timezone": "America/New_York"
+          },
+          "account": {
+            "id": "00000000-0000-4000-8000-000000000041",
+            "name": "Acme Payroll",
+            "domain": "acmepayroll.example"
+          },
+          "opened": true,
+          "due_at": "2026-11-02T15:00:00Z",
+          "sending_from": {
+            "kind": "outreach",
+            "email": "ada@beaconli.com",
+            "signature": "Ada Rep\nBeacon",
+            "inbox_id": "00000000-0000-4000-8000-000000000102"
+          },
+          "from_choices": [
+            {
+              "inbox_id": "00000000-0000-4000-8000-000000000102",
+              "email": "ada@beaconli.com",
+              "kind": "alias",
+              "left_today": 27
+            },
+            {
+              "inbox_id": "00000000-0000-4000-8000-000000000103",
+              "email": "ada@beaconli.co",
+              "kind": "alias",
+              "left_today": 12
+            }
+          ]
+        }
+      ],
+      "upcoming": [
+        {
+          "id": "00000000-0000-4000-8000-000000000012",
+          "enrollment_id": "00000000-0000-4000-8000-000000000022",
+          "channel": "linkedin_connect",
+          "channel_label": "LinkedIn connection",
+          "step_index": 1,
+          "step_total": 10,
+          "goal": "A short connection note",
+          "sequence_name": "Beacon 19-day",
+          "status": "draft",
+          "thread": null,
+          "subject": null,
+          "body": null,
+          "contact": {
+            "id": "00000000-0000-4000-8000-000000000032",
+            "name": "Sam Hill",
+            "title": "Director, Implementation",
+            "email": "sam@globex.example",
+            "email_sendable": true,
+            "buying_role": "champion"
+          },
+          "account": {
+            "id": "00000000-0000-4000-8000-000000000042",
+            "name": "Globex",
+            "domain": "globex.example"
+          },
+          "opened": true,
+          "due_at": "2026-11-02T15:00:00Z"
+        }
+      ]
+    }
+  }
+}

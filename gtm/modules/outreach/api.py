@@ -5,7 +5,8 @@ import uuid
 
 from fastapi import APIRouter, status
 
-from gtm.modules.outreach import actions, campaign, draft_check, draft_now, own_mailbox, page, replies, tone_read
+from gtm.modules.outreach import actions, campaign, draft_check, draft_now, from_choice, own_mailbox, page, replies, tone_read
+from gtm.modules.outreach.alias_schemas import FromChange
 from gtm.modules.outreach import settings as outreach_settings_module
 from gtm.modules.outreach.schemas import (
     BulkApprove, BulkResult, DraftCard, DraftDetail, DraftEdit, DraftNow, FinishedChoice, MessageCheck, MessageToCheck, ToneReadResult, ReplyChoice, OutreachSettings, OutreachSettingsView, ManualSend, RegenerateDraft, ReviewCount, ReviewPage, StartCampaign, StartResult,
@@ -158,3 +159,9 @@ async def send_outreach_draft_manually(draft_id: uuid.UUID, session: DbSession, 
 @router.post("/drafts/{draft_id}/retry", response_model=DraftCard)
 async def retry_outreach_draft(draft_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> DraftCard:
     return await actions.retry(session, actor, draft_id, utc_now_naive())
+
+
+@router.post("/drafts/{draft_id}/from", response_model=DraftCard)
+async def choose_outreach_draft_from(draft_id: uuid.UUID, body: FromChange, session: DbSession, actor: CurrentActor) -> DraftCard:
+    """Override the From rotation picked (spec 49.6): this card, and later emails to someone with no earlier thread."""
+    return await from_choice.choose(session, actor, draft_id, body.inbox_id, utc_now_naive())

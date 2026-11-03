@@ -19,6 +19,7 @@ import { MarkConnectSent } from "./MarkConnectSent";
 import { useSendNow } from "@/features/delivery/useSendNow";
 import { TheirTime } from "@/features/reach/TheirTime";
 import { Context, Regenerate } from "./DraftContext";
+import { FromPicker } from "./FromPicker";
 import { PauseCampaignButton } from "./PauseCampaignButton";
 import { SendManually } from "./SendManually";
 import { useDraftTone } from "./useDraftTone";
@@ -125,6 +126,7 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
       <Context card={card} detail={detail} readOnly={readOnly} onChanged={onChanged} onSkipped={onDone} />
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         {card.sending_from ? <SendingFrom from={card.sending_from} /> : null}
+        <FromPicker card={card} readOnly={readOnly} onChanged={onChanged} />
         {card.error ? <p className="text-xs break-words text-danger">{card.error}</p> : null}
         {card.status === "held" && card.hold_reason ? <p className="text-xs break-words text-warning">{card.hold_reason}</p> : null}
         {card.drafting ? <p className="text-sm text-fg-muted">Studio's writing this. It appears here when it's done.</p> : null}

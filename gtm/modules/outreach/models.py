@@ -77,18 +77,28 @@ class OutreachDraftRecord(Base):
     needs_refresh: Mapped[bool] = mapped_column(Boolean, default=False)
     updated_with_signal: Mapped[bool] = mapped_column(Boolean, default=False)
     signal_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    # The rep chose this From on the card (spec 49.6), over the one rotation would pick.
+    chosen_inbox_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 
 class OutreachInboxRecord(Base):
-    """A mailbox on an outreach domain a rep has connected (spec 22.1). Tokens are sealed, and never leave this module."""
+    """A sending identity on an outreach domain (spec 22.1 and 49.2): its own Google login (kind mailbox), or a send-as alias of the rep's main mailbox (kind alias), which has no tokens of its own. Tokens are sealed, and never leave this module."""
 
     __tablename__ = "outreach_inbox"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
     email: Mapped[str] = mapped_column(String(320))
+    kind: Mapped[str] = mapped_column(String(8), default="mailbox", server_default="mailbox")
+    # For an alias: the main mailbox (user_email_connections) whose token sends it.
+    send_via_mailbox_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    # The From address. The same as email.
+    send_as_address: Mapped[str | None] = mapped_column(String(320))
+    # For an alias: the display name Gmail's sendAs has for it.
+    from_name: Mapped[str | None] = mapped_column(String(255))
+    alias_verified_at: Mapped[datetime | None] = mapped_column(DateTime)
     domain: Mapped[str] = mapped_column(String(255))
     oauth_refresh_token: Mapped[str | None] = mapped_column(Text)
     oauth_access_token: Mapped[str | None] = mapped_column(Text)

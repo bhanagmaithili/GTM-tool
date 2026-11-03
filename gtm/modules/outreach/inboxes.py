@@ -13,7 +13,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.gmail import SCOPES, Gmail, GmailError, build_raw, with_signature
-from gtm.modules.outreach import inbox_limits as limits
+from gtm.modules.outreach import inbox_limits as limits, own_mailbox
 from gtm.modules.outreach.models import InboxConnectRecord, OutreachInboxRecord
 from gtm.modules.outreach.schemas import InboxChange, InboxesOverview, InboxSignature, InboxView, TestMailSent
 from gtm.modules.outreach.settings import PROTECTED_DOMAIN
@@ -75,11 +75,13 @@ def blocked_reason(actor: Actor, outreach: dict, mine: int) -> str | None:
     return None
 
 
-def _view(inbox: OutreachInboxRecord, owner: str, actor: Actor, outreach: dict, now: datetime, today: date) -> InboxView:
+def _view(inbox: OutreachInboxRecord, owner: str, actor: Actor, outreach: dict, now: datetime, today: date, mains: dict[uuid.UUID, str]) -> InboxView:
     sent, manual = limits.sent_on(inbox, today)
+    alias = limits.is_alias(inbox)
     return InboxView(
         id=inbox.id, email=inbox.email, owner=PersonRef(id=inbox.user_id, name=owner), status=inbox.status, warmup_started_at=inbox.warmup_started_at, can_send_from=limits.ready_from(inbox), warmup_waived=inbox.warmup_waived_at is not None, daily_cap=inbox.daily_cap, cap_today=limits.cap_today(inbox, outreach, now),
         sent_today=sent, sent_today_manual=manual, sent_7d=inbox.sent_7d, bounces_7d=inbox.bounces_7d, paused_reason=inbox.paused_reason, last_error=inbox.last_error, signature=inbox.signature, last_synced_at=inbox.last_synced_at, can_change=actor.user_id == inbox.user_id or actor.is_admin,
+        kind="alias" if alias else "mailbox", sends_through=mains.get(inbox.user_id) if alias else None,
     )  # fmt: skip
 
 
@@ -92,8 +94,9 @@ async def overview(session: AsyncSession, actor: Actor, now: datetime) -> Inboxe
         query = query.where(_i.user_id == actor.user_id)
     rows = (await session.execute(query)).all()
     mine = sum(1 for inbox, _ in rows if inbox.user_id == actor.user_id and inbox.status != INBOX_DISCONNECTED)
+    mains = await own_mailbox.main_addresses(session, [inbox.user_id for inbox, _ in rows if limits.is_alias(inbox)])
     return InboxesOverview(
-        connect_blocked=blocked_reason(actor, outreach, mine), max_inboxes=int(outreach["inboxes_per_rep"]), default_cap=int(outreach["inbox_cap"]), domains=list(outreach["domains"]), is_admin=actor.is_admin, inboxes=[_view(inbox, owner, actor, outreach, now, today) for inbox, owner in rows],
+        connect_blocked=blocked_reason(actor, outreach, mine), max_inboxes=int(outreach["inboxes_per_rep"]), default_cap=int(outreach["inbox_cap"]), domains=list(outreach["domains"]), is_admin=actor.is_admin, inboxes=[_view(inbox, owner, actor, outreach, now, today, mains) for inbox, owner in rows],
     )  # fmt: skip
 
 
@@ -230,14 +233,14 @@ async def resume(session: AsyncSession, actor: Actor, inbox_id: uuid.UUID, now: 
 
 async def refresh_signature(session: AsyncSession, actor: Actor, gmail: Gmail, inbox_id: uuid.UUID, now: datetime) -> InboxesOverview:
     inbox = await _inbox(session, actor, inbox_id)
-    if inbox.status == INBOX_DISCONNECTED or not unseal(inbox.oauth_refresh_token):
+    if inbox.status == INBOX_DISCONNECTED or not (limits.is_alias(inbox) or unseal(inbox.oauth_refresh_token)):
         raise Unprocessable("Connect it again first.")
     try:
         token = await limits.access_token(session, gmail, inbox, now)
         inbox.signature, inbox.updated_at = await gmail.signature(token, inbox.email), now
     except GmailError as error:
         if error.reconnect:
-            limits.mark_disconnected(inbox, str(error), now)
+            limits.lost_grant(inbox, str(error), now)
             await session.commit()
         raise Unprocessable(str(error)) from None
     await session.commit()
@@ -267,7 +270,7 @@ async def send_test(session: AsyncSession, actor: Actor, gmail: Gmail, inbox_id:
     if inbox.status == INBOX_WARMING:
         ready = limits.ready_from(inbox)
         raise Unprocessable(f"It's warming up, so nothing goes from it through the CRM until {ready:%b} {ready.day}.")
-    if inbox.status != INBOX_ACTIVE or not unseal(inbox.oauth_refresh_token):
+    if inbox.status != INBOX_ACTIVE or not (limits.is_alias(inbox) or unseal(inbox.oauth_refresh_token)):
         raise Unprocessable("It can't send right now. Connect it again, or ask an admin to resume it.")
     owner = await session.get(UserRecord, inbox.user_id)
     to = owner.email if owner else actor.email
@@ -276,10 +279,10 @@ async def send_test(session: AsyncSession, actor: Actor, gmail: Gmail, inbox_id:
     subject, words = test_mail(inbox.email, (owner.name or "").split(" ")[0] if owner else None, inbox.signature)
     try:
         token = await limits.access_token(session, gmail, inbox, now)
-        await gmail.send(token, build_raw(from_email=inbox.email, from_name=owner.name if owner else None, to=to, subject=subject, body=words), None)
+        await gmail.send(token, build_raw(from_email=inbox.email, from_name=inbox.from_name or (owner.name if owner else None), to=to, subject=subject, body=words), None)
     except GmailError as error:
         if error.reconnect:
-            limits.mark_disconnected(inbox, str(error), now)
+            limits.lost_grant(inbox, str(error), now)
             await session.commit()
         raise Unprocessable(str(error)) from None
     await session.commit()

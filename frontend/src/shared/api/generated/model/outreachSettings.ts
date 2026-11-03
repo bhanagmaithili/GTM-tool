@@ -9,6 +9,14 @@ import type { OutreachSettingsNewPerDay } from './outreachSettingsNewPerDay';
 
 export interface OutreachSettings {
   /**
+   * The most outreach a main mailbox sends in a day across all its aliases (spec 49.4). Mail the rep writes never counts.
+   * @minimum 1
+   * @maximum 500
+   */
+  alias_mailbox_cap?: number;
+  /** Partnerships can use send-as aliases too. Off until Rakesh says. */
+  aliases_in_partnerships?: boolean;
+  /**
    * @maximum 1
    */
   bounce_pause_rate: number;

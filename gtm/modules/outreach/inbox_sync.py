@@ -208,7 +208,8 @@ async def sync_one(session: AsyncSession, gmail: Gmail, inbox: OutreachInboxReco
 async def run_sync(sessions: Any, gmail: Gmail, now: datetime) -> dict[str, int]:
     """Each inbox on its own, so one with a problem doesn't hold up the rest."""
     async with sessions() as session:
-        ids: list[uuid.UUID] = list((await session.scalars(select(_i.id).where(_i.status != INBOX_DISCONNECTED))).all())
+        # An alias is read through its main mailbox's own sync (alias_sync), so it has no reading of its own here.
+        ids: list[uuid.UUID] = list((await session.scalars(select(_i.id).where(_i.status != INBOX_DISCONNECTED, _i.kind != "alias"))).all())
     read = failed = 0
     for inbox_id in ids:
         async with sessions() as session:
@@ -226,7 +227,7 @@ async def run_sync(sessions: Any, gmail: Gmail, now: datetime) -> dict[str, int]
                 inbox = await session.get(_i, inbox_id, with_for_update=True, populate_existing=True)
                 if inbox is not None:
                     if error.reconnect:
-                        limits.mark_disconnected(inbox, str(error), now)
+                        limits.lost_grant(inbox, str(error), now)
                     else:
                         inbox.last_error = str(error)
                     await session.commit()

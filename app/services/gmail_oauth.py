@@ -32,12 +32,15 @@ DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.readonly"
 # drive.file: allows Zippy to create/upload files it generates (MOM, NDA, drafts).
 # Narrower than full `drive` — only covers files the app itself creates.
 DRIVE_FILE_SCOPE = "https://www.googleapis.com/auth/drive.file"
+# gmail.settings.basic: reading the mailbox's send-as aliases, so outreach can go from one (spec 49.3). A consent from before
+# this asks again from Settings > My outreach inboxes ("Allow sending").
+GMAIL_SETTINGS_SCOPE = "https://www.googleapis.com/auth/gmail.settings.basic"
 # Combined scope requested during OAuth — mail, send, calendar, drive read + file create.
 # gmail.send is requested on every new connection so reps can reply from inside
 # the CRM. Users connected before this scope was added show a banner in
 # Settings prompting them to reconnect.
 PERSONAL_OAUTH_SCOPES = (
-    f"{GMAIL_SCOPE} {GMAIL_SEND_SCOPE} {CALENDAR_SCOPE} {DRIVE_SCOPE} {DRIVE_FILE_SCOPE}"
+    f"{GMAIL_SCOPE} {GMAIL_SEND_SCOPE} {GMAIL_SETTINGS_SCOPE} {CALENDAR_SCOPE} {DRIVE_SCOPE} {DRIVE_FILE_SCOPE}"
 )
 STATE_ALGORITHM = "HS256"
 

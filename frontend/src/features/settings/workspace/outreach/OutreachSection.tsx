@@ -87,6 +87,9 @@ export function OutreachSection({ canEdit }: SectionProps) {
         <SettingRow label="Emails a day, per inbox">
           <NumberField label="Emails a day, per inbox" value={draft.inbox_cap} min={1} max={200} disabled={!editable} onChange={(inbox_cap) => patch({ inbox_cap })} />
         </SettingRow>
+        <SettingRow label="Outreach a day, per main mailbox" description="Across all the send-as aliases of one beacon.li mailbox, on top of each alias's own cap. Mail the rep writes themselves never counts.">
+          <NumberField label="Outreach a day, per main mailbox" value={draft.alias_mailbox_cap ?? 40} min={1} max={500} disabled={!editable} onChange={(alias_mailbox_cap) => patch({ alias_mailbox_cap })} />
+        </SettingRow>
         <SettingRow label="Ramp, week 1" description="A day, for an inbox's first week after warm-up.">
           <NumberField label="Ramp, week 1" value={draft.ramp_week_1} min={1} max={200} disabled={!editable} onChange={(ramp_week_1) => patch({ ramp_week_1 })} />
         </SettingRow>

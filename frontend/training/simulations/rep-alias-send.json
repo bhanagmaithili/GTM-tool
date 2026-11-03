@@ -1,0 +1,94 @@
+{
+  "id": "rep-alias-send",
+  "title": "Send an outreach email from your alias",
+  "personas": [
+    "ae",
+    "sdr",
+    "admin"
+  ],
+  "feature": "review_send",
+  "spec_sections": [
+    "49"
+  ],
+  "release": "v4.21-aliases",
+  "version": "v4.21-aliases",
+  "duration_min": 2,
+  "sandbox": "alias_send_v1",
+  "routes": [
+    "/settings/inboxes",
+    "/review-send"
+  ],
+  "summary": "Add an alias of your beacon.li mailbox as an outreach identity, see the From on a card, and approve it.",
+  "learned": [
+    "Adding an alias with no second login",
+    "Which aliases can be used, and why not",
+    "The From on each card, and overriding it"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings/inboxes",
+      "target": "alias-connect",
+      "text": "Use an alias of my beacon.li mailbox adds an outreach identity with no second Google login. It shows once your main mailbox is connected.",
+      "action": "click"
+    },
+    {
+      "id": "s2",
+      "target": "alias-options",
+      "text": "These are the aliases Gmail has for your mailbox. A verified one on an outreach domain can be used. The rest are greyed, with the reason: not verified yet, on beacon.li, or your main address.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "text": "Picking one adds it at once. On an already warmed domain it can send today, and it climbs the ramp to its own cap. It also counts toward your inboxes, mailboxes and aliases together.",
+      "action": "next",
+      "after": {
+        "notify": {
+          "channel": "bell",
+          "title": "ada@beaconli.co added",
+          "body": "It sends through ada@beacon.li, with its own cap and counts."
+        }
+      }
+    },
+    {
+      "id": "s4",
+      "route": "/review-send",
+      "target": "draft-row-0",
+      "text": "Open today's email for Dana.",
+      "action": "click"
+    },
+    {
+      "id": "s5",
+      "target": "sending-from",
+      "text": "Every email shows the From it goes from. Rotation chose it: the address Dana's already heard from, else the one with most left today.",
+      "action": "next"
+    },
+    {
+      "id": "s6",
+      "target": "draft-from",
+      "text": "With more than one identity, the From is a drop-down with what each has left today. Change it only to override: it applies to this email, and to Dana's later ones while there's no thread yet.",
+      "action": "next"
+    },
+    {
+      "id": "s7",
+      "target": "draft-approve",
+      "text": "Approve it.",
+      "action": "choose",
+      "choices": {
+        "approve": {
+          "label": "Approve",
+          "toast": {
+            "type": "success",
+            "text": "Approved. It goes from ada@beaconli.com in Dana's working hours."
+          },
+          "then": "s8"
+        }
+      }
+    },
+    {
+      "id": "s8",
+      "text": "It goes through your main mailbox with the alias in From and the alias's signature, and shows in your Gmail Sent. Dana's next emails come from the same alias, in the same thread. If Gmail stops accepting the alias, it pauses, the email comes back here with the reason, and you're told.",
+      "action": "next"
+    }
+  ]
+}

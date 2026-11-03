@@ -5,10 +5,12 @@
  * OpenAPI spec version: 2
  */
 import type { InboxViewDailyCap } from './inboxViewDailyCap';
+import type { InboxViewKind } from './inboxViewKind';
 import type { InboxViewLastError } from './inboxViewLastError';
 import type { InboxViewLastSyncedAt } from './inboxViewLastSyncedAt';
 import type { PersonRef } from './personRef';
 import type { InboxViewPausedReason } from './inboxViewPausedReason';
+import type { InboxViewSendsThrough } from './inboxViewSendsThrough';
 import type { InboxViewSignature } from './inboxViewSignature';
 
 /**
@@ -24,10 +26,14 @@ export interface InboxView {
   daily_cap: InboxViewDailyCap;
   email: string;
   id: string;
+  /** Its own Google login, or a send-as alias of the owner's main mailbox (spec 49). */
+  kind?: InboxViewKind;
   last_error: InboxViewLastError;
   last_synced_at: InboxViewLastSyncedAt;
   owner: PersonRef;
   paused_reason: InboxViewPausedReason;
+  /** For an alias: the main mailbox that sends it. */
+  sends_through?: InboxViewSendsThrough;
   sent_7d: number;
   sent_today: number;
   sent_today_manual: number;

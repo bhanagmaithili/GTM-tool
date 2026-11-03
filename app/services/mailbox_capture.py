@@ -180,3 +180,18 @@ async def sequence_mail(session: AsyncSession, msg: EmailMessage) -> bool:
             await inbound.on_auto_reply(session, contact_id, back=inbound.return_date(f"{msg.subject}\n{msg.body_text}", datetime.now(UTC).date()))
             return True
     return False
+
+
+async def alias_mail(session: AsyncSession, msg: EmailMessage, user_id: UUID) -> bool:
+    """Mail about one of this person's send-as aliases (spec 49.5) is the alias's: a reply, a manual send or a bounce, handled as an
+    outreach inbox's own would be. True when it was, so the mailbox sync leaves it alone."""
+    from gtm.integrations.gmail import MailMessage
+    from gtm.modules.outreach import alias_sync
+
+    headers = {key.lower(): value for key, value in (msg.headers or {}).items()}
+    headers.setdefault("from", msg.from_addr)
+    headers.setdefault("to", ", ".join(msg.to_addrs))
+    headers.setdefault("subject", msg.subject)
+    headers.setdefault("message-id", msg.message_id)
+    message = MailMessage(id=msg.gmail_id, thread_id=msg.thread_id or None, labels=list(msg.labels or []), headers=headers, text=msg.full_text or msg.body_text)
+    return await alias_sync.from_main_mailbox(session, user_id, message, datetime.now(UTC).replace(tzinfo=None))

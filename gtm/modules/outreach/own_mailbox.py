@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.deals import stages
 from gtm.modules.deals.models import DealContactRecord, DealRecord
 from gtm.modules.mailboxes.models import connections as _connections
-from gtm.modules.outreach import inbox_limits as limits
+from gtm.modules.outreach import from_options, inbox_limits as limits
 from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord
 from gtm.modules.outreach.vocabulary import EMAIL_CHANNELS, REPLY_EMAIL
 from gtm.modules.prospects.models import ProspectRecord
@@ -84,6 +84,9 @@ class Route:
     email: str | None
     signature: str | None = None
     note: str | None = None
+    inbox_id: uuid.UUID | None = None
+    # The From drop-down (spec 49.6), when the rep has more than one identity and this one's From isn't settled.
+    choices: tuple[Any, ...] = ()
 
 
 @dataclass
@@ -123,6 +126,8 @@ async def routes_for(session: AsyncSession, pairs: list[tuple[OutreachDraftRecor
     sticky = await _last_inboxes(session, contacts)
     conf = await engine.settings(session)
     outreach, today = outreach_settings(conf), limits.today_of(conf, now)
+    aliases = [inbox for inbox in inboxes.values() if limits.is_alias(inbox)]
+    menus = await from_options.choices(session, [(draft, enrollment) for draft, enrollment in emails if draft.contact_id not in live and draft.send_via not in (PERSONAL, OWN)], sticky, now)
     routes: dict[uuid.UUID, Route] = {}
     for draft, enrollment in emails:
         own = Route(OWN_KIND, mains.get(enrollment.sender_id), signs.get(enrollment.sender_id), note=None if mains.get(enrollment.sender_id) else NO_OWN_GMAIL)
@@ -133,10 +138,14 @@ async def routes_for(session: AsyncSession, pairs: list[tuple[OutreachDraftRecor
             continue
         placed = draft.outreach_inbox_id if draft.sent_at or draft.status == "scheduled" else None
         chosen = inboxes.get(placed or _inbox_answered(draft) or sticky.get(draft.contact_id))
+        picked = inboxes.get(draft.chosen_inbox_id)
+        if chosen is None and picked is not None and picked.user_id == enrollment.sender_id and limits.cap_today(picked, outreach, now) > 0:
+            chosen = picked
         if chosen is None:
             able = [inbox for inbox in inboxes.values() if inbox.user_id == enrollment.sender_id and limits.cap_today(inbox, outreach, now) > 0]
-            chosen = max(able, key=lambda inbox: limits.room(inbox, outreach, now, today)) if able else None
-        routes[draft.id] = Route(OUTREACH_KIND, chosen.email, chosen.signature) if chosen is not None else Route(OUTREACH_KIND, None, note=NO_INBOX_YET)
+            chosen = max(able, key=lambda inbox: limits.room_with_mailbox(inbox, aliases, outreach, now, today)) if able else None
+        menu = tuple(menus.get(draft.id, ()))
+        routes[draft.id] = Route(OUTREACH_KIND, chosen.send_as_address or chosen.email, chosen.signature, inbox_id=chosen.id, choices=menu) if chosen is not None else Route(OUTREACH_KIND, None, note=NO_INBOX_YET, choices=menu)
     return routes
 
 

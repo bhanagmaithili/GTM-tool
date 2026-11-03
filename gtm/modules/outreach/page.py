@@ -79,7 +79,8 @@ def _card(row: Any, totals: dict[uuid.UUID, int], sends: dict[uuid.UUID, linkedi
             why_this_person=contact.why_this_person, email_check=(checks or {}).get(contact.id) if draft.channel in EMAIL_CHANNELS else None,
         ),
         account=DraftAccount(id=account.id, name=account.name, domain=account.domain) if account is not None else None,
-        sending_from=SendingFrom(kind=route.kind, email=route.email, note=route.note, signature=route.signature) if route is not None else None, message_check=reads,
+        sending_from=SendingFrom(kind=route.kind, email=route.email, note=route.note, signature=route.signature, inbox_id=route.inbox_id) if route is not None else None, message_check=reads,
+        from_choices=list(route.choices) if route is not None else [],
     )  # fmt: skip
 
 

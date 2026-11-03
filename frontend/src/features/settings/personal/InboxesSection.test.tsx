@@ -8,6 +8,7 @@ const api = vi.hoisted(() => ({ data: null as unknown, connect: vi.fn(), change:
 
 vi.mock("@tanstack/react-query", async (load) => ({ ...(await load<object>()), useQueryClient: () => ({ setQueryData: api.setQueryData, invalidateQueries: vi.fn() }) }));
 vi.mock("./MainMailboxCard", () => ({ MainMailboxCard: () => null }));
+vi.mock("./AliasPicker", () => ({ AliasPicker: () => null }));
 vi.mock("@/shared/api/generated/outreach/outreach", () => ({
   useGetOutreachInboxes: () => ({ data: api.data, isLoading: false, error: null }),
   getGetOutreachInboxesQueryKey: () => ["inboxes"],
@@ -32,6 +33,12 @@ describe("Settings: My outreach inboxes", () => {
   beforeEach(() => {
     for (const mock of [api.connect, api.change, api.disconnect, api.refresh, api.resume, api.waive, api.signature, api.testMail, api.setQueryData]) mock.mockReset();
     api.data = overview();
+  });
+
+  it("says which main mailbox an alias sends through", () => {
+    api.data = overview({ inboxes: [inbox({ email: "ada@beaconli.com", kind: "alias", sends_through: "ada@beacon.li" })] });
+    page();
+    expect(screen.getByText("Alias, sent through ada@beacon.li")).toBeTruthy();
   });
 
   it("shows what an inbox has done today, and never offers an admin's controls to a rep", () => {

@@ -12,6 +12,7 @@ import type { DraftCardDeliveryReason } from './draftCardDeliveryReason';
 import type { DraftCardDeliveryState } from './draftCardDeliveryState';
 import type { DraftCardDueAt } from './draftCardDueAt';
 import type { DraftCardError } from './draftCardError';
+import type { FromChoice } from './fromChoice';
 import type { DraftCardGoal } from './draftCardGoal';
 import type { DraftCardHoldReason } from './draftCardHoldReason';
 import type { DraftCardInboxEmail } from './draftCardInboxEmail';
@@ -53,6 +54,8 @@ export interface DraftCard {
   edited: boolean;
   enrollment_id: string;
   error: DraftCardError;
+  /** With more than one identity and no earlier thread: the From drop-down, chosen one included (spec 49.6). */
+  from_choices?: FromChoice[];
   goal: DraftCardGoal;
   hold_reason: DraftCardHoldReason;
   id: string;

@@ -89,6 +89,8 @@ class EmailMessage:
     # says a machine sent it (a mailing list, a bulk send, an auto-reply), which.
     labels: list[str] = field(default_factory=list)
     bulk_reason: str = ""
+    # Every header, lower-cased: an alias's mail is matched by To or Delivered-To, and a bounce by what it says (spec 49.5).
+    headers: dict[str, str] = field(default_factory=dict)
 
 
 # Headers bulk senders, mailing lists and auto-responders set (RFC 3834,
@@ -382,6 +384,7 @@ class GmailInboxClient:
             references=_message_ids(headers.get("references", "")),
             labels=[str(label) for label in msg.get("labelIds") or []],
             bulk_reason=bulk_reason(headers),
+            headers=headers,
         )
 
     def _extract_body(self, payload: dict) -> str:

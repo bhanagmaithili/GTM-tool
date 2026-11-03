@@ -788,6 +788,9 @@ async def process_personal_emails(
     async def _handle(msg: EmailMessage) -> None:
         """Match one message and log it. The caller commits or rolls back."""
         user_domain = _domain_from_email(connection_email)
+        # Replies, manual sends and bounces of a send-as alias are the alias's, with no watch of its own (spec 49.5).
+        if await mailbox_capture.alias_mail(session, msg, sync_user.id):
+            return
         await mailbox_capture.tag_test_prospect_reply(session, msg, connection_email)
         # Bounces of, and out-of-office answers to, sequence emails move the sequence (stop, or pause until they're back).
         if await mailbox_capture.sequence_mail(session, msg):

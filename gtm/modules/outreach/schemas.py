@@ -6,6 +6,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
+from gtm.modules.outreach.alias_schemas import FromChoice
 from gtm.modules.prospect_runs.email_schemas import EmailCheck
 from gtm.platform.schemas import PersonRef
 from gtm.platform.types import UtcDatetime
@@ -62,6 +63,7 @@ class SendingFrom(BaseModel):
     email: str | None = Field(description="The address, or None when there's nothing that can send it yet.")
     note: str | None = Field(None, description="Why there's no address.")
     signature: str | None = Field(None, description="What goes under the words from this address.")
+    inbox_id: uuid.UUID | None = Field(None, description="The outreach identity it goes from, when it's one.")
 
 
 class DraftCard(BaseModel):
@@ -105,6 +107,7 @@ class DraftCard(BaseModel):
     contact: DraftContact
     account: DraftAccount | None
     sending_from: SendingFrom | None = Field(None, description="For an email: where it goes from.")
+    from_choices: list[FromChoice] = Field(default_factory=list, description="With more than one identity and no earlier thread: the From drop-down, chosen one included (spec 49.6).")
     message_check: MessageCheck | None = Field(None, description="How the words read, while they can still change.")
 
 
@@ -280,6 +283,8 @@ class InboxView(BaseModel):
     signature: str | None
     last_synced_at: UtcDatetime | None
     can_change: bool
+    kind: Literal["mailbox", "alias"] = Field("mailbox", description="Its own Google login, or a send-as alias of the owner's main mailbox (spec 49).")
+    sends_through: str | None = Field(None, description="For an alias: the main mailbox that sends it.")
 
 
 class InboxesOverview(BaseModel):
@@ -371,6 +376,8 @@ class OutreachSettings(BaseModel):
     send_now_outside_hours: bool = Field(True, description="Reps can send now outside the person's hours (spec 43.3).")
     email_checks_per_day: int = Field(40, ge=0, le=500, description="How many emails a rep can check in a day. Each one is a MoltSets lookup.")
     late_stages: list[str] = Field(default_factory=list, description="Someone whose account has an open deal in one of these can't join a campaign.")
+    alias_mailbox_cap: int = Field(40, ge=1, le=500, description="The most outreach a main mailbox sends in a day across all its aliases (spec 49.4). Mail the rep writes never counts.")
+    aliases_in_partnerships: bool = Field(False, description="Partnerships can use send-as aliases too. Off until Rakesh says.")
 
 
 class OutreachSettingsView(OutreachSettings):

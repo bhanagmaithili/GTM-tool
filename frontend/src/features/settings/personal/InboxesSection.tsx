@@ -13,6 +13,7 @@ import { Badge, Button, Dialog, ErrorState, Input, Skeleton, toast } from "@/sha
 import type { SectionProps } from "@/features/settings/sectionProps";
 import { NumberField } from "@/features/settings/ui/fields";
 import { SettingRow, SettingsCard } from "@/features/settings/ui/SettingsCard";
+import { AliasPicker } from "./AliasPicker";
 import { MainMailboxCard } from "./MainMailboxCard";
 import { SignatureEditor } from "./SignatureEditor";
 
@@ -48,7 +49,7 @@ function InboxCard({ inbox, isAdmin, showOwner, defaultCap, onChange }: { inbox:
       title={inbox.email}
       icon={<Inbox aria-hidden className="size-4 text-fg-muted" />}
       status={<Badge tone={status.tone}>{status.label}</Badge>}
-      description={showOwner ? inbox.owner.name : undefined}
+      description={[showOwner ? inbox.owner.name : null, inbox.kind === "alias" ? `Alias, sent through ${inbox.sends_through ?? "the main mailbox"}` : null].filter(Boolean).join(" · ") || undefined}
       actions={
         <>
           {isAdmin && inbox.status === "paused" ? (
@@ -153,11 +154,14 @@ export function InboxesSection({ me }: SectionProps) {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <p className="min-w-0 flex-1 basis-72 text-sm text-fg-muted">
-          Campaign email goes from up to {most} inboxes of your own{domains.length ? `, on ${domains.join(" or ")}` : ""}. A new inbox warms up for 21 days outside the CRM before it can send. Your main mailbox stays connected as it is.
+          Campaign email goes from up to {most} inboxes of your own{domains.length ? `, on ${domains.join(" or ")}` : ""}: a separate Google login, or an alias of your beacon.li mailbox. A new inbox warms up for 21 days outside the CRM before it can send. Your main mailbox stays connected as it is.
         </p>
-        <Button variant="primary" data-tour="inbox-connect" disabled={Boolean(blocked) || connecting} title={blocked ?? undefined} onClick={() => void connect()}>
-          <Plus aria-hidden className="size-4" /> {connecting ? "Opening Google…" : "Connect an inbox"}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <AliasPicker blocked={blocked} onAdded={(next) => queryClient.setQueryData(getGetOutreachInboxesQueryKey(), next)} />
+          <Button variant="primary" data-tour="inbox-connect" disabled={Boolean(blocked) || connecting} title={blocked ?? undefined} onClick={() => void connect()}>
+            <Plus aria-hidden className="size-4" /> {connecting ? "Opening Google…" : "Connect an inbox"}
+          </Button>
+        </div>
       </div>
       {blocked ? <p className="text-sm text-fg-muted">{blocked}</p> : null}
       <MainMailboxCard />

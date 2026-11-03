@@ -6,6 +6,7 @@ export interface SendingFromValue {
   email: string | null;
   note?: string | null;
   signature?: string | null;
+  inbox_id?: string | null;
 }
 
 /** Top right of every email box: the address it really goes from, and whether that's the rep's own email or an outreach inbox. */

@@ -58,11 +58,14 @@ def _wait(draft: OutreachDraftRecord, note: str, now: datetime, *, full: bool = 
 class _Book:
     """What each inbox has on each day. A day is the workspace's, as that's how the cap is counted when an email is taken."""
 
-    def __init__(self, conf: dict[str, Any], outreach: dict[str, Any], now: datetime) -> None:
+    def __init__(self, conf: dict[str, Any], outreach: dict[str, Any], now: datetime, inboxes: Iterable[OutreachInboxRecord] = ()) -> None:
         self.conf, self.outreach, self.now = conf, outreach, now
         self.today = limits.today_of(conf, now)
+        self.inboxes = list(inboxes)
         self.taken: dict[uuid.UUID, list[datetime]] = {}
         self.on_day: Counter[tuple[uuid.UUID, date]] = Counter()
+        # Aliases of one main mailbox share its daily limit (spec 49.4).
+        self.on_mailbox: Counter[tuple[Any, date]] = Counter()
 
     def _day(self, moment: datetime) -> date:
         return max(limits.today_of(self.conf, moment), self.today)
@@ -70,11 +73,17 @@ class _Book:
     def room(self, inbox: OutreachInboxRecord, moment: datetime) -> int:
         day = self._day(moment)
         cap = limits.room(inbox, self.outreach, self.now, self.today) if day == self.today else limits.cap_today(inbox, self.outreach, moment)
-        return cap - self.on_day[(inbox.id, day)]
+        left = cap - self.on_day[(inbox.id, day)]
+        if (mailbox := limits.mailbox_of(inbox)) is None:
+            return left
+        shared = int(self.outreach["alias_mailbox_cap"]) - (limits.mailbox_used(self.inboxes, mailbox, self.today) if day == self.today else 0)
+        return min(left, shared - self.on_mailbox[(mailbox, day)])
 
     def hold(self, inbox: OutreachInboxRecord, moment: datetime) -> None:
         insort(self.taken.setdefault(inbox.id, []), moment)
         self.on_day[(inbox.id, self._day(moment))] += 1
+        if (mailbox := limits.mailbox_of(inbox)) is not None:
+            self.on_mailbox[(mailbox, self._day(moment))] += 1
 
     def still_good(self, inbox: OutreachInboxRecord, moment: datetime, tz: ZoneInfo, window: timing.Window) -> bool:
         """A time already given holds while it's inside their hours and that day has room. Anything late goes next, so it's judged as of now."""
@@ -136,7 +145,7 @@ async def plan(session: AsyncSession, now: datetime) -> int:
     conf = await engine.settings(session)
     outreach = outreach_settings(conf)
     inboxes = {inbox.id: inbox for inbox in (await session.scalars(select(_i))).all()}
-    book = _Book(conf, outreach, now)
+    book = _Book(conf, outreach, now, inboxes.values())
     await _check_placed(session, book, inboxes, conf, now)
     rows = (await session.execute(
         select(_d, _e, SequenceRecord, RunRecord).join(_e, _e.id == _d.enrollment_id).join(SequenceRecord, SequenceRecord.id == _e.sequence_id).outerjoin(RunRecord, RunRecord.id == _d.run_id)
@@ -166,6 +175,9 @@ async def plan(session: AsyncSession, now: datetime) -> int:
                 _wait(draft, INBOX_DOWN, now)
                 continue
             choices = [inbox]
+        elif (chosen := inboxes.get(draft.chosen_inbox_id)) is not None and chosen.user_id == enrollment.sender_id and limits.cap_today(chosen, outreach, now) > 0:
+            # The rep chose its From on the card (spec 49.6). When that one's full, it waits for it, as a sticky one would.
+            choices = [chosen]
         else:
             choices = [inbox for inbox in inboxes.values() if inbox.user_id == enrollment.sender_id and limits.cap_today(inbox, outreach, now) > 0]
             if not choices:
