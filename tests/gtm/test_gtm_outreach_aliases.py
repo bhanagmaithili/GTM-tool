@@ -228,6 +228,7 @@ async def test_a_reply_to_the_alias_is_matched_through_the_main_mailbox_with_no_
     assert (await fresh(db_session, enrollment)).status == "stopped"
     # The outreach inboxes' own reader never touches an alias, so it never asks Google for a token it hasn't got.
     assert (await inbox_sync.run_sync(sessions_of(db_session), gmail, moment(hour=16)))["inboxes"] == 0
+    assert (await alias_of(db_session, rep)).sent_7d == 1  # Its week's counts are still kept there.
 
 
 async def test_a_reply_is_matched_by_to_or_delivered_to_then_by_sender(db_session, gmail):

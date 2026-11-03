@@ -235,4 +235,10 @@ async def run_sync(sessions: Any, gmail: Gmail, now: datetime) -> dict[str, int]
                 await session.rollback()
                 failed += 1
                 logger.exception("Reading outreach inbox %s failed", inbox_id)
+    # Aliases are read by their main mailbox's sync. Their week's counts, and the bounce pause, are kept here all the same.
+    async with sessions() as session:
+        outreach = outreach_settings(await engine.settings(session))
+        for alias in (await session.scalars(select(_i).where(_i.kind == "alias", _i.status != INBOX_DISCONNECTED).with_for_update(skip_locked=True))).all():
+            await inbox_health.refresh(session, alias, outreach, now)
+        await session.commit()
     return {"inboxes": len(ids), "messages": read, "failed": failed}
