@@ -95,7 +95,9 @@ def _link(row: Any, ref: tuple[str, uuid.UUID, str] | None) -> str | None:
     # A brief is filed under its deal, and opens on the meeting it's for.
     if row.type == BELL_BRIEF and (meeting := _uuid(payload.get("meeting_id"))):
         return f"/meetings/{meeting}"
-    if row.type == "meddpicc_behind" and ref is not None:
+    if row.type == "meddpicc_pending" and ref is not None:
+        return f"{ref[2]}{ref[1]}?tab=meddpicc&pending=1"
+    if row.type in ("meddpicc_behind", "meddpicc_request", "meddpicc_request_answered") and ref is not None:
         return f"{ref[2]}{ref[1]}?tab=meddpicc"
     if ref is not None:
         return f"{ref[2]}{ref[1]}"

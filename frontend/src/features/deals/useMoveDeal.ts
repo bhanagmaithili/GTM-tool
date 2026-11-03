@@ -8,14 +8,6 @@ import { toast } from "@/shared/ui";
 import type { StageNoteBody } from "./stageClose";
 import { useRefreshDeals } from "./useRefreshDeals";
 
-export interface GateNote {
-  key: string;
-  level: number;
-  notes: string;
-  /** The dimension's level before the move: a gate can only raise it. */
-  current: number;
-}
-
 export interface Move {
   dealId: string;
   dealName: string;
@@ -30,7 +22,8 @@ export interface Move {
   stageNote?: StageNoteBody | null;
   /** A spoken stage note: kept first, so the move can say which recording it is. */
   audio?: Blob | null;
-  notes?: GateNote[];
+  /** The Head of Sales letting a move through that's short of the stage's MEDDPICC: their approval, or their Move anyway. */
+  override?: { requestId?: string; note?: string; moveAnywayReason?: string };
   /** The deal's use cases after the move, when the stage asks for them. */
   useCases?: string[];
   /** The deal's value, when the stage needs one and the deal had none. */
@@ -48,9 +41,9 @@ export async function addToAccount(accountId: string, useCases: string[]) {
 
 /**
  * Record the first-year ACV first (the AE can't change it once the deal is won,
- * so a refusal stops the move), then move, then save the gate's evidence and
- * use cases. A refused move changes nothing else; evidence that fails after a
- * move says so, so the rep can add it from the deal.
+ * so a refusal stops the move), then move, then save the use cases. A refused
+ * move changes nothing else. MEDDPICC is saved before, in the dialog: the move
+ * checks it.
  */
 export function useMoveDeal() {
   const refresh = useRefreshDeals();
@@ -63,21 +56,13 @@ export function useMoveDeal() {
       }
       const audioId = move.audio && move.stageNote ? (await uploadStageNoteAudio(move.audio)).audio_id : undefined;
       const stageNote = move.stageNote ? { ...move.stageNote, ...(audioId ? { audio_id: audioId } : {}) } : null;
-      await moveDeal(move.dealId, move.to, move.reason, move.reasonDetail, { doNotTarget: move.doNotTarget, doNotTargetReason: move.doNotTargetReason, revisitDate: move.revisitDate, stageNote });
-      const filled = (move.notes ?? []).filter((note) => note.notes.trim());
-      const qualification = filled.length
-        ? {
-            meddpicc: Object.fromEntries(filled.filter((note) => note.level > note.current).map((note) => [note.key, note.level])),
-            meddpicc_details: Object.fromEntries(filled.map((note) => [note.key, { notes: note.notes.trim(), updated_at: new Date().toISOString() }])),
-          }
-        : null;
+      const override = { meddpiccRequestId: move.override?.requestId, meddpiccNote: move.override?.note, moveAnywayReason: move.override?.moveAnywayReason };
+      await moveDeal(move.dealId, move.to, move.reason, move.reasonDetail, { doNotTarget: move.doNotTarget, doNotTargetReason: move.doNotTargetReason, revisitDate: move.revisitDate, stageNote, ...override });
       try {
-        if (qualification || move.useCases) {
-          await updateDeal(move.dealId, { ...(qualification ? { qualification } : {}), ...(move.useCases ? { use_case: move.useCases } : {}) });
-        }
+        if (move.useCases) await updateDeal(move.dealId, { use_case: move.useCases });
         if (move.useCases?.length && move.accountId) await addToAccount(move.accountId, move.useCases).catch(() => undefined);
       } catch {
-        toast.warning("Moved, but the notes didn't save", { description: "Add the MEDDPICC evidence from the deal page." });
+        toast.warning("Moved, but the use cases didn't save", { description: "Add them from the deal page." });
       }
       return move;
     },

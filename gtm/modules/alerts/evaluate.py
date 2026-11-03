@@ -10,7 +10,6 @@ from sqlalchemy import Boolean, DateTime, String, column, func, select, table
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.dealcycle import qualification
 from gtm.modules.deals import stages as deal_stages
 from gtm.modules.intake import routing as intake_routing
 from gtm.modules.intake.models import InboundLeadRecord
@@ -153,20 +152,6 @@ async def meeting_follow_up_missing(run: Run, s: dict[str, Any]) -> list[Alert]:
     return out
 
 
-async def meddpicc_behind(run: Run, s: dict[str, Any]) -> list[Alert]:
-    latest = run.naive_now - timedelta(hours=float(s["after_hours"]))
-    out = []
-    for row in await qualification.behind_on_all(run.session, run.naive_now, run.naive_now - timedelta(days=float(s["catch_up_days"]))):
-        if row.at > latest:
-            continue
-        since = f"hasn't been updated since {row.looked_at:%d %b}" if row.looked_at else "hasn't been filled in yet"
-        more = f" and {len(row.gaps) - 3} more" if len(row.gaps) > 3 else ""
-        body = f"{row.happened} on {row.at:%d %b}, and MEDDPICC {since}. Still open: {', '.join(row.gaps[:3])}{more}."
-        out += [Alert(user, "meddpicc_behind", f"Update MEDDPICC on {row.deal.name}", body, f"alert:meddpicc:{row.deal.id}:{_week(run.local.date())}", {"deal_id": str(row.deal.id)})
-                for user in _to(run, [row.deal.assigned_to_id])]  # fmt: skip
-    return out
-
-
 async def deal_review_due(run: Run, s: dict[str, Any]) -> list[Alert]:
     # Opportunities, as the comp plan means it: the plan's qualified stages, not prospecting ones, after the plan's "Deal review after".
     pipeline = await deal_stages.load(run.session)
@@ -292,7 +277,6 @@ CHECKS = {
     "lead_waiting": lead_waiting,
     "first_meeting_unmarked": first_meeting_unmarked,
     "meeting_follow_up_missing": meeting_follow_up_missing,
-    "meddpicc_behind": meddpicc_behind,
     "deal_review_due": deal_review_due,
     "pipeline_coverage_low": pipeline_coverage_low,
     "sdr_behind_pace": sdr_behind_pace,

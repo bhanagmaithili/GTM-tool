@@ -1,4 +1,4 @@
-import { Flame, ListFilter } from "lucide-react";
+import { ClipboardCheck, Clock, Flame, ListFilter } from "lucide-react";
 import { useState } from "react";
 
 import { ENGAGEMENT_STATES } from "@/features/engagement/states";
@@ -101,6 +101,12 @@ export function DealsToolbar({ state, update, reset, hasFilters, options, team, 
       ) : null}
       <Button variant={state.high_intent ? "secondary" : "ghost"} size="sm" aria-pressed={state.high_intent} onClick={() => update({ high_intent: !state.high_intent })}>
         <Flame /> High intent only
+      </Button>
+      <Button variant={state.meddpicc_pending ? "secondary" : "ghost"} size="sm" aria-pressed={state.meddpicc_pending} data-tour="filter-meddpicc-pending" onClick={() => update({ meddpicc_pending: !state.meddpicc_pending })}>
+        <ClipboardCheck /> MEDDPICC pending
+      </Button>
+      <Button variant={state.waiting_on_head_of_sales ? "secondary" : "ghost"} size="sm" aria-pressed={state.waiting_on_head_of_sales} onClick={() => update({ waiting_on_head_of_sales: !state.waiting_on_head_of_sales })}>
+        <Clock /> Waiting on Head of Sales
       </Button>
       <Button variant="ghost" size="sm" aria-expanded={more} onClick={() => setMore(!more)}>
         <ListFilter /> {more ? "Fewer filters" : hidden ? `More filters · ${hidden}` : "More filters"}

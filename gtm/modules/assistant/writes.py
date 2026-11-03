@@ -19,13 +19,14 @@ from gtm.modules.assistant.models import ActionRecord
 from gtm.modules.assistant.toolkit import Tool, ToolContext
 from gtm.modules.deals import record
 from gtm.modules.deals import stages as deal_stages
+from gtm.modules.deals.models import DealRecord
+from gtm.modules.meddpicc import readiness
 from gtm.modules.meetings import api as meetings
 from gtm.modules.prospects import service as prospects
 from gtm.platform.errors import BadRequest
 from gtm.platform.picklists import options
 
 PENDING = "Shown to the user as a card with Apply. Nothing has changed yet: don't say it's done. Mention it in one line at most."
-DIMENSIONS = ("metrics", "economic_buyer", "decision_criteria", "decision_process", "paper_process", "identify_pain", "champion", "competition")
 
 
 async def _card(ctx: ToolContext, kind: str, title: str, lines: list[str], payload: dict[str, Any]) -> dict[str, Any]:
@@ -92,7 +93,7 @@ async def propose_task(ctx: ToolContext, p: TaskParams) -> dict[str, Any]:
 
 
 class Evidence(BaseModel):
-    dimension: Literal["metrics", "economic_buyer", "decision_criteria", "decision_process", "paper_process", "identify_pain", "champion", "competition"]
+    dimension: Literal["metrics", "economic_buyer", "decision_criteria", "decision_process", "paper_process", "identify_pain", "champion", "competition", "compelling_event", "budget"]
     notes: str = Field(min_length=5, max_length=1500, description="What was learned, from what source.")
     level: int | None = Field(None, ge=1, le=3, description="1 Identified, 2 Validated, 3 Confirmed; only to raise it.")
 
@@ -122,10 +123,6 @@ async def propose_deal_update(ctx: ToolContext, p: DealParams) -> dict[str, Any]
         reason = _pick(p.close_reason, await _values(ctx, "deal", "close_reason"), "close reason")
         if (rules.get("requires_close_reason") or stage in ("closed_lost", "not_a_fit", "cold")) and not reason:
             raise BadRequest(f"Moving to {settings.label(stage)} needs a close reason: ask the user which.")
-        have = {d.key for d in deal.meddpicc.dimensions if d.notes or d.summary}
-        missing = [key for key in DIMENSIONS if rules.get(f"gate_{key}") and key not in have and key not in {e.dimension for e in p.evidence}]
-        if missing:
-            raise BadRequest(f"{settings.label(stage)} needs MEDDPICC evidence for {', '.join(missing)}: include it in evidence, or ask the user.")
         cases = [_pick(case, await _values(ctx, "deal", "use_case"), "use case") for case in p.use_cases]
         if rules.get("requires_use_case") and not (deal.use_case or cases):
             raise BadRequest(f"{settings.label(stage)} needs a use case: ask the user which.")
@@ -137,6 +134,10 @@ async def propose_deal_update(ctx: ToolContext, p: DealParams) -> dict[str, Any]
             raise BadRequest("The deal has no value yet: ask the user for it too, since its first-year ACV can't be more than that.")
         if p.first_year_acv is not None and p.first_year_acv > (p.value if p.value is not None else deal.value or 0):
             raise BadRequest("The first-year ACV can't be more than the deal's value: check both with the user.")
+        stored = await ctx.session.get(DealRecord, deal.id)
+        if short := readiness.shortfalls(stored.qualification if stored else None, await readiness.load(ctx.session), deal.stage, stage):
+            raise BadRequest(f"{settings.label(stage)} needs more MEDDPICC first: {'; '.join(item.problem() for item in short)}. Don't move it: tell the user what's short."
+                             " They set the levels on the deal's MEDDPICC tab, or ask the Head of Sales from the move dialog. You can still record evidence without a stage.")
         payload.update(stage=stage, stage_label=settings.label(stage), reason=reason, reason_detail=p.close_reason_detail,
                        use_cases=sorted({*deal.use_case, *cases}) if cases else None, first_year_acv=p.first_year_acv)  # fmt: skip
         lines.append(f"Stage: {settings.label(deal.stage)} → {settings.label(stage)}" + (f" ({reason})" if reason else ""))

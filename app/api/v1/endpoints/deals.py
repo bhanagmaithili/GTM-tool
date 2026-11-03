@@ -31,7 +31,8 @@ from gtm.modules.deals.stage_notes import StageNoteIn
 from gtm.modules.deals.origin import CHOSEN_BY_A_REP, source_of
 from gtm.modules.deals.stages import load as load_pipeline
 from gtm.modules.intent.vocabulary import ACTIVE_STAGES
-from gtm.platform.errors import Unprocessable
+from gtm.modules.meddpicc import readiness as meddpicc_readiness, requests as meddpicc_requests
+from gtm.platform.errors import Problem, Unprocessable
 from app.services.deal_stages import get_configured_deal_stage_ids, get_configured_default_deal_stage
 from app.services.json_merge_patch import merge_patch
 from app.services.meddpicc_assist import generate_meddpicc_assist
@@ -221,6 +222,47 @@ async def _check_stage_note(session, user, to_stage: str, given: object, today: 
         raise ValidationError(f"The stage note isn't right: {error.errors()[0]['msg']}") from None
     except Unprocessable as problem:
         raise ValidationError(str(problem.detail)) from None
+
+
+async def _check_meddpicc(
+    session,
+    user,
+    deal: Deal,
+    to_stage: str,
+    at: datetime,
+    *,
+    qualification: object = None,
+    request_id: UUID | None = None,
+    note: str | None = None,
+    move_anyway_reason: str | None = None,
+) -> None:
+    """What the stage asks of MEDDPICC (Settings → Pipeline → Stage rules), refused in the legacy error shape.
+
+    Moving backward or into a closed stage asks nothing. The Head of Sales' approval of a request, or their own Move
+    anyway with a reason, lets a short move through; either is kept with the move. ``qualification`` is the one this
+    same write saves, when it edits it."""
+    gates = await meddpicc_readiness.load(session)
+    short = meddpicc_readiness.shortfalls(deal.qualification if qualification is None else qualification, gates, deal.stage, to_stage)
+    try:
+        if request_id is not None:
+            await meddpicc_requests.approve_for_move(session, user_id=user.id, role=user.role, deal_id=deal.id, to_stage=to_stage, request_id=request_id, note=note, now=at)
+            return
+        if short and move_anyway_reason is not None:
+            await meddpicc_requests.move_anyway(session, user_id=user.id, role=user.role, deal_id=deal.id, from_stage=deal.stage, to_stage=to_stage, short=short, reason=move_anyway_reason, now=at)
+            return
+    except Problem as problem:
+        raise ValidationError(str(problem.detail or problem)) from None
+    if short:
+        raise ValidationError(f"{gates.label(to_stage)} needs more MEDDPICC first: {'; '.join(item.problem() for item in short)}. Update it, or ask the Head of Sales.")
+
+
+async def _check_meddpicc_bulk(session, deals: list[Deal], to_stage: str) -> None:
+    """A bulk move goes all at once or not at all, so one deal short of the stage's MEDDPICC stops it, and says which."""
+    gates = await meddpicc_readiness.load(session)
+    short = [deal.name for deal in deals if meddpicc_readiness.shortfalls(deal.qualification, gates, deal.stage, to_stage)]
+    if short:
+        names = ", ".join(short[:5]) + (f" and {len(short) - 5} more" if len(short) > 5 else "")
+        raise ValidationError(f"{gates.label(to_stage)} needs more MEDDPICC than {len(short)} of these have: {names}. Move those one at a time, to update them or ask the Head of Sales.")
 
 
 def _queue_stage_note_transcript(given: StageNoteIn | None) -> None:
@@ -769,6 +811,7 @@ async def bulk_update_deals(
                 valid_cache[deal.pipeline_type] = await _valid_stages(session, deal.pipeline_type)
             if payload.stage not in valid_cache[deal.pipeline_type]:
                 raise ValidationError(f"Invalid stage. Must be one of: {sorted(valid_cache[deal.pipeline_type])}")
+        await _check_meddpicc_bulk(session, [deal for deal in deals_by_id.values() if deal.stage != payload.stage], payload.stage)
         stage_note = await _check_stage_note(session, _user, payload.stage, payload.stage_note, now.date())
         if stage_note is None:
             _normalize_close_reason(payload.stage, payload.reason, payload.reason_detail)
@@ -984,6 +1027,7 @@ async def update_deal(
     # history row (the drift stage-history analytics cannot detect).
     stage_note = None
     if stage_changed:
+        await _check_meddpicc(session, _user, deal, update_data["stage"], now, qualification=update_data.get("qualification", deal.qualification))
         stage_note = await _check_stage_note(session, _user, update_data["stage"], stage_note_body, now.date())
         update_data.update(
             await _begin_stage_transition(
@@ -1119,6 +1163,11 @@ class DealStageMoveRequest(BaseModel):
     stage_note: Optional[StageNoteIn] = None
     # Set by Zippy when a person applies its suggestion. Agents' moves are exempt from the note, and the history says who moved it.
     via: Optional[Literal["zippy"]] = None
+    # The Head of Sales approving a request to move a deal that's short of the stage's MEDDPICC, with an optional note.
+    meddpicc_request_id: Optional[UUID] = None
+    meddpicc_note: Optional[str] = None
+    # The Head of Sales or an admin moving a deal although it's short, and why.
+    move_anyway_reason: Optional[str] = None
 
 
 def _stage_alert_recipients(configured: object) -> list[str]:
@@ -1310,6 +1359,7 @@ async def move_stage(
 
     transition_at = datetime.utcnow()
     source = "zippy" if body.via == "zippy" else "stage_move"
+    await _check_meddpicc(session, _user, deal, new_stage, transition_at, request_id=body.meddpicc_request_id, note=body.meddpicc_note, move_anyway_reason=body.move_anyway_reason)
     stage_note = None if body.via == "zippy" else await _check_stage_note(session, _user, new_stage, body.stage_note, transition_at.date())
     update_data = await _begin_stage_transition(
         session,

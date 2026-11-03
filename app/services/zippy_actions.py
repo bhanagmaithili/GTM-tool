@@ -265,6 +265,12 @@ async def apply_deal_update(session: AsyncSession, *, user, action: dict) -> dic
     close_reason = payload.get("close_reason")
     if new_stage in REASON_REQUIRED_STAGES and close_reason not in CLOSE_REASONS:
         raise ActionError(f"Moving a deal to {new_stage} needs a close reason.")
+    if new_stage:
+        from gtm.modules.meddpicc import readiness
+
+        gates = await readiness.load(session)
+        if short := readiness.shortfalls(deal.qualification, gates, previous_stage, new_stage):
+            raise ActionError(f"{gates.label(new_stage)} needs more MEDDPICC first: {'; '.join(item.problem() for item in short)}. Update it on the deal, or move it from the deal page to ask the Head of Sales.")
 
     if "next_step" in payload:
         next_step = _normalize_text(payload.get("next_step"))

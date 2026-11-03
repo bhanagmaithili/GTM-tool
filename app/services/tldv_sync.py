@@ -887,14 +887,18 @@ async def sync_tldv_meeting(
         await refresh_system_tasks_for_entity(session, "contact", contact_id)
     if deal and deal.id:
         await refresh_system_tasks_for_entity(session, "deal", deal.id)
-        # A fresh transcript is the richest MEDDPICC evidence. Reps dismiss the
-        # incremental suggestions, so fill an empty deal's qualification straight
-        # from the conversation here (no-ops if it already has MEDDPICC signal).
+        # A fresh transcript is the richest MEDDPICC evidence, so Beacon AI reads
+        # what the deal's notes back now. It never sets a level: only the AE does
+        # (the auto-fill this replaces set them on deals that had none).
         try:
-            from app.services.meddpicc_assist import auto_fill_empty_meddpicc
-            await auto_fill_empty_meddpicc(session, deal)
+            from gtm.modules.deals.models import DealRecord
+            from gtm.modules.meddpicc import evidence
+
+            record = await session.get(DealRecord, deal.id)
+            if record is not None:
+                await evidence.read(session, record, datetime.utcnow(), user_id=None)
         except Exception:
-            logger.exception("tldv_sync: MEDDPICC auto-fill failed for deal %s", deal.id)
+            logger.exception("tldv_sync: MEDDPICC read failed for deal %s", deal.id)
     await session.commit()
 
     return {

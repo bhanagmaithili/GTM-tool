@@ -61,12 +61,11 @@ RULES: list[RuleDef] = [
             "A held client meeting whose deal hasn't had its next step or stage updated since.",
             "The deal's AE.",
             [SettingField("after_hours", "Remind after", "number", 24, unit="hours", min=1, max=168)]),
-    RuleDef("meddpicc_behind", "MEDDPICC has fallen behind a deal",
-            "A meeting was held, the buyer emailed or the deal changed stage, and nobody has updated its MEDDPICC since. It's on the AE's My day straight away, and this alert follows if"
-            " it's still not done. Each deal is told at most once a week. Deals before Demo done don't count, and only what happened lately does, so switching it on doesn't send an old backlog.",
-            "The deal's AE.",
-            [SettingField("after_hours", "Remind after", "number", 24, unit="hours", min=1, max=168),
-             SettingField("catch_up_days", "Only what happened in the last", "number", 7, unit="days", min=1, max=30)], starts_on=True),
+    RuleDef("meddpicc_pending", "MEDDPICC is pending",
+            "Each morning, one reminder per AE listing their deals whose MEDDPICC is behind what the deal's stage asks (Settings → Pipeline → Stage rules):"
+            " a level below the stage's, or notes that don't back it. It repeats every day until each deal is caught up, and Open in CRM goes to the first"
+            " deal. Deals after Demo scheduled and before Closed Won count. The email is the deal cycle reminder's, in Settings → Notifications.",
+            "The deal's AE.", starts_on=True, on_event=True),
     # How long a deal sits first is the sales plan's "Deal review after" (Settings → Sales plan): the comp plan's number lives in one place.
     RuleDef("deal_review_due", "A deal has no stage progress",
             "An opportunity (a deal in the plan's qualified stages) that has sat in one stage for {stall_days} days, the sales plan's \"Deal review after\", goes to a deal"

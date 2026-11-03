@@ -1,20 +1,33 @@
-"""MEDDPICC that's fallen behind its deal: My day's row and the alert (owner's ask, 2026-11-02)."""
+"""MEDDPICC behind what its stage asks: My day's rows, the morning's one reminder per AE, and Beacon AI's read of the notes (owner's ask, 2026-11-02)."""
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 
-from gtm.modules.alerts.engine import due_alerts
+from sqlalchemy import text
+
 from gtm.modules.deals.models import DealRecord
-from gtm.modules.deals.vocabulary import MEDDPICC_FIELDS
-from tests.gtm.factories import add_activity, bearer, make_account, make_deal, make_user, token_for
+from gtm.modules.meddpicc import digest, evidence, readiness
+from gtm.platform import ai
+from tests.gtm.factories import bearer, make_account, make_deal, make_user, token_for
 
 
 def ago(**delta) -> datetime:
     return datetime.now(UTC).replace(tzinfo=None) - timedelta(**delta)
 
 
-async def _their_email(session, deal_id, **delta) -> None:
-    await add_activity(session, deal_id=deal_id, type="email", source="gmail", email_from="dana@buyer.example", email_to="ada@beacon.li", created_at=ago(**delta))
+class FakeAi:
+    """Claude's messages.create, saying what the notes back and keeping what it was asked."""
+
+    def __init__(self, items: dict | None = None):
+        self.calls: list[dict] = []
+        self.items = items or {"identify_pain": {"supports": 2, "why": "Dana said onboarding takes 90 days and costs them two hires.", "sources": ["Call, 2026-10-30"]}}
+        self.messages = self
+
+    async def create(self, **request):
+        self.calls.append(request)
+        usage = SimpleNamespace(input_tokens=900, output_tokens=120, cache_read_input_tokens=0, cache_creation_input_tokens=0)
+        return SimpleNamespace(content=[SimpleNamespace(type="tool_use", input={"items": self.items})], usage=usage)
 
 
 async def _scene(session):
@@ -29,75 +42,105 @@ async def _mine(api, user, role="ae") -> list[dict]:
     return response.json()["meddpicc"]
 
 
-async def test_my_day_asks_the_ae_for_what_the_stage_needs_first_and_leaves_the_sdr_out_of_it(api, db_session):
+def _read(levels: dict[str, int]) -> dict:
+    """The AE's levels and notes, read an hour later by Beacon AI and found to back them."""
+    notes = {key: {"notes": f"What shows {key}", "updated_at": ago(hours=5).isoformat()} for key in levels}
+    return {"meddpicc": levels, "meddpicc_details": notes, "meddpicc_evidence": {"read_at": ago(hours=1).isoformat(), "key": "k", "items": {key: {"supports": level, "why": "Shown on the call"} for key, level in levels.items()}}}
+
+
+async def test_my_day_lists_the_aes_deals_behind_their_stage_furthest_first_and_leaves_the_sdr_out(api, db_session):
     ae, sdr, account = await _scene(db_session)
-    written = {"meddpicc": {"metrics": 2}, "meddpicc_details": {"metrics": {"notes": "A 40% cut in onboarding time", "updated_at": ago(days=10).isoformat()}}}
-    deal = await make_deal(db_session, account, stage="qualified_lead", assigned_to_id=ae, sdr_id=sdr, stage_entered_at=ago(days=20), qualification=written)
-    too_early = await make_deal(db_session, account, name="Early", stage="demo_scheduled", assigned_to_id=ae, stage_entered_at=ago(days=20))
-    prospecting = await make_deal(db_session, account, name="Parked", stage="reprospect", assigned_to_id=ae, stage_entered_at=ago(days=20))
-    closed = await make_deal(db_session, account, name="Won", stage="closed_won", assigned_to_id=ae, stage_entered_at=ago(days=20))
-    for each in (deal, too_early, prospecting, closed):
-        await _their_email(db_session, each, hours=2)
+    demo = await make_deal(db_session, account, name="Demo", stage="demo_done", assigned_to_id=ae, sdr_id=sdr, stage_entered_at=ago(days=3))
+    poc = await make_deal(db_session, account, name="Poc", stage="poc_wip", assigned_to_id=ae, stage_entered_at=ago(days=8))
+    await make_deal(db_session, account, name="Caught up", stage="demo_done", assigned_to_id=ae, qualification=_read({"identify_pain": 1}))
+    await make_deal(db_session, account, name="Too early", stage="demo_scheduled", assigned_to_id=ae)
+    await make_deal(db_session, account, name="Won", stage="closed_won", assigned_to_id=ae)
 
     rows = await _mine(api, ae)
-    assert [row["deal_id"] for row in rows] == [str(deal)]
-    assert rows[0]["happened"] == "Email from them" and rows[0]["looked_at"] is not None
-    # Qualified lead asks for pain and competition; then what's not started; what's only unconfirmed comes last.
-    assert rows[0]["gaps"][:2] == ["Identified Pain", "Competition"] and rows[0]["gaps"][-1] == "Metrics"
+    assert [row["deal_id"] for row in rows] == [str(poc), str(demo)]
+    assert rows[1]["happened"] == "Moved to DEMO DONE" and rows[1]["gaps"] == ["Identified Pain: Identified needed, you have Not started"]
+    assert "Champion: Validated needed, you have Not started" in rows[0]["gaps"]
     assert await _mine(api, sdr, "sdr") == []
 
 
-async def test_it_goes_when_someone_looks_and_comes_back_when_more_happens(api, db_session):
+async def test_the_morning_reminder_lists_each_aes_pending_deals_once_a_day_and_opens_the_first(monkeypatch, db_session):
+    monkeypatch.setattr(ai, "claude_client", lambda: None)  # the morning's reads have their own test
     ae, _, account = await _scene(db_session)
-    deal_id = await make_deal(db_session, account, stage="demo_done", assigned_to_id=ae, stage_entered_at=ago(days=20))
-    await _their_email(db_session, deal_id, hours=5)
-    assert len(await _mine(api, ae)) == 1
+    other = await make_user(db_session, role="ae", name="Bea")
+    poc = await make_deal(db_session, account, name="Poc", stage="poc_wip", assigned_to_id=ae)
+    demo = await make_deal(db_session, account, name="Demo", stage="demo_done", assigned_to_id=ae)
+    await make_deal(db_session, account, name="Theirs", stage="demo_done", assigned_to_id=other, qualification=_read({"identify_pain": 1}))
+    morning = datetime(2026, 11, 4, 14, 30)  # 06:30 PT
 
-    deal = await db_session.get(DealRecord, deal_id)
-    deal.qualification = {"meddpicc": {"champion": 1}, "meddpicc_reviewed_at": ago(hours=1).isoformat() + "Z"}  # a level changed, or "Nothing new"
+    assert await digest.morning(db_session, datetime(2026, 11, 4, 13, 30), allowed=True) == {"reads": 0, "sent": 0}  # 05:30 PT: not yet
+    assert (await digest.morning(db_session, morning, allowed=True))["sent"] == 1
+    rows = (await db_session.execute(text("SELECT user_id, title, body, action_payload, dismissed_at FROM notifications WHERE type = 'meddpicc_pending' ORDER BY created_at"))).all()
+    assert [(row.user_id, row.title) for row in rows] == [(ae, "MEDDPICC pending on 2 deals")]
+    assert rows[0].body.startswith("- Poc (POC WIP): ") and "\n- Demo (DEMO DONE): Identified Pain: Identified needed, you have Not started" in rows[0].body
+    assert rows[0].action_payload == {"deal_id": str(poc)}
+    # Once a day: later the same morning nothing goes; the next morning it goes again, and yesterday's is put away.
+    assert (await digest.morning(db_session, morning + timedelta(hours=2), allowed=True))["sent"] == 0
+    deal = await db_session.get(DealRecord, demo)
+    deal.qualification = _read({"identify_pain": 1})
     await db_session.commit()
-    assert await _mine(api, ae) == []
-
-    await _their_email(db_session, deal_id, minutes=5)
-    assert len(await _mine(api, ae)) == 1
-
-    deal.qualification = {"meddpicc_details": {"champion": {"notes": "Dana is selling it internally", "updated_at": datetime.now(UTC).isoformat()}}}  # evidence written
-    await db_session.commit()
-    assert await _mine(api, ae) == []
+    assert (await digest.morning(db_session, morning + timedelta(days=1), allowed=True))["sent"] == 1
+    rows = (await db_session.execute(text("SELECT title, dismissed_at FROM notifications WHERE type = 'meddpicc_pending' ORDER BY created_at"))).all()
+    assert [row.title for row in rows] == ["MEDDPICC pending on 2 deals", "MEDDPICC pending on 1 deal"] and rows[0].dismissed_at is not None and rows[1].dismissed_at is None
 
 
-async def test_a_stage_move_counts_and_a_finished_or_long_quiet_deal_doesnt(api, db_session):
+async def test_the_reminder_stays_quiet_where_the_schedule_isnt_allowed_or_the_rule_is_off(api, db_session):
     ae, _, account = await _scene(db_session)
-    moved = await make_deal(db_session, account, name="Moved", stage="poc_agreed", assigned_to_id=ae, stage_entered_at=ago(hours=1))
-    fresh = ago(days=1).isoformat()
-    every_green = {"meddpicc": dict.fromkeys(MEDDPICC_FIELDS, 3), "meddpicc_details": {name: {"notes": "Confirmed", "updated_at": fresh} for name in MEDDPICC_FIELDS}}
-    await make_deal(db_session, account, name="All green", stage="poc_agreed", assigned_to_id=ae, stage_entered_at=ago(hours=1), qualification=every_green)
-    await make_deal(db_session, account, name="Long quiet", stage="poc_agreed", assigned_to_id=ae, stage_entered_at=ago(days=40))
-
-    rows = await _mine(api, ae)
-    assert [row["deal_id"] for row in rows] == [str(moved)]
-    assert rows[0]["happened"] == "Moved to POC AGREED" and rows[0]["looked_at"] is None
-    assert {"Metrics", "Champion", "Identified Pain", "Competition"} == set(rows[0]["gaps"][:4])
-
-
-async def test_the_alert_starts_on_waits_a_day_and_says_it_once_a_week(api, db_session):
+    await make_deal(db_session, account, name="Demo", stage="demo_done", assigned_to_id=ae)
+    morning = datetime(2026, 11, 4, 14, 30)
+    assert (await digest.morning(db_session, morning, allowed=False))["sent"] == 0
     admin = token_for(await make_user(db_session, role="admin"), "admin")
+    assert (await api.put("/api/v2/alerts/rules/meddpicc_pending", json={"enabled": False, "settings": {}}, headers=bearer(admin))).status_code == 200
+    assert (await digest.morning(db_session, morning, allowed=True))["sent"] == 0
+
+
+async def test_beacon_ai_reads_the_notes_against_the_definitions_once_per_change_and_never_sets_a_level(monkeypatch, db_session):
     ae, _, account = await _scene(db_session)
-    due = await make_deal(db_session, account, name="Acme - Beacon", stage="demo_done", assigned_to_id=ae, stage_entered_at=ago(days=20))
-    just_now = await make_deal(db_session, account, name="Just now", stage="demo_done", assigned_to_id=ae, stage_entered_at=ago(days=20))
-    backlog = await make_deal(db_session, account, name="Backlog", stage="demo_done", assigned_to_id=ae, stage_entered_at=ago(days=20))
-    await _their_email(db_session, due, hours=30)
-    await _their_email(db_session, just_now, hours=2)
-    await _their_email(db_session, backlog, days=10)
+    noted = {"meddpicc": {"identify_pain": 1}, "meddpicc_details": {"identify_pain": {"notes": "Dana: onboarding takes 90 days, two hires a year.", "updated_at": ago(hours=3).isoformat()}}}
+    deal_id = await make_deal(db_session, account, name="Acme - Beacon", stage="qualified_lead", assigned_to_id=ae, qualification=noted)
+    fake = FakeAi()
+    monkeypatch.setattr(ai, "claude_client", lambda: fake)
+    deal = await db_session.get(DealRecord, deal_id)
+    assert await evidence.read(db_session, deal, ago(hours=1), user_id=ae) is None
+    await db_session.commit()
+    [call] = fake.calls
+    assert "Dana: onboarding takes 90 days" in call["messages"][0]["content"] and "No specific numbers provided." in call["system"]
+    deal = await db_session.get(DealRecord, deal_id, populate_existing=True)
+    assert deal.qualification["meddpicc"] == {"identify_pain": 1}  # the AE's level, untouched
+    [pain, _] = readiness.check(deal.qualification, {"identify_pain": 2, "competition": 1})
+    assert (pain.state, pain.supports, pain.why) == ("level", 2, "Dana said onboarding takes 90 days and costs them two hires.")
+    cost = await db_session.scalar(text("SELECT count(*) FROM ai_calls WHERE feature = 'meddpicc.evidence'"))
+    assert cost == 1
 
-    alerts = [alert for alert in await due_alerts(db_session) if alert.kind == "meddpicc_behind"]
-    assert [(alert.user_id, alert.payload) for alert in alerts] == [(ae, {"deal_id": str(due)})]
-    alert = alerts[0]
-    assert alert.title == "Update MEDDPICC on Acme - Beacon"
-    assert alert.body.startswith("Email from them on ") and "hasn't been filled in yet. Still open: " in alert.body and alert.body.endswith("and 5 more.")
-    # One key per deal per week, however many emails come in that week.
-    await _their_email(db_session, due, hours=26)
-    assert [a.dedup_key for a in await due_alerts(db_session) if a.kind == "meddpicc_behind"] == [alert.dedup_key]
+    # Nothing changed: nothing is paid for again.
+    assert await evidence.read(db_session, deal, ago(), user_id=ae) is None and len(fake.calls) == 1
+    # The AE writes more: it's unread until the next read, which looks again.
+    deal.qualification = {**deal.qualification, "meddpicc_details": {"identify_pain": {"notes": "Dana and their CFO both said it costs two hires.", "updated_at": ago(minutes=1).isoformat()}}}
+    await db_session.commit()
+    assert readiness.stale(deal.qualification)
+    assert await evidence.read(db_session, deal, ago(), user_id=ae) is None and len(fake.calls) == 2
 
-    assert (await api.put("/api/v2/alerts/rules/meddpicc_behind", json={"enabled": False, "settings": {}}, headers=bearer(admin))).status_code == 200
-    assert not [a for a in await due_alerts(db_session) if a.kind == "meddpicc_behind"]
+
+async def test_with_no_ai_the_read_says_so_and_the_move_waits(monkeypatch, db_session):
+    ae, _, account = await _scene(db_session)
+    deal_id = await make_deal(db_session, account, stage="demo_done", assigned_to_id=ae, qualification={"meddpicc_details": {"identify_pain": {"notes": "They want faster go-lives."}}})
+    monkeypatch.setattr(ai, "claude_client", lambda: None)
+    assert await evidence.read(db_session, await db_session.get(DealRecord, deal_id), ago(), user_id=ae) == evidence.OFF
+
+
+async def test_each_morning_reads_again_only_the_deals_whose_notes_changed(monkeypatch, db_session):
+    ae, _, account = await _scene(db_session)
+    note = {"meddpicc_details": {"champion": {"notes": "Dana set up the call with their VP.", "updated_at": ago(days=2).isoformat()}}}
+    changed = await make_deal(db_session, account, name="Changed", stage="poc_wip", assigned_to_id=ae, qualification=note)
+    fake = FakeAi({"champion": {"supports": 2, "why": "Dana set up a call with their VP for us.", "sources": ["Rep's note"]}})
+    monkeypatch.setattr(ai, "claude_client", lambda: fake)
+    gates = await readiness.load(db_session)
+    assert await digest.refresh(db_session, gates, ago()) == 1 and len(fake.calls) == 1
+    # Read and unchanged since: the next morning doesn't pay for it again.
+    assert await digest.refresh(db_session, gates, ago()) == 0 and len(fake.calls) == 1
+    deal = await db_session.get(DealRecord, changed, populate_existing=True)
+    assert readiness.read_of(deal.qualification)[1]["champion"]["supports"] == 2

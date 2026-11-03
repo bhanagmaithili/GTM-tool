@@ -1,0 +1,433 @@
+{
+  "me": {
+    "role": "ae",
+    "is_admin": false,
+    "capabilities": [
+      "manage_own_pipeline"
+    ]
+  },
+  "reads": {
+    "/api/v2/deals/options": {
+      "stages": [
+        {
+          "id": "demo_done",
+          "label": "Demo done",
+          "group": "active",
+          "color": "blue"
+        },
+        {
+          "id": "qualified_lead",
+          "label": "Qualified lead",
+          "group": "active",
+          "color": "blue"
+        },
+        {
+          "id": "poc_agreed",
+          "label": "POC agreed",
+          "group": "active",
+          "color": "teal"
+        },
+        {
+          "id": "nurture",
+          "label": "Nurture",
+          "group": "closed",
+          "color": "gray"
+        }
+      ],
+      "stage_rules": [
+        {
+          "value": "nurture",
+          "label": "Nurture",
+          "flags": {
+            "needs_note": true
+          }
+        }
+      ],
+      "meddpicc_levels": [
+        {
+          "value": "0",
+          "label": "Not Started",
+          "color": "gray"
+        },
+        {
+          "value": "1",
+          "label": "Identified",
+          "color": "amber"
+        },
+        {
+          "value": "2",
+          "label": "Validated",
+          "color": "blue"
+        },
+        {
+          "value": "3",
+          "label": "Confirmed",
+          "color": "green"
+        }
+      ],
+      "meddpicc_dimensions": [
+        {
+          "value": "metrics",
+          "label": "Metrics"
+        },
+        {
+          "value": "economic_buyer",
+          "label": "Economic Buyer"
+        },
+        {
+          "value": "identify_pain",
+          "label": "Identified Pain"
+        },
+        {
+          "value": "champion",
+          "label": "Champion"
+        },
+        {
+          "value": "competition",
+          "label": "Competition"
+        },
+        {
+          "value": "compelling_event",
+          "label": "Compelling Event"
+        },
+        {
+          "value": "budget",
+          "label": "Budget"
+        }
+      ],
+      "meddpicc_definitions": [
+        {
+          "value": "metrics:1",
+          "label": "metrics",
+          "hint": "We know which numbers matter to them (time to go-live, hours per project, backlog). No specific numbers provided."
+        },
+        {
+          "value": "metrics:2",
+          "label": "metrics",
+          "hint": "The sponsor has given their current figures and a target, e.g. \"go-lives take 90 days, we want 45\"."
+        },
+        {
+          "value": "metrics:3",
+          "label": "metrics",
+          "hint": "The economic buyer or project sponsor has agreed the business case in writing."
+        },
+        {
+          "value": "compelling_event:1",
+          "label": "compelling_event",
+          "hint": "We know of a date or event that could make them act."
+        },
+        {
+          "value": "compelling_event:2",
+          "label": "compelling_event",
+          "hint": "The buyer has told us the event, its date, and what happens if they miss it."
+        },
+        {
+          "value": "compelling_event:3",
+          "label": "compelling_event",
+          "hint": "The economic buyer or project sponsor has agreed the event sets the timeline, and our plan works back from it."
+        },
+        {
+          "value": "budget:1",
+          "label": "budget",
+          "hint": "We know roughly what this costs them today, or where the money would come from."
+        },
+        {
+          "value": "budget:2",
+          "label": "budget",
+          "hint": "Someone on their side has said budget is available for this, with an amount or range and whose budget it is."
+        },
+        {
+          "value": "budget:3",
+          "label": "budget",
+          "hint": "The economic buyer has confirmed the budget is approved for this purchase, and it covers our price."
+        }
+      ]
+    },
+    "/api/v2/deals/{id}": {
+      "id": "00000000-0000-4000-8000-000000000091",
+      "name": "Northwind Health - Beacon",
+      "stage": "qualified_lead",
+      "account": {
+        "id": "00000000-0000-4000-8000-000000000081",
+        "name": "Northwind Health"
+      },
+      "value": 72000,
+      "currency": "USD",
+      "owner": {
+        "id": "00000000-0000-4000-8000-000000000011",
+        "name": "Ada"
+      },
+      "meddpicc_pending": [],
+      "meddpicc": {
+        "score": 25,
+        "forecast_category": "pipeline",
+        "green": 0,
+        "yellow": 6,
+        "red": 2,
+        "blockers": [
+          "Decision Criteria",
+          "Decision Process"
+        ],
+        "yellows": [],
+        "dimensions": [
+          {
+            "key": "metrics",
+            "label": "Metrics",
+            "level": 2,
+            "flag": "yellow",
+            "scored": true,
+            "notes": "Go-lives take 90 days today.",
+            "summary": null,
+            "updated_at": "2026-10-30T16:00:00Z",
+            "contact_name": null,
+            "ai_reason": null,
+            "ai_confidence": null,
+            "supports": 1,
+            "supports_why": "Dana gave the 90 days, but no target yet.",
+            "supports_sources": [
+              "Call, 2026-10-30"
+            ]
+          },
+          {
+            "key": "economic_buyer",
+            "label": "Economic Buyer",
+            "level": 1,
+            "flag": "yellow",
+            "scored": true,
+            "notes": "Priya Shah, VP Services, signs off.",
+            "summary": null,
+            "updated_at": "2026-10-30T16:00:00Z",
+            "contact_name": null,
+            "ai_reason": null,
+            "ai_confidence": null,
+            "supports": 1,
+            "supports_why": "Dana named Priya as the budget owner.",
+            "supports_sources": [
+              "Call, 2026-10-30"
+            ]
+          },
+          {
+            "key": "decision_criteria",
+            "label": "Decision Criteria",
+            "level": 0,
+            "flag": "red",
+            "scored": true,
+            "notes": null,
+            "summary": null,
+            "updated_at": null,
+            "contact_name": null,
+            "ai_reason": null,
+            "ai_confidence": null,
+            "supports": null,
+            "supports_why": null,
+            "supports_sources": []
+          },
+          {
+            "key": "decision_process",
+            "label": "Decision Process",
+            "level": 0,
+            "flag": "red",
+            "scored": true,
+            "notes": null,
+            "summary": null,
+            "updated_at": null,
+            "contact_name": null,
+            "ai_reason": null,
+            "ai_confidence": null,
+            "supports": null,
+            "supports_why": null,
+            "supports_sources": []
+          },
+          {
+            "key": "paper_process",
+            "label": "Paper Process",
+            "level": 0,
+            "flag": "red",
+            "scored": true,
+            "notes": null,
+            "summary": null,
+            "updated_at": null,
+            "contact_name": null,
+            "ai_reason": null,
+            "ai_confidence": null,
+            "supports": null,
+            "supports_why": null,
+            "supports_sources": []
+          },
+          {
+            "key": "identify_pain",
+            "label": "Identified Pain",
+            "level": 2,
+            "flag": "yellow",
+            "scored": true,
+            "notes": "Slow go-lives cost them two hires a year.",
+            "summary": null,
+            "updated_at": "2026-10-30T16:00:00Z",
+            "contact_name": null,
+            "ai_reason": null,
+            "ai_confidence": null,
+            "supports": 2,
+            "supports_why": "Dana and their CFO both described the cost.",
+            "supports_sources": [
+              "Call, 2026-10-30"
+            ]
+          },
+          {
+            "key": "champion",
+            "label": "Champion",
+            "level": 1,
+            "flag": "yellow",
+            "scored": true,
+            "notes": "Dana set up the demo.",
+            "summary": null,
+            "updated_at": "2026-10-30T16:00:00Z",
+            "contact_name": null,
+            "ai_reason": null,
+            "ai_confidence": null,
+            "supports": 1,
+            "supports_why": "Dana is engaged and moving things along.",
+            "supports_sources": [
+              "Call, 2026-10-30"
+            ]
+          },
+          {
+            "key": "competition",
+            "label": "Competition",
+            "level": 1,
+            "flag": "yellow",
+            "scored": true,
+            "notes": "Looking at doing nothing.",
+            "summary": null,
+            "updated_at": "2026-10-30T16:00:00Z",
+            "contact_name": null,
+            "ai_reason": null,
+            "ai_confidence": null,
+            "supports": 1,
+            "supports_why": "They're weighing the status quo.",
+            "supports_sources": [
+              "Call, 2026-10-30"
+            ]
+          },
+          {
+            "key": "compelling_event",
+            "label": "Compelling Event",
+            "level": 1,
+            "flag": "yellow",
+            "scored": false,
+            "notes": "New fiscal year in April.",
+            "summary": null,
+            "updated_at": "2026-10-30T16:00:00Z",
+            "contact_name": null,
+            "ai_reason": null,
+            "ai_confidence": null,
+            "supports": 1,
+            "supports_why": "April is mentioned, but nobody has said it sets the timeline.",
+            "supports_sources": [
+              "Call, 2026-10-30"
+            ]
+          },
+          {
+            "key": "budget",
+            "label": "Budget",
+            "level": 0,
+            "flag": "red",
+            "scored": false,
+            "notes": null,
+            "summary": null,
+            "updated_at": null,
+            "contact_name": null,
+            "ai_reason": null,
+            "ai_confidence": null,
+            "supports": null,
+            "supports_why": null,
+            "supports_sources": []
+          }
+        ]
+      }
+    },
+    "/api/v2/deals/{id}/readiness": {
+      "stage": "poc_agreed",
+      "stage_label": "POC agreed",
+      "exempt": false,
+      "ready": false,
+      "items": [
+        {
+          "key": "identify_pain",
+          "label": "Identified Pain",
+          "needed": 2,
+          "level": 2,
+          "supports": 2,
+          "why": "Dana and their CFO both described the cost.",
+          "state": "ok",
+          "problem": null
+        },
+        {
+          "key": "competition",
+          "label": "Competition",
+          "needed": 1,
+          "level": 1,
+          "supports": 1,
+          "why": "They're weighing the status quo.",
+          "state": "ok",
+          "problem": null
+        },
+        {
+          "key": "metrics",
+          "label": "Metrics",
+          "needed": 2,
+          "level": 2,
+          "supports": 1,
+          "why": "Dana gave the 90 days, but no target yet.",
+          "state": "notes",
+          "problem": "Metrics: Validated needed, the notes back Identified"
+        },
+        {
+          "key": "champion",
+          "label": "Champion",
+          "needed": 1,
+          "level": 1,
+          "supports": 1,
+          "why": "Dana is engaged and moving things along.",
+          "state": "ok",
+          "problem": null
+        },
+        {
+          "key": "economic_buyer",
+          "label": "Economic Buyer",
+          "needed": 1,
+          "level": 1,
+          "supports": 1,
+          "why": "Dana named Priya as the budget owner.",
+          "state": "ok",
+          "problem": null
+        },
+        {
+          "key": "compelling_event",
+          "label": "Compelling Event",
+          "needed": 3,
+          "level": 1,
+          "supports": 1,
+          "why": "April is mentioned, but nobody has said it sets the timeline.",
+          "state": "level",
+          "problem": "Compelling Event: Confirmed needed, you have Identified"
+        },
+        {
+          "key": "budget",
+          "label": "Budget",
+          "needed": 2,
+          "level": 0,
+          "supports": 0,
+          "why": null,
+          "state": "level",
+          "problem": "Budget: Validated needed, you have Not started"
+        }
+      ],
+      "read_at": "2026-11-02T14:00:00Z",
+      "read_note": null,
+      "request": null,
+      "can_ask": true,
+      "can_move_anyway": false,
+      "can_approve": false
+    }
+  }
+}

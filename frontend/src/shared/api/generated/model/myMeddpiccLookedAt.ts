@@ -6,6 +6,6 @@
  */
 
 /**
- * When it was last updated, if ever.
+ * When its MEDDPICC was last updated, if ever.
  */
 export type MyMeddpiccLookedAt = string | null;

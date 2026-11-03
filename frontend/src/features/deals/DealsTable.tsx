@@ -13,6 +13,7 @@ import { DataTable, Person, Tag, type RowSelection, type TagColor } from "@/shar
 import { isPast, shortDate } from "./dealSignals";
 import { sortDeals } from "./stageOrder";
 import type { DealSort } from "./useDealListState";
+import { MeddpiccTags } from "./MeddpiccTag";
 
 const SORT_FOR_COLUMN: Record<string, DealSort> = { name: "name", value: "value", close: "close", age: "age", stage: "stage", updated: "updated" };
 
@@ -68,9 +69,12 @@ export function DealsTable({ deals, options, sort, onSort, now, isLoading, error
         header: "Stage",
         enableSorting: true,
         cell: ({ row: { original: d } }) => (
-          <Tag color={(stage(d.stage)?.color as TagColor | undefined) ?? "gray"} dot>
-            {stage(d.stage)?.label ?? humanize(d.stage)}
-          </Tag>
+          <span className="flex flex-wrap items-center gap-1">
+            <Tag color={(stage(d.stage)?.color as TagColor | undefined) ?? "gray"} dot>
+              {stage(d.stage)?.label ?? humanize(d.stage)}
+            </Tag>
+            <MeddpiccTags deal={d} />
+          </span>
         ),
       },
       { id: "value", header: "Value", enableSorting: true, meta: { className: "text-right tabular-nums" }, cell: ({ row: { original: d } }) => money(d.value, d.currency) },

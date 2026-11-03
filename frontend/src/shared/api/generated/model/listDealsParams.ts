@@ -70,5 +70,13 @@ high_intent?: boolean;
  * Only deals whose name shows no trace of their account.
  */
 name_mismatch?: boolean;
+/**
+ * Only deals whose MEDDPICC is behind what their stage asks.
+ */
+meddpicc_pending?: boolean;
+/**
+ * Only deals with a move waiting on the Head of Sales.
+ */
+waiting_on_head_of_sales?: boolean;
 account_id?: string | null;
 };

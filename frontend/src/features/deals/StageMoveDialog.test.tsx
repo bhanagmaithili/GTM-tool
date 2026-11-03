@@ -5,11 +5,23 @@ import type { DealOptions } from "@/shared/api/generated/model";
 import { TooltipProvider } from "@/shared/ui";
 import { StageMoveDialog, type PendingMove } from "./StageMoveDialog";
 
-const state = vi.hoisted(() => ({ mutate: vi.fn() }));
+const OPEN = { exempt: true, ready: true, items: [], request: null, can_ask: false, can_move_anyway: false, can_approve: false, stage: "", stage_label: "", read_at: null, read_note: null };
+const state = vi.hoisted(() => ({ mutate: vi.fn(), ask: vi.fn(), readiness: null as unknown, deal: { id: "d1", meddpicc: { dimensions: [{ key: "champion", level: 1, notes: "Dana is keen" }] } } }));
 
-vi.mock("@/shared/api/generated/deals/deals", () => ({ useGetDeal: () => ({ data: undefined, isLoading: false }) }));
+// One deal object for every render, as the query cache gives: a new one each time would loop the dialog's effects.
+vi.mock("@/shared/api/generated/deals/deals", () => ({ useGetDeal: () => ({ data: state.deal, isLoading: false }) }));
+vi.mock("@/shared/api/generated/meddpicc/meddpicc", () => ({
+  useAskToMove: () => ({ mutate: state.ask, isPending: false }),
+  useDeclineMove: () => ({ mutate: vi.fn(), isPending: false }),
+  useWithdrawMove: () => ({ mutate: vi.fn(), isPending: false }),
+}));
 vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: { id: "me" } }) }));
 vi.mock("./useMoveDeal", () => ({ useMoveDeal: () => ({ mutate: state.mutate, isPending: false }) }));
+vi.mock("./useRefreshDeals", () => ({ useRefreshDeals: () => vi.fn() }));
+vi.mock("./readiness", async (actual) => ({
+  ...(await actual<typeof import("./readiness")>()),
+  useReadiness: () => ({ data: state.readiness ?? OPEN, isLoading: false, isError: false, reading: false, readAgain: vi.fn() }),
+}));
 
 const options = {
   stages: [{ id: "demo_done", label: "Demo Done" }, { id: "cold", label: "Cold" }, { id: "closed_won", label: "Closed Won" }, { id: "poc_wip", label: "POC WIP" }],
@@ -34,7 +46,10 @@ const type = (label: RegExp, value: string) => fireEvent.change(screen.getByLabe
 const pickWatching = (name: string) => fireEvent.click(screen.getByRole("radio", { name }));
 
 describe("Moving a deal into a stage that needs a note", () => {
-  beforeEach(() => state.mutate.mockClear());
+  beforeEach(() => {
+    state.mutate.mockClear();
+    state.readiness = null;
+  });
 
   it("can't be saved without a note, a reason and a keep-watching choice", () => {
     show("cold");
@@ -90,6 +105,45 @@ describe("Moving a deal into a stage that needs a note", () => {
   it("asks nothing of a stage without the rule", () => {
     show("poc_wip");
     expect(screen.queryByLabelText(/What happened/)).toBeNull();
+    expect(moveButton().disabled).toBe(false);
+  });
+});
+
+describe("Moving a deal that's short of the MEDDPICC its stage asks", () => {
+  const short = { key: "champion", label: "Champion", needed: 2, level: 1, supports: 1, why: "Dana is friendly, but hasn't acted for us yet.", state: "level", problem: "Champion: Validated needed, you have Identified" };
+  beforeEach(() => {
+    state.mutate.mockClear();
+    state.ask.mockClear();
+    state.readiness = { ...OPEN, exempt: false, ready: false, items: [short], stage: "poc_wip", stage_label: "POC WIP", can_ask: true };
+  });
+
+  it("says what's short, won't move, and lets the AE ask the Head of Sales with a reason", () => {
+    show("poc_wip");
+    expect(screen.getByText("Validated needed, you have Identified")).toBeTruthy();
+    expect(screen.getByText(/Beacon AI: Dana is friendly/)).toBeTruthy();
+    expect(moveButton().disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Ask the Head of Sales…" }));
+    const send = screen.getByRole("button", { name: "Send to the Head of Sales" }) as HTMLButtonElement;
+    expect(send.disabled).toBe(true);
+    type(/Why it should move/, "Their board meets Friday; Dana is introducing us.");
+    fireEvent.click(send);
+    expect(state.ask.mock.calls[0][0]).toEqual({ dealId: "d1", data: { to_stage: "poc_wip", reason: "Their board meets Friday; Dana is introducing us." } });
+    expect(state.mutate).not.toHaveBeenCalled();
+  });
+
+  it("lets the Head of Sales move it anyway, with the reason on the move", () => {
+    state.readiness = { ...(state.readiness as object), can_ask: false, can_move_anyway: true };
+    show("poc_wip");
+    fireEvent.click(screen.getByRole("button", { name: "Move anyway…" }));
+    type(/Why it should move anyway/, "Signed off with their CFO on the call today.");
+    fireEvent.click(screen.getByRole("button", { name: "Move anyway" }));
+    expect(state.mutate.mock.calls[0][0]).toMatchObject({ dealId: "d1", to: "poc_wip", override: { moveAnywayReason: "Signed off with their CFO on the call today." } });
+  });
+
+  it("moves once it has what the stage asks", () => {
+    state.readiness = { ...(state.readiness as object), ready: true, can_ask: false, items: [{ ...short, level: 2, supports: 2, state: "ok", problem: null }] };
+    show("poc_wip");
+    expect(screen.getByText("Validated · the notes back it")).toBeTruthy();
     expect(moveButton().disabled).toBe(false);
   });
 });

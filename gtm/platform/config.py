@@ -50,6 +50,8 @@ class Settings(BaseSettings):
     meeting_prep_model: str = "claude-haiku-5-5"
     # FEEDBACK_READ_MODEL: the small read of new feedback, once an approver turns it on (gtm.modules.feedback.read).
     feedback_read_model: str = "claude-haiku-5-5"
+    # MEDDPICC_READ_MODEL: Beacon AI's read of what a deal's notes back on each MEDDPICC item (gtm.modules.meddpicc.evidence).
+    meddpicc_read_model: str = "claude-haiku-5-5"
     # TREG_TOKEN: a treg.to team token. Set, research and the preps search and read pages through treg
     # (gtm.integrations.treg) at the providers' per-call prices; unset, they use Anthropic's web tools ($10 per 1,000 searches).
     treg_token: str = ""

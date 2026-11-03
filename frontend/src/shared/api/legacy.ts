@@ -121,6 +121,11 @@ export interface StageHold {
   stageNote?: object | null;
   /** An agent moved it, on a person's say-so: exempt from the note, and the history says who. */
   via?: "zippy";
+  /** The Head of Sales approving a request to move a deal that's short of the stage's MEDDPICC, and their note. */
+  meddpiccRequestId?: string;
+  meddpiccNote?: string;
+  /** The Head of Sales or an admin moving it although it's short, and why. */
+  moveAnywayReason?: string;
 }
 
 /** A spoken stage note, kept until the move that carries it. */
@@ -136,6 +141,7 @@ export function moveDeal(dealId: string, stage: string, reason?: string | null, 
     method: "PATCH",
     body: JSON.stringify({
       stage, reason: reason ?? null, reason_detail: reasonDetail ?? null, do_not_target: Boolean(hold.doNotTarget), do_not_target_reason: hold.doNotTargetReason ?? null, stage_note: hold.stageNote ?? null, via: hold.via ?? null, revisit_date: hold.revisitDate ?? null,
+      meddpicc_request_id: hold.meddpiccRequestId ?? null, meddpicc_note: hold.meddpiccNote || null, move_anyway_reason: hold.moveAnywayReason ?? null,
     }),
   });
 }

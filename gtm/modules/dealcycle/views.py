@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Any
 
 from sqlalchemy import func, or_, select
@@ -18,6 +18,7 @@ from gtm.modules.dealcycle.vocabulary import ACTIVE_RUN_STATES, DOC_FAILED, DOC_
 from gtm.modules.deals import stages as pipeline_settings
 from gtm.modules.meetings.work import hidden_ids, hold_ids
 from gtm.modules.deals.models import DealRecord
+from gtm.modules.meddpicc import readiness
 from gtm.modules.meetings.repo import meetings
 from gtm.modules.outreach import draft_check, own_mailbox
 from gtm.modules.outreach.schemas import SendingFrom
@@ -177,11 +178,13 @@ async def mine(session: AsyncSession, actor: Actor, now: datetime) -> MyDealCycl
     to_push = sorted((deal for deal in my_deals if momentum.tag_of(readings[deal.id]) in PUSH_TAGS), key=lambda deal: PUSH_TAGS.index(momentum.tag_of(readings[deal.id])))[:10]
     notes = {row.deal_id: row.deal_note for row in (await session.scalars(select(DealStateRecord).where(DealStateRecord.deal_id.in_([deal.id for deal in to_push])))).all()}
     theirs = [deal for deal in my_deals if deal.assigned_to_id == actor.user_id]  # MEDDPICC is the AE's to keep, not the SDR's.
-    weak = await qualification.behind(session, theirs, now, now - timedelta(days=qualification.MY_DAY_DAYS), {deal.id: readings[deal.id].engagement for deal in theirs})
+    gates = await readiness.load(session)
+    weak = sorted(((deal, short) for deal in theirs if (short := readiness.pending(deal.qualification, gates, deal.stage))), key=lambda row: (-gates.order.index(row[0].stage), row[0].name.lower()))
     return MyDealCycle(
         briefs=[MyMeeting(meeting_id=row.meeting_id, deal_id=row.deal_id, deal_name=name, title=title, scheduled_at=row.scheduled_at, highlights=highlights, brief_ready=bool(brief)) for row, name, title, highlights, brief in upcoming],
         missing_notes=[MyMissingNotes(meeting_id=row.meeting_id, deal_id=row.deal_id, deal_name=name, title=title, scheduled_at=row.scheduled_at) for row, name, title in missing],
         decisions=[MyDecision(deal_id=row.deal_id, deal_name=name, due_at=row.qualified_due_at, overdue=bool(row.qualified_due_at and row.qualified_due_at < now)) for row, name in pending],
         deals=[MyDeal(deal_id=deal.id, deal_name=deal.name, engagement=readings[deal.id].engagement, next_action=_next_action(notes.get(deal.id))) for deal in to_push],
-        meddpicc=[MyMeddpicc(deal_id=row.deal.id, deal_name=row.deal.name, stage_label=row.stage_label, happened=row.happened, at=row.at, looked_at=row.looked_at, gaps=row.gaps) for row in weak[:MEDDPICC_SHOWN]],
+        meddpicc=[MyMeddpicc(deal_id=deal.id, deal_name=deal.name, stage_label=gates.label(deal.stage), happened=f"Moved to {gates.label(deal.stage)}", at=deal.stage_entered_at or deal.created_at,
+                             looked_at=qualification.last_looked(deal.qualification), gaps=[item.problem() for item in short]) for deal, short in weak[:MEDDPICC_SHOWN]],
     )  # fmt: skip

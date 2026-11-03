@@ -17,6 +17,8 @@ export interface DealOptions {
   geographies: PicklistOption[];
   healths: PicklistOption[];
   marketing_sources: PicklistOption[];
+  /** What each level means for each item: value "<item>:<level>", the hint is the definition. */
+  meddpicc_definitions: PicklistOption[];
   meddpicc_dimensions: PicklistOption[];
   meddpicc_levels: PicklistOption[];
   meeting_from: PicklistOption[];

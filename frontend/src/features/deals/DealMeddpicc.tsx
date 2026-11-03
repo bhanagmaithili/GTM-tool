@@ -1,9 +1,11 @@
 import { Sparkles } from "lucide-react";
 
-import type { DealDetail, DealOptions, MeddpiccDimension } from "@/shared/api/generated/model";
+import type { DealDetail, DealOptions, ItemCheck, MeddpiccDimension } from "@/shared/api/generated/model";
 import { cn } from "@/shared/lib/cn";
 import { formatRelative } from "@/shared/lib/format";
 import { InlineEdit, Segmented, Tag, Tooltip, type TagColor } from "@/shared/ui";
+import { MeddpiccStagePanel } from "./MeddpiccStagePanel";
+import { LEVEL_NAMES, askedLine, definitionOf, levelChoices, useReadiness } from "./readiness";
 import type { SaveDeal } from "./useDealPatch";
 
 const FLAG: Record<string, { color: TagColor; label: string }> = {
@@ -12,16 +14,51 @@ const FLAG: Record<string, { color: TagColor; label: string }> = {
   red: { color: "red", label: "Red" },
 };
 
-function Dimension({ dimension, options, canEdit, save }: { dimension: MeddpiccDimension; options: DealOptions | undefined; canEdit: boolean; save: SaveDeal }) {
-  const hint = options?.meddpicc_dimensions.find((d) => d.value === dimension.key)?.hint ?? undefined;
-  const levels = (options?.meddpicc_levels ?? []).map((level) => ({ value: level.value, label: level.label }));
+interface DimensionProps {
+  dimension: MeddpiccDimension;
+  asked: ItemCheck | undefined;
+  options: DealOptions | undefined;
+  canEdit: boolean;
+  save: SaveDeal;
+}
+
+function BeaconRead({ dimension }: { dimension: MeddpiccDimension }) {
+  if (dimension.supports !== null && dimension.supports !== undefined) {
+    const sources = dimension.supports_sources ?? [];
+    const where = sources.length ? ` (${sources.join(", ")})` : "";
+    return (
+      <p className="flex items-start gap-1.5 text-xs text-fg-muted">
+        <Sparkles aria-hidden className="mt-0.5 size-3 shrink-0 text-accent" />
+        <span>
+          Beacon AI: the notes back <span className="font-medium text-fg">{LEVEL_NAMES[dimension.supports]}</span>. {dimension.supports_why}
+          {where}
+        </span>
+      </p>
+    );
+  }
+  if (!dimension.ai_reason) return null;
   return (
-    <article className="flex flex-col gap-2 rounded-lg border border-line p-3.5">
+    <p className="flex items-start gap-1.5 text-xs text-fg-muted">
+      <Sparkles aria-hidden className="mt-0.5 size-3 shrink-0 text-accent" />
+      <span>
+        Beacon AI: {dimension.ai_reason}
+        {dimension.ai_confidence ? ` (${dimension.ai_confidence} confidence)` : ""}
+      </span>
+    </p>
+  );
+}
+
+function Dimension({ dimension, asked, options, canEdit, save }: DimensionProps) {
+  const hint = options?.meddpicc_dimensions.find((d) => d.value === dimension.key)?.hint ?? undefined;
+  const levels = levelChoices(options, dimension.key);
+  const meaning = dimension.level > 0 ? definitionOf(options, dimension.key, dimension.level) : undefined;
+  return (
+    <article className={cn("flex flex-col gap-2 rounded-lg border p-3.5", asked && asked.state !== "ok" ? "border-warning/50" : "border-line")} data-tour={`meddpicc-${dimension.key}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <span aria-hidden className={cn("size-2 rounded-full", dimension.flag === "green" ? "bg-success" : dimension.flag === "yellow" ? "bg-warning" : "bg-danger")} />
           <h3 className="text-sm font-semibold text-fg">{dimension.label}</h3>
-          <Tag color={FLAG[dimension.flag].color}>{FLAG[dimension.flag].label}</Tag>
+          {dimension.scored ? <Tag color={FLAG[dimension.flag].color}>{FLAG[dimension.flag].label}</Tag> : null}
         </div>
         {canEdit ? (
           <Segmented
@@ -34,13 +71,15 @@ function Dimension({ dimension, options, canEdit, save }: { dimension: MeddpiccD
           <Tag>{levels[dimension.level]?.label ?? dimension.level}</Tag>
         )}
       </div>
+      {asked ? <p className={cn("text-xs font-medium", asked.state === "ok" ? "text-success" : "text-warning")}>{askedLine(asked)}</p> : null}
       {hint ? <p className="text-xs text-fg-muted">{hint}</p> : null}
+      {meaning ? <p className="text-xs text-fg-subtle">{LEVEL_NAMES[dimension.level]} means: {meaning}</p> : null}
       <div>
         <span className="text-xs font-medium text-fg-muted">Rep notes and evidence</span>
         <InlineEdit
           kind="textarea"
           label={`${dimension.label} evidence`}
-          emptyLabel="What do we know, and how do we know it?"
+          emptyLabel="What was said or done, by whom and when?"
           value={dimension.notes}
           readOnly={!canEdit}
           onSave={(value) => save({ qualification: { meddpicc_details: { [dimension.key]: { notes: value, updated_at: new Date().toISOString() } } } })}
@@ -53,25 +92,23 @@ function Dimension({ dimension, options, canEdit, save }: { dimension: MeddpiccD
           {dimension.contact_name ? <span className="text-fg-muted"> · {dimension.contact_name}</span> : null}
         </p>
       ) : null}
-      {dimension.ai_reason ? (
-        <p className="flex items-start gap-1.5 text-xs text-fg-muted">
-          <Sparkles aria-hidden className="mt-0.5 size-3 shrink-0 text-accent" />
-          <span>
-            Beacon AI: {dimension.ai_reason}
-            {dimension.ai_confidence ? ` (${dimension.ai_confidence} confidence)` : ""}
-          </span>
-        </p>
-      ) : null}
+      <BeaconRead dimension={dimension} />
     </article>
   );
 }
 
-/** The qualification on one screen: score, forecast, what's red, and each dimension's evidence. */
+/** The qualification on one screen: what the stage asks, score, forecast, what's red, and each item's evidence. */
 export function DealMeddpicc({ deal, options, canEdit, save }: { deal: DealDetail; options: DealOptions | undefined; canEdit: boolean; save: SaveDeal }) {
   const m = deal.meddpicc;
-  const evidenced = m.dimensions.filter((d) => d.level > 0 && (d.notes || d.summary || d.contact_name)).length;
+  const readiness = useReadiness(deal.id, undefined);
+  const asked = new Map((readiness.data?.items ?? []).map((item) => [item.key, item]));
+  const scored = m.dimensions.filter((d) => d.scored);
+  const extra = m.dimensions.filter((d) => !d.scored);
+  const evidenced = scored.filter((d) => d.level > 0 && (d.notes || d.summary || d.contact_name)).length;
+  const card = (dimension: MeddpiccDimension) => <Dimension key={dimension.key} dimension={dimension} asked={asked.get(dimension.key)} options={options} canEdit={canEdit} save={save} />;
   return (
     <div className="flex flex-col gap-5 py-5">
+      <MeddpiccStagePanel deal={deal} readiness={readiness.data} reading={readiness.reading} readAgain={readiness.readAgain} />
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-lg border border-line px-4 py-3">
         <Tooltip content="Only dimensions with written evidence count, out of 24 points.">
           <div>
@@ -103,11 +140,14 @@ export function DealMeddpicc({ deal, options, canEdit, save }: { deal: DealDetai
           {!m.blockers.length && !m.yellows.length ? <p className="font-medium text-success">Every dimension is confirmed with fresh evidence.</p> : null}
         </div>
       </div>
-      <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
-        {m.dimensions.map((dimension) => (
-          <Dimension key={dimension.key} dimension={dimension} options={options} canEdit={canEdit} save={save} />
-        ))}
-      </div>
+      <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">{scored.map(card)}</div>
+      {extra.length ? (
+        <section className="flex flex-col gap-2">
+          <h3 className="text-sm font-semibold text-fg">Also asked by stage rules</h3>
+          <p className="text-xs text-fg-muted">Stages can ask for these like the eight above, but the score and the forecast don&apos;t count them.</p>
+          <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">{extra.map(card)}</div>
+        </section>
+      ) : null}
     </div>
   );
 }

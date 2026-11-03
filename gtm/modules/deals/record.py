@@ -14,29 +14,37 @@ from gtm.modules.deals.models import DealContactRecord, DealRecord, StageHistory
 from gtm.modules.deals.schemas import DealDetail, Meddpicc, MeddpiccDimension, StageNoteView, Stakeholder, StageVisit
 from gtm.modules.deals.stages import PipelineSettings
 from gtm.modules.deals.stages import load as load_settings
-from gtm.modules.deals.vocabulary import ENTITY, MEDDPICC_FIELDS
+from gtm.modules.deals.vocabulary import ENTITY, GATED_FIELDS, MEDDPICC_FIELDS
+from gtm.modules.meddpicc import readiness
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.platform import picklists
 from gtm.platform.audit import history as audit_history
 from gtm.platform.errors import NotFound
 from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import HistoryEntry, PersonRef
+from gtm.platform.types import utc_now_naive
 
 PERSON_FIELDS = ("assigned_to_id", "sdr_id")
 LEVELS = ("Not Started", "Identified", "Validated", "Confirmed")
 
 
 def _meddpicc(qualification: Any) -> Meddpicc:
-    matrix = meddpicc.flag_matrix(qualification)
-    levels, notes = meddpicc.levels(qualification), meddpicc.details(qualification)
+    now = utc_now_naive()
+    matrix = meddpicc.flag_matrix(qualification, now=now)
+    levels, notes = readiness.levels_of(qualification), readiness.notes_of(qualification)
+    read_at, read = readiness.read_of(qualification)
     data = qualification if isinstance(qualification, dict) else {}
     ai = (data.get("meddpicc_ai") or {}).get("dimensions") if isinstance(data.get("meddpicc_ai"), dict) else {}
     dimensions = []
-    for key in MEDDPICC_FIELDS:
+    for key in GATED_FIELDS:
         detail, guess = notes.get(key) or {}, (ai or {}).get(key) if isinstance(ai, dict) else None
         contact = detail.get("contact") if isinstance(detail.get("contact"), dict) else {}
+        written = meddpicc.evidence_updated_at(detail)
+        backed = read.get(key) if read_at is not None and (written is None or written <= read_at) else None
         dimensions.append(MeddpiccDimension(
-            key=key, label=meddpicc.LABELS[key], level=levels[key], flag=matrix["flags"][key],
+            key=key, label=readiness.LABELS[key], level=levels[key], flag=matrix["flags"].get(key) or meddpicc.flag(levels[key], detail, now), scored=key in MEDDPICC_FIELDS,
+            supports=meddpicc.level(backed.get("supports")) if backed else None, supports_why=backed.get("why") if backed else None,
+            supports_sources=[str(source) for source in backed.get("sources") or []] if backed else [],
             notes=detail.get("notes") if isinstance(detail.get("notes"), str) else None,
             summary=detail.get("summary") if isinstance(detail.get("summary"), str) else None,
             updated_at=meddpicc.evidence_updated_at(detail),
@@ -119,11 +127,11 @@ async def get_deal(session: AsyncSession, deal_id: uuid.UUID) -> DealDetail:
 
 def qualification_changes(before: Any, after: Any) -> dict[str, dict[str, object]]:
     """A qualification JSON edit as readable changes: MEDDPICC levels, evidence, close reason."""
-    old, new = meddpicc.levels(before), meddpicc.levels(after)
-    old_notes, new_notes = meddpicc.details(before), meddpicc.details(after)
+    old, new = readiness.levels_of(before), readiness.levels_of(after)
+    old_notes, new_notes = readiness.notes_of(before), readiness.notes_of(after)
     changes: dict[str, dict[str, object]] = {}
-    for key in MEDDPICC_FIELDS:
-        label = f"MEDDPICC {meddpicc.LABELS[key]}"
+    for key in GATED_FIELDS:
+        label = f"MEDDPICC {readiness.LABELS[key]}"
         if old[key] != new[key]:
             changes[label] = {"from": LEVELS[old[key]], "to": LEVELS[new[key]]}
         if (old_notes.get(key) or {}).get("notes") != (new_notes.get(key) or {}).get("notes"):

@@ -185,4 +185,4 @@ async def test_options_use_the_workspace_stages(api, db_session):
     ]  # fmt: skip
     assert {"expansion", "q4"} <= set(body["tags"]) and "Ortus Club, London" in body["events"]
     rules = {rule["value"]: rule["flags"] for rule in body["stage_rules"]}
-    assert rules["closed_lost"]["requires_close_reason"] and rules["qualified_lead"]["gate_identify_pain"]
+    assert rules["closed_lost"]["requires_close_reason"] and rules["qualified_lead"]["gate_identify_pain_validated"]

@@ -173,6 +173,14 @@ def apply_fakes(monkeypatch, stages):
         "app.services.realtime.broadcaster.publish_deal_change",
         lambda kind, deal_id, stage=None: calls["broadcasts"].append((kind, stage)),
     )
+    # What a stage asks of MEDDPICC has its own tests (tests/gtm/test_gtm_meddpicc_moves.py); here nothing's short.
+    calls["short"] = []
+
+    async def gates(session):
+        return SimpleNamespace(label=lambda stage: stage.upper().replace("_", " "))
+
+    monkeypatch.setattr("gtm.modules.meddpicc.readiness.load", gates)
+    monkeypatch.setattr("gtm.modules.meddpicc.readiness.shortfalls", lambda *_: calls["short"])
     return calls
 
 
@@ -228,6 +236,14 @@ def test_closed_won_merges_the_close_reason_into_qualification(apply_fakes):
     qualification = apply_fakes["updates"][0]["qualification"]
     assert qualification["close_reason"] == "pricing"
     assert qualification["meddpicc"] == {"m": 1}
+
+
+def test_a_move_short_of_the_stages_meddpicc_is_refused_and_nothing_changes(apply_fakes):
+    short = SimpleNamespace(problem=lambda: "Champion: Identified needed, you have Not started")
+    apply_fakes["short"].append(short)
+    with pytest.raises(ActionError, match="POC AGREED needs more MEDDPICC first: Champion: Identified needed"):
+        asyncio.run(zippy_actions.apply_deal_update(FakeSession(deal=_deal()), user=SimpleNamespace(id=uuid4()), action=_action_for(_deal(), {"stage": "poc_agreed"})))
+    assert apply_fakes["updates"] == [] and apply_fakes["transitions"] == []
 
 
 def test_deal_deleted_after_the_proposal_is_not_updated(apply_fakes):

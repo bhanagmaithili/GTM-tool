@@ -5,7 +5,7 @@ import type { ListDealsParams } from "@/shared/api/generated/model";
 
 const LIST_FIELDS = ["stage", "owner", "sdr", "geography", "tag", "source", "marketing", "event", "priority", "close", "next_step", "activity", "engagement", "contacts"] as const;
 type ListField = (typeof LIST_FIELDS)[number];
-const TOGGLES = ["committed", "close_passed", "needs_attention", "stalled", "high_intent", "name_mismatch"] as const;
+const TOGGLES = ["committed", "close_passed", "needs_attention", "stalled", "high_intent", "name_mismatch", "meddpicc_pending", "waiting_on_head_of_sales"] as const;
 type Toggle = (typeof TOGGLES)[number];
 
 /** Filters behind "More filters"; that row opens by itself when one of them is set. */
@@ -55,6 +55,8 @@ function parse(params: URLSearchParams, defaultMine: boolean): DealListState {
     stalled: flag(params, "stalled"),
     high_intent: flag(params, "high_intent"),
     name_mismatch: flag(params, "name_mismatch"),
+    meddpicc_pending: flag(params, "meddpicc_pending"),
+    waiting_on_head_of_sales: flag(params, "waiting_on_head_of_sales"),
     view: params.get("view") === "table" ? "table" : "board",
     q: params.get("q") ?? "",
     mine: mine === null ? defaultMine : mine === "1",

@@ -76,6 +76,8 @@ class DealFilters:
     stalled: bool = False
     high_intent: bool = False
     name_mismatch: bool = False
+    meddpicc_pending: bool = False
+    waiting_on_head_of_sales: bool = False
     account_id: uuid.UUID | None = None
 
 
@@ -161,6 +163,10 @@ def matches(card: Any, f: DealFilters, today: date) -> bool:
     if f.high_intent and not card.deal.high_intent:
         return False
     if f.name_mismatch and not needs_a_look(card.deal.name, card.account_name, card.deal.company_id, card.deal.name_confirmed):
+        return False
+    if f.meddpicc_pending and not card.meddpicc_pending:
+        return False
+    if f.waiting_on_head_of_sales and not card.waiting_on_head_of_sales:
         return False
     return not (f.stalled and not card.stalled)
 

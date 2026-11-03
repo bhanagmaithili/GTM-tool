@@ -10,6 +10,8 @@ import type { MeddpiccDimensionContactName } from './meddpiccDimensionContactNam
 import type { MeddpiccDimensionFlag } from './meddpiccDimensionFlag';
 import type { MeddpiccDimensionNotes } from './meddpiccDimensionNotes';
 import type { MeddpiccDimensionSummary } from './meddpiccDimensionSummary';
+import type { MeddpiccDimensionSupports } from './meddpiccDimensionSupports';
+import type { MeddpiccDimensionSupportsWhy } from './meddpiccDimensionSupportsWhy';
 import type { MeddpiccDimensionUpdatedAt } from './meddpiccDimensionUpdatedAt';
 
 export interface MeddpiccDimension {
@@ -21,6 +23,13 @@ export interface MeddpiccDimension {
   label: string;
   level: number;
   notes: MeddpiccDimensionNotes;
+  /** Counts in the score and the forecast. Compelling Event and Budget don't: stage rules ask for them, nothing else. */
+  scored?: boolean;
   summary: MeddpiccDimensionSummary;
+  /** The level Beacon AI's latest read says the notes back; None when the notes changed since, or there's been no read. */
+  supports?: MeddpiccDimensionSupports;
+  /** Where it saw it: "Call, 2026-10-30". */
+  supports_sources?: string[];
+  supports_why?: MeddpiccDimensionSupportsWhy;
   updated_at: MeddpiccDimensionUpdatedAt;
 }

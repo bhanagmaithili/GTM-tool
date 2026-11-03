@@ -41,19 +41,23 @@ async def bell(session: AsyncSession, user_id: uuid.UUID | None, kind: str, titl
     return True
 
 
-async def clear_bells(session: AsyncSession, dedupe_starts: str, now: datetime) -> None:
-    """They needn't look any more. An email that's gone has gone."""
-    await session.execute(update(_bell).where(_bell.c.dedup_key.startswith(dedupe_starts, autoescape=True), _bell.c.dismissed_at.is_(None)).values(dismissed_at=now, updated_at=now))
+async def clear_bells(session: AsyncSession, dedupe_starts: str, now: datetime, *, keep_ending: str | None = None) -> None:
+    """They needn't look any more. An email that's gone has gone. ``keep_ending`` spares the ones whose key ends so (today's)."""
+    found = update(_bell).where(_bell.c.dedup_key.startswith(dedupe_starts, autoescape=True), _bell.c.dismissed_at.is_(None))
+    if keep_ending:
+        found = found.where(~_bell.c.dedup_key.endswith(keep_ending, autoescape=True))
+    await session.execute(found.values(dismissed_at=now, updated_at=now))
 
 
-async def nudge(session: AsyncSession, user_id: uuid.UUID | None, kind: str, title: str, body: str, deal: DealRecord | None, now: datetime, *, dedupe: str) -> None:
-    """To one person: the bell, and an email. Nothing doubles up if it's asked for twice."""
+async def nudge(session: AsyncSession, user_id: uuid.UUID | None, kind: str, title: str, body: str, deal: DealRecord | None, now: datetime, *, dedupe: str, path: str | None = None) -> None:
+    """To one person: the bell, and an email. Nothing doubles up if it's asked for twice. ``path`` is where the email's link goes, when not the deal itself."""
     if user_id is None:
         return
     deal_id = deal.id if deal is not None else None
     if not await bell(session, user_id, kind, title, body, deal_id, now, dedupe=dedupe):
         return
-    await service.emit(session, DEAL_NUDGE, {"owner": await events.person_of(session, user_id), "deal_id": str(deal_id) if deal_id else None, "dedupe": f"{dedupe}:{user_id}", "tokens": {"title": title, "body": body, "url": deal_url(deal_id) if deal_id else events.crm_url("/review-send")}}, now)
+    url = events.crm_url(path) if path else deal_url(deal_id) if deal_id else events.crm_url("/review-send")
+    await service.emit(session, DEAL_NUDGE, {"owner": await events.person_of(session, user_id), "deal_id": str(deal_id) if deal_id else None, "dedupe": f"{dedupe}:{user_id}", "tokens": {"title": title, "body": body, "url": url}}, now)
 
 
 async def escalate(session: AsyncSession, email: str | None, deal: DealRecord, body: str, now: datetime, *, dedupe: str) -> int:
