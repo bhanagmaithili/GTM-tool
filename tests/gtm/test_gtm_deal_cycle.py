@@ -1383,7 +1383,7 @@ async def test_each_step_fires_on_time_to_the_right_person_and_stops_when_acted_
     rakesh_mail = next(row for row in (await db_session.scalars(select(NotificationSendRecord).where(NotificationSendRecord.event == "deal.escalation"))).all() if row.recipients == [rakesh.email.lower()])
     assert "John was told" in rakesh_mail.body
     assert await ladder.fire(db_session, datetime(2026, 11, 30, 17, 0)) == 0
-    await drafts.skip(db_session, ae, draft.id, datetime(2026, 11, 30, 17, 0))
+    await drafts.skip(db_session, sdr, draft.id, datetime(2026, 11, 30, 17, 0))  # The SDR's intro is theirs to skip (spec 52).
     assert (await db_session.scalar(select(ReminderRecord).where(ReminderRecord.item_id == str(draft.id)))).resolved_at is not None
 
 
@@ -1901,7 +1901,7 @@ async def test_the_tab_shows_each_card_with_why_it_exists(db_session):
     card = next(item for item in view.cards if item.type == "email")
     assert card.deal_name == "Acme - Beacon" and card.stage_label and card.why and card.prompt_title == "SDR intro email" and card.ae_checklist == ["Check the time"] and card.can_act is True
     assert next(item for item in view.cards if item.type == "doc").url
-    assert await views.count_for(db_session, ae) == 2
+    assert await views.count_for(db_session, ae) == (1, 1)  # The doc to act on, and the SDR's intro to acknowledge (spec 52).
     stranger = await person(db_session, "ae", "Bo")
     assert (await views.page(db_session, stranger, rep_id=None, now=NOW)).count == 0
 
