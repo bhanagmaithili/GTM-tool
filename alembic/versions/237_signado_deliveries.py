@@ -1,7 +1,7 @@
 """Every Signado delivery as it arrived, Signado's extra fields on a signal, and What's new for the Signado webhook.
 
-Revision ID: 236
-Revises: 235
+Revision ID: 237
+Revises: 236
 Create Date: 2026-11-03
 
 New things only: a table of deliveries (kept 90 days, so a mapping fix can replay them), one nullable column, and one release row.
@@ -14,8 +14,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 
-revision = "236"
-down_revision = "235"
+revision = "237"
+down_revision = "236"
 branch_labels = None
 depends_on = None
 
