@@ -108,8 +108,16 @@ def _forbid_ai(monkeypatch):
     monkeypatch.setattr(pes, "_generate_email_summary", boom)
 
 
+def _no_aliases(monkeypatch):
+    async def none(*a, **k):
+        return False
+
+    monkeypatch.setattr(pes.mailbox_capture, "alias_mail", none)  # the fake session answers no queries
+
+
 async def test_email_logged_by_another_writer_is_skipped_before_any_ai_spend(monkeypatch):
     _forbid_ai(monkeypatch)
+    _no_aliases(monkeypatch)
     session = FakeSession(logged_ids={"<shared@x>"})
 
     stats = await pes.process_personal_emails(session, [_msg("<shared@x>")], _connection(), _user())
@@ -124,6 +132,7 @@ async def test_email_logged_by_another_writer_is_skipped_before_any_ai_spend(mon
 
 async def test_dedupe_check_runs_under_the_message_lock(monkeypatch):
     _forbid_ai(monkeypatch)
+    _no_aliases(monkeypatch)
     session = FakeSession(logged_ids={"<shared@x>"})
     await pes.process_personal_emails(session, [_msg("<shared@x>")], _connection(), _user())
     lock_at = next(i for i, s in enumerate(session.statements) if "pg_advisory_xact_lock" in s)
@@ -151,6 +160,7 @@ async def test_failing_message_is_rolled_back_alone_and_reported(monkeypatch):
     monkeypatch.setattr(pes, "_ai_classify_email", no_ai)
     monkeypatch.setattr(pes, "_generate_email_summary", no_ai)
     monkeypatch.setattr(pes.link_resolver, "resolve", no_link)  # the fake session answers no queries
+    _no_aliases(monkeypatch)
 
     bad = _msg("<bad@x>")
     bad.body_text = "boom"
