@@ -1,0 +1,123 @@
+"""Partnerships' accounts (spec 46.4): the companies with a partner row, as partner users see them.
+
+The owners, status and tags are the partner row's own; the company's name and domain are shared with Sales. A partner
+user also sees, read across both workspaces, whether Sales works the company and which sales deals this partner brought.
+"""
+from __future__ import annotations
+
+import uuid
+from dataclasses import dataclass
+from typing import Any
+
+from sqlalchemy import func, or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.modules.accounts.engagement import last_touch_subquery
+from gtm.modules.accounts.lifecycle import NOT_OPEN
+from gtm.modules.accounts.models import AccountRecord as A
+from gtm.modules.accounts.models import CompanyWorkspaceRecord as W
+from gtm.modules.deals import stages
+from gtm.modules.deals.models import DealRecord as D
+from gtm.modules.partner_accounts.schemas import AlsoSales, PartnerAccountPage, PartnerAccountRecord, PartnerAccountRow, PartnerDealRef, SourcedSalesDeal
+from gtm.platform import workspace
+from gtm.platform.identity import UserRecord
+from gtm.platform.schemas import PersonRef
+
+SORTS = ("name", "last_touch")
+
+
+@dataclass(frozen=True)
+class Filters:
+    q: str | None = None
+    ae_ids: tuple[uuid.UUID, ...] = ()
+    sdr_ids: tuple[uuid.UUID, ...] = ()
+    partner_types: tuple[str, ...] = ()
+    platforms: tuple[str, ...] = ()
+    tiers: tuple[str, ...] = ()
+    motions: tuple[str, ...] = ()
+    sources: tuple[str, ...] = ()
+    statuses: tuple[str, ...] = ()
+
+
+def _live_deals() -> Any:
+    """Each company's live partner deals: not deleted, and not in a closed lane."""
+    closed = [row["id"] for row in stages.partner_stages.DEFAULT_STAGES if row.get("group") != "active"]
+    return (
+        select(D.company_id, func.count().label("n")).where(D.workspace == workspace.PARTNER, D.deleted_at.is_(None), D.stage.not_in(closed))
+        .group_by(D.company_id).execution_options(**workspace.ALL_WORKSPACES).subquery()
+    )  # fmt: skip
+
+
+def _filtered(f: Filters) -> Any:
+    live = _live_deals()
+    stmt = (
+        select(A, W, func.coalesce(live.c.n, 0).label("deals"), last_touch_subquery(A.id).label("last_touch"))
+        .join(W, (W.company_id == A.id) & (W.workspace == workspace.PARTNER)).outerjoin(live, live.c.company_id == A.id)
+        .where(A.deleted_at.is_(None))
+    )  # fmt: skip
+    if f.q:
+        pattern = f"%{f.q.strip()}%"
+        stmt = stmt.where(or_(A.name.ilike(pattern), A.domain.ilike(pattern)))
+    for column, wanted in ((W.ae_id, f.ae_ids), (W.sdr_id, f.sdr_ids), (W.tier, f.tiers), (W.motion, f.motions), (W.source, f.sources), (W.status, f.statuses)):
+        if wanted:
+            stmt = stmt.where(column.in_(list(wanted)))
+    # A tag list holds several: a partner matches when it has any of the ones asked for.
+    for column, wanted in ((W.partner_types, f.partner_types), (W.platforms, f.platforms)):
+        if wanted:
+            stmt = stmt.where(or_(*(column.contains([value]) for value in wanted)))
+    return stmt
+
+
+async def _people(session: AsyncSession, ids: set[Any]) -> dict[uuid.UUID, str]:
+    ids.discard(None)
+    return dict((await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_(list(ids))))).tuples().all()) if ids else {}
+
+
+def _ref(people: dict[uuid.UUID, str], user_id: uuid.UUID | None) -> PersonRef | None:
+    return PersonRef(id=user_id, name=people.get(user_id, "Former user")) if user_id else None
+
+
+def _row(account: Any, row: Any, deals: int, last_touch: Any, people: dict[uuid.UUID, str]) -> dict[str, Any]:
+    return {
+        "id": account.id, "name": account.name, "domain": account.domain, "ae": _ref(people, row.ae_id), "sdr": _ref(people, row.sdr_id),
+        "partner_types": list(row.partner_types or []), "tier": row.tier, "motion": row.motion, "platforms": list(row.platforms or []),
+        "source": row.source, "status": row.status, "partner_deals": deals, "last_touch_at": last_touch,
+    }  # fmt: skip
+
+
+async def page(session: AsyncSession, f: Filters, sort: str, limit: int, offset: int) -> PartnerAccountPage:
+    stmt = _filtered(f)
+    total = await session.scalar(select(func.count()).select_from(stmt.order_by(None).subquery())) or 0
+    order = (stmt.selected_columns.last_touch.desc().nulls_last(), A.id) if sort == "last_touch" else (func.lower(A.name), A.id)
+    rows = (await session.execute(stmt.order_by(*order).limit(limit).offset(offset))).all()
+    people = await _people(session, {who for _, row, _, _ in rows for who in (row.ae_id, row.sdr_id)})
+    items = [PartnerAccountRow(**_row(account, row, deals, touched, people)) for account, row, deals, touched in rows]
+    return PartnerAccountPage(items=items, total=total, limit=limit, offset=offset)
+
+
+async def _sales_labels(session: AsyncSession) -> dict[str, str]:
+    """Sales' own stage names, read from wherever the session is working."""
+    row = (await session.execute(select(stages._settings.c.deal_stage_settings).where(stages._settings.c.id == 1))).first()
+    return {stage.id: stage.label for stage in stages.normalize_stages(row.deal_stage_settings if row else None)}
+
+
+async def record(session: AsyncSession, company_id: uuid.UUID) -> PartnerAccountRecord | None:
+    found = (await session.execute(_filtered(Filters()).where(A.id == company_id))).first()
+    if found is None:
+        return None
+    account, row, deal_count, touched = found
+    both = workspace.ALL_WORKSPACES
+    deals = (await session.scalars(select(D).where(D.company_id == company_id, D.deleted_at.is_(None)).order_by(D.created_at).execution_options(**both))).all()
+    sourced = (await session.scalars(select(D).where(D.source_partner_company_id == company_id, D.deleted_at.is_(None)).execution_options(**both))).all()
+    people = await _people(session, {row.ae_id, row.sdr_id, account.assigned_to_id, *(deal.assigned_to_id for deal in [*deals, *sourced])})
+    partner_pipeline, sales_labels = await stages.load(session), await _sales_labels(session)
+    partner_deals = [deal for deal in deals if deal.workspace == workspace.PARTNER]
+    sales_deals = [deal for deal in deals if deal.workspace == workspace.SALES and deal.stage not in NOT_OPEN]
+    also = None
+    if account.assigned_to_id or account.sdr_id or sales_deals:
+        also = AlsoSales(ae=people.get(account.assigned_to_id) if account.assigned_to_id else None, deal_stage=sales_labels.get(sales_deals[0].stage, sales_deals[0].stage) if sales_deals else None)
+    return PartnerAccountRecord(
+        **_row(account, row, deal_count, touched, people), status_reason=row.status_reason, practice=row.practice, also_sales=also,
+        deals=[PartnerDealRef(id=d.id, name=d.name, stage=d.stage, stage_label=partner_pipeline.label(d.stage), value=d.value, ae=_ref(people, d.assigned_to_id)) for d in partner_deals],
+        sourced_sales_deals=[SourcedSalesDeal(id=d.id, name=d.name, stage_label=sales_labels.get(d.stage, d.stage), role=d.partner_role or "sourced", ae=_ref(people, d.assigned_to_id)) for d in sourced],
+    )  # fmt: skip

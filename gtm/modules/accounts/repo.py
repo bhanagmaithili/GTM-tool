@@ -16,6 +16,7 @@ from gtm.modules.accounts.customers import is_customer
 from gtm.modules.accounts.engagement import last_touch_subquery
 from gtm.modules.accounts.lifecycle import deals as _deals
 from gtm.modules.accounts.lifecycle import open_deal_accounts as _open_deal_accounts
+from gtm.modules.accounts.partner_only import outside_partner_only
 from gtm.modules.accounts.lifecycle import review_later_accounts, worked_out_status
 from gtm.modules.accounts.facets import apply_facets
 from gtm.modules.accounts.intent import intent_score_subquery, journey_subquery
@@ -121,6 +122,8 @@ def visible_accounts() -> Select[tuple[AccountRecord]]:
     has_deal = exists().where(_deals.c.company_id == AccountRecord.id)
     return select(AccountRecord).where(
         AccountRecord.deleted_at.is_(None),
+        # Partnerships' own companies stay out of Sales (spec 46.15).
+        outside_partner_only(AccountRecord.id),
         or_(AccountRecord.enrichment_sources.is_(None), and_(~hidden_clickup, ~hidden_backlog), assigned, has_open_deal()),
         or_(
             AccountRecord.sourcing_batch_id.is_not(None),

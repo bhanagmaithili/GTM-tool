@@ -224,3 +224,4 @@ class DealDetail(DealCard):
     journey: list[StageVisit]
     owner_follows_account: bool = Field(False, description="It's live and on an account, so a new AE or SDR here goes on the account too (spec 45.5).")
     other_live_deals: int = Field(0, description="The account's other live deals, which take it as well.")
+    partner: str | None = Field(None, description="The partner that sourced, influenced or co-sold it (spec 46.4). Sales sees only this name.")

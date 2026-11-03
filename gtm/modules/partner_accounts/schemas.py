@@ -1,0 +1,97 @@
+"""What Partnerships shows of a partner account (spec 46.4, 46.4a), and what a partner user may change."""
+from __future__ import annotations
+
+import uuid
+from decimal import Decimal
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field
+
+from gtm.platform.schemas import PersonRef
+from gtm.platform.types import UtcDatetime
+
+PartnerRole = Literal["sourced", "influenced", "co_sell"]
+
+
+class PartnerAccountRow(BaseModel):
+    id: uuid.UUID = Field(description="The company's id, the same in both workspaces.")
+    name: str
+    domain: str | None
+    ae: PersonRef | None
+    sdr: PersonRef | None
+    partner_types: list[str]
+    tier: str | None
+    motion: str | None
+    platforms: list[str]
+    source: str | None
+    status: str | None
+    partner_deals: int = Field(description="Its live partner deals.")
+    last_touch_at: UtcDatetime | None
+
+
+class PartnerAccountPage(BaseModel):
+    items: list[PartnerAccountRow]
+    total: int
+    limit: int
+    offset: int
+
+
+class PartnerDealRef(BaseModel):
+    id: uuid.UUID
+    name: str
+    stage: str
+    stage_label: str
+    value: Decimal | None
+    ae: PersonRef | None
+
+
+class SourcedSalesDeal(BaseModel):
+    """A sales deal this partner brought in or helped with. Only partner users see these on the partner account."""
+
+    id: uuid.UUID
+    name: str
+    stage_label: str
+    role: PartnerRole
+    ae: PersonRef | None
+
+
+class AlsoSales(BaseModel):
+    """The line "Also a sales account: AE <name>, deal <stage>", for partner users only."""
+
+    ae: str | None
+    deal_stage: str | None
+
+
+class PartnerAccountRecord(PartnerAccountRow):
+    status_reason: str | None
+    practice: dict[str, Any] | None
+    also_sales: AlsoSales | None = Field(description="Set when Sales works this company too.")
+    deals: list[PartnerDealRef]
+    sourced_sales_deals: list[SourcedSalesDeal]
+
+
+class PartnerAccountChange(BaseModel):
+    """Only what's sent changes. Owners must be on the partnerships team; tags must be on their lists."""
+
+    ae_id: uuid.UUID | None = None
+    sdr_id: uuid.UUID | None = None
+    clear_ae: bool = False
+    clear_sdr: bool = False
+    partner_types: list[str] | None = Field(None, max_length=10)
+    platforms: list[str] | None = Field(None, max_length=20)
+    tier: str | None = None
+    motion: str | None = None
+    source: str | None = None
+    status: str | None = Field(None, max_length=32)
+    status_reason: str | None = Field(None, max_length=2_000)
+
+
+class SalesDealLink(BaseModel):
+    deal_id: uuid.UUID
+    role: PartnerRole
+
+
+class PartnerPerson(BaseModel):
+    id: uuid.UUID
+    name: str
+    role: str

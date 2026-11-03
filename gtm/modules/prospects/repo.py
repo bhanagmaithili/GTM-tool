@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from gtm.modules.accounts.marketing import MARKETING, outside_marketing_only
+from gtm.modules.accounts.partner_only import outside_partner_only
 from gtm.modules.accounts import lifecycle as account_lifecycle
 from gtm.modules.accounts.models import AccountRecord as A
 from gtm.modules.accounts.vocabulary import INACTIVE_STATUSES
@@ -310,7 +311,8 @@ def apply_filters(stmt: Select, f: ProspectFilters) -> Select:
 
 
 def visible(f: ProspectFilters) -> Select:
-    return apply_filters(select(P).outerjoin(A, A.id == P.company_id), f)
+    # People at Partnerships' own companies stay out of Sales (spec 46.15).
+    return apply_filters(select(P).outerjoin(A, A.id == P.company_id).where(outside_partner_only(P.company_id, nullable=True)), f)
 
 
 SORTS = {

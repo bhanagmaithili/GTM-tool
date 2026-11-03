@@ -7,6 +7,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.deals import meddpicc, owners, stage_notes
 from gtm.modules.deals.board import Card, attach_engagement, load_cards, to_card
 from gtm.platform import account_check
@@ -121,8 +122,15 @@ async def get_deal(session: AsyncSession, deal_id: uuid.UUID) -> DealDetail:
         external_source=d.external_source,
         close_reason=qualification.get("close_reason"), close_reason_detail=qualification.get("close_reason_detail"),
         meddpicc=_meddpicc(qualification), stakeholders=await _stakeholders(session, d.id),
-        journey=await _journey(session, card, settings), **await _owner_sync(session, d),
+        journey=await _journey(session, card, settings), **await _owner_sync(session, d), partner=await _partner_name(session, d),
     )  # fmt: skip
+
+
+async def _partner_name(session: AsyncSession, deal: DealRecord) -> str | None:
+    """The partner named on a sales deal: only its name shows in Sales (46.4)."""
+    if deal.source_partner_company_id is None:
+        return None
+    return await session.scalar(select(AccountRecord.name).where(AccountRecord.id == deal.source_partner_company_id))
 
 
 async def _owner_sync(session: AsyncSession, deal: DealRecord) -> dict[str, Any]:

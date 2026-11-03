@@ -15,6 +15,7 @@ from app.repositories.deal import DealRepository, deal_visibility_filter
 from app.models.meeting import Meeting
 from app.models.task import Task
 from app.services.record_access import is_marketing_role
+from gtm.modules.accounts.partner_only import outside_partner_only
 
 router = APIRouter(prefix="/search", tags=["global-search"])
 
@@ -88,6 +89,7 @@ async def global_search(
     company_rows = (
         await session.execute(
             CompanyRepository.visible_to(current_user, include_disabled=True)
+            .where(outside_partner_only(Company.id))
             .where(
                 or_(
                     Company.name.ilike(pattern),
@@ -117,6 +119,7 @@ async def global_search(
                 .outerjoin(Company, Contact.company_id == Company.id)
                 # A marketing lead nobody's working stays out of search, except for marketing (spec 44.2).
                 .where(true() if is_marketing_role(current_user) else sales_view_filter())
+                .where(outside_partner_only(Contact.company_id, nullable=True))
                 .where(
                     or_(
                         Contact.first_name.ilike(pattern),

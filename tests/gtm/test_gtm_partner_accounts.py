@@ -1,16 +1,18 @@
 """Partner accounts (spec 46.4, 46.4a): Partnerships' tags, who edits them, and a company's own row in Partnerships."""
 from __future__ import annotations
 
+import json
 import uuid
 
 import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
-from gtm.modules.accounts import partner_vocabulary
+from gtm.modules.accounts import partner_only, partner_vocabulary
+from gtm.platform import workspace
 from gtm.platform.picklists import defaults, registered
 from gtm.platform.types import utc_now_naive
-from tests.gtm.factories import bearer, make_account, make_deal, make_user, token_for
+from tests.gtm.factories import bearer, make_account, make_deal, make_prospect, make_user, token_for
 
 FIELDS = ("partner_type", "source", "platforms", "motion", "tier")
 
@@ -68,3 +70,93 @@ async def test_a_sales_deal_can_name_its_partner_and_only_a_known_role(db_sessio
     with pytest.raises(IntegrityError):
         async with db_session.begin_nested():
             await db_session.execute(text("UPDATE deals SET partner_role = 'reseller' WHERE id = :id"), {"id": deal})
+
+
+async def _partner_row(session, company, *, ae=None, sdr=None, **tags) -> None:
+    now = utc_now_naive()
+    await session.execute(
+        text(
+            "INSERT INTO company_workspace (id, company_id, workspace, ae_id, sdr_id, partner_types, platforms, tier, created_at, updated_at) "
+            "VALUES (:id, :company, 'partner', :ae, :sdr, CAST(:types AS jsonb), CAST(:platforms AS jsonb), :tier, :now, :now)"
+        ),
+        {"id": uuid.uuid4(), "company": company, "ae": ae, "sdr": sdr, "types": json.dumps(tags.get("types", [])), "platforms": json.dumps(tags.get("platforms", [])), "tier": tags.get("tier"), "now": now},
+    )
+
+
+async def test_sales_never_lists_or_counts_a_partner_only_company_but_keeps_one_it_works(api, db_session):
+    rep, rep_headers = await _person(db_session, "admin")
+    only = await make_account(db_session, name="Partner Only Co", domain=f"p{uuid.uuid4().hex[:6]}.com")
+    shared = await make_account(db_session, name="Shared Co", domain=f"s{uuid.uuid4().hex[:6]}.com", assigned_to_id=rep)
+    with_deal = await make_account(db_session, name="Deal Co", domain=f"d{uuid.uuid4().hex[:6]}.com")
+    await make_deal(db_session, with_deal, stage="demo_done")
+    for company in (only, shared, with_deal):
+        await _partner_row(db_session, company)
+    await make_prospect(db_session, only, first_name="Hidden")
+    await make_prospect(db_session, shared, first_name="Shown")
+    listed = {item["name"] for item in (await api.get("/api/v2/accounts", params={"limit": 200, "origin": "all"}, headers=rep_headers)).json()["items"]}
+    assert "Partner Only Co" not in listed and {"Shared Co", "Deal Co"} <= listed
+    people = {item["name"].split(" ")[0] for item in (await api.get("/api/v2/prospects", params={"limit": 200}, headers=rep_headers)).json()["items"]}
+    assert "Hidden" not in people and "Shown" in people
+    hidden = set((await db_session.execute(partner_only.partner_only_ids())).scalars())
+    assert only in hidden and not {shared, with_deal} & hidden
+    # Inside Partnerships the rule doesn't apply: a partner page sees every partner account.
+    partner_view = (await api.get("/api/v2/partner-accounts", headers={**rep_headers, workspace.HEADER: "partner"})).json()
+    assert {"Partner Only Co", "Shared Co", "Deal Co"} <= {item["name"] for item in partner_view["items"]}
+
+
+async def test_the_partner_list_filters_by_every_tag_and_the_record_says_when_sales_works_it(api, db_session):
+    _, headers = await _person(db_session, "ae", partner=True)
+    sales_ae = await make_user(db_session, role="ae", name="Sandeep")
+    gsi = await make_account(db_session, name="Westernacher", domain=f"w{uuid.uuid4().hex[:6]}.com", assigned_to_id=sales_ae)
+    isv = await make_account(db_session, name="Hitachi", domain=f"h{uuid.uuid4().hex[:6]}.com")
+    await make_deal(db_session, gsi, stage="demo_done")
+    await _partner_row(db_session, gsi, types=["GSI"], platforms=["SAP", "Workday"], tier="A")
+    await _partner_row(db_session, isv, types=["ISV"], platforms=["Salesforce"], tier="B")
+    names = lambda response: [item["name"] for item in response.json()["items"]]  # noqa: E731
+    partner = {**headers, workspace.HEADER: "partner"}
+    assert names(await api.get("/api/v2/partner-accounts", params={"partner_type": "GSI"}, headers=partner)) == ["Westernacher"]
+    assert names(await api.get("/api/v2/partner-accounts", params={"platform": ["Workday", "Salesforce"]}, headers=partner)) == ["Hitachi", "Westernacher"]
+    assert names(await api.get("/api/v2/partner-accounts", params={"tier": "B"}, headers=partner)) == ["Hitachi"]
+    record = (await api.get(f"/api/v2/partner-accounts/{gsi}", headers=partner)).json()
+    assert record["also_sales"] == {"ae": "Sandeep", "deal_stage": record["also_sales"]["deal_stage"]} and record["also_sales"]["deal_stage"]
+    assert (await api.get(f"/api/v2/partner-accounts/{isv}", headers=partner)).json()["also_sales"] is None
+    _, outsider = await _person(db_session, "ae")
+    assert (await api.get("/api/v2/partner-accounts", headers=outsider)).status_code == 403
+
+
+async def test_partner_owners_come_from_the_team_and_its_live_partner_deals_follow(api, db_session):
+    shahruk, headers = await _person(db_session, "ae", partner=True)
+    anand, _ = await _person(db_session, "sdr", partner=True)
+    sales_rep, _ = await _person(db_session, "ae")
+    company = await make_account(db_session, name="Devsinc", domain=f"d{uuid.uuid4().hex[:6]}.com", assigned_to_id=sales_rep)
+    await _partner_row(db_session, company)
+    live = await make_deal(db_session, company, stage="p_identified", workspace="partner")
+    lost = await make_deal(db_session, company, stage="p_lost", workspace="partner")
+    partner = {**headers, workspace.HEADER: "partner"}
+    url = f"/api/v2/partner-accounts/{company}"
+    assert (await api.patch(url, json={"ae_id": str(sales_rep)}, headers=partner)).status_code == 422
+    assert (await api.patch(url, json={"ae_id": str(shahruk), "sdr_id": str(shahruk)}, headers=partner)).status_code == 422
+    assert (await api.patch(url, json={"tier": "Z"}, headers=partner)).status_code == 422
+    saved = await api.patch(url, json={"ae_id": str(shahruk), "sdr_id": str(anand), "tier": "A", "partner_types": ["GSI", "ISV"]}, headers=partner)
+    assert saved.status_code == 200 and saved.json()["ae"]["id"] == str(shahruk) and saved.json()["partner_types"] == ["GSI", "ISV"]
+    owners = lambda deal: db_session.execute(text("SELECT assigned_to_id, sdr_id FROM deals WHERE id = :id"), {"id": deal})  # noqa: E731
+    assert tuple((await owners(live)).one()) == (shahruk, anand) and tuple((await owners(lost)).one()) != (shahruk, anand)
+    sales = (await db_session.execute(text("SELECT assigned_to_id FROM companies WHERE id = :id"), {"id": company})).scalar_one()
+    assert sales == sales_rep  # The sales account's AE never changes from here.
+
+
+async def test_a_partner_names_itself_on_a_sales_deal_and_sales_sees_only_its_name(api, db_session):
+    _, headers = await _person(db_session, "ae", partner=True)
+    admin, admin_headers = await _person(db_session, "admin")
+    partner_co = await make_account(db_session, name="Westernacher", domain=f"w{uuid.uuid4().hex[:6]}.com")
+    customer = await make_account(db_session, name="Acme", domain=f"a{uuid.uuid4().hex[:6]}.com", assigned_to_id=admin)
+    await _partner_row(db_session, partner_co)
+    sales_deal = await make_deal(db_session, customer, stage="demo_done")
+    partner = {**headers, workspace.HEADER: "partner"}
+    linked = await api.post(f"/api/v2/partner-accounts/{partner_co}/sales-deals", json={"deal_id": str(sales_deal), "role": "co_sell"}, headers=partner)
+    assert linked.status_code == 200 and [(d["name"], d["role"]) for d in linked.json()["sourced_sales_deals"]] == [("Acme - Beacon", "co_sell")]
+    assert (await api.get(f"/api/v2/deals/{sales_deal}", headers=admin_headers)).json()["partner"] == "Westernacher"
+    own = await make_deal(db_session, partner_co, stage="p_identified", workspace="partner")
+    assert (await api.post(f"/api/v2/partner-accounts/{partner_co}/sales-deals", json={"deal_id": str(own), "role": "sourced"}, headers=partner)).status_code == 422
+    unlinked = await api.delete(f"/api/v2/partner-accounts/{partner_co}/sales-deals/{sales_deal}", headers=partner)
+    assert unlinked.json()["sourced_sales_deals"] == [] and (await api.get(f"/api/v2/deals/{sales_deal}", headers=admin_headers)).json()["partner"] is None
