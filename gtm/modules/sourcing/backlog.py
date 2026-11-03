@@ -17,6 +17,7 @@ from gtm.modules.accounts import repo as accounts_repo
 from gtm.modules.accounts import service as accounts_service
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.intent import alerts as intent_alerts
+from gtm.modules.outreach import campaign as outreach_campaign
 from gtm.modules.partner_accounts import sourcing as partner_sourcing
 from gtm.modules.plan import rules as plan_rules
 from gtm.modules.plan.calendar import quarter_of
@@ -213,6 +214,7 @@ async def assign(session: AsyncSession, actor: Actor, allowed: set[str], ids: li
         if row.section == "partner" and row.company_id:
             # Partnerships' own owner, never the sales AE or sales outreach (spec 46.4). Nothing is left for the sales sync.
             await partner_sourcing.own(session, row.company_id, ae_id, row.research, row.motion, row.tier, actor.user_id, now)
+            await outreach_campaign.on_assigned(session, row, now)
             row.assign_synced_at = now
         await prospect_queueing.on_assignment(session, row, now)
         outcome.changed += 1

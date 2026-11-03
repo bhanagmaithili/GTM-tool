@@ -23,6 +23,8 @@ class OutreachDraftRecord(Base):
     run_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     contact_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
     account_company_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    # Sales or Partnerships (spec 46.4). A new row takes its writer's choice, else the workspace it's made in (gtm.platform.workspace).
+    workspace: Mapped[str] = mapped_column(String(16))
     # None for a signal touch, which sits outside the schedule.
     step_index: Mapped[int | None] = mapped_column(Integer)
     channel: Mapped[str] = mapped_column(String(20))

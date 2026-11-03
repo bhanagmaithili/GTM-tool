@@ -41,7 +41,7 @@ async def _touch(session: AsyncSession, enrollment: EnrollmentRecord, contact: P
     if await session.scalar(select(_d.id).where(_d.enrollment_id == enrollment.id, _d.signal_id == signal.id).limit(1)):
         return
     draft = _d(
-        id=uuid.uuid4(), enrollment_id=enrollment.id, contact_id=contact.id, account_company_id=contact.company_id, channel=channel, thread="reply" if channel == "email" and enrollment.gmail_thread_id else "new" if channel == "email" else None, status="draft",
+        id=uuid.uuid4(), enrollment_id=enrollment.id, workspace=enrollment.workspace, contact_id=contact.id, account_company_id=contact.company_id, channel=channel, thread="reply" if channel == "email" and enrollment.gmail_thread_id else "new" if channel == "email" else None, status="draft",
         signal_id=signal.id, edited=False, needs_refresh=False, updated_with_signal=False, created_at=now, updated_at=now,
     )  # fmt: skip
     session.add(draft)

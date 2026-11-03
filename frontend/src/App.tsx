@@ -155,18 +155,15 @@ export default function App() {
                       path="accounts/:id"
                       element={<AccountRecordPage />}
                     />
-                    <Route path="prospects" element={<ProspectsPage />} />
-                    <Route
-                      path="prospects/:id"
-                      element={<ProspectRecordPage />}
-                    />
+                    <Route path="prospects" element={<SalesPage><ProspectsPage key="sales" /></SalesPage>} />
+                    <Route path="prospects/:id" element={<SalesPage><ProspectRecordPage key="sales" /></SalesPage>} />
                     <Route path="contacts" element={<ProspectsRedirect />} />
                     <Route path="prospecting" element={<ProspectsRedirect />} />
-                    <Route path="review-send" element={<ReviewSendPage />} />
+                    <Route path="review-send" element={<SalesPage><ReviewSendPage key="sales" /></SalesPage>} />
                     <Route path="training" element={<TrainingLibraryPage />} />
                     <Route path="day-review" element={<DayReviewPage />} />
-                    <Route path="sequences" element={<SequencesPage />} />
-                    <Route path="sequences/:id" element={<SequencePage />} />
+                    <Route path="sequences" element={<SalesPage><SequencesPage key="sales" /></SalesPage>} />
+                    <Route path="sequences/:id" element={<SalesPage><SequencePage key="sales" /></SalesPage>} />
                     <Route
                       path="marketing-inbound"
                       element={<MarketingPage />}
@@ -222,6 +219,11 @@ export default function App() {
                     <Route path="partners/accounts/:id" element={<PartnerPage><PartnerAccountRecordPage /></PartnerPage>} />
                     <Route path="partners/deals" element={<PartnerPage><DealsPage key="partner" /></PartnerPage>} />
                     <Route path="partners/deals/:id" element={<PartnerPage><DealRecordPage key="partner" /></PartnerPage>} />
+                    <Route path="partners/prospects" element={<PartnerPage><ProspectsPage key="partner" /></PartnerPage>} />
+                    <Route path="partners/prospects/:id" element={<PartnerPage><ProspectRecordPage key="partner" /></PartnerPage>} />
+                    <Route path="partners/review-send" element={<PartnerPage><ReviewSendPage key="partner" /></PartnerPage>} />
+                    <Route path="partners/sequences" element={<PartnerPage><SequencesPage key="partner" /></PartnerPage>} />
+                    <Route path="partners/sequences/:id" element={<PartnerPage><SequencePage key="partner" /></PartnerPage>} />
                     <Route path="sales-analytics" element={<AnalyticsPage />} />
                     <Route
                       path="sales-analytics/:tab"

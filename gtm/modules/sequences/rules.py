@@ -28,8 +28,10 @@ from gtm.platform.domains import is_personal_mail
 from gtm.platform.identity import UserRecord
 from gtm.platform import workspace
 
-_deals = workspace.table("deals", column("id", UUID), column("name", String), column("company_id", UUID), column("stage", String),
+# Suppression is global (46.4): a deal in either workspace stops or holds outreach to its people in both.
+_deals = workspace.both_table("deals", column("id", UUID), column("name", String), column("company_id", UUID), column("stage", String),
                column("assigned_to_id", UUID), column("created_at"), column("deleted_at"))  # fmt: skip
+_partner_rows = table("company_workspace", column("company_id", UUID), column("workspace", String), column("ae_id", UUID), column("sdr_id", UUID))
 _deal_contacts = table("deal_contacts", column("deal_id", UUID), column("contact_id", UUID))
 _meetings = table("meetings", column("id", UUID), column("company_id", UUID), column("created_at"), column("status", String),
                   column("is_internal", Boolean))  # fmt: skip
@@ -192,6 +194,34 @@ def history_hold(contact: Any, now: datetime) -> str | None:
     return holds[0][1] if holds else None
 
 
+@dataclass(frozen=True)
+class Owners:
+    """Who works a prospect or account in a workspace: an AE and an SDR."""
+
+    assigned_to_id: uuid.UUID | None = None
+    sdr_id: uuid.UUID | None = None
+
+
+NOBODY = Owners()
+
+
+async def partner_owners(session: AsyncSession, account_ids: Collection[uuid.UUID]) -> dict[uuid.UUID, Owners]:
+    """Each company's partner AE and SDR (``company_workspace``)."""
+    if not account_ids:
+        return {}
+    rows = await session.execute(select(_partner_rows.c.company_id, _partner_rows.c.ae_id, _partner_rows.c.sdr_id).where(_partner_rows.c.company_id.in_(list(account_ids)), _partner_rows.c.workspace == workspace.PARTNER))
+    return {row.company_id: Owners(row.ae_id, row.sdr_id) for row in rows}
+
+
+async def owners_here(session: AsyncSession, contact: Any, account: Any) -> tuple[Any, Any]:
+    """What the owner rules below read for a prospect and its account in the workspace the session works in. In Sales,
+    their own AE and SDR; in Partnerships, the company's partner AE and SDR, as a contact's own are Sales' (46.4)."""
+    if workspace.current(session) != workspace.PARTNER:
+        return contact, account
+    found = (await partner_owners(session, [contact.company_id])).get(contact.company_id) if contact.company_id else None
+    return NOBODY, found or NOBODY
+
+
 def may_enroll(actor_id: uuid.UUID, is_admin: bool, contact: ProspectRecord, account: AccountRecord | None) -> bool:
     """Admins, or the prospect's or its account's AE or SDR: enrolling changes the prospect's outreach."""
     owners = {contact.assigned_to_id, contact.sdr_id, *((account.assigned_to_id, account.sdr_id) if account else ())}
@@ -213,10 +243,13 @@ async def checks(session: AsyncSession, *, actor_id: uuid.UUID, is_admin: bool, 
     contacts = {c.id: c for c in (await session.scalars(select(ProspectRecord).where(ProspectRecord.id.in_(prospect_ids)))).all()}
     account_ids = {c.company_id for c in contacts.values() if c.company_id}
     accounts = {a.id: a for a in (await session.scalars(select(AccountRecord).where(AccountRecord.id.in_(account_ids)))).all()} if account_ids else {}
-    busy = dict((await session.execute(
-        select(EnrollmentRecord.contact_id, SequenceRecord.name).join(SequenceRecord, SequenceRecord.id == EnrollmentRecord.sequence_id)
+    busy = {row.contact_id: row for row in (await session.execute(
+        select(EnrollmentRecord.contact_id, EnrollmentRecord.workspace, SequenceRecord.name, UserRecord.name.label("sender"))
+        .join(SequenceRecord, SequenceRecord.id == EnrollmentRecord.sequence_id).outerjoin(UserRecord, UserRecord.id == EnrollmentRecord.sender_id)
         .where(EnrollmentRecord.contact_id.in_(prospect_ids), EnrollmentRecord.status.in_(OPEN_ENROLLMENT))
-    )).all())  # fmt: skip
+    )).all()}  # fmt: skip
+    here = workspace.current(session)
+    partners = await partner_owners(session, account_ids) if here == workspace.PARTNER else {}
     pipeline = await stages.load(session)
     open_deals = (await session.execute(
         select(_deals.c.company_id, _deals.c.assigned_to_id, _deals.c.name, _deals.c.stage).where(
@@ -255,7 +288,8 @@ async def checks(session: AsyncSession, *, actor_id: uuid.UUID, is_admin: bool, 
         name = " ".join(p for p in (contact.first_name, contact.last_name) if p) or contact.email or "Prospect"
         account = accounts.get(contact.company_id) if contact.company_id else None
         deals = deals_by_account.get(contact.company_id, []) if contact.company_id else []
-        sender = sender_for(actor_id, is_admin, send_as, contact, account)
+        who = (NOBODY, partners.get(contact.company_id, NOBODY)) if here == workspace.PARTNER else (contact, account)
+        sender = sender_for(actor_id, is_admin, send_as, *who)
         touched = sorted((r for r in recent.get(prospect_id, []) if r.created_by_id != sender), key=lambda r: r.at, reverse=True)
         reason = note = None
         judged: list[tuple[str, str]] = []
@@ -268,10 +302,10 @@ async def checks(session: AsyncSession, *, actor_id: uuid.UUID, is_admin: bool, 
         late = next((deal for deal in deals if deal.stage in late_stages), None) if reviewed else None
         status = (account.account_status or "").lower() if account is not None else ""
         # What nobody can override comes first, so no judgement call can stand in front of it.
-        if not may_enroll(actor_id, is_admin, contact, account):
+        if not may_enroll(actor_id, is_admin, *who):
             reason = "Only their AE or SDR, or an admin, can add them."
         elif prospect_id in busy:
-            reason = f"Already in “{busy[prospect_id]}”."
+            reason = held_by(busy[prospect_id], here)
         elif stop:
             reason = {"do_not_contact": "Marked do not contact.", "unsubscribed": "Opted out of email.", "bounced": "Their email bounced.",
                       "meeting_booked": "A meeting is already booked.", "not_interested": "Marked not interested.",
@@ -302,13 +336,20 @@ async def checks(session: AsyncSession, *, actor_id: uuid.UUID, is_admin: bool, 
             reason = judged[0][1] if judged else None
         blockers = [key for key, _ in judged]
         also = [words for _, words in judged[1:]]
-        can_override = bool(judged) and may_override(actor_id, is_admin, role, contact, account)
+        can_override = bool(judged) and may_override(actor_id, is_admin, role, *who)
         overridden = " ".join(words for _, words in judged) if can_override and prospect_id in overriding else None
         reason = None if overridden else reason
         customer = contact.company_id in customers
         note = note or ("Their account is a customer." if customer else None) or (None if senior_enough(contact) else f"{BELOW_DIRECTOR} You can still add them.")
         out.append(Check(prospect_id, name, reason is None, reason, note if reason is None else None, customer, blockers, can_override, also, overridden))
     return out
+
+
+def held_by(row: Any, here: str) -> str:
+    """Why someone in an open campaign can't join another. One in the other workspace says whose it is (46.4)."""
+    if row.workspace != here:
+        return f"In a {workspace.LABELS.get(row.workspace, row.workspace)} campaign: {row.sender or 'someone else'}."
+    return f"Already in “{row.name}”."
 
 
 def owners_of(contact: ProspectRecord, account: AccountRecord | None) -> list[uuid.UUID]:

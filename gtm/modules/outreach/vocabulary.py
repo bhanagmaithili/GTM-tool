@@ -5,6 +5,9 @@ import re
 from typing import Literal
 
 DRAFTER_SLOT = "outreach_drafter"
+# Partnerships' own drafter (46.7, 46.12): partner drafts wait for it, and never go to the sales one (Rakesh, 3 Nov).
+PARTNER_DRAFTER_SLOT = "partner.outreach_drafter"
+DRAFTER_SLOTS = {"sales": DRAFTER_SLOT, "partner": PARTNER_DRAFTER_SLOT}
 Channel = Literal["email", "linkedin_connect", "linkedin_message", "call_task", "reply_email", "reply_linkedin"]
 CHANNEL_LABELS: dict[str, str] = {
     "email": "Email", "linkedin_connect": "LinkedIn connect", "linkedin_message": "LinkedIn message", "call_task": "Call", "reply_email": "Email reply", "reply_linkedin": "LinkedIn reply",
@@ -47,6 +50,8 @@ GRADE_HOLD = "Their email can't be sent to: it isn't graded A or B."
 
 # A reply, and what the rep does about it (spec 24).
 REPLY_SLOT = "reply_agent"
+PARTNER_REPLY_SLOT = "partner.reply_agent"
+REPLY_SLOTS = {"sales": REPLY_SLOT, "partner": PARTNER_REPLY_SLOT}
 REPLY_HOLD = "Reply waiting for your decision"
 REPLY_KEY = "reply:"
 REPLY_CATEGORIES: dict[str, str] = {

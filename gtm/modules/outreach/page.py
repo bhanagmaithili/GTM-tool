@@ -22,6 +22,7 @@ from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.prospects.timezones import their_zone
 from gtm.modules.sequences import engine, rules, timing
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, SequenceRecord, StepRecord
+from gtm.platform import workspace
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Forbidden, NotFound
 from gtm.platform.identity import UserRecord
@@ -126,8 +127,8 @@ async def build(session: AsyncSession, actor: Actor, rep_id: uuid.UUID | None, t
     # A send that failed needs someone, until they try again or skip it.
     needs_someone = or_(_d.status.in_(OPEN_DRAFT), and_(_d.status == "failed", _d.bounced_at.is_(None), RunRecord.status == "attention"))
     # An answer to a reply waits here whatever's become of the campaign.
-    rows = (await session.execute(_select().where(_e.sender_id == rep, or_(_e.status == "active", _d.channel.in_(REPLY_CHANNELS)), SequenceRecord.reviewed.is_(True), needs_someone).order_by(func.coalesce(RunRecord.due_at, _d.created_at)))).all()
-    sent = (await session.execute(_select().where(_e.sender_id == rep, SequenceRecord.reviewed.is_(True), or_(_d.status == "sent", _d.bounced_at.is_not(None)), _d.sent_at >= start).order_by(_d.sent_at.desc()))).all()
+    rows = (await session.execute(_select().where(_e.sender_id == rep, workspace.mine(_e.workspace), or_(_e.status == "active", _d.channel.in_(REPLY_CHANNELS)), SequenceRecord.reviewed.is_(True), needs_someone).order_by(func.coalesce(RunRecord.due_at, _d.created_at)))).all()
+    sent = (await session.execute(_select().where(_e.sender_id == rep, workspace.mine(_e.workspace), SequenceRecord.reviewed.is_(True), or_(_d.status == "sent", _d.bounced_at.is_not(None)), _d.sent_at >= start).order_by(_d.sent_at.desc()))).all()
     totals = await _totals(session, [*rows, *sent])
     sends = await linkedin_views.statuses_for(session, [row[0].id for row in [*rows, *sent]])
     checks = await _email_checks(session, rows, rep, now)
@@ -152,7 +153,7 @@ async def build(session: AsyncSession, actor: Actor, rep_id: uuid.UUID | None, t
             groups["upcoming"].append(card)
     # What's going next comes first, and anything with no time yet comes last.
     groups["approved"].sort(key=lambda card: (card.scheduled_for is None, card.scheduled_for or now))
-    waiting = await session.scalar(select(func.count()).select_from(_e).where(_e.sender_id == rep, _e.status == "queued")) or 0
+    waiting = await session.scalar(select(func.count()).select_from(_e).where(_e.sender_id == rep, workspace.mine(_e.workspace), _e.status == "queued")) or 0
     conf = await engine.settings(session)
     able = await capacity.daily_capacity(session, rep, conf, now)
     return ReviewPage(
@@ -167,8 +168,8 @@ async def count_for(session: AsyncSession, actor: Actor, tz_name: str | None, no
     end = timing.day_start(now, timing.zone(tz_name)) + timedelta(days=1)
     drafts = await session.scalar(
         select(func.count()).select_from(_d).join(_e, _e.id == _d.enrollment_id).join(SequenceRecord, SequenceRecord.id == _e.sequence_id).outerjoin(RunRecord, RunRecord.id == _d.run_id)
-        .where(_e.sender_id == actor.user_id, or_(_e.status == "active", _d.channel.in_(REPLY_CHANNELS)), SequenceRecord.reviewed.is_(True), _d.status == "draft", func.coalesce(RunRecord.due_at, _d.created_at) < end)
+        .where(_e.sender_id == actor.user_id, workspace.mine(_e.workspace), or_(_e.status == "active", _d.channel.in_(REPLY_CHANNELS)), SequenceRecord.reviewed.is_(True), _d.status == "draft", func.coalesce(RunRecord.due_at, _d.created_at) < end)
     ) or 0  # fmt: skip
     tasks = campaign.tasks
-    decisions = await session.scalar(select(func.count()).select_from(tasks).where(tasks.c.source == campaign.TASK_SOURCE, tasks.c.status == "open", tasks.c.assigned_to_id == actor.user_id, or_(tasks.c.recommended_action.in_((campaign.START_ACTION, campaign.FINISHED_ACTION)), tasks.c.system_key.like(f"{REPLY_KEY}%")))) or 0
+    decisions = await session.scalar(select(func.count()).select_from(tasks).where(tasks.c.source == campaign.TASK_SOURCE, tasks.c.status == "open", tasks.c.assigned_to_id == actor.user_id, workspace.mine(tasks.c.workspace), or_(tasks.c.recommended_action.in_((campaign.START_ACTION, campaign.FINISHED_ACTION)), tasks.c.system_key.like(f"{REPLY_KEY}%")))) or 0
     return drafts + decisions

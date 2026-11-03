@@ -90,10 +90,23 @@ export const NAV: NavGroup[] = [
  * already lives. The rest of 46.3's list joins as each part is built.
  */
 export const PARTNER_NAV: NavGroup[] = [
-  { items: [{ label: "Pipeline", icon: KanbanSquare, to: "/partners/deals" }, { label: "Accounts", icon: Handshake, to: "/partners/accounts" }] },
+  {
+    items: [
+      { label: "Pipeline", icon: KanbanSquare, to: "/partners/deals" },
+      { label: "Accounts", icon: Handshake, to: "/partners/accounts" },
+      { label: "Prospects", icon: Users, to: "/partners/prospects" },
+    ],
+  },
   {
     label: "Sourcing",
     items: [{ label: "Partner sourcing", icon: Radar, to: "/partner-sourcing", capability: "review_partner_sourcing", badge: "partner_sourcing" }],
+  },
+  {
+    label: "Engage",
+    items: [
+      { label: "Review & send", icon: ClipboardCheck, to: "/partners/review-send", badge: "review" },
+      { label: "Sequences", icon: Repeat, to: "/partners/sequences" },
+    ],
   },
 ];
 

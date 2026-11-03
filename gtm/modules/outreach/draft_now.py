@@ -42,7 +42,7 @@ async def draft_now(session: AsyncSession, actor: Actor, email: str, now: dateti
         raise Conflict("The default campaign isn't live yet. Publish it in Settings → Outreach.")
     account = await session.get(AccountRecord, contact.company_id) if contact.company_id else None
     enrollment = EnrollmentRecord(
-        id=uuid.uuid4(), contact_id=contact.id, sequence_id=sequence.id, version_id=sequence.current_version_id, enrolled_by=actor.user_id, sender_id=actor.user_id, enrolled_at=now, current_step=0, status="active", timezone=capacity.timezone_for(contact, account),
+        id=uuid.uuid4(), contact_id=contact.id, sequence_id=sequence.id, workspace=sequence.workspace, version_id=sequence.current_version_id, enrolled_by=actor.user_id, sender_id=actor.user_id, enrolled_at=now, current_step=0, status="active", timezone=capacity.timezone_for(contact, account),
     )  # fmt: skip
     try:
         async with session.begin_nested():

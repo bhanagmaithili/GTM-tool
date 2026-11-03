@@ -16,6 +16,7 @@ from gtm.modules.sequences.models import SequenceRecord, SettingsRecord
 from gtm.modules.sequences.templates import BEACON_19_DAY, TEMPLATES
 from gtm.modules.sequences.vocabulary import outreach_settings
 from gtm.modules.sourcing.names import root_domain
+from gtm.platform import workspace
 from gtm.platform.auth import ADMIN_ROLES, Actor
 from gtm.platform.errors import Forbidden, Unprocessable
 from gtm.platform.identity import UserRecord
@@ -48,21 +49,29 @@ async def _seeded_by(session: AsyncSession, actor: Actor) -> Actor:
     return Actor(user_id=admin.id, email=admin.email, name=admin.name, role=admin.role) if admin else actor
 
 
+DEFAULT_KEY = {workspace.SALES: "default_sequence_id", workspace.PARTNER: "partner_default_sequence_id"}
+
+
 async def default_sequence(session: AsyncSession, actor: Actor) -> SequenceRecord:
-    """The template campaigns start from: the chosen one while it's live, else Beacon 19-day, made the first time it's needed."""
+    """The template campaigns start from: the chosen one while it's live, else Beacon 19-day, made the first time it's needed.
+    Each workspace has its own (46.4): Partnerships' is chosen and seeded in Partnerships."""
     outreach = outreach_settings(await engine.settings(session))
-    chosen = outreach.get("default_sequence_id")
+    here = workspace.current(session)
+    key = DEFAULT_KEY[here]
+    chosen = outreach.get(key)
     sequence = await session.get(SequenceRecord, uuid.UUID(str(chosen))) if chosen else None
-    if sequence is not None and sequence.reviewed and sequence.status == "active":
+    if sequence is not None and sequence.reviewed and sequence.status == "active" and sequence.workspace == here:
         return sequence
     name = TEMPLATES[BEACON_19_DAY]["name"]
-    sequence = await session.scalar(select(SequenceRecord).where(SequenceRecord.name == name, SequenceRecord.reviewed.is_(True), SequenceRecord.status == "active").order_by(SequenceRecord.created_at).limit(1))
+    sequence = await session.scalar(select(SequenceRecord).where(
+        SequenceRecord.name == name, SequenceRecord.reviewed.is_(True), SequenceRecord.status == "active", workspace.mine(SequenceRecord.workspace, session),
+    ).order_by(SequenceRecord.created_at).limit(1))  # fmt: skip
     if sequence is None:
         owner = await _seeded_by(session, actor)
         made = await service.create(session, owner, name=name, template=BEACON_19_DAY, description=None, shared=True)
         await service.publish(session, owner, made.id, "Seeded")
         sequence = await session.get(SequenceRecord, made.id)
-    await _store(session, actor, {"outreach": {**outreach, "default_sequence_id": str(sequence.id)}})
+    await _store(session, actor, {"outreach": {**outreach, key: str(sequence.id)}})
     return sequence
 
 

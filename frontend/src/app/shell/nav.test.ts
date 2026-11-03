@@ -22,8 +22,8 @@ describe("shell navigation", () => {
 
   it("lists partner pages only in Partnerships, Partner sourcing included (spec 46.1, 46.3)", () => {
     const partner = (capabilities: string[]) => navFor((capability) => capabilities.includes(capability), "partner").flatMap((group) => group.items);
-    expect(partner(["review_partner_sourcing"]).map((item) => item.label)).toEqual(["Pipeline", "Accounts", "Partner sourcing"]);
-    expect(partner([]).map((item) => item.to)).toEqual(["/partners/deals", "/partners/accounts"]);
+    expect(partner(["review_partner_sourcing"]).map((item) => item.label)).toEqual(["Pipeline", "Accounts", "Prospects", "Partner sourcing", "Review & send", "Sequences"]);
+    expect(partner([]).map((item) => item.to)).toEqual(["/partners/deals", "/partners/accounts", "/partners/prospects", "/partners/review-send", "/partners/sequences"]);
     expect(isActive(partner([])[0], `/partners/deals/${ID}`)).toBe(true);
   });
 

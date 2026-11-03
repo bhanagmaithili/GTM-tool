@@ -21,14 +21,16 @@ from gtm.modules.outreach import draft_check, pauses, system_tasks, touches
 from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord
 from gtm.modules.outreach.schemas import PauseBody, ReplyChoice, ReplyDecision
 from gtm.modules.outreach.system_tasks import tasks
-from gtm.modules.outreach.vocabulary import OPEN_DRAFT, OPTED_OUT_ACTION, PAUSE_REASONS, REPLY_ACTIONS, REPLY_CATEGORIES, REPLY_CHANNELS, REPLY_EMAIL, REPLY_HOLD, REPLY_KEY, REPLY_SLOT, TASK_SOURCE, TOUCH_OUTCOMES
+from gtm.modules.outreach.vocabulary import OPEN_DRAFT, OPTED_OUT_ACTION, PAUSE_REASONS, REPLY_ACTIONS, REPLY_CATEGORIES, REPLY_CHANNELS, REPLY_EMAIL, REPLY_HOLD, REPLY_KEY, REPLY_SLOT, REPLY_SLOTS, TASK_SOURCE, TOUCH_OUTCOMES
 from gtm.modules.prospect_runs import queueing
 from gtm.modules.prospects.commands import PersonFacts, create_prospects
 from gtm.modules.prospects.models import ProspectRecord
+from gtm.modules.sales_library import service as sales_library
 from gtm.modules.sequences import engine, inbound, timing
 from gtm.modules.sequences.models import EnrollmentRecord, SequenceRecord
 from gtm.modules.sequences.vocabulary import OPEN_ENROLLMENT
 from gtm.modules.sourcing.models import SourcingAccountRecord, StudioJobSlotRecord, StudioRunRecord
+from gtm.platform import workspace
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Forbidden, NotFound, Unprocessable
 
@@ -102,17 +104,25 @@ async def _enrollment_for(session: AsyncSession, contact_id: uuid.UUID, matched:
     return await session.scalar(select(_d.enrollment_id).where(_d.contact_id == contact_id, _d.sent_at.is_not(None)).order_by(_d.sent_at.desc()).limit(1))
 
 
+async def reply_slot(session: AsyncSession, enrollment_id: uuid.UUID | None) -> StudioJobSlotRecord | None:
+    """The reply agent for the campaign's workspace, once it's on. A partner campaign's replies wait for Partnerships' own
+    agent and never go to the sales one (46.7, Rakesh 3 Nov); until it's on, the rep reads them, as with no agent."""
+    enrollment = await session.get(EnrollmentRecord, enrollment_id) if enrollment_id else None
+    slot = await session.get(StudioJobSlotRecord, REPLY_SLOTS.get(enrollment.workspace if enrollment else "sales", REPLY_SLOT))
+    return slot if slot is not None and slot.ready else None
+
+
 async def received(session: AsyncSession, contact: ProspectRecord, matched: OutreachDraftRecord | None, *, activity_id: uuid.UUID, inbox: OutreachInboxRecord, message: MailMessage, sender: str, now: datetime) -> bool:
     """Start the agent on it. False when nothing can read it, and the caller does what it always did."""
-    slot = await session.get(StudioJobSlotRecord, REPLY_SLOT)
-    if not queueing.automatic_allowed() or slot is None or not slot.ready:
+    if not queueing.automatic_allowed():
         return False
     enrollment_id = await _enrollment_for(session, contact.id, matched)
-    if enrollment_id is None:
+    slot = await reply_slot(session, enrollment_id)
+    if enrollment_id is None or slot is None:
         return False
     await _wait_for_the_rep(session, contact, now)
     session.add(StudioRunRecord(
-        id=uuid.uuid4(), job_slot=REPLY_SLOT, workflow_id=slot.studio_id, status="queued", is_test=False, started_by_id=None, queued_at=now, counts={}, skipped=[],
+        id=uuid.uuid4(), job_slot=slot.key, workflow_id=slot.studio_id, status="queued", is_test=False, started_by_id=None, queued_at=now, counts={}, skipped=[],
         request={
             "contact_id": str(contact.id), "company_id": str(contact.company_id) if contact.company_id else None, "enrollment_id": str(enrollment_id), "activity_id": str(activity_id), "inbox_id": str(inbox.id),
             "thread_id": message.thread_id, "rfc": message.header("message-id") or None, "subject": message.header("subject"), "from": sender, "received_at": now.isoformat(),
@@ -124,15 +134,15 @@ async def received(session: AsyncSession, contact: ProspectRecord, matched: Outr
 
 async def received_on_linkedin(session: AsyncSession, contact: ProspectRecord, matched: OutreachDraftRecord | None, *, activity_id: uuid.UUID, now: datetime) -> bool:
     """A reply Watchtower read. False when nothing can read it, and the caller ends the campaign."""
-    slot = await session.get(StudioJobSlotRecord, REPLY_SLOT)
-    if not queueing.automatic_allowed() or slot is None or not slot.ready:
+    if not queueing.automatic_allowed():
         return False
     enrollment_id = await _enrollment_for(session, contact.id, matched)
-    if enrollment_id is None:
+    slot = await reply_slot(session, enrollment_id)
+    if enrollment_id is None or slot is None:
         return False
     await _wait_for_the_rep(session, contact, now)
     session.add(StudioRunRecord(
-        id=uuid.uuid4(), job_slot=REPLY_SLOT, workflow_id=slot.studio_id, status="queued", is_test=False, started_by_id=None, queued_at=now, counts={}, skipped=[],
+        id=uuid.uuid4(), job_slot=slot.key, workflow_id=slot.studio_id, status="queued", is_test=False, started_by_id=None, queued_at=now, counts={}, skipped=[],
         request={"channel": "linkedin", "contact_id": str(contact.id), "company_id": str(contact.company_id) if contact.company_id else None, "enrollment_id": str(enrollment_id), "activity_id": str(activity_id), "received_at": now.isoformat()},
     ))  # fmt: skip
     await session.flush()
@@ -155,6 +165,8 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
         "channel": channel, "reply_text": words, "subject": request.get("subject"), "from": request.get("from"), "received_at": f"{request.get('received_at')}Z" if request.get("received_at") else None,
         "thread": [{"subject": draft.subject, "body": draft.body, "sent_at": f"{draft.sent_at.isoformat()}Z"} for draft in reversed(sent)], "context": await context_service.for_contact(session, contact_id, now),
     }  # fmt: skip
+    if run.job_slot == REPLY_SLOTS[workspace.PARTNER]:
+        data.update(await sales_library.partner_for_run(session))
     return {"mode": "reply", "channel": channel, "data": json.dumps(data, default=str)}
 
 
@@ -229,7 +241,7 @@ async def _for_the_rep(session: AsyncSession, contact: ProspectRecord, enrollmen
         on_linkedin = request.get("channel") == "linkedin"
         answers = {"rfc": request.get("rfc"), "thread_id": request.get("thread_id"), "subject": request.get("subject"), "inbox_id": request.get("inbox_id")}
         draft = _d(
-            id=uuid.uuid4(), enrollment_id=enrollment.id, contact_id=contact.id, account_company_id=contact.company_id, channel="reply_linkedin" if on_linkedin else REPLY_EMAIL, thread=None if on_linkedin else "reply", body=answer, generated_body=answer, generated_at=now, inputs={"answers": answers}, status="draft", created_at=now, updated_at=now,
+            id=uuid.uuid4(), enrollment_id=enrollment.id, workspace=enrollment.workspace, contact_id=contact.id, account_company_id=contact.company_id, channel="reply_linkedin" if on_linkedin else REPLY_EMAIL, thread=None if on_linkedin else "reply", body=answer, generated_body=answer, generated_at=now, inputs={"answers": answers}, status="draft", created_at=now, updated_at=now,
         )  # fmt: skip
         checked = await draft_check.for_draft(session, draft, now, enrollment=enrollment, contact=contact)
         draft.body = draft.generated_body = checked.text if checked is not None else answer

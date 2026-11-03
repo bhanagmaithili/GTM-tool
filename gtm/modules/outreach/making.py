@@ -42,7 +42,7 @@ def blank_draft(enrollment: EnrollmentRecord, run: RunRecord, step: StepRecord, 
             body = message_check.check(body, kind=kind, first_name=values.get("first_name"), sender_name=values.get("sender_name"), signed=True).text  # type: ignore[arg-type]
         subject = render(step.subject, values)[0] or None if step.kind == "email" and thread == "new" and step.subject else None
     return _d(
-        id=uuid.uuid4(), enrollment_id=enrollment.id, run_id=run.id, contact_id=contact_id, account_company_id=company_id, step_index=run.step_number, channel=channel, thread=thread if channel == "email" else None, subject=subject, body=body,
+        id=uuid.uuid4(), enrollment_id=enrollment.id, workspace=enrollment.workspace, run_id=run.id, contact_id=contact_id, account_company_id=company_id, step_index=run.step_number, channel=channel, thread=thread if channel == "email" else None, subject=subject, body=body,
         ps_line=outreach_settings(conf).get("ps_line") if channel == "email" else None, generated_body=body, generated_at=now if body else None, send_via=step.send_via if channel == "email" else None, status="draft", edited=False, needs_refresh=False,
         updated_with_signal=False, created_at=now, updated_at=now,
     )  # fmt: skip

@@ -16,7 +16,7 @@ from sqlalchemy.sql.elements import ColumnElement
 from gtm.modules.accounts.lifecycle import open_deal_accounts
 from gtm.platform import workspace
 
-_rows = table("company_workspace", column("company_id", UUID), column("workspace"))
+_rows = table("company_workspace", column("company_id", UUID), column("workspace"), column("ae_id", UUID), column("sdr_id", UUID))
 _companies = table("companies", column("id", UUID), column("assigned_to_id", UUID), column("sdr_id", UUID))
 
 
@@ -34,3 +34,29 @@ def outside_partner_only(company_id: Any, *, nullable: bool = False) -> ColumnEl
         return true()
     clause = company_id.not_in(partner_only_ids())
     return or_(company_id.is_(None), clause) if nullable else clause
+
+
+def partner_company_ids() -> Select[Any]:
+    """Every company Partnerships works: it has a partner row, whether or not Sales works it too."""
+    return select(_rows.c.company_id).where(_rows.c.workspace == workspace.PARTNER)
+
+
+def in_this_workspace(company_id: Any, *, nullable: bool = False) -> ColumnElement[bool]:
+    """A list's rows by their company: in Sales, every company but the partner-only ones; in Partnerships, only its own
+    companies (a row with no company isn't Partnerships')."""
+    if workspace.current() == workspace.PARTNER:
+        return company_id.in_(partner_company_ids())
+    return outside_partner_only(company_id, nullable=nullable)
+
+
+def partner_owned(company_id: Any, user_ids: Any, *, sdr: bool | None = None) -> ColumnElement[bool]:
+    """Companies whose partner AE (``sdr=False``), partner SDR (``sdr=True``) or either is one of ``user_ids`` (46.4: a
+    contact's own owners are Sales'; in Partnerships, a person's are their company's partner owners)."""
+    slots = [_rows.c.ae_id] if sdr is False else [_rows.c.sdr_id] if sdr else [_rows.c.ae_id, _rows.c.sdr_id]
+    owned = select(_rows.c.company_id).where(_rows.c.workspace == workspace.PARTNER, or_(*(slot.in_(user_ids) for slot in slots)))
+    return company_id.in_(owned)
+
+
+def partner_unowned(company_id: Any) -> ColumnElement[bool]:
+    """Companies Partnerships works with no partner AE or SDR yet."""
+    return company_id.in_(select(_rows.c.company_id).where(_rows.c.workspace == workspace.PARTNER, _rows.c.ae_id.is_(None), _rows.c.sdr_id.is_(None)))

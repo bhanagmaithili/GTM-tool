@@ -54,7 +54,7 @@ async def _person(session: AsyncSession, actor: Actor, contact_id: uuid.UUID) ->
     if contact is None:
         raise NotFound("This prospect doesn't exist or was deleted.")
     account = await _account_of(session, contact)
-    if rules.may_enroll(actor.user_id, actor.is_admin, contact, account):
+    if rules.may_enroll(actor.user_id, actor.is_admin, *await rules.owners_here(session, contact, account)):
         return contact, account
     sends = await session.scalar(select(_e.id).where(_e.contact_id == contact.id, _e.status.in_(OPEN_ENROLLMENT), _e.sender_id == actor.user_id).limit(1))
     if sends is None:

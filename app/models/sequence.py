@@ -25,6 +25,7 @@ from datetime import datetime
 from typing import Optional
 from uuid import UUID, uuid4
 
+from sqlalchemy import Column, String
 from sqlmodel import Field, SQLModel
 
 SEQUENCE_STEP_TYPES = {"email", "call", "linkedin"}
@@ -50,6 +51,8 @@ class Sequence(SequenceBase, table=True):
 
     id: Optional[UUID] = Field(default_factory=uuid4, primary_key=True)
     owner_id: UUID = Field(foreign_key="users.id", index=True)
+    # Sales or Partnerships (spec 46.4). A new row takes its writer's choice, else the workspace it's made in (gtm.platform.workspace).
+    workspace: Optional[str] = Field(default=None, sa_column=Column(String(16), nullable=False, server_default="sales"))
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
 
@@ -120,6 +123,8 @@ class Enrollment(EnrollmentBase, table=True):
     id: Optional[UUID] = Field(default_factory=uuid4, primary_key=True)
     contact_id: UUID = Field(foreign_key="contacts.id", index=True)
     sequence_id: UUID = Field(foreign_key="sequences.id", index=True)
+    # Sales or Partnerships (spec 46.4). A new row takes its writer's choice, else the workspace it's made in (gtm.platform.workspace).
+    workspace: Optional[str] = Field(default=None, sa_column=Column(String(16), nullable=False, server_default="sales"))
     enrolled_by: UUID = Field(foreign_key="users.id")
     enrolled_at: datetime = Field(default_factory=datetime.utcnow)
     completed_at: Optional[datetime] = None

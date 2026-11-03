@@ -202,12 +202,23 @@ async def request_sync(session: AsyncSession, actor: Actor, now: datetime) -> Li
 # What goes to a run (spec 33.15 and 33.16).
 
 
-async def for_run(session: AsyncSession, motion: str | None) -> list[dict[str, Any]]:
-    """Only the rows this run needs: its motion, Live or Current, with a link, both audiences."""
+# Partnerships' collateral (46.10): the sheet's tab for M3 and M5, or the one named Partners.
+PARTNER_MOTIONS = ("M3", "M5")
+
+
+async def for_run(session: AsyncSession, motion: str | None, *, partner: bool = False) -> list[dict[str, Any]]:
+    """Only the rows this run needs: its motion, Live or Current, with a link, both audiences. A partner run reads only
+    Partnerships' tab, and a sales run never does (Rakesh, 3 Nov: no sales collateral to a partner, nor the other way)."""
     query = select(_i).where(_i.removed_at.is_(None), _i.link.is_not(None))
+    query = query.where(_i.motion.in_(PARTNER_MOTIONS) if partner else _i.motion.not_in(PARTNER_MOTIONS))
     if motion:
         query = query.where(_i.motion == motion)
     return [{"name": row.name, "use": row.use, "package": row.package, "status": row.status, "link": row.link, "audience": row.audience, "motion": row.motion} for row in (await session.scalars(query)).all() if usable(row)]
+
+
+async def partner_for_run(session: AsyncSession) -> dict[str, Any]:
+    """What a partner agent run gets (46.12): the workspace, and Partnerships' own tab, empty until it's in the sheet."""
+    return {"workspace": "partner", "sales_library": await for_run(session, None, partner=True)}
 
 
 async def proof_for_run(session: AsyncSession) -> list[dict[str, Any]]:

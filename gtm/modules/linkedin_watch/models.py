@@ -179,6 +179,8 @@ class EngageItemRecord(Base):
     company_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("companies.id", ondelete="CASCADE"))
     user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"))
     route: Mapped[str] = mapped_column(String(16))
+    # Sales or Partnerships (spec 46.4). A new row takes its writer's choice, else the workspace it's made in (gtm.platform.workspace).
+    workspace: Mapped[str] = mapped_column(String(16))
     kind: Mapped[str] = mapped_column(String(8))
     category: Mapped[str | None] = mapped_column(String(24))
     sub_type: Mapped[str | None] = mapped_column(String(40))
