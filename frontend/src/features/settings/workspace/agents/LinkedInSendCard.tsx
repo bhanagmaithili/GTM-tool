@@ -10,6 +10,7 @@ import { Badge, Button, ErrorState, Input, Select, Skeleton, Switch, Tooltip, to
 import { NumberField } from "@/features/settings/ui/fields";
 import { SettingRow, SettingsCard } from "@/features/settings/ui/SettingsCard";
 import { useDraft } from "@/features/settings/useDraft";
+import { WatchtowerDownloadRows } from "./WatchtowerDownloadRows";
 
 const MODES = [
   { value: "auto", label: "Auto" },
@@ -121,7 +122,7 @@ function People({ view, onSaved }: { view: SendOverview; onSaved: (next: SendOve
 export function LinkedInSendCard() {
   const queryClient = useQueryClient();
   const query = useGetLinkedinSendSettings();
-  const { draft, patch, dirty, discard } = useDraft<SendLimits>(query.data?.limits);
+  const { draft, patch, dirty, discard, commit } = useDraft<SendLimits>(query.data?.limits);
   const [saving, setSaving] = useState(false);
   if (query.isLoading) return <Skeleton className="h-64" />;
   if (query.error || !query.data || !draft) return <ErrorState title="LinkedIn sending didn't load" />;
@@ -132,7 +133,10 @@ export function LinkedInSendCard() {
   const save = async () => {
     setSaving(true);
     try {
-      onSaved(await saveLinkedinSendSettings(draft));
+      const next = await saveLinkedinSendSettings(draft);
+      onSaved(next);
+      // The server tidies the link and the note, so what it kept is what's saved.
+      commit(next.limits);
       toast.success("LinkedIn sending saved");
     } catch (error) {
       toast.error(isApiError(error) ? error.message : "Couldn't save LinkedIn sending");
@@ -147,7 +151,7 @@ export function LinkedInSendCard() {
       icon={<Linkedin aria-hidden className="size-4 text-fg-muted" />}
       status={draft.enabled ? <Badge tone="success">On</Badge> : <Badge tone="neutral">Off</Badge>}
       description="Watchtower sends a rep's approved connection requests and messages from their own LinkedIn, slowly, while their LinkedIn tab is open. It sends exactly the approved words and nothing else. Automating LinkedIn can get an account restricted, so the limits stay low."
-      save={editable ? { dirty, saving, onSave: save, onDiscard: discard, disabled: draft.min_delay_s > draft.max_delay_s || !VERSION.test(draft.min_version ?? "") } : undefined}
+      save={editable ? { dirty, saving, onSave: save, onDiscard: discard, disabled: draft.min_delay_s > draft.max_delay_s || !VERSION.test(draft.min_version ?? "") || Boolean(draft.download_version && !VERSION.test(draft.download_version)) } : undefined}
     >
       <SettingRow label="Kill switch" description="Off stops every rep within 5 minutes. Their LinkedIn steps then stay manual tasks.">
         <Switch checked={draft.enabled} disabled={!editable} label={draft.enabled ? "Sending on" : "Sending off"} onChange={(enabled) => patch({ enabled })} />
@@ -180,9 +184,7 @@ export function LinkedInSendCard() {
       <SettingRow label="Minimum Watchtower version" description="Anyone older gets nothing to send, is told to update, and can't approve or send emails or LinkedIn messages until they do.">
         <Input aria-label="Minimum Watchtower version" value={draft.min_version ?? ""} disabled={!editable} onChange={(event) => patch({ min_version: event.target.value.trim() })} className="w-28" />
       </SettingRow>
-      <SettingRow label="Watchtower download link" description="A Google Drive file link. The file must be shared with Beacon.li (anyone at Beacon with the link) or reps can't download it.">
-        <Input aria-label="Watchtower download link" value={draft.download_link ?? ""} disabled={!editable} placeholder="https://drive.google.com/file/d/…" onChange={(event) => patch({ download_link: event.target.value })} className="w-72 max-w-full" />
-      </SettingRow>
+      <WatchtowerDownloadRows view={view} draft={draft} patch={patch} editable={editable} />
       <People view={view} onSaved={onSaved} />
     </SettingsCard>
   );

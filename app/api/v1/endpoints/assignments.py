@@ -59,9 +59,11 @@ from app.services.assignment_upload import (
 )
 from app.services.sdr_reassignment import (
     reset_contact_outreach_progress,
+    set_company_slot,
     sync_company_ae_assignment_to_contacts,
     sync_company_sdr_assignment_to_contacts,
 )
+from gtm.modules.deals.owners import NOT_AN_AE, SDR_ROLE
 from app.services.sequences import follow_owner_change
 
 
@@ -178,26 +180,7 @@ async def _apply_company_assignment(
         return await apply_marketing_owner(
             session, company, user, is_sdr=is_sdr, previous_id=current_marketing_owner_id(company, is_sdr=is_sdr)
         )
-    if user:
-        if is_sdr:
-            company.sdr_id = user.id
-            company.sdr_email = user.email
-            company.sdr_name = user.name
-        else:
-            company.assigned_to_id = user.id
-            company.assigned_rep = user.name
-            company.assigned_rep_email = user.email
-            company.assigned_rep_name = user.name
-    else:
-        if is_sdr:
-            company.sdr_id = None
-            company.sdr_email = None
-            company.sdr_name = None
-        else:
-            company.assigned_to_id = None
-            company.assigned_rep = None
-            company.assigned_rep_email = None
-            company.assigned_rep_name = None
+    set_company_slot(company, user, is_sdr=is_sdr)
 
     if is_sdr:
         cascade = await sync_company_sdr_assignment_to_contacts(session, company, current_assigned_id)
@@ -224,7 +207,7 @@ class BulkAssignRequest(BaseModel):
 
 def _validate_assignment_user(user: User, *, role: str) -> None:
     # The AE/SDR slots are ownership labels, not a hard role gate: any active
-    # team member (superadmin/admin/ae/sdr) may hold either slot. This lets admins (e.g.
+    # team member (superadmin/admin/ae) may hold either slot, and an SDR the SDR slot. This lets admins (e.g.
     # Shahruk) own prospects as AE *or* SDR, and lets AEs cover the SDR slot.
     # We only reject genuinely non-assignable accounts.
     assignable = {"ceo", "superadmin", "admin", "sales_head", "ae", "sdr", "agency"}
@@ -232,6 +215,9 @@ def _validate_assignment_user(user: User, *, role: str) -> None:
         raise ValidationError(
             f"Cannot assign {user.name} ({(user.role or 'unknown').upper()}) — not an assignable team member"
         )
+    # An AE can also be an SDR, but an SDR can only be an SDR (Rakesh, spec 45.5).
+    if role == "ae" and (user.role or "").lower() == SDR_ROLE:
+        raise ValidationError(NOT_AN_AE)
 
 
 def _is_self_claim_or_self_release(

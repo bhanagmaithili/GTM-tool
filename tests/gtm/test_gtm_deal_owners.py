@@ -52,7 +52,7 @@ async def test_a_new_ae_on_an_account_fills_its_empty_deals_and_keeps_the_ones_s
     left = await _person(db_session, "ae", "Former", is_active=False)
     account = await make_account(db_session, name="PowerPlan", sdr_id=sdr.user_id)
     empty = await make_deal(db_session, account, name="PowerPlan", stage="demo_done", sdr_id=uuid.uuid4())  # an SDR the CRM no longer has
-    chosen = await make_deal(db_session, account, name="PowerPlan expansion", stage="demo_done", assigned_to_id=bhavya.user_id)
+    chosen = await make_deal(db_session, account, name="PowerPlan 2025", stage="cold", assigned_to_id=bhavya.user_id)
     leaver = await make_deal(db_session, account, name="PowerPlan old", stage="backlog", assigned_to_id=left.user_id)
     await db_session.commit()
 
@@ -60,7 +60,7 @@ async def test_a_new_ae_on_an_account_fills_its_empty_deals_and_keeps_the_ones_s
 
     assert await _slots(db_session, empty) == (pravalika.user_id, sdr.user_id)
     assert await _history(db_session, empty) == [f"{owners.OWNER_SET}; {owners.SDR_SET}"]
-    assert await _slots(db_session, chosen) == (bhavya.user_id, None)  # Someone chose Bhavya. An empty SDR is sourcing credit, so it isn't filled later.
+    assert await _slots(db_session, chosen) == (bhavya.user_id, None)  # On an older deal someone's pick stays (a live one follows the account: spec 45.5). An empty SDR is sourcing credit, so it isn't filled later.
     assert (await _slots(db_session, leaver))[0] == pravalika.user_id  # Someone who's left counts as nobody.
 
 

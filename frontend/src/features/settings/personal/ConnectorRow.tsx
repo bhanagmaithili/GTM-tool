@@ -1,4 +1,4 @@
-import { ChevronDown, type LucideIcon } from "lucide-react";
+import { ChevronDown, Download, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { cn } from "@/shared/lib/cn";
@@ -18,7 +18,7 @@ interface Props {
 export function ConnectorRow({ connector: c, icon: Icon, open, onToggle, onAction, children }: Props) {
   const id = `connector-${c.key}`;
   return (
-    <li className="border-b border-line-subtle last:border-0">
+    <li data-tour={id} className="border-b border-line-subtle last:border-0">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
         <span className={cn("grid size-8 shrink-0 place-items-center rounded-md", c.ready ? "bg-success-soft text-success" : "bg-surface-raised text-fg-muted")}>
           <Icon aria-hidden className="size-4" />
@@ -33,7 +33,13 @@ export function ConnectorRow({ connector: c, icon: Icon, open, onToggle, onActio
         <button type="button" onClick={onToggle} aria-label={open ? `Hide ${c.title} details` : `Show ${c.title} details`} className="rounded p-1 text-fg-muted hover:bg-surface-hover sm:order-3">
           <ChevronDown aria-hidden className={cn("size-4 transition-transform", open && "rotate-180")} />
         </button>
-        {c.action ? (
+        {c.action?.kind === "download" ? (
+          <Button asChild size="sm" variant="primary" className="sm:order-2 max-sm:ml-11">
+            <a href={c.action.href} rel="noreferrer" aria-label={c.action.label}>
+              <Download aria-hidden /> {c.action.short}
+            </a>
+          </Button>
+        ) : c.action ? (
           // Beside the text on a wide screen; under it, lined up with the text, on a phone.
           <Button size="sm" variant={c.action.kind === "google" ? "primary" : "secondary"} onClick={onAction} className="sm:order-2 max-sm:ml-11">
             {c.action.label}

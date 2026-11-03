@@ -4,12 +4,19 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { SendOverviewDownloadSavedAt } from './sendOverviewDownloadSavedAt';
+import type { SendOverviewDownloadSavedBy } from './sendOverviewDownloadSavedBy';
+import type { SendOverviewDownloadUrl } from './sendOverviewDownloadUrl';
 import type { SendOverviewHardMax } from './sendOverviewHardMax';
 import type { SendLimits } from './sendLimits';
 import type { SendRepView } from './sendRepView';
 
 export interface SendOverview {
   can_edit: boolean;
+  download_saved_at?: SendOverviewDownloadSavedAt;
+  download_saved_by?: SendOverviewDownloadSavedBy;
+  /** What Download fetches, so an admin can try it. */
+  download_url?: SendOverviewDownloadUrl;
   hard_max: SendOverviewHardMax;
   limits: SendLimits;
   people: SendRepView[];

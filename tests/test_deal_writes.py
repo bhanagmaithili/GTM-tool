@@ -445,7 +445,7 @@ async def test_a_new_deal_takes_an_empty_ae_and_sdr_from_its_account_and_works_o
         return await original(self, data, commit=commit)
 
     monkeypatch.setattr(deals.DealRepository, "create", keep)
-    create_env.session.get = AsyncMock(return_value=SimpleNamespace(assigned_to_id=ae, sdr_id=sdr, lead_origin=None))
+    create_env.session.get = AsyncMock(return_value=SimpleNamespace(assigned_to_id=ae, sdr_id=sdr, lead_origin=None, role="ae"))
     # Everyone here is still on the team. Someone who's left is in tests/gtm/test_gtm_deal_owners.py.
     monkeypatch.setattr(deals.deal_owners, "present", AsyncMock(side_effect=lambda session, ids: {who for who in ids if who}))
 

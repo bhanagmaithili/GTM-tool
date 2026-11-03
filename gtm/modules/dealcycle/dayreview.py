@@ -86,7 +86,7 @@ async def build(session: AsyncSession, now: datetime) -> DayReview:
 
 async def owner_choices(session: AsyncSession) -> list[PersonRef]:
     """Who can take a deal, AEs first."""
-    rows = (await session.execute(select(UserRecord.id, UserRecord.name, UserRecord.role).where(UserRecord.is_active.is_(True), UserRecord.role.in_(owners.CAN_OWN)))).all()
+    rows = (await session.execute(select(UserRecord.id, UserRecord.name, UserRecord.role).where(UserRecord.is_active.is_(True), UserRecord.role.in_(owners.AE_ROLES)))).all()
     return [PersonRef(id=row.id, name=row.name) for row in sorted(rows, key=lambda row: (row.role not in ("ae", "sales_head"), row.name.lower()))]
 
 
@@ -100,10 +100,12 @@ async def set_owner(session: AsyncSession, actor: Actor, deal_id: uuid.UUID, use
     if deal.assigned_to_id in await owners.present(session, [deal.assigned_to_id]):
         raise Conflict("This deal has an owner now. Change it on the deal.")
     person = await session.get(UserRecord, user_id)
-    if person is None or not person.is_active or person.role not in owners.CAN_OWN:
+    if person is None or not person.is_active or person.role not in owners.AE_ROLES:
         raise Unprocessable("Pick someone on the team.")
     deal.assigned_to_id, deal.updated_at = person.id, now
     await session.execute(_activities.insert().values(id=uuid.uuid4(), deal_id=deal.id, type="field_change", source="system", content=f"Owner set to {person.name}", created_by_id=actor.user_id, created_at=now))
+    # A deal and its account have the same AE (spec 45.5).
+    await owners.account_takes(session, deal, person, now, actor.user_id)
     await session.commit()
 
 

@@ -60,8 +60,8 @@ export const SECTIONS: SectionInfo[] = [
     label: "Connections",
     group: "Your account",
     icon: Cable,
-    summary: "Gmail, calendar, sending, your phone and the Chrome extension: what's working, and the one thing to fix.",
-    keywords: "gmail inbox email mailbox calendar send personal sync connect reconnect push phone mobile call dialer device notifications chrome extension linkedin",
+    summary: "Gmail, calendar, sending, your phone and Watchtower: what's working, and the one thing to fix.",
+    keywords: "gmail inbox email mailbox calendar send personal sync connect reconnect push phone mobile call dialer device notifications chrome extension linkedin watchtower download install update sales navigator",
     access: "everyone",
   },
   {

@@ -98,8 +98,12 @@ export interface DealDetail {
   next_step: DealDetailNextStep;
   next_step_due_at: DealDetailNextStepDueAt;
   next_step_updated_at: DealDetailNextStepUpdatedAt;
+  /** The account's other live deals, which take it as well. */
+  other_live_deals?: number;
   /** The AE. */
   owner: DealDetailOwner;
+  /** It's live and on an account, so a new AE or SDR here goes on the account too (spec 45.5). */
+  owner_follows_account?: boolean;
   /** P0, P1 or P2. */
   priority: DealDetailPriority;
   qualification_reason: DealDetailQualificationReason;

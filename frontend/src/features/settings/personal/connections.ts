@@ -1,11 +1,12 @@
-import type { MyMailboxes } from "@/shared/api/generated/model";
+import type { MyMailboxes, WatchtowerCard } from "@/shared/api/generated/model";
 import type { PersonalSync } from "@/shared/api/legacyIntegrations";
 import type { TagColor } from "@/shared/ui";
 import { guidance } from "./guidance";
+import { watchtowerConnector } from "./watchtower";
 
 export const PHONES_KEY = ["settings-push-devices"];
 
-export type ConnectorKey = "google" | "calendar" | "send" | "phone" | "extension";
+export type ConnectorKey = "google" | "calendar" | "send" | "phone" | "watchtower";
 
 export interface Connector {
   key: ConnectorKey;
@@ -15,8 +16,8 @@ export interface Connector {
   tone: TagColor;
   label: string;
   ready: boolean;
-  /** The one thing that fixes it: Google's sign-in covers mail, calendar and sending at once. */
-  action?: { label: string; kind: "google" | "details" };
+  /** The one thing that fixes it: Google's sign-in covers mail, calendar and sending at once. A download is a link to the file. */
+  action?: { label: string; kind: "google" | "details" } | { label: string; kind: "download"; href: string; short: string };
 }
 
 interface Input {
@@ -24,8 +25,8 @@ interface Input {
   mailboxes: MyMailboxes | undefined;
   /** Phones registered to ring; null while unknown. */
   phones: number | null;
-  /** The extension's version when this browser has it, else null. */
-  extension: string | null;
+  /** How Watchtower is doing, from the server; undefined while it loads. */
+  watchtower: WatchtowerCard | undefined;
 }
 
 function google(sync: PersonalSync | undefined, mailboxes: MyMailboxes | undefined): Connector {
@@ -50,20 +51,14 @@ function scope(key: "calendar" | "send", sync: PersonalSync | undefined): Connec
   return { ...base, tone: "amber", label: "Not allowed yet", ready: false, action: { label: calendar ? "Allow calendar" : "Allow sending", kind: "google" } };
 }
 
-export function connectors({ sync, mailboxes, phones, extension }: Input): Connector[] {
+export function connectors({ sync, mailboxes, phones, watchtower }: Input): Connector[] {
   const phone: Connector = {
     key: "phone",
     title: "Your phone",
     does: "Click Call at your desk and your phone rings with the number ready to dial.",
     ...(phones ? { tone: "green", label: phones === 1 ? "1 phone" : `${phones} phones`, ready: true } : { tone: "gray", label: phones === null ? "Checking…" : "Not set up", ready: false, action: { label: "Set it up", kind: "details" } }),
   };
-  const chrome: Connector = {
-    key: "extension",
-    title: "Chrome extension",
-    does: "On LinkedIn and company websites: who owns them, one-tap LinkedIn steps, and saving signals.",
-    ...(extension ? { tone: "green", label: "Signed in", ready: true } : { tone: "gray", label: "Not installed", ready: false, action: { label: "How to get it", kind: "details" } }),
-  };
-  return [google(sync, mailboxes), scope("calendar", sync), scope("send", sync), phone, chrome];
+  return [google(sync, mailboxes), scope("calendar", sync), scope("send", sync), phone, watchtowerConnector(watchtower)];
 }
 
 /** The first thing to fix, for the summary at the top. Connecting Google comes before what it unlocks. */
