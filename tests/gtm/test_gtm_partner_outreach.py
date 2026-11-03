@@ -212,3 +212,15 @@ async def test_partner_outreach_ships_with_whats_new_and_a_simulation(db_session
     assert set(release.notes_by_persona) == {"partner", "admin"} and release.simulation_personas == {"partner-review-send": ["partner"]}
     slot = await db_session.get(StudioJobSlotRecord, "partner.outreach_drafter")
     assert slot is not None and not slot.enabled
+
+
+async def test_an_open_partner_deal_holds_a_sales_campaign_at_its_account_and_says_it_is_partnerships(db_session):
+    rep = await rep_actor(db_session)
+    company = await make_account(db_session, name="Devsinc", domain="devsinc-x.com", assigned_to_id=rep.user_id)
+    sam = await person(db_session, rep, company, "Sam")
+    sequence = await sequence_with(db_session, rep, [email_step()])
+    deal = await make_deal(db_session, company, name="Devsinc - Partnership", stage="p_identified", workspace="partner")
+    held = await enroll.enroll(db_session, rep, sequence, EnrollIn(prospect_ids=[sam]))
+    assert held.enrolled == 0 and held.skipped[0].reason == "Their account has an open deal (Devsinc - Partnership, in Partnerships)."
+    await db_session.execute(text("UPDATE deals SET stage = 'p_lost' WHERE id = :id"), {"id": deal})
+    assert (await enroll.enroll(db_session, rep, sequence, EnrollIn(prospect_ids=[sam]))).enrolled == 1

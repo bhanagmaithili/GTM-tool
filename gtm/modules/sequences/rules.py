@@ -29,7 +29,7 @@ from gtm.platform.identity import UserRecord
 from gtm.platform import workspace
 
 # Suppression is global (46.4): a deal in either workspace stops or holds outreach to its people in both.
-_deals = workspace.both_table("deals", column("id", UUID), column("name", String), column("company_id", UUID), column("stage", String),
+_deals = workspace.both_table("deals", column("id", UUID), column("name", String), column("company_id", UUID), column("stage", String), column("workspace", String),
                column("assigned_to_id", UUID), column("created_at"), column("deleted_at"))  # fmt: skip
 _partner_rows = table("company_workspace", column("company_id", UUID), column("workspace", String), column("ae_id", UUID), column("sdr_id", UUID))
 _deal_contacts = table("deal_contacts", column("deal_id", UUID), column("contact_id", UUID))
@@ -250,19 +250,19 @@ async def checks(session: AsyncSession, *, actor_id: uuid.UUID, is_admin: bool, 
     )).all()}  # fmt: skip
     here = workspace.current(session)
     partners = await partner_owners(session, account_ids) if here == workspace.PARTNER else {}
-    pipeline = await stages.load(session)
+    closed = await stages.closed_in_either(session)
     open_deals = (await session.execute(
-        select(_deals.c.company_id, _deals.c.assigned_to_id, _deals.c.name, _deals.c.stage).where(
-            _deals.c.company_id.in_(account_ids), _deals.c.deleted_at.is_(None), _deals.c.stage.not_in(pipeline.closed_ids))
+        select(_deals.c.company_id, _deals.c.assigned_to_id, _deals.c.name, _deals.c.stage, _deals.c.workspace).where(
+            _deals.c.company_id.in_(account_ids), _deals.c.deleted_at.is_(None), _deals.c.stage.not_in(closed))
     )).all() if account_ids else []  # fmt: skip
     deals_by_account: dict[uuid.UUID, list[Any]] = {}
     for row in open_deals:
         deals_by_account.setdefault(row.company_id, []).append(row)
     customers = await customers_among(session, account_ids)
-    on_open_deal = dict((await session.execute(
-        select(_deal_contacts.c.contact_id, _deals.c.name).select_from(_deal_contacts.join(_deals, _deals.c.id == _deal_contacts.c.deal_id))
-        .where(_deal_contacts.c.contact_id.in_(prospect_ids), _deals.c.deleted_at.is_(None), _deals.c.stage.not_in(pipeline.closed_ids))
-    )).all()) if everyone else {}  # fmt: skip
+    on_open_deal = {row.contact_id: row for row in (await session.execute(
+        select(_deal_contacts.c.contact_id, _deals.c.name, _deals.c.workspace).select_from(_deal_contacts.join(_deals, _deals.c.id == _deal_contacts.c.deal_id))
+        .where(_deal_contacts.c.contact_id.in_(prospect_ids), _deals.c.deleted_at.is_(None), _deals.c.stage.not_in(closed))
+    )).all()} if everyone else {}  # fmt: skip
     late_stages = set(outreach_settings(settings)["late_stages"])
     days = int(settings.get("recent_contact_days") or 0)
     recent: dict[uuid.UUID, list[Any]] = {}
@@ -322,15 +322,15 @@ async def checks(session: AsyncSession, *, actor_id: uuid.UUID, is_admin: bool, 
             if status in INACTIVE_STATUSES:
                 judged.append((SET_ASIDE, "Their account is set aside."))
             if prospect_id in on_open_deal:
-                judged.append(("on_deal", f"On an open deal ({on_open_deal[prospect_id]})."))
+                judged.append(("on_deal", f"On an open deal ({deal_label(on_open_deal[prospect_id], here)})."))
             if automatic and contact.company_id in customers:
                 judged.append(("customer", "Their account is a customer."))
             elif automatic and not senior_enough(contact):
                 judged.append(("below_director", BELOW_DIRECTOR))
             if prospect_id not in on_open_deal and late is not None:
-                judged.append(("late_deal", f"Their account has a deal in a late stage ({late.name})."))
+                judged.append(("late_deal", f"Their account has a deal in a late stage ({deal_label(late, here)})."))
             elif prospect_id not in on_open_deal and deals and not any(d.assigned_to_id == actor_id for d in deals):
-                judged.append(("open_deal", f"Their account has an open deal ({deals[0].name})."))
+                judged.append(("open_deal", f"Their account has an open deal ({deal_label(deals[0], here)})."))
             if touched:
                 judged.append(("teammate", f"{names.get(touched[0].created_by_id, 'A teammate')} contacted them on {touched[0].at:%d %b}."))
             reason = judged[0][1] if judged else None
@@ -343,6 +343,11 @@ async def checks(session: AsyncSession, *, actor_id: uuid.UUID, is_admin: bool, 
         note = note or ("Their account is a customer." if customer else None) or (None if senior_enough(contact) else f"{BELOW_DIRECTOR} You can still add them.")
         out.append(Check(prospect_id, name, reason is None, reason, note if reason is None else None, customer, blockers, can_override, also, overridden))
     return out
+
+
+def deal_label(deal: Any, here: str) -> str:
+    """A deal's name, and its workspace when it's the other one's (46.4: suppression looks across both)."""
+    return deal.name if deal.workspace == here else f"{deal.name}, in {workspace.LABELS.get(deal.workspace, deal.workspace)}"
 
 
 def held_by(row: Any, here: str) -> str:
