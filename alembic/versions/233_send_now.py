@@ -31,16 +31,11 @@ _OWNERS = (
     " A deal with no owner now takes its account's AE, and its SDR the account's SDR, when it's created, moves to a live stage, or the account's AE changes. "
     "One someone chose stays. A live deal nobody owns says \"No owner on this deal\", with Set owner for John and admins, in place of a greyed-out Ask for update."
 )
-# Spec 42, in the same release.
-_WATCHTOWER = " Settings → Connections has a Watchtower card: whether it's running, which version you're on, and Download Watchtower, right on the card."
 _NOTES = {
-    "ae": _REPS + _OWNERS + _WATCHTOWER,
-    "sdr": _REPS + _OWNERS + _WATCHTOWER,
-    "admin": _REPS + " Settings → Outreach says whether reps can send now outside the person's hours." + _OWNERS + " Day review lists every live deal with no owner." + _WATCHTOWER
-    + " Under LinkedIn sending, set the download's version and what's new beside its link, try the download, and make it the minimum in one click.",
+    "ae": _REPS + _OWNERS,
+    "sdr": _REPS + _OWNERS,
+    "admin": _REPS + " Settings → Outreach says whether reps can send now outside the person's hours." + _OWNERS + " Day review lists every live deal with no owner.",
 }
-# Review and send gained Their time and Send now; Set up Watchtower starts on the new card.
-_SIMULATIONS = {"rep-review-send": ["ae", "sdr"], "rep-watchtower": ["ae", "sdr"]}
 
 
 def upgrade() -> None:
@@ -53,9 +48,9 @@ def upgrade() -> None:
     op.get_bind().execute(
         sa.text(
             "INSERT INTO release (id, version, released_at, title, notes_by_persona, simulation_ids, simulation_personas, required) "
-            "VALUES (:id, :version, :at, 'What went out, and Send now', CAST(:notes AS jsonb), CAST(:ids AS jsonb), CAST(:personas AS jsonb), false) ON CONFLICT DO NOTHING"
+            "VALUES (:id, :version, :at, 'What went out, and Send now', CAST(:notes AS jsonb), '[]'::jsonb, '{}'::jsonb, false) ON CONFLICT DO NOTHING"
         ),
-        {"id": uuid.uuid4(), "version": VERSION, "at": datetime(2026, 11, 3), "notes": json.dumps(_NOTES), "ids": json.dumps(list(_SIMULATIONS)), "personas": json.dumps(_SIMULATIONS)},
+        {"id": uuid.uuid4(), "version": VERSION, "at": datetime(2026, 11, 3), "notes": json.dumps(_NOTES)},
     )
 
 
