@@ -1,7 +1,7 @@
 """Send now, and What's new for delivery status, their time and Send now.
 
-Revision ID: 232
-Revises: 231
+Revision ID: 233
+Revises: 232
 Create Date: 2026-11-03
 
 New columns only (spec 43.3): who pressed Send now and when, on a step, on a queued LinkedIn item and on its tries. Nothing already
@@ -15,8 +15,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects.postgresql import UUID
 
-revision = "232"
-down_revision = "231"
+revision = "233"
+down_revision = "232"
 branch_labels = None
 depends_on = None
 
