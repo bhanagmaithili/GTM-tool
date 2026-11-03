@@ -1,0 +1,189 @@
+"""Mark sent on LinkedIn, checked by Watchtower before the campaign moves on (Rakesh, 3 Nov 2026: "it should validate if that
+action is properly done", so nobody skips a step by saying they sent it).
+
+Behind ``verify_mark_sent`` in LinkedIn sending settings, off until Watchtower acks verify items. Off, Mark sent is as it was.
+On, Mark sent on a draft, held or approved LinkedIn card puts the card in ``checking`` and asks the rep's Watchtower to look:
+a connection is there when the profile shows the rep's pending invitation or a connection, and a message when the rep's thread
+with them has a message from the rep since the step came due. A check never sends anything.
+
+* confirmed: the touch is logged on the day Watchtower saw it, with the rep's note or "Sent on LinkedIn outside the CRM,
+  confirmed by Watchtower" (never the drafted words, which may not be what went), and the campaign moves on.
+* not_found: the card is back on Review & send with why, the rep hears, and it's counted for admins.
+* cant_check: the card is back with Watchtower's reason. Nothing is ever confirmed by default.
+* Watchtower never looks: the card waits, then comes back after 3 working days.
+"""
+from __future__ import annotations
+
+import uuid
+from datetime import datetime, timedelta
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field
+from sqlalchemy import DateTime, ForeignKey, String, Text, func, select
+from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Mapped, mapped_column
+
+from gtm.modules.dealcycle import tell
+from gtm.modules.linkedin_send import queue, settings as send_settings
+from gtm.modules.linkedin_send.models import LinkedInSendRepRecord
+from gtm.modules.linkedin_send.vocabulary import UNSENT_AFTER_WORKING_DAYS
+from gtm.modules.outreach import delivery, linkedin_touch
+from gtm.modules.outreach.models import OutreachDraftRecord
+from gtm.modules.outreach.vocabulary import LINKEDIN_CHANNELS
+from gtm.modules.prospects.models import ProspectRecord
+from gtm.platform.db import Base
+from gtm.platform.errors import Unprocessable
+from gtm.platform.types import UtcDatetime
+
+CHECKING = "checking"
+MARKABLE = ("draft", "held", "approved")
+Action = Literal["connect", "message"]
+Result = Literal["confirmed", "not_found", "cant_check"]
+CHECKING_NOTE = "Watchtower is checking LinkedIn. Open LinkedIn with Watchtower so it can check."
+NOT_FOUND_NOTE = "Watchtower didn't find it on LinkedIn. Send it, or skip it."
+EXPIRED_NOTE = "Watchtower didn't check this in 3 working days. Open LinkedIn with Watchtower and mark it sent again, or skip it."
+CONFIRMED_TEXT = "Sent on LinkedIn outside the CRM, confirmed by Watchtower"
+NOT_FOUND_BELL = "linkedin_not_found"
+COUNT_WINDOW = timedelta(days=7)
+
+
+class VerifyCheckRecord(Base):
+    __tablename__ = "linkedin_verify_check"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    draft_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("outreach_draft.id", ondelete="CASCADE"))
+    rep_user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"))
+    action: Mapped[str] = mapped_column(String(16))
+    profile_url: Mapped[str] = mapped_column(Text)
+    since_at: Mapped[datetime] = mapped_column(DateTime)
+    prev_status: Mapped[str] = mapped_column(String(16))
+    note: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(16), default=CHECKING)
+    detail: Mapped[str | None] = mapped_column(Text)
+    seen_at: Mapped[datetime | None] = mapped_column(DateTime)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+class VerifyItem(BaseModel):
+    id: uuid.UUID
+    kind: Literal["verify"] = "verify"
+    action: Action
+    profile_url: str
+    contact_name: str | None
+    since_at: UtcDatetime
+    created_at: UtcDatetime
+
+
+class VerifyChecks(BaseModel):
+    items: list[VerifyItem]
+
+
+class VerifyResult(BaseModel):
+    id: uuid.UUID
+    result: Result
+    seen_at: datetime | None = None
+    detail: str | None = Field(None, max_length=200, description="Why it couldn't check: profile_not_found, linkedin_blocked, not_logged_in, ...")
+
+
+class VerifyAck(BaseModel):
+    results: list[VerifyResult] = Field(max_length=200)
+
+
+class VerifyAcked(BaseModel):
+    taken: int
+
+
+async def is_on(session: AsyncSession) -> bool:
+    return bool((await send_settings.load(session)).get("verify_mark_sent"))
+
+
+def _action(channel: str) -> Action:
+    return "connect" if channel == "linkedin_connect" else "message"
+
+
+async def request(session: AsyncSession, draft: OutreachDraftRecord, rep_id: uuid.UUID, note: str | None, now: datetime) -> VerifyCheckRecord:
+    """The rep says it's sent: the card waits while their Watchtower looks. Nothing's logged or moved on yet."""
+    if draft.channel not in LINKEDIN_CHANNELS:
+        raise Unprocessable("Only a LinkedIn step is checked by Watchtower.")
+    if draft.status not in MARKABLE:
+        raise Unprocessable("It's already gone, or been skipped.")
+    contact = await session.get(ProspectRecord, draft.contact_id)
+    profile = (contact.linkedin_url or "").strip() if contact else ""
+    if not profile:
+        raise Unprocessable("They have no LinkedIn profile on file, so Watchtower can't check it. Add it, then mark it sent.")
+    check = VerifyCheckRecord(
+        id=uuid.uuid4(), draft_id=draft.id, rep_user_id=rep_id, action=_action(draft.channel), profile_url=profile, since_at=draft.created_at or now,
+        prev_status=draft.status, note=" ".join((note or "").split())[:200] or None, status=CHECKING, created_at=now,
+    )  # fmt: skip
+    session.add(check)
+    draft.status, draft.send_note, draft.updated_at = CHECKING, CHECKING_NOTE, now
+    return check
+
+
+async def checks_for(session: AsyncSession, rep_id: uuid.UUID) -> VerifyChecks:
+    rows = (await session.execute(
+        select(VerifyCheckRecord, ProspectRecord.name).join(OutreachDraftRecord, OutreachDraftRecord.id == VerifyCheckRecord.draft_id)
+        .join(ProspectRecord, ProspectRecord.id == OutreachDraftRecord.contact_id, isouter=True)
+        .where(VerifyCheckRecord.rep_user_id == rep_id, VerifyCheckRecord.status == CHECKING).order_by(VerifyCheckRecord.created_at).limit(50)
+    )).all()  # fmt: skip
+    return VerifyChecks(items=[VerifyItem(id=row.id, action=row.action, profile_url=row.profile_url, contact_name=name, since_at=row.since_at, created_at=row.created_at) for row, name in rows])  # type: ignore[arg-type]
+
+
+async def _back(session: AsyncSession, check: VerifyCheckRecord, draft: OutreachDraftRecord, status: str, note: str, now: datetime) -> None:
+    check.status, check.resolved_at = status, now
+    draft.status = check.prev_status
+    await queue.back_to_rep(session, draft, note, now)
+
+
+async def acknowledge(session: AsyncSession, rep_id: uuid.UUID, body: VerifyAck, now: datetime) -> int:
+    """What the rep's Watchtower found. Only their own open checks are taken."""
+    taken = 0
+    for result in body.results:
+        check = await session.get(VerifyCheckRecord, result.id, with_for_update=True)
+        if check is None or check.rep_user_id != rep_id or check.status != CHECKING:
+            continue
+        draft = await session.get(OutreachDraftRecord, check.draft_id)
+        if draft is None or draft.status != CHECKING:
+            check.status, check.resolved_at = "gone", now
+            continue
+        check.detail = result.detail
+        if result.result == "confirmed":
+            seen = (result.seen_at.replace(tzinfo=None) if result.seen_at else None) or now
+            check.status, check.seen_at, check.resolved_at = "confirmed", seen, now
+            await linkedin_touch.record_sent(session, draft, rep_id, seen, via="watchtower_verify", content=check.note or CONFIRMED_TEXT)
+            delivery.mark(draft, delivery.DONE_BY_HAND, None, None, now)
+        elif result.result == "not_found":
+            await _back(session, check, draft, "not_found", NOT_FOUND_NOTE, now)
+            await tell.bell(session, rep_id, NOT_FOUND_BELL, "Not found on LinkedIn", NOT_FOUND_NOTE, None, now, dedupe=f"{NOT_FOUND_BELL}:{check.id}")
+        else:
+            await _back(session, check, draft, "cant_check", f"Watchtower couldn't check it on LinkedIn ({result.detail or 'no reason given'}). Send it, or skip it.", now)
+        taken += 1
+    await session.commit()
+    return taken
+
+
+async def expire(session: AsyncSession, now: datetime) -> int:
+    """Waiting 3 working days with no answer: back to the rep. It's never confirmed by default."""
+    rows = (await session.execute(
+        select(VerifyCheckRecord, LinkedInSendRepRecord).outerjoin(LinkedInSendRepRecord, LinkedInSendRepRecord.user_id == VerifyCheckRecord.rep_user_id).where(VerifyCheckRecord.status == CHECKING)
+    )).all()  # fmt: skip
+    returned = 0
+    for check, rep in rows:
+        if send_settings.working_days_since(rep, check.created_at, now) < UNSENT_AFTER_WORKING_DAYS:
+            continue
+        draft = await session.get(OutreachDraftRecord, check.draft_id)
+        if draft is not None and draft.status == CHECKING:
+            await _back(session, check, draft, "expired", EXPIRED_NOTE, now)
+            returned += 1
+        else:
+            check.status, check.resolved_at = "gone", now
+    await session.flush()
+    return returned
+
+
+async def not_found_counts(session: AsyncSession, now: datetime) -> dict[Any, int]:
+    """Marked sent and not found on LinkedIn, per rep, over the last 7 days (for admins)."""
+    rows = await session.execute(select(VerifyCheckRecord.rep_user_id, func.count()).where(VerifyCheckRecord.status == "not_found", VerifyCheckRecord.resolved_at >= now - COUNT_WINDOW).group_by(VerifyCheckRecord.rep_user_id))
+    return dict(rows.tuples().all())

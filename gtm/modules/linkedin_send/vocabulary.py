@@ -25,6 +25,8 @@ DEFAULTS: dict[str, Any] = {
     "hours_start": "08:00", "hours_end": "18:00", "pending_invite_cap": 400, "withdraw_after_days": 21, "min_version": "0.3.3",
     # Where reps download Watchtower, which version that file is, and what's new in it. Only an admin sets these: no link is built in (spec 42.5).
     "download_link": None, "download_version": None, "download_notes": None,
+    # Mark sent on LinkedIn is checked by Watchtower before a campaign moves on (verify.py). Off until Watchtower acks verify items.
+    "verify_mark_sent": False,
 }  # fmt: skip
 HARD_MAX = {"daily_connect_cap": 25, "weekly_connect_cap": 90, "daily_message_cap": 40}
 MIN_DELAY_FLOOR = 30

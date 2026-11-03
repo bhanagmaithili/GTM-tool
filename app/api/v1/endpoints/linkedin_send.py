@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, Header, Query, status
 
 from app.core.dependencies import DBSession, DirectUser
 from app.core.exceptions import UnauthorizedError
-from gtm.modules.linkedin_send import events, health, queue, tokens, views
+from gtm.modules.linkedin_send import events, health, queue, tokens, verify, views
 from gtm.modules.linkedin_send.schemas import SendAck, SendConfig, SendEvents, SendEventsResult, SendHealth, SendQueue, SendToken
 from gtm.modules.linkedin_watch import engage, posts, testmode
 from gtm.modules.linkedin_watch.schemas import EngageAck, EngageAcked, EngageChecks, WatchedProfiles, WatchResults, WatchResultsTaken
@@ -87,6 +87,18 @@ async def linkedin_engage_checks(session: DBSession, rep_id: RepId) -> EngageChe
 async def linkedin_engage_checks_ack(body: EngageAck, session: DBSession, rep_id: RepId) -> EngageAcked:
     """What Watchtower found for each item, found or not. A confirmed one closes for everyone it was for."""
     return EngageAcked(closed=await engage.acknowledge(session, rep_id, body, utc_now_naive()))
+
+
+@router.get("/linkedin/verify-checks", response_model=verify.VerifyChecks)
+async def linkedin_verify_checks(session: DBSession, rep_id: RepId) -> verify.VerifyChecks:
+    """This rep's Mark sent steps for Watchtower to look for on LinkedIn. A verify item never sends anything."""
+    return await verify.checks_for(session, rep_id)
+
+
+@router.post("/linkedin/verify-checks/ack", response_model=verify.VerifyAcked)
+async def linkedin_verify_checks_ack(body: verify.VerifyAck, session: DBSession, rep_id: RepId) -> verify.VerifyAcked:
+    """What Watchtower found for each: confirmed, not_found or cant_check, and when it saw it."""
+    return verify.VerifyAcked(taken=await verify.acknowledge(session, rep_id, body, utc_now_naive()))
 
 
 @router.post("/linkedin/events", response_model=SendEventsResult)

@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.linkedin_send import queue as linkedin_queue, settings as linkedin_settings
+from gtm.modules.linkedin_send import verify
 from gtm.modules.outreach import delivery, draft_check, drafter, inbox_limits, linkedin_touch, making, own_mailbox, page, sender, system_tasks, tone_read, touches
 from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord
 from gtm.modules.outreach.schemas import BulkApprove, BulkResult, BulkSkipped, DraftCard, DraftDetail, DraftEdit, ManualSend, RegenerateDraft, ToneReadResult
@@ -234,12 +235,19 @@ async def discard(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, now:
     await session.commit()
 
 
-async def mark_sent(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, now: datetime) -> None:
-    """A step the rep sent by hand: LinkedIn, or an email set to go from their main mailbox. It's logged like any touch, and the campaign moves on."""
+async def mark_sent(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, now: datetime, note: str | None = None) -> None:
+    """A step the rep sent by hand: LinkedIn, or an email set to go from their main mailbox. It's logged like any touch, and the campaign moves on.
+
+    With LinkedIn checking on (linkedin_send/verify.py), a LinkedIn step instead waits for Watchtower to find it first."""
     draft, _ = await _draft(session, actor, draft_id)
     personal_email = draft.channel == "email" and draft.send_via == sender.PERSONAL
     if draft.channel not in LINKEDIN_CHANNELS and not personal_email:
         raise Unprocessable("Only a step sent by hand is marked sent.")
+    if draft.channel in LINKEDIN_CHANNELS and await verify.is_on(session):
+        await _not_with_watchtower(session, draft.id, now)
+        await verify.request(session, draft, actor.user_id, note, now)
+        await session.commit()
+        return
     if draft.status != "approved":
         raise Unprocessable("Approve it first.")
     if not personal_email:

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import uuid
 
+from pydantic import BaseModel, Field
 from fastapi import APIRouter, status
 
 from gtm.modules.outreach import actions, campaign, draft_check, draft_now, from_choice, own_mailbox, page, replies, tone_read
@@ -106,10 +107,14 @@ async def mark_outreach_connect_sent(draft_id: uuid.UUID, session: DbSession, ac
     await actions.mark_connect_sent(session, actor, draft_id, utc_now_naive())
 
 
+class MarkSent(BaseModel):
+    note: str | None = Field(None, max_length=200, description="When or how it went, e.g. \"sent on 28 Oct\".")
+
+
 @router.post("/drafts/{draft_id}/mark-sent", status_code=status.HTTP_204_NO_CONTENT)
-async def mark_outreach_draft_sent(draft_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> None:
-    """A LinkedIn step sent by hand: it's logged, and the campaign moves on."""
-    await actions.mark_sent(session, actor, draft_id, utc_now_naive())
+async def mark_outreach_draft_sent(draft_id: uuid.UUID, session: DbSession, actor: CurrentActor, body: MarkSent | None = None) -> None:
+    """A step sent by hand: it's logged, and the campaign moves on. With LinkedIn checking on, a LinkedIn step waits for Watchtower to find it first."""
+    await actions.mark_sent(session, actor, draft_id, utc_now_naive(), note=body.note if body else None)
 
 
 @router.post("/campaign-starts/{task_id}", response_model=StartResult)

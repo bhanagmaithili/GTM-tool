@@ -106,6 +106,7 @@ class SendLimits(BaseModel):
     download_link: str | None = Field(None, max_length=2000, description="The Google Drive link of the Watchtower zip.")
     download_version: str | None = Field(None, pattern=r"^\d+\.\d+\.\d+$", description="Which version that file is (spec 42.4).")
     download_notes: str | None = Field(None, max_length=300, description="What's new in it, in a line or two.")
+    verify_mark_sent: bool = Field(False, description="Mark sent on LinkedIn waits for Watchtower to find it before the campaign moves on. Off until Watchtower checks.")
 
 
 class SendWarning(BaseModel):
@@ -132,7 +133,7 @@ class SendRepView(BaseModel):
     any_hours: bool = Field(False, description="They chose any time in Watchtower, so hours don't hold their items.")
     version: str | None = Field(None, description="The Watchtower version they last checked in with.")
     update_required: bool = Field(False, description="That version is older than the minimum, so nothing is going out for them.")
-    marked_not_found_week: int = Field(0, description="Connection requests they marked sent that Watchtower didn't find, and sent, in the last 7 days.")
+    marked_not_found_week: int = Field(0, description="Steps they marked sent on LinkedIn that Watchtower didn't find, in the last 7 days.")
 
 
 class SendOverview(BaseModel):
