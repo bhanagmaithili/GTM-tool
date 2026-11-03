@@ -10,12 +10,24 @@ from gtm.modules.partner_accounts import reads, writes
 from gtm.modules.partner_accounts.schemas import PartnerAccountChange, PartnerAccountPage, PartnerAccountRecord, PartnerPerson, SalesDealLink, SalesDealOption
 from gtm.platform.auth import require_capability
 from gtm.platform.db import DbSession
-from gtm.platform.errors import NotFound
+from gtm.platform.errors import NotFound, Unprocessable
 from gtm.platform.types import utc_now_naive
 from gtm.platform.workspace import CAPABILITY
 
 router = APIRouter(prefix="/partner-accounts", tags=["partner-accounts"], dependencies=[require_capability(CAPABILITY)])
 Many = Annotated[list[str] | None, Query()]
+
+
+def _values(given: list[str] | None) -> tuple[str, ...]:
+    """A filter sent empty (``tier=``) asks for nothing."""
+    return tuple(value for value in given or [] if value.strip())
+
+
+def _ids(given: list[str] | None, name: str) -> tuple[uuid.UUID, ...]:
+    try:
+        return tuple(uuid.UUID(value) for value in _values(given))
+    except ValueError:
+        raise Unprocessable(f"{name} must be a user id.") from None
 
 
 @router.get("", response_model=PartnerAccountPage)
@@ -26,8 +38,8 @@ async def list_partner_accounts(
 ) -> PartnerAccountPage:  # fmt: skip
     """The partner accounts, with every tag filterable (46.4a)."""
     filters = reads.Filters(
-        q=q, ae_ids=tuple(uuid.UUID(v) for v in ae or []), sdr_ids=tuple(uuid.UUID(v) for v in sdr or []), partner_types=tuple(partner_type or []),
-        platforms=tuple(platform or []), tiers=tuple(tier or []), motions=tuple(motion or []), sources=tuple(source or []), statuses=tuple(status or []),
+        q=q, ae_ids=_ids(ae, "ae"), sdr_ids=_ids(sdr, "sdr"), partner_types=_values(partner_type), platforms=_values(platform), tiers=_values(tier),
+        motions=_values(motion), sources=_values(source), statuses=_values(status),
     )  # fmt: skip
     return await reads.page(session, filters, sort, limit, offset)
 

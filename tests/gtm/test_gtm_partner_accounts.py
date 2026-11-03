@@ -175,3 +175,11 @@ async def test_partner_accounts_ship_with_whats_new_and_their_simulation(db_sess
     release = (await db_session.execute(text("SELECT notes_by_persona, simulation_ids, simulation_personas FROM release WHERE version = 'v4.24-p-accounts'"))).one()
     assert set(release.notes_by_persona) == {"partner", "admin"} and release.simulation_ids == ["partner-accounts"]
     assert release.simulation_personas == {"partner-accounts": ["partner"]}
+
+
+async def test_empty_filters_ask_for_nothing_and_a_bad_owner_id_says_so(api, db_session):
+    _, headers = await _person(db_session, "ae", partner=True)
+    partner = {**headers, workspace.HEADER: "partner"}
+    empty = await api.get("/api/v2/partner-accounts?partner_type=&platform=&tier=&motion=&source=&ae=&sdr=&sort=name", headers=partner)
+    assert empty.status_code == 200
+    assert (await api.get("/api/v2/partner-accounts", params={"ae": "not-an-id"}, headers=partner)).status_code == 422

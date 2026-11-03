@@ -12,6 +12,8 @@ import { TAG_LABELS, usePartnerTags, type PartnerTagField } from "./usePartnerTa
 
 const LIMIT = 50;
 type Filters = Record<PartnerTagField | "ae" | "sdr", string[]>;
+/** A filter with nothing picked isn't sent at all. */
+const some = (values: string[]) => (values.length ? values : undefined);
 const NONE: Filters = { partner_type: [], platforms: [], tier: [], motion: [], source: [], ae: [], sdr: [] };
 
 const tags = (values: string[]) =>
@@ -58,13 +60,13 @@ export function PartnerAccountsPage() {
   const [offset, setOffset] = useState(0);
   const params: ListPartnerAccountsParams = {
     q: query.trim() || undefined,
-    partner_type: filters.partner_type,
-    platform: filters.platforms,
-    tier: filters.tier,
-    motion: filters.motion,
-    source: filters.source,
-    ae: filters.ae,
-    sdr: filters.sdr,
+    partner_type: some(filters.partner_type),
+    platform: some(filters.platforms),
+    tier: some(filters.tier),
+    motion: some(filters.motion),
+    source: some(filters.source),
+    ae: some(filters.ae),
+    sdr: some(filters.sdr),
     sort,
     limit: LIMIT,
     offset,
