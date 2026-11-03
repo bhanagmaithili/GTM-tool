@@ -245,12 +245,12 @@ async def test_the_deal_shows_compelling_event_and_budget_outside_the_score_with
     assert meaning["metrics:1"].endswith("No specific numbers provided.") and len(meaning) == 30
 
 
-def _migration_234():
+def _migration_236():
     import importlib.util
     from pathlib import Path
 
-    path = Path(__file__).resolve().parents[2] / "alembic" / "versions" / "234_meddpicc_levels.py"
-    spec = importlib.util.spec_from_file_location("migration_234", path)
+    path = Path(__file__).resolve().parents[2] / "alembic" / "versions" / "236_meddpicc_levels.py"
+    spec = importlib.util.spec_from_file_location("migration_236", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)  # type: ignore[union-attr]
     return module
@@ -259,7 +259,7 @@ def _migration_234():
 async def test_the_migration_gives_saved_rules_the_approved_levels_and_leaves_everything_else(db_session):
     import json
 
-    migration = _migration_234()
+    migration = _migration_236()
     saved = [
         {"value": "demo_done", "label": "DEMO DONE", "flags": {}},
         {"value": "poc_wip", "label": "POC WIP", "flags": {"gate_economic_buyer": True, "gate_decision_criteria": True, "requires_value": True, "shows_close_date": True}},

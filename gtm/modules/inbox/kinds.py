@@ -49,7 +49,7 @@ KINDS: dict[str, Kind] = {
     "deal_update_asked": Kind("Update asked for", "action", "urgent"),
     "deal_update_answered": Kind("Update answered", "updates"),
     # MEDDPICC (gtm/modules/meddpicc): the morning reminder, a move for the Head of Sales to approve, and the answer. The
-    # morning reminder took over from meddpicc_behind, one deal at a time; migration 234 put its open ones away.
+    # morning reminder took over from meddpicc_behind, one deal at a time; migration 236 put its open ones away.
     "meddpicc_behind": Kind("Update MEDDPICC", "action"),
     "meddpicc_pending": Kind("MEDDPICC pending", "action"),
     "meddpicc_request": Kind("Move to approve", "action", "urgent"),

@@ -1,7 +1,7 @@
 """MEDDPICC levels per stage, the Head of Sales' requests, and What's new for them.
 
-Revision ID: 234
-Revises: 233
+Revision ID: 236
+Revises: 235
 Create Date: 2026-11-03
 
 - A new table, deal_stage_requests: a move short of what its stage asks, and what the Head of Sales said.
@@ -21,8 +21,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 
-revision = "234"
-down_revision = "233"
+revision = "236"
+down_revision = "235"
 branch_labels = None
 depends_on = None
 
