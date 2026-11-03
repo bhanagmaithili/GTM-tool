@@ -8,7 +8,7 @@ from fastapi import APIRouter, Query, Response
 
 from gtm.modules.dealcycle import commitments, dayreview, drafts, notes, stages, store, views
 from gtm.modules.dealcycle.schemas import (
-    CommitmentChange, CycleCount, CyclePage, CycleSettings, CycleSettingsChange, DayReview, DealCycleView, LossReview, MyDealCycle, PastedNotes, QualifiedDecision,
+    CommitmentChange, CycleCount, CyclePage, CycleSettings, CycleSettingsChange, DayReview, DealCycleView, LossReview, MyDealCycle, OwnerChoice, PastedNotes, QualifiedDecision,
 )  # fmt: skip
 from gtm.modules.dealcycle.vocabulary import REFRESH
 from gtm.modules.deals.models import DealRecord
@@ -109,6 +109,12 @@ async def decide_deal_qualified(deal_id: uuid.UUID, body: QualifiedDecision, ses
 @router.post("/deals/{deal_id}/ask-update", **_NO_CONTENT)
 async def ask_deal_update(deal_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> None:
     await dayreview.ask_for_update(session, actor, deal_id, utc_now_naive())
+
+
+@router.post("/deals/{deal_id}/owner", **_NO_CONTENT)
+async def set_deal_owner(deal_id: uuid.UUID, body: OwnerChoice, session: DbSession, actor: CurrentActor) -> None:
+    """Set owner, on a deal with nobody on it (spec 45.2)."""
+    await dayreview.set_owner(session, actor, deal_id, body.user_id, utc_now_naive())
 
 
 @router.post("/deals/{deal_id}/loss-review", **_NO_CONTENT)

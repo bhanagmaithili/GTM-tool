@@ -26,7 +26,7 @@ from app.services.close_reason_backfill import backfill_close_reasons
 from app.services.company_stage_milestones import record_deal_stage_milestone
 from app.services.contact_access import get_visible_contact
 from app.services.deal_stage_history import CLOSE_REASONS, REASON_REQUIRED_STAGES, record_stage_transition
-from gtm.modules.deals import stage_notes
+from gtm.modules.deals import owners as deal_owners, stage_notes
 from gtm.modules.deals.stage_notes import StageNoteIn
 from gtm.modules.deals.origin import CHOSEN_BY_A_REP, source_of
 from gtm.modules.deals.stages import load as load_pipeline
@@ -306,6 +306,9 @@ async def _begin_stage_transition(
 
 async def _finish_stage_transition(session, deal: Deal, *, source: str, at: datetime) -> None:
     """Side effects of a move, once the deal row carries its new stage."""
+    if deal_owners.live(deal.stage):
+        # Someone's working it now, so it has an owner: the account's AE, unless one was chosen (spec 45).
+        await deal_owners.fill(session, deal, at)
     await record_deal_stage_milestone(
         session,
         deal=deal,
@@ -575,11 +578,9 @@ async def create_deal(payload: DealCreate, session: DBSession, _user: CurrentUse
 
     # company_id is optional; session.get(..., None) only warns and returns None.
     _company = await session.get(_Company, data["company_id"]) if data.get("company_id") else None
-    # An empty slot takes the account's: the SDR who worked it stays on it when someone else opens the deal, and so does its AE.
-    if _company is not None and _company.sdr_id and not data.get("sdr_id"):
-        data["sdr_id"] = _company.sdr_id
-    if _company is not None and _company.assigned_to_id and not data.get("assigned_to_id"):
-        data["assigned_to_id"] = _company.assigned_to_id
+    # An empty slot takes the account's: the SDR who worked it stays on it when someone else opens the deal, and so does its AE (spec 45).
+    from_account = await deal_owners.missing(session, data.get("company_id"), data.get("assigned_to_id"), data.get("sdr_id"), new=True)
+    data.update(from_account)
     if _company is not None and _company.lead_origin == "marketing":
         data["is_marketing_lead"] = True
         if not (data.get("marketing_source") or "").strip():
@@ -597,6 +598,7 @@ async def create_deal(payload: DealCreate, session: DBSession, _user: CurrentUse
     # row commit WITH the deal. Committing the deal first meant any failure
     # after it left a deal with no creation activity and no history row.
     deal = await DealRepository(session).create(data, commit=False)
+    await deal_owners.record(session, deal.id, from_account, data["stage_entered_at"], _user.id)
 
     # Auto-log activity
     activity = Activity(

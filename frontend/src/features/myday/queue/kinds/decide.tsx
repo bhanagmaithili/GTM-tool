@@ -1,5 +1,6 @@
 import { BriefcaseBusiness, Mail, Phone } from "lucide-react";
 
+import { SetOwner } from "@/features/dealcycle/SetOwner";
 import { replySubject } from "@/features/reach/reach";
 import { ZippyMark } from "@/features/zippy/ZippyMark";
 import { formatDate, formatRelative, humanize } from "@/shared/lib/format";
@@ -145,11 +146,14 @@ function escalationParts(item: ItemOf<"escalation">, ctx: RowContext): RowParts 
     href: dealId ? dealHref(dealId) : undefined,
     subtitle: bell?.body ?? (review ? `${review.owner?.name ?? "No owner"} · ${review.days} days` : undefined),
     primary: dealId
-      ? (ink) => (
-          <Button size="sm" variant={ink} onClick={() => ctx.askUpdate(dealId)}>
-            Ask for update
-          </Button>
-        )
+      ? (ink) =>
+          review && !review.owner ? (
+            <SetOwner dealId={dealId} dealName={review.deal_name} variant={ink} />
+          ) : (
+            <Button size="sm" variant={ink} onClick={() => ctx.askUpdate(dealId)}>
+              Ask for update
+            </Button>
+          )
       : undefined,
     menu: dealId ? <MenuLink to={dealHref(dealId)}>Open deal</MenuLink> : undefined,
     label: `Escalation: ${title}`,

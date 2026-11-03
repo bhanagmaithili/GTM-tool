@@ -9580,6 +9580,22 @@
             },
             "title": "Escalations",
             "type": "array"
+          },
+          "no_owner": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ReviewItem"
+            },
+            "title": "No Owner",
+            "type": "array"
+          },
+          "owner_choices": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PersonRef"
+            },
+            "title": "Owner Choices",
+            "type": "array"
           }
         },
         "required": [
@@ -27527,6 +27543,20 @@
           "stages"
         ],
         "title": "OutreachSettingsView",
+        "type": "object"
+      },
+      "OwnerChoice": {
+        "properties": {
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id"
+        ],
+        "title": "OwnerChoice",
         "type": "object"
       },
       "PaceStep": {
@@ -51406,6 +51436,53 @@
           }
         },
         "summary": "Confirm Deal Loss Review",
+        "tags": [
+          "deal-cycle"
+        ]
+      }
+    },
+    "/api/v2/deal-cycle/deals/{deal_id}/owner": {
+      "post": {
+        "description": "Set owner, on a deal with nobody on it (spec 45.2).",
+        "operationId": "set_deal_owner",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Deal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnerChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Deal Owner",
         "tags": [
           "deal-cycle"
         ]

@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Briefcase } from "lucide-react";
 import { Link } from "react-router-dom";
 
+import { SetOwner } from "@/features/dealcycle/SetOwner";
 import { waitingOnAnswer } from "@/features/dealcycle/waitingOnAnswer";
 import { askDealUpdate, getGetDayReviewQueryKey } from "@/shared/api/generated/deal-cycle/deal-cycle";
 import type { Attainment, DayReview, ReviewDeal, ReviewItem, TeamMember } from "@/shared/api/generated/model";
@@ -41,14 +42,16 @@ function useAskUpdate() {
   };
 }
 
-function askButton(deal: { deal_id: string; owner?: { name: string } | null }, now: Date, ask: (dealId: string) => void, asked?: string | null, answered?: string | null): RowParts["primary"] {
+function askButton(deal: { deal_id: string; deal_name: string; owner?: { name: string } | null }, now: Date, ask: (dealId: string) => void, asked?: string | null, answered?: string | null): RowParts["primary"] {
   return (ink) =>
-    waitingOnAnswer(asked, answered, now) ? (
+    !deal.owner ? (
+      <SetOwner dealId={deal.deal_id} dealName={deal.deal_name} variant={ink} />
+    ) : waitingOnAnswer(asked, answered, now) ? (
       <Button size="sm" disabled>
         Asked {formatRelative(asked, now)}
       </Button>
     ) : (
-      <Button size="sm" variant={ink} disabled={!deal.owner} onClick={() => ask(deal.deal_id)}>
+      <Button size="sm" variant={ink} onClick={() => ask(deal.deal_id)}>
         {asked ? "Ask again" : "Ask for update"}
       </Button>
     );
@@ -118,6 +121,7 @@ export function TeamBlock({ attainment: a, review, team, inboundWaiting, now, ca
   ];
   const summary = review
     ? [
+        review.no_owner?.length ? `${review.no_owner.length} live ${review.no_owner.length === 1 ? "deal" : "deals"} with no owner` : null,
         review.decisions.length ? `${review.decisions.length} qualified decisions pending` : null,
         review.commitments.length ? `${review.commitments.length} commitments overdue` : null,
         review.drafts.length ? `${review.drafts.length} drafts waiting over 24 hours` : null,

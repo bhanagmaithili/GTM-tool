@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.accounts.lifecycle import BOOKED_MEETING, NOT_OPEN, deals, external, meetings
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.accounts.vocabulary import DECISION_STATUSES, REVIEW_STATUS_ACTION, STATUS_LABELS
+from gtm.modules.deals import owners
 from gtm.modules.outreach.vocabulary import TASK_SOURCE
 from gtm.platform.identity import UserRecord
 
@@ -104,8 +105,12 @@ async def _fill_owners(session: AsyncSession, now: datetime) -> int:
     people = {row.id: row for row in (await session.execute(select(UserRecord.id, UserRecord.name, UserRecord.email).where(UserRecord.id.in_({who for row in new_deals for who in (row.assigned_to_id, row.sdr_id) if who})))).all()}
     filled = 0
     for row in new_deals:
+        before = filled
         filled += await _fill(session, "UPDATE companies SET assigned_to_id = :who, assigned_rep = :name, assigned_rep_name = :name, assigned_rep_email = :email, updated_at = :now WHERE id = :company AND assigned_to_id IS NULL AND deleted_at IS NULL", row.company_id, people.get(row.assigned_to_id), now)
         filled += await _fill(session, "UPDATE companies SET sdr_id = :who, sdr_name = :name, sdr_email = :email, sdr_assigned_at = :now, updated_at = :now WHERE id = :company AND sdr_id IS NULL AND deleted_at IS NULL", row.company_id, people.get(row.sdr_id), now)
+        if filled > before:
+            # The account's other deals with nobody on them follow it (spec 45).
+            await owners.follow_account(session, row.company_id, now)
     return filled
 
 

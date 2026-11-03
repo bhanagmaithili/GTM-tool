@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 
@@ -8,6 +9,12 @@ import { TooltipProvider } from "@/shared/ui";
 import { TeamBlock } from "./TeamBlock";
 
 vi.mock("./SdrRollup", () => ({ SdrRollup: () => null }));
+const api = vi.hoisted(() => ({ setOwner: vi.fn(async () => undefined) }));
+vi.mock("@/shared/api/generated/deal-cycle/deal-cycle", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  setDealOwner: api.setOwner,
+  useGetDayReview: () => ({ data: { owner_choices: [{ id: "ae", name: "Alex Rep" }] } }),
+}));
 
 const NOW = new Date("2026-11-02T15:00:00Z");
 const team = [
@@ -65,6 +72,16 @@ describe("TeamBlock", () => {
     expect(screen.queryByText(/Old advice/)).toBeNull();
     expect(screen.queryByRole("button", { name: /^Asked/ })).toBeNull();
     expect(screen.getByRole("button", { name: "Ask again" })).toBeEnabled();
+  });
+
+  it("says a deal has no owner and offers Set owner, never a silently disabled Ask for update", async () => {
+    show({ deals: [deal("Luminance", "ae", { owner: null })], no_owner: [{ deal_id: "Luminance", deal_name: "Luminance", owner: null, text: "No owner on this deal", since: null, days: 0 }] });
+    expect(screen.getByText("No owner on this deal")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Ask for update" })).toBeNull();
+    expect(screen.getByText(/1 live deal with no owner/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Set owner on Luminance" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Alex Rep" }));
+    expect(api.setOwner).toHaveBeenCalledWith("Luminance", { user_id: "ae" });
   });
 
   it("greys Ask for update for someone viewing as a leader", () => {

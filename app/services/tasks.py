@@ -30,6 +30,7 @@ from app.services.deal_activity import deal_activity_condition, engagement_only
 from app.services.deal_activity_interpreter import DealActivityInterpretation, interpret_deal_activity
 from app.services.deal_stage_playbook import stage_allows_stage_move, stage_allows_system_key
 from app.services.deal_health import compute_health
+from gtm.modules.deals import owners as deal_owners
 from gtm.modules.deals.origin import source_of
 from app.services.meddpicc_updates import field_has_capture, get_meddpicc_details
 from app.services.system_task_actions import get_system_task_action_spec
@@ -3235,6 +3236,9 @@ async def apply_task_action(
             changed_by_id=actor_id,
             source="system_task",
         )
+        # Someone's working it now, so it has an owner (spec 45).
+        from_account = await deal_owners.missing(session, deal.company_id, deal.assigned_to_id, deal.sdr_id) if deal_owners.live(stage) else {}
+        await deal_owners.record(session, deal.id, from_account, datetime.utcnow(), actor_id)
         await repo.update(
             deal,
             {
@@ -3242,6 +3246,7 @@ async def apply_task_action(
                 "stage_entered_at": datetime.utcnow(),
                 "days_in_stage": 0,
                 "updated_at": datetime.utcnow(),
+                **from_account,
             },
         )
         await record_deal_stage_milestone(

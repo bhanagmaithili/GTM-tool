@@ -26,10 +26,15 @@ _REPS = (
     "and then waits for you: Retry, Do it by hand or Skip. Every place you approve or send shows the person's own time, in amber after hours there. "
     "Send now sends an approved email or LinkedIn step straight away, and asks first when it's after hours for them. Prospects has a Time zone filter and Working hours now."
 )
+# Spec 45, in the same release.
+_OWNERS = (
+    " A deal with no owner now takes its account's AE, and its SDR the account's SDR, when it's created, moves to a live stage, or the account's AE changes. "
+    "One someone chose stays. A live deal nobody owns says \"No owner on this deal\", with Set owner for John and admins, in place of a greyed-out Ask for update."
+)
 _NOTES = {
-    "ae": _REPS,
-    "sdr": _REPS,
-    "admin": _REPS + " Settings → Outreach says whether reps can send now outside the person's hours.",
+    "ae": _REPS + _OWNERS,
+    "sdr": _REPS + _OWNERS,
+    "admin": _REPS + " Settings → Outreach says whether reps can send now outside the person's hours." + _OWNERS + " Day review lists every live deal with no owner.",
 }
 
 

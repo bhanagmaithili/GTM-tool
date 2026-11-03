@@ -1728,6 +1728,7 @@ export * from './outreachSettingsNewPerDay';
 export * from './outreachSettingsView';
 export * from './outreachSettingsViewDefaultSequenceId';
 export * from './outreachSettingsViewNewPerDay';
+export * from './ownerChoice';
 export * from './paceStep';
 export * from './paceStepDraftId';
 export * from './paceStepDueAt';
