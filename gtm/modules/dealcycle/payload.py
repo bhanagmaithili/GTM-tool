@@ -13,13 +13,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.integrations.studio import StudioError
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.context import service as context_service
-from gtm.modules.dealcycle import zones
+from gtm.modules.dealcycle import senders, zones
 from gtm.modules.dealcycle.models import CommitmentRecord, DealStateRecord, MeetingStateRecord
 from gtm.modules.dealcycle.vocabulary import EVENT_PROMPTS, MAX_EMAIL_CHARS, MAX_NOTES_CHARS, PAYLOAD_ACTIVITIES, PAYLOAD_EMAILS, PAYLOAD_MEETINGS, WATCH
 from gtm.modules.deals import stage_notes
 from gtm.modules.deals.models import DealContactRecord, DealRecord
 from gtm.modules.meetings.repo import meetings
 from gtm.modules.meetings.work import hidden_ids
+from gtm.modules.outreach.message_check import real_first_name
 from gtm.modules.prompts import versions
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sales_library import service as library
@@ -136,6 +137,14 @@ async def _contacts(session: AsyncSession, deal: DealRecord, account: Account) -
     return [{"id": str(row.id), "name": row.name, "title": row.title, "email": row.email, "linkedin_url": row.linkedin_url, "buying_role": row.buying_role, "on_deal": row.id in on_deal, "do_not_contact": bool(row.do_not_contact), **({"test_stand_in": TEST_STAND_IN} if is_test_prospect(row.email) else {})} for row in rows]
 
 
+def _sender(deal: DealRecord, key: str, owner: Any, sdr: Any) -> dict[str, Any] | None:
+    role = senders.role_of(deal, key)
+    who = sdr if role == "SDR" else owner
+    if who is None:
+        return None
+    return {"id": str(who.id), "name": who.name, "first_name": real_first_name(who.name), "email": who.email, "role": role}
+
+
 async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> dict[str, Any]:
     request = run.request or {}
     deal = await session.get(DealRecord, uuid.UUID(str(request.get("deal_id"))))
@@ -177,7 +186,8 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
         "pauses": context.get("pauses") or [],
         "previous_assessment": state.assessment if state is not None else None,
         "previous_note": state.deal_note if state is not None else None,
-        "prompts": {key: {"version": value.version, "text": value.text} for key, value in active.items()},
+        # Who writes each draft, so it's written and signed as them: the SDR for the drafts they send, the AE for the rest.
+        "prompts": {key: {"version": value.version, "text": value.text, "sender": _sender(deal, key, owner, sdr)} for key, value in active.items()},
         "sales_library": await library.for_run(session, motion),
         "beacon_facts": facts,
         "fx": fx,

@@ -392,6 +392,9 @@ async def test_the_payload_carries_what_studios_connectors_cant_read(db_session)
     assert data["deal"]["close_date"] == (NOW + timedelta(days=60)).date().isoformat() and data["deal"]["date_of_meeting"] == (NOW - timedelta(days=3)).date().isoformat()
     assert data["meetings"][0]["notes"] == "They walked us through inbound data." and data["emails"][0]["text"] == "Thanks!"
     assert set(data["prompts"]) == {"deal.deal_note", "deal.brief", "deal.brief_highlights", "deal.intro_email"} and data["prompts"]["deal.brief"]["version"] == 1
+    # Who writes each one: the SDR sends the intro, the AE everything else.
+    assert data["prompts"]["deal.intro_email"]["sender"]["email"] == sdr.email and data["prompts"]["deal.intro_email"]["sender"]["role"] == "SDR"
+    assert data["prompts"]["deal.brief"]["sender"]["email"] == ae.email and data["prompts"]["deal.brief"]["sender"]["role"] == "AE"
     assert data["fx"]["GBP_USD"] == 1.34 and "SOC 2 Type II" in {fact["claim"] for fact in data["beacon_facts"]} and data["proof_points"][0]["client"] == "Darwinbox"
     assert {item["role_on_deal"] for item in data["beacon_team"]} == {"AE", "SDR"}
     assert run.request["prompt_versions"]["deal.brief"] == 1 and run.entity_id == deal.id
@@ -403,7 +406,7 @@ async def test_editing_a_prompt_changes_the_next_runs_prompt_and_its_recorded_on
     await versions.save_version(db_session, annie, "deal.intro_email", versions.NewVersion(text="New intro words", change_note="Warmer"), NOW)
     run = await store.queue_run(db_session, deal, BOOKED, NOW)
     data = json.loads((await payload.build(db_session, run, NOW))["data"])
-    assert data["prompts"]["deal.intro_email"] == {"version": 2, "text": "New intro words"}
+    assert {key: data["prompts"]["deal.intro_email"][key] for key in ("version", "text")} == {"version": 2, "text": "New intro words"}
     await intake.finish(db_session, run, status="succeeded", output={"drafts": [{"prompt_key": "deal.intro_email", "to": ["dana@acme.example"], "subject": "Tuesday", "body": "Hi Dana"}]}, error=None, now=NOW)
     draft = await db_session.scalar(select(_d).where(_d.deal_id == deal.id))
     assert draft.prompt_key == "deal.intro_email" and draft.prompt_version == 2

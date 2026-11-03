@@ -173,6 +173,40 @@ def _has_sign_off(text: str, sender_first: str | None) -> bool:
     return any(_is_sign_off(paragraph, sender_first) for paragraph in text.split("\n\n")[-2:])
 
 
+_SIGN_OFF_ALONE = re.compile(rf"^[-–— ]*(?i:{_SIGN_OFF_WORDS})[ ,.!]*$")
+_SIGN_OFF_NAMED = re.compile(rf"^([-–— ]*(?i:{_SIGN_OFF_WORDS})[ ,.!]*)([A-Z][^\W\d_'’-]*(?: [A-Z][^\W\d_'’-]*){{0,2}})\.?$")
+_NAME_LINE = re.compile(r"^[-–— ]*([A-Z][^\W\d_]*(?:['’-][^\W\d_]+)*)(?: [A-Z][^\W\d_'’-]*){0,2}\.?$")
+# "Best Regards" is a sign-off, not someone called Regards.
+_SIGN_OFF_VOCAB = frozenset(re.findall(r"[a-z]+", _SIGN_OFF_WORDS)) - {"r"}
+
+
+def _a_name(word: str | None) -> str | None:
+    return word if word and word.lower() not in _SIGN_OFF_VOCAB and real_first_name(word) else None
+
+
+def _signed_as_someone_else(text: str, sender_first: str, signed: bool, to_first: str | None = None) -> tuple[str, str | None]:
+    """The sign-off names someone other than who sends it, as when the AE's mailbox sends a reply signed by the SDR.
+
+    Only the closing block is read: "Best,\\nJacob", "Best, Jacob" or a last line that's just a name. Names in the body stay.
+    "Thanks Dana" to Dana is thanking them, not signed by them, and a one-line message is never read as a sign-off.
+    The sender's name goes in, or none when their inbox signature signs it anyway."""
+    paragraphs = text.split("\n\n")
+    lines = paragraphs[-1].split("\n")
+    last = lines[-1].strip()
+    if len(lines) >= 2 and _SIGN_OFF_ALONE.match(lines[-2].strip()) and (found := _NAME_LINE.match(last)) and (name := _a_name(found.group(1))):
+        lines = lines[:-1] if signed else [*lines[:-1], sender_first]
+    elif len(paragraphs) > 1 and (found := _SIGN_OFF_NAMED.match(last)) and (name := _a_name(found.group(2).split(" ")[0])):
+        lines[-1] = found.group(1).rstrip() if signed else f"{found.group(1)}{sender_first}"
+    elif len(lines) == 1 and len(paragraphs) > 1 and (found := _NAME_LINE.match(last)) and (name := _a_name(found.group(1))):
+        lines = [] if signed else [sender_first]
+    else:
+        return text, None
+    if name.lower() in (sender_first.lower(), (to_first or "").lower()):
+        return text, None
+    paragraphs[-1] = "\n".join(lines)
+    return "\n\n".join(paragraph for paragraph in paragraphs if paragraph.strip()), name
+
+
 def _stops(own: str, kind: Kind) -> list[str]:
     found: list[str] = []
     placeholders = list(dict.fromkeys(item.group(0) for item in _PLACEHOLDERS.finditer(own)))
@@ -239,8 +273,12 @@ def own_words(body: str | None) -> str:
     return _tidy(_split_quoted(body or "")[0])
 
 
-def check(body: str | None, *, kind: Kind = "email", first_name: str | None = None, sender_name: str | None = None, signed: bool = False, bold_answers: bool = False, read_tone: Callable[[str], Iterable[str]] | None = None) -> Checked:
-    """``signed``: something signs it off anyway, such as the inbox's own signature. ``bold_answers``: it's an email of numbered questions and lettered options, which has a shape of its own."""
+def check(
+    body: str | None, *, kind: Kind = "email", first_name: str | None = None, sender_name: str | None = None, signed: bool = False, bold_answers: bool = False,
+    read_tone: Callable[[str], Iterable[str]] | None = None, edited: bool = False,
+) -> Checked:  # fmt: skip
+    """``signed``: something signs it off anyway, such as the inbox's own signature. ``bold_answers``: it's an email of numbered questions and lettered options, which has a shape of its own.
+    ``edited``: a rep wrote or changed it, so what's fixed is only offered, and a sign-off in someone else's name is also flagged."""
     typed, quoted = _split_quoted(body or "")
     own = _tidy(typed)
     if not own:
@@ -273,10 +311,18 @@ def check(body: str | None, *, kind: Kind = "email", first_name: str | None = No
             text, apart = _closing_question_apart(text, sender_first)
             if apart:
                 fixes.append("Put the closing question on its own line")
+            wrong = None
+            if sender_first:
+                text, wrong = _signed_as_someone_else(text, sender_first, signed, name)
+            if wrong:
+                fixes.append(f"Signed as {wrong}; took the name off, as {sender_first}'s signature signs it" if signed else f"Signed as {wrong}; changed to {sender_first}, who sends it")
             if not signed and sender_first and not _has_sign_off(text, sender_first):
                 text = f"{text}\n\nBest,\n{sender_first}"
                 fixes.append(f"Added a sign-off: Best, {sender_first}")
     if text != own and text.split() == own.split() and not fixes:
         fixes.append("Tidied the line breaks")
     full = f"{text}\n\n{quoted}" if quoted else text
-    return Checked(text=full, fixes=tuple(fixes), stops=tuple(stops), stops_after_fix=tuple(_stops(text, kind)), flags=tuple(_sounds(text, kind, read_tone)))
+    flags = _sounds(text, kind, read_tone)
+    if edited and kind == "email" and sender_first and (wrong := _signed_as_someone_else(own, sender_first, signed, name)[1]):
+        flags.insert(0, f"Signed as {wrong} but sent from {sender_first}")
+    return Checked(text=full, fixes=tuple(fixes), stops=tuple(stops), stops_after_fix=tuple(_stops(text, kind)), flags=tuple(flags))

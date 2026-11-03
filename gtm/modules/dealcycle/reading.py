@@ -32,14 +32,14 @@ def greeted(to: list[str] | None, names: dict[str, str | None]) -> str | None:
     return names.get(to[0].strip().lower()) if to and len(to) == 1 else None
 
 
-def check_body(body: str | None, first_name: str | None, sender_name: str | None, prompt_key: str | None = None, *, signed: bool = False) -> Checked:
-    return check(body, first_name=first_name, sender_name=sender_name, signed=signed, bold_answers=prompt_key in BOLD_ANSWERS)
+def check_body(body: str | None, first_name: str | None, sender_name: str | None, prompt_key: str | None = None, *, signed: bool = False, edited: bool = False) -> Checked:
+    return check(body, first_name=first_name, sender_name=sender_name, signed=signed, bold_answers=prompt_key in BOLD_ANSWERS, edited=edited)
 
 
 async def check_draft(session: AsyncSession, row: DealDraftRecord) -> Checked:
     names = await first_names(session, {row.to_emails[0].strip().lower()} if row.to_emails and len(row.to_emails) == 1 else set())
     signs = await own_mailbox.main_signatures(session, [row.sender_id])
-    return check_body(row.body, greeted(row.to_emails, names), await sender_name(session, row.sender_id), row.prompt_key, signed=row.sender_id in signs)
+    return check_body(row.body, greeted(row.to_emails, names), await sender_name(session, row.sender_id), row.prompt_key, signed=row.sender_id in signs, edited=row.edited)
 
 
 async def sender_name(session: AsyncSession, sender_id: uuid.UUID | None) -> str | None:

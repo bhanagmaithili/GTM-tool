@@ -14,6 +14,7 @@ from gtm.modules.dealcycle import commitments, contract, guards, reading, replie
 from gtm.modules.outreach import own_mailbox
 from gtm.modules.dealcycle.models import DealDocumentRecord, DealDraftRecord, DealStateRecord, MeetingStateRecord
 from gtm.modules.dealcycle.payload import _activities as a
+from gtm.modules.dealcycle.senders import SDR_SENDS, sender_for  # noqa: F401  (sender_for is imported from here too)
 from gtm.modules.dealcycle.vocabulary import (
     UNLISTED_PROMPTS,
     BELL_BRIEF, BELL_NUDGE, BELL_PRICING, BOOKED, BRIEF_REFRESH, DOC, DOC_PENDING, DRAFT, EMAIL, INVITE, MOMENTUM, NEEDS_PRICING, OPEN_DRAFTS, ROI, ROI_KEY, SINGLE_SLOT, WATCH,
@@ -31,7 +32,6 @@ logger = logging.getLogger(__name__)
 
 _d = DealDraftRecord
 _doc = DealDocumentRecord
-SDR_SENDS = ("deal.intro_email", "deal.thanks_answers", "deal.followup_not_accepted", "deal.followup_accepted", "deal.reschedule_confirm", "deal.reschedule_options", "deal.cancelled")
 MAX_ALERTS = 20
 NEXT_MEETING_KEY = "deal.next_meeting_prep"
 
@@ -57,12 +57,6 @@ def _list_of_text(value: Any) -> list[str]:
 def why_of(key: str) -> str | None:
     prompt = DEAL_PROMPTS.get(key)
     return f"{prompt.step}: {prompt.purpose}" if prompt else UNLISTED_PROMPTS[key][1] if key in UNLISTED_PROMPTS else None
-
-
-def sender_for(deal: DealRecord, key: str) -> uuid.UUID | None:
-    if key in SDR_SENDS and deal.sdr_id:
-        return deal.sdr_id
-    return deal.assigned_to_id or deal.sdr_id
 
 
 async def _thread_of(session: AsyncSession, deal_id: uuid.UUID, sender_id: uuid.UUID | None) -> tuple[str | None, str | None]:
