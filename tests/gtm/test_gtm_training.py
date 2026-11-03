@@ -64,6 +64,8 @@ def test_who_is_which_persona():
     assert service.personas_of(role="sdr", email="sam@beacon.li") == {"sdr"}
     assert service.personas_of(role="admin", email="annie@beacon.li") == {"admin", "annie"}
     assert service.personas_of(role="marketing", email="m@beacon.li") == set()
+    # An admin who works in Partnerships (46.14) is both: the admin note and the partner simulations.
+    assert service.personas_of(role="admin", email="shahruk@beacon.li", partner=True) == {"admin", "partner"}
 
 
 async def test_someone_sees_whats_new_for_their_persona_and_only_their_simulations(db_session):
