@@ -2,7 +2,8 @@
   "id": "rep-watchtower",
   "title": "Set up Watchtower",
   "personas": [
-    "ae"
+    "ae",
+    "sdr"
   ],
   "feature": "watchtower",
   "spec_sections": [
@@ -13,19 +14,22 @@
   "duration_min": 2,
   "sandbox": "settings_rep_v1",
   "routes": [
+    "/settings/email",
     "/settings/agents"
   ],
-  "summary": "Watchtower watches your Sales Navigator for changes at your accounts, inside a daily limit.",
+  "summary": "Get Watchtower from Settings → Connections. It sends the LinkedIn steps you approve, and watches your Sales Navigator for changes at your accounts.",
   "learned": [
-    "Installing and syncing it",
+    "Downloading and installing it",
+    "Reading its card in Connections",
     "The daily save limit",
     "The Beacon Watch list"
   ],
   "steps": [
     {
       "id": "s1",
-      "route": "/my-day",
-      "text": "Install the Watchtower Chrome extension, and sign in with your CRM account.",
+      "route": "/settings/email",
+      "target": "connector-watchtower",
+      "text": "Settings → Connections has the Watchtower card. Download Watchtower, unzip it to a folder you keep, then in chrome://extensions turn on Developer mode, click Load unpacked and choose the folder. Pin it.",
       "action": "next"
     },
     {
@@ -47,7 +51,7 @@
     },
     {
       "id": "s4",
-      "text": "Open it once a day and let it sync. That's all it needs from you.",
+      "text": "Open it once a day and let it sync. The card says whether it's running, which version you're on, and when there's a newer one to download.",
       "action": "next"
     }
   ]

@@ -59,7 +59,7 @@ async def test_an_old_watchtower_gets_nothing_and_the_rep_is_told(db_session):
     assert (await _item(db_session, draft.id)).status == "approved"
     mine = await views.for_me(db_session, rep.user_id, WORKING)
     assert (mine.update_required, mine.min_version, mine.version, mine.open_linkedin) == (True, "0.3.3", "0.3.0", False)
-    assert "uc?export=download&id=1sDPDzCi0wio9W88NZtODoYUSyl7Xr4pw" in mine.download_url
+    assert mine.download_url is None  # No link is built in: an admin sets it (spec 42.5).
     config = await views.config_for(db_session, rep.user_id, None, OLD, WORKING)
     assert (config.min_version, config.update_required) == ("0.3.3", True)
     # Updated, the same step goes, and the notice goes away.

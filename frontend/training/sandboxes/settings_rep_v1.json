@@ -33,6 +33,21 @@
       "enabled": true,
       "daily_save_limit": 25,
       "list_name": "Beacon Watch"
+    },
+    "/api/v2/linkedin-send/card": {
+      "state": "not_installed",
+      "version": null,
+      "min_version": "0.3.4",
+      "checked_in_at": null,
+      "hours": "8 am to 6 pm US Eastern",
+      "connects_today": 0,
+      "connect_cap": 15,
+      "off_reason": null,
+      "download_url": "#training-download",
+      "latest_version": "0.3.4",
+      "whats_new": "Makes the Beacon Watch list for you if it is missing.",
+      "update_available": false,
+      "salesnav": null
     }
   }
 }

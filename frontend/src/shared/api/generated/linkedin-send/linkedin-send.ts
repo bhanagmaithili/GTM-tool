@@ -31,13 +31,115 @@ import type {
   SendOverview,
   SendRepChange,
   SendTyped,
-  SentTyped
+  SentTyped,
+  WatchtowerCard
 } from '.././model';
 
 import { apiFetch } from '../../http';
 
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+
+
+/**
+ * For anyone, on Settings → Connections.
+ * @summary Get My Watchtower Card
+ */
+export const getGetMyWatchtowerCardUrl = () => {
+
+
+  
+
+  return `/api/v2/linkedin-send/card`
+}
+
+export const getMyWatchtowerCard = async ( options?: RequestInit): Promise<WatchtowerCard> => {
+  
+  return apiFetch<WatchtowerCard>(getGetMyWatchtowerCardUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetMyWatchtowerCardQueryKey = () => {
+    return [
+    `/api/v2/linkedin-send/card`
+    ] as const;
+    }
+
+    
+export const getGetMyWatchtowerCardQueryOptions = <TData = Awaited<ReturnType<typeof getMyWatchtowerCard>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyWatchtowerCard>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMyWatchtowerCardQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMyWatchtowerCard>>> = ({ signal }) => getMyWatchtowerCard({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMyWatchtowerCard>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetMyWatchtowerCardQueryResult = NonNullable<Awaited<ReturnType<typeof getMyWatchtowerCard>>>
+export type GetMyWatchtowerCardQueryError = unknown
+
+
+export function useGetMyWatchtowerCard<TData = Awaited<ReturnType<typeof getMyWatchtowerCard>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyWatchtowerCard>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMyWatchtowerCard>>,
+          TError,
+          Awaited<ReturnType<typeof getMyWatchtowerCard>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMyWatchtowerCard<TData = Awaited<ReturnType<typeof getMyWatchtowerCard>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyWatchtowerCard>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMyWatchtowerCard>>,
+          TError,
+          Awaited<ReturnType<typeof getMyWatchtowerCard>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMyWatchtowerCard<TData = Awaited<ReturnType<typeof getMyWatchtowerCard>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyWatchtowerCard>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get My Watchtower Card
+ */
+
+export function useGetMyWatchtowerCard<TData = Awaited<ReturnType<typeof getMyWatchtowerCard>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyWatchtowerCard>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetMyWatchtowerCardQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
 
 
 
@@ -211,6 +313,77 @@ export const useSendTypedLinkedin = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getSendTypedLinkedinMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * The download didn't start. Admins get one bell per file.
+ * @summary Report Watchtower Download Trouble
+ */
+export const getReportWatchtowerDownloadTroubleUrl = () => {
+
+
+  
+
+  return `/api/v2/linkedin-send/download-trouble`
+}
+
+export const reportWatchtowerDownloadTrouble = async ( options?: RequestInit): Promise<void> => {
+  
+  return apiFetch<void>(getReportWatchtowerDownloadTroubleUrl(),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getReportWatchtowerDownloadTroubleMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reportWatchtowerDownloadTrouble>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reportWatchtowerDownloadTrouble>>, TError,void, TContext> => {
+
+const mutationKey = ['reportWatchtowerDownloadTrouble'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reportWatchtowerDownloadTrouble>>, void> = () => {
+          
+
+          return  reportWatchtowerDownloadTrouble(requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReportWatchtowerDownloadTroubleMutationResult = NonNullable<Awaited<ReturnType<typeof reportWatchtowerDownloadTrouble>>>
+    
+    export type ReportWatchtowerDownloadTroubleMutationError = unknown
+
+    /**
+ * @summary Report Watchtower Download Trouble
+ */
+export const useReportWatchtowerDownloadTrouble = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reportWatchtowerDownloadTrouble>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof reportWatchtowerDownloadTrouble>>,
+        TError,
+        void,
+        TContext
+      > => {
+
+      const mutationOptions = getReportWatchtowerDownloadTroubleMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }
