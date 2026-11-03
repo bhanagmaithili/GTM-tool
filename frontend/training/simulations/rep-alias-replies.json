@@ -10,8 +10,8 @@
   "spec_sections": [
     "49"
   ],
-  "release": "v4.21-aliases",
-  "version": "v4.21-aliases",
+  "release": "v4.26-aliases",
+  "version": "v4.26-aliases",
   "duration_min": 2,
   "sandbox": "alias_replies_v1",
   "routes": [

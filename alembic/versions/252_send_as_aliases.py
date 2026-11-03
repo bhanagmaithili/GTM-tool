@@ -1,7 +1,7 @@
 """Send-as aliases (spec 49 Phase B): an outreach identity can be an alias of the rep's own mailbox, and What's new for it.
 
 Revision ID: 252
-Revises: 251
+Revises: 259
 Create Date: 2026-11-03
 
 outreach_inbox gains kind (mailbox, today's separate Google login, or alias), send_via_mailbox_id (the main mailbox that sends an
@@ -18,11 +18,11 @@ from alembic import op
 from sqlalchemy.dialects.postgresql import UUID
 
 revision = "252"
-down_revision = "251"
+down_revision = "259"
 branch_labels = None
 depends_on = None
 
-VERSION = "v4.21-aliases"
+VERSION = "v4.26-aliases"
 _REPS = (
     "You can now send outreach from an alias of your beacon.li mailbox, such as you@beaconli.com, with no second Google login. "
     "Settings > My outreach inboxes > Use an alias of my beacon.li mailbox lists the aliases Gmail has verified on an outreach domain. "

@@ -4727,6 +4727,111 @@
         "title": "AlertView",
         "type": "object"
       },
+      "AliasAdd": {
+        "properties": {
+          "address": {
+            "maxLength": 320,
+            "title": "Address",
+            "type": "string"
+          }
+        },
+        "required": [
+          "address"
+        ],
+        "title": "AliasAdd",
+        "type": "object"
+      },
+      "AliasOption": {
+        "properties": {
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it can't be chosen, shown in grey.",
+            "title": "Reason"
+          },
+          "usable": {
+            "title": "Usable",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "address",
+          "usable"
+        ],
+        "title": "AliasOption",
+        "type": "object"
+      },
+      "AliasOptions": {
+        "properties": {
+          "main_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Main Email"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/AliasOption"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "state": {
+            "description": "ready: pick one. needs_consent: Allow sending first. no_mailbox: reconnect the main mailbox first. blocked: see note.",
+            "enum": [
+              "ready",
+              "needs_consent",
+              "no_mailbox",
+              "blocked"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "main_email"
+        ],
+        "title": "AliasOptions",
+        "type": "object"
+      },
       "AlsoSales": {
         "description": "The line \"Also a sales account: AE <name>, deal <stage>\", for partner users only.",
         "properties": {
@@ -12618,6 +12723,14 @@
             ],
             "title": "Error"
           },
+          "from_choices": {
+            "description": "With more than one identity and no earlier thread: the From drop-down, chosen one included (spec 49.6).",
+            "items": {
+              "$ref": "#/components/schemas/FromChoice"
+            },
+            "title": "From Choices",
+            "type": "array"
+          },
           "goal": {
             "anyOf": [
               {
@@ -18057,6 +18170,54 @@
         "title": "ForecastRow",
         "type": "object"
       },
+      "FromChange": {
+        "properties": {
+          "inbox_id": {
+            "format": "uuid",
+            "title": "Inbox Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "inbox_id"
+        ],
+        "title": "FromChange",
+        "type": "object"
+      },
+      "FromChoice": {
+        "description": "One identity a card can go from, with what it has left today.",
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "inbox_id": {
+            "format": "uuid",
+            "title": "Inbox Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "mailbox",
+              "alias"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "left_today": {
+            "title": "Left Today",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "inbox_id",
+          "email",
+          "kind",
+          "left_today"
+        ],
+        "title": "FromChoice",
+        "type": "object"
+      },
       "FunnelAnswer": {
         "properties": {
           "attention": {
@@ -19332,6 +19493,16 @@
             "title": "Id",
             "type": "string"
           },
+          "kind": {
+            "default": "mailbox",
+            "description": "Its own Google login, or a send-as alias of the owner's main mailbox (spec 49).",
+            "enum": [
+              "mailbox",
+              "alias"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
           "last_error": {
             "anyOf": [
               {
@@ -19368,6 +19539,18 @@
               }
             ],
             "title": "Paused Reason"
+          },
+          "sends_through": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For an alias: the main mailbox that sends it.",
+            "title": "Sends Through"
           },
           "sent_7d": {
             "title": "Sent 7D",
@@ -27896,6 +28079,20 @@
       },
       "OutreachSettings": {
         "properties": {
+          "alias_mailbox_cap": {
+            "default": 40,
+            "description": "The most outreach a main mailbox sends in a day across all its aliases (spec 49.4). Mail the rep writes never counts.",
+            "maximum": 500.0,
+            "minimum": 1.0,
+            "title": "Alias Mailbox Cap",
+            "type": "integer"
+          },
+          "aliases_in_partnerships": {
+            "default": false,
+            "description": "Partnerships can use send-as aliases too. Off until Rakesh says.",
+            "title": "Aliases In Partnerships",
+            "type": "boolean"
+          },
           "bounce_pause_rate": {
             "exclusiveMinimum": 0.0,
             "maximum": 1.0,
@@ -28013,6 +28210,20 @@
       },
       "OutreachSettingsView": {
         "properties": {
+          "alias_mailbox_cap": {
+            "default": 40,
+            "description": "The most outreach a main mailbox sends in a day across all its aliases (spec 49.4). Mail the rep writes never counts.",
+            "maximum": 500.0,
+            "minimum": 1.0,
+            "title": "Alias Mailbox Cap",
+            "type": "integer"
+          },
+          "aliases_in_partnerships": {
+            "default": false,
+            "description": "Partnerships can use send-as aliases too. Off until Rakesh says.",
+            "title": "Aliases In Partnerships",
+            "type": "boolean"
+          },
           "bounce_pause_rate": {
             "exclusiveMinimum": 0.0,
             "maximum": 1.0,
@@ -40975,6 +41186,19 @@
             ],
             "description": "The address, or None when there's nothing that can send it yet.",
             "title": "Email"
+          },
+          "inbox_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The outreach identity it goes from, when it's one.",
+            "title": "Inbox Id"
           },
           "kind": {
             "enum": [
@@ -63646,6 +63870,60 @@
         ]
       }
     },
+    "/api/v2/outreach/drafts/{draft_id}/from": {
+      "post": {
+        "description": "Override the From rotation picked (spec 49.6): this card, and later emails to someone with no earlier thread.",
+        "operationId": "choose_outreach_draft_from",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draft_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Draft Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FromChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftCard"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Choose Outreach Draft From",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
     "/api/v2/outreach/drafts/{draft_id}/mark-connect-sent": {
       "post": {
         "description": "A connection request the rep says they already sent: Watchtower checks LinkedIn, and sends it only if it isn't there.",
@@ -64144,6 +64422,67 @@
           }
         },
         "summary": "Get Outreach Inboxes",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/inboxes/aliases": {
+      "get": {
+        "description": "The send-as aliases of your main mailbox, and which can be an outreach identity (spec 49.3).",
+        "operationId": "get_outreach_aliases",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AliasOptions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Outreach Aliases",
+        "tags": [
+          "outreach"
+        ]
+      },
+      "post": {
+        "operationId": "add_outreach_alias",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AliasAdd"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboxesOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Outreach Alias",
         "tags": [
           "outreach"
         ]

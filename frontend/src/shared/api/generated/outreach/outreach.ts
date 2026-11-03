@@ -24,6 +24,8 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AliasAdd,
+  AliasOptions,
   BulkApprove,
   BulkResult,
   ConnectLink,
@@ -34,6 +36,7 @@ import type {
   DraftEdit,
   DraftNow,
   FinishedChoice,
+  FromChange,
   GetDeliveriesParams,
   GetReviewCountParams,
   GetReviewPageParams,
@@ -849,6 +852,79 @@ export const useDiscardOutreachDraft = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getDiscardOutreachDraftMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Override the From rotation picked (spec 49.6): this card, and later emails to someone with no earlier thread.
+ * @summary Choose Outreach Draft From
+ */
+export const getChooseOutreachDraftFromUrl = (draftId: string,) => {
+
+
+  
+
+  return `/api/v2/outreach/drafts/${draftId}/from`
+}
+
+export const chooseOutreachDraftFrom = async (draftId: string,
+    fromChange: FromChange, options?: RequestInit): Promise<DraftCard> => {
+  
+  return apiFetch<DraftCard>(getChooseOutreachDraftFromUrl(draftId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      fromChange,)
+  }
+);}
+
+
+
+
+export const getChooseOutreachDraftFromMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof chooseOutreachDraftFrom>>, TError,{draftId: string;data: FromChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof chooseOutreachDraftFrom>>, TError,{draftId: string;data: FromChange}, TContext> => {
+
+const mutationKey = ['chooseOutreachDraftFrom'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof chooseOutreachDraftFrom>>, {draftId: string;data: FromChange}> = (props) => {
+          const {draftId,data} = props ?? {};
+
+          return  chooseOutreachDraftFrom(draftId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChooseOutreachDraftFromMutationResult = NonNullable<Awaited<ReturnType<typeof chooseOutreachDraftFrom>>>
+    export type ChooseOutreachDraftFromMutationBody = FromChange
+    export type ChooseOutreachDraftFromMutationError = HTTPValidationError
+
+    /**
+ * @summary Choose Outreach Draft From
+ */
+export const useChooseOutreachDraftFrom = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof chooseOutreachDraftFrom>>, TError,{draftId: string;data: FromChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof chooseOutreachDraftFrom>>,
+        TError,
+        {draftId: string;data: FromChange},
+        TContext
+      > => {
+
+      const mutationOptions = getChooseOutreachDraftFromMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }
@@ -1736,6 +1812,178 @@ export function useGetOutreachInboxes<TData = Awaited<ReturnType<typeof getOutre
 
 
 /**
+ * The send-as aliases of your main mailbox, and which can be an outreach identity (spec 49.3).
+ * @summary Get Outreach Aliases
+ */
+export const getGetOutreachAliasesUrl = () => {
+
+
+  
+
+  return `/api/v2/outreach/inboxes/aliases`
+}
+
+export const getOutreachAliases = async ( options?: RequestInit): Promise<AliasOptions> => {
+  
+  return apiFetch<AliasOptions>(getGetOutreachAliasesUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetOutreachAliasesQueryKey = () => {
+    return [
+    `/api/v2/outreach/inboxes/aliases`
+    ] as const;
+    }
+
+    
+export const getGetOutreachAliasesQueryOptions = <TData = Awaited<ReturnType<typeof getOutreachAliases>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOutreachAliases>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetOutreachAliasesQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getOutreachAliases>>> = ({ signal }) => getOutreachAliases({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getOutreachAliases>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetOutreachAliasesQueryResult = NonNullable<Awaited<ReturnType<typeof getOutreachAliases>>>
+export type GetOutreachAliasesQueryError = unknown
+
+
+export function useGetOutreachAliases<TData = Awaited<ReturnType<typeof getOutreachAliases>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOutreachAliases>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getOutreachAliases>>,
+          TError,
+          Awaited<ReturnType<typeof getOutreachAliases>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetOutreachAliases<TData = Awaited<ReturnType<typeof getOutreachAliases>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOutreachAliases>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getOutreachAliases>>,
+          TError,
+          Awaited<ReturnType<typeof getOutreachAliases>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetOutreachAliases<TData = Awaited<ReturnType<typeof getOutreachAliases>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOutreachAliases>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Outreach Aliases
+ */
+
+export function useGetOutreachAliases<TData = Awaited<ReturnType<typeof getOutreachAliases>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOutreachAliases>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetOutreachAliasesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * @summary Add Outreach Alias
+ */
+export const getAddOutreachAliasUrl = () => {
+
+
+  
+
+  return `/api/v2/outreach/inboxes/aliases`
+}
+
+export const addOutreachAlias = async (aliasAdd: AliasAdd, options?: RequestInit): Promise<InboxesOverview> => {
+  
+  return apiFetch<InboxesOverview>(getAddOutreachAliasUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      aliasAdd,)
+  }
+);}
+
+
+
+
+export const getAddOutreachAliasMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addOutreachAlias>>, TError,{data: AliasAdd}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addOutreachAlias>>, TError,{data: AliasAdd}, TContext> => {
+
+const mutationKey = ['addOutreachAlias'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addOutreachAlias>>, {data: AliasAdd}> = (props) => {
+          const {data} = props ?? {};
+
+          return  addOutreachAlias(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddOutreachAliasMutationResult = NonNullable<Awaited<ReturnType<typeof addOutreachAlias>>>
+    export type AddOutreachAliasMutationBody = AliasAdd
+    export type AddOutreachAliasMutationError = HTTPValidationError
+
+    /**
+ * @summary Add Outreach Alias
+ */
+export const useAddOutreachAlias = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addOutreachAlias>>, TError,{data: AliasAdd}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof addOutreachAlias>>,
+        TError,
+        {data: AliasAdd},
+        TContext
+      > => {
+
+      const mutationOptions = getAddOutreachAliasMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary Connect Outreach Inbox
  */
 export const getConnectOutreachInboxUrl = () => {
