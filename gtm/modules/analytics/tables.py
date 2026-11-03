@@ -3,8 +3,9 @@ from __future__ import annotations
 
 from sqlalchemy import Boolean, Numeric, String, Text, column, table
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
+from gtm.platform import workspace
 
-deals = table(
+deals = workspace.table(
     "deals",
     column("id", UUID), column("name", String), column("company_id", UUID), column("stage", String), column("value", Numeric),
     column("currency_code", String), column("close_date_est"), column("close_date"), column("created_at"), column("stage_entered_at"),

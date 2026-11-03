@@ -4,12 +4,13 @@ from __future__ import annotations
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.deals import partner_stages
 from gtm.modules.deals.filters import marketing_parts
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.deals.schemas import DealOptions, StageOption
 from gtm.modules.deals.stages import load as load_settings
 from gtm.modules.deals.vocabulary import ENTITY
-from gtm.platform import picklists
+from gtm.platform import picklists, workspace
 
 _LISTS = {
     "stage_rules": "stage_rules", "priorities": "priority", "healths": "health", "geographies": "geography",
@@ -35,6 +36,7 @@ async def get_options(session: AsyncSession) -> DealOptions:
         if name and name.lower() not in {event.lower() for event in events}:
             events.append(name)
     lists = {field: await picklists.options(session, ENTITY, name) for field, name in _LISTS.items()}
+    lists["stage_rules"] = await partner_stages.own_rules(session, lists["stage_rules"], workspace.current(session))
     return DealOptions(
         stages=[
             StageOption(

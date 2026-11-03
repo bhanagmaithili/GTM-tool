@@ -26,12 +26,13 @@ from gtm.modules.plan.models import QualificationRecord
 from gtm.modules.plan.schemas import FirstMeeting, PlanRecord, PlanSettings, QualificationRead
 from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import PersonRef
+from gtm.platform import workspace
 
 MEETINGS = table(
     "meetings", column("id", UUID), column("title", String), column("company_id", UUID), column("deal_id", UUID), column("scheduled_at", DateTime),
     column("status", String), column("meeting_type", String), column("is_internal", Boolean), column("owner_user_id", UUID),
 )  # fmt: skip
-DEALS = table(
+DEALS = workspace.table(
     "deals", column("id", UUID), column("name", String), column("company_id", UUID), column("stage", String), column("assigned_to_id", UUID),
     column("sdr_id", UUID), column("is_marketing_lead", Boolean), column("deleted_at", DateTime),
 )  # fmt: skip

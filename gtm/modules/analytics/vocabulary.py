@@ -6,8 +6,10 @@ from datetime import date
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.deals import partner_stages
 from gtm.modules.deals import stages as pipeline
 from gtm.modules.deals.vocabulary import ENTITY as DEAL
+from gtm.platform import workspace
 from gtm.platform.picklists import options, with_flag
 
 WON = "closed_won"
@@ -85,7 +87,8 @@ def _early_stages(settings) -> tuple[str, ...]:
 
 async def load_stages(session: AsyncSession) -> Stages:
     settings = await pipeline.load(session)
-    rules = await options(session, DEAL, "stage_rules")
+    # One rules list serves both pipelines: the workspace's own stages only (spec 46.5).
+    rules = await partner_stages.own_rules(session, await options(session, DEAL, "stage_rules"), workspace.current(session))
     return Stages(
         order=tuple(settings.funnel.get("active") or ()),
         labels={stage.id: stage.label for stage in settings.stages},

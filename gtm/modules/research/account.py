@@ -33,6 +33,7 @@ from gtm.platform.auth import Actor
 from gtm.platform.config import get_settings
 from gtm.platform.db import SessionFactory
 from gtm.platform.types import utc_now_naive
+from gtm.platform import workspace
 
 log = logging.getLogger(__name__)
 
@@ -44,7 +45,7 @@ EXCERPT = 600
 
 _contacts = table("contacts", column("id", UUID), column("company_id", UUID), column("first_name", String), column("last_name", String),
                   column("title", String), column("persona", String), column("seniority", String))  # fmt: skip
-_deals = table("deals", column("id", UUID), column("company_id", UUID), column("name", String), column("stage", String), column("deleted_at"))
+_deals = workspace.table("deals", column("id", UUID), column("company_id", UUID), column("name", String), column("stage", String), column("deleted_at"))
 _activities = table("activities", column("id", UUID), column("type", String), column("contact_id", UUID), column("deal_id", UUID),
                     column("created_at"), column("content", Text), column("ai_summary", Text), column("email_subject", String))  # fmt: skip
 _meetings = table("meetings", column("id", UUID), column("company_id", UUID), column("deal_id", UUID), column("title", String),

@@ -12,7 +12,7 @@ from datetime import datetime
 from typing import Any
 
 from pydantic import BaseModel, Field
-from sqlalchemy import Text, cast, column, func, or_, select, table
+from sqlalchemy import Text, cast, column, func, or_, select
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -21,10 +21,11 @@ from gtm.modules.meetings.schemas import MeetingAccount, MeetingAttendee, Meetin
 from gtm.modules.research.models import ResearchBrief
 from gtm.platform.account_check import Account
 from gtm.platform.types import UtcDatetime
+from gtm.platform import workspace
 
 PAST = 20
 SCANNED = 300  # a record's meetings read, newest first, before pairing
-_deals = table("deals", column("id", UUID), column("company_id", UUID), column("deleted_at"))
+_deals = workspace.table("deals", column("id", UUID), column("company_id", UUID), column("deleted_at"))
 
 
 class RecordMeeting(BaseModel):

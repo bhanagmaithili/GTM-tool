@@ -18,8 +18,9 @@ from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.accounts.vocabulary import CUSTOMER_STATUS, DECISION_STATUSES
 from gtm.modules.dealcycle.vocabulary import CLOSED
 from gtm.platform.types import utc_now_naive
+from gtm.platform import workspace
 
-deals = table(
+deals = workspace.table(
     "deals", column("id", UUID), column("company_id", UUID), column("deleted_at"), column("stage"), column("assigned_to_id", UUID), column("sdr_id", UUID), column("created_at", DateTime),
 )  # fmt: skip
 meetings = table(

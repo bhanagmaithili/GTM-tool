@@ -232,8 +232,13 @@ async def deal_owner_to_account(session: AsyncSession, deal, *, is_sdr: bool) ->
     """Someone changed the AE or SDR on a live deal: the account, and so its other live deals, take the same (spec 45.5).
 
     Clearing a deal's slot leaves the account as it is, and someone who's left is never written to an account.
+    The account's AE and SDR are its sales owners, so a partner deal never writes them (spec 46.4).
     """
     from app.models.user import User
+    from gtm.platform import workspace
+
+    if workspace.current(session) == workspace.PARTNER:
+        return
 
     company = await session.get(Company, deal.company_id) if deal.company_id else None
     person_id = deal.sdr_id if is_sdr else deal.assigned_to_id

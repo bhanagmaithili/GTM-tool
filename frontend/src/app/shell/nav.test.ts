@@ -16,8 +16,15 @@ describe("shell navigation", () => {
     expect(navFor(() => false).map((group) => group.label)).not.toContain("Sourcing");
     expect(labels(["review_sales_sourcing"])).toContain("Sales sourcing");
     expect(labels(["review_sales_sourcing"])).not.toContain("Partner sourcing");
-    expect(labels(["review_partner_sourcing"])).toContain("Partner sourcing");
+    expect(labels(["review_partner_sourcing"])).not.toContain("Partner sourcing");
     expect(labels([])).toContain("Pipeline");
+  });
+
+  it("lists partner pages only in Partnerships, Partner sourcing included (spec 46.1, 46.3)", () => {
+    const partner = (capabilities: string[]) => navFor((capability) => capabilities.includes(capability), "partner").flatMap((group) => group.items);
+    expect(partner(["review_partner_sourcing"]).map((item) => item.label)).toEqual(["Pipeline", "Partner sourcing"]);
+    expect(partner([]).map((item) => item.to)).toEqual(["/partners/deals"]);
+    expect(isActive(partner([])[0], `/partners/deals/${ID}`)).toBe(true);
   });
 
   it("sends everyone to the rebuilt Accounts, and classic account links to the account page", () => {

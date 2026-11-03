@@ -55,9 +55,12 @@ export default function TrainingLibraryPage() {
   const [persona, setPersona] = useState("");
   const [feature, setFeature] = useState("");
   const [release, setRelease] = useState("");
-  const features = [...new Set(SIMULATIONS.map((simulation) => simulation.feature))].sort();
-  const releases = [...new Set(SIMULATIONS.map((simulation) => simulation.release))].sort();
-  const shown = SIMULATIONS.filter((simulation) => (!persona || simulation.personas.includes(persona)) && (!feature || simulation.feature === feature) && (!release || simulation.release === release));
+  // Partnerships' own walkthroughs are only for the partnerships team, like its pages (spec 46.1).
+  const partner = Boolean(query.data?.personas.includes("partner"));
+  const listed = SIMULATIONS.filter((simulation) => partner || !simulation.personas.every((name) => name === "partner"));
+  const features = [...new Set(listed.map((simulation) => simulation.feature))].sort();
+  const releases = [...new Set(listed.map((simulation) => simulation.release))].sort();
+  const shown = listed.filter((simulation) => (!persona || simulation.personas.includes(persona)) && (!feature || simulation.feature === feature) && (!release || simulation.release === release));
   return (
     <Page>
       <PageHeader icon={<IconMark><GraduationCap /></IconMark>} title="Training" description="Short walkthroughs on the real screens with made-up data. Nothing you do in them is saved or sent." />
@@ -69,9 +72,9 @@ export default function TrainingLibraryPage() {
             <div className="flex flex-wrap gap-2">
               <Select aria-label="Who it's for" value={persona} onChange={(event) => setPersona(event.target.value)} className="w-40">
                 <option value="">Everyone</option>
-                {["annie", "ae", "sdr", "admin"].map((name) => (
+                {["annie", "ae", "sdr", "admin", ...(partner ? ["partner"] : [])].map((name) => (
                   <option key={name} value={name}>
-                    {name === "annie" ? "Annie" : name === "admin" ? "Admin" : name.toUpperCase()}
+                    {name === "annie" ? "Annie" : name === "admin" ? "Admin" : name === "partner" ? "Partnerships" : name.toUpperCase()}
                   </option>
                 ))}
               </Select>

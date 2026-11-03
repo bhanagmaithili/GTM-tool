@@ -25,6 +25,7 @@ import { DEAL_SORTS, noFilters, useDealListState } from "./useDealListState";
 import { useDealPeek } from "./useDealPeek";
 import { useRefreshDeals } from "./useRefreshDeals";
 import { useSearchOpen } from "./useSearchOpen";
+import { usePageWorkspace } from "@/shared/session/workspace";
 
 const FIVE_MINUTES = 5 * 60_000;
 const TABLE_PAGE = 50;
@@ -32,6 +33,7 @@ const TABLE_PAGE = 50;
 export function DealsPage() {
   const now = useNow();
   const { data: me } = useMe();
+  const workspace = usePageWorkspace();
   const { state, update, reset, query, hasFilters } = useDealListState({ defaultMine: me?.role === "ae" || me?.role === "sdr" });
   const { data: options } = useGetDealOptions({ query: { staleTime: FIVE_MINUTES } });
   const { data: team } = useListTeamMembers({ query: { staleTime: FIVE_MINUTES } });
@@ -105,14 +107,14 @@ export function DealsPage() {
   );
 
   return (
-    <Page className="relative h-full">
+    <Page className="relative h-full" data-tour="pipeline-page">
       <PageHeader
         icon={
           <IconMark>
             <KanbanSquare />
           </IconMark>
         }
-        title="Pipeline"
+        title={workspace === "partner" ? "Partner pipeline" : "Pipeline"}
         meta={items ? formatNumber(total) : undefined}
         actions={
           <>

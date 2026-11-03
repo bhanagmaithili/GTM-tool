@@ -18,8 +18,9 @@ from gtm.platform.identity import (
 )  # fmt: skip
 from gtm.platform.schemas import PersonRef
 
-# Admins can already do everything, so a permission of their own only says something about reviewing: that it's their job, and My Day leads with it.
-ADMIN_JOBS = frozenset({"review_sales_sourcing", "review_partner_sourcing"})
+# Admins can already do everything, so a permission of their own only says something about their job: reviewing (My Day leads with it), or
+# working in Partnerships, which makes Partnerships where they open (spec 46.3).
+ADMIN_JOBS = frozenset({"review_sales_sourcing", "review_partner_sourcing", "partner_workspace"})
 
 
 def can_edit(actor: Actor) -> bool:

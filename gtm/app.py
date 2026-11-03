@@ -58,7 +58,7 @@ from gtm.modules.team.api import router as team_router
 from gtm.modules.training.api import router as training_router
 from gtm.modules.timeline.api import router as timeline_router
 from gtm.modules.timeline.campaign import router as campaign_timeline_router
-from gtm.platform import errors
+from gtm.platform import errors, workspace
 from gtm.platform.errors import API_PREFIX
 
 MODULE_ROUTERS: tuple[APIRouter, ...] = (
@@ -135,6 +135,7 @@ def mount(app: FastAPI) -> None:
     if getattr(app.state, "gtm_mounted", False):
         return
     errors.install(app)
+    workspace.install(app)
     app.include_router(build_router())
     app.state.gtm_mounted = True
 

@@ -29,6 +29,7 @@ from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.platform.domains import addresses, domain_of, is_ours
+from gtm.platform import workspace
 
 FREE_MAIL = frozenset({
     "gmail.com", "googlemail.com", "yahoo.com", "yahoo.co.in", "outlook.com", "hotmail.com", "live.com", "icloud.com",
@@ -39,7 +40,7 @@ IN_USE = 2  # contacts filed under an account that make a domain its alias
 BATCH = 200
 _TWO_PART_ENDINGS = frozenset({"co", "com", "org", "net", "gov", "ac", "edu"})  # acme.co.uk, esker.com.au
 
-_deals = table("deals", column("id", UUID), column("company_id", UUID))
+_deals = workspace.table("deals", column("id", UUID), column("company_id", UUID))
 _companies = table("companies", column("id", UUID), column("domain", String), column("additional_domains", JSONB))
 _contacts = table("contacts", column("id", UUID), column("company_id", UUID), column("email", String))
 _stakeholders = table("deal_contacts", column("deal_id", UUID), column("contact_id", UUID), column("role", String), column("added_by_user_id", UUID))

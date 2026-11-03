@@ -1,0 +1,52 @@
+{
+  "id": "partner-workspace",
+  "title": "Partnerships, its own workspace",
+  "personas": [
+    "partner"
+  ],
+  "feature": "partnerships",
+  "spec_sections": [
+    "46.3",
+    "46.5"
+  ],
+  "release": "v4.14-partners",
+  "version": "v4.14-partners",
+  "duration_min": 2,
+  "sandbox": "partner_pipeline_v1",
+  "routes": [
+    "/partners/deals"
+  ],
+  "summary": "Partnerships has its own workspace, with its own pipeline, and your sales deals stay in Sales.",
+  "learned": [
+    "Moving between Sales and Partnerships",
+    "The partner pipeline's stages",
+    "Where Partner sourcing is now"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/partners/deals",
+      "target": "workspace-switcher",
+      "text": "This switch moves you between Sales and Partnerships. The CRM remembers the one you were in, so you open there next time.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "pipeline-page",
+      "text": "The partner pipeline has its own stages: Identified, the first meeting, Partner fit confirmed, Pilot scoping and Pilot live, Partner agreement, then Signed, Enabled and Active. Not a fit, On hold, Lost and Dormant are its closed lanes. Moving a deal asks for a stage note, as in Sales.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "target": "nav-partner-sourcing",
+      "text": "Partner sourcing is in the Partnerships menu now. Partner accounts, prospects, My day and analytics join it in the next releases.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "target": "workspace-switcher",
+      "text": "Your sales deals are where they were: choose Sales to see them. Only admins and the people given Partnerships see it and its deals.",
+      "action": "next"
+    }
+  ]
+}

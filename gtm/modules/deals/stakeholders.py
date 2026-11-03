@@ -18,10 +18,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.platform import account_check
 from gtm.platform.account_check import Account
 from gtm.platform.types import utc_now_naive
+from gtm.platform import workspace
 
 _links = table("deal_contacts", column("deal_id", UUID), column("contact_id", UUID), column("role", String), column("added_at", DateTime), column("added_by_user_id", UUID))
 _contacts = table("contacts", column("id", UUID), column("email", String), column("company_id", UUID))
-_deals = table("deals", column("id", UUID), column("stakeholder_count"))
+_deals = workspace.table("deals", column("id", UUID), column("stakeholder_count"))
 
 
 async def add_stakeholder(

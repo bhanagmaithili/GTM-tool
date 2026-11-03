@@ -12,6 +12,7 @@ import { AppProviders } from "@/app/providers";
 import { BootScreen } from "@/app/BootScreen";
 import { ErrorBoundary } from "@/app/ErrorBoundary";
 import ProtectedRoute from "@/app/ProtectedRoute";
+import { HomeRedirect, PartnerPage, SalesPage } from "@/app/workspaceRoutes";
 import {
   AccountRedirect,
   AccountsRedirect,
@@ -116,7 +117,7 @@ export default function App() {
                   }
                 >
                   <Route element={<RouteErrorBoundary />}>
-                    <Route index element={<Navigate to="/my-day" replace />} />
+                    <Route index element={<HomeRedirect />} />
                     <Route path="my-day" element={<MyDayPage />} />
                     <Route path="pipeline" element={<PipelineRedirect />} />
                     <Route
@@ -138,7 +139,7 @@ export default function App() {
                     />
                     <Route path="companies/:id" element={<AccountRedirect />} />
                     <Route path="sales-sourcing" element={<SourcingPage key="sales" section="sales" />} />
-                    <Route path="partner-sourcing" element={<SourcingPage key="partner" section="partner" />} />
+                    <Route path="partner-sourcing" element={<PartnerPage><SourcingPage key="partner" section="partner" /></PartnerPage>} />
                     <Route path="accounts" element={<AccountsPage />} />
                     <Route
                       path="accounts/find"
@@ -211,8 +212,12 @@ export default function App() {
                       path="meetings/:id"
                       element={<MeetingRecordPage />}
                     />
-                    <Route path="deals" element={<DealsPage />} />
-                    <Route path="deals/:id" element={<DealRecordPage />} />
+                    <Route path="deals" element={<SalesPage><DealsPage key="sales" /></SalesPage>} />
+                    <Route path="deals/:id" element={<SalesPage><DealRecordPage key="sales" /></SalesPage>} />
+                    {/* Partnerships (spec 46.3): the sales pages, reading partner rows. */}
+                    <Route path="partners" element={<Navigate to="/partners/deals" replace />} />
+                    <Route path="partners/deals" element={<PartnerPage><DealsPage key="partner" /></PartnerPage>} />
+                    <Route path="partners/deals/:id" element={<PartnerPage><DealRecordPage key="partner" /></PartnerPage>} />
                     <Route path="sales-analytics" element={<AnalyticsPage />} />
                     <Route
                       path="sales-analytics/:tab"

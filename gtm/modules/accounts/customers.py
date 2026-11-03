@@ -8,14 +8,15 @@ from __future__ import annotations
 import uuid
 from collections.abc import Iterable
 
-from sqlalchemy import Select, String, column, exists, select, table
+from sqlalchemy import Select, String, column, exists, select
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.elements import ColumnElement
 
 from gtm.modules.dealcycle.vocabulary import WON_STAGE
+from gtm.platform import workspace
 
-_deals = table("deals", column("company_id", UUID(as_uuid=True)), column("stage", String), column("deleted_at"))
+_deals = workspace.table("deals", column("company_id", UUID(as_uuid=True)), column("stage", String), column("deleted_at"))
 _won = (_deals.c.stage == WON_STAGE, _deals.c.deleted_at.is_(None))
 
 

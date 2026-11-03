@@ -24,6 +24,10 @@ RESEARCH_REQUEST = "refresh evidence"
 UNASSIGNED_STATUSES: tuple[str, ...] = ("approved", "backlog")
 IgnoreReason = Literal["not_a_fit", "review_later", "duplicate", "other"]
 
+# What a run started from the Partnerships workspace may use: its own partner.* jobs, and the ones both workspaces share (spec 46.7, 46.12).
+PARTNER_SLOT_PREFIX = "partner."
+SHARED_SLOTS: frozenset[str] = frozenset({"events.participation", "intent.event_page_finder", "prospecting.fix"})
+
 RESEARCH_SLOT = "sourcing.research"
 # M3's own workflow when one is set (spec 9.1); until then the research workflow runs it, as it takes the motion.
 PARTNER_SLOT = "partner.research"

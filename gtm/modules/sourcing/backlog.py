@@ -249,7 +249,11 @@ async def wake_snoozed(session: AsyncSession, today: date) -> int:
 
 
 async def pending_assignments(session: AsyncSession, limit: int = 50) -> list[SourcingAccountRecord]:
-    """Assigned rows whose account owner the classic app hasn't written yet."""
+    """Assigned sales rows whose account owner the classic app hasn't written yet.
+
+    A partner row is left out: writing it would put the assignee on the company's sales AE and start sales outreach (spec 46.4).
+    It waits, assigned and unsynced, until Partnerships writes its own owner.
+    """
     return list((await session.scalars(
-        select(_a).where(_a.status == "assigned", _a.assign_synced_at.is_(None), _a.company_id.is_not(None), _a.assigned_ae_id.is_not(None)).order_by(_a.assigned_at).limit(limit).with_for_update(skip_locked=True)
+        select(_a).where(_a.status == "assigned", _a.section != "partner", _a.assign_synced_at.is_(None), _a.company_id.is_not(None), _a.assigned_ae_id.is_not(None)).order_by(_a.assigned_at).limit(limit).with_for_update(skip_locked=True)
     )).all())  # fmt: skip

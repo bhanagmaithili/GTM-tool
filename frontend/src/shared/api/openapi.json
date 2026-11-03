@@ -23411,6 +23411,12 @@
             "title": "Flags",
             "type": "array"
           },
+          "home_workspace": {
+            "default": "sales",
+            "description": "Where you open: the one you last chose, else Partnerships for the partnerships team and Sales for everyone else (spec 46.3).",
+            "title": "Home Workspace",
+            "type": "string"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -23447,6 +23453,14 @@
           "role": {
             "title": "Role",
             "type": "string"
+          },
+          "workspaces": {
+            "description": "Where you can work: sales, and partner with Partnerships (spec 46.1).",
+            "items": {
+              "type": "string"
+            },
+            "title": "Workspaces",
+            "type": "array"
           }
         },
         "required": [

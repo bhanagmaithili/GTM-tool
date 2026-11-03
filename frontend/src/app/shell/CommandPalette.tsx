@@ -18,6 +18,7 @@ import { useNavigate } from "react-router-dom";
 import { globalSearch } from "@/shared/api/legacy";
 import { useDebounced } from "@/shared/lib/useDebounced";
 import { useMe } from "@/shared/session/me";
+import { useWorkingIn } from "@/shared/session/workspace";
 import { useTheme } from "@/shared/session/theme";
 import {
   CommandDialog,
@@ -74,7 +75,8 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
   };
 
   const q = query.trim();
-  const visible = navFor((capability) => Boolean(me && (me.is_admin || me.capabilities.includes(capability))));
+  const workspace = useWorkingIn(me?.home_workspace === "partner" ? "partner" : "sales");
+  const visible = navFor((capability) => Boolean(me && (me.is_admin || me.capabilities.includes(capability))), workspace);
   const pages = [...visible.flatMap((group) => group.items), ...MORE_PAGES].filter((item) => matches(item.label, q));
   const creates = createActionsFor(Boolean(me?.is_admin)).filter((action) => matches(`New ${action.label}`, q));
   const sections = term.length >= 2 ? (search.data?.sections ?? []).filter((section) => section.items.length) : [];

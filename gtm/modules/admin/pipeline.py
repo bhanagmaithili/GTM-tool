@@ -20,8 +20,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.admin.fields import clean
 from gtm.modules.admin.schemas import FlagGroupRead, PipelineRead, PipelineWrite, StageRead, StageWrite
+from gtm.modules.deals import partner_stages
 from gtm.modules.deals import stages as deal_stages
 from gtm.modules.deals.models import DealRecord
+from gtm.platform import workspace
 from gtm.platform.errors import Conflict, Unprocessable
 from gtm.platform.picklists import PicklistOption, PicklistRow, options, registered
 
@@ -38,7 +40,7 @@ HEX = {
 _settings = table(
     "workspace_settings",
     column("id", Integer), column("deal_stage_settings", JSON), column("deal_funnel_config", JSONB),
-    column("analytics_settings", JSON),
+    column("analytics_settings", JSON), column("partner_stage_settings", JSON), column("partner_funnel_config", JSONB),
 )  # fmt: skip
 
 
@@ -79,15 +81,15 @@ async def read(session: AsyncSession) -> PipelineRead:
     return PipelineRead(stages=stages, rule_groups=groups)
 
 
-def _new_id(label: str, taken: set[str]) -> str:
-    base = re.sub(r"[^a-z0-9]+", "_", label.lower()).strip("_") or "stage"
+def _new_id(label: str, taken: set[str], prefix: str = "") -> str:
+    base = prefix + (re.sub(r"[^a-z0-9]+", "_", label.lower()).strip("_") or "stage")
     value, n = base, 2
     while value in taken:
         value, n = f"{base}_{n}", n + 1
     return value
 
 
-def _stages(incoming: list[StageWrite], current: list[deal_stages.Stage]) -> list[tuple[StageWrite, dict[str, str]]]:
+def _stages(incoming: list[StageWrite], current: list[deal_stages.Stage], prefix: str = "", reserved: frozenset[str] = frozenset()) -> list[tuple[StageWrite, dict[str, str]]]:
     """Each stage as it will be stored, paired with what was sent; ids only ever come from the server."""
     if not incoming:
         raise Unprocessable("Keep at least one stage.")
@@ -103,7 +105,7 @@ def _stages(incoming: list[StageWrite], current: list[deal_stages.Stage]) -> lis
         stage_id = (stage.id or "").strip()
         if stage_id and stage_id not in known:
             raise Unprocessable(f"“{label}” isn't a stage any more. Reload and try again.")
-        stage_id = stage_id or _new_id(label, taken | set(known))
+        stage_id = stage_id or _new_id(label, taken | set(known) | reserved, prefix)
         if stage_id in taken:
             raise Unprocessable(f"“{label}” is in the list twice.")
         taken.add(stage_id)
@@ -126,10 +128,10 @@ async def _refuse_removing_occupied(session: AsyncSession, removed: list[deal_st
         raise Conflict(f"{'; '.join(held)}. Move those deals to another stage first, then remove it.")
 
 
-def _funnel(raw: Any, current: list[deal_stages.Stage], saved: list[tuple[StageWrite, dict[str, str]]]) -> dict[str, Any]:
+def _funnel(raw: Any, current: list[deal_stages.Stage], saved: list[tuple[StageWrite, dict[str, str]]], defaults: dict[str, list[str]]) -> dict[str, Any]:
     """Funnel steps as chosen; the Active and Inactive summary cards keep their stages, with new or regrouped ones following their group."""
     before = {stage.id: stage.group for stage in current}
-    effective, _ = deal_stages.normalize_funnel(raw, list(before))
+    effective, _ = deal_stages.normalize_funnel(raw, list(before), defaults)
     ids = [stored["id"] for _, stored in saved]
     moved = {stored["id"] for _, stored in saved if before.get(stored["id"]) != stored["group"]}
     config = dict(raw) if isinstance(raw, dict) else {}
@@ -142,10 +144,10 @@ def _funnel(raw: Any, current: list[deal_stages.Stage], saved: list[tuple[StageW
     return config
 
 
-def _analytics(raw: Any, saved: list[tuple[StageWrite, dict[str, str]]], removed: set[str]) -> dict[str, Any]:
+def _analytics(raw: Any, saved: list[tuple[StageWrite, dict[str, str]]], removed: set[str], partner: bool) -> dict[str, Any]:
     analytics = dict(raw) if isinstance(raw, dict) else {}
-    stall = dict(analytics.get("stuck_thresholds_days") or deal_stages.DEFAULT_STALL_DAYS)
-    odds = {**deal_stages.DEFAULT_PROBABILITIES, **(analytics.get("stage_probabilities") or {})}
+    stall = dict(analytics.get("stuck_thresholds_days") or (partner_stages.DEFAULT_STALL_DAYS if partner else deal_stages.DEFAULT_STALL_DAYS))
+    odds = {**(partner_stages.DEFAULT_PROBABILITIES if partner else deal_stages.DEFAULT_PROBABILITIES), **(analytics.get("stage_probabilities") or {})}
     for stage_id in removed:
         stall.pop(stage_id, None)
         odds.pop(stage_id, None)
@@ -173,9 +175,14 @@ async def _rules(session: AsyncSession, saved: list[tuple[StageWrite, dict[str, 
 
 
 async def save(session: AsyncSession, body: PipelineWrite, actor_id: uuid.UUID) -> PipelineRead:
+    """Saves the pipeline of the workspace the request is in (spec 46.5): the partner one keeps its own columns."""
     row = await _row(session)
-    current = deal_stages.normalize_stages(row.deal_stage_settings if row else None)
-    saved = _stages(body.stages, current)
+    partner = workspace.current(session) == workspace.PARTNER
+    stage_column, funnel_column = ("partner_stage_settings", "partner_funnel_config") if partner else ("deal_stage_settings", "deal_funnel_config")
+    defaults = (partner_stages.DEFAULT_STAGES, partner_stages.DEFAULT_FUNNEL) if partner else (deal_stages.DEFAULT_STAGES, deal_stages.DEFAULT_FUNNEL)
+    current = deal_stages.normalize_stages(getattr(row, stage_column) if row else None, defaults[0])
+    # A new partner stage's id starts p_ too, so it can never be read as a sales stage.
+    saved = _stages(body.stages, current, "p_" if partner else "", frozenset() if partner else frozenset(await partner_stages.ids(session)))
     ids = {stored["id"] for _, stored in saved}
     removed = [stage for stage in current if stage.id not in ids]
     if any(stage.id == BUILT_IN for stage in removed):
@@ -183,11 +190,12 @@ async def save(session: AsyncSession, body: PipelineWrite, actor_id: uuid.UUID) 
     await _refuse_removing_occupied(session, removed)
     removed_ids = {stage.id for stage in removed}
     rules = await _rules(session, saved, removed_ids)
-    values = {
-        "deal_stage_settings": [stored for _, stored in saved],
-        "deal_funnel_config": _funnel(row.deal_funnel_config if row else None, current, saved),
-        "analytics_settings": _analytics(row.analytics_settings if row else None, saved, removed_ids),
-    }
+    funnel = _funnel(getattr(row, funnel_column) if row else None, current, saved, defaults[1])
+    values: dict[str, Any] = {stage_column: [stored for _, stored in saved], funnel_column: funnel}
+    if partner:
+        funnel.update(_analytics(funnel, saved, removed_ids, partner))
+    else:
+        values["analytics_settings"] = _analytics(row.analytics_settings if row else None, saved, removed_ids, partner)
     if row is None:
         await session.execute(insert(_settings).values(id=1, **values))
     else:

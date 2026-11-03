@@ -28,6 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.types import DateTime
 
 from gtm.platform.domains import is_test_prospect
+from gtm.platform import workspace
 
 SENDING_DOMAINS = frozenset({"beacon.li", "beaconli.co", "beaconli.com", "beaconai.co"})
 INSTANTLY_DOMAINS = frozenset({"beaconli.co", "beaconli.com", "beaconai.co"})
@@ -45,7 +46,7 @@ _activities = table(
 )  # fmt: skip
 _users = table("users", column("id", UUID), column("email", String))
 _aliases = table("user_aliases", column("user_id", UUID), column("email", String))
-_deals = table("deals", column("id", UUID), column("assigned_to_id", UUID))
+_deals = workspace.table("deals", column("id", UUID), column("assigned_to_id", UUID))
 _contacts = table("contacts", column("id", UUID), column("assigned_to_id", UUID))
 
 

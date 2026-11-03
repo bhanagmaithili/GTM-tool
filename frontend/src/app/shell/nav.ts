@@ -1,5 +1,7 @@
 import { BriefcaseBusiness, Building2, Calculator, CalendarDays, CalendarPlus, ChartColumnBig, CheckSquare, Database, Inbox, KanbanSquare, ListChecks, Megaphone, Radar, Repeat, Sun, Target, UserPlus, Users, type LucideIcon, ClipboardCheck, CalendarCheck } from "lucide-react";
 
+import type { Workspace } from "@/shared/session/workspace";
+
 export interface CreateAction {
   label: string;
   hint: string;
@@ -83,9 +85,25 @@ export const NAV: NavGroup[] = [
   },
 ];
 
-/** The sidebar as this person sees it: items they may open, and no group left empty. */
-export function navFor(can: (capability: string) => boolean): NavGroup[] {
-  return NAV.map((group) => ({ ...group, items: group.items.filter((item) => !item.capability || can(item.capability)) })).filter((group) => group.items.length > 0);
+/**
+ * The Partnerships workspace's menu (spec 46.3): the sales pages at /partners/ paths, plus Partner sourcing where it
+ * already lives. The rest of 46.3's list joins as each part is built.
+ */
+export const PARTNER_NAV: NavGroup[] = [
+  { items: [{ label: "Pipeline", icon: KanbanSquare, to: "/partners/deals" }] },
+  {
+    label: "Sourcing",
+    items: [{ label: "Partner sourcing", icon: Radar, to: "/partner-sourcing", capability: "review_partner_sourcing", badge: "partner_sourcing" }],
+  },
+];
+
+// Partner pages are only for the partnerships team (spec 46.1), so Sales never lists one.
+const PARTNER_ONLY = new Set(["/partner-sourcing"]);
+
+/** The sidebar as this person sees it in a workspace: items they may open, and no group left empty. */
+export function navFor(can: (capability: string) => boolean, workspace: Workspace = "sales"): NavGroup[] {
+  const groups = workspace === "partner" ? PARTNER_NAV : NAV.map((group) => ({ ...group, items: group.items.filter((item) => !PARTNER_ONLY.has(item.to)) }));
+  return groups.map((group) => ({ ...group, items: group.items.filter((item) => !item.capability || can(item.capability)) })).filter((group) => group.items.length > 0);
 }
 
 /** Pages off the sidebar, opened from inside another page; search's "Go to" still offers them. */

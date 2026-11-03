@@ -14,14 +14,18 @@ from gtm.platform.errors import Unprocessable
 from gtm.platform.flags import enabled_flags
 from gtm.platform.identity import personal
 from gtm.platform.preferences import KEY_PATTERN, MAX_BYTES, get_preference, set_preference
+from gtm.platform.workspace import CAPABILITY, home_workspace, workspaces_of
 
 PreferenceKey = Annotated[str, Path(pattern=KEY_PATTERN, description='Namespaced by screen, e.g. "prospects.list".')]
 
 router = APIRouter(prefix="/me", tags=["me"])
+# The workspace switcher remembers the last one chosen (spec 46.3).
+LAST_WORKSPACE = "workspace.last"
 
 
 @router.get("", response_model=MeRead)
 async def get_me(actor: CurrentActor, session: DbSession) -> MeRead:
+    granted = sorted(name for name, allowed in (await personal(session, actor.user_id)).items() if allowed)
     return MeRead(
         id=actor.user_id,
         email=actor.email,
@@ -30,8 +34,10 @@ async def get_me(actor: CurrentActor, session: DbSession) -> MeRead:
         is_admin=actor.is_admin,
         impersonated_by=actor.impersonated_by,
         capabilities=sorted(actor.capabilities),
-        personal_capabilities=sorted(name for name, allowed in (await personal(session, actor.user_id)).items() if allowed),
+        personal_capabilities=granted,
         flags=await enabled_flags(session, actor),
+        workspaces=workspaces_of(actor),
+        home_workspace=home_workspace(actor, await get_preference(session, actor.user_id, LAST_WORKSPACE), given=CAPABILITY in granted),
     )
 
 

@@ -12,8 +12,11 @@ import { SettingsCard } from "../ui/SettingsCard";
 import { ADMIN_ROLES } from "@/shared/session/roles";
 
 const ADMINS: string[] = [...ADMIN_ROLES];
-/** Admins can already do everything, so the one thing worth giving them is the job of reviewing: My day then leads with it. */
-const ADMIN_JOBS = ["review_sales_sourcing", "review_partner_sourcing"];
+/**
+ * Admins can already do everything, so what's worth giving them is their job: reviewing (My day then leads with it), or
+ * working in Partnerships, which makes Partnerships where they open (spec 46.3).
+ */
+const ADMIN_JOBS = ["review_sales_sourcing", "review_partner_sourcing", "partner_workspace"];
 
 /** A permission given to, or taken from, one person on top of their role: John managing teammates, Annie approving leads. */
 export function PersonalPermissions({ view, editable }: { view: AccessView; editable: boolean }) {
@@ -46,7 +49,7 @@ export function PersonalPermissions({ view, editable }: { view: AccessView; edit
     <SettingsCard
       title="For one person"
       icon={<UserCog aria-hidden className="size-4 text-fg-muted" />}
-      description="Give someone a permission their role doesn't have, or take one away. Admins can already do everything, so the one thing to give them is a review permission: My day then leads with their review work."
+      description="Give someone a permission their role doesn't have, or take one away. Admins can already do everything, so what to give them is a review permission (My day then leads with their review work) or Work in Partnerships, so they open there."
       readOnlyNote={editable ? undefined : "Only admins can change permissions."}
     >
       {changed.length ? (

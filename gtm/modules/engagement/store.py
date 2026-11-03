@@ -32,6 +32,7 @@ from gtm.modules.engagement.text import snippet, topic
 from gtm.modules.reports.calls import Dispositions, dispositions
 from gtm.platform import account_check
 from gtm.platform.account_check import Account
+from gtm.platform import workspace
 
 A = table(
     "activities", column("id", UUID), column("deal_id", UUID), column("contact_id", UUID), column("type", String), column("source", String),
@@ -45,7 +46,7 @@ M = table("meetings", column("id", UUID), column("deal_id", UUID), column("compa
           column("owner_user_id", UUID), column("external_source", String), column("external_source_id", String), column("manually_linked", Boolean))  # fmt: skip
 DC = table("deal_contacts", column("deal_id", UUID), column("contact_id", UUID))
 C = table("contacts", column("id", UUID), column("company_id", UUID), column("email", String))
-D = table("deals", column("id", UUID), column("company_id", UUID), column("deleted_at"))
+D = workspace.table("deals", column("id", UUID), column("company_id", UUID), column("deleted_at"))
 
 # Light columns for classifying: a call's content is read for its disposition, an email's body never is, and of the
 # metadata (which can hold whole transcripts) only the keys the rules read.

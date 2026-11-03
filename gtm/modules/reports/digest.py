@@ -27,6 +27,7 @@ from gtm.modules.reports.periods import Period
 from gtm.modules.reports.pod_report import url
 from gtm.modules.reports.schemas import DigestAccount, DigestImport, DigestMove, DigestProspect, DigestReport, ReportLink, ReportPeriod
 from gtm.platform import picklists
+from gtm.platform import workspace
 
 FLAGGED = ("dnd", "not_a_fit", "reach_out_later")
 DEFAULT_ZONE = "Asia/Kolkata"
@@ -39,7 +40,7 @@ _history = table(
     "deal_stage_history", column("deal_id", UUID), column("from_stage", String), column("to_stage", String), column("changed_by_id", UUID),
     column("changed_at", DateTime), column("source", String),
 )  # fmt: skip
-_deals = table("deals", column("id", UUID), column("name", String), column("company_id", UUID), column("value", Float), column("pipeline_type", String), column("deleted_at", DateTime))
+_deals = workspace.table("deals", column("id", UUID), column("name", String), column("company_id", UUID), column("value", Float), column("pipeline_type", String), column("deleted_at", DateTime))
 _companies = table("companies", column("id", UUID), column("name", String), column("deleted_at", DateTime), column("merged_into_id", UUID))
 _statuses = table("account_status_history", column("company_id", UUID), column("to_status", String), column("changed_by_id", UUID), column("changed_at", DateTime), column("reason", Text))
 _audit = table(

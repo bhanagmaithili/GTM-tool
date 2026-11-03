@@ -21,11 +21,12 @@ from gtm.modules.sequences.models import EnrollmentRecord
 from gtm.modules.sequences.rules import TOUCHES
 from gtm.modules.sequences.vocabulary import OPEN_ENROLLMENT
 from gtm.platform.types import utc_now_naive
+from gtm.platform import workspace
 
 UNSET = "unset"
 WORKED_WITHIN = timedelta(days=90)
 
-_deals = table("deals", column("id", UUID), column("company_id", UUID), column("stage", String), column("deleted_at"))
+_deals = workspace.table("deals", column("id", UUID), column("company_id", UUID), column("stage", String), column("deleted_at"))
 _deal_contacts = table("deal_contacts", column("deal_id", UUID), column("contact_id", UUID))
 _meetings = table("meetings", column("attendees", JSONB), column("scheduled_at", DateTime), column("status", String), column("is_internal", Boolean))
 _activities = table("activities", column("contact_id", UUID), column("type", String), column("created_at", DateTime))

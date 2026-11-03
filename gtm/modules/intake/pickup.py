@@ -28,6 +28,7 @@ from gtm.modules.intake import routing
 from gtm.modules.intake.hours import Schedule, add_working_hours
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.platform.identity import UserRecord
+from gtm.platform import workspace
 
 OUTREACH = ("call", "email", "linkedin", "whatsapp")
 LOOKBACK = timedelta(days=30)
@@ -40,7 +41,7 @@ _activities = table(
     "activities", column("contact_id", UUID), column("deal_id", UUID), column("type", String), column("medium", String),
     column("created_by_id", UUID), column("email_from", String), column("created_at", DateTime),
 )  # fmt: skip
-_deals = table("deals", column("id", UUID), column("company_id", UUID), column("deleted_at", DateTime))
+_deals = workspace.table("deals", column("id", UUID), column("company_id", UUID), column("deleted_at", DateTime))
 
 
 @dataclass(frozen=True)

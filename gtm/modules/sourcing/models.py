@@ -5,11 +5,14 @@ import uuid
 from datetime import date, datetime
 from typing import Any
 
-from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, LargeBinary, Numeric, String, Text, func
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, LargeBinary, Numeric, String, Text, event, func
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, object_session
 
+from gtm.modules.sourcing.vocabulary import PARTNER_SLOT_PREFIX, SHARED_SLOTS
+from gtm.platform import workspace
 from gtm.platform.db import Base
+from gtm.platform.errors import Forbidden
 
 
 class SourcingAccountRecord(Base):
@@ -196,6 +199,13 @@ class StudioRunRecord(Base):
     next_attempt_at: Mapped[datetime | None] = mapped_column(DateTime)
     entity_type: Mapped[str | None] = mapped_column(String(24))
     entity_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+
+
+@event.listens_for(StudioRunRecord, "before_insert")
+def _partner_runs_use_partner_agents(_mapper: Any, _connection: Any, run: StudioRunRecord) -> None:
+    """A run asked for from Partnerships uses a partner job or a shared one, never a sales agent (spec 46.7)."""
+    if workspace.current(object_session(run)) == workspace.PARTNER and not (run.job_slot.startswith(PARTNER_SLOT_PREFIX) or run.job_slot in SHARED_SLOTS):
+        raise Forbidden(f"Partnerships doesn't run the sales {run.job_slot} job. Its partner version isn't set up yet.")
 
 
 class StudioJobSlotRecord(Base):

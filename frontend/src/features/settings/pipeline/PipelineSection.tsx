@@ -1,11 +1,13 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Layers, Plus } from "lucide-react";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 
 import type { PipelineRead, StageWrite } from "@/shared/api/generated/model";
 import { getGetPipelineSettingsQueryKey, useGetPipelineSettings, useSavePipelineSettings } from "@/shared/api/generated/settings/settings";
 import { isApiError } from "@/shared/api/http";
-import { Button, ErrorState, Skeleton, SortableList, Tag, toast } from "@/shared/ui";
+import { useMe } from "@/shared/session/me";
+import { WORKSPACE_HEADER, workingIn, type Workspace } from "@/shared/session/workspace";
+import { Button, ErrorState, Segmented, Skeleton, SortableList, Tag, toast } from "@/shared/ui";
 import type { SectionProps } from "../sectionProps";
 import { SettingsCard } from "../ui/SettingsCard";
 import { useDraft } from "../useDraft";
@@ -23,11 +25,34 @@ const USES = [
   { title: "Win odds", text: "Weights each deal's value in the forecast." },
 ];
 
-/** The deal stages and everything keyed by them, edited together and saved in one go. */
+/**
+ * The deal stages and everything keyed by them, edited together and saved in one go. The partnerships team edits the
+ * partner pipeline here too (spec 46.5), with Sales | Partnerships; it opens on the workspace they're in.
+ */
 export function PipelineSection({ canEdit }: SectionProps) {
+  const { data: me } = useMe();
+  const [workspace, setWorkspace] = useState<Workspace>(() => workingIn() ?? (me?.home_workspace === "partner" ? "partner" : "sales"));
+  if (!me?.workspaces?.includes("partner")) return <PipelineStages canEdit={canEdit} workspace="sales" />;
+  return (
+    <div className="flex flex-col gap-4">
+      <Segmented label="Pipeline" options={WORKSPACES} value={workspace} onChange={setWorkspace} className="self-start" />
+      <PipelineStages key={workspace} canEdit={canEdit} workspace={workspace} />
+    </div>
+  );
+}
+
+const WORKSPACES: { value: Workspace; label: string }[] = [
+  { value: "sales", label: "Sales pipeline" },
+  { value: "partner", label: "Partner pipeline" },
+];
+
+function PipelineStages({ canEdit, workspace }: { canEdit: boolean; workspace: Workspace }) {
   const queryClient = useQueryClient();
-  const pipeline = useGetPipelineSettings({ query: { staleTime: 30_000 } });
-  const save = useSavePipelineSettings();
+  const request = { headers: { [WORKSPACE_HEADER]: workspace } };
+  const queryKey = [...getGetPipelineSettingsQueryKey(), workspace];
+  const pipeline = useGetPipelineSettings({ query: { staleTime: 30_000, queryKey }, request });
+  const save = useSavePipelineSettings({ request });
+  const sales = workspace === "sales";
   const { draft, setDraft, dirty, discard, commit } = useDraft<StageDraft[]>(drafts(pipeline.data));
   const counter = useRef(0);
   if (pipeline.isLoading || !draft) return pipeline.error ? <ErrorState title="Couldn't load the pipeline" /> : <Skeleton className="h-96" />;
@@ -75,7 +100,7 @@ export function PipelineSection({ canEdit }: SectionProps) {
     try {
       const saved = await save.mutateAsync({ data: { stages: body } });
       commit(drafts(saved) ?? []);
-      queryClient.setQueryData(getGetPipelineSettingsQueryKey(), saved);
+      queryClient.setQueryData(queryKey, saved);
       // The board, the deal page and analytics read stages from their options.
       await queryClient.invalidateQueries({ predicate: (query) => String(query.queryKey[0]).includes("/options") || String(query.queryKey[0]).includes("/analytics") });
       toast.success("Pipeline saved", { description: "The board, deal pages and analytics use it now." });
@@ -87,7 +112,7 @@ export function PipelineSection({ canEdit }: SectionProps) {
   return (
     <div className="flex flex-col gap-4">
       <SettingsCard
-        title="Deal stages"
+        title={sales ? "Deal stages" : "Partner deal stages"}
         icon={<Layers aria-hidden className="size-4 text-fg-muted" />}
         status={<Tag>{`${stages.filter((stage) => stage.group === "active").length} open · ${stages.filter((stage) => stage.group === "closed").length} closed`}</Tag>}
         description="Every deal moves through these, in this order. Drag to reorder; open a stage's rules to choose what reps are asked when they move a deal there."
@@ -121,8 +146,9 @@ export function PipelineSection({ canEdit }: SectionProps) {
           ) : null}
         </div>
       </SettingsCard>
-      {canEdit ? <SopCheck missing={missing} onAdd={addSop} /> : null}
-      <EngagementCard canEdit={canEdit} />
+      {/* The sales SOP and engagement rules don't apply to partner deals. */}
+      {canEdit && sales ? <SopCheck missing={missing} onAdd={addSop} /> : null}
+      {sales ? <EngagementCard canEdit={canEdit} /> : null}
       <SettingsCard title="What each setting does">
         <div className="grid gap-3 px-4 py-3 sm:grid-cols-2">
           {USES.map((use) => (

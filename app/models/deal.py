@@ -166,6 +166,8 @@ class Deal(DealBase, table=True):
 
     id: Optional[UUID] = Field(default_factory=uuid4, primary_key=True)
     company_id: Optional[UUID] = Field(default=None, foreign_key="companies.id", index=True)
+    # Sales or Partnerships (spec 46.4). Left empty, a new deal takes the workspace it's made in (gtm.platform.workspace).
+    workspace: Optional[str] = Field(default=None, sa_column=Column(String(16), nullable=False, server_default="sales", index=True))
     assigned_to_id: Optional[UUID] = Field(default=None, foreign_key="users.id", index=True)  # AE
     # Originating SDR, stamped from the contact at conversion so SDR-sourced
     # pipeline credit survives. Mirrors Contact.sdr_id (no hard FK, just an index).
