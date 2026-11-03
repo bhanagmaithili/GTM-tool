@@ -209,7 +209,7 @@ async def apply(session: AsyncSession, run: StudioRunRecord, output: dict[str, A
     gate = Gate(skip)
     rates = sourcing_settings.rates_of(await sourcing_settings.load(session))
     tally = Tally()
-    accounts = [(account, run.motion, False) for account in _list(output.get("accounts")) if isinstance(account, dict)]
+    accounts = [(account, run.motion or account.get("motion"), False) for account in _list(output.get("accounts")) if isinstance(account, dict) and (run.motion or account.get("motion") in MOTIONS)]
     extras: list[Any] = []
     for account in _list(output.get("cross_routed")):
         if not isinstance(account, dict):

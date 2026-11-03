@@ -102,6 +102,9 @@ class PostRecord(Base):
     classify_attempts: Mapped[int] = mapped_column(Integer, default=0)
     classify_batch_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("post_classify_batch.id", ondelete="SET NULL"))
     routed_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # Sent to Sourcing 3 (47.4), or why it wasn't: recent (the domain went in the last 90 days), known, no_domain, capped.
+    sourcing_at: Mapped[datetime | None] = mapped_column(DateTime)
+    sourcing_note: Mapped[str | None] = mapped_column(String(16))
 
 
 class ClassifyBatchRecord(Base):
@@ -116,6 +119,19 @@ class ClassifyBatchRecord(Base):
     ended_at: Mapped[datetime | None] = mapped_column(DateTime)
     error: Mapped[str | None] = mapped_column(Text)
     answered: Mapped[int | None] = mapped_column(Integer)
+
+
+class SourcingSendRecord(Base):
+    """A domain sent to Sourcing 3, so the daily cap and the once-in-90-days rule count what was sent."""
+
+    __tablename__ = "post_sourcing_send"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    domain: Mapped[str] = mapped_column(Text)
+    post_ref: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("linkedin_post.id", ondelete="CASCADE"))
+    run_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    sent_at: Mapped[datetime] = mapped_column(DateTime)
+    is_test: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
 class DigestRecord(Base):

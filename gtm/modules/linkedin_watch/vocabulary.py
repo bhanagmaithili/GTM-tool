@@ -46,3 +46,9 @@ THOUGHT_LEADERSHIP_SHOWN = 15
 LIST_ZONE = "America/Los_Angeles"
 DIGEST_EVENT = "linkedin.market_intel"
 DIGEST_WEEKDAY, DIGEST_HOUR = 0, 8
+
+# Posts with a company we don't know go to the Sourcing 3 workflow (47.4): at most 20 accounts a day, a domain once in 90 days, and 8 signals per account.
+SIGNALS_SLOT = "sourcing.signals"
+SIGNALS_DAILY = 20
+SIGNALS_DOMAIN_DAYS = 90
+SIGNALS_PER_ACCOUNT = 8
