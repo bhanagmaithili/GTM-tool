@@ -34,8 +34,10 @@ _q = LinkedInSendItemRecord
 
 
 def _words(name: str | None, after: bool, *, sent: bool) -> str:
-    who = f"by {name.split()[0]}" if name else "by a rep"
-    return f"{'Sent' if sent else 'Going'} now {who}{', outside their hours' if after else ''}."
+    """ "Going now: Jacob pressed Send now", then "Sent now by Jacob, outside their hours" (spec 43.3)."""
+    first = name.split()[0] if name else "A rep"
+    late = ", outside their hours" if after else ""
+    return f"Sent now by {first}{late}." if sent else f"Going now: {first} pressed Send now{late}."
 
 
 async def after_hours(session: AsyncSession, draft: OutreachDraftRecord, enrollment, now: datetime) -> bool:
