@@ -31,4 +31,6 @@ def latest_signals(research: Any) -> list[str]:
                 found.append(" · ".join(str(part) for part in (item["detail"], item.get("source_url")) if part))
             elif isinstance(item, str) and item:
                 found.append(item)
-    return found or text_list(research.get("key_signals"))
+    found = found or text_list(research.get("key_signals"))
+    # An account found from LinkedIn posts says who did what (spec 47.4).
+    return [f"Why now: {research['why_now']}", *found] if research.get("signal_ids") and research.get("why_now") else found

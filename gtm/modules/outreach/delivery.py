@@ -17,10 +17,12 @@ NEEDS_REVIEW, QUEUED, SENDING, SENT, DONE_BY_HAND = "needs_review", "queued", "s
 RETRYING, NEEDS_YOU, BOUNCED, SKIPPED = "retrying", "needs_you", "bounced", "skipped"
 STATES = (NEEDS_REVIEW, QUEUED, SENDING, SENT, DONE_BY_HAND, RETRYING, NEEDS_YOU, BOUNCED, SKIPPED)
 
+# What Watchtower says when LinkedIn stops a send, in 0.3.4's words and 0.3.5's (spec 40.2): too long is checked before the limit,
+# as 0.3.4's "note is N characters; LinkedIn allows 300" says neither "long" nor "limit".
 _BLOCKED = (
-    ("email", "email_required", "LinkedIn wants their email address to connect. Do it by hand or skip."),
-    ("limit", "note_limit", "No more invitation notes this month on your LinkedIn. Send without a note, or by hand."),
-    ("long", "note_too_long", "The note is over 300 characters. Edit it and retry."),
+    (("email",), "email_required", "LinkedIn wants their email address to connect. Do it by hand or skip."),
+    (("characters", "too long", "long"), "note_too_long", "The note is over 300 characters. Edit it and retry."),
+    (("won't allow a note", "wont allow a note", "limit"), "note_limit", "No more invitation notes this month on your LinkedIn. Send without a note, or by hand."),
 )
 _OTHER = {
     "profile_not_found": ("profile_not_found", "LinkedIn profile not found. Check the LinkedIn link on the prospect."),
@@ -46,7 +48,7 @@ def linkedin_reason(result: str, detail: str | None, kind: str) -> tuple[str, st
         return "no_connect", "LinkedIn shows no Connect for this person (Follow only). Message them another way, or skip."
     if result == "blocked":
         said = (detail or "").lower()
-        return next(((code, words) for word, code, words in _BLOCKED if word in said), ("blocked", "LinkedIn stopped this one. Do it by hand or skip."))
+        return next(((code, words) for said_as, code, words in _BLOCKED if any(word in said for word in said_as)), ("blocked", "LinkedIn stopped this one. Do it by hand or skip."))
     return _OTHER.get(result, ("failed", LINKEDIN_FAILED))
 
 

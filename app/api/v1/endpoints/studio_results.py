@@ -5,6 +5,7 @@ from typing import Any
 from fastapi import APIRouter, Body, Header, HTTPException, status
 
 from app.core.dependencies import DBSession
+from gtm.modules.linkedin_watch import classify
 from gtm.modules.sourcing import connection, results
 from gtm.platform.types import utc_now_naive
 
@@ -31,3 +32,10 @@ async def ping_studio_connection(session: DBSession, authorization: str | None =
 async def post_studio_result(session: DBSession, body: dict[str, Any] = Body(...), authorization: str | None = Header(default=None)) -> dict[str, Any]:
     await _require_token(session, authorization, "result")
     return await results.receive(session, body, utc_now_naive())
+
+
+@router.post("/post-results")
+async def post_studio_post_results(session: DBSession, body: dict[str, Any] = Body(...), authorization: str | None = Header(default=None)) -> dict[str, Any]:
+    """The Intent Tracking Agent's answer for a batch of LinkedIn posts (spec 47.2)."""
+    await _require_token(session, authorization, "post result")
+    return await classify.take(session, body, utc_now_naive())

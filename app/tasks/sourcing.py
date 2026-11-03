@@ -42,6 +42,7 @@ async def sync_assignments(session) -> int:
     from app.models.user import User
     from app.services.notifications import create_notification
     from app.services.sdr_reassignment import sync_company_ae_assignment_to_contacts, sync_company_sdr_assignment_to_contacts
+    from gtm.modules.linkedin_watch import signals_run
     from gtm.modules.outreach import campaign as outreach_campaign
     from gtm.modules.sourcing.backlog import pending_assignments
     from gtm.platform.types import utc_now_naive
@@ -72,6 +73,8 @@ async def sync_assignments(session) -> int:
         )
         row.assign_synced_at = utc_now_naive()
         await outreach_campaign.on_assigned(session, row, utc_now_naive())
+        # An account found from LinkedIn posts: the post that found it is the owner's first thing to engage on (spec 47.4).
+        await signals_run.first_items(session, row, utc_now_naive())
         done += 1
     await session.commit()
     return done

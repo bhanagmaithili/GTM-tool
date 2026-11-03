@@ -4822,6 +4822,31 @@
         "title": "AssignmentWindow",
         "type": "object"
       },
+      "Attached": {
+        "description": "A new account candidate's signals, moved onto its account.",
+        "properties": {
+          "account_id": {
+            "format": "uuid",
+            "title": "Account Id",
+            "type": "string"
+          },
+          "account_name": {
+            "title": "Account Name",
+            "type": "string"
+          },
+          "moved": {
+            "title": "Moved",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "account_id",
+          "account_name",
+          "moved"
+        ],
+        "title": "Attached",
+        "type": "object"
+      },
       "Attainment": {
         "properties": {
           "attainment": {
@@ -13381,6 +13406,240 @@
           "messages"
         ],
         "title": "EmailThread",
+        "type": "object"
+      },
+      "EngageList": {
+        "properties": {
+          "engage": {
+            "description": "Engage on LinkedIn: deal risk first, then high intent, then warm-ups.",
+            "items": {
+              "$ref": "#/components/schemas/EngageRow"
+            },
+            "title": "Engage",
+            "type": "array"
+          },
+          "test_items": {
+            "default": 0,
+            "description": "Open test items for you, hidden unless you ask to show them. Admins only.",
+            "title": "Test Items",
+            "type": "integer"
+          },
+          "thought_leadership": {
+            "description": "Your own list, like Rakesh's Thought leadership (30 min).",
+            "items": {
+              "$ref": "#/components/schemas/EngageRow"
+            },
+            "title": "Thought Leadership",
+            "type": "array"
+          }
+        },
+        "required": [
+          "engage",
+          "thought_leadership"
+        ],
+        "title": "EngageList",
+        "type": "object"
+      },
+      "EngageRow": {
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The account it's on, as an id and a name."
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "deal_risk": {
+            "title": "Deal Risk",
+            "type": "boolean"
+          },
+          "engage_angle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Engage Angle"
+          },
+          "engaged_by": {
+            "items": {
+              "$ref": "#/components/schemas/EngagedBy"
+            },
+            "title": "Engaged By",
+            "type": "array"
+          },
+          "high_intent": {
+            "title": "High Intent",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "post",
+              "profile"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "person_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Person Name"
+          },
+          "person_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Person Url"
+          },
+          "post_author": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Post Author"
+          },
+          "post_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Post Text"
+          },
+          "post_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Post Url"
+          },
+          "priority": {
+            "title": "Priority",
+            "type": "integer"
+          },
+          "route": {
+            "title": "Route",
+            "type": "string"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "route",
+          "high_intent",
+          "deal_risk",
+          "priority",
+          "account",
+          "person_name",
+          "person_url",
+          "post_url",
+          "post_author",
+          "post_text",
+          "why",
+          "engage_angle",
+          "engaged_by",
+          "created_at"
+        ],
+        "title": "EngageRow",
+        "type": "object"
+      },
+      "EngagedBy": {
+        "properties": {
+          "comment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment"
+          },
+          "company": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "required": [
+          "name",
+          "company",
+          "kind",
+          "comment"
+        ],
+        "title": "EngagedBy",
         "type": "object"
       },
       "Engagement": {
@@ -38456,6 +38715,37 @@
             "description": "Whether the server has Signado's webhook secret.",
             "title": "Signado Connected",
             "type": "boolean"
+          },
+          "signado_last_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When Signado's last call came, signed or not.",
+            "title": "Signado Last At"
+          },
+          "signado_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What went wrong with the last call, in words.",
+            "title": "Signado Problem"
+          },
+          "signado_stored_30d": {
+            "default": 0,
+            "description": "Leads stored from Signado in the last 30 days.",
+            "title": "Signado Stored 30D",
+            "type": "integer"
           }
         },
         "required": [
@@ -38880,6 +39170,144 @@
           "motions"
         ],
         "title": "SectionOverview",
+        "type": "object"
+      },
+      "SeenPost": {
+        "properties": {
+          "comment_age": {
+            "anyOf": [
+              {
+                "maxLength": 16,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment Age"
+          },
+          "competitor_comment_snippet": {
+            "anyOf": [
+              {
+                "maxLength": 5000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Competitor Comment Snippet"
+          },
+          "post_age": {
+            "anyOf": [
+              {
+                "maxLength": 16,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Post Age"
+          },
+          "post_author_company": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Post Author Company"
+          },
+          "post_author_headline": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Post Author Headline"
+          },
+          "post_author_name": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Post Author Name"
+          },
+          "post_author_url": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Post Author Url"
+          },
+          "post_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Post Id"
+          },
+          "post_text_snippet": {
+            "anyOf": [
+              {
+                "maxLength": 5000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Post Text Snippet"
+          },
+          "post_url": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Post Url"
+          },
+          "seen_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seen At"
+          }
+        },
+        "title": "SeenPost",
         "type": "object"
       },
       "SendForContact": {
@@ -44790,6 +45218,38 @@
         "title": "TemplateOption",
         "type": "object"
       },
+      "TestArchived": {
+        "properties": {
+          "items": {
+            "title": "Items",
+            "type": "integer"
+          },
+          "posts": {
+            "title": "Posts",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "posts",
+          "items"
+        ],
+        "title": "TestArchived",
+        "type": "object"
+      },
+      "TestDigestSent": {
+        "properties": {
+          "queued": {
+            "description": "Emails queued. A test digest goes to Rakesh alone.",
+            "title": "Queued",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "queued"
+        ],
+        "title": "TestDigestSent",
+        "type": "object"
+      },
       "TestMailSent": {
         "properties": {
           "sent_from": {
@@ -46455,6 +46915,506 @@
           "title"
         ],
         "title": "WarmIntroPerson",
+        "type": "object"
+      },
+      "WatchClassifyChange": {
+        "properties": {
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "title": "WatchClassifyChange",
+        "type": "object"
+      },
+      "WatchEventView": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "said": {
+            "title": "Said",
+            "type": "string"
+          },
+          "who": {
+            "title": "Who",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "who",
+          "said"
+        ],
+        "title": "WatchEventView",
+        "type": "object"
+      },
+      "WatchList": {
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "integer"
+          },
+          "classify_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the agent's last call ended without an answer, if it did.",
+            "title": "Classify Error"
+          },
+          "classify_on": {
+            "description": "New posts are sent to the Intent Tracking Agent to be sorted. Off until Rakesh says go: it spends Studio credits.",
+            "title": "Classify On",
+            "type": "boolean"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/WatchEventView"
+            },
+            "title": "History",
+            "type": "array"
+          },
+          "max_active": {
+            "title": "Max Active",
+            "type": "integer"
+          },
+          "posts_stuck": {
+            "description": "Posts the agent has failed on five times. They're kept, and not sent again.",
+            "title": "Posts Stuck",
+            "type": "integer"
+          },
+          "posts_waiting": {
+            "description": "Posts not sorted yet, including any the agent is working on.",
+            "title": "Posts Waiting",
+            "type": "integer"
+          },
+          "profiles": {
+            "items": {
+              "$ref": "#/components/schemas/WatchProfileView"
+            },
+            "title": "Profiles",
+            "type": "array"
+          },
+          "reader": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whose Watchtower reads the list. Everyone else's gets nothing."
+          },
+          "reader_last_report_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reader Last Report At"
+          },
+          "reader_stale": {
+            "description": "The reader's Watchtower hasn't reported for two days.",
+            "title": "Reader Stale",
+            "type": "boolean"
+          },
+          "test_items": {
+            "description": "Test items still open in someone's My day.",
+            "title": "Test Items",
+            "type": "integer"
+          },
+          "test_posts": {
+            "description": "Test posts in the store, not archived.",
+            "title": "Test Posts",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "profiles",
+          "active",
+          "max_active",
+          "reader",
+          "reader_last_report_at",
+          "reader_stale",
+          "classify_on",
+          "posts_waiting",
+          "posts_stuck",
+          "classify_error",
+          "test_posts",
+          "test_items",
+          "history"
+        ],
+        "title": "WatchList",
+        "type": "object"
+      },
+      "WatchProfileChange": {
+        "properties": {
+          "active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active"
+          },
+          "company": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "profile_url": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Url"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "competitor",
+                  "influencer"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          }
+        },
+        "title": "WatchProfileChange",
+        "type": "object"
+      },
+      "WatchProfileIn": {
+        "properties": {
+          "active": {
+            "default": true,
+            "title": "Active",
+            "type": "boolean"
+          },
+          "company": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "profile_url": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Profile Url",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "competitor",
+              "influencer"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "profile_url",
+          "type"
+        ],
+        "title": "WatchProfileIn",
+        "type": "object"
+      },
+      "WatchProfileView": {
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "archived": {
+            "title": "Archived",
+            "type": "boolean"
+          },
+          "company": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Checked At"
+          },
+          "last_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Status"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "posts_7d": {
+            "title": "Posts 7D",
+            "type": "integer"
+          },
+          "profile_url": {
+            "title": "Profile Url",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "competitor",
+              "influencer"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "profile_url",
+          "type",
+          "company",
+          "notes",
+          "active",
+          "archived",
+          "last_checked_at",
+          "last_status",
+          "posts_7d",
+          "created_at",
+          "created_by"
+        ],
+        "title": "WatchProfileView",
+        "type": "object"
+      },
+      "WatchReaderChange": {
+        "properties": {
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id"
+        ],
+        "title": "WatchReaderChange",
+        "type": "object"
+      },
+      "WatchResults": {
+        "properties": {
+          "checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "posts": {
+            "items": {
+              "$ref": "#/components/schemas/SeenPost"
+            },
+            "maxItems": 200,
+            "title": "Posts",
+            "type": "array"
+          },
+          "profile_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Id"
+          },
+          "profile_url": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Url"
+          },
+          "status": {
+            "default": "ok",
+            "maxLength": 500,
+            "title": "Status",
+            "type": "string"
+          },
+          "test": {
+            "default": false,
+            "description": "Admins only: these posts are test data. They're marked, kept out of real lists, digests and alerts, and can be archived in one click.",
+            "title": "Test",
+            "type": "boolean"
+          }
+        },
+        "title": "WatchResults",
+        "type": "object"
+      },
+      "WatchResultsTaken": {
+        "properties": {
+          "engagements": {
+            "title": "Engagements",
+            "type": "integer"
+          },
+          "new_posts": {
+            "title": "New Posts",
+            "type": "integer"
+          },
+          "posts": {
+            "title": "Posts",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "posts",
+          "new_posts",
+          "engagements"
+        ],
+        "title": "WatchResultsTaken",
         "type": "object"
       },
       "WatchingChange": {
@@ -54369,6 +55329,86 @@
         ]
       }
     },
+    "/api/v2/engage/mine": {
+      "get": {
+        "operationId": "get_my_engage_items",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "show_test",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Show Test",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EngageList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get My Engage Items",
+        "tags": [
+          "linkedin-watch"
+        ]
+      }
+    },
+    "/api/v2/engage/{item_id}/done": {
+      "post": {
+        "description": "The rep engaged by hand. It closes for everyone it was for.",
+        "operationId": "mark_engage_item_done",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mark Engage Item Done",
+        "tags": [
+          "linkedin-watch"
+        ]
+      }
+    },
     "/api/v2/events": {
       "get": {
         "description": "Every event, with what's been found. Anyone can read it: attendees open it from their pre-event alert.",
@@ -57888,6 +58928,336 @@
         "summary": "Save Linkedin Send Settings",
         "tags": [
           "linkedin-send"
+        ]
+      }
+    },
+    "/api/v2/linkedin-watch": {
+      "get": {
+        "operationId": "get_linkedin_watch_list",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Linkedin Watch List",
+        "tags": [
+          "linkedin-watch"
+        ]
+      }
+    },
+    "/api/v2/linkedin-watch/classify": {
+      "put": {
+        "description": "Send new posts to the Intent Tracking Agent to be sorted, or stop. It spends Studio credits, so it starts off.",
+        "operationId": "set_linkedin_watch_classify",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WatchClassifyChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Linkedin Watch Classify",
+        "tags": [
+          "linkedin-watch"
+        ]
+      }
+    },
+    "/api/v2/linkedin-watch/profiles": {
+      "post": {
+        "operationId": "add_linkedin_watch_profile",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WatchProfileIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Linkedin Watch Profile",
+        "tags": [
+          "linkedin-watch"
+        ]
+      }
+    },
+    "/api/v2/linkedin-watch/profiles/{profile_id}": {
+      "patch": {
+        "description": "Edit, pause or resume. Resuming makes its next read a baseline.",
+        "operationId": "edit_linkedin_watch_profile",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "profile_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Profile Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WatchProfileChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Edit Linkedin Watch Profile",
+        "tags": [
+          "linkedin-watch"
+        ]
+      }
+    },
+    "/api/v2/linkedin-watch/profiles/{profile_id}/archive": {
+      "post": {
+        "description": "Off the list. Never deleted, and the posts it found stay.",
+        "operationId": "archive_linkedin_watch_profile",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "profile_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Profile Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Archive Linkedin Watch Profile",
+        "tags": [
+          "linkedin-watch"
+        ]
+      }
+    },
+    "/api/v2/linkedin-watch/reader": {
+      "put": {
+        "description": "Whose Watchtower reads the list. Everyone else's gets nothing.",
+        "operationId": "set_linkedin_watch_reader",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WatchReaderChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Linkedin Watch Reader",
+        "tags": [
+          "linkedin-watch"
+        ]
+      }
+    },
+    "/api/v2/linkedin-watch/test/archive": {
+      "post": {
+        "description": "Test mode: put every test post away and close every test item. Nothing is deleted.",
+        "operationId": "archive_linkedin_watch_test_data",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestArchived"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Archive Linkedin Watch Test Data",
+        "tags": [
+          "linkedin-watch"
+        ]
+      }
+    },
+    "/api/v2/linkedin-watch/test/digest": {
+      "post": {
+        "description": "Test mode: the market intel digest made from test posts only, to Rakesh alone.",
+        "operationId": "send_linkedin_watch_test_digest",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestDigestSent"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Send Linkedin Watch Test Digest",
+        "tags": [
+          "linkedin-watch"
+        ]
+      }
+    },
+    "/api/v2/linkedin-watch/test/posts": {
+      "post": {
+        "description": "Test mode: posts as if a watched profile had commented on them. Marked as test everywhere.",
+        "operationId": "add_linkedin_watch_test_posts",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WatchResults"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchResultsTaken"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Linkedin Watch Test Posts",
+        "tags": [
+          "linkedin-watch"
         ]
       }
     },
@@ -72362,6 +73732,50 @@
           }
         },
         "summary": "List Signal Triage",
+        "tags": [
+          "watchtower"
+        ]
+      }
+    },
+    "/api/v2/watchtower/triage/{signal_id}/attach": {
+      "post": {
+        "description": "Add as account's last step: moves a new account candidate onto its account. 404 \"Not in the CRM yet.\" until the company's been added.",
+        "operationId": "attach_signal_triage",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "signal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Signal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Attached"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Attach Signal Triage",
         "tags": [
           "watchtower"
         ]

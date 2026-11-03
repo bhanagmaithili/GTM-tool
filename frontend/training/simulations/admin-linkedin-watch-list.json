@@ -1,0 +1,143 @@
+{
+  "id": "admin-linkedin-watch-list",
+  "title": "The LinkedIn watch list",
+  "personas": [
+    "admin"
+  ],
+  "feature": "linkedin-watch-list",
+  "spec_sections": [
+    "47"
+  ],
+  "release": "v4.3",
+  "version": "v4.3",
+  "duration_min": 2,
+  "sandbox": "settings_admin_v1",
+  "routes": [
+    "/settings/agents"
+  ],
+  "summary": "Who Watchtower reads on LinkedIn, whose LinkedIn reads them, and the switch for sorting new posts.",
+  "learned": [
+    "Adding, pausing and removing profiles",
+    "Who reads the list",
+    "The sorting switch and the history",
+    "Test mode, and putting test data away"
+  ],
+  "steps": [
+    {
+      "id": "s0",
+      "route": "/settings/agents",
+      "text": "Watchtower can read what competitors and influencers comment on, so the CRM can turn it into things for the team to do. You choose who it reads here.",
+      "action": "next",
+      "after": {
+        "update_sandbox": {
+          "set": {
+            "/api/v2/linkedin-watch": {
+              "profiles": [
+                {
+                  "id": "00000000-0000-4000-8000-000000000101",
+                  "name": "A competitor's CEO",
+                  "profile_url": "https://www.linkedin.com/in/example-1/",
+                  "type": "competitor",
+                  "company": "Rocketlane",
+                  "notes": null,
+                  "active": true,
+                  "archived": false,
+                  "last_checked_at": "2026-11-03T16:00:00Z",
+                  "last_status": "ok",
+                  "posts_7d": 3,
+                  "created_at": "2026-11-03T10:00:00Z",
+                  "created_by": null
+                },
+                {
+                  "id": "00000000-0000-4000-8000-000000000102",
+                  "name": "A competitor's CRO",
+                  "profile_url": "https://www.linkedin.com/in/example-2/",
+                  "type": "competitor",
+                  "company": "Rocketlane",
+                  "notes": null,
+                  "active": true,
+                  "archived": false,
+                  "last_checked_at": "2026-11-03T16:00:00Z",
+                  "last_status": "ok",
+                  "posts_7d": 1,
+                  "created_at": "2026-11-03T10:00:00Z",
+                  "created_by": null
+                },
+                {
+                  "id": "00000000-0000-4000-8000-000000000103",
+                  "name": "An author on onboarding",
+                  "profile_url": "https://www.linkedin.com/in/example-3/",
+                  "type": "influencer",
+                  "company": null,
+                  "notes": null,
+                  "active": true,
+                  "archived": false,
+                  "last_checked_at": null,
+                  "last_status": null,
+                  "posts_7d": 0,
+                  "created_at": "2026-11-03T10:00:00Z",
+                  "created_by": null
+                }
+              ],
+              "active": 3,
+              "max_active": 10,
+              "reader": {
+                "id": "00000000-0000-4000-8000-0000000000f1",
+                "name": "Rakesh Vaddadi"
+              },
+              "reader_last_report_at": "2026-11-03T16:00:00Z",
+              "reader_stale": false,
+              "classify_on": false,
+              "posts_waiting": 4,
+              "posts_stuck": 0,
+              "classify_error": null,
+              "history": [
+                {
+                  "at": "2026-11-03T10:00:00Z",
+                  "who": "Rakesh Vaddadi",
+                  "said": "added A competitor's CEO"
+                },
+                {
+                  "at": "2026-11-03T10:01:00Z",
+                  "who": "Rakesh Vaddadi",
+                  "said": "added A competitor's CRO"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "s1",
+      "route": "/settings/agents",
+      "target": "linkedin-watch-list",
+      "text": "These are the competitor and influencer profiles Watchtower reads. At most 10 can be active. Pause one to make room for another. Remove takes it off the list but keeps the posts it found.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "linkedin-watch-list",
+      "text": "Only the person you pick here has their Watchtower read the list, from their own LinkedIn, so it stays Rakesh's unless you change it. Everyone else's gets nothing.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "target": "linkedin-watch-list",
+      "text": "Sort new posts with the Intent Tracking Agent starts off, because it spends Studio credits. Switch it on when you say go. Posts are stored either way, and the line under it says how many wait.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "target": "linkedin-watch-history",
+      "text": "History lists every change to the list and who made it. Nothing is ever deleted.",
+      "action": "next"
+    },
+    {
+      "id": "s5",
+      "target": "linkedin-watch-test",
+      "text": "Test mode adds a set of posts as if a watched profile had commented on them. They go through the real sorting and routing, but they're marked, kept out of everyone's real lists, the digest and alerts, and one click puts them all away.",
+      "action": "next"
+    }
+  ]
+}

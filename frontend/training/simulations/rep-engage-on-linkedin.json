@@ -1,0 +1,138 @@
+{
+  "id": "rep-engage-on-linkedin",
+  "title": "Engage on LinkedIn",
+  "personas": [
+    "ae",
+    "sdr"
+  ],
+  "feature": "engage-on-linkedin",
+  "spec_sections": [
+    "47"
+  ],
+  "release": "v4.3",
+  "version": "v4.3",
+  "duration_min": 2,
+  "sandbox": "my_day_v1",
+  "routes": [
+    "/my-day"
+  ],
+  "summary": "Posts by people at your accounts that are worth a comment, with the post, why it matters and what to say. A competitor on a post at your open deal comes first.",
+  "learned": [
+    "Reading the list and its tags",
+    "Deal risk and the competitor's comment",
+    "Open profile, Write comment and Done"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/my-day",
+      "text": "Watchtower reads what competitors comment on, and the CRM sorts those posts. The ones that matter to your accounts show up here.",
+      "action": "next",
+      "after": {
+        "update_sandbox": {
+          "set": {
+            "/api/v2/engage/mine": {
+              "engage": [
+                {
+                  "id": "00000000-0000-4000-8000-000000000001",
+                  "kind": "post",
+                  "route": "account_owner",
+                  "high_intent": true,
+                  "deal_risk": true,
+                  "priority": 1,
+                  "account": {
+                    "id": "00000000-0000-4000-8000-0000000000a1",
+                    "name": "Kantata"
+                  },
+                  "person_name": "Owen Brack",
+                  "person_url": "https://www.linkedin.com/in/example/",
+                  "post_url": "https://www.linkedin.com/feed/update/urn:li:activity:7390000000000000001/",
+                  "post_author": "Owen Brack",
+                  "post_text": "Thrilled to join Kantata as Chief Customer Officer. Onboarding is my first focus.",
+                  "why": "A competitor is pitching Kantata's new Chief Customer Officer on an open deal.",
+                  "engage_angle": "Congratulate Owen and offer what onboarding looks like in the first 90 days.",
+                  "engaged_by": [
+                    {
+                      "name": "A competitor's CEO",
+                      "company": "Rocketlane",
+                      "kind": "competitor_comment",
+                      "comment": "Congrats Owen! Happy to share how teams cut onboarding time."
+                    }
+                  ],
+                  "created_at": "2026-11-03T16:00:00Z"
+                },
+                {
+                  "id": "00000000-0000-4000-8000-000000000002",
+                  "kind": "post",
+                  "route": "account_owner",
+                  "high_intent": true,
+                  "deal_risk": false,
+                  "priority": 2,
+                  "account": {
+                    "id": "00000000-0000-4000-8000-0000000000a1",
+                    "name": "Kantata"
+                  },
+                  "person_name": "Blackbaud Careers",
+                  "person_url": "https://www.linkedin.com/in/example/",
+                  "post_url": "https://www.linkedin.com/feed/update/urn:li:activity:7390000000000000001/",
+                  "post_author": "Owen Brack",
+                  "post_text": "We're hiring an Implementation Consultant to lead customer go-lives.",
+                  "why": "Blackbaud is hiring for go-lives: they're investing in implementation.",
+                  "engage_angle": "Comment on what makes go-lives repeatable.",
+                  "engaged_by": [],
+                  "created_at": "2026-11-03T16:00:00Z"
+                },
+                {
+                  "id": "00000000-0000-4000-8000-000000000003",
+                  "kind": "post",
+                  "route": "ae_sdr",
+                  "high_intent": false,
+                  "deal_risk": false,
+                  "priority": 3,
+                  "account": {
+                    "id": "00000000-0000-4000-8000-0000000000a1",
+                    "name": "Kantata"
+                  },
+                  "person_name": "Maranda Dziekonski",
+                  "person_url": "https://www.linkedin.com/in/example/",
+                  "post_url": "https://www.linkedin.com/feed/update/urn:li:activity:7390000000000000001/",
+                  "post_author": "Owen Brack",
+                  "post_text": "My book on post-sale teams is out today.",
+                  "why": "A buying-group leader's own news.",
+                  "engage_angle": "Congratulate her and mention one idea you liked.",
+                  "engaged_by": [],
+                  "created_at": "2026-11-03T16:00:00Z"
+                }
+              ],
+              "thought_leadership": []
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "s2",
+      "target": "engage-on-linkedin",
+      "text": "Engage on LinkedIn lists posts at your accounts. Deal risk comes first, then High intent, then warm-ups.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "target": "engage-row-0",
+      "text": "Deal risk means a competitor has commented on a post by someone at one of your open deals. Their comment is shown, so you know what you're up against. The line below says why it matters and what to say.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "target": "engage-row-1",
+      "text": "High intent is a buying signal at your account, like hiring for implementation. Write comment opens the post on LinkedIn. You write the comment yourself, in your own words: the CRM never posts for you.",
+      "action": "next"
+    },
+    {
+      "id": "s5",
+      "target": "engage-row-2",
+      "text": "A warm-up is someone worth staying close to. Open profile takes you to them. When you've engaged, press Done. Watchtower also marks it done when it sees your comment or reaction.",
+      "action": "next"
+    }
+  ]
+}

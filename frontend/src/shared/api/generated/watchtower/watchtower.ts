@@ -24,6 +24,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  Attached,
   Calibration,
   CalibrationUpload,
   FillResult,
@@ -639,6 +640,77 @@ export function useListSignalTriage<TData = Awaited<ReturnType<typeof listSignal
 
 
 /**
+ * Add as account's last step: moves a new account candidate onto its account. 404 "Not in the CRM yet." until the company's been added.
+ * @summary Attach Signal Triage
+ */
+export const getAttachSignalTriageUrl = (signalId: string,) => {
+
+
+  
+
+  return `/api/v2/watchtower/triage/${signalId}/attach`
+}
+
+export const attachSignalTriage = async (signalId: string, options?: RequestInit): Promise<Attached> => {
+  
+  return apiFetch<Attached>(getAttachSignalTriageUrl(signalId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getAttachSignalTriageMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof attachSignalTriage>>, TError,{signalId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof attachSignalTriage>>, TError,{signalId: string}, TContext> => {
+
+const mutationKey = ['attachSignalTriage'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof attachSignalTriage>>, {signalId: string}> = (props) => {
+          const {signalId} = props ?? {};
+
+          return  attachSignalTriage(signalId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AttachSignalTriageMutationResult = NonNullable<Awaited<ReturnType<typeof attachSignalTriage>>>
+    
+    export type AttachSignalTriageMutationError = HTTPValidationError
+
+    /**
+ * @summary Attach Signal Triage
+ */
+export const useAttachSignalTriage = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof attachSignalTriage>>, TError,{signalId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof attachSignalTriage>>,
+        TError,
+        {signalId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getAttachSignalTriageMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary Dismiss Signal Triage
  */
 export const getDismissSignalTriageUrl = (signalId: string,) => {

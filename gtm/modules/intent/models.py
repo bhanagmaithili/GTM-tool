@@ -79,6 +79,8 @@ class IntentSignalRecord(Base):
     captured_at: Mapped[datetime | None] = mapped_column(DateTime)
     # unmatched or candidate: not tied to a watched company, so it waits for a person. dismissed: they said no.
     triage: Mapped[str | None] = mapped_column(String(12))
+    # What a source says beyond the columns: Signado's AI score, why they fit, location, and who wrote the post.
+    extra: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 

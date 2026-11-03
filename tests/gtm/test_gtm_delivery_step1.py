@@ -13,7 +13,7 @@ from gtm.modules.linkedin_send import queue, typed, versions, views
 from gtm.modules.linkedin_send import settings as send_settings
 from gtm.modules.linkedin_send.models import LinkedInSendItemRecord
 from gtm.modules.linkedin_send.schemas import SendLimits
-from gtm.modules.outreach import actions, capacity, page, placing, sender
+from gtm.modules.outreach import actions, capacity, delivery, page, placing, sender
 from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord, SendAttemptRecord
 from gtm.modules.outreach.schemas import BulkApprove
 from gtm.modules.prospects.models import ProspectRecord
@@ -304,3 +304,18 @@ async def test_review_and_send_lists_what_goes_next_first(db_session):
     await db_session.flush()
     built = await page.build(db_session, rep, None, "UTC", at)
     assert [card.id for card in built.approved] == [london.id, eastern.id, pacific.id]
+
+
+@pytest.mark.parametrize(
+    ("detail", "code"),
+    [
+        ("LinkedIn asks for their email to connect", "email_required"),
+        ("note is 312 characters; LinkedIn allows 300", "note_too_long"),  # 0.3.4
+        ("note too long: 312 characters; LinkedIn allows 300", "note_too_long"),  # 0.3.5
+        ("LinkedIn won't allow a note on this account right now", "note_limit"),  # 0.3.4
+        ("note limit reached: LinkedIn won't allow a note on this account right now", "note_limit"),  # 0.3.5
+        ("Something new", "blocked"),
+    ],
+)
+def test_both_watchtower_versions_blocked_wordings_read_the_same(detail, code):
+    assert delivery.linkedin_reason("blocked", detail, "connect")[0] == code

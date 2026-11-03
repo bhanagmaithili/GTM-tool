@@ -33,6 +33,7 @@ celery_app = Celery(
         "app.tasks.notifications",
         "app.tasks.sourcing",
         "app.tasks.deal_cycle",
+        "app.tasks.linkedin_posts",
         "app.tasks.feedback",
         "app.tasks.meddpicc",
         # Sweeps expired rows out of zippy_generated_docs. Pulls in
@@ -263,6 +264,11 @@ celery_app.conf.update(
         },
         "sourcing-tick": {
             "task": "app.tasks.sourcing.sourcing_tick",
+            "schedule": 60,
+        },
+        # Spec 47: new LinkedIn posts looked up in the CRM and sent to the Intent Tracking Agent, once its slot is on.
+        "linkedin-posts-tick": {
+            "task": "app.tasks.linkedin_posts.linkedin_posts_tick",
             "schedule": 60,
         },
         # Spec 33: meetings, notes, documents, reminders and what reps have approved.

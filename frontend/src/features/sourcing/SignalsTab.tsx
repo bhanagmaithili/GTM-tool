@@ -7,6 +7,7 @@ import { dismissSignalTriage, getListSignalTriageQueryKey, useListSignalTriage }
 import { isApiError } from "@/shared/api/http";
 import { formatRelative } from "@/shared/lib/format";
 import { Button, DataTable, EmptyState, Pagination, Segmented, Tag, Toolbar, toast } from "@/shared/ui";
+import { addAsAccount } from "./addAsAccount";
 
 const PAGE = 50;
 const EMPTY: Record<ListSignalTriageWhich, { title: string; description: string }> = {
@@ -24,12 +25,25 @@ export function SignalsTab() {
   const [which, setWhich] = useState<ListSignalTriageWhich>("candidate");
   const [offset, setOffset] = useState(0);
   const query = useListSignalTriage({ which, limit: PAGE, offset }, { query: { placeholderData: keepPreviousData, refetchInterval: 60_000 } });
+  const [adding, setAdding] = useState<string | null>(null);
   const dismiss = async (id: string) => {
     try {
       await dismissSignalTriage(id);
       await queryClient.invalidateQueries({ queryKey: getListSignalTriageQueryKey() });
     } catch (error) {
       toast.error(isApiError(error) ? error.message : "Couldn't dismiss that");
+    }
+  };
+  const add = async (row: TriageRow) => {
+    setAdding(row.id);
+    try {
+      const done = await addAsAccount(row);
+      toast.success(`${done.account_name} is an account now, with ${done.moved === 1 ? "its signal" : `${done.moved} signals`} on it`);
+      await queryClient.invalidateQueries({ queryKey: getListSignalTriageQueryKey() });
+    } catch (error) {
+      toast.error(isApiError(error) ? error.message : "Couldn't add that account");
+    } finally {
+      setAdding(null);
     }
   };
   const columns: ColumnDef<TriageRow, unknown>[] = [
@@ -81,9 +95,16 @@ export function SignalsTab() {
       id: "actions",
       header: "",
       cell: ({ row }) => (
-        <Button size="sm" variant="ghost" onClick={() => void dismiss(row.original.id)}>
-          Dismiss
-        </Button>
+        <span className="flex items-center justify-end gap-1">
+          {which === "candidate" ? (
+            <Button size="sm" variant="secondary" loading={adding === row.original.id} disabled={adding !== null} onClick={() => void add(row.original)} data-tour={`signals-add-${row.index}`}>
+              Add as account
+            </Button>
+          ) : null}
+          <Button size="sm" variant="ghost" onClick={() => void dismiss(row.original.id)}>
+            Dismiss
+          </Button>
+        </span>
       ),
     },
   ];
