@@ -1,7 +1,7 @@
 """Partner accounts (spec 46.4, 46.4a): a company's own row in Partnerships, and a sales deal's partner.
 
 Revision ID: 255
-Revises: 251
+Revises: 256
 Create Date: 2026-11-03
 
 - ``company_workspace``: one row per company per workspace other than Sales, with its partner AE and SDR, status and
@@ -12,8 +12,8 @@ The tag lists' defaults live in the code (gtm/modules/accounts/partner_vocabular
 Every company with a live partner deal gets its partner row, owned as that deal is (Rakesh, 3 Nov). The downgrade drops
 the table, so it takes only those rows with it.
 
-251 is the last migration on main today. 252 to 254 belong to other builds; whoever merges re-points ``down_revision``
-at the last one merged before this, so the chain keeps one head.
+It follows 256 (spec 52), the last migration on main when it merged; 252 to 254 belong to builds not merged yet, and
+whichever merges later re-points its own ``down_revision`` so the chain keeps one head.
 """
 import json
 import uuid
@@ -24,7 +24,7 @@ from alembic import op
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 
 revision = "255"
-down_revision = "251"
+down_revision = "256"
 branch_labels = None
 depends_on = None
 
