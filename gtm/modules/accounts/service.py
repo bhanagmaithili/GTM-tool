@@ -24,6 +24,7 @@ from gtm.modules.accounts.schemas import (
     PersonRef,
 )
 from gtm.modules.accounts.vocabulary import DISPOSITION_LABELS, LANE_LABELS, UNRESOLVED_DOMAIN_SUFFIX, engagement_of
+from gtm.modules.deals import owners
 from gtm.modules.timeline import account_outreach
 from gtm.platform.audit import bind_actor, history as audit_history
 from gtm.platform.schemas import FieldSource, HistoryEntry
@@ -42,6 +43,11 @@ _UNLISTED_FIELDS = _STATUS_FIELDS | {"enriched_at", "email_cc_alias"}
 
 def _person(user: UserRecord | None) -> PersonRef | None:
     return PersonRef(id=user.id, name=user.name) if user else None
+
+
+def _owner(user: UserRecord | None) -> PersonRef | None:
+    """An account's AE or SDR. Someone who's been deactivated shows as Former user (spec 45.5)."""
+    return owners.ref(user, user.id if user else None)
 
 
 def _list_item(row: ListRow, outreach: dict[str, Any] | None = None) -> AccountListItem:
@@ -71,8 +77,8 @@ def _list_item(row: ListRow, outreach: dict[str, Any] | None = None) -> AccountL
         lead_origin=account.lead_origin,
         marketing_channel=account.marketing_channel,
         shared=is_shared(account),
-        owner=_person(row.owner),
-        sdr=_person(row.sdr),
+        owner=_owner(row.owner),
+        sdr=_owner(row.sdr),
         prospect_count=row.prospects,
         enriched_at=account.enriched_at,
         created_at=account.created_at,
@@ -162,8 +168,8 @@ async def get_account(session: AsyncSession, account_id: uuid.UUID) -> AccountDe
     people = {u.id: u for u in await session.scalars(select(UserRecord).where(UserRecord.id.in_([i for i in pair if i])))} if any(pair) else {}
     return AccountDetail(
         **base,
-        marketing_owner=_person(people.get(account.marketing_ae_id)) if pair else None,
-        marketing_sdr=_person(people.get(account.marketing_sdr_id)) if pair else None,
+        marketing_owner=_owner(people.get(account.marketing_ae_id)) if pair else None,
+        marketing_sdr=_owner(people.get(account.marketing_sdr_id)) if pair else None,
         additional_domains=[str(d) for d in account.additional_domains or []],
         vertical=account.vertical,
         region=account.region,

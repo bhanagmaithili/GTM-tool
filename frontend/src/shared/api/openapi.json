@@ -10855,6 +10855,12 @@
             ],
             "title": "Next Step Updated At"
           },
+          "other_live_deals": {
+            "default": 0,
+            "description": "The account's other live deals, which take it as well.",
+            "title": "Other Live Deals",
+            "type": "integer"
+          },
           "owner": {
             "anyOf": [
               {
@@ -10865,6 +10871,12 @@
               }
             ],
             "description": "The AE."
+          },
+          "owner_follows_account": {
+            "default": false,
+            "description": "It's live and on an account, so a new AE or SDR here goes on the account too (spec 45.5).",
+            "title": "Owner Follows Account",
+            "type": "boolean"
           },
           "priority": {
             "anyOf": [
@@ -38056,6 +38068,37 @@
         "title": "RunView",
         "type": "object"
       },
+      "SalesNavLine": {
+        "properties": {
+          "calibrated": {
+            "title": "Calibrated",
+            "type": "boolean"
+          },
+          "last_sync_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Sync At"
+          },
+          "saves_on": {
+            "title": "Saves On",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "last_sync_at",
+          "calibrated",
+          "saves_on"
+        ],
+        "title": "SalesNavLine",
+        "type": "object"
+      },
       "SalesNavOverview": {
         "properties": {
           "can_edit": {
@@ -38569,6 +38612,18 @@
             "description": "Downloads the Watchtower zip straight to their computer.",
             "title": "Download Url"
           },
+          "latest_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The version the admin's file is.",
+            "title": "Latest Version"
+          },
           "min_version": {
             "default": "0.3.3",
             "description": "The version to update to.",
@@ -38605,6 +38660,12 @@
             ],
             "title": "Paused Until"
           },
+          "update_available": {
+            "default": false,
+            "description": "A newer file than theirs is there, though theirs still sends.",
+            "title": "Update Available",
+            "type": "boolean"
+          },
           "update_required": {
             "default": false,
             "description": "Their Watchtower is older than the minimum, so nothing goes out until they update it.",
@@ -38622,6 +38683,17 @@
             ],
             "description": "The version they're on.",
             "title": "Version"
+          },
+          "whats_new": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whats New"
           }
         },
         "required": [
@@ -38659,9 +38731,34 @@
                 "type": "null"
               }
             ],
-            "default": "https://drive.google.com/file/d/1sDPDzCi0wio9W88NZtODoYUSyl7Xr4pw/view",
             "description": "The Google Drive link of the Watchtower zip.",
             "title": "Download Link"
+          },
+          "download_notes": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What's new in it, in a line or two.",
+            "title": "Download Notes"
+          },
+          "download_version": {
+            "anyOf": [
+              {
+                "pattern": "^\\d+\\.\\d+\\.\\d+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Which version that file is (spec 42.4).",
+            "title": "Download Version"
           },
           "enabled": {
             "title": "Enabled",
@@ -38810,6 +38907,40 @@
           "can_edit": {
             "title": "Can Edit",
             "type": "boolean"
+          },
+          "download_saved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Download Saved At"
+          },
+          "download_saved_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "download_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What Download fetches, so an admin can try it.",
+            "title": "Download Url"
           },
           "hard_max": {
             "additionalProperties": {
@@ -45915,6 +46046,138 @@
           "keep_watching"
         ],
         "title": "WatchingChange",
+        "type": "object"
+      },
+      "WatchtowerCard": {
+        "description": "Settings \u2192 Connections, for anyone: how their Watchtower is doing, from what it last told the server (spec 42.1).",
+        "properties": {
+          "checked_in_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked In At"
+          },
+          "connect_cap": {
+            "title": "Connect Cap",
+            "type": "integer"
+          },
+          "connects_today": {
+            "title": "Connects Today",
+            "type": "integer"
+          },
+          "download_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Download Url"
+          },
+          "hours": {
+            "description": "When it sends: \"8 am to 6 pm US Eastern\", or \"any time\".",
+            "title": "Hours",
+            "type": "string"
+          },
+          "latest_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Version"
+          },
+          "min_version": {
+            "title": "Min Version",
+            "type": "string"
+          },
+          "off_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who turned LinkedIn sending off, when it's off.",
+            "title": "Off Reason"
+          },
+          "salesnav": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SalesNavLine"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "enum": [
+              "not_installed",
+              "update_needed",
+              "off",
+              "running",
+              "not_running",
+              "resting"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "update_available": {
+            "title": "Update Available",
+            "type": "boolean"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          },
+          "whats_new": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whats New"
+          }
+        },
+        "required": [
+          "state",
+          "version",
+          "min_version",
+          "checked_in_at",
+          "hours",
+          "connects_today",
+          "connect_cap",
+          "download_url",
+          "latest_version",
+          "whats_new",
+          "update_available",
+          "salesnav"
+        ],
+        "title": "WatchtowerCard",
         "type": "object"
       },
       "WeeklyTargets": {
@@ -56678,6 +56941,28 @@
         ]
       }
     },
+    "/api/v2/linkedin-send/card": {
+      "get": {
+        "description": "For anyone, on Settings \u2192 Connections.",
+        "operationId": "get_my_watchtower_card",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchtowerCard"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get My Watchtower Card",
+        "tags": [
+          "linkedin-send"
+        ]
+      }
+    },
     "/api/v2/linkedin-send/contacts/{contact_id}": {
       "get": {
         "operationId": "get_contact_linkedin_send",
@@ -56770,6 +57055,21 @@
           }
         },
         "summary": "Send Typed Linkedin",
+        "tags": [
+          "linkedin-send"
+        ]
+      }
+    },
+    "/api/v2/linkedin-send/download-trouble": {
+      "post": {
+        "description": "The download didn't start. Admins get one bell per file.",
+        "operationId": "report_watchtower_download_trouble",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Report Watchtower Download Trouble",
         "tags": [
           "linkedin-send"
         ]

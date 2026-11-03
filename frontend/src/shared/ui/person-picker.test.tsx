@@ -22,6 +22,16 @@ describe("PersonPicker", () => {
     expect(screen.queryByText("Service account")).not.toBeInTheDocument();
   });
 
+  it("never offers an SDR as an AE, and offers AEs as an SDR", () => {
+    const { unmount } = render(<PersonPicker people={TEAM} preferRole="ae" onPick={vi.fn()} />);
+    expect(screen.queryByText("Jacob Raudy")).not.toBeInTheDocument();
+    expect(screen.getByText("Bhavya Mukkera")).toBeInTheDocument();
+    unmount();
+    render(<PersonPicker people={TEAM} preferRole="sdr" onPick={vi.fn()} />);
+    expect(screen.getByText("Jacob Raudy")).toBeInTheDocument();
+    expect(screen.getByText("Bhavya Mukkera")).toBeInTheDocument();
+  });
+
   it("keeps a demo list given without roles", () => {
     render(<PersonPicker people={[{ id: "1", name: "Ada" }]} onPick={vi.fn()} />);
     expect(screen.getByText("Ada")).toBeInTheDocument();

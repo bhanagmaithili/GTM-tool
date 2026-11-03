@@ -5,8 +5,8 @@ import uuid
 
 from fastapi import APIRouter
 
-from gtm.modules.linkedin_send import health, settings as send_settings, typed, views
-from gtm.modules.linkedin_send.schemas import SendForContact, SendForMe, SendLimits, SendOverview, SendRepChange, SendTyped, SentTyped
+from gtm.modules.linkedin_send import card, health, settings as send_settings, typed, views
+from gtm.modules.linkedin_send.schemas import SendForContact, SendForMe, SendLimits, SendOverview, SendRepChange, SendTyped, SentTyped, WatchtowerCard
 from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Forbidden
@@ -36,7 +36,12 @@ async def save_linkedin_send_settings(body: SendLimits, session: DbSession, acto
     _require_set_up(actor)
     now = utc_now_naive()
     row = await send_settings.row_of(session)
-    row.settings = {**(row.settings or {}), **send_settings.checked(body.model_dump())}
+    before = send_settings.limits_in(row.settings)
+    change = send_settings.checked(body.model_dump())
+    if any(before.get(key) != change.get(key) for key in send_settings.DOWNLOAD_KEYS):
+        # Who last changed what reps download, and when (spec 42.4).
+        change |= {"download_saved_by": str(actor.user_id), "download_saved_at": now.isoformat()}
+    row.settings = {**(row.settings or {}), **change}
     row.updated_by_id, row.updated_at = actor.user_id, now
     await session.commit()
     return await _overview(session, actor)
@@ -61,6 +66,18 @@ async def resume_linkedin_send_person(user_id: uuid.UUID, session: DbSession, ac
 @router.get("/me", response_model=SendForMe)
 async def get_my_linkedin_send(session: DbSession, actor: CurrentActor) -> SendForMe:
     return await views.for_me(session, actor.user_id, utc_now_naive())
+
+
+@router.get("/card", response_model=WatchtowerCard)
+async def get_my_watchtower_card(session: DbSession, actor: CurrentActor) -> WatchtowerCard:
+    """For anyone, on Settings → Connections."""
+    return await card.card_for(session, actor.user_id, utc_now_naive())
+
+
+@router.post("/download-trouble", status_code=204)
+async def report_watchtower_download_trouble(session: DbSession, actor: CurrentActor) -> None:
+    """The download didn't start. Admins get one bell per file."""
+    await card.download_trouble(session, actor.user_id, utc_now_naive())
 
 
 @router.get("/contacts/{contact_id}", response_model=SendForContact)

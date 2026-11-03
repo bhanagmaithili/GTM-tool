@@ -177,8 +177,8 @@ async def sync_company_sdr_assignment_to_contacts(
         session.add(contact)
         moved.append(contact)
 
-    # Its deals with no SDR take the new one too (spec 45).
-    await deal_owners.follow_account(session, company.id, datetime.utcnow())
+    # Its deals with no SDR take the new one, and its live deals the same SDR as the account (spec 45 and 45.5).
+    await deal_owners.follow_account(session, company.id, datetime.utcnow(), sync_live=True)
     return CascadeResult(contacts=list(contacts), moved=moved, kept_divergent=kept_divergent)
 
 
@@ -215,6 +215,40 @@ async def sync_company_ae_assignment_to_contacts(
         session.add(contact)
         moved.append(contact)
 
-    # Its deals with no owner take the new AE. One that has an owner keeps it (spec 45).
-    await deal_owners.follow_account(session, company.id, datetime.utcnow())
+    # Its deals with no owner take the new AE, and its live deals the same AE as the account (spec 45 and 45.5).
+    await deal_owners.follow_account(session, company.id, datetime.utcnow(), sync_live=True)
     return CascadeResult(contacts=list(contacts), moved=moved, kept_divergent=kept_divergent)
+
+
+def set_company_slot(company: Company, user, *, is_sdr: bool) -> None:
+    """Write an account's AE or SDR, with the name and email kept beside it. None clears it."""
+    if is_sdr:
+        company.sdr_id, company.sdr_email, company.sdr_name = (user.id, user.email, user.name) if user else (None, None, None)
+    else:
+        company.assigned_to_id, company.assigned_rep, company.assigned_rep_email, company.assigned_rep_name = (user.id, user.name, user.email, user.name) if user else (None, None, None, None)
+
+
+async def deal_owner_to_account(session: AsyncSession, deal, *, is_sdr: bool) -> None:
+    """Someone changed the AE or SDR on a live deal: the account, and so its other live deals, take the same (spec 45.5).
+
+    Clearing a deal's slot leaves the account as it is, and someone who's left is never written to an account.
+    """
+    from app.models.user import User
+
+    company = await session.get(Company, deal.company_id) if deal.company_id else None
+    person_id = deal.sdr_id if is_sdr else deal.assigned_to_id
+    user = await session.get(User, person_id) if person_id else None
+    if company is None or user is None or not user.is_active:
+        return
+    previous = company.sdr_id if is_sdr else company.assigned_to_id
+    if previous == user.id:
+        # The account has them already, so it's only its other live deals that may not.
+        await deal_owners.follow_account(session, company.id, datetime.utcnow(), sync_live=True)
+        return
+    set_company_slot(company, user, is_sdr=is_sdr)
+    company.updated_at = datetime.utcnow()
+    session.add(company)
+    if is_sdr:
+        await sync_company_sdr_assignment_to_contacts(session, company, previous)
+    else:
+        await sync_company_ae_assignment_to_contacts(session, company, previous)

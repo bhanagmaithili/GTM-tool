@@ -20,6 +20,7 @@ _ONE = 1
 # Watchtower checks in every 5 minutes while it's on. Three missed check-ins means it isn't running (spec 40.5).
 NOT_RUNNING_AFTER = timedelta(minutes=15)
 _DRIVE_HOSTS = ("drive.google.com", "docs.google.com")
+DOWNLOAD_KEYS = ("download_link", "download_version", "download_notes")
 _DRIVE_FILE = (re.compile(r"/file/d/([\w-]+)"), re.compile(r"[?&]id=([\w-]+)"))
 
 
@@ -57,7 +58,8 @@ def checked(change: dict[str, Any]) -> dict[str, Any]:
     file_id = drive_file_id(link)
     if link and file_id is None:
         raise Unprocessable("That isn't a Google Drive file link.")
-    return {**change, "download_link": f"https://drive.google.com/file/d/{file_id}/view" if file_id else None}
+    notes = " ".join((change.get("download_notes") or "").split())
+    return {**change, "download_link": f"https://drive.google.com/file/d/{file_id}/view" if file_id else None, "download_version": change.get("download_version") or None, "download_notes": notes or None}
 
 
 def drive_file_id(link: str | None) -> str | None:

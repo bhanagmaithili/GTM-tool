@@ -61,8 +61,8 @@ async def _apply_company_update(session, company: Company, update_data: dict, ch
     if sdr_update_requested:
         await sync_company_sdr_assignment_to_contacts(session, company, previous_sdr_id)
     if "assigned_to_id" in update_data:
-        # Its deals with no owner take the new AE (spec 45).
-        await deal_owners.follow_account(session, company.id, datetime.utcnow(), changed_by_id)
+        # Its deals with no owner take the new AE, and its live deals the same AE (spec 45 and 45.5).
+        await deal_owners.follow_account(session, company.id, datetime.utcnow(), changed_by_id, sync_live=True)
     # Keep the disable cascade identical to the account-sourcing update path:
     # both routes can park an account, so both must stop its outreach.
     if (

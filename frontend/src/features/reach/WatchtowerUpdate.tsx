@@ -27,7 +27,7 @@ export function WatchtowerUpdateSteps({ mine }: { mine: SendForMe }) {
           <p className="text-xs text-fg-muted">Download didn't start? Ask an admin to share the Watchtower file with Beacon.li.</p>
         </>
       ) : (
-        <p className="text-xs text-fg-muted">There's no download link set yet. Ask an admin to add it in Settings, under LinkedIn sending.</p>
+        <p className="text-xs text-fg-muted">No download link yet. Ask an admin.</p>
       )}
     </div>
   );

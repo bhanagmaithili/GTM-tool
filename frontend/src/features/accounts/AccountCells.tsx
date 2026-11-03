@@ -8,6 +8,7 @@ import type { AccountListItem, AccountOptions, PersonRef, TeamMember } from "@/s
 import { isApiError } from "@/shared/api/http";
 import { assignAccount } from "@/shared/api/legacy";
 import { formatNumber } from "@/shared/lib/format";
+import { FORMER_USER } from "@/shared/lib/owners";
 import { Avatar, Person, PersonPicker, Popover, PopoverContent, PopoverTrigger, Tag, Tooltip, toast } from "@/shared/ui";
 import { INTENT_LABELS, labelFor, statusColor } from "./labels";
 import { useRefreshAccounts } from "./useRefreshAccounts";
@@ -129,6 +130,8 @@ export function TeamCell({ account, team, canAssign, marketing }: { account: Pic
       <TeamAvatar accountId={account.id} role="ae" person={account.owner} team={team} canAssign={canAssign} marketing={marketing} />
       <TeamAvatar accountId={account.id} role="sdr" person={account.sdr} team={team} canAssign={canAssign} marketing={marketing} />
       {!account.owner && !account.sdr ? <span className="ml-1 text-xs whitespace-nowrap text-warning">No owner</span> : null}
+      {/* Someone who's left (spec 45.5): said in words, as initials alone don't say it. */}
+      {account.owner?.name === FORMER_USER ? <span className="ml-1 text-xs whitespace-nowrap text-warning">AE: {FORMER_USER}</span> : null}
     </span>
   );
 }

@@ -70,7 +70,12 @@ async def overview(session: AsyncSession, *, can_edit: bool, now: datetime) -> S
             waiting=waiting.get(user.id, 0), last_poll_at=rep.last_poll_at if rep else None, paused_until=rep.paused_until if rep and rep.paused_until and rep.paused_until > now else None, pause_reason=rep.pause_reason if rep and rep.paused_until and rep.paused_until > now else None, timezone_set=rep.timezone_set if rep else None, timezone_seen=rep.timezone if rep else None, any_hours=rep.any_hours if rep else False, warnings=warnings.get(user.id, []),
             version=versions.number_of(rep.last_client) if rep else None, update_required=send_settings.needs_update(limits, rep),
         ))  # fmt: skip
-    return SendOverview(can_edit=can_edit, limits=SendLimits(**{key: limits[key] for key in SendLimits.model_fields}), hard_max={**HARD_MAX, "min_delay_s": MIN_DELAY_FLOOR}, people=people)
+    saver = await session.get(UserRecord, uuid.UUID(limits["download_saved_by"])) if limits.get("download_saved_by") else None
+    return SendOverview(
+        can_edit=can_edit, limits=SendLimits(**{key: limits[key] for key in SendLimits.model_fields}), hard_max={**HARD_MAX, "min_delay_s": MIN_DELAY_FLOOR}, people=people,
+        download_url=send_settings.download_url(limits), download_saved_by=PersonRef(id=saver.id, name=saver.name) if saver else None,
+        download_saved_at=datetime.fromisoformat(limits["download_saved_at"]) if limits.get("download_saved_at") else None,
+    )  # fmt: skip
 
 
 async def for_me(session: AsyncSession, rep_id: uuid.UUID, now: datetime) -> SendForMe:
@@ -81,9 +86,11 @@ async def for_me(session: AsyncSession, rep_id: uuid.UUID, now: datetime) -> Sen
     paused = rep.paused_until if rep and rep.paused_until and rep.paused_until > now else None
     quiet = rep is None or rep.last_poll_at is None or now - rep.last_poll_at > NO_POLL_NUDGE
     update = send_settings.needs_update(limits, rep)
+    latest = limits.get("download_version")
     return SendForMe(
         on=on, connected=send_settings.has_watchtower(rep), mode=rep.mode if rep else "auto", approved=approved, open_linkedin=on and approved > 0 and paused is None and quiet and not update and send_settings.in_hours(limits, rep, now), paused_until=paused,
         update_required=update, min_version=limits["min_version"], version=versions.number_of(rep.last_client) if rep else None, download_url=send_settings.download_url(limits),
+        latest_version=latest, whats_new=limits.get("download_notes"), update_available=not update and bool(latest) and versions.older_than(rep.last_client if rep else None, latest),
     )  # fmt: skip
 
 

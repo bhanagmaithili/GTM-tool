@@ -373,6 +373,9 @@ class DealUpdate(SQLModel):
     # one). Popped before the row is written; ignored without a stage change.
     reason: Optional[str] = None
     reason_detail: Optional[str] = None
+    # Not a column either: a new AE or SDR on a live deal goes on its account and the account's other
+    # live deals too (spec 45.5). False when the person chose "Only this deal".
+    also_account: bool = True
     # The stage note a move into a stage that needs one has to carry (gtm.modules.deals.stage_notes.StageNoteIn).
     stage_note: Optional[dict[str, Any]] = None
 
