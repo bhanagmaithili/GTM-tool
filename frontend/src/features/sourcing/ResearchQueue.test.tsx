@@ -20,6 +20,8 @@ vi.mock("@/shared/session/preferences", async () => {
   const { useState } = await import("react");
   return { usePreference: (_key: string, initial: unknown) => useState(initial) };
 });
+// Route to Partnerships is offered only to people who work there; these tests are about Sales review.
+vi.mock("@/shared/session/me", () => ({ useCan: () => false }));
 vi.mock("./useRefreshSourcing", () => ({ useRefreshSourcing: () => vi.fn(), reportResult: vi.fn(), reportError: vi.fn() }));
 vi.mock("@/shared/api/generated/sourcing/sourcing", () => ({
   useListSourcingQueue: (params: Record<string, unknown>) => {

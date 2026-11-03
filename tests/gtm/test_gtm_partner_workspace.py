@@ -278,12 +278,14 @@ async def test_a_partner_deal_owner_never_becomes_the_sales_account_owner(db_ses
 
 
 async def test_assigning_a_partner_queue_row_never_writes_the_sales_owner_or_starts_sales_outreach(db_session):
-    """On production today the tick writes ``companies.assigned_to_id`` and starts a sales campaign for any assigned row."""
+    """The sales tick wrote ``companies.assigned_to_id`` and started a sales campaign for any assigned row. A partner row's
+    assignee is Partnerships' own owner (step 3): written on its partner row, never on the company or its sales outreach."""
     from app.tasks.sourcing import sync_assignments
     from gtm.modules.sourcing import backlog
     from tests.gtm.test_gtm_sourcing_backlog import actor_for, add, backlog_row
 
     ae = await make_user(db_session, role="ae", name="Ada AE", email="ada@beacon.test")
+    await _grant(db_session, ae)  # A partner row goes to someone on the partnerships team.
     admin = actor_for(await make_user(db_session, role="admin", name="Annie"))
     existing = await make_account(db_session, name="Westernacher", domain="westernacher.com")
     row, sales_row = await add(
@@ -299,6 +301,9 @@ async def test_assigning_a_partner_queue_row_never_writes_the_sales_owner_or_sta
     db_session.expire_all()
     company = await db_session.get(AccountRecord, existing)
     assert company.assigned_to_id is None and company.assigned_rep is None
-    assert (await db_session.get(row_class, row_id)).assign_synced_at is None
+    # Synced on the partner side, so the sales tick never picks it up.
+    assert (await db_session.get(row_class, row_id)).assign_synced_at is not None
+    partner_owner = (await db_session.execute(text("SELECT ae_id FROM company_workspace WHERE company_id = :c AND workspace = 'partner'"), {"c": existing})).scalar_one()
+    assert partner_owner == ae
     titles = (await db_session.execute(text("SELECT title FROM notifications WHERE user_id = :u"), {"u": ae})).scalars().all()
     assert titles == ["New account: Sales Co"]
