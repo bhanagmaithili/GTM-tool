@@ -108,6 +108,7 @@ export const PARTNER_NAV: NavGroup[] = [
       { label: "Sequences", icon: Repeat, to: "/partners/sequences" },
     ],
   },
+  { label: "Insights", items: [{ label: "Day review", icon: CalendarCheck, to: "/partners/day-review", capability: "view_day_review" }] },
 ];
 
 // Partner pages are only for the partnerships team (spec 46.1), so Sales never lists one.

@@ -161,7 +161,7 @@ export default function App() {
                     <Route path="prospecting" element={<ProspectsRedirect />} />
                     <Route path="review-send" element={<SalesPage><ReviewSendPage key="sales" /></SalesPage>} />
                     <Route path="training" element={<TrainingLibraryPage />} />
-                    <Route path="day-review" element={<DayReviewPage />} />
+                    <Route path="day-review" element={<SalesPage><DayReviewPage key="sales" /></SalesPage>} />
                     <Route path="sequences" element={<SalesPage><SequencesPage key="sales" /></SalesPage>} />
                     <Route path="sequences/:id" element={<SalesPage><SequencePage key="sales" /></SalesPage>} />
                     <Route
@@ -224,6 +224,7 @@ export default function App() {
                     <Route path="partners/review-send" element={<PartnerPage><ReviewSendPage key="partner" /></PartnerPage>} />
                     <Route path="partners/sequences" element={<PartnerPage><SequencesPage key="partner" /></PartnerPage>} />
                     <Route path="partners/sequences/:id" element={<PartnerPage><SequencePage key="partner" /></PartnerPage>} />
+                    <Route path="partners/day-review" element={<PartnerPage><DayReviewPage key="partner" /></PartnerPage>} />
                     <Route path="sales-analytics" element={<AnalyticsPage />} />
                     <Route
                       path="sales-analytics/:tab"
