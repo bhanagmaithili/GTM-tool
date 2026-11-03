@@ -6,3 +6,6 @@ const OWNER_ROLES = new Set(["ceo", "superadmin", "admin", "sales_head", "ae", "
 export function canOwn(person: { role?: string | null }): boolean {
   return person.role === undefined || OWNER_ROLES.has((person.role ?? "").toLowerCase());
 }
+
+/** What the server calls an owner who's been deactivated or isn't in the CRM any more (gtm/modules/deals/owners.py, spec 45.5). */
+export const FORMER_USER = "Former user";

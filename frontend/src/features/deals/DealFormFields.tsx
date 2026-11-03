@@ -36,6 +36,8 @@ export function DealFormFields({ form, setForm, options, team, tried, stageLabel
   const error = (missing: boolean) => (tried && missing ? "Required" : undefined);
   const mql = isMqlStage(stageLabel);
   const people = (team ?? []).filter(canOwn).map((member) => ({ value: member.id, label: member.name }));
+  // An SDR can only be an SDR (spec 45.5).
+  const aes = (team ?? []).filter((member) => canOwn(member) && member.role !== "sdr").map((member) => ({ value: member.id, label: member.name }));
 
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -61,7 +63,7 @@ export function DealFormFields({ form, setForm, options, team, tried, stageLabel
       </Field>
       <Field label="AE" error={error(!form.ae)}>
         <Select value={form.ae} onChange={(event) => set({ ae: event.target.value })}>
-          <Choices values={people} empty="Pick the AE" />
+          <Choices values={aes} empty="Pick the AE" />
         </Select>
       </Field>
       <Field label="SDR" error={error(!form.sdr)}>

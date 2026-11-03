@@ -8,6 +8,7 @@ import { InlineEdit, Select, Tag } from "@/shared/ui";
 import { ChoicesField, DateField, OwnerField, Row, Section, TagsField } from "./DealFields";
 import { chosenSources, isChosenSource, sourceLabel } from "./dealSignals";
 import { addToAccount } from "./useMoveDeal";
+import { useOwnerSync } from "./useOwnerSync";
 import type { SaveDeal } from "./useDealPatch";
 
 interface Props {
@@ -21,6 +22,7 @@ interface Props {
 /** Everything about the deal, edited in place; each change saves on its own. */
 export function DealDetailsPanel({ deal, options, team, canEdit, save }: Props) {
   const readOnly = !canEdit;
+  const owners = useOwnerSync(deal, team, save);
   const pick = (field: "priority_tag" | "geography" | "meeting_booked_with" | "meeting_booked_from", label: string, list: { value: string; label: string }[] | undefined, value: string | null, empty = "Not set") => (
     <Row label={label}>
       <InlineEdit kind="select" label={label} emptyLabel={empty} value={value} options={list} display={value ? labelOf(list, value) : undefined} readOnly={readOnly} onSave={(next) => save({ [field]: next })} />
@@ -45,11 +47,12 @@ export function DealDetailsPanel({ deal, options, team, canEdit, save }: Props) 
           )}
         </Row>
         <Row label="AE">
-          <OwnerField label="AE" role="ae" person={deal.owner} team={team} readOnly={readOnly} onPick={(id) => save({ assigned_to_id: id })} />
+          <OwnerField label="AE" role="ae" person={deal.owner} team={team} readOnly={readOnly} onPick={(id) => owners.pick("assigned_to_id", id)} />
         </Row>
         <Row label="SDR">
-          <OwnerField label="SDR" role="sdr" person={deal.sdr} team={team} readOnly={readOnly} onPick={(id) => save({ sdr_id: id })} />
+          <OwnerField label="SDR" role="sdr" person={deal.sdr} team={team} readOnly={readOnly} onPick={(id) => owners.pick("sdr_id", id)} />
         </Row>
+        {owners.dialog}
       </Section>
 
       <Section title="Money and dates">

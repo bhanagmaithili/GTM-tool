@@ -107,6 +107,8 @@ export interface DealWrite {
   qualification_reason?: string | null;
   /** Merged key by key on the server, so two people's MEDDPICC edits don't collide. */
   qualification?: Record<string, unknown>;
+  /** False when a new AE or SDR on a live deal goes on this deal only, not its account and other live deals (spec 45.5). */
+  also_account?: boolean;
 }
 
 export function updateDeal(dealId: string, patch: DealWrite) {

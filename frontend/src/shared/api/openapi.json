@@ -10855,6 +10855,12 @@
             ],
             "title": "Next Step Updated At"
           },
+          "other_live_deals": {
+            "default": 0,
+            "description": "The account's other live deals, which take it as well.",
+            "title": "Other Live Deals",
+            "type": "integer"
+          },
           "owner": {
             "anyOf": [
               {
@@ -10865,6 +10871,12 @@
               }
             ],
             "description": "The AE."
+          },
+          "owner_follows_account": {
+            "default": false,
+            "description": "It's live and on an account, so a new AE or SDR here goes on the account too (spec 45.5).",
+            "title": "Owner Follows Account",
+            "type": "boolean"
           },
           "priority": {
             "anyOf": [
