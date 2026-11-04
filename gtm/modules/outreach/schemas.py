@@ -397,5 +397,3 @@ class OutreachSettingsView(OutreachSettings):
     can_edit: bool
     templates: list[TemplateOption]
     stages: list[StageOption]
-
-
