@@ -10,11 +10,11 @@ import type { EngagementTouchWho } from './engagementTouchWho';
 
 export interface EngagementTouch {
   at: string;
-  /** email, call, meeting, linkedin or whatsapp. */
+  /** email, call, meeting, calendar, linkedin or whatsapp. */
   channel: string;
   /** What it said: the subject, the summary or the meeting's title. */
   detail: EngagementTouchDetail;
-  /** email_sent, reply, call, conversation, meeting, no_show, linkedin or whatsapp. */
+  /** email_sent, reply, call, conversation, meeting, no_show, calendar, linkedin or whatsapp. */
   kind: string;
   /** What happened: "Email sent", "Email from them", "Conversation", "Meeting held"… */
   label: string;

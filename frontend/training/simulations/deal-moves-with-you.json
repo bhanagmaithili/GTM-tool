@@ -1,0 +1,31 @@
+{
+  "id": "deal-moves-with-you",
+  "title": "Working a deal: the next best action",
+  "personas": [
+    "ae",
+    "sdr",
+    "admin"
+  ],
+  "feature": "deals",
+  "spec_sections": [],
+  "release": "v4.34-deal-p0",
+  "version": "v4.34-deal-p0",
+  "duration_min": 1,
+  "sandbox": "deal_p0_v1",
+  "routes": [
+    "/deals/00000000-0000-4000-8000-000000000071"
+  ],
+  "summary": "The deal note's next best action sits beside Next step on the deal's Overview.",
+  "learned": [
+    "Where the next best action is, and making it the next step"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/deals/00000000-0000-4000-8000-000000000071",
+      "target": "deal-next-best-action",
+      "text": "The deal note's next best action is at the top of Overview, beside Next step. Make it the next step copies it there, where it gets a due date and a reminder.",
+      "action": "next"
+    }
+  ]
+}

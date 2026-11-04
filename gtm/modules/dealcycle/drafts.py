@@ -17,7 +17,7 @@ from gtm.integrations.gmail import Gmail, GmailError, build_raw, plain_links, wi
 from gtm.integrations.google_workspace import GoogleError, TokenSource, Workspace
 from gtm.modules.dealcycle import acknowledge, copies, guards, intake, ladder, reading, repoint, singles, store, tell
 from gtm.modules.dealcycle.models import DealDocumentRecord, DealDraftRecord
-from gtm.modules.dealcycle.vocabulary import APPROVED, DOC_APPROVED, DOC_PENDING, DOC_READY, DOC_SKIPPED, DRAFT, EMAIL, FAILED, INVITE, ITEM_DRAFT, NEEDS_PRICING, OPEN_DRAFTS, SENDING, SENT, SKIPPED
+from gtm.modules.dealcycle.vocabulary import APPROVED, DOC_APPROVED, DOC_PENDING, DOC_READY, DOC_SKIPPED, DRAFT, EMAIL, FAILED, INVITE, ITEM_DRAFT, NEEDS_PRICING, OPEN_DRAFTS, SENDING, SENT, SENT_GMAIL, SKIPPED
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.linkedin_send import settings as linkedin_settings
 from gtm.modules.outreach import own_mailbox
@@ -198,6 +198,17 @@ async def skip(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, now: da
     row.status, row.updated_at = SKIPPED, now
     await ladder.resolve(session, ITEM_DRAFT, str(row.id), now)
     await tell.clear_bells(session, f"pricing:{row.id}", now)
+    await session.commit()
+    return row
+
+
+async def reopen(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, now: datetime) -> DealDraftRecord:
+    """An email from the rep's mailbox took it as done (dealcycle.emails), and it wasn't: it's waiting again, with a fresh clock."""
+    row, _ = await _draft(session, actor, draft_id)
+    if row.status != SENT_GMAIL:
+        raise Conflict("Only a draft an email took as done can be reopened.")
+    row.status = NEEDS_PRICING if row.pricing_required and row.pricing_approved_at is None else DRAFT
+    row.cleared_by_activity_id, row.updated_at = None, now
     await session.commit()
     return row
 

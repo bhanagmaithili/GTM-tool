@@ -1,0 +1,159 @@
+{
+  "me": {
+    "role": "ae",
+    "is_admin": false
+  },
+  "reads": {
+    "/api/v2/deals/options": {
+      "stages": [
+        {
+          "id": "demo_scheduled",
+          "label": "Demo scheduled",
+          "group": "active",
+          "color": "blue"
+        },
+        {
+          "id": "demo_done",
+          "label": "Demo done",
+          "group": "active",
+          "color": "blue"
+        }
+      ],
+      "close_reasons": [],
+      "meddpicc_levels": [
+        {
+          "value": "0",
+          "label": "Not started"
+        },
+        {
+          "value": "1",
+          "label": "Identified"
+        },
+        {
+          "value": "2",
+          "label": "Validated"
+        },
+        {
+          "value": "3",
+          "label": "Confirmed"
+        }
+      ],
+      "meddpicc_definitions": [],
+      "meddpicc_dimensions": []
+    },
+    "/api/v2/deals/{id}": {
+      "id": "00000000-0000-4000-8000-000000000071",
+      "name": "Acme Payroll - Beacon",
+      "stage": "demo_scheduled",
+      "company_id": "00000000-0000-4000-8000-000000000041",
+      "account": {
+        "id": "00000000-0000-4000-8000-000000000041",
+        "name": "Acme Payroll",
+        "domain": "acmepayroll.example"
+      },
+      "value": 48000,
+      "currency": "USD",
+      "forecast_category": "pipeline",
+      "days_in_stage": 4,
+      "stall_threshold_days": null,
+      "stalled": false,
+      "close_date": null,
+      "close_date_est": null,
+      "close_reason": null,
+      "close_reason_detail": null,
+      "commit": false,
+      "contact_count": 2,
+      "created_at": "2026-10-20T10:00:00Z",
+      "updated_at": "2026-11-03T15:00:00Z",
+      "description": null,
+      "engagement": null,
+      "external_source": null,
+      "first_year_acv": null,
+      "founder_role": null,
+      "geography": null,
+      "health": null,
+      "health_score": null,
+      "is_marketing_lead": false,
+      "journey": [],
+      "last_activity_at": "2026-11-03T15:00:00Z",
+      "marketing_source": null,
+      "meddpicc": {
+        "score": null,
+        "green": 0,
+        "yellow": 0,
+        "red": 1,
+        "forecast_category": "pipeline",
+        "blockers": [
+          "Identify pain"
+        ],
+        "yellows": [],
+        "dimensions": [
+          {
+            "key": "identify_pain",
+            "label": "Identify pain",
+            "level": 0,
+            "flag": "red",
+            "scored": true,
+            "notes": null,
+            "summary": "Go-lives take a quarter; two consultants a year on rework.",
+            "contact_name": "Dana Lee",
+            "ai_reason": null,
+            "ai_confidence": null,
+            "updated_at": "2026-11-03T15:00:00Z",
+            "supports": null,
+            "supports_sources": [],
+            "supports_why": null
+          }
+        ]
+      },
+      "meddpicc_score": null,
+      "meeting_booked_from": null,
+      "meeting_booked_with": null,
+      "next_step": "Send the security pack",
+      "next_step_due_at": null,
+      "next_step_updated_at": null,
+      "owner": {
+        "id": "00000000-0000-4000-8000-000000000011",
+        "name": "Ada Rep"
+      },
+      "priority": null,
+      "qualification_reason": null,
+      "region": "NA",
+      "sdr": null,
+      "source": null,
+      "stakeholders": [],
+      "tags": [],
+      "use_case": []
+    },
+    "/api/v2/deal-cycle/deals/{id}": {
+      "deal_id": "00000000-0000-4000-8000-000000000071",
+      "watch_flags": [],
+      "note": {
+        "stands": "Demo booked for Tuesday.",
+        "next_action": "Ask Dana who else signs off before Tuesday's demo"
+      },
+      "note_at": "2026-11-03T16:00:00Z",
+      "brief": null,
+      "highlights": null,
+      "attendees": [],
+      "brief_at": null,
+      "assessment": null,
+      "assessed_at": null,
+      "suggested_updates": [],
+      "prep": null,
+      "answers": [],
+      "alerts": [],
+      "commitments": [],
+      "meetings": [],
+      "qualified_status": null,
+      "qualified_due_at": null,
+      "qualified_reason": null,
+      "loss_review": null,
+      "loss_review_confirmed_at": null,
+      "open_cards": 0,
+      "refreshing": false,
+      "can_refresh": true,
+      "studio_ready": true
+    }
+  }
+}

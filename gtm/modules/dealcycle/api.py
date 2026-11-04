@@ -53,6 +53,12 @@ async def skip_deal_draft(draft_id: uuid.UUID, session: DbSession, actor: Curren
     await drafts.skip(session, actor, draft_id, utc_now_naive())
 
 
+@router.post("/drafts/{draft_id}/reopen", **_NO_CONTENT)
+async def reopen_deal_draft(draft_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> None:
+    """Put back a draft that an email from the rep's own mailbox took as done."""
+    await drafts.reopen(session, actor, draft_id, utc_now_naive())
+
+
 @router.post("/drafts/{draft_id}/approve-pricing", **_NO_CONTENT)
 async def approve_deal_draft_pricing(draft_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> None:
     await drafts.approve_pricing(session, actor, draft_id, utc_now_naive())

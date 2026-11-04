@@ -18,6 +18,14 @@ class CycleAttachment(BaseModel):
     reason: str | None = None
 
 
+class EmailProof(BaseModel):
+    """The email that did a deal-cycle item's job, opened from the deal's Emails tab."""
+
+    activity_id: uuid.UUID
+    subject: str | None
+    at: UtcDatetime
+
+
 class CycleCard(BaseModel):
     """One thing on the Deal cycle tab: a message, an invite or a document."""
 
@@ -58,6 +66,7 @@ class CycleCard(BaseModel):
     copied_note: str | None = Field(None, description='"<SDR> sends this; you\'re copied", on an acknowledge-only card.')
     acknowledged_by: str | None = Field(None, description="Who acknowledged it (the deal's AE), shown on the SDR's card.")
     acknowledged_at: UtcDatetime | None = None
+    cleared_by: EmailProof | None = Field(None, description="Status sent_gmail: the email from the rep's own mailbox that did it. Reopen puts it back.")
     created_at: UtcDatetime
 
 
@@ -83,6 +92,7 @@ class CommitmentView(BaseModel):
     status: str
     overdue: bool
     source: str | None
+    done_by: EmailProof | None = Field(None, description="The email that kept it, when an email did.")
 
 
 class MeetingView(BaseModel):

@@ -1392,6 +1392,77 @@ export const useRegenerateDealDraft = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * Put back a draft that an email from the rep's own mailbox took as done.
+ * @summary Reopen Deal Draft
+ */
+export const getReopenDealDraftUrl = (draftId: string,) => {
+
+
+  
+
+  return `/api/v2/deal-cycle/drafts/${draftId}/reopen`
+}
+
+export const reopenDealDraft = async (draftId: string, options?: RequestInit): Promise<void> => {
+  
+  return apiFetch<void>(getReopenDealDraftUrl(draftId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getReopenDealDraftMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reopenDealDraft>>, TError,{draftId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reopenDealDraft>>, TError,{draftId: string}, TContext> => {
+
+const mutationKey = ['reopenDealDraft'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reopenDealDraft>>, {draftId: string}> = (props) => {
+          const {draftId} = props ?? {};
+
+          return  reopenDealDraft(draftId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReopenDealDraftMutationResult = NonNullable<Awaited<ReturnType<typeof reopenDealDraft>>>
+    
+    export type ReopenDealDraftMutationError = HTTPValidationError
+
+    /**
+ * @summary Reopen Deal Draft
+ */
+export const useReopenDealDraft = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reopenDealDraft>>, TError,{draftId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof reopenDealDraft>>,
+        TError,
+        {draftId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getReopenDealDraftMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary Skip Deal Draft
  */
 export const getSkipDealDraftUrl = (draftId: string,) => {

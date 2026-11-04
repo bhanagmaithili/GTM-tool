@@ -9,13 +9,13 @@ from sqlalchemy import and_, func, not_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
-from gtm.modules.dealcycle import acknowledge, contract, momentum, qualification, reading, repoint, store
+from gtm.modules.dealcycle import acknowledge, contract, emails, momentum, qualification, reading, repoint, store
 from gtm.modules.dealcycle.senders import sender_for
 from gtm.modules.dealcycle.models import CommitmentRecord, DealDocumentRecord, DealDraftRecord, DealStateRecord, MeetingStateRecord
 from gtm.modules.dealcycle.schemas import (
-    CommitmentView, CycleAttachment, CycleCard, CyclePage, DealCycleView, MeetingView, MyDeal, MyDealCycle, MyDecision, MyMeddpicc, MyMeeting, MyMissingNotes, SuggestedUpdate,
+    CommitmentView, CycleAttachment, CycleCard, CyclePage, DealCycleView, EmailProof, MeetingView, MyDeal, MyDealCycle, MyDecision, MyMeddpicc, MyMeeting, MyMissingNotes, SuggestedUpdate,
 )  # fmt: skip
-from gtm.modules.dealcycle.vocabulary import ACTIVE_RUN_STATES, DOC_FAILED, DOC_PENDING, DOC_READY, EMAIL, MISSING, OPEN, OPEN_DRAFTS, PUSH_TAGS, SENT, UNLISTED_PROMPTS, WHOLE_SLOTS, slot_for
+from gtm.modules.dealcycle.vocabulary import ACTIVE_RUN_STATES, DOC_FAILED, DOC_PENDING, DOC_READY, EMAIL, MISSING, OPEN, OPEN_DRAFTS, PUSH_TAGS, SENT, SENT_GMAIL, UNLISTED_PROMPTS, WHOLE_SLOTS, slot_for
 from gtm.modules.deals import stages as pipeline_settings
 from gtm.modules.meetings.work import hidden_ids, hold_ids
 from gtm.modules.deals.models import DealRecord
@@ -62,6 +62,10 @@ def _waiting_on(approvers: list[str], first_at: datetime | None, names: dict[str
     return names.get(who, who)
 
 
+def _proof(found: emails.Proof | None) -> EmailProof | None:
+    return EmailProof(activity_id=found.activity_id, subject=found.subject, at=found.at) if found else None
+
+
 def _mine(actor_id: uuid.UUID):
     return or_(DealRecord.assigned_to_id == actor_id, DealRecord.sdr_id == actor_id)
 
@@ -99,7 +103,8 @@ async def page(session: AsyncSession, actor: Actor, *, rep_id: uuid.UUID | None,
     drafts = (await session.execute(query)).all()
     failed = (await session.execute(select(_d, DealRecord).join(DealRecord, DealRecord.id == _d.deal_id).where(DealRecord.deleted_at.is_(None), _d.status.in_(("approved", "sending", "failed")), who).order_by(_d.updated_at.desc()).limit(30))).all()
     docs = (await session.execute(select(_doc, DealRecord).join(DealRecord, DealRecord.id == _doc.deal_id).where(DealRecord.deleted_at.is_(None), _doc.status.in_(DOC_OPEN), who).order_by(_doc.created_at.desc()).limit(50))).all()
-    sent = (await session.execute(select(_d, DealRecord).join(DealRecord, DealRecord.id == _d.deal_id).where(DealRecord.deleted_at.is_(None), _d.status == SENT, who).order_by(_d.sent_at.desc()).limit(SHOW_SENT))).all()
+    sent = (await session.execute(select(_d, DealRecord).join(DealRecord, DealRecord.id == _d.deal_id).where(DealRecord.deleted_at.is_(None), _d.status.in_((SENT, SENT_GMAIL)), who).order_by(func.coalesce(_d.sent_at, _d.updated_at).desc()).limit(SHOW_SENT))).all()
+    proof = await emails.proofs(session, {row.cleared_by_activity_id for row, _ in sent if row.cleared_by_activity_id})
     # The SDR's drafts are theirs to send: once the AE has seen one, or it's on its way, it leaves the AE's queue (spec 52).
     drafts = [(row, deal) for row, deal in drafts if not (row.acknowledged_at and deal.assigned_to_id == person and acknowledge.sdr_sends(row, deal))]
     failed = [(row, deal) for row, deal in failed if not (deal.assigned_to_id == person and acknowledge.sdr_sends(row, deal))]
@@ -130,6 +135,7 @@ async def page(session: AsyncSession, actor: Actor, *, rep_id: uuid.UUID | None,
             can_act=not only_reads and (actor.is_admin or actor.user_id in (deal.assigned_to_id, deal.sdr_id, who)), created_at=row.created_at,
             acknowledge_only=only_reads, copied_note=f"{sdr_first} sends this; you're copied" if only_reads else None,
             acknowledged_by=names.get(row.acknowledged_by_id) if row.acknowledged_by_id else None, acknowledged_at=row.acknowledged_at,
+            cleared_by=_proof(proof.get(row.cleared_by_activity_id)) if row.cleared_by_activity_id else None,
         )  # fmt: skip
 
     def doc_card(row: DealDocumentRecord, deal: DealRecord) -> CycleCard:
@@ -167,6 +173,7 @@ async def deal_view(session: AsyncSession, actor: Actor, deal_id: uuid.UUID, now
     user_names = dict((await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_(users)))).tuples().all()) if users else {}
     contact_names = {row.id: row.name for row in (await session.scalars(select(ProspectRecord).where(ProspectRecord.id.in_(contacts)))).all()} if contacts else {}
     meeting_rows = (await session.execute(select(MeetingStateRecord, meetings.c.title).join(meetings, meetings.c.id == MeetingStateRecord.meeting_id).where(MeetingStateRecord.deal_id == deal_id).order_by(MeetingStateRecord.scheduled_at.desc()).limit(10))).all()
+    kept_by = await emails.proofs(session, {row.done_activity_id for row in commitments if row.done_activity_id})
     open_drafts = await session.scalar(select(func.count()).select_from(_d).where(_d.deal_id == deal_id, _d.status.in_(OPEN_DRAFTS))) or 0
     open_docs = await session.scalar(select(func.count()).select_from(_doc).where(_doc.deal_id == deal_id, _doc.status == DOC_READY)) or 0
     running = await session.scalar(select(StudioRunRecord.id).where(StudioRunRecord.job_slot.in_(WHOLE_SLOTS), StudioRunRecord.status.in_(ACTIVE_RUN_STATES), StudioRunRecord.request["deal_id"].astext == str(deal_id)).limit(1))
@@ -178,6 +185,7 @@ async def deal_view(session: AsyncSession, actor: Actor, deal_id: uuid.UUID, now
         suggested_updates=[SuggestedUpdate(**item) for item in (state.suggested_updates or []) if item.get("status") == "open"] if state else [], prep=contract.unwrap_prep(state.prep) if state else None, answers=contract.newest_answers(state.answers or []) if state else [], alerts=(state.alerts or []) if state else [],
         commitments=[CommitmentView(
             id=row.id, owner_side=row.owner_side, owner=user_names.get(row.user_id) if row.user_id else contact_names.get(row.owner_contact_id), text=row.text, due_at=row.due_at, status=row.status, overdue=row.status == OPEN and row.due_at is not None and row.due_at < now, source=row.source,
+            done_by=_proof(kept_by.get(row.done_activity_id)) if row.done_activity_id else None,
         ) for row in commitments],
         meetings=[MeetingView(meeting_id=row.meeting_id, title=title, scheduled_at=row.scheduled_at, notes_state=row.notes_state, notes_source=row.notes_source, notes_url=row.notes_url, can_add_notes=row.notes_state in (MISSING,) or (row.notes_state == "waiting" and row.ends_at <= now)) for row, title in meeting_rows],
         qualified_status=state.qualified_status if state else None, qualified_due_at=state.qualified_due_at if state else None, qualified_reason=state.qualified_reason if state else None, loss_review=state.loss_review if state else None, loss_review_confirmed_at=state.loss_review_confirmed_at if state else None,

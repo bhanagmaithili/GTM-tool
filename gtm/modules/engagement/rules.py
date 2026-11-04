@@ -85,6 +85,12 @@ def _email(row: Any) -> list[Event]:
     return [Event(row.created_at, "client", "email", "reply", row.contact_id, row.id, rep_id=row.created_by_id)]
 
 
+def email_side(row: Any) -> Side | None:
+    """Whose an email row is by these rules: ours, theirs, or nobody's (bulk mail, between teammates, an open or a bounce)."""
+    found = _email(row)
+    return found[0].side if found else None
+
+
 def _both(at: datetime, contact_id: uuid.UUID | None, activity_id: uuid.UUID | None = None, meeting_id: uuid.UUID | None = None,
           rep_id: uuid.UUID | None = None, people: tuple[uuid.UUID, ...] = ()) -> list[Event]:  # fmt: skip
     return [Event(at, "rep", "meeting", "meeting", contact_id, activity_id, meeting_id, rep_id, people),
@@ -178,8 +184,9 @@ def from_meetings(rows: list[Any], now: datetime, emails: dict[str, uuid.UUID] |
         status = (meeting.status or "scheduled").lower()
         moved_at = getattr(meeting, "rep_moved_at", None)
         if moved_at is not None and moved_at <= now and status not in ("cancelled", "canceled"):
-            # Our side scheduled or moved it, or accepted their invite or proposed time: the rep's move.
-            events.append(Event(moved_at, "rep", "calendar", "calendar", meeting_id=meeting.id, rep_id=meeting.owner_user_id))
+            # Our side scheduled or moved it, or accepted their invite or proposed time: the rep's move. It carries no meeting,
+            # so nothing shows the meeting's title through it (some mailboxes are map-only).
+            events.append(Event(moved_at, "rep", "calendar", "calendar", rep_id=meeting.owner_user_id))
         if status in NOT_HELD and status != NO_SHOW:
             continue  # cancelled or moved: nothing, and no reason to hide a copy that was held
         if any(abs(meeting.scheduled_at - at) <= SAME_SLOT for at in kept):

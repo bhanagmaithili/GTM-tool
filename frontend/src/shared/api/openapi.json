@@ -9080,6 +9080,17 @@
       },
       "CommitmentView": {
         "properties": {
+          "done_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EmailProof"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The email that kept it, when an email did."
+          },
           "due_at": {
             "anyOf": [
               {
@@ -9774,6 +9785,17 @@
             },
             "title": "Cc",
             "type": "array"
+          },
+          "cleared_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EmailProof"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Status sent_gmail: the email from the rep's own mailbox that did it. Reopen puts it back."
           },
           "copied_note": {
             "anyOf": [
@@ -14460,6 +14482,39 @@
         "title": "EmailMessage",
         "type": "object"
       },
+      "EmailProof": {
+        "description": "The email that did a deal-cycle item's job, opened from the deal's Emails tab.",
+        "properties": {
+          "activity_id": {
+            "format": "uuid",
+            "title": "Activity Id",
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          }
+        },
+        "required": [
+          "activity_id",
+          "subject",
+          "at"
+        ],
+        "title": "EmailProof",
+        "type": "object"
+      },
       "EmailThread": {
         "properties": {
           "latest_at": {
@@ -15292,7 +15347,7 @@
             "type": "string"
           },
           "channel": {
-            "description": "email, call, meeting, linkedin or whatsapp.",
+            "description": "email, call, meeting, calendar, linkedin or whatsapp.",
             "title": "Channel",
             "type": "string"
           },
@@ -15309,7 +15364,7 @@
             "title": "Detail"
           },
           "kind": {
-            "description": "email_sent, reply, call, conversation, meeting, no_show, linkedin or whatsapp.",
+            "description": "email_sent, reply, call, conversation, meeting, no_show, calendar, linkedin or whatsapp.",
             "title": "Kind",
             "type": "string"
           },
@@ -57254,6 +57309,43 @@
         ]
       }
     },
+    "/api/v2/deal-cycle/drafts/{draft_id}/reopen": {
+      "post": {
+        "description": "Put back a draft that an email from the rep's own mailbox took as done.",
+        "operationId": "reopen_deal_draft",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draft_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Draft Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reopen Deal Draft",
+        "tags": [
+          "deal-cycle"
+        ]
+      }
+    },
     "/api/v2/deal-cycle/drafts/{draft_id}/skip": {
       "post": {
         "operationId": "skip_deal_draft",
@@ -57762,19 +57854,23 @@
             }
           },
           {
-            "description": "No touch for 7+, 14+ or 30+ days, or none ever.",
+            "description": "No touch for 7+, 14+ or 30+ days, none ever, or the card's tag (Engaged, Gone quiet, Chasing, Cooling). Any one chosen matches.",
             "in": "query",
             "name": "activity",
             "required": false,
             "schema": {
               "default": [],
-              "description": "No touch for 7+, 14+ or 30+ days, or none ever.",
+              "description": "No touch for 7+, 14+ or 30+ days, none ever, or the card's tag (Engaged, Gone quiet, Chasing, Cooling). Any one chosen matches.",
               "items": {
                 "enum": [
                   "7d",
                   "14d",
                   "30d",
-                  "none"
+                  "none",
+                  "engaged",
+                  "gone_quiet",
+                  "chasing",
+                  "cooling"
                 ],
                 "type": "string"
               },

@@ -11,7 +11,7 @@ import { NotesDialog } from "./NotesDialog";
 
 const api = vi.hoisted(() => ({
   view: null as unknown, mine: null as unknown, review: null as unknown, approve: vi.fn(() => Promise.resolve()), skip: vi.fn(() => Promise.resolve()), edit: vi.fn(() => Promise.resolve()), regenerate: vi.fn(() => Promise.resolve()), pricing: vi.fn(() => Promise.resolve()),
-  docApprove: vi.fn(() => Promise.resolve()), docSkip: vi.fn(() => Promise.resolve()), notes: vi.fn(() => Promise.resolve()), noShow: vi.fn(() => Promise.resolve()), refresh: vi.fn(() => Promise.resolve()), decide: vi.fn(() => Promise.resolve()), update: vi.fn(() => Promise.resolve()), commitment: vi.fn(() => Promise.resolve()), loss: vi.fn(() => Promise.resolve()), ask: vi.fn(() => Promise.resolve()), upload: vi.fn(() => Promise.resolve({ audio_id: "a1" })),
+  docApprove: vi.fn(() => Promise.resolve()), docSkip: vi.fn(() => Promise.resolve()), notes: vi.fn(() => Promise.resolve()), noShow: vi.fn(() => Promise.resolve()), refresh: vi.fn(() => Promise.resolve()), decide: vi.fn(() => Promise.resolve()), update: vi.fn(() => Promise.resolve()), commitment: vi.fn(() => Promise.resolve()), loss: vi.fn(() => Promise.resolve()), ask: vi.fn(() => Promise.resolve()), reopen: vi.fn(() => Promise.resolve()), upload: vi.fn(() => Promise.resolve({ audio_id: "a1" })),
 })); // prettier-ignore
 
 vi.mock("@/shared/api/generated/prospects/prospects", () => ({ useGetTheirTimes: () => ({ data: [{ email: "ana@initech.example", prospect_id: "p1", name: "Ana Lee", timezone: "America/New_York" }] }) }));
@@ -21,7 +21,7 @@ vi.mock("@/shared/api/legacy", () => ({ uploadStageNoteAudio: api.upload }));
 vi.mock("@/shared/session/me", async (load) => ({ ...(await load<object>()), useMe: () => ({ data: undefined }) }));
 vi.mock("@/shared/api/generated/deal-cycle/deal-cycle", () => ({
   approveDealDraft: api.approve, skipDealDraft: api.skip, editDealDraft: api.edit, regenerateDealDraft: api.regenerate, approveDealDraftPricing: api.pricing, approveDealDocument: api.docApprove, skipDealDocument: api.docSkip, approveDealDocumentPricing: api.pricing, regenerateDealDocument: api.regenerate,
-  addMeetingNotes: api.notes, markMeetingNoShow: api.noShow, refreshDealCycle: api.refresh, decideDealQualified: api.decide, decideDealUpdate: api.update, changeDealCommitment: api.commitment, confirmDealLossReview: api.loss, askDealUpdate: api.ask,
+  addMeetingNotes: api.notes, markMeetingNoShow: api.noShow, refreshDealCycle: api.refresh, decideDealQualified: api.decide, decideDealUpdate: api.update, changeDealCommitment: api.commitment, confirmDealLossReview: api.loss, askDealUpdate: api.ask, reopenDealDraft: api.reopen,
   useGetDealCycle: () => ({ data: api.view, isLoading: false, error: null }), getGetDealCycleQueryKey: () => ["cycle"], useGetMyDealCycle: () => ({ data: api.mine }), getGetMyDealCycleQueryKey: () => ["mine"], useGetDealMomentum: () => ({ data: [] }),
   useGetDayReview: () => ({ data: api.review, isLoading: false, error: null }), getGetDayReviewQueryKey: () => ["review"],
 })); // prettier-ignore
@@ -48,6 +48,17 @@ const view = (fields: Partial<DealCycleView> = {}): DealCycleView =>
 
 beforeEach(() => {
   for (const mock of [api.approve, api.skip, api.edit, api.regenerate, api.pricing, api.docApprove, api.docSkip, api.notes, api.noShow, api.refresh, api.decide, api.update, api.commitment, api.loss, api.ask]) mock.mockClear();
+});
+
+describe("a draft an email from the rep's mailbox did", () => {
+  it("names the email, links it on the deal, and reopens in one click", async () => {
+    const onChanged = vi.fn();
+    show(<DealCycleCard card={card({ status: "sent_gmail", cleared_by: { activity_id: "a9", subject: "Re: pricing", at: "2026-11-04T09:00:00Z" } })} onChanged={onChanged} />);
+    expect(screen.getByText("Sent from Gmail")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Re: pricing/ })).toHaveAttribute("href", "/deals/d1?tab=emails");
+    fireEvent.click(screen.getByRole("button", { name: /reopen/i }));
+    await waitFor(() => expect(api.reopen).toHaveBeenCalledWith("c1"));
+  });
 });
 
 describe("a card on the Deal cycle tab", () => {

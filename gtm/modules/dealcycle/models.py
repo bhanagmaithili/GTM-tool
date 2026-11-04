@@ -106,6 +106,8 @@ class DealDraftRecord(Base):
     replied_at: Mapped[datetime | None] = mapped_column(DateTime)
     positive_reply: Mapped[bool | None] = mapped_column(Boolean)
     meeting_booked_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # The email that did its job from the rep's own mailbox (status sent_gmail); the rep can reopen it (dealcycle.emails).
+    cleared_by_activity_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
@@ -159,6 +161,7 @@ class CommitmentRecord(Base):
     status: Mapped[str] = mapped_column(String(8), default="open")
     reminder_draft_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     task_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    done_activity_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))  # the email that kept it, when one did
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
@@ -205,6 +208,9 @@ class ReminderRecord(Base):
     clock_from: Mapped[datetime] = mapped_column(DateTime)
     steps_sent: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list)
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # The email that cleared it, as proof, and how ("draft", "commitment", "answered", "touched").
+    resolved_by_activity_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    resolved_reason: Mapped[str | None] = mapped_column(String(32))
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 
