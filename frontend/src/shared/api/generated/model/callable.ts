@@ -13,6 +13,7 @@ import type { CallablePhone } from './callablePhone';
 import type { CallableSequenceStatus } from './callableSequenceStatus';
 import type { CallableStatus } from './callableStatus';
 import type { CallableTimezone } from './callableTimezone';
+import type { CallableTimezoneSource } from './callableTimezoneSource';
 import type { CallableTitle } from './callableTitle';
 
 /**
@@ -30,5 +31,7 @@ export interface Callable {
   sequence_status: CallableSequenceStatus;
   status: CallableStatus;
   timezone: CallableTimezone;
+  /** verified, inferred or fallback (spec 53.6). A fallback is Time zone unknown, and never blocks a call. */
+  timezone_source?: CallableTimezoneSource;
   title: CallableTitle;
 }

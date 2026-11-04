@@ -799,6 +799,16 @@ _UPLOADED_TIMEZONE_TO_IANA: dict[str, str] = {
 }
 
 
+def _timezone_source(uploaded: str | None, zone: str | None, phone: str | None) -> str | None:
+    if not zone:
+        return None
+    if uploaded:
+        return "verified"
+    from gtm.modules.prospects.zone_trust import FALLBACK, INFERRED, legacy_default
+
+    return FALLBACK if legacy_default(zone, phone) else INFERRED
+
+
 def _normalize_uploaded_timezone(value: str) -> str | None:
     cleaned = re.sub(r"\s+", " ", (value or "").strip())
     if not cleaned:
@@ -957,6 +967,8 @@ def row_to_contact_fields(row: dict[str, str], company_fields: dict[str, Any]) -
         "personalization_notes": personalization_notes,
         "talking_points": talking_points or None,
         "timezone": inferred_timezone,
+        # Spec 53.6: a zone the upload gave is a person's word; anything worked out is inferred, or a fallback default.
+        "timezone_source": _timezone_source(uploaded_timezone, inferred_timezone, phone),
         "enrichment_data": {
             "source": "upload",
             "raw_row": {key: value for key, value in row.items() if _has_nonempty_text(value)},

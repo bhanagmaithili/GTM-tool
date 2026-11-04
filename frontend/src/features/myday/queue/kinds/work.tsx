@@ -74,7 +74,7 @@ function callbackParts(item: ItemOf<"callback">, ctx: RowContext): RowParts {
         {[person.title, followUp.note ? `Last time: ${followUp.note}` : null].filter(Boolean).join(" · ")}
         {person.timezone ? (
           <span className="ml-1.5">
-            <LocalTime timezone={person.timezone} now={ctx.now} />
+            <LocalTime timezone={person.timezone} source={person.timezone_source} now={ctx.now} />
           </span>
         ) : null}
       </>

@@ -3,6 +3,7 @@ import { DAY, type DayPersona } from "../roleConfig";
 import { dealRows, qualifyRows } from "./dealRows";
 import { bucketFor, rank, type RankFacts } from "./rank";
 import type { AgentName, ItemOf, QueueItem, QueueKind, QueueVerb, ReviewerCounts } from "./types";
+import { hoursFirst } from "@/shared/lib/zones";
 
 export interface QueueInput {
   day: MyDay;
@@ -214,20 +215,23 @@ export interface Dial {
   name: string;
   phone: string | null;
   cadenceTaskId?: string;
+  timezone?: string | null;
+  timezone_source?: string | null;
 }
 
 export function dialOf(item: QueueItem): Dial | null {
   if (!item.callable?.phone) return null;
-  return { prospectId: item.callable.id, name: item.callable.name, phone: item.callable.phone, cadenceTaskId: item.kind === "step" ? item.source.id : undefined };
+  return { prospectId: item.callable.id, name: item.callable.name, phone: item.callable.phone, cadenceTaskId: item.kind === "step" ? item.source.id : undefined, timezone: item.callable.timezone, timezone_source: item.callable.timezone_source };
 }
 
-/** Who "Start calling" runs through, in the queue's order, each person once. */
-export function dialList(items: QueueItem[]): Dial[] {
+/** Who "Start calling" runs through, each person once: those known to be in their hours first, then the rest in the queue's order. An unknown time zone is never left out. */
+export function dialList(items: QueueItem[], now: Date = new Date()): Dial[] {
   const seen = new Set<string>();
-  return items.flatMap((item) => {
+  const dials = items.flatMap((item) => {
     const dial = dialOf(item);
     if (!dial || seen.has(dial.prospectId)) return [];
     seen.add(dial.prospectId);
     return [dial];
   });
+  return hoursFirst(dials, (dial) => dial, now);
 }

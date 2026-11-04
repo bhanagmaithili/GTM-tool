@@ -95,16 +95,33 @@ export function ProspectStatusCell({ status, options, onEdit }: { status: string
   );
 }
 
-/** The time where the prospect is now, so reps call during working hours. */
-export function LocalTime({ timezone, now = new Date() }: { timezone: string | null; now?: Date }) {
+const TRUST_LABEL: Record<string, string> = { verified: "Verified", inferred: "Inferred" };
+const TRUST_HINT: Record<string, string> = { verified: "Set by a rep, or found with their city", inferred: "Worked out from where they are, their phone or their company's HQ" };
+
+/**
+ * The time where the prospect is now, so reps call during working hours, and how sure it is (spec 53.6). A zone that's only a
+ * default guess shows "Time zone unknown" with no clock, and is never called in or after their hours. It never blocks a call.
+ */
+export function LocalTime({ timezone, source, now = new Date() }: { timezone: string | null; source?: string | null; now?: Date }) {
   if (!timezone) return <Dash />;
+  if (source === "fallback") {
+    return (
+      <Tooltip content={`Only a default guess (${timezone}). Set their time zone to show their time.`}>
+        <span className="whitespace-nowrap text-fg-muted" data-tour="local-time-unknown">
+          Time zone unknown
+        </span>
+      </Tooltip>
+    );
+  }
   const clock = theirClock(timezone, now, false);
   // Not an IANA zone (an old free-text value): show it as stored.
   if (!clock) return <span className="text-fg-muted">{timezone}</span>;
+  const trust = source ? TRUST_LABEL[source] : undefined;
   return (
-    <Tooltip content={`${timezone} · ${clock.afterHours ? "outside" : "within"} 08:00 to 17:30 there`}>
-      <span className={cn("whitespace-nowrap tabular-nums", clock.afterHours ? "text-warning" : "text-fg")}>
+    <Tooltip content={`${timezone} · ${clock.afterHours ? "outside" : "within"} 08:00 to 17:30 there${source && TRUST_HINT[source] ? ` · ${TRUST_HINT[source]}` : ""}`}>
+      <span className={cn("whitespace-nowrap tabular-nums", clock.afterHours ? "text-warning" : "text-fg")} data-tour="local-time">
         {clock.time}, {clock.region}
+        {trust ? <span className="ml-1 text-[11px] text-fg-subtle">· {trust}</span> : null}
       </span>
     </Tooltip>
   );

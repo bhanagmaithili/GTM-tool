@@ -17,6 +17,7 @@ from gtm.modules.prospect_runs.vocabulary import CONFLICTS_KEY, PROSPECTING_KEY
 from gtm.modules.prospects import campaigns, followups, lifecycle, repo, summary
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.prospects.repo import ProspectFilters
+from gtm.modules.prospects import zone_trust
 from gtm.modules.prospects.timezones import their_zone
 from gtm.modules.prospects.schemas import (
     AccountRef,
@@ -117,6 +118,7 @@ def _item_fields(p: ProspectRecord, account: AccountRef | None, owner, sdr, call
         "persona": p.persona,
         "seniority": p.seniority,
         "timezone": p.timezone,
+        "timezone_source": zone_trust.source_of(p),
         "status": worked_out,
         "sequence_status": p.sequence_status,
         "call_disposition": p.call_disposition,

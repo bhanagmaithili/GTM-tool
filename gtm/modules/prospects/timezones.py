@@ -95,7 +95,13 @@ def _infer_from_region_text(text: str) -> Optional[str]:
 
 
 def infer_timezone_from_phone(phone: Optional[str]) -> Optional[str]:
-    """Return the strongest phone-derived IANA timezone, if available.
+    """Return the strongest phone-derived IANA timezone, if available (spec 53.6: with its trust, see ``phone_zone``)."""
+    return phone_zone(phone)[0]
+
+
+def phone_zone(phone: Optional[str]) -> tuple[Optional[str], bool]:
+    """The phone's zone, and whether it's only a default (spec 53.6 fallback): an unknown +1 area code, or a country
+    default for a country with several zones.
 
     libphonenumber handles NANP area codes and country metadata more reliably
     than a hand-maintained table. Mobile ranges can legitimately map to
@@ -104,7 +110,7 @@ def infer_timezone_from_phone(phone: Optional[str]) -> Optional[str]:
     """
     digits = _normalize_phone(phone)
     if not digits.startswith("+"):
-        return None
+        return None, False
 
     # Store the country's own canonical zone for single-zone calling codes.
     # libphonenumber sometimes returns an offset-equivalent representative
@@ -112,7 +118,7 @@ def infer_timezone_from_phone(phone: Optional[str]) -> Optional[str]:
     # for call timing but misleading in prospect data and filters.
     code = _match_country_code(digits)
     if code and code not in MULTI_ZONE_COUNTRIES:
-        return COUNTRY_CODE_TO_ZONE[code]
+        return COUNTRY_CODE_TO_ZONE[code], False
 
     try:
         parsed = phonenumbers.parse(digits, None)
@@ -123,19 +129,16 @@ def infer_timezone_from_phone(phone: Optional[str]) -> Optional[str]:
                 if zone and zone != "Etc/Unknown"
             )
             if len(zones) == 1:
-                return zones[0]
+                return zones[0], False
     except phonenumbers.NumberParseException:
         pass
 
     if code == "+1":
-        return _infer_from_nanp(digits)
-    if code == "+61":
-        return "Australia/Sydney"
-    if code == "+55":
-        return "America/Sao_Paulo"
-    if code == "+7":
-        return "Europe/Moscow"
-    return None
+        area = digits.removeprefix("+1")[:3]
+        return NANP_AREA_CODE_ZONE.get(area, NANP_DEFAULT), area not in NANP_AREA_CODE_ZONE
+    if code in COUNTRY_DEFAULTS:
+        return COUNTRY_DEFAULTS[code], True
+    return None, False
 
 
 def infer_timezone_from_location(location: Optional[str]) -> Optional[str]:
@@ -170,6 +173,9 @@ def location_of(contact: Any) -> Optional[str]:
     return next((str(value) for header, value in extra.items() if value and _PLACE_HEADER.search(str(header))), None)
 
 
+# Multi-zone countries' defaults when nothing narrows the number down: a guess, so a fallback (53.6).
+COUNTRY_DEFAULTS = {"+61": "Australia/Sydney", "+55": "America/Sao_Paulo", "+7": "Europe/Moscow"}
+
 _US_WORDS = ("united states", "usa", "north america", "america")
 _EUROPE_WORDS = ("united kingdom", "uk", "europe", "emea", "eu", "ireland", "germany", "france", "netherlands", "spain")
 
@@ -187,6 +193,29 @@ def their_zone(contact: Any, account: Any) -> Optional[str]:
     if any(word in region for word in _EUROPE_WORDS):
         return "Europe/London"
     return None
+
+
+def infer_timezone_with_source(
+    *,
+    phone: Optional[str],
+    contact_location: Optional[str] = None,
+    company_hq: Optional[str] = None,
+    company_region: Optional[str] = None,
+    company_name: Optional[str] = None,
+) -> tuple[Optional[str], Optional[str]]:
+    """``infer_timezone``, with how far to trust it (spec 53.6): inferred, or fallback when the phone only gave a default."""
+    location_zone = infer_timezone_from_location(contact_location)
+    if location_zone:
+        return location_zone, "inferred"
+    zone, default = phone_zone(phone)
+    if zone and not default:
+        return zone, "inferred"
+    # A phone that only gives a default is the last resort: the company's HQ is real evidence.
+    for text in (company_hq, company_region, company_name):
+        found = _infer_from_region_text(text or "")
+        if found:
+            return found, "inferred"
+    return (zone, "fallback") if zone else (None, None)
 
 
 def infer_timezone(

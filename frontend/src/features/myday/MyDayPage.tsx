@@ -93,7 +93,7 @@ export function MyDayPage() {
   );
   const state = useMemo(() => (d ? nowState(d, data.cycle, groupQueue(items), now) : null), [d, data.cycle, items, now]);
   const listed = useMemo(() => (state ? items.filter((item) => !shownByNow(state)(item.id)) : items), [items, state]);
-  const dials = useMemo(() => dialList(items.filter((item) => item.groupKey !== "warm_followups")), [items]);
+  const dials = useMemo(() => dialList(items.filter((item) => item.groupKey !== "warm_followups"), now), [items, now]);
   // An email can be read and sent from a task page, not from here, so "work through" leaves emails out.
   const steps = useMemo(() => items.flatMap((item) => (item.kind === "step" && item.source.step?.type !== "email" ? [item.source] : [])), [items]);
 

@@ -104,8 +104,13 @@ async def apply_contact_update(
             company_region=getattr(company, "region", None),
             company_name=getattr(company, "name", None),
         )
-        if inferred:
-            contact.timezone = inferred
+        if inferred and getattr(contact, "timezone_source", None) != "verified":
+            from gtm.modules.prospects.zone_trust import FALLBACK, INFERRED, legacy_default
+
+            contact.timezone, contact.timezone_source = inferred, FALLBACK if legacy_default(inferred, contact.phone) else INFERRED
+    elif "timezone" in update_data:
+        # A rep set it: verified (spec 53.6).
+        contact.timezone_source = "verified" if contact.timezone else None
 
     contact.updated_at = datetime.utcnow()
     if status_reason:

@@ -20,6 +20,7 @@ from gtm.modules.myday.schemas import Callable, FollowUp, Meeting, NewLead, Ref,
 from gtm.modules.plan.schemas import FirstMeeting
 from gtm.modules.outreach.vocabulary import REPLY_CATEGORIES, REPLY_KEY
 from gtm.modules.prospects import followups as followups_done
+from gtm.modules.prospects import zone_trust
 from gtm.platform.clock import LocalDay
 from gtm.platform.types import utc_now_naive
 from gtm.modules.accounts.partner_only import partner_owned
@@ -32,6 +33,7 @@ contacts = table(
     column("timezone", String), column("account_status", String), column("sequence_status", String),
     column("linkedin_status", String), column("call_disposition", String), column("call_notes", Text),
     column("next_followup_at"), column("sdr_id", UUID), column("assigned_to_id", UUID), column("do_not_contact", Boolean),
+    column("timezone_source", String), column("enrichment_data", JSONB),
 )  # fmt: skip
 companies = table(
     "companies", column("id", UUID), column("name", String), column("account_status", String), column("marketing_channel", String),
@@ -108,7 +110,7 @@ async def callables(session: AsyncSession, rows: list[Any]) -> dict[uuid.UUID, C
         row.id: Callable(
             id=row.id, name=" ".join(p for p in (row.first_name, row.last_name) if p) or "Unnamed prospect", title=row.title,
             account=Ref(id=row.company_id, name=names[row.company_id]) if row.company_id in names else None,
-            phone=row.phone, email=row.email, linkedin_url=row.linkedin_url, timezone=row.timezone, status=row.account_status,
+            phone=row.phone, email=row.email, linkedin_url=row.linkedin_url, timezone=row.timezone, timezone_source=zone_trust.source_of(row), status=row.account_status,
             sequence_status=row.sequence_status, linkedin_status=row.linkedin_status, last_disposition=row.call_disposition,
         )  # fmt: skip
         for row in rows

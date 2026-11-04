@@ -303,3 +303,12 @@ describe("the reminder ladder's words", () => {
     expect(ladderNote(due, new Date("2026-10-26T12:00:00Z"))).toBe("overdue · CEO asked");
   });
 });
+
+describe("Start calling with an unknown time zone (spec 53.6)", () => {
+  it("keeps everyone, people known to be in their hours first", () => {
+    const at = new Date("2026-11-03T19:00:00Z");
+    const item = (id: string, timezone: string | null, timezone_source: string | null) => ({ callable: { id, name: id, phone: "+1", timezone, timezone_source }, kind: "callback", source: {} }) as unknown as Parameters<typeof dialList>[0][number];
+    const dials = dialList([item("unknown", "America/New_York", "fallback"), item("london", "Europe/London", "inferred"), item("ny", "America/New_York", "verified")], at);
+    expect(dials.map((dial) => dial.prospectId)).toEqual(["ny", "unknown", "london"]);
+  });
+});

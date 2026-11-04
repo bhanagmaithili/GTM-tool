@@ -590,12 +590,17 @@ async def create_contact(
     if not contact.timezone:
         from app.services.timezone_infer import infer_timezone
 
+        from gtm.modules.prospects.zone_trust import FALLBACK, INFERRED, legacy_default
+
         contact.timezone = infer_timezone(
             phone=contact.phone,
             company_hq=getattr(company_for_tz, "headquarters", None),
             company_region=getattr(company_for_tz, "region", None),
             company_name=getattr(company_for_tz, "name", None),
         )
+        contact.timezone_source = (FALLBACK if legacy_default(contact.timezone, contact.phone) else INFERRED) if contact.timezone else None
+    else:
+        contact.timezone_source = "verified"  # the rep chose it (spec 53.6)
 
     saved = await ContactRepository(session).save(contact)
     if marketing_mode and owning_company is not None:

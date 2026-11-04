@@ -6,10 +6,11 @@ from collections import Counter
 from typing import Any
 
 from sqlalchemy import Boolean, Integer, Select, String, Text, and_, case, column, func, or_, select, table, true
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
+from gtm.modules.prospects import zone_trust
 from gtm.modules.accounts.vocabulary import REVIEW_STATUS_ACTION
 from gtm.modules.meetings.work import customer_only_accounts
 from gtm.modules.outreach.vocabulary import TASK_SOURCE
@@ -34,6 +35,7 @@ _contacts = table(
     column("id", UUID), column("first_name", String), column("last_name", String), column("title", String),
     column("company_id", UUID), column("email", String), column("phone", String), column("linkedin_url", String),
     column("timezone", String), column("sequence_status", String), column("linkedin_status", String), column("do_not_contact", Boolean),
+    column("timezone_source", String), column("enrichment_data", JSONB),
 )  # fmt: skip
 _deals = workspace.table("deals", column("id", UUID), column("name", String), column("company_id", UUID))
 _companies = table("companies", column("id", UUID), column("name", String), column("domain", String))
@@ -127,7 +129,7 @@ async def _records(session: AsyncSession, rows: list[Any]) -> tuple[dict, dict]:
         subtitle = " · ".join(part for part in (row.title, account_names.get(row.company_id)) if part) or None
         records[("contact", row.id)] = TaskRecord(type="contact", id=row.id, name=name, subtitle=subtitle)
         prospects[row.id] = TaskProspect(
-            id=row.id, name=name, email=row.email, phone=row.phone, linkedin_url=row.linkedin_url, timezone=row.timezone,
+            id=row.id, name=name, email=row.email, phone=row.phone, linkedin_url=row.linkedin_url, timezone=row.timezone, timezone_source=zone_trust.source_of(row),
             sequence_status=row.sequence_status, linkedin_status=row.linkedin_status,
         )  # fmt: skip
     for row in deal_rows:

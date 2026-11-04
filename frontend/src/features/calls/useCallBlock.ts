@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 
 import type { PicklistOption } from "@/shared/api/generated/model";
 import { hasFlag } from "@/shared/lib/picklists";
+import { hoursFirst } from "@/shared/lib/zones";
 import type { CallTarget } from "./CallScreen";
 
 interface Callable {
@@ -9,6 +10,8 @@ interface Callable {
   name: string;
   phone: string | null;
   status: string | null;
+  timezone?: string | null;
+  timezone_source?: string | null;
 }
 
 type Queued = Pick<Callable, "id" | "name" | "phone">;
@@ -24,7 +27,8 @@ export function useCallBlock(rows: Callable[] | undefined, statuses: PicklistOpt
   const [target, setTarget] = useState<CallTarget | null>(null);
   const [queue, setQueue] = useState<Queued[]>([]);
   const list = useMemo(
-    () => (rows ?? []).filter((row) => Boolean(row.phone) && !hasFlag(statuses, row.status, "no_calls")).map(({ id, name, phone }) => ({ id, name, phone })),
+    // Known to be in their hours first; an unknown time zone never leaves the run (spec 53.6).
+    () => hoursFirst((rows ?? []).filter((row) => Boolean(row.phone) && !hasFlag(statuses, row.status, "no_calls")), (row) => row).map(({ id, name, phone }) => ({ id, name, phone })),
     [rows, statuses],
   );
   const index = target ? queue.findIndex((row) => row.id === target.prospectId) : -1;

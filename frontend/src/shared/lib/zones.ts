@@ -50,3 +50,19 @@ export function theirClock(zone: string | null | undefined, at: Date = new Date(
   const region = regionOf(zone);
   return { time: withDay ? `${clock} ${parts.weekday}` : clock, where: `${region} (${placeOf(zone)})`, region, afterHours: weekend || minutes < WORK_STARTS || minutes >= WORK_ENDS };
 }
+
+/** In their working hours by a zone we can trust (spec 53.6). A default guess ("fallback") is unknown: never in or out of hours. */
+export function inTheirHours(zone: string | null | undefined, source: string | null | undefined, at: Date = new Date()): boolean {
+  if (source === "fallback") return false;
+  const clock = theirClock(zone, at);
+  return clock !== null && !clock.afterHours;
+}
+
+/**
+ * A calling run's order: people known to be in their hours first, then everyone else as they were. Nobody is dropped,
+ * unknown time zones included (Rakesh, 4 Nov: unknown never blocks a call).
+ */
+export function hoursFirst<T>(rows: T[], zoneOf: (row: T) => { timezone?: string | null; timezone_source?: string | null } | null | undefined, at: Date = new Date()): T[] {
+  const known = rows.filter((row) => inTheirHours(zoneOf(row)?.timezone, zoneOf(row)?.timezone_source, at));
+  return known.length ? [...known, ...rows.filter((row) => !known.includes(row))] : rows;
+}

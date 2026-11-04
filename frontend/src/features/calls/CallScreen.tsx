@@ -244,7 +244,7 @@ function CalleeLine({ prospect: p, options, now }: { prospect: ProspectDetail; o
   return (
     <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
       <span>{[p.title, p.account?.name].filter(Boolean).join(" · ") || "No title"}</span>
-      {p.timezone ? <LocalTime timezone={p.timezone} now={now} /> : null}
+      {p.timezone ? <LocalTime timezone={p.timezone} source={p.timezone_source} now={now} /> : null}
       {p.status ? <OptionTag options={options?.statuses} value={p.status} dot /> : null}
       <span className="text-xs">{p.calls ? `${p.calls} ${p.calls === 1 ? "call" : "calls"} so far` : "First call"}</span>
     </span>

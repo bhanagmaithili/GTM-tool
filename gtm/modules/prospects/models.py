@@ -29,6 +29,8 @@ class ProspectRecord(Base):
     linkedin_url: Mapped[str | None] = mapped_column(String)
     persona: Mapped[str | None] = mapped_column(String)
     timezone: Mapped[str | None] = mapped_column(String)
+    # Spec 53.6: verified, inferred or fallback (prospects/zone_trust.py). NULL for values from before it.
+    timezone_source: Mapped[str | None] = mapped_column(String(12))
     events: Mapped[list[str]] = mapped_column(ARRAY(String), default=list)
 
     assigned_to_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))

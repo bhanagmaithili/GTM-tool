@@ -101,7 +101,7 @@ export function prospectColumns(ctx: ColumnContext): ColumnDef<ProspectListItem,
         </div>
       ),
     },
-    { id: "local_time", header: "Local time", meta: DESK, cell: ({ row: { original: p } }) => <LocalTime timezone={p.timezone} now={ctx.now} /> },
+    { id: "local_time", header: "Local time", meta: DESK, cell: ({ row: { original: p } }) => <LocalTime timezone={p.timezone} source={p.timezone_source} now={ctx.now} /> },
     {
       id: "company_asc",
       header: "Account",

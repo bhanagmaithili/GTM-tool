@@ -17,6 +17,8 @@ export interface ProspectSummary {
   missing_email: number;
   never_called: number;
   overdue: number;
+  /** No time zone, or only a default guess (spec 53.6). */
+  timezone_unknown?: number;
   total: number;
   waiting_review: number;
 }

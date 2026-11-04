@@ -21,7 +21,7 @@ from gtm.modules.accounts import lifecycle as account_lifecycle
 from gtm.modules.accounts.models import AccountRecord as A
 from gtm.modules.accounts.vocabulary import INACTIVE_STATUSES
 from gtm.modules.marketing.channels import channel_clause
-from gtm.modules.prospects import deciders, followups, lifecycle
+from gtm.modules.prospects import deciders, followups, lifecycle, zone_trust
 from gtm.modules.prospects.models import ProspectRecord as P
 from gtm.modules.prospects.search import search as _search
 from gtm.modules.prospects.vocabulary import (
@@ -270,9 +270,9 @@ def apply_filters(stmt: Select, f: ProspectFilters) -> Select:
     if f.channels:
         stmt = stmt.where(channel_clause(P.marketing_channel, f.channels))
     if f.zone_names is not None:
-        known = [P.timezone.in_(f.zone_names)] if f.zone_names else []
+        known = [and_(P.timezone.in_(f.zone_names), zone_trust.source_sql(P) != zone_trust.FALLBACK)] if f.zone_names else []  # a guess is Unknown (53.6)
         if f.zone_unknown:
-            known.append(or_(P.timezone.is_(None), P.timezone == ""))
+            known.append(zone_trust.unknown_sql(P))
         stmt = stmt.where(or_(*known) if known else false())
     if f.events:
         named = [e for e in f.events if e != EMPTY]

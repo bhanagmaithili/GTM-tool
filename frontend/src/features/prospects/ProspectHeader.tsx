@@ -73,7 +73,8 @@ export function ProspectHeader({ prospect: p, options, canEdit, canCall, canAskF
               <>
                 <span aria-hidden>·</span>
                 <span className="inline-flex items-center gap-1">
-                  <LocalTime timezone={p.timezone} now={now} /> their time
+                  <LocalTime timezone={p.timezone} source={p.timezone_source} now={now} />
+                  {p.timezone_source === "fallback" ? null : " their time"}
                 </span>
               </>
             ) : null}

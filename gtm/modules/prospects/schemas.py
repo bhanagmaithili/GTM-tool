@@ -46,6 +46,7 @@ class ProspectListItem(BaseModel):
     persona: str | None
     seniority: str | None
     timezone: str | None
+    timezone_source: Literal["verified", "inferred", "fallback"] | None = Field(None, description="How far their time zone can be trusted (spec 53.6). fallback is only a default guess: show Time zone unknown, never in or after hours, and never block a call.")
     status: str | None = Field(description="Where they stand: a person's decision, else worked out from deals, meetings and touches.")
     sequence_status: str | None
     call_disposition: str | None
@@ -87,6 +88,7 @@ class ProspectSummary(BaseModel):
     missing_email: int
     in_campaign: int
     waiting_review: int
+    timezone_unknown: int = Field(0, description="No time zone, or only a default guess (spec 53.6).")
 
 
 class ProspectOptions(BaseModel):
