@@ -25,7 +25,7 @@ router = APIRouter(prefix="/deals", tags=["deals"])
 Many = Annotated[list[str], Query()]
 CloseWindow = Literal["overdue", "this_week", "next_30", "missing"]
 HasOrMissing = Literal["has", "missing"]
-Activity = Literal["7d", "14d", "30d", "none"]
+Activity = Literal["7d", "14d", "30d", "none", "engaged", "gone_quiet", "chasing", "cooling"]
 
 
 def deal_filters(
@@ -45,7 +45,7 @@ def deal_filters(
     close: Annotated[list[CloseWindow], Query()] = [],
     close_month: Annotated[str | None, Query(pattern=r"^\d{4}-\d{2}$")] = None,
     next_step: Annotated[list[HasOrMissing], Query()] = [],
-    activity: Annotated[list[Activity], Query(description="No touch for 7+, 14+ or 30+ days, or none ever.")] = [],
+    activity: Annotated[list[Activity], Query(description="No touch for 7+, 14+ or 30+ days, none ever, or the card's tag (Engaged, Gone quiet, Chasing, Cooling). Any one chosen matches.")] = [],
     engagement: Annotated[list[State], Query(description="Open deals in these engagement states.")] = [],
     contacts: Annotated[list[HasOrMissing], Query()] = [],
     committed: bool = False,

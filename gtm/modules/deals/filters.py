@@ -205,17 +205,23 @@ def needs_a_move(card: Any, now: datetime) -> bool:
     return touched is None or (now - touched).total_seconds() / 86_400 >= STALE_DAYS
 
 
+ACTIVITY_TAGS = ("engaged", "gone_quiet", "chasing", "cooling")  # The cards' own tags, also offered under Activity.
+
+
+def activity_matches(card: Any, choice: str, now: datetime) -> bool:
+    """One Activity choice: "none" (never touched), a "7d"-style window since the last touch, or a card tag (open deals only)."""
+    if choice in ACTIVITY_TAGS:
+        return not card.is_closed and card.summary is not None and card.summary.state == choice
+    touched = last_touch(card)
+    if choice == "none" or touched is None:
+        return choice == "none" and touched is None
+    return (now - touched).total_seconds() / 86_400 >= int(choice.removesuffix("d"))
+
+
 def matches_engagement(card: Any, f: DealFilters, now: datetime) -> bool:
     """The filters that need the engagement summary. Engagement states are for open deals: a closed one is in none."""
-    if f.activity:
-        touched = last_touch(card)
-        if touched is None:
-            if "none" not in f.activity:
-                return False
-        else:
-            days = (now - touched).total_seconds() / 86_400
-            if not any(days >= int(window.removesuffix("d")) for window in f.activity if window != "none"):
-                return False
+    if f.activity and not any(activity_matches(card, choice, now) for choice in f.activity):
+        return False
     if f.engagement and (card.is_closed or card.summary is None or card.summary.state not in f.engagement):
         return False
     if f.needs_a_move and not needs_a_move(card, now):

@@ -25,6 +25,8 @@ const ACTIVITY = [
   { value: "14d", label: "No touch in 14+ days" },
   { value: "30d", label: "No touch in 30+ days" },
   { value: "none", label: "Never touched" },
+  // The cards' own tags (spec P0, 4 Nov): any one chosen matches, a tag or a window.
+  ...ENGAGEMENT_STATES.filter(({ value }) => ["engaged", "gone_quiet", "chasing", "cooling"].includes(value)).map(({ value, label, color }) => ({ value, label, color })),
 ];
 
 interface Props {

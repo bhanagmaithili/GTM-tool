@@ -90,6 +90,9 @@ async def test_the_board_filters_by_state_and_a_waiting_client_needs_attention(a
     assert await names(engagement=["engaged", "chasing"]) == {"Engaged", "Booked", "Chasing"}
     assert await names(needs_attention="true") == {"Waiting"}
     assert await names(activity="7d") == set() and await names(activity="none") == {"Booked", "Untouched"}
+    # Activity also offers the cards' tags, and any one chosen matches (a tag or a window).
+    assert await names(activity="engaged") == {"Engaged", "Booked"}
+    assert await names(activity=["chasing", "none"]) == {"Chasing", "Booked", "Untouched"}
     bad = await api.get("/api/v2/deals", params={"engagement": "lukewarm"}, headers=bearer(token))
     assert bad.status_code == 422
 
