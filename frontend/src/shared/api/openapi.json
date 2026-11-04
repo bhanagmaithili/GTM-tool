@@ -7818,6 +7818,18 @@
             ],
             "title": "Timezone"
           },
+          "timezone_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "verified, inferred or fallback (spec 53.6). A fallback is Time zone unknown, and never blocks a call.",
+            "title": "Timezone Source"
+          },
           "title": {
             "anyOf": [
               {
@@ -34856,6 +34868,23 @@
             ],
             "title": "Timezone"
           },
+          "timezone_source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "verified",
+                  "inferred",
+                  "fallback"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How far their time zone can be trusted (spec 53.6). fallback is only a default guess: show Time zone unknown, never in or after hours, and never block a call.",
+            "title": "Timezone Source"
+          },
           "title": {
             "anyOf": [
               {
@@ -35459,6 +35488,23 @@
             ],
             "title": "Timezone"
           },
+          "timezone_source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "verified",
+                  "inferred",
+                  "fallback"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How far their time zone can be trusted (spec 53.6). fallback is only a default guess: show Time zone unknown, never in or after hours, and never block a call.",
+            "title": "Timezone Source"
+          },
           "title": {
             "anyOf": [
               {
@@ -35919,6 +35965,12 @@
           },
           "overdue": {
             "title": "Overdue",
+            "type": "integer"
+          },
+          "timezone_unknown": {
+            "default": 0,
+            "description": "No time zone, or only a default guess (spec 53.6).",
+            "title": "Timezone Unknown",
             "type": "integer"
           },
           "total": {
@@ -47563,6 +47615,18 @@
               }
             ],
             "title": "Timezone"
+          },
+          "timezone_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "verified, inferred or fallback (spec 53.6). A fallback is Time zone unknown, and never blocks a call.",
+            "title": "Timezone Source"
           }
         },
         "required": [

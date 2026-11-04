@@ -179,7 +179,7 @@ export function ProspectDetailsPanel({ prospect: p, options, team, canEdit, canA
             emptyLabel="Not set"
             value={p.timezone}
             options={zoneOptions(p.timezone)}
-            display={p.timezone ? <LocalTime timezone={p.timezone} now={now} /> : undefined}
+            display={p.timezone ? <LocalTime timezone={p.timezone} source={p.timezone_source} now={now} /> : undefined}
             readOnly={!canEdit}
             onSave={(value) => save("timezone", value)}
           />

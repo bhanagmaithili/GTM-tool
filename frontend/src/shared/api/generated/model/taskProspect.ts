@@ -10,6 +10,7 @@ import type { TaskProspectLinkedinUrl } from './taskProspectLinkedinUrl';
 import type { TaskProspectPhone } from './taskProspectPhone';
 import type { TaskProspectSequenceStatus } from './taskProspectSequenceStatus';
 import type { TaskProspectTimezone } from './taskProspectTimezone';
+import type { TaskProspectTimezoneSource } from './taskProspectTimezoneSource';
 
 /**
  * The person on a prospect task, with what calling or logging a touch needs.
@@ -23,4 +24,6 @@ export interface TaskProspect {
   phone: TaskProspectPhone;
   sequence_status: TaskProspectSequenceStatus;
   timezone: TaskProspectTimezone;
+  /** verified, inferred or fallback (spec 53.6). A fallback is Time zone unknown, and never blocks a call. */
+  timezone_source?: TaskProspectTimezoneSource;
 }

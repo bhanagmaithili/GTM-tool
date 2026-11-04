@@ -1,0 +1,50 @@
+{
+  "id": "rep-time-zone-labels",
+  "title": "Time zone labels",
+  "personas": [
+    "ae",
+    "sdr"
+  ],
+  "feature": "prospects",
+  "spec_sections": [
+    "53.6"
+  ],
+  "release": "v4.28-tz",
+  "version": "v4.28-tz",
+  "duration_min": 2,
+  "sandbox": "time_zone_labels_v1",
+  "routes": [
+    "/prospects"
+  ],
+  "summary": "Each prospect's local time now says how sure it is, and a default guess says Time zone unknown. Unknown never stops a call.",
+  "learned": [
+    "What Verified and Inferred mean",
+    "Why some people show Time zone unknown",
+    "Calling someone with an unknown time zone",
+    "Setting a time zone so it's Verified"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/prospects",
+      "target": "prospects-start-calling",
+      "text": "Start calling runs through everyone on the page with a phone. People known to be in their working hours come first; nobody is left out, unknown time zones included.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "Next to each local time is how sure it is. Verified: you or enrichment set it with their city. Inferred: worked out from where they are, their phone or their company's HQ.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "text": "Time zone unknown means all we had was a default guess, so there's no clock and it's never shown as in or after their hours. You can still call them; check their time on the call.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "text": "Know where they are? Set their time zone on the prospect. It becomes Verified, and no repair or new number changes it. The Time zone unknown filter shows who still needs one.",
+      "action": "next"
+    }
+  ]
+}

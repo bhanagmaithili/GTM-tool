@@ -96,6 +96,8 @@ class Contact(ContactBase, table=True):
     linkedin_status: Optional[str] = None  # none | sent | inmail | accepted | follow_up | meeting_booked | meeting_rejected
     linkedin_last_at: Optional[datetime] = None
     timezone: Optional[str] = None
+    # Spec 53.6: verified, inferred or fallback (gtm/modules/prospects/zone_trust.py).
+    timezone_source: Optional[str] = None
     # Rep-selected follow-up timestamp for "interested_follow_up_required" /
     # "call_back_later_rescheduled" dispositions. Auto-cleared by
     # apply_call_disposition_effects when disposition leaves that bucket.

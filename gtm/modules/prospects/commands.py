@@ -22,7 +22,8 @@ from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.prospects.persona import classify_persona
 from gtm.modules.prospects.schemas import ProspectDetail, ProspectPatch
 from gtm.modules.prospects.service import PROVENANCE_KEY, get_prospect, load, provenance_of
-from gtm.modules.prospects.timezones import infer_timezone, location_of
+from gtm.modules.prospects import zone_trust
+from gtm.modules.prospects.timezones import infer_timezone_with_source, location_of
 from gtm.platform.audit import bind_actor
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Conflict, Unprocessable
@@ -82,16 +83,17 @@ def refresh_derived(p: ProspectRecord, account: AccountRecord | None, changed: s
     # A new number hasn't been shown to be wrong.
     if "phone" in changed:
         p.phone_status = "unknown"
-    if not explicit_timezone and ("phone" in changed or not p.timezone):
-        inferred = infer_timezone(
+    # Spec 53.6: a zone someone set stays; a new number re-infers only what was a guess.
+    if not explicit_timezone and (("phone" in changed and zone_trust.source_of(p) != zone_trust.VERIFIED) or not p.timezone or zone_trust.source_of(p) == zone_trust.FALLBACK):
+        inferred, source = infer_timezone_with_source(
             phone=p.phone,
             contact_location=location_of(p),
             company_hq=account.headquarters if account else None,
             company_region=account.region if account else None,
             company_name=account.name if account else None,
         )
-        if inferred:
-            p.timezone = inferred
+        if inferred and not (source == zone_trust.FALLBACK and p.timezone and zone_trust.source_of(p) in zone_trust.TRUSTED):
+            p.timezone, p.timezone_source = inferred, source
 
 
 async def _clean(session: AsyncSession, prospect_id: uuid.UUID, data: dict[str, Any]) -> dict[str, Any]:
@@ -135,6 +137,9 @@ async def update_prospect(session: AsyncSession, actor: Actor, prospect_id: uuid
     with session.no_autoflush:
         for field in changed:
             setattr(p, field, cleaned[field])
+        if "timezone" in changed:
+            # Set by hand: verified, and no repair or new number changes it (53.6).
+            p.timezone_source = zone_trust.VERIFIED if p.timezone else None
         if "email" in changed:
             p.email_verified = False
         refresh_derived(p, account, changed, explicit_timezone="timezone" in cleaned)
@@ -186,6 +191,9 @@ async def apply_enrichment(session: AsyncSession, prospect_id: uuid.UUID, facts:
         if current != value:
             setattr(p, field, value)
             updated.append(field)
+            if field == "timezone":
+                # A provider's zone, with no city to confirm it: inferred (53.6, F).
+                p.timezone_source = zone_trust.INFERRED
     if "email" in updated or (facts.email and facts.email == p.email):
         p.email_verified = facts.email_verified
     refresh_derived(p, account, set(updated), explicit_timezone="timezone" in updated)
@@ -248,6 +256,7 @@ async def create_prospects(
             phone=(person.phone or "").strip() or None,
             linkedin_url=linkedin,
             timezone=person.timezone if person.timezone in available_timezones() else None,
+            timezone_source=zone_trust.INFERRED if person.timezone in available_timezones() else None,
             events=[],
             email_open_count=0,
             email_click_count=0,

@@ -30,6 +30,7 @@ class TaskProspect(BaseModel):
     phone: str | None
     linkedin_url: str | None
     timezone: str | None
+    timezone_source: str | None = Field(None, description="verified, inferred or fallback (spec 53.6). A fallback is Time zone unknown, and never blocks a call.")
     sequence_status: str | None
     linkedin_status: str | None
 

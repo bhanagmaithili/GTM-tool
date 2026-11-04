@@ -9,7 +9,7 @@ from sqlalchemy import distinct, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
-from gtm.modules.prospects import repo
+from gtm.modules.prospects import repo, zone_trust
 from gtm.modules.prospects.models import ProspectRecord as P
 from gtm.modules.prospects.schemas import TheirTime, ZoneCount
 from gtm.modules.prospects.timezones import their_zone
@@ -74,10 +74,12 @@ async def matching(session: AsyncSession, regions: tuple[str, ...], open_now: bo
 
 async def counts(session: AsyncSession, f: repo.ProspectFilters) -> list[ZoneCount]:
     """How many of the people the other filters leave are in each group."""
-    stmt = repo.visible(replace(f, zone_names=None, zone_unknown=False)).with_only_columns(P.timezone, func.count(distinct(P.id))).group_by(P.timezone).order_by(None)
+    guess = (zone_trust.source_sql(P) == zone_trust.FALLBACK).label("guess")
+    stmt = repo.visible(replace(f, zone_names=None, zone_unknown=False)).with_only_columns(P.timezone, guess, func.count(distinct(P.id))).group_by(P.timezone, guess).order_by(None)
     totals: dict[str, int] = {}
-    for name, count in (await session.execute(stmt)).tuples().all():
-        totals[region_of(name)] = totals.get(region_of(name), 0) + count
+    for name, guessed, count in (await session.execute(stmt)).tuples().all():
+        region = "unknown" if guessed else region_of(name)
+        totals[region] = totals.get(region, 0) + count
     return [ZoneCount(region=region, label=label, count=totals.get(region, 0)) for region, label in REGIONS.items()]
 
 

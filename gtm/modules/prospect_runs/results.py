@@ -20,6 +20,7 @@ from gtm.modules.prospect_runs import email_check, readiness
 from gtm.modules.prospect_runs.payload import is_suppressed
 from gtm.modules.prospect_runs.vocabulary import ACCOUNT_MODES, BUYING_ROLES, CONFLICTS_KEY, EMAIL_GRADES, PERSONA_MATCHES, PHONE_TYPES, PROSPECTING_KEY, SENDABLE_GRADES, STUDIO_SOURCE, VERIFY_EMAIL, WRITTEN_KEY
 from gtm.modules.prospects.commands import ENRICHMENT_SOURCES, email_taken, is_email, mark_provenance, normalize_linkedin, refresh_derived
+from gtm.modules.prospects import zone_trust
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.prospects.service import provenance_of
 from gtm.modules.sequences.rules import EMAIL_ELSEWHERE
@@ -192,8 +193,10 @@ async def _write_person(session: AsyncSession, fields: _Fields, item: dict[str, 
     except Unprocessable:
         pass
     timezone_name = _text(item.get("timezone"))
-    if timezone_name in available_timezones():
-        fields.take("timezone", timezone_name)
+    if timezone_name in available_timezones() and fields.take("timezone", timezone_name) and "timezone" in fields.changed:
+        # Spec 53.6 F: Studio's zone is verified when it came with a city ("Austin, TX"), else inferred.
+        place = _text(item.get("location")) or ""
+        contact.timezone_source = zone_trust.VERIFIED if "," in place else zone_trust.INFERRED
 
     email, grade = _text(item.get("email")), _one_of(item.get("email_grade"), EMAIL_GRADES)
     # An address at another company never becomes theirs. It's kept beside the record for whoever reviews them.

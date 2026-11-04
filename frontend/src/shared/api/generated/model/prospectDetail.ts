@@ -53,6 +53,7 @@ import type { ProspectDetailStatus } from './prospectDetailStatus';
 import type { ProspectDetailStatusReason } from './prospectDetailStatusReason';
 import type { ProspectDetailTheirTimezone } from './prospectDetailTheirTimezone';
 import type { ProspectDetailTimezone } from './prospectDetailTimezone';
+import type { ProspectDetailTimezoneSource } from './prospectDetailTimezoneSource';
 import type { ProspectDetailTitle } from './prospectDetailTitle';
 import type { ProspectDetailTouchCount } from './prospectDetailTouchCount';
 import type { ProspectDetailWhyThisPerson } from './prospectDetailWhyThisPerson';
@@ -144,6 +145,8 @@ export interface ProspectDetail {
   /** The zone their time is shown in: their own, else where they are, their phone or their company's HQ (spec 41.3). */
   their_timezone?: ProspectDetailTheirTimezone;
   timezone: ProspectDetailTimezone;
+  /** How far their time zone can be trusted (spec 53.6). fallback is only a default guess: show Time zone unknown, never in or after hours, and never block a call. */
+  timezone_source?: ProspectDetailTimezoneSource;
   title: ProspectDetailTitle;
   touch_count: ProspectDetailTouchCount;
   updated_at: string;

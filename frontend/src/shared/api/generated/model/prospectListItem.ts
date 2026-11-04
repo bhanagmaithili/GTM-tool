@@ -27,6 +27,7 @@ import type { ProspectListItemSeniority } from './prospectListItemSeniority';
 import type { ProspectListItemSequenceStatus } from './prospectListItemSequenceStatus';
 import type { ProspectListItemStatus } from './prospectListItemStatus';
 import type { ProspectListItemTimezone } from './prospectListItemTimezone';
+import type { ProspectListItemTimezoneSource } from './prospectListItemTimezoneSource';
 import type { ProspectListItemTitle } from './prospectListItemTitle';
 
 export interface ProspectListItem {
@@ -77,5 +78,7 @@ export interface ProspectListItem {
   /** Where they stand: a person's decision, else worked out from deals, meetings and touches. */
   status: ProspectListItemStatus;
   timezone: ProspectListItemTimezone;
+  /** How far their time zone can be trusted (spec 53.6). fallback is only a default guess: show Time zone unknown, never in or after hours, and never block a call. */
+  timezone_source?: ProspectListItemTimezoneSource;
   title: ProspectListItemTitle;
 }

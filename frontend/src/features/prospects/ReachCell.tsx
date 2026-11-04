@@ -25,7 +25,8 @@ export function ReachCell({ p, now, onCall, tour }: { p: ProspectListItem; now: 
   if (p.do_not_contact) return <span className="text-sm whitespace-nowrap text-danger">Do not contact</span>;
   const email = emailState(p);
   const linkedin = safeLinkedIn(p.linkedin_url);
-  const clock = localClock(p.timezone, now);
+  // A default guess (53.6) gives no clock, and the call button works all the same.
+  const clock = p.timezone_source === "fallback" ? null : localClock(p.timezone, now);
   return (
     <span data-tour={tour} className="flex items-center gap-0.5" onClick={(event) => event.stopPropagation()}>
       {p.email ? (
