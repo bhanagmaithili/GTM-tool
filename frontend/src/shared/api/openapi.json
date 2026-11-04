@@ -15651,7 +15651,7 @@
             "type": "array"
           },
           "blockers": {
-            "description": "Every judgement call holding them back, the first being the one in reason: cooldown, replied_well, set_aside, on_deal, customer, below_director, late_deal, open_deal or teammate. Empty for what nobody can override.",
+            "description": "Every judgement call holding them back, the first being the one in reason: cooldown, replied_well, set_aside, on_deal, customer, below_director, ceo, late_deal, open_deal or teammate. Empty for what nobody can override.",
             "items": {
               "type": "string"
             },
@@ -70872,6 +70872,18 @@
             }
           },
           {
+            "description": "Their title says CEO or Chief Executive. Nothing adds them to a campaign by itself.",
+            "in": "query",
+            "name": "ceo",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Their title says CEO or Chief Executive. Nothing adds them to a campaign by itself.",
+              "title": "Ceo",
+              "type": "boolean"
+            }
+          },
+          {
             "in": "query",
             "name": "emails_opened",
             "required": false,
@@ -71713,6 +71725,18 @@
             }
           },
           {
+            "description": "Their title says CEO or Chief Executive. Nothing adds them to a campaign by itself.",
+            "in": "query",
+            "name": "ceo",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Their title says CEO or Chief Executive. Nothing adds them to a campaign by itself.",
+              "title": "Ceo",
+              "type": "boolean"
+            }
+          },
+          {
             "in": "query",
             "name": "emails_opened",
             "required": false,
@@ -72235,6 +72259,18 @@
               "default": false,
               "description": "On a live deal someone is working now; Reprospect doesn't count.",
               "title": "Open Deal",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Their title says CEO or Chief Executive. Nothing adds them to a campaign by itself.",
+            "in": "query",
+            "name": "ceo",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Their title says CEO or Chief Executive. Nothing adds them to a campaign by itself.",
+              "title": "Ceo",
               "type": "boolean"
             }
           },

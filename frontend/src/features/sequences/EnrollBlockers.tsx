@@ -15,6 +15,7 @@ const GROUPS: Record<string, string> = {
   set_aside: "Their account is set aside",
   customer: "Their account is a customer",
   below_director: "Below Director",
+  ceo: "A CEO: add them on their own",
 };
 const MIN_REASON = 5;
 const firstBlocker = (row: EnrollCheck) => row.blockers?.[0];

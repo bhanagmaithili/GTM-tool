@@ -21,6 +21,7 @@ from gtm.modules.accounts import lifecycle as account_lifecycle
 from gtm.modules.accounts.models import AccountRecord as A
 from gtm.modules.accounts.vocabulary import INACTIVE_STATUSES
 from gtm.modules.marketing.channels import channel_clause
+from gtm.modules.prospects.ceo import is_ceo_sql
 from gtm.modules.prospects import deciders, followups, lifecycle, zone_trust
 from gtm.modules.prospects.models import ProspectRecord as P
 from gtm.modules.prospects.search import search as _search
@@ -82,6 +83,7 @@ class ProspectFilters:
     calls: str | None = None  # "never": nobody ever | "not_since_sdr" | "3plus"
     phone: str | None = None  # "has" | "missing"
     open_deal: bool = False  # on a live deal someone is working
+    ceo: bool = False  # their title says CEO (prospects/ceo.py)
     needs_data: bool = False
     campaign: str | None = None  # "in"
     meetings_booked: bool = False
@@ -318,6 +320,8 @@ def apply_filters(stmt: Select, f: ProspectFilters) -> Select:
         stmt = stmt.where(~lifecycle.usable_phone())
     if f.open_deal:
         stmt = stmt.where(lifecycle.on_open_deal())
+    if f.ceo:
+        stmt = stmt.where(is_ceo_sql(P.title))
     if f.needs_data:
         stmt = stmt.where(P.do_not_contact.is_(False), or_(~_has(P.email), ~_has(P.linkedin_url), ~_has(P.title)))
     if f.campaign == "in":

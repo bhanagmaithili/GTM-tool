@@ -4,8 +4,8 @@ from __future__ import annotations
 from sqlalchemy import select
 
 from gtm.modules.outreach import account_campaigns
+from gtm.modules.outreach.account_campaigns import PauseAccountsBody, SkipAccountsBody
 from gtm.modules.outreach.pause_models import CampaignPauseRecord
-from gtm.modules.outreach.schemas import PauseAccountsBody, SkipAccountsBody
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord
 from tests.gtm.test_gtm_outreach import company_for, email_step, enrolled, now, person, rep_actor, sequence_with
 

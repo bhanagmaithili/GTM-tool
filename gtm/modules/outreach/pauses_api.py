@@ -6,7 +6,8 @@ import uuid
 from fastapi import APIRouter
 
 from gtm.modules.outreach import account_campaigns, pauses
-from gtm.modules.outreach.schemas import AccountsCampaignsResult, KeepPausedBody, PauseAccountsBody, PauseAllResult, PauseBody, PauseView, ResumeBody, SkipAccountsBody
+from gtm.modules.outreach.account_campaigns import AccountsCampaignsResult, PauseAccountsBody, SkipAccountsBody
+from gtm.modules.outreach.schemas import KeepPausedBody, PauseAllResult, PauseBody, PauseView, ResumeBody
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Unprocessable

@@ -20,6 +20,7 @@ from gtm.modules.accounts.vocabulary import INACTIVE_STATUSES
 from gtm.modules.deals import stages
 from gtm.modules.migration.titles import director_or_above
 from gtm.modules.prospect_runs import email_doubts
+from gtm.modules.prospects.ceo import NOT_BY_ITSELF, is_ceo
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences.models import EnrollmentRecord, SequenceRecord
 from gtm.modules.sequences.vocabulary import OPEN_ENROLLMENT, outreach_settings
@@ -328,6 +329,9 @@ async def checks(session: AsyncSession, *, actor_id: uuid.UUID, is_admin: bool, 
                 judged.append(("customer", "Their account is a customer."))
             elif automatic and not senior_enough(contact):
                 judged.append(("below_director", BELOW_DIRECTOR))
+            # A CEO joins only when a rep picks them on their own: never by itself, never with "everyone at the account".
+            if (automatic or everyone) and is_ceo(contact.title):
+                judged.append(("ceo", NOT_BY_ITSELF if automatic else "A CEO: add them on their own if you mean to."))
             if prospect_id not in on_open_deal and late is not None:
                 judged.append(("late_deal", f"Their account has a deal in a late stage ({deal_label(late, here)})."))
             elif prospect_id not in on_open_deal and deals and not any(d.assigned_to_id == actor_id for d in deals):

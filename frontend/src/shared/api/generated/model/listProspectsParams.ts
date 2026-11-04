@@ -52,6 +52,10 @@ meetings_booked?: boolean;
  * On a live deal someone is working now; Reprospect doesn't count.
  */
 open_deal?: boolean;
+/**
+ * Their title says CEO or Chief Executive. Nothing adds them to a campaign by itself.
+ */
+ceo?: boolean;
 emails_opened?: boolean;
 /**
  * Your time zone, for 'today' and 'overdue'.
