@@ -11324,6 +11324,29 @@
       },
       "DealDocument": {
         "properties": {
+          "archived_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archived At"
+          },
+          "archived_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archived By"
+          },
           "at": {
             "format": "date-time",
             "title": "At",
@@ -11356,10 +11379,21 @@
             "title": "Filename",
             "type": "string"
           },
+          "from_email": {
+            "description": "It came from the deal's email, not an upload.",
+            "title": "From Email",
+            "type": "boolean"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "opens_from_gmail": {
+            "default": false,
+            "description": "An email attachment older than 180 days: its stored copy was taken out and it opens from Gmail.",
+            "title": "Opens From Gmail",
+            "type": "boolean"
           },
           "size_bytes": {
             "anyOf": [
@@ -11371,6 +11405,14 @@
               }
             ],
             "title": "Size Bytes"
+          },
+          "sources": {
+            "description": "Every email and upload it came from, newest first.",
+            "items": {
+              "$ref": "#/components/schemas/DocumentSource"
+            },
+            "title": "Sources",
+            "type": "array"
           },
           "uploaded_by": {
             "anyOf": [
@@ -11391,7 +11433,9 @@
           "size_bytes",
           "uploaded_by",
           "at",
-          "drive_link"
+          "drive_link",
+          "from_email",
+          "sources"
         ],
         "title": "DealDocument",
         "type": "object"
@@ -12534,6 +12578,87 @@
           "reason"
         ],
         "title": "DismissAccounts",
+        "type": "object"
+      },
+      "DocumentSource": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who sent the email, or who uploaded or linked it.",
+            "title": "By"
+          },
+          "email_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The email it came on (an activity on this deal), to open it.",
+            "title": "Email Id"
+          },
+          "email_subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Subject"
+          },
+          "filename": {
+            "description": "The name it had there; the same file can come under two names.",
+            "title": "Filename",
+            "type": "string"
+          },
+          "from_addr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Addr"
+          },
+          "kind": {
+            "enum": [
+              "email",
+              "upload",
+              "drive"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "by",
+          "from_addr",
+          "filename",
+          "email_id",
+          "email_subject",
+          "at"
+        ],
+        "title": "DocumentSource",
         "type": "object"
       },
       "DoneCheckView": {
@@ -55667,6 +55792,7 @@
     },
     "/api/v2/deals/{deal_id}/documents": {
       "get": {
+        "description": "Every file from the deal's email and every upload, one row per file. ``archived`` lists the removed ones instead.",
         "operationId": "list_deal_documents",
         "parameters": [
           {
@@ -55677,6 +55803,16 @@
               "format": "uuid",
               "title": "Deal Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "archived",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Archived",
+              "type": "boolean"
             }
           }
         ],

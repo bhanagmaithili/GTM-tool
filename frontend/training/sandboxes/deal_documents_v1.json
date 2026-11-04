@@ -1,0 +1,95 @@
+{
+  "me": {
+    "role": "ae",
+    "is_admin": false
+  },
+  "reads": {
+    "/api/v2/deals/options": {
+      "stages": [
+        {
+          "id": "demo_scheduled",
+          "label": "Demo scheduled",
+          "group": "active",
+          "color": "blue"
+        },
+        {
+          "id": "demo_done",
+          "label": "Demo done",
+          "group": "active",
+          "color": "blue"
+        },
+        {
+          "id": "qualified_lead",
+          "label": "Qualified",
+          "group": "active",
+          "color": "blue"
+        }
+      ],
+      "close_reasons": []
+    },
+    "/api/v2/deals/{id}": {
+      "id": "00000000-0000-4000-8000-000000000071",
+      "name": "Acme Payroll - Beacon",
+      "stage": "demo_done",
+      "company_id": "00000000-0000-4000-8000-000000000041",
+      "account": {
+        "id": "00000000-0000-4000-8000-000000000041",
+        "name": "Acme Payroll",
+        "domain": "acmepayroll.example"
+      },
+      "amount": 48000,
+      "currency": "USD",
+      "forecast_category": "pipeline"
+    },
+    "/api/v2/deals/{id}/documents": [
+      {
+        "id": "00000000-0000-4000-8000-000000000311",
+        "filename": "Acme order form - signed.pdf",
+        "content_type": "application/pdf",
+        "size_bytes": 412000,
+        "uploaded_by": "Dana Ruiz",
+        "at": "2026-11-03T15:20:00Z",
+        "drive_link": null,
+        "from_email": true,
+        "archived_at": null,
+        "archived_by": null,
+        "opens_from_gmail": false,
+        "sources": [
+          {
+            "kind": "email",
+            "by": "Dana Ruiz",
+            "from_addr": "dana@acmepayroll.example",
+            "filename": "Acme order form - signed.pdf",
+            "email_id": "00000000-0000-4000-8000-000000000301",
+            "email_subject": "Signed order form",
+            "at": "2026-11-03T15:20:00Z"
+          }
+        ]
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000312",
+        "filename": "Security questionnaire.xlsx",
+        "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "size_bytes": 88000,
+        "uploaded_by": "Dana Ruiz",
+        "at": "2026-04-02T10:00:00Z",
+        "drive_link": null,
+        "from_email": true,
+        "archived_at": null,
+        "archived_by": null,
+        "opens_from_gmail": true,
+        "sources": [
+          {
+            "kind": "email",
+            "by": "Dana Ruiz",
+            "from_addr": "dana@acmepayroll.example",
+            "filename": "Security questionnaire.xlsx",
+            "email_id": "00000000-0000-4000-8000-000000000302",
+            "email_subject": "Security review",
+            "at": "2026-04-02T10:00:00Z"
+          }
+        ]
+      }
+    ]
+  }
+}

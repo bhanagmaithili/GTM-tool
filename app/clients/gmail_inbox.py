@@ -91,6 +91,40 @@ class EmailMessage:
     bulk_reason: str = ""
     # Every header, lower-cased: an alias's mail is matched by To or Delivered-To, and a bounce by what it says (spec 49.5).
     headers: dict[str, str] = field(default_factory=dict)
+    # The files attached to it, for the deal's Documents (spec 53.2). Bytes are fetched only for mail filed on a deal.
+    attachments: list["Attachment"] = field(default_factory=list)
+
+
+@dataclass
+class Attachment:
+    """One attached file: Gmail's attachment id to fetch it by, or its bytes when Gmail sent them inline in the message."""
+    filename: str
+    mime_type: str
+    size: int
+    attachment_id: str = ""
+    data: bytes | None = None
+    inline: bool = False   # Embedded in the body (a signature logo, a pasted image), not attached.
+    part_id: str = ""      # Its place in the message, which stays the same; Gmail's attachment id doesn't.
+
+
+def attachments_of(payload: dict) -> list[Attachment]:
+    """Every part with a file name, depth first, as Gmail lists them."""
+    found: list[Attachment] = []
+    filename = (payload.get("filename") or "").strip()
+    if filename:
+        body = payload.get("body") or {}
+        part_headers = {h["name"].lower(): h["value"] for h in payload.get("headers") or []}
+        disposition = part_headers.get("content-disposition", "").strip().lower()
+        inline = disposition.startswith("inline") or (bool(part_headers.get("content-id")) and not disposition.startswith("attachment"))
+        raw = body.get("data")
+        found.append(Attachment(
+            filename=filename[:500], mime_type=(payload.get("mimeType") or "application/octet-stream")[:255], size=int(body.get("size") or 0),
+            attachment_id=body.get("attachmentId") or "", data=base64.urlsafe_b64decode(raw) if raw and not body.get("attachmentId") else None, inline=inline,
+            part_id=str(payload.get("partId") or "")[:32],
+        ))  # fmt: skip
+    for part in payload.get("parts") or []:
+        found.extend(attachments_of(part))
+    return found
 
 
 # Headers bulk senders, mailing lists and auto-responders set (RFC 3834,
@@ -385,7 +419,25 @@ class GmailInboxClient:
             labels=[str(label) for label in msg.get("labelIds") or []],
             bulk_reason=bulk_reason(headers),
             headers=headers,
+            attachments=attachments_of(msg.get("payload", {})),
         )
+
+    def fetch_attachment(self, gmail_id: str, attachment_id: str) -> bytes | None:
+        """One attachment's bytes, or None when Gmail no longer has it."""
+        try:
+            raw = self._service().users().messages().attachments().get(userId="me", messageId=gmail_id, id=attachment_id).execute()
+        except Exception as exc:
+            if _http_status(exc) == 404:
+                return None
+            raise
+        data = raw.get("data")
+        return base64.urlsafe_b64decode(data) if data else None
+
+    def find_gmail_id(self, message_id: str) -> str | None:
+        """Gmail's own id for an RFC Message-ID in this mailbox, or None when it isn't there."""
+        listed = self._service().users().messages().list(userId="me", q=f"rfc822msgid:{message_id.strip('<>')}", maxResults=1, includeSpamTrash=False).execute()
+        found = listed.get("messages") or []
+        return found[0]["id"] if found else None
 
     def _extract_body(self, payload: dict) -> str:
         """Recursively extract plain text body from Gmail message payload."""

@@ -155,5 +155,6 @@ async def list_deal_emails(deal_id: uuid.UUID, session: DbSession, _actor: Curre
 
 
 @router.get("/{deal_id}/documents", response_model=list[files.DealDocument])
-async def list_deal_documents(deal_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> list[files.DealDocument]:
-    return await files.documents(session, deal_id)
+async def list_deal_documents(deal_id: uuid.UUID, session: DbSession, _actor: CurrentActor, archived: bool = False) -> list[files.DealDocument]:
+    """Every file from the deal's email and every upload, one row per file. ``archived`` lists the removed ones instead."""
+    return await files.documents(session, deal_id, archived=archived)

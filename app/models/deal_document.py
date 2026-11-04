@@ -34,7 +34,8 @@ class DealDocument(SQLModel, table=True):
     # documents stays cheap even with many/large attachments.
     data: Optional[bytes] = Field(default=None, sa_column=Column(LargeBinary, nullable=True))
     # "upload" (bytes live in `data`) | "drive" (bytes live in Drive; only a
-    # reference is stored here).
+    # reference is stored here) | "email" (an attachment on the deal's synced
+    # email, bytes in `data`).
     source: str = Field(default="upload", index=True)
     drive_file_id: Optional[str] = None
     drive_web_view_link: Optional[str] = Field(default=None, sa_column=Column(Text))
@@ -43,6 +44,15 @@ class DealDocument(SQLModel, table=True):
     # the common case of just listing who uploaded what.
     uploaded_by_name: Optional[str] = None
     created_at: datetime = Field(default_factory=datetime.utcnow, index=True)
+    # The file's content hash: the same file on a deal is one row, with every email and upload it came from in
+    # deal_document_sources (spec 53.2). NULL for a Drive link.
+    sha256: Optional[str] = None
+    # Removing a file archives it; it can be restored. Nothing is deleted from the deal page.
+    archived_at: Optional[datetime] = None
+    archived_by_id: Optional[UUID] = Field(default=None, foreign_key="users.id")
+    archived_by_name: Optional[str] = None
+    # An email attachment whose stored copy was taken out after 180 days: `data` is NULL and it opens from Gmail.
+    offloaded_at: Optional[datetime] = None
 
 
 class DealDocumentRead(SQLModel):

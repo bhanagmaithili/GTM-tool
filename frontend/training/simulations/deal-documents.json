@@ -1,0 +1,133 @@
+{
+  "id": "deal-documents",
+  "title": "Working a deal: its documents",
+  "personas": [
+    "ae",
+    "sdr",
+    "admin"
+  ],
+  "feature": "deals",
+  "spec_sections": [
+    "53.2"
+  ],
+  "release": "v4.25-deal-docs",
+  "version": "v4.25-deal-docs",
+  "duration_min": 1,
+  "sandbox": "deal_documents_v1",
+  "routes": [
+    "/deals/00000000-0000-4000-8000-000000000071"
+  ],
+  "summary": "Every file from the deal's emails shows on its Documents tab on its own. Upload the rest, and archive what's no longer needed.",
+  "learned": [
+    "Where a deal's files are, and where each came from",
+    "Uploading a file",
+    "Archive and restore"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/deals/00000000-0000-4000-8000-000000000071",
+      "target": "deal-tab-documents",
+      "text": "Open Documents.",
+      "action": "click"
+    },
+    {
+      "id": "s2",
+      "target": "deal-documents-row-0",
+      "text": "Dana's signed order form came on her email, and nobody had to do anything: every file sent or received on the deal's email shows here, once, with who sent it and a link to the email. Logos and pasted pictures are left out.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "target": "deal-documents-upload",
+      "text": "Upload adds the proposal, MSA or deck, up to 25 MB, or drop files on the list. Everyone who can see the deal sees it.",
+      "action": "next",
+      "after": {
+        "update_sandbox": {
+          "set": {
+            "/api/v2/deals/{id}/documents": [
+              {
+                "id": "00000000-0000-4000-8000-000000000313",
+                "filename": "Acme proposal v3.pdf",
+                "content_type": "application/pdf",
+                "size_bytes": 1250000,
+                "uploaded_by": "You",
+                "at": "2026-11-04T09:00:00Z",
+                "drive_link": null,
+                "from_email": false,
+                "archived_at": null,
+                "archived_by": null,
+                "opens_from_gmail": false,
+                "sources": [
+                  {
+                    "kind": "upload",
+                    "by": "You",
+                    "from_addr": null,
+                    "filename": "Acme proposal v3.pdf",
+                    "email_id": null,
+                    "email_subject": null,
+                    "at": "2026-11-04T09:00:00Z"
+                  }
+                ]
+              },
+              {
+                "id": "00000000-0000-4000-8000-000000000311",
+                "filename": "Acme order form - signed.pdf",
+                "content_type": "application/pdf",
+                "size_bytes": 412000,
+                "uploaded_by": "Dana Ruiz",
+                "at": "2026-11-03T15:20:00Z",
+                "drive_link": null,
+                "from_email": true,
+                "archived_at": null,
+                "archived_by": null,
+                "opens_from_gmail": false,
+                "sources": [
+                  {
+                    "kind": "email",
+                    "by": "Dana Ruiz",
+                    "from_addr": "dana@acmepayroll.example",
+                    "filename": "Acme order form - signed.pdf",
+                    "email_id": "00000000-0000-4000-8000-000000000301",
+                    "email_subject": "Signed order form",
+                    "at": "2026-11-03T15:20:00Z"
+                  }
+                ]
+              },
+              {
+                "id": "00000000-0000-4000-8000-000000000312",
+                "filename": "Security questionnaire.xlsx",
+                "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                "size_bytes": 88000,
+                "uploaded_by": "Dana Ruiz",
+                "at": "2026-04-02T10:00:00Z",
+                "drive_link": null,
+                "from_email": true,
+                "archived_at": null,
+                "archived_by": null,
+                "opens_from_gmail": true,
+                "sources": [
+                  {
+                    "kind": "email",
+                    "by": "Dana Ruiz",
+                    "from_addr": "dana@acmepayroll.example",
+                    "filename": "Security questionnaire.xlsx",
+                    "email_id": "00000000-0000-4000-8000-000000000302",
+                    "email_subject": "Security review",
+                    "at": "2026-04-02T10:00:00Z"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "s4",
+      "target": "deal-documents-row-0",
+      "text": "Your upload is here at once. A file you don't need any more is archived, never deleted: Show archived brings it back. Email files older than 180 days open from Gmail.",
+      "action": "next"
+    }
+  ]
+}

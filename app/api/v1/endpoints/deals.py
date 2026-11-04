@@ -22,11 +22,12 @@ from app.models.deal import (
 from app.models.user import User
 from app.repositories.deal import DealRepository, can_see_deal, deal_visibility_filter
 from app.schemas.common import PaginatedResponse
+from app.services import deal_documents_gmail
 from app.services.close_reason_backfill import backfill_close_reasons
 from app.services.company_stage_milestones import record_deal_stage_milestone
 from app.services.contact_access import get_visible_contact
 from app.services.deal_stage_history import CLOSE_REASONS, REASON_REQUIRED_STAGES, record_stage_transition
-from gtm.modules.deals import owners as deal_owners, stage_notes
+from gtm.modules.deals import documents as deal_documents, owners as deal_owners, stage_notes
 from gtm.modules.deals.stage_notes import StageNoteIn
 from gtm.modules.deals.origin import CHOSEN_BY_A_REP, source_of
 from gtm.modules.deals.stages import load as load_pipeline
@@ -1428,7 +1429,7 @@ async def move_stage(
 # configured anywhere in this app — same pattern as zippy_generated_docs
 # (migration 116). MAX_DEAL_DOCUMENT_BYTES guards against someone dumping
 # something huge into the database; comfortably above any real proposal/deck.
-MAX_DEAL_DOCUMENT_BYTES = 20 * 1024 * 1024  # 20 MB
+MAX_DEAL_DOCUMENT_BYTES = deal_documents.MAX_BYTES  # 25 MB (Rakesh, 4 Nov)
 
 
 async def _get_visible_deal_or_404(session, deal_id: UUID, _user) -> Deal:
@@ -1466,25 +1467,22 @@ async def upload_deal_document(
     if len(file_bytes) > MAX_DEAL_DOCUMENT_BYTES:
         raise ValidationError(f"File too large — max {MAX_DEAL_DOCUMENT_BYTES // (1024 * 1024)} MB.")
 
-    doc = DealDocument(
-        deal_id=deal_id,
-        filename=file.filename or "unnamed",
-        content_type=file.content_type,
-        size_bytes=len(file_bytes),
-        data=file_bytes,
-        uploaded_by_id=_user.id,
-        uploaded_by_name=_user.name or _user.email,
+    # The same file already on the deal (from an email, or uploaded before) is one row: this upload is added to its sources.
+    by_name = _user.name or _user.email
+    document_id, new = await deal_documents.add_file(
+        session, deal_id, file_bytes, filename=file.filename or "unnamed", content_type=file.content_type, kind="upload",
+        at=datetime.utcnow(), user_id=_user.id, by_name=by_name,
     )
-    session.add(doc)
-    session.add(Activity(
-        deal_id=deal_id,
-        type="document_uploaded",
-        source="user",
-        content=f"{doc.uploaded_by_name} uploaded {doc.filename}",
-        created_by_id=_user.id,
-    ))
+    if new:
+        session.add(Activity(
+            deal_id=deal_id,
+            type="document_uploaded",
+            source="user",
+            content=f"{by_name} uploaded {file.filename or 'unnamed'}",
+            created_by_id=_user.id,
+        ))
     await session.commit()
-    await session.refresh(doc)
+    doc = await session.get(DealDocument, document_id, populate_existing=True)
     return DealDocumentRead(**doc.model_dump(exclude={"data"}))
 
 
@@ -1553,6 +1551,8 @@ async def link_drive_document(
         uploaded_by_name=_user.name or _user.email,
     )
     session.add(doc)
+    await session.flush()
+    await deal_documents.linked(session, doc.id, payload.filename, _user.id, doc.uploaded_by_name, doc.created_at)
     session.add(Activity(
         deal_id=deal_id,
         type="document_uploaded",
@@ -1584,7 +1584,13 @@ async def download_deal_document(deal_id: UUID, document_id: UUID, session: DBSe
             raise NotFoundError("This Drive link is no longer available.")
         return RedirectResponse(link)
 
-    if doc.data is None:
+    data = doc.data
+    if data is None and doc.offloaded_at is not None:
+        # Its stored copy was taken out after 180 days: it opens from Gmail, through the mailbox it was synced from.
+        data = await deal_documents_gmail.fetch_back(session, doc)
+        if data is None:
+            raise NotFoundError("This file is older than 180 days and opens from Gmail, but the mailbox it came to no longer has it or isn't connected.")
+    if data is None:
         raise NotFoundError("Document has no file content.")
 
     # ASCII-only fallback plus RFC 5987 form (same as zippy.py's document
@@ -1593,22 +1599,35 @@ async def download_deal_document(deal_id: UUID, document_id: UUID, session: DBSe
     ascii_name = doc.filename.encode("ascii", "replace").decode("ascii").replace('"', "")
     quoted = quote(doc.filename)
     return Response(
-        content=doc.data,
+        content=data,
         media_type=doc.content_type or "application/octet-stream",
         headers={
             "Content-Disposition": f'attachment; filename="{ascii_name}"; filename*=UTF-8\'\'{quoted}',
-            "Content-Length": str(len(doc.data)),
+            "Content-Length": str(len(data)),
+            # Files now come from outside senders' email too: never let the browser guess a type and run it.
+            "X-Content-Type-Options": "nosniff",
         },
     )
 
 
 @router.delete("/{deal_id}/documents/{document_id}", status_code=204)
 async def delete_deal_document(deal_id: UUID, document_id: UUID, session: DBSession, _user: CurrentUser):
+    """Archives it (spec 53.2): nothing is deleted from a deal, and an archived file can be restored."""
     await _get_visible_deal_or_404(session, deal_id, _user)
     doc = await session.get(DealDocument, document_id)
     if not doc or doc.deal_id != deal_id:
         raise NotFoundError("Document not found")
-    await session.delete(doc)
+    await deal_documents.archive(session, deal_id, document_id, _user.id, _user.name or _user.email, datetime.utcnow())
+    await session.commit()
+
+
+@router.post("/{deal_id}/documents/{document_id}/restore", status_code=204)
+async def restore_deal_document(deal_id: UUID, document_id: UUID, session: DBSession, _user: CurrentUser):
+    await _get_visible_deal_or_404(session, deal_id, _user)
+    doc = await session.get(DealDocument, document_id)
+    if not doc or doc.deal_id != deal_id:
+        raise NotFoundError("Document not found")
+    await deal_documents.restore(session, deal_id, document_id)
     await session.commit()
 
 

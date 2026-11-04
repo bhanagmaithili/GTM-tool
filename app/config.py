@@ -38,6 +38,9 @@ class Settings(BaseSettings):
     # rejected (fail-closed). Defaults off so local/dev keeps working; enable in
     # prod via env.
     REQUIRE_WEBHOOK_SECRETS: bool = False
+    # Take the stored copies of deal email attachments older than 180 days out of the database (they then open from Gmail).
+    # Off: the daily job only counts what it would take out. On only on Rakesh's word (spec 53.2, 4 Nov).
+    DEAL_DOCUMENTS_OFFLOAD: bool = False
     # Sign-ins on Beacon's own domains must be verified accounts managed by Beacon's Google Workspace
     # (Google's `hd` claim). Switch off only if Google stops sending `hd` and nobody can sign in.
     REQUIRE_WORKSPACE_SIGN_IN: bool = True

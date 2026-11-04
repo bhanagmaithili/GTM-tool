@@ -16,8 +16,8 @@ function fill(text: string, deal: DealDetail): string {
   return text.replace(/\{account\}/g, deal.account?.name ?? "your team").replace(/\{ae\}/g, deal.owner?.name ?? "");
 }
 
-function Thread({ thread, now, onReply }: { thread: EmailThread; now: Date; onReply: (message: EmailMessage) => void }) {
-  const [open, setOpen] = useState(false);
+function Thread({ thread, now, onReply, focus }: { thread: EmailThread; now: Date; onReply: (message: EmailMessage) => void; focus?: string | null }) {
+  const [open, setOpen] = useState(() => thread.messages.some((message) => message.id === focus));
   return (
     <li className="py-2.5">
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex w-full items-start gap-2 text-left">
@@ -33,7 +33,11 @@ function Thread({ thread, now, onReply }: { thread: EmailThread; now: Date; onRe
       {open ? (
         <ul className="mt-2 ml-6 flex flex-col gap-2">
           {thread.messages.map((message) => (
-            <li key={message.id} className="rounded-md border border-line p-2.5 text-sm">
+            <li
+              key={message.id}
+              ref={message.id === focus ? (node) => node?.scrollIntoView({ block: "center" }) : undefined}
+              className={`rounded-md border p-2.5 text-sm ${message.id === focus ? "border-accent" : "border-line"}`}
+            >
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="font-medium text-fg">{message.from_addr ?? "Unknown sender"}</span>
                 <span className="text-xs text-fg-subtle" title={formatDateTime(message.at)}>
@@ -55,7 +59,8 @@ function Thread({ thread, now, onReply }: { thread: EmailThread; now: Date; onRe
 }
 
 /** The deal's email: threads from everyone's inbox, replies from yours, and starters for a new one. */
-export function DealEmails({ deal, options }: { deal: DealDetail; options: DealOptions | undefined }) {
+/** ``focus``: an email to open on arrival, e.g. the one a document came on. */
+export function DealEmails({ deal, options, focus }: { deal: DealDetail; options: DealOptions | undefined; focus?: string | null }) {
   const now = useNow();
   const queryClient = useQueryClient();
   const threads = useListDealEmails(deal.id);
@@ -129,7 +134,7 @@ export function DealEmails({ deal, options }: { deal: DealDetail; options: DealO
       ) : threads.data?.length ? (
         <ul className="divide-y divide-line-subtle">
           {threads.data.map((thread) => (
-            <Thread key={thread.thread_id} thread={thread} now={now} onReply={(message) => reply(message, thread)} />
+            <Thread key={thread.thread_id} thread={thread} now={now} focus={focus} onReply={(message) => reply(message, thread)} />
           ))}
         </ul>
       ) : (
