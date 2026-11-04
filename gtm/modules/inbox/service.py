@@ -26,7 +26,7 @@ from gtm.platform import workspace
 NOTIFICATIONS = table(
     "notifications", column("id", UUID), column("user_id", UUID), column("type", String), column("title", String), column("body", Text),
     column("action_payload", JSONB), column("read_at", DateTime), column("dismissed_at", DateTime), column("accepted_at", DateTime),
-    column("snoozed_until", DateTime(timezone=True)), column("created_at", DateTime), column("updated_at", DateTime),
+    column("snoozed_until", DateTime(timezone=True)), column("created_at", DateTime), column("updated_at", DateTime), column("workspace", String),
 )  # fmt: skip
 _deals = workspace.table("deals", column("id", UUID), column("name", String))
 _contacts = table("contacts", column("id", UUID), column("first_name", String), column("last_name", String))
@@ -135,7 +135,8 @@ async def to_do(session: AsyncSession, user_id: uuid.UUID, leave_out: Iterable[s
     n = NOTIFICATIONS
     kinds = [k for k in kinds_in("action") if k not in set(leave_out)]
     urgent = case((n.c.type.in_([k for k in kinds if kind_of(k).priority == "urgent"]), 0), else_=1)
-    query = select(n).where(n.c.user_id == user_id, _open(n), _awake(n), _fresh(n), n.c.type.in_(kinds)).order_by(urgent, n.c.created_at.desc())
+    # My day's Needs you is the workspace's own (46.8); the bell keeps everything.
+    query = select(n).where(n.c.user_id == user_id, workspace.mine(n.c.workspace), _open(n), _awake(n), _fresh(n), n.c.type.in_(kinds)).order_by(urgent, n.c.created_at.desc())
     return await _items(session, (await session.execute(query.limit(LIMIT))).all())
 
 

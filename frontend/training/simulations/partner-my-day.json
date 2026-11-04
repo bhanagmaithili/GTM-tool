@@ -1,0 +1,50 @@
+{
+  "id": "partner-my-day",
+  "title": "Your partner My day",
+  "personas": [
+    "partner"
+  ],
+  "feature": "partnerships",
+  "spec_sections": [
+    "46.8"
+  ],
+  "release": "v4.27-p-my-day",
+  "version": "v4.27-p-my-day",
+  "duration_min": 3,
+  "sandbox": "partner_my_day_v1",
+  "routes": [
+    "/partners/my-day"
+  ],
+  "summary": "Partnerships has its own My day: what's due on your partner accounts, and nothing from Sales.",
+  "learned": [
+    "What partner My day shows",
+    "Where partner meetings and emails land",
+    "Day review's Partnerships tab"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/partners/my-day",
+      "target": "nav-partners-my-day",
+      "text": "My day is in the Partnerships menu now, and it's where Partnerships opens for you. It lists what's due on your partner accounts: follow-ups, partner campaign steps, replies, meetings and your partner deals.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "myday-queue",
+      "text": "Nothing from Sales is here, and your partner work doesn't show in Sales' My day. Switch at the top of the sidebar to see the other.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "target": "myday-now",
+      "text": "The Now card holds your next partner meeting. A meeting or email with a company Sales also works lands on the side with an open deal the person is on, else on the side whose owner is on it.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "text": "Meetings and Tasks have Partnerships versions too, and Day review has a Partnerships tab for Rakesh and John.",
+      "action": "next"
+    }
+  ]
+}

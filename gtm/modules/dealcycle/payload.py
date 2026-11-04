@@ -196,4 +196,7 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
         "prospect_timezone": await zones.prospect_zone(session, deal, meeting_rows[0]["attendees"] if meeting_rows else None),
         **{name: request[name] for name in ("instruction", "prompt_key", "slots", "mode", "to", "cc", "watch_reasons") if request.get(name)},
     }  # fmt: skip
+    if deal.workspace == "partner":
+        # A partner deal's assistant quotes Partnerships' own library tab, never sales collateral (46.10, Rakesh 3 Nov).
+        data = {**{key: value for key, value in data.items() if key not in ("beacon_facts", "proof_points")}, **await library.partner_for_run(session)}
     return {"event": event, "deal_id": str(deal.id), "data": json.dumps(data, default=str)}

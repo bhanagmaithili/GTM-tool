@@ -3,7 +3,19 @@ from __future__ import annotations
 
 SLOT = "deal_cycle"
 SINGLE_SLOT = "deal_cycle.single"
-SLOTS = (SLOT, SINGLE_SLOT)
+# Partnerships' own deal assistant (46.12): a partner deal's runs use it, once an admin turns it on, and never the sales one.
+PARTNER_SLOT = "partner.deal_cycle"
+PARTNER_SINGLE_SLOT = "partner.deal_cycle.single"
+SLOTS = (SLOT, SINGLE_SLOT, PARTNER_SLOT, PARTNER_SINGLE_SLOT)
+WHOLE_SLOTS = (SLOT, PARTNER_SLOT)
+SINGLE_SLOTS = (SINGLE_SLOT, PARTNER_SINGLE_SLOT)
+
+
+def slot_for(deal_workspace: str | None, *, single: bool = False) -> str:
+    """The deal assistant for a deal in its workspace."""
+    if deal_workspace == "partner":
+        return PARTNER_SINGLE_SLOT if single else PARTNER_SLOT
+    return SINGLE_SLOT if single else SLOT
 
 BOOKED = "meeting_booked"
 BRIEF_REFRESH = "brief_refresh"

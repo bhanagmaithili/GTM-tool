@@ -10,7 +10,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.dealcycle.models import DealCycleSettingsRecord, DealStateRecord
-from gtm.modules.dealcycle.vocabulary import ACTIVE_RUN_STATES, DEFAULT_LADDER, RAKESH_EMAIL, SLOT
+from gtm.modules.dealcycle.vocabulary import ACTIVE_RUN_STATES, DEFAULT_LADDER, RAKESH_EMAIL, WHOLE_SLOTS, slot_for
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
 
@@ -67,15 +67,15 @@ def business_days_between(start: datetime, end: datetime) -> int:
 
 async def queue_run(session: AsyncSession, deal: DealRecord, event: str, now: datetime, *, meeting_id: uuid.UUID | None = None, started_by: uuid.UUID | None = None, extra: dict[str, Any] | None = None) -> StudioRunRecord | None:
     """One run per deal at a time. What arrives while one's going is picked up by the next reply or watch run. Without a slot, nothing starts."""
-    slot = await session.get(StudioJobSlotRecord, SLOT)
+    slot = await session.get(StudioJobSlotRecord, slot_for(deal.workspace))
     if slot is None or not slot.ready:
         return None
-    running = await session.scalar(select(StudioRunRecord.id).where(StudioRunRecord.job_slot == SLOT, StudioRunRecord.entity_id == deal.id, StudioRunRecord.status.in_(ACTIVE_RUN_STATES)).limit(1))
-    queued = await session.scalar(select(StudioRunRecord.id).where(StudioRunRecord.job_slot == SLOT, StudioRunRecord.status == "queued", StudioRunRecord.request["deal_id"].astext == str(deal.id)).limit(1))
+    running = await session.scalar(select(StudioRunRecord.id).where(StudioRunRecord.job_slot.in_(WHOLE_SLOTS), StudioRunRecord.entity_id == deal.id, StudioRunRecord.status.in_(ACTIVE_RUN_STATES)).limit(1))
+    queued = await session.scalar(select(StudioRunRecord.id).where(StudioRunRecord.job_slot.in_(WHOLE_SLOTS), StudioRunRecord.status == "queued", StudioRunRecord.request["deal_id"].astext == str(deal.id)).limit(1))
     if running or queued:
         return None
     run = StudioRunRecord(
-        id=uuid.uuid4(), job_slot=SLOT, workflow_id=slot.studio_id, status="queued", is_test=False, started_by_id=started_by, queued_at=now, counts={}, skipped=[],
+        id=uuid.uuid4(), job_slot=slot.key, workflow_id=slot.studio_id, status="queued", is_test=False, started_by_id=started_by, queued_at=now, counts={}, skipped=[],
         request={"event": event, "deal_id": str(deal.id), **({"meeting_id": str(meeting_id)} if meeting_id else {}), **(extra or {})},
     )  # fmt: skip
     session.add(run)

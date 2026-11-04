@@ -24,6 +24,7 @@ from gtm.modules.research import notes as prep_notes
 from gtm.modules.research import meeting as meeting_prep
 from gtm.modules.research import views as research_views
 from gtm.modules.research.schemas import MeetingPrepView, PrepContext, PrepNotesIn, ResearchRun
+from gtm.platform import workspace
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import BackgroundSessions, DbSession
 from gtm.platform.errors import BadRequest, NotFound
@@ -67,7 +68,8 @@ async def list_meetings(
     """Upcoming soonest first; the rest newest first. Mine is what's on my calendar or my deals and accounts."""
     now = utc_now_naive()
     m = meetings
-    scoped = [repo.mine(actor.user_id)] if scope == "mine" else []
+    # Each workspace lists its own meetings (46.8).
+    scoped = [workspace.mine(m.c.workspace), *([repo.mine(actor.user_id)] if scope == "mine" else [])]
     if internal == "exclude":
         scoped.append(m.c.is_internal.is_not(True))
     elif internal == "only":

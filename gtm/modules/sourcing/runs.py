@@ -19,8 +19,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.studio import Studio, StudioError, StudioNotConnected, studio_client
-from gtm.modules.dealcycle import intake as deal_cycle_intake
-from gtm.modules.dealcycle import payload as deal_cycle_payload
+from gtm.modules.dealcycle import intake as deal_cycle_intake, payload as deal_cycle_payload
 from gtm.modules.dealcycle.vocabulary import SLOTS as DEAL_CYCLE_SLOTS
 from gtm.modules.deals import stage_notes
 from gtm.modules.events import sweeps as event_sweeps
@@ -31,22 +30,20 @@ from gtm.modules.intent import sweep as intent_sweep
 from gtm.modules.intent import watchlist as intent_watchlist
 from gtm.modules.intent.vocabulary import SLOT as INTENT_SLOT
 from gtm.modules.notifications import events as notification_events
-from gtm.modules.outreach import drafter as outreach_drafter
-from gtm.modules.outreach import replies as outreach_replies
-from gtm.modules.outreach import tick as outreach_tick
+from gtm.modules.outreach import drafter as outreach_drafter, replies as outreach_replies, tick as outreach_tick
 from gtm.modules.outreach.vocabulary import DRAFTER_SLOTS, REPLY_SLOTS
 from gtm.modules.migration import unknown_domains
 from gtm.modules.prospect_runs import batches as prospect_batches
 from gtm.modules.prospect_runs import payload as prospect_payload
 from gtm.modules.prospect_runs import planning as prospect_planning
 from gtm.modules.prospect_runs import results as prospect_results
-from gtm.modules.prospect_runs.vocabulary import SLOT as PROSPECT_SLOT
-from gtm.modules.prospect_runs.vocabulary import SLOTS as PROSPECT_SLOTS
+from gtm.modules.prospect_runs.vocabulary import SLOT as PROSPECT_SLOT, SLOTS as PROSPECT_SLOTS
 from gtm.modules.sourcing import backlog, connection, ingest, known, pacing, past_context, review, rework
 from gtm.modules.sourcing import settings as sourcing_settings
 from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
 from gtm.modules.sourcing.vocabulary import ACTIVE_RUN_STATES, MOTIONS, SCHEDULE_WINDOW_MINUTES, SECTION_OF, START_RETRY_SECONDS, TEST_RUN_DEFAULTS
 from gtm.modules.watchtower import queue as watch_queue
+from gtm.platform import workspace
 from gtm.platform.clock import zone_for
 from gtm.platform.config import get_settings
 from gtm.platform.errors import Conflict
@@ -195,6 +192,7 @@ async def _could_not_start(session: AsyncSession, run: StudioRunRecord, error: s
     run.status = "failed_to_start"
 
 
+@workspace.in_runs_workspace
 async def _start(session: AsyncSession, run: StudioRunRecord, studio: Studio, now: datetime) -> None:
     slot = await sourcing_settings.get_slot(session, run.job_slot)
     # Studio gives no run ID, so this is what the run's known by.
@@ -258,6 +256,7 @@ def _counts(run: StudioRunRecord, output: dict[str, Any] | None, tally: ingest.T
     }
 
 
+@workspace.in_runs_workspace
 async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, output: dict[str, Any] | None, error: str | None, now: datetime, partial: bool = False) -> None:
     """End a run and take in its results, once. A domain look-up uses the re-research slot, but the migration's own tick takes in what it found."""
     if run.job_slot in PROSPECT_SLOTS:

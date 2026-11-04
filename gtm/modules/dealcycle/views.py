@@ -15,7 +15,7 @@ from gtm.modules.dealcycle.models import CommitmentRecord, DealDocumentRecord, D
 from gtm.modules.dealcycle.schemas import (
     CommitmentView, CycleAttachment, CycleCard, CyclePage, DealCycleView, MeetingView, MyDeal, MyDealCycle, MyDecision, MyMeddpicc, MyMeeting, MyMissingNotes, SuggestedUpdate,
 )  # fmt: skip
-from gtm.modules.dealcycle.vocabulary import ACTIVE_RUN_STATES, DOC_FAILED, DOC_PENDING, DOC_READY, EMAIL, MISSING, OPEN, OPEN_DRAFTS, PUSH_TAGS, SENT, SLOT, UNLISTED_PROMPTS
+from gtm.modules.dealcycle.vocabulary import ACTIVE_RUN_STATES, DOC_FAILED, DOC_PENDING, DOC_READY, EMAIL, MISSING, OPEN, OPEN_DRAFTS, PUSH_TAGS, SENT, UNLISTED_PROMPTS, WHOLE_SLOTS, slot_for
 from gtm.modules.deals import stages as pipeline_settings
 from gtm.modules.meetings.work import hidden_ids, hold_ids
 from gtm.modules.deals.models import DealRecord
@@ -169,8 +169,8 @@ async def deal_view(session: AsyncSession, actor: Actor, deal_id: uuid.UUID, now
     meeting_rows = (await session.execute(select(MeetingStateRecord, meetings.c.title).join(meetings, meetings.c.id == MeetingStateRecord.meeting_id).where(MeetingStateRecord.deal_id == deal_id).order_by(MeetingStateRecord.scheduled_at.desc()).limit(10))).all()
     open_drafts = await session.scalar(select(func.count()).select_from(_d).where(_d.deal_id == deal_id, _d.status.in_(OPEN_DRAFTS))) or 0
     open_docs = await session.scalar(select(func.count()).select_from(_doc).where(_doc.deal_id == deal_id, _doc.status == DOC_READY)) or 0
-    running = await session.scalar(select(StudioRunRecord.id).where(StudioRunRecord.job_slot == SLOT, StudioRunRecord.status.in_(ACTIVE_RUN_STATES), StudioRunRecord.request["deal_id"].astext == str(deal_id)).limit(1))
-    slot = await session.get(StudioJobSlotRecord, SLOT)
+    running = await session.scalar(select(StudioRunRecord.id).where(StudioRunRecord.job_slot.in_(WHOLE_SLOTS), StudioRunRecord.status.in_(ACTIVE_RUN_STATES), StudioRunRecord.request["deal_id"].astext == str(deal_id)).limit(1))
+    slot = await session.get(StudioJobSlotRecord, slot_for(deal.workspace))
     reading = (await momentum.live(session, now, [deal]))[deal_id]
     return DealCycleView(
         deal_id=deal_id, watch_flags=reading.flags, note=state.deal_note if state else None, note_at=state.note_at if state else None,

@@ -17,7 +17,7 @@ from gtm.modules.dealcycle.payload import _activities as a
 from gtm.modules.dealcycle.senders import SDR_SENDS, sender_for  # noqa: F401  (sender_for is imported from here too)
 from gtm.modules.dealcycle.vocabulary import (
     UNLISTED_PROMPTS,
-    BELL_BRIEF, BELL_NUDGE, BELL_PRICING, BOOKED, BRIEF_REFRESH, DOC, DOC_PENDING, DRAFT, EMAIL, INVITE, MOMENTUM, NEEDS_PRICING, OPEN_DRAFTS, ROI, ROI_KEY, SINGLE_SLOT, WATCH,
+    BELL_BRIEF, BELL_NUDGE, BELL_PRICING, BOOKED, BRIEF_REFRESH, DOC, DOC_PENDING, DRAFT, EMAIL, INVITE, MOMENTUM, NEEDS_PRICING, OPEN_DRAFTS, ROI, ROI_KEY, SINGLE_SLOTS, WATCH,
 )  # fmt: skip
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.meetings.repo import meetings
@@ -337,7 +337,7 @@ async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, ou
     if not output:
         await note_failure(session, run)
         return
-    counts = await (_apply_single if run.job_slot == SINGLE_SLOT else apply)(session, run, deal, output, now)
+    counts = await (_apply_single if run.job_slot in SINGLE_SLOTS else apply)(session, run, deal, output, now)
     run.counts = {**(run.counts or {}), **counts, "partial": partial}
 
 

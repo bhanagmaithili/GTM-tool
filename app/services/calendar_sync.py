@@ -244,7 +244,7 @@ async def sync_calendar_events(
 
             # The account and deal come from one place (``link_resolver``): the account the outside people belong to, its deal
             # only if it has exactly one open, nothing for an event of three or more companies or when the title names another.
-            link = await resolve_link(session, external_attendees, title=event.title, name_candidates=company_name_candidates)
+            link = await resolve_link(session, external_attendees, title=event.title, name_candidates=company_name_candidates, owner_id=owner_user_id)
             matched_company_id, matched_deal_id = link.company_id, link.deal_id
 
             # ── Build attendees payload ───────────────────────────────────
@@ -342,6 +342,9 @@ async def sync_calendar_events(
                         moved |= {existing.deal_id, matched_deal_id}
                         existing.deal_id = matched_deal_id
                         changed = True
+                    if matched_company_id is not None and existing.workspace != link.workspace:
+                        existing.workspace = link.workspace  # Sales or Partnerships, by who's on it (spec 46.7)
+                        changed = True
                 # Attendees: prefer the richer list. If the new sync produced
                 # more matched contacts than the existing list, take the new
                 # one; otherwise keep what we have.
@@ -374,6 +377,7 @@ async def sync_calendar_events(
                     title=event.title[:200],
                     deal_id=matched_deal_id,
                     company_id=matched_company_id,
+                    workspace=link.workspace,
                     owner_user_id=owner_user_id,
                     meeting_type=meeting_type,
                     status="scheduled",

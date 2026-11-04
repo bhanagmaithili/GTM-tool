@@ -19,6 +19,7 @@ A new row takes the session's workspace unless its writer set one from what it b
 """
 from __future__ import annotations
 
+import functools
 import uuid
 from collections.abc import Awaitable, Callable
 from contextvars import ContextVar
@@ -44,8 +45,9 @@ ALL_WORKSPACES: dict[str, Any] = {"all_workspaces": True}
 # Tables whose every row belongs to one workspace, by their `workspace` column.
 SCOPED_TABLES: frozenset[str] = frozenset({"deals"})
 
-# Tables whose rows carry a workspace that pages filter by hand, with ``mine`` (see above).
-CARRIED_TABLES: frozenset[str] = frozenset({"sequences", "enrollments", "outreach_draft", "engage_item", "tasks"})
+# Tables whose rows carry a workspace that pages filter by hand, with ``mine`` (see above): campaigns and what they make
+# (46.4a, migration 260), meetings and the bell (4b, migration 261).
+CARRIED_TABLES: frozenset[str] = frozenset({"sequences", "enrollments", "outreach_draft", "engage_item", "tasks", "meetings", "notifications"})
 LABELS = {SALES: "Sales", PARTNER: "Partnerships"}
 
 _INFO_KEY = "workspace"
@@ -71,6 +73,23 @@ def scope(session: Any, workspace: Workspace) -> None:
 def mine(column_: Any, session: Any = None) -> Any:
     """A page's filter on a carried table's ``workspace`` column: only the rows of the workspace it's in."""
     return column_ == current(session)
+
+
+def in_runs_workspace(work: Callable[..., Awaitable[Any]]) -> Callable[..., Awaitable[Any]]:
+    """Builds or takes in a Studio run, ``work(session, run, ...)``, in its own workspace: Partnerships' for a ``partner.*``
+    job (46.12), so a partner deal's run reads its deal. Then back to where it was."""
+
+    @functools.wraps(work)
+    async def in_its_workspace(session: Any, run: Any, *args: Any, **kwargs: Any) -> Any:
+        before = current(session)
+        if str(run.job_slot or "").startswith(f"{PARTNER}."):
+            scope(session, PARTNER)
+        try:
+            return await work(session, run, *args, **kwargs)
+        finally:
+            scope(session, before)
+
+    return in_its_workspace
 
 
 def workspaces_of(actor: Any) -> list[str]:

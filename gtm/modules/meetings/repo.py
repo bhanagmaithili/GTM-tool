@@ -28,7 +28,7 @@ meetings = table(
     column("meeting_url", Text), column("recording_url", Text), column("intel_email_sent_at"), column("owner_user_id", UUID),
     column("synced_by_user_id", UUID), column("synced_at"), column("manually_linked", Boolean), column("is_internal", Boolean),
     column("call_level", String), column("call_level_source", String), column("call_level_set_by_id", UUID), column("call_level_set_at"),
-    column("outcome_source", String), column("external_source_id", String),
+    column("outcome_source", String), column("external_source_id", String), column("workspace", String),
 )  # fmt: skip
 companies = table(
     "companies", column("id", UUID), column("name", String), column("domain", String), column("assigned_to_id", UUID), column("sdr_id", UUID),
