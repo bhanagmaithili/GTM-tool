@@ -19,6 +19,10 @@ partner checks (Computacenter, Swish Data) are skipped (Rakesh, 4 Nov: "skip the
     python -m gtm.tools.apply_verdict_sheet --by rakesh@beacon.li                     # what it would do, changing nothing
     python -m gtm.tools.apply_verdict_sheet --by rakesh@beacon.li --apply             # do it, without intent checks
     python -m gtm.tools.apply_verdict_sheet --by rakesh@beacon.li --apply --intent    # and start SMI's and Superlogica's intent checks
+
+    --skip-not-a-fit                 everything but the Reject rows' Not a fit (Rakesh, 5 Nov: Not a fit waits for the send-time
+                                     hold); a later run without it does only the Not a fit, as the rest is already done
+    --intent-only smigov.com,...     only these domains' intent checks (Superlogica waits until its CRM domain is fixed)
 """
 from __future__ import annotations
 
@@ -27,7 +31,7 @@ import asyncio
 import json
 import uuid
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
 
@@ -243,8 +247,29 @@ async def apply_row(session, row: Row, actor: Actor, owner: UserRecord, now: dat
         await _intent(session, row, account, sourcing, actor, now, start=intent, report=report)
 
 
-async def run(session_factory, rows: list[Row], by: str, partner_owner: str, *, apply: bool, intent: bool) -> Report:
+def held_back(rows: list[Row], report: Report, *, skip_not_a_fit: bool, intent_only: frozenset[str] | None) -> list[Row]:
+    """The rows this run works: the Reject rows left out with --skip-not-a-fit, and intent checks only for --intent-only's domains."""
+    kept = []
+    for row in rows:
+        if skip_not_a_fit and row.kind == NOT_A_FIT:
+            report.counts["Not a fit: held for a later run (--skip-not-a-fit)"] += 1
+            continue
+        if intent_only is not None and row.intent and "partner" not in row.intent.lower() and row.domain not in intent_only:
+            report.counts["intent checks held (not in --intent-only)"] += 1
+            report.lines.append(f"  {row.company}: intent check held, {row.domain} isn't in --intent-only")
+            row = replace(row, intent="")
+        kept.append(row)
+    if intent_only is not None:
+        wanted = {row.domain for row in rows if row.intent}
+        report.problems.extend(f"--intent-only {domain}: no row of the sheet has an intent check for it" for domain in sorted(intent_only - wanted))
+    return kept
+
+
+async def run(
+    session_factory, rows: list[Row], by: str, partner_owner: str, *, apply: bool, intent: bool, skip_not_a_fit: bool = False, intent_only: frozenset[str] | None = None,
+) -> Report:  # fmt: skip
     report = Report()
+    rows = held_back(rows, report, skip_not_a_fit=skip_not_a_fit, intent_only=intent_only)
     async with session_factory() as session:
         user = await session.scalar(select(UserRecord).where(func.lower(UserRecord.email) == by.lower()))
         if user is None:
@@ -270,9 +295,16 @@ def render(report: Report, *, apply: bool, intent: bool, unknown: list[str]) -> 
     return "\n".join(out)
 
 
-async def main(sheet: Path, by: str, partner_owner: str, apply: bool, intent: bool) -> None:
+def domains(value: str) -> frozenset[str]:
+    found = frozenset(part.strip().lower() for part in value.split(",") if part.strip())
+    if not found:
+        raise argparse.ArgumentTypeError("Give one or more domains, comma separated.")
+    return found
+
+
+async def main(sheet: Path, by: str, partner_owner: str, apply: bool, intent: bool, skip_not_a_fit: bool, intent_only: frozenset[str] | None) -> None:
     rows, unknown = read_sheet(sheet)
-    report = await run(get_session_factory(), rows, by, partner_owner, apply=apply, intent=intent)
+    report = await run(get_session_factory(), rows, by, partner_owner, apply=apply, intent=intent, skip_not_a_fit=skip_not_a_fit, intent_only=intent_only)
     print(render(report, apply=apply, intent=intent, unknown=unknown))
     await get_engine().dispose()
 
@@ -284,5 +316,7 @@ if __name__ == "__main__":
     parser.add_argument("--partner-owner", default=PARTNER_OWNER, help="Who owns the accounts moved to Partnerships.")
     parser.add_argument("--apply", action="store_true", help="Write the changes. Without it nothing changes.")
     parser.add_argument("--intent", action="store_true", help="With --apply, also start SMI's and Superlogica's intent checks. They spend credits.")
+    parser.add_argument("--skip-not-a-fit", action="store_true", help="Leave out the Reject rows' Not a fit; everything else is applied.")
+    parser.add_argument("--intent-only", type=domains, help="With --intent, start only these domains' checks, comma separated (e.g. smigov.com).")
     args = parser.parse_args()
-    asyncio.run(main(args.sheet, args.by, args.partner_owner, args.apply, args.intent))
+    asyncio.run(main(args.sheet, args.by, args.partner_owner, args.apply, args.intent, args.skip_not_a_fit, args.intent_only))
