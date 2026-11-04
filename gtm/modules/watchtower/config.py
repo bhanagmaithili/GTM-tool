@@ -17,7 +17,7 @@ from gtm.modules.watchtower.models import SalesNavPersonRecord, SalesNavQueueRec
 from gtm.modules.watchtower.schemas import Calibration, ExtensionConfig, SalesNavOverview, SalesNavPersonChange, SalesNavPersonView, SalesNavSettings
 from gtm.modules.watchtower.vocabulary import COUNTED_SAVES, DEFAULT_SALESNAV, MAX_CALIBRATION_BYTES, RETRYABLE
 from gtm.platform.config import get_settings
-from gtm.platform import access_log
+from gtm.platform import access_log, workspace
 from gtm.platform.errors import NotFound, Unprocessable
 from gtm.platform.identity import UserRecord, capabilities_for
 from gtm.platform.schemas import PersonRef
@@ -51,6 +51,9 @@ def syncing(settings: dict[str, Any], person: SalesNavPersonRecord | None) -> bo
 
 
 async def is_enabled_for(session: AsyncSession, user_id: uuid.UUID) -> bool:
+    """For sales reps only for now (Rakesh 4 Nov): the partnerships team's Sales Navigator never syncs, whatever it reports."""
+    if await workspace.on_partnerships_team(session, user_id):
+        return False
     return syncing(settings_of(await load_settings(session)), await session.get(SalesNavPersonRecord, user_id))
 
 
@@ -64,7 +67,7 @@ async def config_for(session: AsyncSession, user_id: uuid.UUID, client: str | No
         person.salesnav_seen_at = now
     person.updated_at = now
     await session.commit()
-    enabled = syncing(settings, person)
+    enabled = syncing(settings, person) and not await workspace.on_partnerships_team(session, user_id)
     return ExtensionConfig(
         enabled=enabled, saves_enabled=enabled and person.saves_enabled, save_cap=cap_for(settings, person), max_alert_pages=settings["max_alert_pages"], list_name=settings["list_name"], min_delay_s=settings["min_delay_s"], max_delay_s=settings["max_delay_s"],
     )  # fmt: skip

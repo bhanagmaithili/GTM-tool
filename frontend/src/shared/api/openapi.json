@@ -19537,6 +19537,234 @@
         "title": "HistoryEntry",
         "type": "object"
       },
+      "HistoryOverview": {
+        "properties": {
+          "can_manage": {
+            "description": "An admin: the switch, and requests for anyone.",
+            "title": "Can Manage",
+            "type": "boolean"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "opt_outs": {
+            "description": "Possible opt-outs from imported messages, for a rep to confirm or dismiss.",
+            "items": {
+              "$ref": "#/components/schemas/OptOutReview"
+            },
+            "title": "Opt Outs",
+            "type": "array"
+          },
+          "reps": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryRep"
+            },
+            "title": "Reps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "enabled",
+          "can_manage",
+          "reps",
+          "opt_outs"
+        ],
+        "title": "HistoryOverview",
+        "type": "object"
+      },
+      "HistoryRep": {
+        "properties": {
+          "last": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HistoryRunView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Their latest import, open or finished."
+          },
+          "test_items": {
+            "default": 0,
+            "description": "What their test imports found, waiting to be cleared.",
+            "title": "Test Items",
+            "type": "integer"
+          },
+          "user": {
+            "$ref": "#/components/schemas/PersonRef"
+          }
+        },
+        "required": [
+          "user",
+          "last"
+        ],
+        "title": "HistoryRep",
+        "type": "object"
+      },
+      "HistoryRequest": {
+        "properties": {
+          "test": {
+            "default": false,
+            "title": "Test",
+            "type": "boolean"
+          }
+        },
+        "title": "HistoryRequest",
+        "type": "object"
+      },
+      "HistoryRunView": {
+        "properties": {
+          "batches_in": {
+            "title": "Batches In",
+            "type": "integer"
+          },
+          "batches_total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Batches Total"
+          },
+          "conversations": {
+            "title": "Conversations",
+            "type": "integer"
+          },
+          "done_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Done At"
+          },
+          "duplicates": {
+            "title": "Duplicates",
+            "type": "integer"
+          },
+          "flagged": {
+            "title": "Flagged",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "imported": {
+            "title": "Imported",
+            "type": "integer"
+          },
+          "last_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last At"
+          },
+          "matched": {
+            "title": "Matched",
+            "type": "integer"
+          },
+          "requested_at": {
+            "format": "date-time",
+            "title": "Requested At",
+            "type": "string"
+          },
+          "requested_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "stop_detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stop Detail"
+          },
+          "stop_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stop Reason"
+          },
+          "test": {
+            "title": "Test",
+            "type": "boolean"
+          },
+          "unmatched": {
+            "title": "Unmatched",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "test",
+          "status",
+          "requested_at",
+          "requested_by",
+          "batches_in",
+          "batches_total",
+          "conversations",
+          "matched",
+          "unmatched",
+          "imported",
+          "duplicates",
+          "flagged",
+          "stop_reason",
+          "stop_detail",
+          "last_at",
+          "done_at"
+        ],
+        "title": "HistoryRunView",
+        "type": "object"
+      },
+      "HistorySwitch": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "HistorySwitch",
+        "type": "object"
+      },
       "Holiday": {
         "properties": {
           "date": {
@@ -28969,6 +29197,48 @@
           "skipped"
         ],
         "title": "OlderWaiting",
+        "type": "object"
+      },
+      "OptOutReview": {
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account"
+          },
+          "flagged_at": {
+            "format": "date-time",
+            "title": "Flagged At",
+            "type": "string"
+          },
+          "prospect": {
+            "$ref": "#/components/schemas/PersonRef"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "required": [
+          "prospect",
+          "account",
+          "text",
+          "flagged_at"
+        ],
+        "title": "OptOutReview",
         "type": "object"
       },
       "Option": {
@@ -61629,6 +61899,230 @@
         "summary": "Inspect Library Link",
         "tags": [
           "library"
+        ]
+      }
+    },
+    "/api/v2/linkedin-history": {
+      "get": {
+        "operationId": "linkedin_history",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Linkedin History",
+        "tags": [
+          "linkedin history"
+        ]
+      }
+    },
+    "/api/v2/linkedin-history/opt-outs/{prospect_id}/confirm": {
+      "post": {
+        "operationId": "confirm_linkedin_opt_out",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "prospect_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Prospect Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Confirm Linkedin Opt Out",
+        "tags": [
+          "linkedin history"
+        ]
+      }
+    },
+    "/api/v2/linkedin-history/opt-outs/{prospect_id}/dismiss": {
+      "post": {
+        "operationId": "dismiss_linkedin_opt_out",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "prospect_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Prospect Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Dismiss Linkedin Opt Out",
+        "tags": [
+          "linkedin history"
+        ]
+      }
+    },
+    "/api/v2/linkedin-history/reps/{user_id}/request": {
+      "post": {
+        "description": "Watchtower starts it on its next check, in the rep's working hours.",
+        "operationId": "request_linkedin_history",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HistoryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Request Linkedin History",
+        "tags": [
+          "linkedin history"
+        ]
+      }
+    },
+    "/api/v2/linkedin-history/reps/{user_id}/test-items": {
+      "delete": {
+        "operationId": "clear_linkedin_history_tests",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Clear Linkedin History Tests",
+        "tags": [
+          "linkedin history"
+        ]
+      }
+    },
+    "/api/v2/linkedin-history/switch": {
+      "put": {
+        "operationId": "switch_linkedin_history",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HistorySwitch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Switch Linkedin History",
+        "tags": [
+          "linkedin history"
         ]
       }
     },

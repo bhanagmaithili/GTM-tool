@@ -112,6 +112,22 @@ def home_workspace(actor: Any, last: Any, *, given: bool) -> Workspace:
     return PARTNER if given and PARTNER in mine and actor.role not in SALES_LEADS else SALES
 
 
+async def partnerships_team(session: Any) -> set[uuid.UUID]:
+    """Who's on the partnerships team, as home_workspace has it: given Partnerships personally, and not leading sales. Admins hold
+    it by role, so they aren't. Used where a feature is for sales reps only (Rakesh 4 Nov: LinkedIn history and Sales Navigator)."""
+    from gtm.platform.identity import UserPermissionRecord, UserRecord
+
+    found = await session.execute(
+        select(UserRecord.id).join(UserPermissionRecord, UserPermissionRecord.user_id == UserRecord.id)
+        .where(UserPermissionRecord.capability == CAPABILITY, UserPermissionRecord.allowed.is_(True), UserRecord.role.not_in(SALES_LEADS))
+    )  # fmt: skip
+    return set(found.scalars().all())
+
+
+async def on_partnerships_team(session: Any, user_id: uuid.UUID) -> bool:
+    return user_id in await partnerships_team(session)
+
+
 def _registries() -> list[Any]:
     from sqlmodel.main import default_registry
 
