@@ -6,11 +6,12 @@ import uuid
 from datetime import datetime, timedelta
 from typing import Literal
 
-from sqlalchemy import DateTime, String, Text, column, func, or_, select, table, update
+from sqlalchemy import DateTime, String, Text, column, func, or_, select, table, text, update
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
+from gtm.modules.deals import owners as deal_owners
 from gtm.modules.intent.models import IntentSignalRecord
 from gtm.modules.linkedin_watch import salesnav_items
 from gtm.modules.sourcing import owner_suggestions
@@ -26,7 +27,6 @@ from gtm.platform.schemas import PersonRef
 _s = IntentSignalRecord
 _a = AccountRecord
 TriageList = Literal["candidate", "unmatched", "sent"]
-AttachStep = Literal["add", "place", "assign"]
 WAITING = ("candidate", "unmatched")
 NOT_IN_CRM = "Not in the CRM yet."
 # As long as an Engage on LinkedIn item lasts: older news only goes on the account's timeline.
@@ -48,13 +48,18 @@ async def listed(session: AsyncSession, which: TriageList, limit: int, offset: i
     where = _sent(now) if which == "sent" else (_s.triage == which,)
     rows = (await session.scalars(select(_s).where(*where).order_by(_s.created_at.desc(), _s.id).limit(limit).offset(offset))).all()
     accounts = {row.id: row for row in (await session.execute(select(_a.id, _a.name, _a.assigned_to_id, _a.sdr_id).where(_a.id.in_({row.company_id for row in rows if row.company_id})))).all()}
-    people = dict((await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_({who for row in accounts.values() for who in (row.assigned_to_id, row.sdr_id) if who})))).tuples().all())
+    wanted = {who for row in accounts.values() for who in (row.assigned_to_id, row.sdr_id) if who} | {who for row in rows for who in planned(row) if who}
+    people = dict((await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_(wanted)))).tuples().all())
     suggester = await owner_suggestions.suggester(session, accounts) if which != "sent" else None
     items = []
     for row in rows:
         account = accounts.get(row.company_id) if row.company_id else None
-        ae = PersonRef(id=account.assigned_to_id, name=people.get(account.assigned_to_id, "Someone")) if account and account.assigned_to_id else None
-        sdr = PersonRef(id=account.sdr_id, name=people.get(account.sdr_id, "Someone")) if account and account.sdr_id else None
+        # Until the tick has written them, who Annie picked.
+        picked = planned(row) if not ((row.extra or {}).get("assign") or {}).get("synced_at") else (None, None)
+        ae_id = picked[0] or (account.assigned_to_id if account else None)
+        sdr_id = picked[1] or (account.sdr_id if account else None)
+        ae = PersonRef(id=ae_id, name=people.get(ae_id, "Someone")) if ae_id else None
+        sdr = PersonRef(id=sdr_id, name=people.get(sdr_id, "Someone")) if sdr_id else None
         suggested_ae = suggester.next_for(row) if suggester else None
         items.append(TriageRow(
             id=row.id, source=row.source, person=row.person, person_url=row.person_url, title=row.title, company_name=row.company_name, domain=row.domain, company_id=row.company_id, type=row.type, detail=row.detail, monitor=row.monitor,
@@ -90,15 +95,8 @@ async def to_owners(session: AsyncSession, account: AccountRecord, signals: list
     return sent
 
 
-async def attach(session: AsyncSession, signal_id: uuid.UUID, now: datetime, *, step: AttachStep = "add", by: str | None = None) -> Attached:
-    """Once the company is an account, this signal, and any others waiting for the same company, move onto it.
-
-    add: Add as account. A candidate leaves the list, as before.
-    place: Assign's first step. On the account, still on the list, so Assign can write the owners on it.
-    assign: Assign's last step, once the owners are written. Off the list, to the AE and SDR, and on Annie's Assigned list to nudge.
-
-    A company not in the CRM yet is added first, the usual way (Account Sourcing's manual add). One marked do not target is refused.
-    """
+async def _place(session: AsyncSession, signal_id: uuid.UUID) -> tuple[IntentSignalRecord, AccountRecord, list[IntentSignalRecord]]:
+    """A waiting signal, and the others waiting for the same company, moved onto its account. Still waiting: the caller says what next."""
     row = await session.get(_s, signal_id)
     if row is None or row.triage not in WAITING:
         raise NotFound("That isn't on the list.")
@@ -113,15 +111,63 @@ async def attach(session: AsyncSession, signal_id: uuid.UUID, now: datetime, *, 
     moved = (await session.execute(
         update(_s).where(_s.triage == row.triage, or_(_s.id == row.id, same)).values(company_id=account_id, domain=account.domain).execution_options(synchronize_session=False).returning(_s.id)
     )).scalars().all()  # fmt: skip
-    signals = list((await session.scalars(select(_s).where(_s.id.in_(moved)).execution_options(populate_existing=True))).all())
-    if step == "add" and row.triage == "candidate":
+    return row, account, list((await session.scalars(select(_s).where(_s.id.in_(moved)).execution_options(populate_existing=True))).all())
+
+
+async def attach(session: AsyncSession, signal_id: uuid.UUID) -> Attached:
+    """Add as account's last step: once the company is an account, this candidate, and any others for the same company, move onto it.
+
+    A company not in the CRM yet is added first, the usual way (Account Sourcing's manual add). One marked do not target is refused.
+    """
+    row, account, signals = await _place(session, signal_id)
+    if row.triage == "candidate":
         for signal in signals:
             signal.triage = None
-    if step == "assign" and await to_owners(session, account, signals, now):
-        for signal in signals:
-            signal.extra = {**(signal.extra or {}), "assigned_at": now.isoformat(), "assigned_by": by}
     await session.commit()
-    return Attached(account_id=account_id, account_name=account.name, moved=len(moved))
+    return Attached(account_id=account.id, account_name=account.name, moved=len(signals))
+
+
+async def assign(session: AsyncSession, signal_id: uuid.UUID, ae_id: uuid.UUID | None, sdr_id: uuid.UUID | None, by: str, now: datetime) -> Attached:
+    """Annie's Assign. The signals go on the account, off the list and onto Assigned at once. The AE and SDR are written onto the
+    account by the sourcing tick within a minute, the way the Account Backlog's assignments are (app/tasks/sourcing.py), and the
+    signals then go to them. 404 "Not in the CRM yet." until the company's been added."""
+    if ae_id is None and sdr_id is None:
+        raise Unprocessable("Pick an AE or an SDR.")
+    people = {row.id: row for row in (await session.execute(select(UserRecord.id, UserRecord.role, UserRecord.is_active).where(UserRecord.id.in_({ae_id, sdr_id} - {None})))).all()}
+    if ae_id is not None and (ae_id not in people or not people[ae_id].is_active or people[ae_id].role not in deal_owners.AE_ROLES):
+        raise Unprocessable(deal_owners.NOT_AN_AE if ae_id in people and people[ae_id].role == deal_owners.SDR_ROLE else "That AE isn't an active teammate.")
+    if sdr_id is not None and (sdr_id not in people or not people[sdr_id].is_active or people[sdr_id].role not in deal_owners.CAN_OWN):
+        raise Unprocessable("That SDR isn't an active teammate.")
+    _, account, signals = await _place(session, signal_id)
+    plan = {"ae": str(ae_id) if ae_id else None, "sdr": str(sdr_id) if sdr_id else None, "synced_at": None}
+    for signal in signals:
+        signal.triage = None
+        signal.extra = {**(signal.extra or {}), "assigned_at": now.isoformat(), "assigned_by": by, "assign": plan}
+    await session.commit()
+    return Attached(account_id=account.id, account_name=account.name, moved=len(signals))
+
+
+# Written out to match the partial index (migration 282): a bound value stops matching it once Postgres caches the plan.
+_PENDING = text("intent_signal.extra ? 'assign' AND (intent_signal.extra -> 'assign' ->> 'synced_at') IS NULL")
+
+
+async def pending_assignments(session: AsyncSession, limit: int = 50) -> list[IntentSignalRecord]:
+    """Assigned signals whose AE and SDR the account doesn't have yet. The tick writes them (app/tasks/sourcing.py)."""
+    return list((await session.scalars(select(_s).where(_PENDING, _s.company_id.is_not(None)).order_by(_s.created_at).limit(limit).with_for_update(skip_locked=True))).all())
+
+
+def planned(signal: IntentSignalRecord) -> tuple[uuid.UUID | None, uuid.UUID | None]:
+    plan = (signal.extra or {}).get("assign") or {}
+    return tuple(uuid.UUID(plan[key]) if plan.get(key) else None for key in ("ae", "sdr"))  # type: ignore[return-value]
+
+
+async def synced(session: AsyncSession, signal: IntentSignalRecord, now: datetime) -> None:
+    """The account has its owners now: the signal goes to them."""
+    account = await session.get(_a, signal.company_id, populate_existing=True)
+    if account is not None:
+        await to_owners(session, account, [signal], now)
+    extra = dict(signal.extra or {})
+    signal.extra = {**extra, "assign": {**(extra.get("assign") or {}), "synced_at": now.isoformat()}}
 
 
 async def nudge(session: AsyncSession, signal_id: uuid.UUID, by: str, now: datetime) -> Nudged:

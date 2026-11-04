@@ -33,6 +33,7 @@ async def _tick() -> dict:
         result = await tick(session)
         result["assignments_synced"] = await sync_assignments(session)
         result["sdr_assignments_synced"] = await sync_sdr_assignments(session)
+        result["signal_assignments_synced"] = await sync_signal_assignments(session)
         result["pre_event_alerts"] = await send_pre_event_alerts(session)
         return result
 
@@ -42,7 +43,6 @@ async def sync_assignments(session) -> int:
     from app.models.company import Company
     from app.models.user import User
     from app.services.notifications import create_notification
-    from app.services.sdr_reassignment import sync_company_ae_assignment_to_contacts, sync_company_sdr_assignment_to_contacts
     from gtm.modules.linkedin_watch import signals_run
     from gtm.modules.outreach import campaign as outreach_campaign
     from gtm.modules.sourcing.backlog import pending_assignments
@@ -55,19 +55,7 @@ async def sync_assignments(session) -> int:
         if company is None or ae is None:
             logger.warning("sourcing: assignment %s has no company or AE", row.id)
             continue
-        previous = company.assigned_to_id
-        company.assigned_to_id = ae.id
-        company.assigned_rep = ae.name
-        company.assigned_rep_name = ae.name
-        company.assigned_rep_email = ae.email
-        company.updated_at = utc_now_naive()
-        session.add(company)
-        await sync_company_ae_assignment_to_contacts(session, company, previous)
-        # A person has it now, so Agency doesn't stay on as its SDR. Left there, it would still read as Agency's account.
-        was_sdr = await session.get(User, company.sdr_id) if company.sdr_id else None
-        if was_sdr is not None and was_sdr.role == "agency":
-            company.sdr_id, company.sdr_name = None, None
-            await sync_company_sdr_assignment_to_contacts(session, company, was_sdr.id)
+        await _write_ae(session, company, ae)
         await create_notification(
             session, user_id=ae.id, type="sourcing_assigned", title=f"New account: {row.company_name}", body="Assigned to you from the Account Backlog.",
             action_payload={"company_id": str(company.id), "url": f"/accounts/{company.id}"}, dedup_key=f"sourcing:assigned:{row.id}:{row.assigned_at.isoformat()}", commit=False,
@@ -81,12 +69,46 @@ async def sync_assignments(session) -> int:
     return done
 
 
+async def _write_ae(session, company, ae) -> None:
+    """The account's AE, with the same cascade to its prospects as any assignment."""
+    from app.models.user import User
+    from app.services.sdr_reassignment import sync_company_ae_assignment_to_contacts, sync_company_sdr_assignment_to_contacts
+    from gtm.platform.types import utc_now_naive
+
+    previous = company.assigned_to_id
+    company.assigned_to_id = ae.id
+    company.assigned_rep = ae.name
+    company.assigned_rep_name = ae.name
+    company.assigned_rep_email = ae.email
+    company.updated_at = utc_now_naive()
+    session.add(company)
+    await sync_company_ae_assignment_to_contacts(session, company, previous)
+    # A person has it now, so Agency doesn't stay on as its SDR. Left there, it would still read as Agency's account.
+    was_sdr = await session.get(User, company.sdr_id) if company.sdr_id else None
+    if was_sdr is not None and was_sdr.role == "agency":
+        company.sdr_id, company.sdr_name = None, None
+        await sync_company_sdr_assignment_to_contacts(session, company, was_sdr.id)
+
+
+async def _write_sdr(session, company, sdr) -> bool:
+    """The account's SDR, with the same cascade to its prospects as any SDR change. False when they're its SDR already."""
+    from app.services.sdr_reassignment import sync_company_sdr_assignment_to_contacts
+    from gtm.platform.types import utc_now_naive
+
+    previous = company.sdr_id
+    if previous == sdr.id:
+        return False
+    company.sdr_id, company.sdr_name, company.sdr_email, company.sdr_assigned_at, company.updated_at = sdr.id, sdr.name, sdr.email, utc_now_naive(), utc_now_naive()
+    session.add(company)
+    await sync_company_sdr_assignment_to_contacts(session, company, previous)
+    return True
+
+
 async def sync_sdr_assignments(session) -> int:
     """Write the SDR Annie chose in the Account Backlog onto its account, with the same cascade to its prospects as any SDR change, and tell them."""
     from app.models.company import Company
     from app.models.user import User
     from app.services.notifications import create_notification
-    from app.services.sdr_reassignment import sync_company_sdr_assignment_to_contacts
     from gtm.modules.sourcing.backlog import pending_sdr_assignments
     from gtm.platform.types import utc_now_naive
 
@@ -97,16 +119,47 @@ async def sync_sdr_assignments(session) -> int:
         if company is None or sdr is None:
             logger.warning("sourcing: SDR assignment %s has no company or SDR", row.id)
             continue
-        previous = company.sdr_id
-        if previous != sdr.id:
-            company.sdr_id, company.sdr_name, company.sdr_email, company.sdr_assigned_at, company.updated_at = sdr.id, sdr.name, sdr.email, utc_now_naive(), utc_now_naive()
-            session.add(company)
-            await sync_company_sdr_assignment_to_contacts(session, company, previous)
+        if await _write_sdr(session, company, sdr):
             await create_notification(
                 session, user_id=sdr.id, type="sourcing_assigned", title=f"New account: {row.company_name}", body="You're its SDR, from the Account Backlog.",
                 action_payload={"company_id": str(company.id), "url": f"/accounts/{company.id}"}, dedup_key=f"sourcing:sdr:{row.id}:{sdr.id}", commit=False,
             )
         row.sdr_synced_at = utc_now_naive()
+        done += 1
+    await session.commit()
+    return done
+
+
+async def sync_signal_assignments(session) -> int:
+    """Write the AE and SDR picked with the Signals tab's Assign, as the Account Backlog's are, tell them, and send them the signal."""
+    from app.models.company import Company
+    from app.models.user import User
+    from app.services.notifications import create_notification
+    from gtm.modules.watchtower import triage
+    from gtm.platform.types import utc_now_naive
+
+    done = 0
+    for signal in await triage.pending_assignments(session):
+        company = await session.get(Company, signal.company_id)
+        ae_id, sdr_id = triage.planned(signal)
+        ae = await session.get(User, ae_id) if ae_id else None
+        sdr = await session.get(User, sdr_id) if sdr_id else None
+        if company is None:
+            logger.warning("sourcing: signal assignment %s has no company", signal.id)
+            continue
+        told = []
+        if ae is not None and company.assigned_to_id != ae.id:
+            await _write_ae(session, company, ae)
+            told.append(ae)
+        if sdr is not None and await _write_sdr(session, company, sdr):
+            told.append(sdr)
+        for person in told:
+            await create_notification(
+                session, user_id=person.id, type="sourcing_assigned", title=f"New account: {company.name}", body="Assigned to you from Signals, with the signal that found it.",
+                action_payload={"company_id": str(company.id), "url": f"/accounts/{company.id}"}, dedup_key=f"signals:assigned:{company.id}:{person.id}", commit=False,
+            )
+        await session.flush()
+        await triage.synced(session, signal, utc_now_naive())
         done += 1
     await session.commit()
     return done

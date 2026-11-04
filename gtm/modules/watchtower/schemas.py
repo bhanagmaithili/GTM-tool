@@ -173,6 +173,11 @@ class TriagePage(BaseModel):
     sent: int = Field(0, description="Signals assigned from the list in the last 7 days.")
 
 
+class AssignSignal(BaseModel):
+    ae_id: uuid.UUID | None = None
+    sdr_id: uuid.UUID | None = None
+
+
 class Nudged(BaseModel):
     told: int = Field(description="How many of the account's AE and SDR were told. 0 when they were told about it today already.")
 

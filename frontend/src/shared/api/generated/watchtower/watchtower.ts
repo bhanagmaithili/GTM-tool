@@ -24,7 +24,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
-  AttachSignalTriageParams,
+  AssignSignal,
   Attached,
   Calibration,
   CalibrationUpload,
@@ -642,30 +642,94 @@ export function useListSignalTriage<TData = Awaited<ReturnType<typeof listSignal
 
 
 /**
- * Moves a waiting signal onto its account: for Add as account (add), or Assign before (place) and after (assign) it writes the owners.
-404 "Not in the CRM yet." until the company's been added.
- * @summary Attach Signal Triage
+ * Give a waiting signal's account an AE and SDR, for whoever can use the Signals tab. The owners are written within a minute, as the
+Account Backlog's are (prospects follow, the reps are told), and the signal goes to them. 404 "Not in the CRM yet." until the company's been added.
+ * @summary Assign Signal Triage
  */
-export const getAttachSignalTriageUrl = (signalId: string,
-    params?: AttachSignalTriageParams,) => {
-  const normalizedParams = new URLSearchParams();
+export const getAssignSignalTriageUrl = (signalId: string,) => {
 
-  Object.entries(params || {}).forEach(([key, value]) => {
-    
-    if (value !== undefined) {
-      normalizedParams.append(key, value === null ? 'null' : value.toString())
-    }
-  });
 
-  const stringifiedParams = normalizedParams.toString();
+  
 
-  return stringifiedParams.length > 0 ? `/api/v2/watchtower/triage/${signalId}/attach?${stringifiedParams}` : `/api/v2/watchtower/triage/${signalId}/attach`
+  return `/api/v2/watchtower/triage/${signalId}/assign`
 }
 
-export const attachSignalTriage = async (signalId: string,
-    params?: AttachSignalTriageParams, options?: RequestInit): Promise<Attached> => {
+export const assignSignalTriage = async (signalId: string,
+    assignSignal: AssignSignal, options?: RequestInit): Promise<Attached> => {
   
-  return apiFetch<Attached>(getAttachSignalTriageUrl(signalId,params),
+  return apiFetch<Attached>(getAssignSignalTriageUrl(signalId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      assignSignal,)
+  }
+);}
+
+
+
+
+export const getAssignSignalTriageMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof assignSignalTriage>>, TError,{signalId: string;data: AssignSignal}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof assignSignalTriage>>, TError,{signalId: string;data: AssignSignal}, TContext> => {
+
+const mutationKey = ['assignSignalTriage'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof assignSignalTriage>>, {signalId: string;data: AssignSignal}> = (props) => {
+          const {signalId,data} = props ?? {};
+
+          return  assignSignalTriage(signalId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AssignSignalTriageMutationResult = NonNullable<Awaited<ReturnType<typeof assignSignalTriage>>>
+    export type AssignSignalTriageMutationBody = AssignSignal
+    export type AssignSignalTriageMutationError = HTTPValidationError
+
+    /**
+ * @summary Assign Signal Triage
+ */
+export const useAssignSignalTriage = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof assignSignalTriage>>, TError,{signalId: string;data: AssignSignal}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof assignSignalTriage>>,
+        TError,
+        {signalId: string;data: AssignSignal},
+        TContext
+      > => {
+
+      const mutationOptions = getAssignSignalTriageMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Add as account's last step: moves a new account candidate onto its account. 404 "Not in the CRM yet." until the company's been added.
+ * @summary Attach Signal Triage
+ */
+export const getAttachSignalTriageUrl = (signalId: string,) => {
+
+
+  
+
+  return `/api/v2/watchtower/triage/${signalId}/attach`
+}
+
+export const attachSignalTriage = async (signalId: string, options?: RequestInit): Promise<Attached> => {
+  
+  return apiFetch<Attached>(getAttachSignalTriageUrl(signalId),
   {      
     ...options,
     method: 'POST'
@@ -678,8 +742,8 @@ export const attachSignalTriage = async (signalId: string,
 
 
 export const getAttachSignalTriageMutationOptions = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof attachSignalTriage>>, TError,{signalId: string;params?: AttachSignalTriageParams}, TContext>, request?: SecondParameter<typeof apiFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof attachSignalTriage>>, TError,{signalId: string;params?: AttachSignalTriageParams}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof attachSignalTriage>>, TError,{signalId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof attachSignalTriage>>, TError,{signalId: string}, TContext> => {
 
 const mutationKey = ['attachSignalTriage'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -691,10 +755,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof attachSignalTriage>>, {signalId: string;params?: AttachSignalTriageParams}> = (props) => {
-          const {signalId,params} = props ?? {};
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof attachSignalTriage>>, {signalId: string}> = (props) => {
+          const {signalId} = props ?? {};
 
-          return  attachSignalTriage(signalId,params,requestOptions)
+          return  attachSignalTriage(signalId,requestOptions)
         }
 
         
@@ -710,11 +774,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * @summary Attach Signal Triage
  */
 export const useAttachSignalTriage = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof attachSignalTriage>>, TError,{signalId: string;params?: AttachSignalTriageParams}, TContext>, request?: SecondParameter<typeof apiFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof attachSignalTriage>>, TError,{signalId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof attachSignalTriage>>,
         TError,
-        {signalId: string;params?: AttachSignalTriageParams},
+        {signalId: string},
         TContext
       > => {
 

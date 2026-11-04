@@ -14,7 +14,8 @@ from gtm.modules.sourcing.models import SourcingAccountRecord
 from gtm.modules.watchtower import config, signals, triage
 from gtm.modules.watchtower.schemas import IncomingSignal, SignalsBody
 from gtm.platform.errors import Unprocessable
-from tests.gtm.factories import make_account, make_user
+from gtm.platform.identity import UserPermissionRecord
+from tests.gtm.factories import bearer, make_account, make_prospect, make_user, token_for
 
 pytestmark = pytest.mark.asyncio
 
@@ -53,27 +54,57 @@ async def test_a_waiting_signal_suggests_an_ae_and_the_sdr_that_ae_works_with(db
     assert (row.suggested_ae.name, row.suggested_sdr.name, row.ae, row.sdr) == ("Pravalika", "Sandeep", None, None)
 
 
-async def test_assign_puts_it_on_the_account_sends_it_to_the_owners_and_annie_can_nudge(db_session):
-    ae, sdr = await make_user(db_session, role="ae"), await make_user(db_session, role="sdr")
+async def test_assign_writes_the_owners_through_the_tick_then_sends_the_signal_and_annie_can_nudge(db_session):
+    from app.tasks.sourcing import sync_signal_assignments
+
+    ae, sdr = await make_user(db_session, role="ae", name="Pravalika"), await make_user(db_session, role="sdr", name="Sandeep")
     await sent(db_session, alert(), alert(key="a2", person="Raj", person_url="https://www.linkedin.com/in/raj"))
     account = await make_account(db_session, name="Acme", domain="acme.com")
+    await make_prospect(db_session, account, title="VP Services")
     first = await one(db_session)
 
-    placed = await triage.attach(db_session, first.id, NOW, step="place")
-    assert placed.account_id == account and (await triage.listed(db_session, "unmatched", 50, 0, NOW)).total == 2  # still waiting for owners
-    # The Signals tab's Assign writes the owners through the classic assignment endpoint in between.
-    await db_session.execute(text("UPDATE companies SET assigned_to_id = :ae, sdr_id = :sdr WHERE id = :id"), {"ae": ae, "sdr": sdr, "id": account})
-    moved = await triage.attach(db_session, first.id, NOW, step="assign", by="Annie")
+    moved = await triage.assign(db_session, first.id, ae, sdr, "Annie", NOW)
 
-    assert moved.moved == 2 and (await triage.listed(db_session, "unmatched", 50, 0, NOW)).total == 0
+    assert moved.moved == 2 and moved.account_id == account and (await triage.listed(db_session, "unmatched", 50, 0, NOW)).total == 0
     assigned = await triage.listed(db_session, "sent", 50, 0, NOW)
-    assert assigned.sent == 2 and assigned.items[0].ae.id == ae and assigned.items[0].account_name == "Acme"
+    assert assigned.sent == 2 and (assigned.items[0].ae.name, assigned.items[0].sdr.name) == ("Pravalika", "Sandeep")  # who Annie picked, before the tick
+    assert await db_session.scalar(text("SELECT assigned_to_id FROM companies WHERE id = :id"), {"id": account}) is None
+
+    assert await sync_signal_assignments(db_session) == 2
+    owners = (await db_session.execute(text("SELECT assigned_to_id, sdr_id FROM companies WHERE id = :id"), {"id": account})).one()
+    assert tuple(owners) == (ae, sdr)
+    assert tuple((await db_session.execute(text("SELECT assigned_to_id, sdr_id FROM contacts WHERE company_id = :id"), {"id": account})).one()) == (ae, sdr)  # prospects follow
+    assert await db_session.scalar(text("SELECT count(*) FROM notifications WHERE user_id = :u AND type = 'sourcing_assigned'"), {"u": ae}) == 1
     assert await items_for(db_session, ae) == 2 and await items_for(db_session, sdr) == 2
+    assert await sync_signal_assignments(db_session) == 0  # done once
 
     assert (await triage.nudge(db_session, first.id, "Annie", NOW)).told == 2
     assert (await triage.nudge(db_session, first.id, "Annie", NOW)).told == 0  # once a day each
     assert await bells(db_session, ae) == 1 and await bells(db_session, sdr) == 1
     assert (await triage.listed(db_session, "sent", 50, 0, NOW + timedelta(days=8))).sent == 0  # a week on the list
+
+
+async def test_assign_is_for_whoever_has_the_signals_tab_not_an_admin_role(api, db_session):
+    ae, sdr = await make_user(db_session, role="ae"), await make_user(db_session, role="sdr")
+    head, rep, granted = await make_user(db_session, role="sales_head"), await make_user(db_session, role="ae"), await make_user(db_session, role="sdr")
+    db_session.add(UserPermissionRecord(user_id=granted, capability="review_sales_sourcing", allowed=True))
+    await sent(db_session, alert(), alert(key="a2", company="Beta", person_url="https://www.linkedin.com/in/b"))
+    await make_account(db_session, name="Acme", domain="acme.com")
+    await make_account(db_session, name="Beta", domain="beta.com")
+    await db_session.commit()
+    rows = {row.company_name: row.id for row in (await triage.listed(db_session, "unmatched", 50, 0, NOW)).items}
+    body = {"ae_id": str(ae), "sdr_id": str(sdr)}
+
+    refused = await api.post(f"/api/v2/watchtower/triage/{rows['Acme']}/assign", json=body, headers=bearer(token_for(rep, role="ae")))
+    assert refused.status_code == 403
+    by_head = await api.post(f"/api/v2/watchtower/triage/{rows['Acme']}/assign", json=body, headers=bearer(token_for(head, role="sales_head")))
+    assert by_head.status_code == 200 and by_head.json()["moved"] == 1
+    an_sdr_as_ae = await api.post(f"/api/v2/watchtower/triage/{rows['Beta']}/assign", json={"ae_id": str(sdr)}, headers=bearer(token_for(head, role="sales_head")))
+    assert an_sdr_as_ae.status_code == 422
+    by_granted = await api.post(f"/api/v2/watchtower/triage/{rows['Beta']}/assign", json=body, headers=bearer(token_for(granted, role="sdr")))
+    assert by_granted.status_code == 200
+    again = await api.post(f"/api/v2/watchtower/triage/{rows['Beta']}/assign", json=body, headers=bearer(token_for(head, role="sales_head")))
+    assert again.status_code == 404  # off the list already
 
 
 async def test_add_as_account_still_takes_a_candidate_off_the_list_without_assigning_it(db_session):
@@ -84,7 +115,7 @@ async def test_add_as_account_still_takes_a_candidate_off_the_list_without_assig
     row = await one(db_session)
     assert row.triage == "candidate"
 
-    await triage.attach(db_session, row.id, NOW)
+    await triage.attach(db_session, row.id)
 
     assert (await one(db_session)).triage is None and (await triage.listed(db_session, "sent", 50, 0, NOW)).sent == 0
 

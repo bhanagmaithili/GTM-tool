@@ -5162,6 +5162,36 @@
         "title": "AssignSdr",
         "type": "object"
       },
+      "AssignSignal": {
+        "properties": {
+          "ae_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ae Id"
+          },
+          "sdr_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sdr Id"
+          }
+        },
+        "title": "AssignSignal",
+        "type": "object"
+      },
       "AssignmentWindow": {
         "properties": {
           "closes_on": {
@@ -78676,10 +78706,10 @@
         ]
       }
     },
-    "/api/v2/watchtower/triage/{signal_id}/attach": {
+    "/api/v2/watchtower/triage/{signal_id}/assign": {
       "post": {
-        "description": "Moves a waiting signal onto its account: for Add as account (add), or Assign before (place) and after (assign) it writes the owners.\n404 \"Not in the CRM yet.\" until the company's been added.",
-        "operationId": "attach_signal_triage",
+        "description": "Give a waiting signal's account an AE and SDR, for whoever can use the Signals tab. The owners are written within a minute, as the\nAccount Backlog's are (prospects follow, the reps are told), and the signal goes to them. 404 \"Not in the CRM yet.\" until the company's been added.",
+        "operationId": "assign_signal_triage",
         "parameters": [
           {
             "in": "path",
@@ -78690,19 +78720,58 @@
               "title": "Signal Id",
               "type": "string"
             }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignSignal"
+              }
+            }
           },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Attached"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Assign Signal Triage",
+        "tags": [
+          "watchtower"
+        ]
+      }
+    },
+    "/api/v2/watchtower/triage/{signal_id}/attach": {
+      "post": {
+        "description": "Add as account's last step: moves a new account candidate onto its account. 404 \"Not in the CRM yet.\" until the company's been added.",
+        "operationId": "attach_signal_triage",
+        "parameters": [
           {
-            "in": "query",
-            "name": "step",
-            "required": false,
+            "in": "path",
+            "name": "signal_id",
+            "required": true,
             "schema": {
-              "default": "add",
-              "enum": [
-                "add",
-                "place",
-                "assign"
-              ],
-              "title": "Step",
+              "format": "uuid",
+              "title": "Signal Id",
               "type": "string"
             }
           }
