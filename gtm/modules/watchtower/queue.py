@@ -34,7 +34,8 @@ async def fill(session: AsyncSession, now: datetime) -> FillResult:
     if not settings_of(await load_settings(session))["enabled"]:
         await session.commit()
         return result
-    switched_off = set((await session.scalars(select(SalesNavPersonRecord.user_id).where(SalesNavPersonRecord.enabled.is_(False)))).all())
+    # Only reps whose Watchtower has reported a Sales Navigator page, and who aren't switched off (spec 48.7).
+    syncing = set((await session.scalars(select(SalesNavPersonRecord.user_id).where(SalesNavPersonRecord.enabled.is_(True), SalesNavPersonRecord.salesnav_seen_at.is_not(None)))).all())
     active_users = set((await session.scalars(select(UserRecord.id).where(UserRecord.is_active.is_(True)))).all())
     watches = list((await session.scalars(select(IntentWatchRecord).where(IntentWatchRecord.segment.in_(QUEUE_SEGMENTS), IntentWatchRecord.company_id.is_not(None)))).all())
     deal_ids = {watch.deal_id for watch in watches if watch.deal_id}
@@ -49,7 +50,7 @@ async def fill(session: AsyncSession, now: datetime) -> FillResult:
         if deal is not None and deal.stage == MQL_STAGE and deal.mql_qualified_at is None:
             continue
         owner = (deal.assigned_to_id if deal else None) or account_owners.get(watch.company_id)
-        if owner is None or owner not in active_users or owner in switched_off:
+        if owner is None or owner not in active_users or owner not in syncing:
             continue
         for person in people.get(watch.company_id, []):
             planned[(owner, person.id)] = (watch, person)

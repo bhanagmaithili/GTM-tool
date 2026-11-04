@@ -15,9 +15,12 @@ router = APIRouter(tags=["salesnav"])
 
 
 @router.get("/salesnav/config", response_model=ExtensionConfig)
-async def salesnav_config(session: DBSession, user: CurrentUser, x_beacon_client: str | None = Header(default=None)) -> ExtensionConfig:
+async def salesnav_config(
+    session: DBSession, user: CurrentUser, x_beacon_client: str | None = Header(default=None),
+    seen: bool = Query(default=False, description="Watchtower has a Sales Navigator page open. Sync stays off for a rep until one has been reported (spec 48.7)."),
+) -> ExtensionConfig:  # fmt: skip
     """What the caller's extension may do. Saves stay off until someone has reviewed their calibration."""
-    return await config.config_for(session, user.id, x_beacon_client, utc_now_naive())
+    return await config.config_for(session, user.id, x_beacon_client, utc_now_naive(), seen=seen)
 
 
 @router.get("/salesnav/watch-queue", response_model=WatchQueue)

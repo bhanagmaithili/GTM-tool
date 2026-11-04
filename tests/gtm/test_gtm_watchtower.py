@@ -28,7 +28,20 @@ async def account_with(session, domain: str, stage: str = "demo_done", *, owner=
     return company, deal
 
 
+async def seen_on_salesnav(session, user) -> None:
+    """Their Watchtower has reported a Sales Navigator page, so their sync can run (spec 48.7)."""
+    await config.config_for(session, user, None, NOW, seen=True)
+
+
+async def salesnav_rep(session):
+    """An AE whose Watchtower has seen Sales Navigator."""
+    user = await make_user(session, role="ae")
+    await seen_on_salesnav(session, user)
+    return user
+
+
 async def on_the_list(session, user, change: SalesNavPersonChange | None = None) -> None:
+    await seen_on_salesnav(session, user)
     await config.save_calibration(session, user, {"selectors": "ok"}, NOW)
     await config.save_person(session, user, change or SalesNavPersonChange(saves_enabled=True), NOW)
 
@@ -42,6 +55,7 @@ def alert(**fields: Any) -> IncomingSignal:
 
 
 async def sent(session, user, *items: IncomingSignal, run_id: str = "run-1"):
+    await seen_on_salesnav(session, user)
     return await signals.take_in(session, user, SignalsBody(run_id=run_id, signals=list(items)), "watchtower/0.2.0", NOW)
 
 
@@ -113,8 +127,8 @@ async def test_key_people_put_engaged_and_senior_people_first_and_only_make_up_t
 
 
 async def test_the_nightly_fill_queues_each_aes_key_people_once_and_leaves_out_who_it_should(db_session):
-    ae = await make_user(db_session, role="ae")
-    other = await make_user(db_session, role="ae")
+    ae = await salesnav_rep(db_session)
+    other = await salesnav_rep(db_session)
     company, _ = await account_with(db_session, "acme.com", owner=ae)
     person = await make_prospect(db_session, company, first_name="Jane", last_name="Doe", title="VP Services", linkedin_url=JANE)
     won, _ = await account_with(db_session, "client.com", "closed_won", owner=other)
@@ -142,7 +156,7 @@ async def test_the_nightly_fill_queues_each_aes_key_people_once_and_leaves_out_w
 
 
 async def test_an_mql_joins_the_list_once_it_has_passed_the_check(db_session):
-    ae = await make_user(db_session, role="ae")
+    ae = await salesnav_rep(db_session)
     company, deal = await account_with(db_session, "mql.com", "new_stage_18", owner=ae)
     await make_prospect(db_session, company, title="VP Services", linkedin_url=JANE)
     await watchlist.reconcile(db_session, NOW)
@@ -154,7 +168,7 @@ async def test_an_mql_joins_the_list_once_it_has_passed_the_check(db_session):
 
 
 async def test_failed_saves_retry_at_most_three_times_two_days_apart(db_session):
-    ae = await make_user(db_session, role="ae")
+    ae = await salesnav_rep(db_session)
     company, _ = await account_with(db_session, "acme.com", owner=ae)
     await make_prospect(db_session, company, title="VP Services", linkedin_url=JANE)
     await watchlist.reconcile(db_session, NOW)
@@ -174,7 +188,7 @@ async def test_failed_saves_retry_at_most_three_times_two_days_apart(db_session)
 
 
 async def test_someone_who_stops_being_a_key_person_comes_off_the_list_unless_already_saved(db_session):
-    ae = await make_user(db_session, role="ae")
+    ae = await salesnav_rep(db_session)
     company, deal = await account_with(db_session, "acme.com", owner=ae)
     first = await make_prospect(db_session, company, title="VP Services", linkedin_url=JANE)
     second = await make_prospect(db_session, company, title="VP Delivery", linkedin_url="https://linkedin.com/in/second")
@@ -193,7 +207,7 @@ async def test_someone_who_stops_being_a_key_person_comes_off_the_list_unless_al
 
 
 async def test_the_kill_switch_and_a_person_being_off_stop_the_fill_and_the_queue(db_session):
-    ae = await make_user(db_session, role="ae")
+    ae = await salesnav_rep(db_session)
     company, _ = await account_with(db_session, "acme.com", owner=ae)
     await make_prospect(db_session, company, title="VP Services", linkedin_url=JANE)
     await watchlist.reconcile(db_session, NOW)
@@ -212,7 +226,7 @@ async def test_the_kill_switch_and_a_person_being_off_stop_the_fill_and_the_queu
 
 
 async def test_an_admin_can_turn_saves_on_with_no_calibration_and_it_goes_in_the_access_log(db_session):
-    ae = await make_user(db_session, role="ae")
+    ae = await salesnav_rep(db_session)
     admin = await make_user(db_session, role="admin", email="head@beacon.li")
     await config.save_person(db_session, ae, SalesNavPersonChange(saves_enabled=True), NOW, actor_id=admin)
     assert (await db_session.get(SalesNavPersonRecord, ae)).saves_enabled is True
@@ -224,12 +238,14 @@ async def test_an_admin_can_turn_saves_on_with_no_calibration_and_it_goes_in_the
 async def test_config_starts_with_saves_off_and_the_specs_defaults(db_session):
     ae = await make_user(db_session, role="ae")
     found = await config.config_for(db_session, ae, "watchtower/0.2.0", NOW)
-    assert found.model_dump() == {"enabled": True, "saves_enabled": False, "save_cap": 50, "max_alert_pages": 3, "list_name": "Beacon Watch", "min_delay_s": 20, "max_delay_s": 45}
+    # Sync waits for a Sales Navigator page (spec 48.7), then it's on with the spec's defaults.
+    assert found.model_dump() == {"enabled": False, "saves_enabled": False, "save_cap": 50, "max_alert_pages": 3, "list_name": "Beacon Watch", "min_delay_s": 20, "max_delay_s": 45}
     assert (await db_session.get(SalesNavPersonRecord, ae)).last_client == "watchtower/0.2.0"
+    assert (await config.config_for(db_session, ae, "watchtower/0.2.0", NOW, seen=True)).enabled is True
 
 
 async def test_an_ae_can_have_their_own_cap_and_blank_goes_back_to_the_default(db_session):
-    ae = await make_user(db_session, role="ae")
+    ae = await salesnav_rep(db_session)
     await config.save_person(db_session, ae, SalesNavPersonChange(save_cap=7), NOW)
     assert (await config.config_for(db_session, ae, None, NOW)).save_cap == 7
     # Changing something else leaves it alone.
@@ -248,7 +264,7 @@ def test_the_cap_is_always_a_positive_number():
 
 
 async def test_the_queue_follows_the_aes_own_cap(db_session):
-    ae = await make_user(db_session, role="ae")
+    ae = await salesnav_rep(db_session)
     company, _ = await account_with(db_session, "acme.com", owner=ae)
     for index in range(4):
         await make_prospect(db_session, company, title="VP Services", linkedin_url=f"https://linkedin.com/in/p{index}")
@@ -260,7 +276,7 @@ async def test_the_queue_follows_the_aes_own_cap(db_session):
 
 
 async def test_the_queue_is_empty_until_saves_are_on_and_never_goes_over_the_cap(db_session):
-    ae = await make_user(db_session, role="ae")
+    ae = await salesnav_rep(db_session)
     company, _ = await account_with(db_session, "acme.com", owner=ae)
     for index in range(4):
         await make_prospect(db_session, company, title="VP Services", linkedin_url=f"https://linkedin.com/in/p{index}")
@@ -283,8 +299,8 @@ async def test_the_queue_is_empty_until_saves_are_on_and_never_goes_over_the_cap
 
 
 async def test_nobody_acknowledges_anyone_elses_list(db_session):
-    ae = await make_user(db_session, role="ae")
-    other = await make_user(db_session, role="ae")
+    ae = await salesnav_rep(db_session)
+    other = await salesnav_rep(db_session)
     company, _ = await account_with(db_session, "acme.com", owner=ae)
     await make_prospect(db_session, company, title="VP Services", linkedin_url=JANE)
     await watchlist.reconcile(db_session, NOW)
@@ -298,8 +314,8 @@ async def test_nobody_acknowledges_anyone_elses_list(db_session):
 
 
 async def test_a_signal_matches_a_contact_by_their_address_and_is_kept_once_per_ae(db_session):
-    ae = await make_user(db_session, role="ae")
-    other = await make_user(db_session, role="ae")
+    ae = await salesnav_rep(db_session)
+    other = await salesnav_rep(db_session)
     company, deal = await account_with(db_session, "acme.com", owner=ae)
     contact = await make_prospect(db_session, company, first_name="Jane", last_name="Doe", linkedin_url="linkedin.com/in/jane-doe")
     await watchlist.reconcile(db_session, NOW)
@@ -313,12 +329,13 @@ async def test_a_signal_matches_a_contact_by_their_address_and_is_kept_once_per_
 
     again = await sent(db_session, ae, alert(detail="Reworded"))
     assert (again.stored, again.duplicates) == (0, 1)
-    assert (await sent(db_session, other, alert())).stored == 1  # Another AE's copy is theirs.
-    assert len(await stored(db_session, source="salesnav")) == 2
+    # The other rep's Sales Navigator read the same alert: the account keeps it once (spec 48.6).
+    assert (await sent(db_session, other, alert())).duplicates == 1
+    assert len(await stored(db_session, source="salesnav")) == 1
 
 
 async def test_a_long_sync_keeps_working_past_postgres_caching_its_plan(db_session):
-    ae = await make_user(db_session, role="ae")
+    ae = await salesnav_rep(db_session)
     batch = [alert(key=f"k{index}", company="Nowhere") for index in range(12)]
     assert (await sent(db_session, ae, *batch)).stored == 12
     assert (await sent(db_session, ae, *batch)).duplicates == 12
@@ -328,14 +345,14 @@ async def test_a_long_sync_keeps_working_past_postgres_caching_its_plan(db_sessi
 
 
 async def test_the_body_cant_say_who_the_signal_is_from(db_session):
-    ae = await make_user(db_session, role="ae")
+    ae = await salesnav_rep(db_session)
     body = SignalsBody.model_validate({"run_id": "r", "signals": [{"key": "k", "type": "news", "company": "Nowhere", "ae_email": "someone@else.com", "ae_user_id": "x"}]})
     await signals.take_in(db_session, ae, body, None, NOW)
     assert (await stored(db_session, source="salesnav"))[0].ae_user_id == ae
 
 
 async def test_unknown_people_at_watched_companies_are_kept_and_the_rest_wait_for_review(db_session):
-    ae = await make_user(db_session, role="ae")
+    ae = await salesnav_rep(db_session)
     company, _ = await account_with(db_session, "acme.com", owner=ae)
     await watchlist.reconcile(db_session, NOW)
     result = await sent(
@@ -352,7 +369,7 @@ async def test_unknown_people_at_watched_companies_are_kept_and_the_rest_wait_fo
 
 
 async def test_a_strong_signal_makes_a_watched_account_due_and_a_weak_one_waits_for_its_check(db_session):
-    ae = await make_user(db_session, role="ae")
+    ae = await salesnav_rep(db_session)
     company, _ = await account_with(db_session, "acme.com", "cold", owner=ae)
     await make_prospect(db_session, company, linkedin_url=JANE)
     await watchlist.reconcile(db_session, NOW)
@@ -367,7 +384,7 @@ async def test_a_strong_signal_makes_a_watched_account_due_and_a_weak_one_waits_
 
 
 async def test_at_a_client_only_a_contact_moving_on_sets_anything_off(db_session):
-    ae = await make_user(db_session, role="ae")
+    ae = await salesnav_rep(db_session)
     company, _ = await account_with(db_session, "client.com", "closed_won", owner=ae)
     await make_prospect(db_session, company, linkedin_url=JANE)
     await watchlist.reconcile(db_session, NOW)
@@ -378,7 +395,7 @@ async def test_at_a_client_only_a_contact_moving_on_sets_anything_off(db_session
 
 
 async def test_nothing_is_kept_about_a_company_marked_do_not_target(db_session):
-    ae = await make_user(db_session, role="ae")
+    ae = await salesnav_rep(db_session)
     company, _ = await account_with(db_session, "acme.com", "cold", owner=ae, do_not_target=True, do_not_target_reason="Asked us not to")
     await make_prospect(db_session, company, linkedin_url=JANE)
     await watchlist.reconcile(db_session, NOW)
@@ -388,7 +405,7 @@ async def test_nothing_is_kept_about_a_company_marked_do_not_target(db_session):
 
 
 async def test_each_sync_is_logged_and_parts_of_one_add_up(db_session):
-    ae = await make_user(db_session, role="ae")
+    ae = await salesnav_rep(db_session)
     await sent(db_session, ae, alert(key="1", company="Nowhere"), alert(key="2", company="Nowhere"))
     await sent(db_session, ae, alert(key="2", company="Nowhere"), alert(key="3", company="Nowhere"))
     run = await db_session.scalar(select(SalesNavRunRecord).execution_options(populate_existing=True))
@@ -397,7 +414,7 @@ async def test_each_sync_is_logged_and_parts_of_one_add_up(db_session):
 
 
 async def test_one_odd_signal_doesnt_cost_the_rest(db_session):
-    ae = await make_user(db_session, role="ae")
+    ae = await salesnav_rep(db_session)
     body = SignalsBody.model_validate({"signals": [{"type": "brand_new_type", "company": "Nowhere", "detail": "No key at all", "captured_at": "not a date", "post_url": "javascript:alert(1)", "person_url": "not a url"}, {"key": "fine", "company": "Nowhere"}]})
     result = await signals.take_in(db_session, ae, body, None, NOW)
     assert result.stored == 2
@@ -411,7 +428,7 @@ async def test_strong_signals_reach_the_next_check_with_who_they_are_about(db_se
     from gtm.modules.intent import payload
     from gtm.modules.sourcing.models import StudioRunRecord
 
-    ae = await make_user(db_session, role="ae")
+    ae = await salesnav_rep(db_session)
     company, _ = await account_with(db_session, "acme.com", owner=ae)
     await make_prospect(db_session, company, first_name="Jane", last_name="Doe", title="VP Services", linkedin_url=JANE)
     await watchlist.reconcile(db_session, NOW)
@@ -442,7 +459,7 @@ async def test_the_webhook_refuses_everything_without_the_secret(monkeypatch):
 
 
 async def test_a_signado_lead_at_a_watched_company_is_stored_and_a_strong_one_triggers_a_check(db_session):
-    ae = await make_user(db_session, role="ae")
+    ae = await salesnav_rep(db_session)
     company, deal = await account_with(db_session, "acme.com", "cold", owner=ae)
     contact = await make_prospect(db_session, company, linkedin_url=JANE)
     await watchlist.reconcile(db_session, NOW)
@@ -455,7 +472,7 @@ async def test_a_signado_lead_at_a_watched_company_is_stored_and_a_strong_one_tr
 
 
 async def test_a_reaction_is_medium_and_waits_for_the_next_check(db_session):
-    ae = await make_user(db_session, role="ae")
+    ae = await salesnav_rep(db_session)
     await account_with(db_session, "acme.com", "cold", owner=ae)
     await watchlist.reconcile(db_session, NOW)
     tally = await signado.take_in(db_session, lead(engagement_type="reaction"), NOW)
@@ -464,7 +481,7 @@ async def test_a_reaction_is_medium_and_waits_for_the_next_check(db_session):
 
 
 async def test_signado_matches_by_domain_then_by_name(db_session):
-    ae = await make_user(db_session, role="ae")
+    ae = await salesnav_rep(db_session)
     await account_with(db_session, "acme.com", "cold", owner=ae)
     await watchlist.reconcile(db_session, NOW)
     await signado.take_in(db_session, lead(id="by-name", domain=None, company="ACME Inc", linkedin_url="https://linkedin.com/in/x"), NOW)
@@ -488,7 +505,7 @@ async def test_a_signado_lead_about_a_do_not_target_company_is_dropped(db_sessio
 
 
 async def test_a_client_hears_nothing_from_signado(db_session):
-    ae = await make_user(db_session, role="ae")
+    ae = await salesnav_rep(db_session)
     await account_with(db_session, "acme.com", "closed_won", owner=ae)
     await watchlist.reconcile(db_session, NOW)
     tally = await signado.take_in(db_session, lead(), NOW)
@@ -497,7 +514,7 @@ async def test_a_client_hears_nothing_from_signado(db_session):
 
 
 async def test_the_lists_show_what_waits_and_dismissing_takes_it_off_for_good(db_session):
-    ae = await make_user(db_session, role="ae")
+    ae = await salesnav_rep(db_session)
     await signado.take_in(db_session, lead(domain="newco.io", company="NewCo"), NOW)
     await sent(db_session, ae, alert(company="Who Dis", person_url="https://linkedin.com/in/n"))
     candidates = await triage.listed(db_session, "candidate", 50, 0)
@@ -512,7 +529,7 @@ async def test_the_lists_show_what_waits_and_dismissing_takes_it_off_for_good(db
 
 
 async def test_unmatched_signals_go_after_30_days_and_candidates_stay(db_session):
-    ae = await make_user(db_session, role="ae")
+    ae = await salesnav_rep(db_session)
     await sent(db_session, ae, alert(company="Who Dis", person_url="https://linkedin.com/in/n"))
     await signado.take_in(db_session, lead(domain="newco.io", company="NewCo"), NOW)
     assert await queue.purge_unmatched(db_session, NOW + timedelta(days=29)) == 0
@@ -525,7 +542,7 @@ async def test_the_nightly_job_runs_once_at_the_planned_time(db_session):
     from datetime import timezone
     from zoneinfo import ZoneInfo
 
-    ae = await make_user(db_session, role="ae")
+    ae = await salesnav_rep(db_session)
     company, _ = await account_with(db_session, "acme.com", owner=ae)
     await make_prospect(db_session, company, title="VP Services", linkedin_url=JANE)
     await watchlist.reconcile(db_session, NOW)
@@ -542,6 +559,7 @@ async def test_settings_show_each_ae_with_their_log_and_only_managers_change_the
     company, _ = await account_with(db_session, "acme.com", owner=ae)
     await make_prospect(db_session, company, title="VP Services", linkedin_url=JANE)
     await watchlist.reconcile(db_session, NOW)
+    await seen_on_salesnav(db_session, ae)
     await queue.fill(db_session, NOW)
     await sent(db_session, ae, alert(key="1", company="Nowhere"), alert(key="2", company="Nowhere"))
     await config.save_calibration(db_session, ae, {"selectors": "ok"}, NOW)
@@ -552,7 +570,7 @@ async def test_settings_show_each_ae_with_their_log_and_only_managers_change_the
     view = (await api.get("/api/v2/watchtower/settings", headers=headers)).json()
     row = next(person for person in view["people"] if person["user"]["id"] == str(ae))
     assert (row["enabled"], row["saves_enabled"], row["alerts_read"], row["signals_stored"], row["pending"]) == (True, False, 2, 2, 1)
-    assert row["calibration_at"] and view["settings"]["list_name"] == "Beacon Watch"
+    assert row["calibration_at"] and row["salesnav_seen_at"] and view["settings"]["list_name"] == "Beacon Watch"
 
     calibration = await api.get(f"/api/v2/watchtower/people/{ae}/calibration", headers=headers)
     assert calibration.json()["payload"] == {"selectors": "ok"}
@@ -568,8 +586,8 @@ async def test_settings_show_each_ae_with_their_log_and_only_managers_change_the
 
 
 async def test_the_lists_are_for_sales_reviewers(api, db_session):
-    ae = await make_user(db_session, role="ae")
-    reviewer = await make_user(db_session, role="ae")
+    ae = await salesnav_rep(db_session)
+    reviewer = await salesnav_rep(db_session)
     db_session.add(UserPermissionRecord(user_id=reviewer, capability="review_sales_sourcing", allowed=True))
     await signado.take_in(db_session, lead(domain="newco.io", company="NewCo"), NOW)
     await db_session.commit()

@@ -92,7 +92,8 @@ class SalesNavSettings(BaseModel):
 
 class SalesNavPersonView(BaseModel):
     user: PersonRef
-    enabled: bool
+    enabled: bool = Field(description="Someone's switch. Sync also waits for their Watchtower to report a Sales Navigator page.")
+    salesnav_seen_at: UtcDatetime | None = Field(None, description="When their Watchtower first reported a Sales Navigator page; empty means their sync hasn't started.")
     saves_enabled: bool
     save_cap: int | None = Field(default=None, description="Their own limit. Empty uses the org default.")
     last_sync_at: UtcDatetime | None = None

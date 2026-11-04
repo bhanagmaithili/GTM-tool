@@ -1,7 +1,8 @@
 """Engage items in My day (spec 47.3 and 47.6), and closing them by Watchtower's engage checks (handoff 21:45, 22:30).
 
 An item is for its account's AE and SDR as they are when it's shown (the SDR alone for an sdr_only one), or for one person's own list.
-Deal risk first, then high intent, then warm-ups. One confirmed engagement, by anyone it was for, closes it for all of them.
+Deal risk first, then high intent, then warm-ups. One confirmed engagement, by anyone it was for, closes it for all of them. A Sales
+Navigator item is one person's own, so each rep closes theirs (spec 48.6); it has its signal where a post item has its post.
 """
 from __future__ import annotations
 
@@ -13,13 +14,14 @@ from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
+from gtm.modules.intent.models import IntentSignalRecord
 from gtm.modules.linkedin_watch.models import EngageItemRecord, EngagementRecord, PostRecord
 from gtm.modules.linkedin_watch.schemas import EngageAck, EngageCheck, EngageChecks, EngagedBy, EngageList, EngageResult, EngageRow
 from gtm.modules.linkedin_watch.vocabulary import COMPETITOR_KINDS, SLACK, THOUGHT_LEADERSHIP, THOUGHT_LEADERSHIP_SHOWN, age_of
 from gtm.platform.errors import NotFound
 from gtm.platform.schemas import PersonRef
 
-_i, _a = EngageItemRecord, AccountRecord
+_i, _a, _s = EngageItemRecord, AccountRecord, IntentSignalRecord
 # A post item is confirmed by a comment on it. LinkedIn shows a post under two ids, so a comment on the same author's post counts when it's newer than the item.
 _POST_MATCHES, _FALLBACK = ("post_id",), ("author_fallback", "author")
 
@@ -43,26 +45,34 @@ def _order():
 
 async def mine(session: AsyncSession, user_id: uuid.UUID, now: datetime, *, show_test: bool = False) -> EngageList:
     rows = (await session.execute(
-        select(_i, PostRecord, _a.name).join(PostRecord, PostRecord.id == _i.post_ref).outerjoin(_a, _a.id == _i.company_id).where(_for(user_id, now, show_test=show_test)).order_by(*_order())
+        select(_i, PostRecord, _a.name, _s.source_url).outerjoin(PostRecord, PostRecord.id == _i.post_ref).outerjoin(_s, _s.id == _i.signal_ref).outerjoin(_a, _a.id == _i.company_id)
+        .where(_for(user_id, now, show_test=show_test)).order_by(*_order())
     )).all()  # fmt: skip
     engaged: dict[uuid.UUID, list[EngagedBy]] = {}
-    if rows:
-        for row in (await session.scalars(select(EngagementRecord).where(EngagementRecord.post_ref.in_({post.id for _, post, _ in rows})).order_by(EngagementRecord.seen_at))).all():
+    posts = {post.id for _, post, _, _ in rows if post is not None}
+    if posts:
+        for row in (await session.scalars(select(EngagementRecord).where(EngagementRecord.post_ref.in_(posts)).order_by(EngagementRecord.seen_at))).all():
             # The competitor's comment is what gives the rep the context (47.3).
             engaged.setdefault(row.post_ref, []).append(EngagedBy(name=row.who_name, company=row.who_company, kind=row.kind, comment=row.comment_snippet))
-    shown = [_row(item, post, account, engaged.get(post.id, [])) for item, post, account in rows if item.route != THOUGHT_LEADERSHIP]
+
+    def row_of(item: EngageItemRecord, post: PostRecord | None, account: str | None, signal_url: str | None) -> EngageRow:
+        return _row(item, post, account, engaged.get(post.id, []) if post is not None else [], signal_url)
+
+    shown = [row_of(*row) for row in rows if row[0].route != THOUGHT_LEADERSHIP]
     # Rakesh's list: a competitor in the comments first, then priority, then newest. At most 15 at a time (47.3).
-    own = sorted((row for row in rows if row[0].route == THOUGHT_LEADERSHIP), key=lambda row: (not row[1].competitor_present, row[0].priority, -row[0].created_at.timestamp()))
+    own = sorted((row for row in rows if row[0].route == THOUGHT_LEADERSHIP), key=lambda row: (not (row[1] and row[1].competitor_present), row[0].priority, -row[0].created_at.timestamp()))
     hidden = 0 if show_test else await session.scalar(select(func.count()).select_from(_i).where(_for(user_id, now, show_test=True), _i.is_test.is_(True))) or 0
-    return EngageList(test_items=hidden, engage=shown, thought_leadership=[_row(item, post, account, engaged.get(post.id, [])) for item, post, account in own[:THOUGHT_LEADERSHIP_SHOWN]])
+    return EngageList(test_items=hidden, engage=shown, thought_leadership=[row_of(*row) for row in own[:THOUGHT_LEADERSHIP_SHOWN]])
 
 
-def _row(item: EngageItemRecord, post: PostRecord, account: str | None, engaged: list[EngagedBy]) -> EngageRow:
+def _row(item: EngageItemRecord, post: PostRecord | None, account: str | None, engaged: list[EngagedBy], signal_url: str | None = None) -> EngageRow:
+    """A Sales Navigator item has no post of ours: its link is the one Sales Navigator gave, and its words are in why."""
     competitors_first = sorted(engaged, key=lambda one: one.kind not in COMPETITOR_KINDS)
     return EngageRow(
         id=item.id, kind=item.kind, route=item.route, high_intent=item.high_intent, deal_risk=item.deal_risk, priority=item.priority,  # type: ignore[arg-type]
         account=PersonRef(id=item.company_id, name=account) if item.company_id and account else None, person_name=item.person_name, person_url=item.person_url,
-        post_url=post.post_url, post_author=post.author_name, post_text=post.text_snippet, why=item.why, engage_angle=item.engage_angle, engaged_by=competitors_first, created_at=item.created_at,
+        post_url=post.post_url if post else signal_url, post_author=post.author_name if post else item.person_name, post_text=post.text_snippet if post else None,
+        why=item.why, engage_angle=item.engage_angle, engaged_by=competitors_first, created_at=item.created_at,
     )  # fmt: skip
 
 
@@ -81,7 +91,8 @@ async def done_by_hand(session: AsyncSession, user_id: uuid.UUID, item_id: uuid.
 
 async def checks_for(session: AsyncSession, rep_id: uuid.UUID, now: datetime) -> EngageChecks:
     """What Watchtower should look for in this rep's own recent activity."""
-    rows = (await session.execute(select(_i, PostRecord.post_url).join(PostRecord, PostRecord.id == _i.post_ref).where(_for(rep_id, now)).order_by(_i.created_at))).all()
+    url = func.coalesce(PostRecord.post_url, _s.source_url)
+    rows = (await session.execute(select(_i, url).outerjoin(PostRecord, PostRecord.id == _i.post_ref).outerjoin(_s, _s.id == _i.signal_ref).where(_for(rep_id, now)).order_by(_i.created_at))).all()
     return EngageChecks(items=[EngageCheck(id=item.id, kind=item.kind, post_url=url, person_url=item.person_url, created_at=item.created_at) for item, url in rows])  # type: ignore[arg-type]
 
 

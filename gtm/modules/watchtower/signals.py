@@ -6,11 +6,12 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.intent.models import IntentSignalRecord, IntentWatchRecord
+from gtm.modules.linkedin_watch import salesnav_items
 from gtm.modules.watchtower.config import ensure_person, is_enabled_for
 from gtm.modules.watchtower.matching import ContactHit, clip, contacts_by_person, excluded_companies, load_watched, person_key, trigger_watch, web_url, when
 from gtm.modules.watchtower.models import SalesNavRunRecord
@@ -47,7 +48,9 @@ def _key_of(signal: IncomingSignal) -> str:
 
 
 async def take_in(session: AsyncSession, user_id: uuid.UUID, body: SignalsBody, client: str | None, now: datetime) -> SignalsResult:
-    """Identity comes from the caller's token, never from the body. Each signal is kept once per AE, by its key."""
+    """Identity comes from the caller's token, never from the body. Each signal is kept once per account, by its key, whoever
+    captured it, and once per rep where there's no account yet. One someone can engage with is in both the AE's and the SDR's
+    Engage on LinkedIn (spec 48.6)."""
     result = SignalsResult(received=len(body.signals))
     if not await is_enabled_for(session, user_id):
         await session.commit()
@@ -69,10 +72,15 @@ async def take_in(session: AsyncSession, user_id: uuid.UUID, body: SignalsBody, 
         strength = strength_of(signal_type, " ".join(part for part in (signal.detail, signal.headline) if part))
         reason = trigger_for(watch, signal_type, strength, hit.id if hit else None)
         captured = when(signal.captured_at, now)
+        key = _key_of(signal)
+        # The SDR and the AE may both have read it: the account's timeline has it once (spec 48.6).
+        if company_id is not None and await session.scalar(select(_s.id).where(_s.source == "salesnav", _s.signal_key == key, _s.company_id == company_id).limit(1)):
+            result.duplicates += 1
+            continue
         values: dict[str, Any] = {
             "id": uuid.uuid4(), "domain": domain or None, "deal_id": watch.deal_id if watch else None, "sourcing_account_id": watch.sourcing_account_id if watch else None, "source": "salesnav", "polarity": "negative" if signal_type in NEGATIVE_TYPES else "positive",
             "type": signal_type, "detail": detail, "date": captured.date().isoformat(), "source_url": web_url(signal.post_url), "strength": strength, "is_trigger": reason is not None, "contact_id": hit.id if hit else None, "company_id": company_id, "ae_user_id": user_id,
-            "signal_key": _key_of(signal), "person": clip(signal.person), "person_url": web_url(signal.person_url), "title": clip(signal.title), "headline": clip(signal.headline, 1000), "company_name": clip(signal.company), "company_url": web_url(signal.company_url),
+            "signal_key": key, "person": clip(signal.person), "person_url": web_url(signal.person_url), "title": clip(signal.title), "headline": clip(signal.headline, 1000), "company_name": clip(signal.company), "company_url": web_url(signal.company_url),
             "salesnav_type": clip(signal.salesnav_type, 100), "kind": clip(signal.kind, 20), "time_text": clip(signal.time_text, 100), "captured_at": captured, "triage": triage, "created_at": now,
         }  # fmt: skip
         inserted = await session.execute(insert(_s).values(**values).on_conflict_do_nothing(index_elements=["ae_user_id", "signal_key"], index_where=_ONE_PER_AE))
@@ -81,6 +89,11 @@ async def take_in(session: AsyncSession, user_id: uuid.UUID, body: SignalsBody, 
             continue
         result.stored += 1
         result.unmatched += 1 if triage else 0
+        if company_id is not None:
+            await salesnav_items.make(
+                session, signal_id=values["id"], signal_type=signal_type, company_id=company_id, person=values["person"], person_url=values["person_url"],
+                post_url=values["source_url"], detail=detail, strength=strength, now=now,
+            )  # fmt: skip
         if reason is not None and watch is not None:
             trigger_watch(watch, reason, now)
             result.triggered += 1
