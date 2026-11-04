@@ -263,3 +263,45 @@ async def test_the_dry_run_changes_nothing_and_apply_does_it(db_session, tmp_pat
     assert "Dry run, nothing changed" in tool.render(dry, apply=False, intent=False, unknown=unknown)
     with pytest.raises(SystemExit, match="isn't an admin"):
         await tool.run(same_session, rows, "shahruk@beacon.li", "shahruk@beacon.li", apply=False, intent=False)
+
+
+async def test_skip_not_a_fit_applies_the_rest_and_a_later_run_without_it_does_only_the_not_a_fit(db_session):
+    await _setup(db_session)
+    await make_user(db_session, role="admin", email="boss@beacon.test")
+    kept = await make_account(db_session, name="Ligentia", domain="ligentia.com")
+    person = await make_prospect(db_session, kept, **REJECTED)
+    sky = await make_account(db_session, name="Sky", domain="sky.uk")
+    await db_session.commit()
+    rows = [_row(tool.REP, "ligentia.com", [person]), _row(tool.NOT_A_FIT, "sky.uk"), _row(tool.LEAVE, "clear.co")]
+
+    @contextlib.asynccontextmanager
+    async def same_session():
+        yield db_session
+
+    first = await tool.run(same_session, rows, "boss@beacon.test", "shahruk@beacon.li", apply=True, intent=False, skip_not_a_fit=True)
+    assert first.counts["restored"] == 1 and first.counts["Not a fit: held for a later run (--skip-not-a-fit)"] == 1 and "Not a fit" not in first.counts
+    assert (await db_session.get(AccountRecord, sky, populate_existing=True)).account_status != not_a_fit.STATUS
+    later = await tool.run(same_session, rows, "boss@beacon.test", "shahruk@beacon.li", apply=True, intent=False)
+    assert later.counts["Not a fit"] == 1 and later.counts["restore: already waiting"] == 1 and "restored" not in later.counts
+    assert (await db_session.get(AccountRecord, sky, populate_existing=True)).account_status == not_a_fit.STATUS
+
+
+async def test_intent_only_starts_just_the_listed_domains(db_session):
+    await _setup(db_session)
+    await make_user(db_session, role="admin", email="boss@beacon.test")
+    await make_account(db_session, name="SMI", domain="smigov.com")
+    await make_account(db_session, name="Superlogica", domain="arburgpincus.com")
+    await db_session.commit()
+    rows = [_row(tool.ANNIE, "smigov.com", intent="Yes"), _row(tool.ANNIE, "arburgpincus.com", intent="Yes")]
+
+    @contextlib.asynccontextmanager
+    async def same_session():
+        yield db_session
+
+    report = await tool.run(same_session, rows, "boss@beacon.test", "shahruk@beacon.li", apply=True, intent=True, intent_only=frozenset({"smigov.com", "typo.example"}))
+    watched = set((await db_session.scalars(select(IntentWatchRecord.domain).where(IntentWatchRecord.domain.in_(("smigov.com", "arburgpincus.com"))))).all())
+    assert watched == {"smigov.com"}
+    assert report.counts["intent checks started"] == 1 and report.counts["intent checks held (not in --intent-only)"] == 1
+    assert report.counts["to Annie's account research"] == 2  # the queue move doesn't wait for the domain fix
+    assert any("typo.example" in line for line in report.problems)
+    assert tool.domains(" SMIGOV.com, ") == frozenset({"smigov.com"})
