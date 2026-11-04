@@ -1,7 +1,7 @@
 """Sales Navigator signals reach both reps, and Sales Navigator sync waits for a Sales Navigator page (spec 48.6, 48.7).
 
 Revision ID: 254
-Revises: 257
+Revises: 261
 Create Date: 2026-11-04
 
 - engage_item gets signal_ref, the intent signal a Sales Navigator item is about, and post_ref may be empty for one. Each item is one
@@ -19,7 +19,7 @@ from alembic import op
 from sqlalchemy.dialects.postgresql import UUID
 
 revision = "254"
-down_revision = "257"
+down_revision = "261"
 branch_labels = None
 depends_on = None
 

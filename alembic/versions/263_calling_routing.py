@@ -1,7 +1,7 @@
 """Settings > Calling: the tools, the Aircall connection, each rep's Aircall user and number, the country rules, and Aircall dials (spec 54).
 
 Revision ID: 263
-Revises: 257
+Revises: 254
 Create Date: 2026-11-04
 
 Starts with Rakesh's rules: the US and India by Phone, everywhere else by Aircall, and reps may choose. No credentials are
@@ -16,7 +16,7 @@ from alembic import op
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 
 revision = "263"
-down_revision = "257"
+down_revision = "254"
 branch_labels = None
 depends_on = None
 

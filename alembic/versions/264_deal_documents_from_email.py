@@ -1,7 +1,7 @@
 """Deal documents from email, one row per file, archive instead of delete (spec 53.2).
 
 Revision ID: 264
-Revises: 267
+Revises: 263
 Create Date: 2026-11-04
 
 ``deal_documents`` gains the file's content hash (the same file on a deal is one row), where it came from, and an archive: a
@@ -20,7 +20,7 @@ from alembic import op
 from sqlalchemy.dialects.postgresql import UUID
 
 revision = "264"
-down_revision = "267"
+down_revision = "263"
 branch_labels = None
 depends_on = None
 
