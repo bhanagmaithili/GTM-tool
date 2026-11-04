@@ -47,7 +47,7 @@ class OwnersAfterProspecting(BaseModel):
     sdr_id: uuid.UUID | None = None
 
 
-class Nudged(BaseModel):
+class OwnersNudged(BaseModel):
     told: list[str]
     left: list[str]  # owners who have left, so weren't told
 
@@ -156,7 +156,7 @@ async def finish(session: AsyncSession, plan: MigrationAccountPlanRecord, now: d
     return told
 
 
-async def nudge_owners(session: AsyncSession, actor: Actor, company_id: uuid.UUID, intent_title: str | None, signals: list[str], now: datetime) -> Nudged:
+async def nudge_owners(session: AsyncSession, actor: Actor, company_id: uuid.UUID, intent_title: str | None, signals: list[str], now: datetime) -> OwnersNudged:
     """Tells the account's current AE and SDR to look again, with its signal. Owners don't change; one who has left is named, not told."""
     _require(actor)
     account = await session.get(AccountRecord, company_id)
@@ -171,4 +171,4 @@ async def nudge_owners(session: AsyncSession, actor: Actor, company_id: uuid.UUI
         elif await nudge.send(session, who, account.id, f"{actor.name} asks you to look at {account.name} again", nudge.why_now(intent_title, signals), now, dedupe=f"older_nudge:{now:%Y%m%d}"):
             told.append(person.name)
     await session.commit()
-    return Nudged(told=told, left=left)
+    return OwnersNudged(told=told, left=left)

@@ -36,10 +36,10 @@ import type {
   MapRow,
   MigrationOverview,
   MigrationSettingsChange,
-  Nudged,
   OlderAccounts,
   OlderAccountsApproved,
   OwnersAfterProspecting,
+  OwnersNudged,
   ProspectingEstimate,
   RevisitAgencyAccount,
   SheetPreview,
@@ -1373,9 +1373,9 @@ export const getNudgeOlderAccountOwnersUrl = (companyId: string,) => {
   return `/api/v2/migration/older-accounts/${companyId}/nudge`
 }
 
-export const nudgeOlderAccountOwners = async (companyId: string, options?: RequestInit): Promise<Nudged> => {
+export const nudgeOlderAccountOwners = async (companyId: string, options?: RequestInit): Promise<OwnersNudged> => {
   
-  return apiFetch<Nudged>(getNudgeOlderAccountOwnersUrl(companyId),
+  return apiFetch<OwnersNudged>(getNudgeOlderAccountOwnersUrl(companyId),
   {      
     ...options,
     method: 'POST'

@@ -172,7 +172,7 @@ async def run_approved(session: AsyncSession, state: MigrationSettingsRecord, no
     await session.commit()
 
 
-async def nudge(session: AsyncSession, actor: Actor, company_id: uuid.UUID, now: datetime) -> older_backlog.Nudged:
+async def nudge(session: AsyncSession, actor: Actor, company_id: uuid.UUID, now: datetime) -> older_backlog.OwnersNudged:
     """Annie's Nudge: the account's current AE and SDR are told to look again, with its signal. Nothing else changes."""
     _require(actor)
     company = await session.get(AccountRecord, company_id)

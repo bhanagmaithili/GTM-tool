@@ -6099,6 +6099,17 @@
             "title": "Motion",
             "type": "string"
           },
+          "prospecting_underway": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BacklogUnderway"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set while an approved older account's prospecting runs."
+          },
           "returning": {
             "title": "Returning",
             "type": "boolean"
@@ -6182,6 +6193,53 @@
           "returning"
         ],
         "title": "BacklogRow",
+        "type": "object"
+      },
+      "BacklogUnderway": {
+        "description": "An older account Annie approved, while its prospecting runs: it goes to the picked AE and SDR when it finishes.",
+        "properties": {
+          "chosen_ae": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "chosen_sdr": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "suggested_ae": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "suggested_sdr": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "BacklogUnderway",
         "type": "object"
       },
       "BatchView": {
@@ -30137,6 +30195,60 @@
           "user_id"
         ],
         "title": "OwnerChoice",
+        "type": "object"
+      },
+      "OwnersAfterProspecting": {
+        "properties": {
+          "ae_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ae Id"
+          },
+          "sdr_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sdr Id"
+          }
+        },
+        "title": "OwnersAfterProspecting",
+        "type": "object"
+      },
+      "OwnersNudged": {
+        "properties": {
+          "left": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Left",
+            "type": "array"
+          },
+          "told": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Told",
+            "type": "array"
+          }
+        },
+        "required": [
+          "told",
+          "left"
+        ],
+        "title": "OwnersNudged",
         "type": "object"
       },
       "PaceStep": {
@@ -65768,6 +65880,60 @@
         ]
       }
     },
+    "/api/v2/migration/older-accounts/backlog/{backlog_id}/owners": {
+      "post": {
+        "description": "While an approved older account's prospecting runs: who it goes to when it finishes. Nothing moves yet.",
+        "operationId": "choose_owners_after_prospecting",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "backlog_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Backlog Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnersAfterProspecting"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BacklogUnderway"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Choose Owners After Prospecting",
+        "tags": [
+          "migration"
+        ]
+      }
+    },
     "/api/v2/migration/older-accounts/{company_id}/drop": {
       "post": {
         "operationId": "drop_older_account",
@@ -65845,6 +66011,50 @@
           }
         },
         "summary": "Older Account Not Now",
+        "tags": [
+          "migration"
+        ]
+      }
+    },
+    "/api/v2/migration/older-accounts/{company_id}/nudge": {
+      "post": {
+        "description": "Annie's Nudge: the account's current AE and SDR are told to look again, with its signal. Owners don't change; one who has left is named.",
+        "operationId": "nudge_older_account_owners",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Company Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnersNudged"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Nudge Older Account Owners",
         "tags": [
           "migration"
         ]

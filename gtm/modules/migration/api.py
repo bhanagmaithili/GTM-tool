@@ -181,8 +181,8 @@ async def stop_all_migration_jobs(session: DbSession, actor: CurrentActor) -> Mi
     return await service.stop_all(session, actor, utc_now_naive())
 
 
-@router.post("/older-accounts/{company_id}/nudge", response_model=older_backlog.Nudged)
-async def nudge_older_account_owners(company_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> older_backlog.Nudged:
+@router.post("/older-accounts/{company_id}/nudge", response_model=older_backlog.OwnersNudged)
+async def nudge_older_account_owners(company_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> older_backlog.OwnersNudged:
     """Annie's Nudge: the account's current AE and SDR are told to look again, with its signal. Owners don't change; one who has left is named."""
     return await older_review.nudge(session, actor, company_id, utc_now_naive())
 

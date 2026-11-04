@@ -1909,6 +1909,7 @@ export * from './ownerChoice';
 export * from './ownersAfterProspecting';
 export * from './ownersAfterProspectingAeId';
 export * from './ownersAfterProspectingSdrId';
+export * from './ownersNudged';
 export * from './paceStep';
 export * from './paceStepDraftId';
 export * from './paceStepDueAt';

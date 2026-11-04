@@ -5,7 +5,7 @@ steps held, no campaign ended). This row puts it in Annie's "Marked not a fit by
 undone, new owners) or drops it (it stays Not a fit, its owners cleared). Nothing else changes.
 
 Revision ID: 279
-Revises: 276
+Revises: 283
 """
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision = "279"
-down_revision = "276"
+down_revision = "283"
 branch_labels = None
 depends_on = None
 
