@@ -12,6 +12,7 @@ from gtm.modules.admin.api import router as admin_router
 from gtm.modules.alerts.api import router as alerts_router
 from gtm.modules.analytics.api import router as analytics_router
 from gtm.modules.assistant.api import router as assistant_router
+from gtm.modules.calling.api import router as calling_router
 from gtm.modules.calls.api import router as calls_router
 from gtm.modules.deals.api import router as deals_router
 from gtm.modules.extension.api import router as extension_router
@@ -73,6 +74,7 @@ MODULE_ROUTERS: tuple[APIRouter, ...] = (
     timeline_router,
     campaign_timeline_router,
     calls_router,
+    calling_router,
     linkedin_send_router,
     outreach_router,
     outreach_deliveries_router,

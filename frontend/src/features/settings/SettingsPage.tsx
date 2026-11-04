@@ -39,6 +39,7 @@ import { PromptsSection } from "./workspace/prompts/PromptsSection";
 import { AlertRulesSection } from "./workspace/alerts/AlertRulesSection";
 import { SalesPlanSection } from "./workspace/plan/SalesPlanSection";
 import { LeadRoutingSection } from "./workspace/routing/LeadRoutingSection";
+import { CallingSection } from "./workspace/calling/CallingSection";
 
 const PAGES: Record<SectionKey, ComponentType<SectionProps>> = {
   email: ConnectionsSection,
@@ -56,6 +57,7 @@ const PAGES: Record<SectionKey, ComponentType<SectionProps>> = {
   notifications: NotificationsSection,
   feedback: FeedbackAccessSection,
   outreach: OutreachSection,
+  calling: CallingSection,
   prompts: PromptsSection,
   "sales-library": SalesLibrarySection,
   "beacon-facts": BeaconFactsSection,

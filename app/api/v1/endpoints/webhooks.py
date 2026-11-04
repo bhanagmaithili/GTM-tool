@@ -31,6 +31,7 @@ logger = logging.getLogger(__name__)
 from app.clients.lifecycle import closing_client
 from app.core.dependencies import DBSession
 from app.clients.aircall import AircallClient, AircallError
+from gtm.modules.calling import records as calling_records, settings as calling_settings
 from app.config import settings
 from app.models.activity import Activity
 from app.models.company import Company
@@ -1276,9 +1277,11 @@ async def aircall_webhook(request: Request, session: DBSession) -> dict:
         payload = {}
     if not isinstance(payload, dict):
         payload = {}
-    _verify_webhook_secret(
-        request, settings.AIRCALL_WEBHOOK_SECRET, source="aircall", body_token=payload.get("token")
-    )
+    # The environment's token, else the one entered in Settings > Calling (spec 54.2), read only when it's needed.
+    expected = settings.AIRCALL_WEBHOOK_SECRET
+    if not (expected and hmac.compare_digest(str(payload.get("token") or ""), expected)):
+        expected = await calling_settings.webhook_token(session) or expected
+    _verify_webhook_secret(request, expected, source="aircall", body_token=payload.get("token"))
     if not payload:
         raise HTTPException(status_code=400, detail="Expected a JSON object")
     # The token is the shared secret; never persist it with the payload below.
@@ -1386,7 +1389,14 @@ async def aircall_webhook(request: Request, session: DBSession) -> dict:
         tags=tags,
         ci_bundle=ci_bundle,
     )
-    existing_activity = await _get_activity_by_external_id(
+    # A call the CRM started through Aircall is one entry: all its reports land on one row, the rep's own log once
+    # they've saved it (spec 54.3).
+    dial = await calling_records.for_webhook(
+        session, call_id=aircall_call_id, agent_email=agent_email, aircall_user_id=agent.get("id"), phone=raw_digits, now=datetime.utcnow()
+    )
+    if dial is not None:
+        external_source_id = f"aircall:dial:{dial.id}"
+    existing_activity = (await session.get(Activity, dial.activity_id) if dial is not None and dial.activity_id else None) or await _get_activity_by_external_id(
         session,
         external_source="aircall",
         external_source_id=external_source_id,
@@ -1421,7 +1431,7 @@ async def aircall_webhook(request: Request, session: DBSession) -> dict:
         # Non-CI event re-touching an existing CI row: keep what was stored.
         ci_bundle = stored_ci_bundle
 
-    contact = await _find_contact_by_phone(session, raw_digits)
+    contact = (await session.get(Contact, dial.contact_id) if dial is not None and dial.contact_id else None) or await _find_contact_by_phone(session, raw_digits)
     contact_id = contact.id if contact else None
     deal = await _find_best_deal_for_contact(session, contact_id)
     deal_id = deal.id if deal else None
@@ -1525,6 +1535,21 @@ async def aircall_webhook(request: Request, session: DBSession) -> dict:
     if ci_bundle:
         enriched_payload["conversation_intelligence"] = ci_bundle
 
+    if existing_activity is not None and calling_records.rep_logged(existing_activity):
+        # The rep's own log keeps their words and outcome; Aircall adds what it knows (spec 54.3).
+        existing_activity.call_id = aircall_call_id or existing_activity.call_id
+        existing_activity.call_duration = duration or existing_activity.call_duration
+        existing_activity.recording_url = recording_url or existing_activity.recording_url
+        existing_activity.aircall_user_name = agent_name or existing_activity.aircall_user_name
+        existing_activity.ai_summary = existing_activity.ai_summary or ai_summary
+        existing_activity.event_metadata = {**(existing_activity.event_metadata or {}), "aircall": enriched_payload}
+        session.add(existing_activity)
+        await session.commit()
+        return {"status": "ok"}
+    if dial is not None and existing_activity is not None and event in ("call.created", "call.answered"):
+        # A later report never steps back over "Call ended".
+        content = existing_activity.content or content
+
     # external_source_id + existing_activity were resolved before the CI fetch
     # above (the idempotency gate); reuse them here for the upsert.
     activity = existing_activity or Activity(
@@ -1547,6 +1572,9 @@ async def aircall_webhook(request: Request, session: DBSession) -> dict:
     session.add(activity)
     await session.commit()
     await session.refresh(activity)
+    if dial is not None and dial.activity_id is None:
+        dial.activity_id = activity.id
+        await session.commit()
 
     # ── Mirror Aircall outcome onto the Contact row ───────────────────────────
     # Previously Aircall data only lived on the Activity timeline, so the

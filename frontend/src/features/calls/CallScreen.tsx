@@ -17,6 +17,7 @@ import { CallForm } from "./CallForm";
 import { CallRecorder } from "./CallRecorder";
 import { defaultFollowUp, groupDispositions, needsFollowUp, suggestedOutcome } from "./callRules";
 import { ringMyPhone } from "./dial";
+import type { Dialed } from "./CallButton";
 import { DialBar } from "./DialBar";
 import { useCountdown } from "./useCountdown";
 import { useLogCall, type CallDraft } from "./useLogCall";
@@ -70,6 +71,7 @@ function CallSession({ target, onClose, next, onAdvance }: Props & { target: Cal
   const [draft, setDraft] = useState<CallDraft>(() => blankDraft(defaultOutcome));
   const recorder = useRecorder(deal ? { dealId: deal.id, prospectId: calleeId ?? undefined } : { prospectId: calleeId ?? undefined });
   const { save, saving } = useLogCall(options, recorder, me?.id);
+  const [dialed, setDialed] = useState<Dialed | null>(null);
   const countdown = useCountdown(() => void recorder.start());
   const dialled = useRef(false);
 
@@ -116,6 +118,8 @@ function CallSession({ target, onClose, next, onAdvance }: Props & { target: Cal
         deal: deal ? { id: deal.id, name: deal.name, nextStep: deal.nextStep } : null,
         cadenceTaskId: target.cadenceTaskId,
         statusOptions: prospectOptions?.statuses,
+        tool: dialed?.tool,
+        dialId: dialed?.dialId,
       },
       draft,
     );
@@ -191,7 +195,7 @@ function CallSession({ target, onClose, next, onAdvance }: Props & { target: Cal
             ))}
           </Select>
         ) : null}
-        {p ? <DialBar prospect={p} phone={number} onPhone={setPhone} settings={{ ringPhone, autoRecord, setRingPhone, setAutoRecord }} onTouch={setTouch} canTouch={canTouch} callOff={callOff} /> : null}
+        {p ? <DialBar prospect={p} phone={number} onPhone={setPhone} settings={{ ringPhone, autoRecord, setRingPhone, setAutoRecord }} onTouch={setTouch} canTouch={canTouch} callOff={callOff} onDialed={setDialed} /> : null}
         {callOff ? (
           <p role="alert" className="rounded-lg bg-warning-soft px-3 py-2 text-sm text-fg">
             {callOff} No call starts from here. You can still log one they made to you.

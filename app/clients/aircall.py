@@ -46,9 +46,10 @@ class AircallClient:
         numbers = await client.list_numbers()
     """
 
-    def __init__(self) -> None:
-        self.api_id = settings.AIRCALL_API_ID
-        self.api_token = settings.AIRCALL_API_TOKEN
+    def __init__(self, api_id: str | None = None, api_token: str | None = None) -> None:
+        # Settings > Calling passes the credentials an admin entered there; the env values stay as a fallback (spec 54.2).
+        self.api_id = api_id if api_id is not None else settings.AIRCALL_API_ID
+        self.api_token = api_token if api_token is not None else settings.AIRCALL_API_TOKEN
         self.is_mock = not (self.api_id and self.api_token)
         if self.is_mock:
             logger.warning("AircallClient: credentials not set — running in mock mode")

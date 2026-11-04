@@ -1,10 +1,11 @@
-import { BellRing, Linkedin, Mail, MessageCircle, PhoneCall, Settings2, Smartphone } from "lucide-react";
+import { BellRing, Linkedin, Mail, MessageCircle, Settings2, Smartphone } from "lucide-react";
 
-import { safeLinkedIn, telHref } from "@/features/prospects/links";
+import { safeLinkedIn } from "@/features/prospects/links";
 import { useReach } from "@/features/reach/reach";
 import type { ProspectDetail } from "@/shared/api/generated/model";
 import { Button, Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger, Select, Tooltip } from "@/shared/ui";
 import type { TouchChannel } from "@/features/sequences/LogTouchDialog";
+import { CallButton, type Dialed } from "./CallButton";
 import { ringMyPhone, testMyPhone, whatsappHref } from "./dial";
 
 export interface DialSettings {
@@ -23,19 +24,17 @@ interface Props {
   canTouch: boolean;
   /** Why they can't be called from here, when they can't. */
   callOff?: string | null;
+  /** The tool a call started with, so its log says so and Aircall's report joins it. */
+  onDialed?: (dialed: Dialed) => void;
 }
 
 /** Every way to reach them from one bar: this device's phone app, the rep's phone, email, LinkedIn and WhatsApp. */
-export function DialBar({ prospect: p, phone, onPhone, settings, onTouch, canTouch, callOff }: Props) {
+export function DialBar({ prospect: p, phone, onPhone, settings, onTouch, canTouch, callOff, onDialed }: Props) {
   const reach = useReach();
   const numbers = [...new Set([p.phone, ...p.additional_phones.map((extra) => extra.number)].filter((n): n is string => Boolean(n)))];
   const labels = new Map(p.additional_phones.map((extra) => [extra.number, extra.label]));
   const linkedin = safeLinkedIn(p.linkedin_url);
   const whatsapp = phone ? whatsappHref(phone) : null;
-
-  const dial = () => {
-    if (phone) window.location.href = telHref(phone);
-  };
 
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -51,11 +50,7 @@ export function DialBar({ prospect: p, phone, onPhone, settings, onTouch, canTou
       ) : (
         <span className="text-sm font-medium text-fg tabular-nums">{phone || "No phone number"}</span>
       )}
-      <Tooltip content={callOff ?? "Dial with this device's phone app"}>
-        <Button size="sm" variant="primary" data-tour="call-dial" disabled={!phone || Boolean(callOff)} onClick={dial}>
-          <PhoneCall /> Dial
-        </Button>
-      </Tooltip>
+      <CallButton prospectId={p.id} phone={phone} callOff={callOff} onDialed={(dialed) => onDialed?.(dialed)} />
       <Tooltip content={callOff ?? "Send the number to the Beacon app on your phone"}>
         <Button size="sm" disabled={!phone || Boolean(callOff)} onClick={() => void ringMyPhone(p.id, phone)}>
           <Smartphone /> Ring my phone
