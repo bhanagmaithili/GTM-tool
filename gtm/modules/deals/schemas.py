@@ -152,6 +152,7 @@ class MeddpiccDimension(BaseModel):
     ai_confidence: str | None
     supports: int | None = Field(None, description="The level Beacon AI's latest read says the notes back; None when the notes changed since, or there's been no read.")
     supports_why: str | None = None
+    read_at: UtcDatetime | None = Field(None, description="When that read was made, shown beside its reason.")
     supports_sources: list[str] = Field(default_factory=list, description='Where it saw it: "Call, 2026-10-30".')
 
 

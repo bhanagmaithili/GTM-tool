@@ -32,3 +32,15 @@ describe("DealMeddpicc level prompt", () => {
     expect(screen.queryByText(/has notes but no level yet/i)).not.toBeInTheDocument();
   });
 });
+
+describe("DealMeddpicc Beacon AI line", () => {
+  it("gives the reason with when it read, or says it hasn't read the item since it changed", () => {
+    show({ notes: "They lose deals to long implementations.", level: 1, supports: 1, supports_why: "They lose deals to long implementations.", read_at: new Date(Date.now() - 3_600_000).toISOString() });
+    expect(screen.getByText(/Beacon AI, 1 hour ago/)).toBeInTheDocument();
+  });
+
+  it("says so when a written item has no read yet", () => {
+    show({ notes: "They lose deals to long implementations.", level: 1 });
+    expect(screen.getByText(/hasn't read this item since it last changed/)).toBeInTheDocument();
+  });
+});

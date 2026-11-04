@@ -30,13 +30,22 @@ function BeaconRead({ dimension }: { dimension: MeddpiccDimension }) {
       <p className="flex items-start gap-1.5 text-xs text-fg-muted">
         <Sparkles aria-hidden className="mt-0.5 size-3 shrink-0 text-accent" />
         <span>
-          Beacon AI: the notes back <span className="font-medium text-fg">{LEVEL_NAMES[dimension.supports]}</span>. {dimension.supports_why}
+          Beacon AI{dimension.read_at ? `, ${formatRelative(dimension.read_at)}` : ""}: the notes back <span className="font-medium text-fg">{LEVEL_NAMES[dimension.supports]}</span>. {dimension.supports_why}
           {where}
         </span>
       </p>
     );
   }
-  if (!dimension.ai_reason) return null;
+  if (!dimension.ai_reason) {
+    // Written on, but no read speaks to it yet: say so, rather than nothing (ABBYY, 4 Nov).
+    if (!(dimension.notes || dimension.summary || dimension.level > 0)) return null;
+    return (
+      <p className="flex items-start gap-1.5 text-xs text-fg-muted">
+        <Sparkles aria-hidden className="mt-0.5 size-3 shrink-0 text-accent" />
+        <span>Beacon AI hasn&apos;t read this item since it last changed. It reads it when a stage move asks for it, or the next morning.</span>
+      </p>
+    );
+  }
   return (
     <p className="flex items-start gap-1.5 text-xs text-fg-muted">
       <Sparkles aria-hidden className="mt-0.5 size-3 shrink-0 text-accent" />

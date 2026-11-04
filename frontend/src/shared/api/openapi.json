@@ -25350,6 +25350,19 @@
             ],
             "title": "Notes"
           },
+          "read_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When that read was made, shown beside its reason.",
+            "title": "Read At"
+          },
           "scored": {
             "default": true,
             "description": "Counts in the score and the forecast. Compelling Event and Budget don't: stage rules ask for them, nothing else.",

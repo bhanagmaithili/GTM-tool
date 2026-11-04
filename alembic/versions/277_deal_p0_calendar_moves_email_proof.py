@@ -31,7 +31,8 @@ _REP = (
     "or their invite in your calendar counts as your move, so the deal stops showing Waiting on us. The deal note's next best action is "
     "at the top of Overview, beside Next step. An email you send or get now clears the deal-cycle reminder or draft it completes, and "
     "keeps the email as proof (a draft cleared that way can be reopened in one click). And MEDDPICC: an item with notes but no level "
-    "asks you to set one, and Beacon AI now reads what the CRM filled in from calls and emails, so the move to Demo done isn't held."
+    "asks you to set one, Beacon AI now reads what the CRM filled in from calls and emails, each item shows Beacon AI's reason and "
+    "when it read the notes, and a read that was cut off is asked again, so the move to Demo done isn't held for nothing."
 )
 _NOTES = {"ae": _REP, "sdr": _REP, "admin": _REP}
 _SIMULATIONS = {"deal-moves-with-you": ["ae", "sdr", "admin"]}

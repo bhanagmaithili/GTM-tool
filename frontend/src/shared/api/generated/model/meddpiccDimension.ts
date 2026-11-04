@@ -9,6 +9,7 @@ import type { MeddpiccDimensionAiReason } from './meddpiccDimensionAiReason';
 import type { MeddpiccDimensionContactName } from './meddpiccDimensionContactName';
 import type { MeddpiccDimensionFlag } from './meddpiccDimensionFlag';
 import type { MeddpiccDimensionNotes } from './meddpiccDimensionNotes';
+import type { MeddpiccDimensionReadAt } from './meddpiccDimensionReadAt';
 import type { MeddpiccDimensionSummary } from './meddpiccDimensionSummary';
 import type { MeddpiccDimensionSupports } from './meddpiccDimensionSupports';
 import type { MeddpiccDimensionSupportsWhy } from './meddpiccDimensionSupportsWhy';
@@ -23,6 +24,8 @@ export interface MeddpiccDimension {
   label: string;
   level: number;
   notes: MeddpiccDimensionNotes;
+  /** When that read was made, shown beside its reason. */
+  read_at?: MeddpiccDimensionReadAt;
   /** Counts in the score and the forecast. Compelling Event and Budget don't: stage rules ask for them, nothing else. */
   scored?: boolean;
   summary: MeddpiccDimensionSummary;

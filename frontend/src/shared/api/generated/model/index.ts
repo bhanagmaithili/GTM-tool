@@ -1656,6 +1656,7 @@ export * from './meddpiccDimensionAiReason';
 export * from './meddpiccDimensionContactName';
 export * from './meddpiccDimensionFlag';
 export * from './meddpiccDimensionNotes';
+export * from './meddpiccDimensionReadAt';
 export * from './meddpiccDimensionSummary';
 export * from './meddpiccDimensionSupports';
 export * from './meddpiccDimensionSupportsWhy';

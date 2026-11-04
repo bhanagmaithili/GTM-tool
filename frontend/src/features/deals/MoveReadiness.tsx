@@ -5,6 +5,7 @@ import type { DealDetail, DealOptions, ItemCheck, Readiness } from "@/shared/api
 import { isApiError } from "@/shared/api/http";
 import { updateDeal } from "@/shared/api/legacy";
 import { cn } from "@/shared/lib/cn";
+import { formatRelative } from "@/shared/lib/format";
 import { Button, Segmented, Skeleton, Textarea, toast } from "@/shared/ui";
 import { itemLine, levelChoices } from "./readiness";
 
@@ -24,7 +25,7 @@ interface Props {
   onSaved: () => void;
 }
 
-function Item({ item, draft, options, onChange }: { item: ItemCheck; draft: Draft; options: DealOptions | undefined; onChange: (draft: Draft) => void }) {
+function Item({ item, readAt, draft, options, onChange }: { item: ItemCheck; readAt: string | null | undefined; draft: Draft; options: DealOptions | undefined; onChange: (draft: Draft) => void }) {
   const hint = options?.meddpicc_dimensions.find((d) => d.value === item.key)?.hint ?? undefined;
   return (
     <div data-tour={`move-item-${item.key}`} className={cn("flex min-w-0 flex-col gap-1.5 rounded-lg border p-3", item.state === "ok" ? "border-line" : "border-warning/50 bg-warning/5")}>
@@ -35,12 +36,10 @@ function Item({ item, draft, options, onChange }: { item: ItemCheck; draft: Draf
         </span>
         <span className="text-xs text-fg-muted">{itemLine(item)}</span>
       </div>
-      {item.why ? (
-        <p className="flex items-start gap-1.5 text-xs text-fg-muted">
-          <Sparkles aria-hidden className="mt-0.5 size-3 shrink-0 text-accent" />
-          <span>Beacon AI: {item.why}</span>
-        </p>
-      ) : null}
+      <p className="flex items-start gap-1.5 text-xs text-fg-muted">
+        <Sparkles aria-hidden className="mt-0.5 size-3 shrink-0 text-accent" />
+        <span>{item.why ? `Beacon AI${readAt ? `, ${formatRelative(readAt)}` : ""}: ${item.why}` : "Beacon AI hasn't said anything about this item since it last changed."}</span>
+      </p>
       {item.state === "ok" ? null : (
         <>
           <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -102,7 +101,7 @@ export function MoveReadiness({ deal, readiness, options, reading, readAgain, on
       {reading ? <p className="text-xs text-fg-muted">Beacon AI is reading the notes…</p> : null}
       {readiness.read_note ? <p className="text-xs text-warning">{readiness.read_note}</p> : null}
       {readiness.items.map((item) => (
-        <Item key={item.key} item={item} draft={drafts[item.key] ?? startOf(item.key)} options={options} onChange={(draft) => setDrafts({ ...drafts, [item.key]: draft })} />
+        <Item key={item.key} item={item} readAt={readiness.read_at} draft={drafts[item.key] ?? startOf(item.key)} options={options} onChange={(draft) => setDrafts({ ...drafts, [item.key]: draft })} />
       ))}
       {short ? (
         <div className="flex flex-wrap items-center gap-2">

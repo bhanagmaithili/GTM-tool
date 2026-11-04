@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from sqlalchemy import text
 
 from gtm.modules.deals.models import DealRecord
+from gtm.modules.deals.vocabulary import GATED_FIELDS
 from gtm.modules.meddpicc import digest, evidence, readiness
 from gtm.platform import ai
 from tests.gtm.factories import bearer, make_account, make_deal, make_user, token_for
@@ -19,15 +20,18 @@ def ago(**delta) -> datetime:
 class FakeAi:
     """Claude's messages.create, saying what the notes back and keeping what it was asked."""
 
-    def __init__(self, items: dict | None = None):
+    def __init__(self, items: dict | None = None, *, every_item: bool = True, stop_reason: str = "tool_use"):
         self.calls: list[dict] = []
-        self.items = items or {"identify_pain": {"supports": 2, "why": "Dana said onboarding takes 90 days and costs them two hires.", "sources": ["Call, 2026-10-30"]}}
+        said = items or {"identify_pain": {"supports": 2, "why": "Dana said onboarding takes 90 days and costs them two hires.", "sources": ["Call, 2026-10-30"]}}
+        # A real answer has every item (the schema requires it); the rest say nothing backs them.
+        self.items = {**({field: {"supports": 0, "why": "Nothing shows it."} for field in GATED_FIELDS} if every_item else {}), **said}
+        self.stop_reason = stop_reason
         self.messages = self
 
     async def create(self, **request):
         self.calls.append(request)
         usage = SimpleNamespace(input_tokens=900, output_tokens=120, cache_read_input_tokens=0, cache_creation_input_tokens=0)
-        return SimpleNamespace(content=[SimpleNamespace(type="tool_use", input={"items": self.items})], usage=usage)
+        return SimpleNamespace(content=[SimpleNamespace(type="tool_use", input={"items": self.items})], usage=usage, stop_reason=self.stop_reason)
 
 
 async def _scene(session):
@@ -177,3 +181,73 @@ async def test_the_morning_also_reads_demo_scheduled_deals_so_the_move_to_demo_d
     assert (await digest.pending_by_owner(db_session, gates)) == {}  # read, but nobody's reminded about Demo scheduled deals
     deal = await db_session.get(DealRecord, deal_id, populate_existing=True)
     assert readiness.check(deal.qualification, {"identify_pain": 1})[0].ok
+
+
+
+async def test_a_cut_off_or_incomplete_answer_is_never_kept_and_says_so(monkeypatch, db_session):
+    """ABBYY, 4 Nov: an answer cut off before Pain was kept, and Pain read as "the notes back Not started" with no reason."""
+    ae, _, account = await _scene(db_session)
+    noted = {"meddpicc": {"identify_pain": 1}, "meddpicc_details": {"identify_pain": {"notes": "Loosing deals to competiors because of long imple cycles", "updated_at": ago(hours=4).isoformat()}}}
+    deal_id = await make_deal(db_session, account, name="ABBYY", stage="demo_scheduled", assigned_to_id=ae, qualification=noted)
+    for fake in (FakeAi(stop_reason="max_tokens"), FakeAi({"metrics": {"supports": 1, "why": "Shown."}}, every_item=False)):
+        monkeypatch.setattr(ai, "claude_client", lambda fake=fake: fake)
+        deal = await db_session.get(DealRecord, deal_id, populate_existing=True)
+        assert await evidence.read(db_session, deal, ago(), user_id=ae) == evidence.UNFINISHED
+        await db_session.commit()
+        deal = await db_session.get(DealRecord, deal_id, populate_existing=True)
+        assert readiness.read_of(deal.qualification)[0] is None  # nothing kept
+    assert await db_session.scalar(text("SELECT count(*) FROM ai_calls WHERE feature = 'meddpicc.evidence' AND outcome = 'incomplete'")) == 2
+    # A complete answer is kept, with a reason on every item.
+    monkeypatch.setattr(ai, "claude_client", lambda: FakeAi({"identify_pain": {"supports": 1, "why": "They lose deals to long implementations.", "sources": ["Rep's note"]}}))
+    assert await evidence.read(db_session, await db_session.get(DealRecord, deal_id, populate_existing=True), ago(), user_id=ae) is None
+    await db_session.commit()
+    deal = await db_session.get(DealRecord, deal_id, populate_existing=True)
+    [pain] = readiness.check(deal.qualification, {"identify_pain": 1})
+    assert pain.ok and pain.why == "They lose deals to long implementations."
+
+
+async def test_an_item_a_saved_read_left_out_is_not_read_yet_and_is_read_again(monkeypatch, db_session):
+    """A read saved before reads were checked, with nothing on Pain: "not read yet", never "Not started", and read again."""
+    ae, _, account = await _scene(db_session)
+    note = {"notes": "Loosing deals to competiors because of long imple cycles", "updated_at": ago(hours=4).isoformat()}
+    old = {"read_at": ago(hours=3).isoformat(), "key": "old", "items": {"metrics": {"supports": 0, "why": "Nothing shows it."}}}
+    deal_id = await make_deal(db_session, account, name="Cut off", stage="demo_scheduled", assigned_to_id=ae,
+                              qualification={"meddpicc": {"identify_pain": 1}, "meddpicc_details": {"identify_pain": note}, "meddpicc_evidence": old})  # fmt: skip
+    deal = await db_session.get(DealRecord, deal_id)
+    [pain] = readiness.check(deal.qualification, {"identify_pain": 1})
+    assert (pain.state, pain.supports, pain.problem()) == ("unread", None, "Identified Pain: Identified needed, the notes haven't been read yet")
+    assert readiness.stale(deal.qualification)
+    fake = FakeAi({"identify_pain": {"supports": 1, "why": "They lose deals to long implementations."}})
+    monkeypatch.setattr(ai, "claude_client", lambda: fake)
+    old_key = evidence.key_of(await evidence.inputs(db_session, deal, ago()))
+    deal.qualification = {**deal.qualification, "meddpicc_evidence": {**old, "key": old_key}}  # same words: read again all the same
+    await db_session.commit()
+    assert await evidence.read(db_session, await db_session.get(DealRecord, deal_id, populate_existing=True), ago(), user_id=ae) is None and len(fake.calls) == 1
+
+
+async def test_with_nothing_written_every_item_says_so(db_session):
+    ae, _, account = await _scene(db_session)
+    deal_id = await make_deal(db_session, account, name="Blank", stage="demo_scheduled", assigned_to_id=ae, qualification={})
+    assert await evidence.read(db_session, await db_session.get(DealRecord, deal_id), ago(), user_id=ae) is None
+    await db_session.commit()
+    deal = await db_session.get(DealRecord, deal_id, populate_existing=True)
+    [pain] = readiness.check(deal.qualification, {"identify_pain": 1})
+    assert (pain.state, pain.supports, pain.why) == ("level", 0, evidence.NOTHING)  # no level yet, and the read says why
+
+
+async def test_what_the_crm_filled_in_from_a_private_mailboxs_email_is_never_read(monkeypatch, db_session):
+    import json
+    import uuid
+
+    from tests.gtm.factories import add_activity
+
+    ae, _, account = await _scene(db_session)
+    rakesh = await make_user(db_session, role="admin", name="Rakesh")
+    await db_session.execute(text("UPDATE private_mailboxes SET user_ids = CAST(:ids AS jsonb) WHERE id = 1"), {"ids": json.dumps([str(rakesh)])})
+    private = await add_activity(db_session, type="email", source="personal_email_sync", metadata={"synced_by_user_id": str(rakesh)})
+    shared = await add_activity(db_session, type="email", source="personal_email_sync", metadata={"synced_by_user_id": str(uuid.uuid4())})
+    details = {"identify_pain": {"summary": "Private: they lose a quarter per customer.", "evidence_activity_id": str(private), "updated_at": ago(hours=2).isoformat()},
+               "champion": {"summary": "Dana pushes it internally.", "evidence_activity_id": str(shared), "updated_at": ago(hours=2).isoformat()}}  # fmt: skip
+    deal_id = await make_deal(db_session, account, name="Private", stage="demo_scheduled", assigned_to_id=ae, qualification={"meddpicc_details": details})
+    sent = await evidence.inputs(db_session, await db_session.get(DealRecord, deal_id), ago())
+    assert "Dana pushes it internally." in sent and "lose a quarter" not in sent
