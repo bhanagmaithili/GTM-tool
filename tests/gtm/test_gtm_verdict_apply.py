@@ -219,19 +219,26 @@ async def test_reject_rows_are_not_a_fit_with_rakeshs_reason_except_a_live_deal_
     assert report.counts["Not a fit"] == 1 and report.counts["left alone"] == 1
 
 
-async def test_intent_checks_start_only_when_asked_and_partner_ones_say_so(db_session):
+async def test_intent_checks_start_only_when_asked_and_the_partner_ones_are_skipped(db_session):
     admin, owner = await _setup(db_session)
+    await make_account(db_session, name="SMI", domain="smigov.com")
     await make_account(db_session, name="Computacenter", domain="computacenter.com")
-    row = _row(tool.PARTNER_RESEARCH, "computacenter.com", intent="Yes (partner intent)")
+    smi, partner = _row(tool.ANNIE, "smigov.com", intent="Yes"), _row(tool.PARTNER_RESEARCH, "computacenter.com", intent="Yes (partner intent)")
     report = tool.Report()
-    await tool.apply_row(db_session, row, admin, owner, NOW, intent=False, report=report)
-    assert report.counts["partner intent checks to start (needs --apply --intent)"] == 1
-    assert await db_session.scalar(select(IntentWatchRecord).where(IntentWatchRecord.domain == "computacenter.com")) is None
-    await tool.apply_row(db_session, row, admin, owner, NOW, intent=True, report=report)
-    watch = await db_session.scalar(select(IntentWatchRecord).where(IntentWatchRecord.domain == "computacenter.com"))
-    sourcing = await db_session.scalar(select(SourcingAccountRecord).where(SourcingAccountRecord.domain == "computacenter.com", SourcingAccountRecord.section == "partner"))
-    assert watch.trigger_reason == "manual_partner" and watch.sourcing_account_id == sourcing.id
+    await tool.apply_row(db_session, smi, admin, owner, NOW, intent=False, report=report)
+    assert report.counts["intent checks to start (needs --apply --intent)"] == 1
+    assert await db_session.scalar(select(IntentWatchRecord).where(IntentWatchRecord.domain == "smigov.com")) is None
+    for row in (smi, partner):
+        await tool.apply_row(db_session, row, admin, owner, NOW, intent=True, report=report)
+    watch = await db_session.scalar(select(IntentWatchRecord).where(IntentWatchRecord.domain == "smigov.com"))
+    sourcing = await db_session.scalar(select(SourcingAccountRecord).where(SourcingAccountRecord.domain == "smigov.com", SourcingAccountRecord.section == "sales"))
+    assert watch.trigger_reason == "manual" and watch.sourcing_account_id == sourcing.id
     assert (await db_session.get(StudioRunRecord, watch.queued_run_id)).status == "queued"
+    # Rakesh, 4 Nov: no partner check, though the account still goes to partner account research.
+    assert await db_session.scalar(select(IntentWatchRecord).where(IntentWatchRecord.domain == "computacenter.com")) is None
+    assert await db_session.scalar(select(SourcingAccountRecord).where(SourcingAccountRecord.domain == "computacenter.com", SourcingAccountRecord.section == "partner")) is not None
+    assert report.counts["intent checks started"] == 1 and report.counts["partner intent skipped"] == 1
+    assert any(tool.PARTNER_INTENT_SKIPPED in line for line in report.lines)
 
 
 async def test_the_dry_run_changes_nothing_and_apply_does_it(db_session, tmp_path):

@@ -13,11 +13,12 @@ Each row is one account, found by its domain, and its Destination says what happ
 
 A restore is the admin Restore (prospects/restore.py): back to waiting for review, decided by spec 51's rule, with a note.
 Running it again changes nothing that's already done. With --apply each account is committed on its own.
-Intent checks spend credits, so they start only with --intent as well as --apply.
+Intent checks spend credits, so they start only with --intent as well as --apply, and only for SMI and Superlogica: the two
+partner checks (Computacenter, Swish Data) are skipped (Rakesh, 4 Nov: "skip the two partner checks for now").
 
     python -m gtm.tools.apply_verdict_sheet --by rakesh@beacon.li                     # what it would do, changing nothing
     python -m gtm.tools.apply_verdict_sheet --by rakesh@beacon.li --apply             # do it, without intent checks
-    python -m gtm.tools.apply_verdict_sheet --by rakesh@beacon.li --apply --intent    # and start the four intent checks
+    python -m gtm.tools.apply_verdict_sheet --by rakesh@beacon.li --apply --intent    # and start SMI's and Superlogica's intent checks
 """
 from __future__ import annotations
 
@@ -56,6 +57,7 @@ WHY = "Rakesh verdict (3 Nov)"
 REJECT_REASON = f"{WHY}: Reject"
 PARTNER_OWNER = "shahruk@beacon.li"
 REP, MOVE, PARTNER_RESEARCH, ANNIE, NOT_A_FIT, LEAVE = "rep_queue", "partnerships", "partner_research", "annie_research", "not_a_fit", "leave_alone"
+PARTNER_INTENT_SKIPPED = "partner intent skipped per Rakesh, 4 Nov"
 # Said in the output, never changed: Claude's 20:30 entry.
 FLAGS = {"arburgpincus.com": "Superlogica's domain in the CRM, arburgpincus.com, looks wrong (it reads like a PE firm). Left as it is; please check it."}
 
@@ -190,24 +192,27 @@ async def _research(session, row: Row, account: AccountRecord | None, section: s
 
 
 async def _intent(session, row: Row, account: AccountRecord | None, sourcing: SourcingAccountRecord | None, actor: Actor, now: datetime, *, start: bool, report: Report) -> None:
-    partner = "partner" in row.intent.lower()
-    label = "partner intent checks" if partner else "intent checks"
+    if "partner" in row.intent.lower():
+        # Rakesh, 4 Nov: "skip the two partner checks for now". The account still goes to partner account research.
+        report.counts["partner intent skipped"] += 1
+        report.lines.append(f"  {row.company}: {PARTNER_INTENT_SKIPPED}")
+        return
     if account is not None and account.disposition == "do_not_target":
         report.problems.append(f"{row.company}: marked do not target, so no intent check")
         return
     if not start:
-        report.counts[f"{label} to start (needs --apply --intent)"] += 1
+        report.counts["intent checks to start (needs --apply --intent)"] += 1
         return
     try:
         run = await schedule.check_now(
             session, actor.user_id, domain_value=row.domain, company_id=account.id if account else None, company_name=account.name if account else row.company,
-            deal_id=None, sourcing_account_id=sourcing.id if sourcing else None, now=now, reason="manual_partner" if partner else "manual",
+            deal_id=None, sourcing_account_id=sourcing.id if sourcing else None, now=now,
         )  # fmt: skip
     except Conflict as refused:
         report.problems.append(f"{row.company}: intent check not started: {refused}")
         return
-    report.counts[f"{label} started"] += 1
-    report.lines.append(f"  {row.company}: {label[:-1]} started, run {run.id}")
+    report.counts["intent checks started"] += 1
+    report.lines.append(f"  {row.company}: intent check started, run {run.id}")
 
 
 async def apply_row(session, row: Row, actor: Actor, owner: UserRecord, now: datetime, *, intent: bool, report: Report) -> None:
@@ -278,6 +283,6 @@ if __name__ == "__main__":
     parser.add_argument("--sheet", type=Path, default=SHEET, help="The sheet tab exported as JSON (Sheets API values). Default: the 3 Nov copy beside this file.")
     parser.add_argument("--partner-owner", default=PARTNER_OWNER, help="Who owns the accounts moved to Partnerships.")
     parser.add_argument("--apply", action="store_true", help="Write the changes. Without it nothing changes.")
-    parser.add_argument("--intent", action="store_true", help="With --apply, also start the intent checks. They spend credits.")
+    parser.add_argument("--intent", action="store_true", help="With --apply, also start SMI's and Superlogica's intent checks. They spend credits.")
     args = parser.parse_args()
     asyncio.run(main(args.sheet, args.by, args.partner_owner, args.apply, args.intent))
