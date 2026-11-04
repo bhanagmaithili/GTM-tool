@@ -236,6 +236,7 @@ def _is_rep(rep_id, rep_user_ids) -> bool:
 from zoneinfo import ZoneInfo  # noqa: E402
 
 from gtm.platform.domains import is_test_prospect  # noqa: E402
+from gtm.modules.mailboxes import privacy  # noqa: E402
 from app.services.metric_definitions import (  # noqa: E402
     EmailSendCounter,
     INSTANTLY_DOMAINS,  # noqa: F401 - re-exported for callers of this module
@@ -1246,10 +1247,13 @@ async def sales_activity_drilldown(
                 row.id: row.name
                 for row in (await session.execute(select(Company.id, Company.name).where(Company.id.in_(page_company_ids)))).all()
             }
+        # Others' private mailboxes' mail is counted but shown only as a stub (gtm.modules.mailboxes.privacy).
+        private_mailboxes = await privacy.private_users(session)
         for unit in page:
             activity = shown.get(unit.last.id)
             if activity is None:
                 continue
+            content_hidden = privacy.stubbed(activity.event_metadata, private_mailboxes, _user.id)
             deal = deal_info.get(activity.deal_id)
             contact = contact_info.get(activity.contact_id)
             medium = str(activity.medium or "").strip().lower()
@@ -1278,11 +1282,11 @@ async def sales_activity_drilldown(
                     rep_name=_label_for_rep(unit.rep_id, users)[2],
                     source=activity.source,
                     source_label=_source_label(activity.source),
-                    subject=activity.email_subject,
+                    subject=privacy.STUB if content_hidden else activity.email_subject,
                     direction=direction,
                     from_email=_reported_email_from(activity) or None,
                     to_email=activity.email_to,
-                    email_body=activity.content,
+                    email_body=None if content_hidden else activity.content,
                     call_outcome=activity.call_outcome,
                     call_duration=activity.call_duration,
                     connected=unit.connected if is_call else None,

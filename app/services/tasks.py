@@ -32,6 +32,7 @@ from app.services.deal_stage_playbook import stage_allows_stage_move, stage_allo
 from app.services.deal_health import compute_health
 from gtm.modules.deals import owners as deal_owners
 from gtm.modules.deals.origin import source_of
+from gtm.modules.mailboxes import privacy
 from app.services.meddpicc_updates import field_has_capture, get_meddpicc_details
 from app.services.system_task_actions import get_system_task_action_spec
 from app.services.task_codes import CODE_TO_ACTION, track_for_code
@@ -55,6 +56,7 @@ from app.services.task_signals import (  # noqa: F401
     _latest_matching_activity,
     _normalize,
     _recent_buyer_thread_texts,
+    hide_private_content,
     _stage_reached,
     _text_contains_any,
 )
@@ -2479,7 +2481,13 @@ async def _refresh_deal_tasks(session: AsyncSession, entity_id: UUID) -> None:
     ).scalars().all()
     deal.stakeholder_count = len({contact.id for contact in linked_contacts if contact.id})
     deal.last_activity_at = max((activity.created_at for activity in activity_rows), default=deal.last_activity_at)
-    ai_interpretation = await interpret_deal_activity(deal, activity_rows, linked_contacts)
+    # Private mailboxes' mail never reaches the AI or a task's text (gtm.modules.mailboxes.privacy); it still counts
+    # for engagement (last touch, health, follow-up timing) through activity_rows.
+    private_mailboxes = await privacy.private_users(session)
+    content_rows = hide_private_content(activity_rows, private_mailboxes)
+    ai_interpretation = await interpret_deal_activity(
+        deal, [a for a in activity_rows if not privacy.stubbed(a.event_metadata, private_mailboxes, None)], linked_contacts
+    )
 
     created_keys: set[str] = set()
     legal_signal = ai_interpretation.legal_state == "active_review"
@@ -2536,7 +2544,7 @@ async def _refresh_deal_tasks(session: AsyncSession, entity_id: UUID) -> None:
             )
     latest_email_activity_ids_by_thread: set[UUID] = set()
     seen_email_threads: set[str] = set()
-    for activity in activity_rows:
+    for activity in content_rows:
         if activity.type != "email" or not activity.id:
             continue
         metadata = activity.event_metadata if isinstance(activity.event_metadata, dict) else {}
@@ -2546,7 +2554,7 @@ async def _refresh_deal_tasks(session: AsyncSession, entity_id: UUID) -> None:
         seen_email_threads.add(thread_id)
         latest_email_activity_ids_by_thread.add(activity.id)
 
-    for activity in activity_rows:
+    for activity in content_rows:
         metadata = activity.event_metadata if isinstance(activity.event_metadata, dict) else {}
         thread_id = str(metadata.get("gmail_thread_id") or "").strip()
         if activity.type == "email" and thread_id and activity.id not in latest_email_activity_ids_by_thread:
@@ -2829,7 +2837,7 @@ async def _refresh_deal_tasks(session: AsyncSession, entity_id: UUID) -> None:
     await _apply_stage_playbook_tasks(
         session,
         deal,
-        activity_rows,
+        content_rows,
         linked_contacts,
         ai_interpretation=ai_interpretation,
         created_keys=created_keys,
@@ -3067,6 +3075,8 @@ async def _refresh_sales_ai_tasks_for_deal(session: AsyncSession, deal: Deal) ->
         )
     ).scalars().all()
 
+    # Private mailboxes' mail never reaches a task's text (gtm.modules.mailboxes.privacy); its timing still counts.
+    activities = hide_private_content(activities, await privacy.private_users(session))
     findings: list[CriticalFinding] = evaluate_critical_rules(deal, activities, contacts)
     for finding in findings:
         system_key = f"t_critical:{finding.rule_id}"

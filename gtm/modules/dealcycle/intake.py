@@ -20,6 +20,7 @@ from gtm.modules.dealcycle.vocabulary import (
     BELL_BRIEF, BELL_NUDGE, BELL_PRICING, BOOKED, BRIEF_REFRESH, DOC, DOC_PENDING, DRAFT, EMAIL, INVITE, MOMENTUM, NEEDS_PRICING, OPEN_DRAFTS, ROI, ROI_KEY, SINGLE_SLOTS, WATCH,
 )  # fmt: skip
 from gtm.modules.deals.models import DealRecord
+from gtm.modules.mailboxes import privacy
 from gtm.modules.meetings.repo import meetings
 from gtm.modules.meetings.work import hidden_ids
 from gtm.modules.prompts.deal_catalog import DEAL_PROMPTS
@@ -76,7 +77,9 @@ async def _thread_of(session: AsyncSession, deal_id: uuid.UUID, sender_id: uuid.
 
 async def _subject_of_thread(session: AsyncSession, deal_id: uuid.UUID) -> str | None:
     """An answer the agent gave no subject: the thread's own, as Gmail needs it to stay in the thread."""
-    last = await session.scalar(select(a.c.email_subject).where(a.c.deal_id == deal_id, a.c.type == "email", a.c.email_subject.is_not(None), a.c.email_subject != "").order_by(a.c.created_at.desc()).limit(1))
+    # Never a private mailbox's subject (gtm.modules.mailboxes.privacy).
+    last = await session.scalar(select(a.c.email_subject).where(a.c.deal_id == deal_id, a.c.type == "email", a.c.email_subject.is_not(None), a.c.email_subject != "",
+                                                              await privacy.content_kept(session, a.c.metadata)).order_by(a.c.created_at.desc()).limit(1))  # fmt: skip
     return f"Re: {_REPLY_PREFIX.sub('', last)}" if last else None
 
 

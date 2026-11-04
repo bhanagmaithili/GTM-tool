@@ -18,6 +18,7 @@ from gtm.modules.dealcycle.models import CommitmentRecord, DealStateRecord, Meet
 from gtm.modules.dealcycle.vocabulary import EVENT_PROMPTS, MAX_EMAIL_CHARS, MAX_NOTES_CHARS, PAYLOAD_ACTIVITIES, PAYLOAD_EMAILS, PAYLOAD_MEETINGS, WATCH
 from gtm.modules.deals import stage_notes
 from gtm.modules.deals.models import DealContactRecord, DealRecord
+from gtm.modules.mailboxes import privacy
 from gtm.modules.meetings.repo import meetings
 from gtm.modules.meetings.work import hidden_ids
 from gtm.modules.outreach.message_check import real_first_name
@@ -106,7 +107,8 @@ async def _meetings(session: AsyncSession, deal: DealRecord, account: Account) -
 
 async def _emails(session: AsyncSession, deal_id: uuid.UUID, account: Account, since: datetime) -> list[dict[str, Any]]:
     a = _activities.c
-    query = select(a.email_from, a.email_to, a.email_cc, a.contact_id, a.source, a.email_subject, a.content, a.created_at, a.metadata).where(_on_the_deal_or_its_people(deal_id, since), a.type == "email").order_by(a.created_at.desc())
+    # A private mailbox's mail never reaches the agent (gtm.modules.mailboxes.privacy).
+    query = select(a.email_from, a.email_to, a.email_cc, a.contact_id, a.source, a.email_subject, a.content, a.created_at, a.metadata).where(_on_the_deal_or_its_people(deal_id, since), a.type == "email", await privacy.content_kept(session, a.metadata)).order_by(a.created_at.desc())
     rows = await account_check.first_kept(session, query, PAYLOAD_EMAILS, lambda r: (r.source or "") not in AUTOMATIC_MAIL or account.mail_belongs(r.contact_id, r.email_from, r.email_to, r.email_cc))
     return [{"thread_id": (row.metadata or {}).get("gmail_thread_id") if isinstance(row.metadata, dict) else None, "from": row.email_from, "to": row.email_to, "subject": row.email_subject, "date": _iso(row.created_at), "text": (row.content or "")[:MAX_EMAIL_CHARS]} for row in rows]
 

@@ -35,6 +35,8 @@ from app.models.contact import Contact
 from app.models.outreach import OutreachSequence, OutreachStep
 from app.models.user import User
 from app.repositories.outreach import latest_sequence_first
+from app.services.task_signals import hide_private_content
+from gtm.modules.mailboxes import privacy
 
 
 # Cache of user-id -> display label inside a single lifecycle build. Avoids
@@ -675,7 +677,7 @@ async def _assemble_lifecycle(
 
 
 async def build_sequence_lifecycle(
-    session: AsyncSession, contact_id: UUID
+    session: AsyncSession, contact_id: UUID, viewer_id: UUID | None = None
 ) -> dict[str, Any]:
     contact = await session.get(Contact, contact_id)
     if not contact:
@@ -712,6 +714,8 @@ async def build_sequence_lifecycle(
         if seq.launched_at
         else []
     )
+    # A private mailbox's mail still moves the steps; only its owner sees what it says (gtm.modules.mailboxes.privacy).
+    activities = hide_private_content(activities, await privacy.private_users(session) - {viewer_id})
     return await _assemble_lifecycle(
         session,
         contact,

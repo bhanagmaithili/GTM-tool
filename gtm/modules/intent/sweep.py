@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.intent.models import IntentSignalRecord, IntentWatchRecord
 from gtm.modules.intent.vocabulary import SWEPT_SEGMENTS
+from gtm.modules.mailboxes import privacy
 
 _contacts = table("contacts", column("id", UUID), column("company_id", UUID), column("email_click_count"))
 _activities = table("activities", column("id", UUID), column("contact_id", UUID), column("source", String), column("content", Text), column("email_subject", String), column("metadata", JSONB), column("created_at"))
@@ -46,7 +47,7 @@ async def run(session: AsyncSession, now: datetime) -> int:
     meetings: dict[uuid.UUID, list[Any]] = {}
     if since is not None:
         found_replies = await session.execute(
-            select(_contacts.c.company_id, _activities.c.created_at, _activities.c.email_subject).join(_activities, _activities.c.contact_id == _contacts.c.id).where(
+            select(_contacts.c.company_id, _activities.c.created_at, (await privacy.masked(session, _activities.c.metadata, _activities.c.email_subject)).label("email_subject")).join(_activities, _activities.c.contact_id == _contacts.c.id).where(
                 _contacts.c.company_id.in_(company_ids), _activities.c.created_at > since,
                 or_(_activities.c.source == "email_reply", _activities.c.metadata["event_type"].astext == "reply_received"),
             )

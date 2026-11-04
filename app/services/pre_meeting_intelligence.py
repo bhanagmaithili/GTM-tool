@@ -33,6 +33,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.repositories.visibility import unscoped_for_background_job
 from app.services.log_safety import safe_error_message
 from gtm.modules.deals.stakeholders import add_stakeholder
+from gtm.modules.mailboxes import privacy
 
 logger = logging.getLogger(__name__)
 
@@ -495,6 +496,8 @@ async def _collect_crm_signals(
                 sm_select(Activity).where(
                     Activity.deal_id == deal_id,
                     Activity.type == "email",
+                    # Private mailboxes' mail never reaches the AI (gtm.modules.mailboxes.privacy).
+                    await privacy.content_kept(session, Activity.event_metadata, None),
                 ).order_by(Activity.created_at.desc()).limit(12)
             )
             email_acts = email_result.scalars().all()

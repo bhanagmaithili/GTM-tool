@@ -27,6 +27,7 @@ from app.models.deal import Deal
 from app.models.notification import Notification, NotificationRead
 from app.repositories.contact import ContactRepository
 from gtm.modules.deals.origin import source_of
+from gtm.modules.mailboxes import privacy
 
 logger = logging.getLogger(__name__)
 
@@ -73,7 +74,8 @@ async def list_notifications(
     limit: int = Query(default=50, le=200),
 ):
     """List the current rep's notifications, newest first."""
-    stmt = select(Notification).where(Notification.user_id == user.id, _own_task_clause(user.id))
+    # A "replied" alert about a thread they weren't on never shows (gtm.modules.mailboxes.privacy).
+    stmt = select(Notification).where(Notification.user_id == user.id, _own_task_clause(user.id), await privacy.reply_alert_shown(session, Notification.__table__, user.id))
     if unread_only:
         stmt = stmt.where(Notification.read_at.is_(None))
     stmt = stmt.order_by(Notification.created_at.desc()).limit(limit)
@@ -89,6 +91,7 @@ async def unread_count(session: DBSession, user: CurrentUser) -> dict[str, int]:
             Notification.read_at.is_(None),
             Notification.dismissed_at.is_(None),
             _own_task_clause(user.id),
+            await privacy.reply_alert_shown(session, Notification.__table__, user.id),
         )
     )).scalar_one()
     return {"unread": int(n or 0)}

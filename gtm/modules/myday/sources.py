@@ -24,6 +24,7 @@ from gtm.modules.prospects import zone_trust
 from gtm.platform.clock import LocalDay
 from gtm.platform.types import utc_now_naive
 from gtm.modules.accounts.partner_only import partner_owned
+from gtm.modules.mailboxes import privacy
 from gtm.platform import workspace
 
 contacts = table(
@@ -252,7 +253,9 @@ async def replies(session: AsyncSession, me: uuid.UUID, day: LocalDay) -> list[R
     event = func.coalesce(act.c.metadata["event_type"].astext, act.c.metadata["event"].astext)
     rows = (
         await session.execute(
-            select(contacts, act.c.id.label("activity_id"), act.c.email_subject, act.c.email_message_id, act.c.content, act.c.created_at.label("replied_at"), act.c.metadata.label("said"))
+            # A reply a private mailbox logged is still a reply, but only its owner sees what it says (gtm.modules.mailboxes.privacy).
+            select(contacts, act.c.id.label("activity_id"), (await privacy.masked(session, act.c.metadata, act.c.email_subject, me)).label("email_subject"), act.c.email_message_id,
+                   (await privacy.masked(session, act.c.metadata, act.c.content, me)).label("content"), act.c.created_at.label("replied_at"), act.c.metadata.label("said"))
             .join(contacts, contacts.c.id == act.c.contact_id)
             .where(owned_by(me), act.c.created_at >= day.now - REPLY_WINDOW, event == "reply_received", contacts.c.do_not_contact.is_not(True))
             .order_by(act.c.created_at.desc())

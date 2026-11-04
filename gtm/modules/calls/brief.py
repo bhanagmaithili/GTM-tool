@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.calls.schemas import BriefCampaign, BriefEmail, BriefReply, BriefSignal, CallBrief, Objection
 from gtm.modules.calls.vocabulary import ENTITY
 from gtm.modules.context import service as context_service
+from gtm.modules.mailboxes import privacy
 from gtm.platform import picklists
 from gtm.platform.errors import NotFound
 from gtm.platform.types import utc_now_naive
@@ -67,7 +68,7 @@ async def _last_email(session: AsyncSession, prospect_id: uuid.UUID) -> BriefEma
     rows = (
         await session.execute(
             select(_activities)
-            .where(_activities.c.contact_id == prospect_id, or_(_activities.c.type == "email", _activities.c.source == "instantly"))
+            .where(_activities.c.contact_id == prospect_id, or_(_activities.c.type == "email", _activities.c.source == "instantly"), await privacy.content_kept(session, _activities.c.metadata))
             .order_by(_activities.c.created_at.desc())
             .limit(10)
         )

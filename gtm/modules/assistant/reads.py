@@ -16,6 +16,7 @@ from gtm.modules.deals import board, files, record
 from gtm.modules.deals import stages as deal_stages
 from gtm.modules.deals.filters import DealFilters
 from gtm.modules.intent import alerts as intent_alerts
+from gtm.modules.mailboxes import privacy
 from gtm.modules.meetings import api as meetings
 from gtm.modules.prospects import intel
 from gtm.modules.prospects import service as prospects
@@ -163,7 +164,7 @@ async def _high_intent_alert(ctx: ToolContext, deal_id: uuid.UUID) -> dict[str, 
 async def get_deal(ctx: ToolContext, p: DealParams) -> dict[str, Any]:
     d = await record.get_deal(ctx.session, p.deal_id)
     settings = await deal_stages.load(ctx.session)
-    events = await timeline.get_deal_timeline(p.deal_id, ctx.session, ctx.actor, cursor=None, limit=12)
+    events = await timeline.get_deal_timeline(p.deal_id, ctx.session, privacy.for_ai(ctx.actor), cursor=None, limit=12)
     threads = await files.email_threads(ctx.session, p.deal_id)
     docs = await files.documents(ctx.session, p.deal_id)
     out = d.model_dump(mode="json", exclude={"seller", "client", "journey", "external_source"})
@@ -192,7 +193,7 @@ async def get_account(ctx: ToolContext, p: AccountParams) -> dict[str, Any]:
     a = await accounts.get_account(ctx.session, p.account_id)
     people = await prospects.list_prospects(ctx.session, ProspectFilters(account_id=p.account_id, origin="all"), "touched", PageParams(limit=15, offset=0))
     deals = await board.board(ctx.session, DealFilters(account_id=p.account_id), ctx.tz)
-    events = await timeline.get_account_timeline(p.account_id, ctx.session, ctx.actor, cursor=None, limit=10)
+    events = await timeline.get_account_timeline(p.account_id, ctx.session, privacy.for_ai(ctx.actor), cursor=None, limit=10)
     settings = await deal_stages.load(ctx.session)
     out = a.model_dump(mode="json", exclude={"version", "provenance", "domain_unresolved", "additional_domains", "created_by_name"})
     out.update(
@@ -210,7 +211,7 @@ class ProspectParams(BaseModel):
 
 async def get_prospect(ctx: ToolContext, p: ProspectParams) -> dict[str, Any]:
     x = await prospects.get_prospect(ctx.session, p.prospect_id)
-    events = await timeline.get_prospect_timeline(p.prospect_id, ctx.session, ctx.actor, cursor=None, limit=12)
+    events = await timeline.get_prospect_timeline(p.prospect_id, ctx.session, privacy.for_ai(ctx.actor), cursor=None, limit=12)
     # persona is the old keyword guess, and lane, opens and verified come from before the agents. buying_role and email_sendable say it now.
     out = x.model_dump(mode="json", exclude={"version", "provenance", "domain_mismatch", "additional_phones", "first_name", "last_name", "persona", "outreach_lane", "email_opens", "email_verified", "instantly_status", "conversation_starter", "talking_points", "personalization_notes"})
     out.update(

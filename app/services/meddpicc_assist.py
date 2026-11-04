@@ -15,6 +15,7 @@ from app.models.company import Company
 from app.models.contact import Contact
 from app.models.deal import Deal, DealContact, MEDDPICC_FIELDS
 from app.models.meeting import Meeting
+from gtm.modules.mailboxes import privacy
 
 MEDDPICC_CONFIDENCE = {"low", "medium", "high"}
 
@@ -346,7 +347,8 @@ async def generate_meddpicc_assist(session: AsyncSession, deal: Deal) -> dict[st
     activity_rows = (
         await session.execute(
             select(Activity)
-            .where(or_(*activity_filters))
+            # Private mailboxes' mail never reaches the AI (gtm.modules.mailboxes.privacy).
+            .where(or_(*activity_filters), await privacy.content_kept(session, Activity.event_metadata, None))
             .order_by(Activity.created_at.desc())
             .limit(18)
         )

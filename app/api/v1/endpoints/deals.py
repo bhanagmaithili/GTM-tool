@@ -39,7 +39,8 @@ from app.services.json_merge_patch import merge_patch
 from app.services.meddpicc_assist import generate_meddpicc_assist
 from app.services.permissions import can_view_all_deals
 from app.services.realtime import broadcaster
-from app.services.timeline import build_deal_timeline
+from app.services.timeline import build_deal_timeline, stub_activity_read
+from gtm.modules.mailboxes import privacy
 
 logger = logging.getLogger(__name__)
 
@@ -1769,7 +1770,7 @@ async def list_deal_timeline(
 ):
     """Unified chronological timeline: activities + meetings, newest first."""
     await DealRepository(session).get_or_raise(deal_id)
-    return {"items": await build_deal_timeline(session, deal_id, limit=limit)}
+    return {"items": await build_deal_timeline(session, deal_id, limit=limit, viewer_id=_user.id)}
 
 
 @router.get("/{deal_id}/stage-history", response_model=list[DealStageHistoryRead])
@@ -1825,11 +1826,13 @@ async def list_deal_activities(deal_id: UUID, session: DBSession, _user: Current
     # Deduplicate in case an activity has both deal_id and external_source_id match
     seen: set[UUID] = set()
     result = []
+    # Others' private mailboxes' mail shows only as a stub (gtm.modules.mailboxes.privacy).
+    private_mailboxes = await privacy.private_users(session)
     for act, user_name in rows:
         if act.id in seen:
             continue
         seen.add(act.id)
-        read = ActivityRead.model_validate(act)
+        read = stub_activity_read(ActivityRead.model_validate(act), private_mailboxes, _user.id)
         read.user_name = user_name
         result.append(read)
     return result

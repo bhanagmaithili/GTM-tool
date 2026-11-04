@@ -22,6 +22,8 @@ from app.models.deal import Deal, DealContact
 from app.models.meeting import Meeting
 from app.models.user import User
 from app.services.deal_activity import deal_activity_condition
+from app.services.task_signals import ROUTING_METADATA_KEYS
+from gtm.modules.mailboxes import privacy
 
 TimelineEvent = dict[str, Any]
 
@@ -100,6 +102,35 @@ def _activity_to_event(a: Activity) -> TimelineEvent:
     }
 
 
+def _stub(event: TimelineEvent) -> TimelineEvent:
+    # Private mailboxes' mail shows to others only as a stub (gtm.modules.mailboxes.privacy).
+    event["title"] = privacy.STUB
+    event["subtitle"] = None
+    for key in ("ai_summary", "email_subject", "email_from", "email_to", "recording_url"):
+        event["payload"][key] = None
+    return event
+
+
+def stub_activity_read(read: Any, private: set[UUID], viewer_id: UUID | None) -> Any:
+    """An ActivityRead as this viewer may see it: others' private mailboxes' mail only as a stub
+    (gtm.modules.mailboxes.privacy). Works on the response copy; the row itself is never rewritten."""
+    if privacy.stubbed(read.event_metadata, private, viewer_id):
+        read.email_subject = privacy.STUB
+        read.content = read.ai_summary = read.recording_url = None
+        read.email_from = read.email_to = read.email_cc = read.email_bcc = None
+        meta = read.event_metadata if isinstance(read.event_metadata, dict) else {}
+        read.event_metadata = {key: meta[key] for key in ROUTING_METADATA_KEYS if key in meta}
+    return read
+
+
+async def _activity_events(session, activities, viewer_id: UUID | None) -> list[TimelineEvent]:
+    private = await privacy.private_users(session)
+    return [
+        _stub(_activity_to_event(a)) if privacy.stubbed(a.event_metadata, private, viewer_id) else _activity_to_event(a)
+        for a in activities
+    ]
+
+
 def _meeting_title(m: Meeting) -> str:
     type_label = (m.meeting_type or "meeting").replace("_", " ")
     if m.status == "completed":
@@ -164,7 +195,7 @@ async def _attach_actor_names(session, events: list[TimelineEvent]) -> list[Time
 
 
 async def build_contact_timeline(
-    session, contact_id: UUID, limit: int = 100
+    session, contact_id: UUID, limit: int = 100, viewer_id: UUID | None = None
 ) -> list[TimelineEvent]:
     """Return chronological timeline (newest first) for a single contact.
 
@@ -192,14 +223,14 @@ async def build_contact_timeline(
         )
         meetings = list(meetings_result.scalars().all())
 
-    events: list[TimelineEvent] = [_activity_to_event(a) for a in activities]
+    events: list[TimelineEvent] = await _activity_events(session, activities, viewer_id)
     events.extend(_meeting_to_event(m) for m in meetings)
     events.sort(key=lambda e: e["occurred_at"] or "", reverse=True)
     return await _attach_actor_names(session, events[:limit])
 
 
 async def build_deal_timeline(
-    session, deal_id: UUID, limit: int = 150
+    session, deal_id: UUID, limit: int = 150, viewer_id: UUID | None = None
 ) -> list[TimelineEvent]:
     """Return chronological timeline (newest first) for a single deal.
 
@@ -222,14 +253,14 @@ async def build_deal_timeline(
     )
     meetings = list(meetings_result.scalars().all())
 
-    events: list[TimelineEvent] = [_activity_to_event(a) for a in activities]
+    events: list[TimelineEvent] = await _activity_events(session, activities, viewer_id)
     events.extend(_meeting_to_event(m) for m in meetings)
     events.sort(key=lambda e: e["occurred_at"] or "", reverse=True)
     return await _attach_actor_names(session, events[:limit])
 
 
 async def build_company_timeline(
-    session, company_id: UUID, limit: int = 200
+    session, company_id: UUID, limit: int = 200, viewer_id: UUID | None = None
 ) -> list[TimelineEvent]:
     """Account-level rollup: activities + meetings across ALL of a company's
     contacts and deals (newest first).
@@ -270,7 +301,7 @@ async def build_company_timeline(
             (await session.execute(select(Meeting).where(Meeting.deal_id.in_(deal_ids)))).scalars().all()
         )
 
-    events: list[TimelineEvent] = [_activity_to_event(a) for a in activities]
+    events: list[TimelineEvent] = await _activity_events(session, activities, viewer_id)
     events.extend(_meeting_to_event(m) for m in meetings)
     events.sort(key=lambda e: e["occurred_at"] or "", reverse=True)
     return await _attach_actor_names(session, events[:limit])

@@ -34,6 +34,7 @@ from app.models.company import Company
 from app.models.contact import Contact
 from app.models.outreach import OutreachSequence
 from app.models.signal import Signal
+from gtm.modules.mailboxes import privacy
 
 
 def _shorten(text: Optional[str], limit: int) -> Optional[str]:
@@ -132,7 +133,7 @@ def _email_opened_from_metadata(metadata: Any) -> bool:
 
 
 async def _load_last_email_to_prospect(
-    session: AsyncSession, contact_id: UUID, email: Optional[str]
+    session: AsyncSession, contact_id: UUID, email: Optional[str], viewer_id: Optional[UUID] = None
 ) -> Optional[dict[str, Any]]:
     """Return the most recent outbound email activity targeting this contact."""
     stmt = (
@@ -140,6 +141,8 @@ async def _load_last_email_to_prospect(
         .where(
             Activity.contact_id == contact_id,
             or_(Activity.type == "email", Activity.source == "instantly"),
+            # Others' private mailboxes' mail stays with its owner (gtm.modules.mailboxes.privacy).
+            await privacy.content_kept(session, Activity.event_metadata, viewer_id),
         )
         .order_by(Activity.created_at.desc())
         .limit(10)
@@ -188,11 +191,12 @@ async def _load_last_email_to_prospect(
 
 
 async def _load_recent_activities(
-    session: AsyncSession, contact_id: UUID, limit: int = 3
+    session: AsyncSession, contact_id: UUID, limit: int = 3, viewer_id: Optional[UUID] = None
 ) -> list[dict[str, Any]]:
     stmt = (
         select(Activity)
-        .where(Activity.contact_id == contact_id)
+        # Others' private mailboxes' mail stays with its owner (gtm.modules.mailboxes.privacy).
+        .where(Activity.contact_id == contact_id, await privacy.content_kept(session, Activity.event_metadata, viewer_id))
         .order_by(Activity.created_at.desc())
         .limit(limit)
     )
@@ -241,6 +245,7 @@ async def _load_recent_signals(
 async def build_precall_brief(
     session: AsyncSession,
     contact_id: UUID,
+    viewer_id: Optional[UUID] = None,
 ) -> dict[str, Any]:
     contact = await session.get(Contact, contact_id)
     if not contact:
@@ -251,9 +256,9 @@ async def build_precall_brief(
     )
 
     last_email = await _load_last_email_to_prospect(
-        session, contact_id, contact.email
+        session, contact_id, contact.email, viewer_id
     )
-    recent_activities = await _load_recent_activities(session, contact_id)
+    recent_activities = await _load_recent_activities(session, contact_id, viewer_id=viewer_id)
     recent_signals = await _load_recent_signals(
         session, contact.company_id, limit=5
     )

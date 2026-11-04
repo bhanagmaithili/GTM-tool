@@ -17,7 +17,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 from sqlalchemy import String, Text, column, or_, select, table
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
@@ -25,6 +25,7 @@ from gtm.modules.accounts.service import mark_provenance, provenance_of
 from gtm.modules.engagement import store as engagement_store
 from gtm.modules.engagement.service import LABELS
 from gtm.modules.engagement.text import snippet
+from gtm.modules.mailboxes import privacy
 from gtm.modules.research import agent, beacon, runs
 from gtm.modules.research.sources import Registry, Source
 from gtm.platform import ai
@@ -47,7 +48,7 @@ _contacts = table("contacts", column("id", UUID), column("company_id", UUID), co
                   column("title", String), column("persona", String), column("seniority", String))  # fmt: skip
 _deals = workspace.table("deals", column("id", UUID), column("company_id", UUID), column("name", String), column("stage", String), column("deleted_at"))
 _activities = table("activities", column("id", UUID), column("type", String), column("contact_id", UUID), column("deal_id", UUID),
-                    column("created_at"), column("content", Text), column("ai_summary", Text), column("email_subject", String))  # fmt: skip
+                    column("created_at"), column("content", Text), column("ai_summary", Text), column("email_subject", String), column("metadata", JSONB))  # fmt: skip
 _meetings = table("meetings", column("id", UUID), column("company_id", UUID), column("deal_id", UUID), column("title", String),
                   column("scheduled_at"), column("status", String), column("ai_summary", Text), column("raw_notes", Text),
                   column("next_steps", Text), column("what_went_right", Text), column("what_went_wrong", Text), column("is_internal"))  # fmt: skip
@@ -164,7 +165,9 @@ async def _crm(session: AsyncSession, account: AccountRecord, registry: Registry
     ids = [e.activity_id for e in touches if e.activity_id]
     a = _activities
     if ids:
-        for row in (await session.execute(select(a.c.id, a.c.email_subject, a.c.ai_summary, a.c.content).where(a.c.id.in_(ids)))).all():
+        # A private mailbox's email counts as a touch, but the AI never reads what it says (gtm.modules.mailboxes.privacy).
+        kept = await privacy.content_kept(session, a.c.metadata)
+        for row in (await session.execute(select(a.c.id, a.c.email_subject, a.c.ai_summary, a.c.content).where(a.c.id.in_(ids), kept))).all():
             found.said[row.id] = next((s for s in (snippet(row.ai_summary), snippet(row.email_subject), snippet(row.content)) if s), "")
     lines.append("What's been tried and how they responded (newest first):")
     for e in touches:

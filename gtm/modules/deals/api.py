@@ -149,12 +149,12 @@ async def get_deal_history(deal_id: uuid.UUID, session: DbSession, _actor: Curre
 
 
 @router.get("/{deal_id}/emails", response_model=list[files.EmailThread])
-async def list_deal_emails(deal_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> list[files.EmailThread]:
+async def list_deal_emails(deal_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> list[files.EmailThread]:
     """Threads from reps' connected inboxes mapped to this deal (by CC alias or contact), newest first."""
-    return await files.email_threads(session, deal_id)
+    return await files.email_threads(session, deal_id, actor.user_id)
 
 
 @router.get("/{deal_id}/documents", response_model=list[files.DealDocument])
-async def list_deal_documents(deal_id: uuid.UUID, session: DbSession, _actor: CurrentActor, archived: bool = False) -> list[files.DealDocument]:
+async def list_deal_documents(deal_id: uuid.UUID, session: DbSession, actor: CurrentActor, archived: bool = False) -> list[files.DealDocument]:
     """Every file from the deal's email and every upload, one row per file. ``archived`` lists the removed ones instead."""
-    return await files.documents(session, deal_id, archived=archived)
+    return await files.documents(session, deal_id, archived=archived, viewer=actor.user_id)

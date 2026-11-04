@@ -27,6 +27,7 @@ from app.models.activity import Activity
 from app.models.deal_document import DealDocument
 from app.models.user_email_connection import UserEmailConnection
 from gtm.modules.deals import documents
+from gtm.modules.mailboxes import privacy
 
 logger = logging.getLogger(__name__)
 
@@ -84,6 +85,8 @@ async def backfill(session: AsyncSession, now: datetime, *, apply: bool, months:
         .order_by(Activity.created_at)
     )).all()  # fmt: skip
     clients: dict[uuid.UUID, GmailInboxClient | None] = {}
+    # A private mailbox's files stay in it (gtm.modules.mailboxes.privacy).
+    private = await privacy.private_users(session)
     for activity_id, deal_id, message_id, at, meta in rows:
         counts["emails"] += 1
         raw_user = (meta or {}).get("synced_by_user_id")
@@ -91,6 +94,9 @@ async def backfill(session: AsyncSession, now: datetime, *, apply: bool, months:
             user_id = uuid.UUID(str(raw_user))
         except ValueError:
             counts["no_mailbox"] += 1
+            continue
+        if user_id in private:
+            counts["private_mailbox"] += 1
             continue
         if user_id not in clients:
             connection = await _connection(session, user_id)

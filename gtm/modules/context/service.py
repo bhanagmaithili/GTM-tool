@@ -18,6 +18,7 @@ from gtm.modules.deals import stage_notes
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.events.models import EventParticipationRecord, EventRecord
 from gtm.modules.intent.models import IntentSignalRecord
+from gtm.modules.mailboxes import privacy
 from gtm.modules.outreach import pause_notes
 from gtm.modules.outreach.models import OutreachDraftRecord
 from gtm.modules.prospect_runs.payload import latest_research
@@ -123,6 +124,8 @@ async def _activity_parts(session: AsyncSession, contact_ids: list[uuid.UUID], d
 
     query = (
         select(_activities, _runs.c.step_number).outerjoin(_runs, _runs.c.activity_id == _activities.c.id).where(or_(*who), or_(_activities.c.type.in_(_TOUCH_TYPES), channel.in_(_TOUCH_TYPES)))
+        # A private mailbox's mail never reaches the AI (gtm.modules.mailboxes.privacy).
+        .where(await privacy.content_kept(session, _activities.c.metadata))
         .order_by(_activities.c.created_at.desc())
     )  # fmt: skip
     rows = await account_check.first_kept(session, query, MAX_TOUCHES, ours)

@@ -25,7 +25,7 @@ async def test_each_alert_becomes_a_notification_without_committing(monkeypatch)
     alert = SimpleNamespace(user_id=sdr, kind="reply_received", title="Ada replied", body="Tuesday works.", dedup_key="alert:reply:m1", payload={"x": 1})
 
     async def fake_alerts(session, **kwargs):
-        assert kwargs == {"contact_id": prospect, "received_by": None, "key": "m1", "subject": "Re: hi", "text": "Tuesday works.", "skip": ()}
+        assert kwargs == {"contact_id": prospect, "received_by": None, "key": "m1", "subject": "Re: hi", "text": "Tuesday works.", "skip": (), "on_email": None}
         return [alert]
 
     async def fake_notify(session, **kwargs):

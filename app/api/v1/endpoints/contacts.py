@@ -860,7 +860,7 @@ async def get_contact_timeline(
 ):
     """Unified chronological timeline: activities + meetings, newest first."""
     await get_visible_contact(session, _user, contact_id)
-    return {"items": await build_contact_timeline(session, contact_id, limit=limit)}
+    return {"items": await build_contact_timeline(session, contact_id, limit=limit, viewer_id=_user.id)}
 
 
 @router.get("/{contact_id}/sequence-lifecycle")
@@ -873,7 +873,7 @@ async def get_sequence_lifecycle(
     from app.services.sequence_lifecycle import build_sequence_lifecycle
 
     await get_visible_contact(session, _user, contact_id)
-    payload = await build_sequence_lifecycle(session, contact_id)
+    payload = await build_sequence_lifecycle(session, contact_id, _user.id)
     if payload.get("error"):
         raise NotFoundError(payload["error"])
     return payload
@@ -912,7 +912,7 @@ async def get_precall_brief(contact_id: UUID, session: DBSession, _user: Current
     from app.services.precall_brief import build_precall_brief
 
     await get_visible_contact(session, _user, contact_id)
-    brief = await build_precall_brief(session, contact_id)
+    brief = await build_precall_brief(session, contact_id, viewer_id=_user.id)
     if brief.get("error"):
         raise NotFoundError(brief["error"])
     return brief

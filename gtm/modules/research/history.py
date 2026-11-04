@@ -15,6 +15,7 @@ from sqlalchemy import JSON, String, Text, column, func, or_, select, table
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.mailboxes import privacy
 from gtm.modules.meetings import recordings as tldv
 from gtm.modules.meetings import repo as meetings_repo
 from gtm.modules.research.sources import Registry, Source
@@ -85,7 +86,8 @@ async def for_prospect(session: AsyncSession, prospect_id: uuid.UUID, email: str
     rows = (await session.execute(
         # tl;dv's own "meeting" and "transcript" activities repeat the meeting row below, which carries the recording.
         select(a).where(a.c.contact_id == prospect_id, a.c.type.in_(("call", "transcript", "email", "note", "linkedin", "whatsapp")),
-                        or_(a.c.external_source_id.is_(None), ~a.c.external_source_id.like("tldv:%")))
+                        or_(a.c.external_source_id.is_(None), ~a.c.external_source_id.like("tldv:%")),
+                        await privacy.content_kept(session, a.c.metadata))  # a private mailbox's mail never reaches the AI
         .order_by(a.c.created_at.desc()).limit(limit * 3)
     )).all()  # fmt: skip
     calls: dict[str, dict] = {}

@@ -450,4 +450,4 @@ async def get_company_timeline(
     """Account-level activity rollup across all of this company's contacts + deals."""
     from app.services.timeline import build_company_timeline
 
-    return {"items": await build_company_timeline(session, company_id, limit=limit)}
+    return {"items": await build_company_timeline(session, company_id, limit=limit, viewer_id=_user.id)}

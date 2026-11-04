@@ -20,6 +20,7 @@ from app.models.contact import Contact
 from app.models.deal import DEAL_STAGES
 from app.services.activity_signal_classifier import classify_activity_text
 from app.services.zippy_tagging import BEACON_SENDING_DOMAINS
+from gtm.modules.mailboxes import privacy
 from gtm.platform.domains import is_test_prospect
 
 
@@ -177,6 +178,33 @@ def _has_internal_email_after(
         and activity.created_at >= after
         for activity in activities
     )
+
+
+# Metadata a private mailbox's row keeps for rules: who, when and which thread, never what it said.
+ROUTING_METADATA_KEYS = ("synced_by_user_id", "synced_by_email", "gmail_thread_id", "crm_match_scope", "event_type", "reply_via")
+
+
+class _ContentHidden:
+    """A private mailbox's activity as rules see it: its timing and people still count, its subject, body and
+    summary don't (gtm.modules.mailboxes.privacy). Read-only, so the row itself is never rewritten."""
+
+    email_subject = None
+    content = None
+    ai_summary = None
+
+    def __init__(self, activity: Activity):
+        self._activity = activity
+        meta = activity.event_metadata if isinstance(activity.event_metadata, dict) else {}
+        self.event_metadata = {key: meta[key] for key in ROUTING_METADATA_KEYS if key in meta}
+
+    def __getattr__(self, name: str):
+        return getattr(self._activity, name)
+
+
+def hide_private_content(activities: Iterable[Activity], private: Iterable) -> list[Activity]:
+    """Private mailboxes' mail never reaches the AI or a rule's text (gtm.modules.mailboxes.privacy)."""
+    private = set(private)
+    return [_ContentHidden(a) if privacy.stubbed(a.event_metadata, private, None) else a for a in activities]  # type: ignore[misc]
 
 
 def _has_external_email_after(

@@ -16,6 +16,7 @@ from sqlalchemy import Boolean, Select, String, Text, column, false, func, or_, 
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import aliased
 
+from gtm.modules.mailboxes import privacy
 from gtm.modules.meetings import recordings
 from gtm.modules.meetings import repo as meetings_repo
 from gtm.modules.meetings.records import prospect_scope
@@ -192,9 +193,22 @@ def _account_log(cache: Any) -> list[tuple[datetime, str, TimelineEvent]]:
     return events
 
 
+def _stub(row: Any, prospect_name: str) -> TimelineEvent:
+    """A private mailbox's email: when, and the CRM people and records it's mapped to. Never what it says."""
+    return TimelineEvent(
+        id=f"activity:{row.id}", kind="email", occurred_at=row.created_at, title=privacy.STUB, body=None,
+        actor=PersonRef(id=row.actor_id, name=row.actor_name) if row.actor_id else None,
+        prospect=RecordRef(id=row.contact_id, name=prospect_name) if row.contact_id and prospect_name else None,
+        deal=RecordRef(id=row.deal_id, name=row.deal_name) if row.deal_id and row.deal_name else None,
+        details={"source": row.source, "medium": row.medium, "private": True},
+    )
+
+
 async def _page(session, acts: Select, meets: Select | None, cursor: str | None, limit: int, extra=(), kinds: list[Kind] | None = None,
-                account: Account | None = None) -> TimelinePage:  # fmt: skip
-    """Merge activities (and meetings, and any extra events) newest first, cursor-paged on (time, id)."""
+                account: Account | None = None, *, viewer: uuid.UUID | None = None) -> TimelinePage:  # fmt: skip
+    """Merge activities (and meetings, and any extra events) newest first, cursor-paged on (time, id). Mail a private mailbox
+    logged shows the ``viewer`` only as a stub, unless it's theirs (gtm.modules.mailboxes.privacy)."""
+    private = await privacy.private_users(session)
     before = _decode(cursor) if cursor else None
     if kinds:
         acts = _only(acts, kinds)
@@ -212,6 +226,9 @@ async def _page(session, acts: Select, meets: Select | None, cursor: str | None,
     events: list[tuple[datetime, str, TimelineEvent]] = []
     for row in (await account_check.first_kept(session, acts, limit + 1, _keeps(account)) if account is not None else (await session.execute(acts.limit(limit + 1))).all()):
         prospect_name = " ".join(p for p in (row.first_name, row.last_name) if p)
+        if row.type == "email" and privacy.stubbed(row.metadata, private, viewer):
+            events.append((row.created_at, str(row.id), _stub(row, prospect_name)))
+            continue
         events.append((row.created_at, str(row.id), TimelineEvent(
             id=f"activity:{row.id}",
             kind=row.type or "activity",
@@ -265,7 +282,7 @@ async def _page(session, acts: Select, meets: Select | None, cursor: str | None,
 async def get_account_timeline(
     account_id: uuid.UUID,
     session: DbSession,
-    _actor: CurrentActor,
+    actor: CurrentActor,
     cursor: str | None = None,
     limit: int = Query(30, ge=1, le=100),
     kind: KindFilter = [],
@@ -277,14 +294,14 @@ async def get_account_timeline(
     meetings_at = func.coalesce(_meetings.c.scheduled_at, _meetings.c.created_at)
     meets = select(_meetings, meetings_at.label("at")).where(_meetings.c.company_id == account_id)
     cache = await session.scalar(select(_companies.c.enrichment_cache).where(_companies.c.id == account_id))
-    return await _page(session, acts, meets, cursor, limit, _account_log(cache), kinds=kind)
+    return await _page(session, acts, meets, cursor, limit, _account_log(cache), kinds=kind, viewer=actor.user_id)
 
 
 @router.get("/prospects/{prospect_id}", response_model=TimelinePage)
 async def get_prospect_timeline(
     prospect_id: uuid.UUID,
     session: DbSession,
-    _actor: CurrentActor,
+    actor: CurrentActor,
     cursor: str | None = None,
     limit: int = Query(30, ge=1, le=100),
     kind: KindFilter = [],
@@ -293,14 +310,14 @@ async def get_prospect_timeline(
     email = await session.scalar(select(_contacts.c.email).where(_contacts.c.id == prospect_id))
     meetings_at = func.coalesce(_meetings.c.scheduled_at, _meetings.c.created_at)
     meets = select(_meetings, meetings_at.label("at")).where(prospect_scope(prospect_id, email, _meetings))
-    return await _page(session, _activities_query(_activities.c.contact_id == prospect_id), meets, cursor, limit, kinds=kind)
+    return await _page(session, _activities_query(_activities.c.contact_id == prospect_id), meets, cursor, limit, kinds=kind, viewer=actor.user_id)
 
 
 @router.get("/deals/{deal_id}", response_model=TimelinePage)
 async def get_deal_timeline(
     deal_id: uuid.UUID,
     session: DbSession,
-    _actor: CurrentActor,
+    actor: CurrentActor,
     cursor: str | None = None,
     limit: int = Query(30, ge=1, le=100),
     kind: KindFilter = [],
@@ -311,4 +328,4 @@ async def get_deal_timeline(
     meetings_at = func.coalesce(_meetings.c.scheduled_at, _meetings.c.created_at)
     meets = select(_meetings, meetings_at.label("at")).where(_meetings.c.deal_id == deal_id)
     account = (await account_check.load(session, [deal_id]))[deal_id]
-    return await _page(session, acts, meets, cursor, limit, kinds=kind, account=account)
+    return await _page(session, acts, meets, cursor, limit, kinds=kind, account=account, viewer=actor.user_id)

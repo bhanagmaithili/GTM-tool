@@ -26,6 +26,7 @@ from app.models.meeting import Meeting
 from app.services.zippy_docs import generic, mom, nda, poc_kickoff, poc_ppt, proposal, roi
 from app.services.zippy_docs.storage import persist_generated_document
 from gtm.modules.assistant.service import limits
+from gtm.modules.mailboxes import privacy
 from gtm.platform.ai import spent_this_month
 
 router = APIRouter(prefix="/zippy/documents", tags=["zippy"])
@@ -110,8 +111,10 @@ async def deal_context(session, body: DocumentRequest) -> DealContext:
     if deal is None:
         raise HTTPException(status_code=422, detail=f"A {TEMPLATES[body.kind]} is filled from a deal: create it from the deal's page.")
     company = await session.get(Company, deal.company_id) if deal.company_id else None
+    # Private mailboxes' mail never reaches the AI (gtm.modules.mailboxes.privacy).
+    kept = await privacy.content_kept(session, Activity.event_metadata, None)
     emails = (await session.scalars(
-        select(Activity).where(Activity.deal_id == deal.id, Activity.type == "email").order_by(Activity.created_at.desc()).limit(12)
+        select(Activity).where(Activity.deal_id == deal.id, Activity.type == "email", kept).order_by(Activity.created_at.desc()).limit(12)
     )).all()  # fmt: skip
     thread = "\n\n---\n\n".join(f"Subject: {a.email_subject or ''}\nFrom: {a.email_from or ''}\n\n{a.content or ''}".strip() for a in emails)
     meeting = await session.get(Meeting, body.meeting_id) if body.meeting_id else None

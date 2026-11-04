@@ -6,6 +6,8 @@ stays out of both until its time, then comes back unread. Every item links to th
 A Needs action item expires two weeks after it came in (or after its snooze ended): a reminder nobody acted on in two
 weeks is stale, and the record it points at shows what's current. Expired items are only counted. My day lists the open
 ones too, apart from the kinds it already shows from the records themselves.
+
+A "replied" alert about a thread someone wasn't on doesn't show to them, whenever it was raised (gtm.modules.mailboxes.privacy).
 """
 from __future__ import annotations
 
@@ -21,12 +23,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.dealcycle.vocabulary import BELL_BRIEF
 from gtm.modules.inbox.kinds import kind_of, kinds_in
 from gtm.modules.inbox.schemas import InboxBox, InboxCounts, InboxItem, InboxPage, InboxRecord
+from gtm.modules.mailboxes import privacy
 from gtm.platform import workspace
 
 NOTIFICATIONS = table(
     "notifications", column("id", UUID), column("user_id", UUID), column("type", String), column("title", String), column("body", Text),
     column("action_payload", JSONB), column("read_at", DateTime), column("dismissed_at", DateTime), column("accepted_at", DateTime),
     column("snoozed_until", DateTime(timezone=True)), column("created_at", DateTime), column("updated_at", DateTime), column("workspace", String),
+    column("dedup_key", String),
 )  # fmt: skip
 _deals = workspace.table("deals", column("id", UUID), column("name", String))
 _contacts = table("contacts", column("id", UUID), column("first_name", String), column("last_name", String))
@@ -112,7 +116,7 @@ async def counts(session: AsyncSession, user_id: uuid.UUID) -> InboxCounts:
     row = (await session.execute(
         select(func.count().filter(_open(n), _awake(n), action, _fresh(n)), func.count().filter(_open(n), _awake(n), ~action, n.c.read_at.is_(None)),
                func.count().filter(_open(n), ~_awake(n)), func.count().filter(_open(n), _awake(n), action, ~_fresh(n)))
-        .where(n.c.user_id == user_id)
+        .where(n.c.user_id == user_id, await privacy.reply_alert_shown(session, n, user_id))
     )).one()  # fmt: skip
     return InboxCounts(action=row[0], updates=row[1], snoozed=row[2], expired=row[3])
 
@@ -120,7 +124,7 @@ async def counts(session: AsyncSession, user_id: uuid.UUID) -> InboxCounts:
 async def page(session: AsyncSession, user_id: uuid.UUID, box: InboxBox) -> InboxPage:
     n = NOTIFICATIONS
     action = n.c.type.in_(kinds_in("action"))
-    query = select(n).where(n.c.user_id == user_id)
+    query = select(n).where(n.c.user_id == user_id, await privacy.reply_alert_shown(session, n, user_id))
     if box == "done":
         query = query.where(~_open(n)).order_by(func.coalesce(n.c.dismissed_at, n.c.accepted_at).desc())
     else:
@@ -136,7 +140,7 @@ async def to_do(session: AsyncSession, user_id: uuid.UUID, leave_out: Iterable[s
     kinds = [k for k in kinds_in("action") if k not in set(leave_out)]
     urgent = case((n.c.type.in_([k for k in kinds if kind_of(k).priority == "urgent"]), 0), else_=1)
     # My day's Needs you is the workspace's own (46.8); the bell keeps everything.
-    query = select(n).where(n.c.user_id == user_id, workspace.mine(n.c.workspace), _open(n), _awake(n), _fresh(n), n.c.type.in_(kinds)).order_by(urgent, n.c.created_at.desc())
+    query = select(n).where(n.c.user_id == user_id, await privacy.reply_alert_shown(session, n, user_id), workspace.mine(n.c.workspace), _open(n), _awake(n), _fresh(n), n.c.type.in_(kinds)).order_by(urgent, n.c.created_at.desc())
     return await _items(session, (await session.execute(query.limit(LIMIT))).all())
 
 
@@ -157,7 +161,7 @@ async def _items(session: AsyncSession, rows: list[Any]) -> list[InboxItem]:
 
 async def change(session: AsyncSession, user_id: uuid.UUID, item_id: uuid.UUID, **values: Any) -> bool:
     n = NOTIFICATIONS
-    result = await session.execute(update(n).where(n.c.id == item_id, n.c.user_id == user_id).values(**values, updated_at=naive_now()))
+    result = await session.execute(update(n).where(n.c.id == item_id, n.c.user_id == user_id, await privacy.reply_alert_shown(session, n, user_id)).values(**values, updated_at=naive_now()))
     await session.commit()
     return bool(result.rowcount)
 
@@ -165,7 +169,7 @@ async def change(session: AsyncSession, user_id: uuid.UUID, item_id: uuid.UUID, 
 async def read_all(session: AsyncSession, user_id: uuid.UUID, box: InboxBox) -> int:
     n = NOTIFICATIONS
     action = n.c.type.in_(kinds_in("action"))
-    where = [n.c.user_id == user_id, n.c.read_at.is_(None), _open(n), _awake(n), and_(action, _fresh(n)) if box == "action" else ~action]
+    where = [n.c.user_id == user_id, await privacy.reply_alert_shown(session, n, user_id), n.c.read_at.is_(None), _open(n), _awake(n), and_(action, _fresh(n)) if box == "action" else ~action]
     result = await session.execute(update(n).where(*where).values(read_at=naive_now(), updated_at=naive_now()))
     await session.commit()
     return result.rowcount or 0

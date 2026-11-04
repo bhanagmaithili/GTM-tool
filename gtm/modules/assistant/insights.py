@@ -10,6 +10,7 @@ from gtm.modules.analytics import api as analytics
 from gtm.modules.assistant import lookup
 from gtm.modules.assistant.toolkit import Tool, ToolContext
 from gtm.modules.library import service as library
+from gtm.modules.mailboxes import privacy
 from gtm.modules.marketing import api as marketing
 from gtm.modules.myday import api as myday
 from gtm.modules.tasks import api as tasks
@@ -52,7 +53,7 @@ class TimelineParams(BaseModel):
 
 async def get_timeline(ctx: ToolContext, p: TimelineParams) -> dict[str, Any]:
     read = {"account": timeline.get_account_timeline, "prospect": timeline.get_prospect_timeline, "deal": timeline.get_deal_timeline}[p.record_type]
-    page = await read(p.record_id, ctx.session, ctx.actor, cursor=p.before, limit=p.limit)
+    page = await read(p.record_id, ctx.session, privacy.for_ai(ctx.actor), cursor=p.before, limit=p.limit)
     return {
         "events": [{"at": e.occurred_at, "kind": e.kind, "title": e.title, "by": e.actor.name if e.actor else None, "text": e.body,
                     "deal": e.deal.name if e.deal else None, "prospect": e.prospect.name if e.prospect else None} for e in page.items],

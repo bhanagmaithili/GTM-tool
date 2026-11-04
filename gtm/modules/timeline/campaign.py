@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.accounts.vocabulary import INACTIVE_STATUSES
+from gtm.modules.mailboxes import privacy
 from gtm.modules.outreach.models import ContactLinkedInLinkRecord, OutreachDraftRecord
 from gtm.modules.outreach.vocabulary import OPEN_DRAFT
 from gtm.modules.prospects.models import ProspectRecord
@@ -132,7 +133,9 @@ async def read(session: AsyncSession, people: list[ProspectRecord]) -> list[tupl
         return []
     activities: dict[uuid.UUID, list[Any]] = {}
     for row in await session.execute(
-        select(_a.c.id, _a.c.contact_id, _a.c.type, _a.c.source, _a.c.created_at, _a.c.created_by_id, func.left(_a.c.content, 200).label("content"), _a.c.email_subject, _a.c.email_from, _a.c.metadata)
+        # A private mailbox's email counts as a touch here, without what it says (gtm.modules.mailboxes.privacy).
+        select(_a.c.id, _a.c.contact_id, _a.c.type, _a.c.source, _a.c.created_at, _a.c.created_by_id, (await privacy.masked(session, _a.c.metadata, func.left(_a.c.content, 200))).label("content"),
+               (await privacy.masked(session, _a.c.metadata, _a.c.email_subject)).label("email_subject"), _a.c.email_from, _a.c.metadata)
         .where(_a.c.contact_id.in_(ids), _a.c.type.in_(_TOUCH_TYPES))
     ):  # fmt: skip
         activities.setdefault(row.contact_id, []).append(row)

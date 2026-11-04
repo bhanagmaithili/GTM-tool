@@ -37,8 +37,9 @@ from app.models.meeting import Meeting
 from app.models.task import Task
 from app.services import link_resolver, mailbox_capture
 from app.services.activity_signal_classifier import detect_latest_intent_from_segments
-from app.services.reply_alerts import reply_key, tell_about_reply
+from app.services.reply_alerts import people_on, reply_key, tell_about_reply
 from app.services.zippy_tagging import BEACON_SENDING_DOMAINS
+from gtm.modules.mailboxes import privacy
 from gtm.modules.meetings import notetaker
 from gtm.platform import account_check
 from gtm.modules.deals import documents as deal_documents
@@ -728,6 +729,8 @@ async def process_personal_emails(
     open_task_counts_before: dict[UUID, int] = {}
     thread_context_cache: dict[tuple[UUID, str], list[str]] = {}
     never_log = await mailbox_capture.never_log(session, sync_user.id)
+    # A private mailbox only maps mail to its deal and account: no AI reads it, no file or task comes of it (gtm.modules.mailboxes.privacy).
+    private = await privacy.is_private(session, sync_user.id)
     team_domains = {_domain_from_email(connection_email), *BEACON_SENDING_DOMAINS}
 
     async def create_email_activity(
@@ -790,14 +793,14 @@ async def process_personal_emails(
         )
         session.add(activity)
         stats["activities_created"] += 1
-        if deal_id and msg.attachments and fetch_attachment is not None:
+        if deal_id and msg.attachments and fetch_attachment is not None and not private:
             await session.flush()
             stats["documents_added"] += await deal_documents.from_email(
                 session, [deal_id], msg.attachments, lambda attachment_id: fetched(msg.gmail_id, attachment_id), activity_ids={deal_id: activity.id},
                 message_id=msg.message_id, from_addr=msg.from_addr or None, from_name=msg.from_name or None, at=activity.created_at,
                 mailbox_user_id=sync_user.id, gmail_id=msg.gmail_id, now=datetime.utcnow(),
             )  # fmt: skip
-        if deal_id:
+        if deal_id and not private:
             touched_deal_ids.add(deal_id)
         return True
 
@@ -818,7 +821,7 @@ async def process_personal_emails(
         if await mailbox_capture.sequence_mail(session, msg):
             return
         # A notetaker's notes (Granola, Gemini, Otter, Fathom…) go on the meeting they're from, never into the email log.
-        if await notetaker.capture(
+        if not private and await notetaker.capture(
             session, user_id=sync_user.id, mailbox=connection_email, message_id=msg.message_id, sender=msg.from_addr, subject=msg.subject,
             text=msg.full_text or msg.body_text, date_header=msg.date, internal_date=msg.internal_date, doc_link=msg.doc_link,
         ):
@@ -869,7 +872,7 @@ async def process_personal_emails(
         if await mailbox_capture.adopt_crm_send(session, msg, sync_user.id):
             return
 
-        google_doc_contexts, updated_token = await fetch_google_doc_context(
+        google_doc_contexts, updated_token = ([], connection.token_data) if private else await fetch_google_doc_context(
             msg.body_text,
             token_data=connection.token_data,
             client_id=settings.gmail_client_id,
@@ -1002,7 +1005,7 @@ async def process_personal_emails(
                     meeting_candidate_deal_id = active_company_deal_ids[0]
 
         # ── Pass 4: AI classification fallback ───────────────────────────────
-        if not deal_ids and not is_multi_company_blast and (msg.subject or msg.body_text):
+        if not deal_ids and not is_multi_company_blast and not private and (msg.subject or msg.body_text):
             ai_result = await _ai_classify_email(
                 subject=msg.subject,
                 body=msg.body_text,
@@ -1053,7 +1056,7 @@ async def process_personal_emails(
             elif refreshed_contact_ids:
                 sender_contact_id = refreshed_contact_ids[0]
 
-            ai_summary = await _generate_email_summary(msg.subject, msg.body_text)
+            ai_summary = None if private else await _generate_email_summary(msg.subject, msg.body_text)
             reply = await prospect_replied(msg, sender_contact_id, user_domain)
             logged = await create_email_activity(
                 msg=msg,
@@ -1068,7 +1071,7 @@ async def process_personal_emails(
             if logged and reply and sender_contact_id:
                 await mailbox_capture.record_reply(session, sender_contact_id, msg)
                 await tell_about_reply(session, contact_id=sender_contact_id, received_by=sync_user.id, key=reply_key(msg, sender_contact_id),
-                                       subject=msg.subject, text=latest_message_text)  # fmt: skip
+                                       subject=msg.subject, text=latest_message_text, on_email=people_on(msg))  # fmt: skip
             return
 
         # ── Gap-fill: create missing contacts ────────────────────────────────
@@ -1114,7 +1117,7 @@ async def process_personal_emails(
             sender_contact_id = contact_email_map.get(msg.from_addr)
         elif matched_contact_ids:
             sender_contact_id = matched_contact_ids[0]
-        ai_summary = await _generate_email_summary(msg.subject, msg.body_text)
+        ai_summary = None if private else await _generate_email_summary(msg.subject, msg.body_text)
         reply = await prospect_replied(msg, sender_contact_id, user_domain)
         logged_any = False
 
@@ -1162,7 +1165,7 @@ async def process_personal_emails(
         if logged_any and reply and sender_contact_id:
             await mailbox_capture.record_reply(session, sender_contact_id, msg)
             await tell_about_reply(session, contact_id=sender_contact_id, received_by=sync_user.id, key=reply_key(msg, sender_contact_id),
-                                   subject=msg.subject, text=latest_message_text)  # fmt: skip
+                                   subject=msg.subject, text=latest_message_text, on_email=people_on(msg))  # fmt: skip
 
     for msg in messages:
         if should_stop is not None and should_stop():
