@@ -103,7 +103,10 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key.toLowerCase() !== "a" || event.metaKey || event.ctrlKey || event.altKey || typing(event.target) || document.querySelector('[role="dialog"]')) return;
+      // A, or ⌘/Ctrl+Enter even while typing (53.5).
+      const saveAndNext = event.key === "Enter" && (event.metaKey || event.ctrlKey) && !event.altKey;
+      const plainA = event.key.toLowerCase() === "a" && !event.metaKey && !event.ctrlKey && !event.altKey && !typing(event.target);
+      if (!(saveAndNext || plainA) || document.querySelector('[role="dialog"]')) return;
       if (approvable && !busy) {
         event.preventDefault();
         void approve();

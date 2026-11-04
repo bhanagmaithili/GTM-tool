@@ -13,5 +13,10 @@ export function workOrder(data: Pick<ReviewPage, "needs_you" | "replies" | "due_
 /** The next card after ``after`` the rep can act on, whatever its type. Cards done here are skipped while the page catches up. */
 export function nextAfter(order: DraftCard[], after: string, done: ReadonlySet<string>): DraftCard | null {
   const index = order.findIndex((card) => card.id === after);
-  return order.slice(index + 1).find((card) => !done.has(card.id) && !HANDLED.has(card.status)) ?? null;
+  return order.slice(index + 1).find((card) => open(card, done)) ?? null;
 }
+
+/** What's still to do in the list, for "You're through this list". */
+export const leftIn = (order: DraftCard[], done: ReadonlySet<string>) => order.filter((card) => open(card, done)).length;
+
+const open = (card: DraftCard, done: ReadonlySet<string>) => !done.has(card.id) && !HANDLED.has(card.status);
