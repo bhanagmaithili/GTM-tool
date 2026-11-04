@@ -3,7 +3,7 @@ from typing import Any, Optional
 from uuid import UUID, uuid4
 
 from pydantic import field_validator
-from sqlalchemy import Column, Text
+from sqlalchemy import Column, String, Text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlmodel import Field, SQLModel
 
@@ -38,6 +38,8 @@ class Task(TaskBase, table=True):
     created_by_id: Optional[UUID] = Field(default=None, foreign_key="users.id", index=True)
     assigned_role: Optional[str] = Field(default=None, index=True)
     assigned_to_id: Optional[UUID] = Field(default=None, foreign_key="users.id", index=True)
+    # Sales or Partnerships (spec 46.4). A new row takes its writer's choice, else the workspace it's made in (gtm.platform.workspace).
+    workspace: Optional[str] = Field(default=None, sa_column=Column(String(16), nullable=False, server_default="sales"))
     # Cadence context — set only when source="cadence" (an Outreach Sequence
     # step's task). Lets the step-completion hook find which enrollment/step
     # to advance when the rep saves the reused Call/LinkedIn/Email dialog.

@@ -11,7 +11,7 @@ from gtm.modules.outreach import actions, page, pauses, replies, replies_elsewhe
 from gtm.modules.outreach.models import OutreachDraftRecord
 from gtm.modules.outreach.schemas import ReplyChoice
 from gtm.modules.outreach.system_tasks import tasks
-from gtm.modules.outreach.vocabulary import REPLY_HOLD, REPLY_SLOT
+from gtm.modules.outreach.vocabulary import DRAFTER_SLOT, REPLY_HOLD, REPLY_SLOT
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences import engine
 from gtm.modules.sequences import views as sequence_views
@@ -231,7 +231,7 @@ async def test_a_rewrite_of_an_answer_still_knows_what_it_answers(db_session, gm
     [card] = (await page.build(db_session, rep, None, "UTC", moment(hour=16))).replies
     draft = await db_session.get(_d, card.id)
     assert drafter.prompt_key(draft) == drafter.EMAIL_REPLY
-    rewrite = StudioRunRecord(job_slot=drafter.DRAFTER_SLOT, workflow_id="x", status="running", is_test=False, queued_at=moment(hour=16), counts={}, skipped=[], request={"mode": "single"})
+    rewrite = StudioRunRecord(job_slot=DRAFTER_SLOT, workflow_id="x", status="running", is_test=False, queued_at=moment(hour=16), counts={}, skipped=[], request={"mode": "single"})
     db_session.add(rewrite)
     await db_session.flush()
     draft.drafting_run_id = rewrite.id

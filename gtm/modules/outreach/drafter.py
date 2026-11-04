@@ -20,7 +20,7 @@ from gtm.modules.context import service as context_service
 from gtm.modules.outreach import draft_check
 from gtm.modules.outreach import settings as outreach_settings_module
 from gtm.modules.outreach.models import OutreachDraftRecord
-from gtm.modules.outreach.vocabulary import DRAFT_BATCH, DRAFTER_SLOT, REPLY_CHANNELS, STYLE_EXAMPLES, WRITTEN_CHANNELS
+from gtm.modules.outreach.vocabulary import DRAFT_BATCH, DRAFTER_SLOTS, REPLY_CHANNELS, STYLE_EXAMPLES, WRITTEN_CHANNELS
 from gtm.modules.prompts import service as prompts
 from gtm.modules.prompts import versions as prompt_versions
 from gtm.modules.prompts.vocabulary import EMAIL_NEW, EMAIL_REPLY, LINKEDIN_CONNECT, LINKEDIN_MESSAGE, SIGNAL_TOUCH, VOICE
@@ -31,6 +31,7 @@ from gtm.modules.sequences import engine, rules, timing
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, SequenceRecord, StepRecord
 from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
 from gtm.modules.sourcing.vocabulary import ACTIVE_RUN_STATES
+from gtm.platform import workspace
 from gtm.platform.errors import Conflict
 from gtm.platform.identity import UserRecord
 
@@ -53,14 +54,15 @@ def prompt_key(draft: OutreachDraftRecord) -> str:
     return EMAIL_REPLY if draft.thread == "reply" else EMAIL_NEW
 
 
-async def usable_slot(session: AsyncSession) -> StudioJobSlotRecord | None:
-    slot = await session.get(StudioJobSlotRecord, DRAFTER_SLOT)
+async def usable_slot(session: AsyncSession, of: str = workspace.SALES) -> StudioJobSlotRecord | None:
+    """The drafter for a workspace's drafts, once it's on. Partnerships' drafts wait for their own agent."""
+    slot = await session.get(StudioJobSlotRecord, DRAFTER_SLOTS[of])
     return slot if slot is not None and slot.ready else None
 
 
 async def _queue(session: AsyncSession, slot: StudioJobSlotRecord, drafts: list[OutreachDraftRecord], rep_id: uuid.UUID | None, mode: str, now: datetime, *, instruction: str | None = None, started_by: uuid.UUID | None = None) -> StudioRunRecord:
     run = StudioRunRecord(
-        id=uuid.uuid4(), job_slot=DRAFTER_SLOT, workflow_id=slot.studio_id, status="queued", is_test=False, started_by_id=started_by, queued_at=now, counts={"drafts": len(drafts)}, skipped=[],
+        id=uuid.uuid4(), job_slot=slot.key, workflow_id=slot.studio_id, status="queued", is_test=False, started_by_id=started_by, queued_at=now, counts={"drafts": len(drafts)}, skipped=[],
         request={"mode": mode, "rep_id": str(rep_id) if rep_id else None, "draft_ids": [str(draft.id) for draft in drafts], **({"instruction": instruction} if instruction else {})},
     )  # fmt: skip
     session.add(run)
@@ -77,8 +79,8 @@ async def _companies_being_rechecked(session: AsyncSession) -> set[str]:
 
 
 async def plan(session: AsyncSession, now: datetime, *, allowed: bool) -> int:
-    slot = await usable_slot(session)
-    if not allowed or slot is None:
+    slots = {name: slot for name in workspace.WORKSPACES if (slot := await usable_slot(session, name)) is not None}
+    if not allowed or not slots:
         await session.commit()
         return 0
     conf = await engine.settings(session)
@@ -91,22 +93,23 @@ async def plan(session: AsyncSession, now: datetime, *, allowed: bool) -> int:
     rows = (await session.execute(
         select(_d, _e.sender_id).join(_e, _e.id == _d.enrollment_id).join(SequenceRecord, SequenceRecord.id == _e.sequence_id).outerjoin(RunRecord, RunRecord.id == _d.run_id).outerjoin(StepRecord, StepRecord.id == RunRecord.step_id)
         .where(_d.status == "draft", _d.channel.in_(WRITTEN_CHANNELS), _d.drafting_run_id.is_(None), _e.status == "active", SequenceRecord.reviewed.is_(True), or_(_d.body.is_(None), _d.needs_refresh.is_(True)), or_(StepRecord.ai_draft.is_(True), _d.run_id.is_(None)), due <= horizon,
-               *(() if nightly else (_d.error.is_(None),)))
+               _d.workspace.in_(list(slots)), *(() if nightly else (_d.error.is_(None),)))
         .order_by(due)
     )).all()  # fmt: skip
     waiting = await _companies_being_rechecked(session)
     # Emailed lately, by an earlier campaign: nothing new is written for them before this date (spec 31.6), unless someone added them to this one anyway.
     cooling = set((await session.scalars(select(ProspectRecord.id).where(ProspectRecord.cooldown_until > now.date()))).all())
     let_past = await rules.let_past(session, [draft.enrollment_id for draft, _ in rows if draft.contact_id in cooling], rules.COOLDOWN)
-    by_rep: dict[uuid.UUID | None, list[OutreachDraftRecord]] = {}
+    # A batch is one rep's drafts in one workspace, written by that workspace's agent.
+    by_rep: dict[tuple[str, uuid.UUID | None], list[OutreachDraftRecord]] = {}
     for draft, sender in rows:
         if str(draft.account_company_id) not in waiting and (draft.contact_id not in cooling or draft.enrollment_id in let_past):
-            by_rep.setdefault(sender, []).append(draft)
+            by_rep.setdefault((draft.workspace, sender), []).append(draft)
     planned = 0
-    for rep_id, drafts in by_rep.items():
+    for (name, rep_id), drafts in by_rep.items():
         items = iter(drafts)
         while chunk := list(islice(items, DRAFT_BATCH)):
-            await _queue(session, slot, chunk, rep_id, "batch", now)
+            await _queue(session, slots[name], chunk, rep_id, "batch", now)
             planned += 1
     if nightly:
         await outreach_settings_module.save_state(session, {"last_batch_on": today})
@@ -116,9 +119,10 @@ async def plan(session: AsyncSession, now: datetime, *, allowed: bool) -> int:
 
 async def queue_one(session: AsyncSession, draft: OutreachDraftRecord, rep_id: uuid.UUID | None, instruction: str | None, actor_id: uuid.UUID, now: datetime) -> StudioRunRecord:
     """A rep asked for this one, so it starts within a minute, whatever the schedule says."""
-    slot = await usable_slot(session)
+    slot = await usable_slot(session, draft.workspace)
     if slot is None:
-        raise Conflict("The outreach drafter job is switched off or has no agent ID. An admin can set it in Settings → Agents & Workflows.")
+        which = "partner outreach drafter" if draft.workspace == workspace.PARTNER else "outreach drafter"
+        raise Conflict(f"The {which} job is switched off or has no agent ID. An admin can set it in Settings → Agents & Workflows.")
     if draft.drafting_run_id:
         raise Conflict("It's already being rewritten.")
     return await _queue(session, slot, [draft], rep_id, "single", now, instruction=instruction, started_by=actor_id)
@@ -158,12 +162,20 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
             "thread": draft.thread, "goal": step.goal if step is not None else "Answer their reply." if draft.channel in REPLY_CHANNELS else "A short touch built around the new signal.", "prompt_hint": step.ai_instructions if step is not None else None, "prompt_key": key, "team_prompt": prompts.compose(written[VOICE], written[key], template=template),
             "signal_id": str(draft.signal_id) if draft.signal_id else None, "context": await context_service.for_contact(session, draft.contact_id, now),
         })  # fmt: skip
-    facts, _ = await library.facts_for_run(session)
     data = {
         "rep": {"id": str(rep.id), "name": rep.name, "email": rep.email} if rep else None, "rep_style_examples": await _style_examples(session, rep_id), "instruction": request.get("instruction"), "items": items,
-        "beacon_facts": facts, "proof_points": await library.proof_for_run(session),
+        **await library_for(session, drafts[0].workspace),
     }  # fmt: skip
     return {"mode": request.get("mode"), "rep_id": request.get("rep_id"), "batch_size": len(items), "instruction": request.get("instruction"), "data": json.dumps(data, default=str)}
+
+
+async def library_for(session: AsyncSession, of: str) -> dict[str, Any]:
+    """What a run may quote. Partnerships' agents get only its own tab of the library, and nothing until it's there; the
+    sales facts and proof points are for selling to customers (46.10, Rakesh 3 Nov)."""
+    if of == workspace.PARTNER:
+        return await library.partner_for_run(session)
+    facts, _ = await library.facts_for_run(session)
+    return {"beacon_facts": facts, "proof_points": await library.proof_for_run(session)}
 
 
 def _text(value: Any) -> str | None:

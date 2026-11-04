@@ -27,7 +27,7 @@ async def enrollment_for(session: AsyncSession, actor: Actor, enrollment_id: uui
         raise Forbidden("You're viewing as someone else; switch back to change their sequence.")
     contact = await session.get(ProspectRecord, enrollment.contact_id)
     account = await session.get(AccountRecord, contact.company_id) if contact and contact.company_id else None
-    if not (actor.user_id in (enrollment.sender_id, enrollment.enrolled_by) or (contact and rules.may_enroll(actor.user_id, actor.is_admin, contact, account))):
+    if not (actor.user_id in (enrollment.sender_id, enrollment.enrolled_by) or (contact and rules.may_enroll(actor.user_id, actor.is_admin, *await rules.owners_here(session, contact, account)))):
         raise Forbidden("Only their AE or SDR, whoever sends it, or an admin changes this sequence.")
     return enrollment
 

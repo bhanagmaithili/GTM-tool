@@ -147,7 +147,17 @@ def normalize_funnel(config: Any, stage_ids: list[str], defaults: dict[str, list
 
 async def load(session: AsyncSession) -> PipelineSettings:
     """The pipeline of the workspace the session works in (spec 46.5)."""
-    if workspace.current(session) == workspace.PARTNER:
+    return await load_for(session, workspace.current(session))
+
+
+async def closed_in_either(session: AsyncSession) -> list[str]:
+    """Every closed stage of both pipelines, for what looks across workspaces (global outreach suppression, 46.4)."""
+    return [stage for name in workspace.WORKSPACES for stage in (await load_for(session, name)).closed_ids]
+
+
+async def load_for(session: AsyncSession, which: str) -> PipelineSettings:
+    """One workspace's pipeline, whichever the session works in."""
+    if which == workspace.PARTNER:
         saved_stages, saved_funnel = await partner_stages.stored(session)
         stages = normalize_stages(saved_stages, partner_stages.DEFAULT_STAGES)
         funnel, visible = normalize_funnel(saved_funnel, [stage.id for stage in stages], partner_stages.DEFAULT_FUNNEL)

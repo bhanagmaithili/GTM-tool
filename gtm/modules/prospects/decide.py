@@ -15,7 +15,6 @@ from gtm.modules.prospect_runs import batches, queueing
 from gtm.modules.prospect_runs.schemas import FindStarted
 from gtm.modules.prospect_runs.vocabulary import REJECT_SUPPRESS_DAYS
 from gtm.modules.prospects.models import ProspectRecord
-from gtm.modules.sourcing.models import SourcingAccountRecord
 from gtm.platform.auth import Actor
 from gtm.platform.audit import bind_actor
 from gtm.platform.errors import Conflict, Forbidden, NotFound
@@ -52,11 +51,6 @@ async def _contact(session: AsyncSession, prospect_id: uuid.UUID) -> ProspectRec
     return contact
 
 
-async def _section(session: AsyncSession, company_id: uuid.UUID) -> str:
-    found = await session.scalar(select(SourcingAccountRecord.section).where(SourcingAccountRecord.company_id == company_id, SourcingAccountRecord.is_test.is_(False)).limit(1))
-    return found or "sales"
-
-
 async def review(session: AsyncSession, actor: Actor, prospect_id: uuid.UUID, decision: str, now: datetime) -> FindStarted:
     contact = await _contact(session, prospect_id)
     if not may_review(actor, contact):
@@ -73,13 +67,14 @@ async def review(session: AsyncSession, actor: Actor, prospect_id: uuid.UUID, de
     if decision == "reject" or contact.company_id is None:
         await session.commit()
         return FindStarted(queued=False, detail="Rejected. They get no campaign drafts.")
-    slot = await queueing.usable_slot(session)
+    section = await queueing.section_for(session, contact.company_id)
+    slot = await queueing.usable_slot(session, "new", section)
     if slot is None:
         await session.commit()
         return FindStarted(queued=False, detail="Rejected, but the prospecting slot is off, so nobody's looking for a replacement.")
     company = await session.get(AccountRecord, contact.company_id)
     mode = "reverify" if company is not None and company.prospected_at else "new"
-    run = await queueing.queue_run(session, slot, contact.company_id, mode, now, section=await _section(session, contact.company_id), started_by=actor.user_id)
+    run = await queueing.queue_run(session, slot, contact.company_id, mode, now, section=section, started_by=actor.user_id)
     await session.commit()
     return FindStarted(queued=run is not None, detail="Rejected. Looking for someone else at the account." if run else "Rejected. Someone's already finding this account's contacts.")
 
@@ -96,7 +91,7 @@ async def find_email(session: AsyncSession, actor: Actor, prospect_id: uuid.UUID
     slot = await queueing.usable_slot(session, "fix_contact")
     if slot is None:
         raise Conflict("The Contact Fixer is switched off or has no webhook. An admin can set it in Settings → Agents & Workflows.")
-    run = await queueing.queue_run(session, slot, contact.company_id, "fix_contact", now, section=await _section(session, contact.company_id), contact_id=contact.id, started_by=actor.user_id)
+    run = await queueing.queue_run(session, slot, contact.company_id, "fix_contact", now, section=await queueing.section_for(session, contact.company_id), contact_id=contact.id, started_by=actor.user_id)
     await session.commit()
     return FindStarted(queued=run is not None, detail="Looking for their email. It shows here in a few minutes." if run else "Someone's already looking for their email.")
 

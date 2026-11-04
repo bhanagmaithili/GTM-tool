@@ -149,7 +149,7 @@ async def prospect(session: AsyncSession, actor: Actor, prospect_id: uuid.UUID) 
     return ProspectSequences(
         current=await enrollment_view(session, current) if current else None,
         past=[await enrollment_view(session, e) for e in rows if e is not current][:10], blocked=blocked,
-        can_enroll=current is None and blocked is None and not actor.impersonated_by and rules.may_enroll(actor.user_id, actor.is_admin, contact, account),
+        can_enroll=current is None and blocked is None and not actor.impersonated_by and rules.may_enroll(actor.user_id, actor.is_admin, *await rules.owners_here(session, contact, account)),
         engagement=await engagement(session, contact), manual_email=manual_email(contact.enrichment_data),
         earlier_ai_drafts=await _legacy(session, prospect_id),
     )  # fmt: skip

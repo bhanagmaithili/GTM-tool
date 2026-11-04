@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from gtm.modules.accounts.marketing import MARKETING, outside_marketing_only
-from gtm.modules.accounts.partner_only import outside_partner_only
+from gtm.modules.accounts.partner_only import in_this_workspace, partner_owned, partner_unowned
 from gtm.modules.accounts import lifecycle as account_lifecycle
 from gtm.modules.accounts.models import AccountRecord as A
 from gtm.modules.accounts.vocabulary import INACTIVE_STATUSES
@@ -36,6 +36,7 @@ from gtm.modules.sequences.rules import EMAIL_ELSEWHERE, SENDABLE_GRADES, UNSEND
 from gtm.modules.timeline.pace import late_before
 from gtm.modules.timeline.rollup import late_people
 from gtm.platform.domains import PERSONAL_MAIL
+from gtm.platform import workspace
 from gtm.platform.identity import UserRecord
 from gtm.platform.types import utc_now_naive
 
@@ -135,6 +136,20 @@ def _people(values: tuple[str, ...], slot) -> list:
     return clauses
 
 
+def _owned_by(ids) -> object:
+    """A person's own people: in Sales by the contact's AE or SDR; in Partnerships by their company's partner owners (46.4)."""
+    if workspace.current() == workspace.PARTNER:
+        return partner_owned(P.company_id, ids)
+    return or_(P.assigned_to_id.in_(ids), P.sdr_id.in_(ids))
+
+
+def _slot_people(values: tuple[str, ...], sdr: bool) -> list:
+    if workspace.current() != workspace.PARTNER:
+        return _people(values, P.sdr_id if sdr else P.assigned_to_id)
+    ids = _uuids(values)
+    return [partner_owned(P.company_id, ids, sdr=sdr)] if ids else []
+
+
 def _with_empty(values: tuple[str, ...], col, empty_token: str, empty_values: tuple[str, ...] = ("",)):
     named = [v for v in values if v != empty_token]
     clauses = [col.in_(named)] if named else []
@@ -211,8 +226,9 @@ def apply_filters(stmt: Select, f: ProspectFilters) -> Select:
             clauses.append(and_(P.company_id.is_not(None), worked_out.is_(None)))
         stmt = stmt.where(or_(*clauses))
     if not f.account_id:
-        # Marketing leads nobody's working live on their own list; "all" shows both.
-        if f.origin != "all":
+        # Marketing leads nobody's working live on their own list; "all" shows both. Partnerships owns its people on
+        # the company, so its list has no marketing queue.
+        if f.origin != "all" and workspace.current() == workspace.SALES:
             stmt = stmt.where(origin_gate(f.origin == "marketing"))
         # Prospects of parked accounts leave the queue unless that status is asked for.
         if not any(s in INACTIVE_STATUSES for s in account_statuses):
@@ -225,7 +241,7 @@ def apply_filters(stmt: Select, f: ProspectFilters) -> Select:
         stmt = stmt.where(_search(f.q.strip())[0])
     elif f.mine_for:
         # Search is global so a rep can find any prospect before claiming it.
-        stmt = stmt.where(or_(P.assigned_to_id == f.mine_for, P.sdr_id == f.mine_for))
+        stmt = stmt.where(_owned_by([f.mine_for]))
 
     for values, col, empty, empties in (
         (f.personas, P.persona, "unknown", ("", "unknown")),
@@ -267,16 +283,16 @@ def apply_filters(stmt: Select, f: ProspectFilters) -> Select:
     chosen = [email_clauses[s] for s in f.email_states if s in email_clauses]
     if chosen:
         stmt = stmt.where(or_(*chosen))
-    for values, slot in ((f.ae_ids, P.assigned_to_id), (f.sdr_ids, P.sdr_id)):
-        clauses = _people(values, slot)
+    for values, sdr in ((f.ae_ids, False), (f.sdr_ids, True)):
+        clauses = _slot_people(values, sdr)
         if clauses:
             stmt = stmt.where(or_(*clauses))
     if f.owner_ids:
         ids = _uuids(f.owner_ids)
-        owners = [or_(P.assigned_to_id.in_(ids), P.sdr_id.in_(ids))] if ids else []
+        owners = [_owned_by(ids)] if ids else []
         if UNASSIGNED in f.owner_ids:
             # Unowned means neither slot is filled.
-            owners.append(and_(P.assigned_to_id.is_(None), P.sdr_id.is_(None)))
+            owners.append(partner_unowned(P.company_id) if workspace.current() == workspace.PARTNER else and_(P.assigned_to_id.is_(None), P.sdr_id.is_(None)))
         stmt = stmt.where(or_(*owners))
     if f.followup:
         start, end = day_bounds(f.tz)
@@ -311,9 +327,11 @@ def apply_filters(stmt: Select, f: ProspectFilters) -> Select:
 
 
 def visible(f: ProspectFilters) -> Select:
-    # People at Partnerships' own companies stay out of Sales (spec 46.15).
-    return apply_filters(select(P).outerjoin(A, A.id == P.company_id).where(outside_partner_only(P.company_id, nullable=True)), f)
+    # People at Partnerships' own companies stay out of Sales (spec 46.15); Partnerships lists only those (46.4).
+    return apply_filters(select(P).outerjoin(A, A.id == P.company_id).where(in_this_workspace(P.company_id, nullable=True)), f)
 
+
+_partner_rows = table("company_workspace", column("company_id"), column("workspace", String), column("ae_id"), column("sdr_id"))
 
 SORTS = {
     "recent": lambda: (P.created_at.desc(), P.id.desc()),
@@ -334,10 +352,15 @@ async def list_page(session: AsyncSession, f: ProspectFilters, sort: str, limit:
     if f.q and f.q.strip() and sort == "recent":
         order = (_search(f.q.strip())[1].asc(), *order)
     owner, sdr = aliased(UserRecord), aliased(UserRecord)
+    owner_id, sdr_id = P.assigned_to_id, P.sdr_id
+    if workspace.current() == workspace.PARTNER:
+        # In Partnerships a person's team is their company's partner AE and SDR (46.4).
+        filtered = filtered.outerjoin(_partner_rows, and_(_partner_rows.c.company_id == P.company_id, _partner_rows.c.workspace == workspace.PARTNER))
+        owner_id, sdr_id = _partner_rows.c.ae_id, _partner_rows.c.sdr_id
     stmt = (
         filtered.add_columns(A.name, A.domain, A.additional_domains, account_lifecycle.worked_out_status(), owner, sdr, call_attempts(), last_touch(), lifecycle.worked_out_status(), A.lead_origin, A.marketing_channel, A.events)
-        .outerjoin(owner, owner.id == P.assigned_to_id)
-        .outerjoin(sdr, sdr.id == P.sdr_id)
+        .outerjoin(owner, owner.id == owner_id)
+        .outerjoin(sdr, sdr.id == sdr_id)
         .order_by(*order)
         .limit(limit)
         .offset(offset)

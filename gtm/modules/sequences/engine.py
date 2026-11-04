@@ -32,7 +32,7 @@ tasks = table(
     "tasks", column("id", UUID), column("entity_type", String), column("entity_id", UUID), column("task_type", String),
     column("title", Text), column("description", Text), column("status", String), column("priority", String), column("source", String),
     column("due_at"), column("enrollment_id", UUID), column("step_id", UUID), column("created_by_id", UUID),
-    column("assigned_to_id", UUID), column("completed_at"), column("created_at"), column("updated_at"),
+    column("assigned_to_id", UUID), column("completed_at"), column("created_at"), column("updated_at"), column("workspace", String),
 )  # fmt: skip
 _workspace = table("workspace_settings", column("id"), column("analytics_settings"))
 
@@ -103,7 +103,7 @@ async def _task(session: AsyncSession, enrollment: EnrollmentRecord, step: StepR
     await session.execute(tasks.insert().values(
         id=task_id, entity_type="contact", entity_id=enrollment.contact_id, task_type="manual", title=title[:500], description=description,
         status="open", priority="medium", source="cadence", due_at=run.due_at, enrollment_id=enrollment.id, step_id=step.id if step else None,
-        created_by_id=enrollment.enrolled_by, assigned_to_id=enrollment.sender_id or enrollment.enrolled_by, created_at=now, updated_at=now,
+        created_by_id=enrollment.enrolled_by, assigned_to_id=enrollment.sender_id or enrollment.enrolled_by, created_at=now, updated_at=now, workspace=enrollment.workspace,
     ))  # fmt: skip
     return task_id
 

@@ -32,5 +32,10 @@ describe("workspaces", () => {
     expect(pathIn("partner", "/settings")).toBe("/settings");
     expect(pathIn("sales", "/partners/deals/1")).toBe("/deals/1");
     expect(pathIn("sales", "/accounts")).toBe("/accounts");
+    // Prospects, Review & send and Sequences have a Partnerships version (spec 46.3, 46.8).
+    expect(pathIn("partner", "/prospects/1")).toBe("/partners/prospects/1");
+    expect(pathIn("partner", "/review-send")).toBe("/partners/review-send");
+    expect(pathIn("partner", "/sequences/2")).toBe("/partners/sequences/2");
+    expect(pathIn("partner", "/my-day")).toBe("/my-day");
   });
 });

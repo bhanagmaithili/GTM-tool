@@ -18,6 +18,7 @@ from gtm.modules.sequences import engine, enroll, rules
 from gtm.modules.sequences.models import EnrollmentRecord, SequenceRecord
 from gtm.modules.sequences.schemas import EnrollIn
 from gtm.modules.sourcing.models import SourcingAccountRecord
+from gtm.platform import workspace
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Forbidden, NotFound, Unprocessable
 
@@ -27,18 +28,19 @@ _PRESELECTED = frozenset({"economic_buyer", "champion"})
 
 
 async def on_assigned(session: AsyncSession, row: SourcingAccountRecord, now: datetime) -> None:
-    """One task for the rep the account's just gone to. It lists who's ready, and they choose who starts."""
+    """One task for the rep the account's just gone to. It lists who's ready, and they choose who starts. A partner row
+    has gone to its partner AE, and the task is Partnerships' (46.4)."""
     if row.company_id is None or row.assigned_ae_id is None:
         return
     people = (await session.scalars(select(_p).where(_p.company_id == row.company_id, _p.prospect_status == "ready", _p.do_not_contact.is_(False)).order_by(_p.rank.asc().nulls_last()))).all()
     await system_tasks.add(
         session, action=START_ACTION, title=f"Start campaign for {row.company_name}", description="\n".join(f"{person.name}{f' ({person.title})' if person.title else ''}" for person in people) or "No ready contacts yet.", entity_type="company",
-        entity_id=row.company_id, assigned_to=row.assigned_ae_id, payload={"sourcing_account_id": str(row.id)}, system_key=f"start_campaign:{row.company_id}:{row.assigned_ae_id}", now=now,
+        entity_id=row.company_id, assigned_to=row.assigned_ae_id, payload={"sourcing_account_id": str(row.id)}, system_key=f"start_campaign:{row.company_id}:{row.assigned_ae_id}", now=now, of=row.section if row.section == "partner" else "sales",
     )  # fmt: skip
 
 
 async def _open_tasks(session: AsyncSession, rep_id: uuid.UUID, action: str) -> list:
-    return list((await session.execute(select(tasks).where(tasks.c.source == TASK_SOURCE, tasks.c.status == "open", tasks.c.recommended_action == action, tasks.c.assigned_to_id == rep_id).order_by(tasks.c.created_at))).all())
+    return list((await session.execute(select(tasks).where(tasks.c.source == TASK_SOURCE, tasks.c.status == "open", tasks.c.recommended_action == action, tasks.c.assigned_to_id == rep_id, workspace.mine(tasks.c.workspace)).order_by(tasks.c.created_at))).all())
 
 
 async def starts_for(session: AsyncSession, actor: Actor, rep_id: uuid.UUID) -> list[CampaignStart]:

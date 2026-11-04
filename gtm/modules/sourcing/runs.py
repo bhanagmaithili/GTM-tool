@@ -34,7 +34,7 @@ from gtm.modules.notifications import events as notification_events
 from gtm.modules.outreach import drafter as outreach_drafter
 from gtm.modules.outreach import replies as outreach_replies
 from gtm.modules.outreach import tick as outreach_tick
-from gtm.modules.outreach.vocabulary import DRAFTER_SLOT, REPLY_SLOT
+from gtm.modules.outreach.vocabulary import DRAFTER_SLOTS, REPLY_SLOTS
 from gtm.modules.migration import unknown_domains
 from gtm.modules.prospect_runs import batches as prospect_batches
 from gtm.modules.prospect_runs import payload as prospect_payload
@@ -145,9 +145,9 @@ async def _after_failure(session: AsyncSession, run: StudioRunRecord, now: datet
     """A run that ended with nothing to take in. What it was working on shouldn't look as if it's still going."""
     if run.job_slot in PROSPECT_SLOTS:
         await (prospect_batches.note_failure(session, run) if prospect_batches.is_batch(run) else prospect_results.note_failure(session, run))
-    elif run.job_slot == DRAFTER_SLOT:
+    elif run.job_slot in DRAFTER_SLOTS.values():
         await outreach_drafter.note_failure(session, run)
-    elif run.job_slot == REPLY_SLOT:
+    elif run.job_slot in REPLY_SLOTS.values():
         await outreach_replies.note_failure(session, run, now)
     elif run.job_slot in DEAL_CYCLE_SLOTS:
         await deal_cycle_intake.note_failure(session, run)
@@ -164,9 +164,9 @@ async def _payload_for(session: AsyncSession, run: StudioRunRecord, now: datetim
         return await (prospect_batches.build(session, run, now) if prospect_batches.is_batch(run) else prospect_payload.build(session, run, now))
     if unknown_domains.is_lookup(run):
         return unknown_domains.build(run)
-    if run.job_slot == DRAFTER_SLOT:
+    if run.job_slot in DRAFTER_SLOTS.values():
         return await outreach_drafter.build(session, run, now)
-    if run.job_slot == REPLY_SLOT:
+    if run.job_slot in REPLY_SLOTS.values():
         return await outreach_replies.build(session, run, now)
     if run.job_slot in DEAL_CYCLE_SLOTS:
         return await deal_cycle_payload.build(session, run, now)
@@ -263,7 +263,7 @@ async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, ou
     if run.job_slot in PROSPECT_SLOTS:
         ending = prospect_batches.finish if prospect_batches.is_batch(run) else prospect_results.finish
     else:
-        ending = {INTENT_SLOT: intent_results.finish, event_sweeps.SLOT: event_sweeps.finish, DRAFTER_SLOT: outreach_drafter.finish, REPLY_SLOT: outreach_replies.finish, **dict.fromkeys(rework.SLOTS, rework.finish), **dict.fromkeys(DEAL_CYCLE_SLOTS, deal_cycle_intake.finish)}.get(run.job_slot)
+        ending = {INTENT_SLOT: intent_results.finish, event_sweeps.SLOT: event_sweeps.finish, **dict.fromkeys(DRAFTER_SLOTS.values(), outreach_drafter.finish), **dict.fromkeys(REPLY_SLOTS.values(), outreach_replies.finish), **dict.fromkeys(rework.SLOTS, rework.finish), **dict.fromkeys(DEAL_CYCLE_SLOTS, deal_cycle_intake.finish)}.get(run.job_slot)
     if ending is not None and not unknown_domains.is_lookup(run):
         await ending(session, run, status=status, output=output, error=error, now=now, partial=partial)
         return

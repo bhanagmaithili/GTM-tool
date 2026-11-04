@@ -9,7 +9,13 @@ A Core read of a scoped table uses ``workspace.table(...)``, which reads only th
 used (a test fails on a plain ``table(...)`` of one). Raw SQL isn't covered, so each one on a scoped table filters by hand.
 
 A background job works in Sales unless it calls ``scope(session, "partner")``. An ORM read that must see both workspaces
-(a domain lookup, the "Also a sales account" line) passes ``ALL_WORKSPACES`` as execution options.
+(a domain lookup, the "Also a sales account" line) passes ``ALL_WORKSPACES`` as execution options, and a Core one uses
+``workspace.both_table(...)``, each listed in a test with why.
+
+Rows of the tables in ``CARRIED_TABLES`` (campaigns, their drafts, LinkedIn steps and tasks: 46.4) carry a workspace
+too, but no listener filters them: the jobs that send, draft and sync work every row and pick each one's agents by its
+own workspace, and suppression looks across both. A page's list keeps to its workspace with ``mine(Model.workspace)``.
+A new row takes the session's workspace unless its writer set one from what it belongs to.
 """
 from __future__ import annotations
 
@@ -38,6 +44,10 @@ ALL_WORKSPACES: dict[str, Any] = {"all_workspaces": True}
 # Tables whose every row belongs to one workspace, by their `workspace` column.
 SCOPED_TABLES: frozenset[str] = frozenset({"deals"})
 
+# Tables whose rows carry a workspace that pages filter by hand, with ``mine`` (see above).
+CARRIED_TABLES: frozenset[str] = frozenset({"sequences", "enrollments", "outreach_draft", "engage_item", "tasks"})
+LABELS = {SALES: "Sales", PARTNER: "Partnerships"}
+
 _INFO_KEY = "workspace"
 _current: ContextVar[str] = ContextVar("workspace", default=SALES)
 
@@ -56,6 +66,11 @@ def scope(session: Any, workspace: Workspace) -> None:
     """
     session.info[_INFO_KEY] = workspace
     _current.set(workspace)
+
+
+def mine(column_: Any, session: Any = None) -> Any:
+    """A page's filter on a carried table's ``workspace`` column: only the rows of the workspace it's in."""
+    return column_ == current(session)
 
 
 def workspaces_of(actor: Any) -> list[str]:
@@ -86,23 +101,32 @@ def _registries() -> list[Any]:
     return [Base.registry, default_registry]
 
 
-_found: list[tuple[type, ...]] = []
+_found: dict[frozenset[str], tuple[type, ...]] = {}
 
 
 @event.listens_for(Mapper, "after_mapper_constructed")
 def _a_model_was_added(_mapper: Any, _cls: Any) -> None:
-    # A worker imports models as it needs them, so the list is worked out again after any arrives.
+    # A worker imports models as it needs them, so the lists are worked out again after any arrives.
     _found.clear()
+
+
+def _classes_over(tables: frozenset[str]) -> tuple[type, ...]:
+    if tables not in _found:
+        _found[tables] = tuple(
+            mapper.class_ for registry in _registries() for mapper in list(registry.mappers)
+            if getattr(mapper.local_table, "name", None) in tables and "workspace" in mapper.columns
+        )  # fmt: skip
+    return _found[tables]
 
 
 def scoped_classes() -> tuple[type, ...]:
     """Every mapped class, in either app, over a scoped table. Each must map ``workspace`` (a test checks)."""
-    if not _found:
-        _found.append(tuple(
-            mapper.class_ for registry in _registries() for mapper in list(registry.mappers)
-            if getattr(mapper.local_table, "name", None) in SCOPED_TABLES and "workspace" in mapper.columns
-        ))  # fmt: skip
-    return _found[0]
+    return _classes_over(SCOPED_TABLES)
+
+
+def carried_classes() -> tuple[type, ...]:
+    """Every mapped class, in either app, over a carried table. Each must map ``workspace`` (a test checks)."""
+    return _classes_over(CARRIED_TABLES)
 
 
 class ScopedTable(TableClause):
@@ -115,6 +139,18 @@ def table(name: str, *columns: ColumnClause[Any]) -> ScopedTable:
     """``sqlalchemy.table`` for a scoped table. A Core read of one must use this (a test checks)."""
     assert name in SCOPED_TABLES, f"{name} has no workspace column"
     return ScopedTable(name, *columns)
+
+
+class BothTable(TableClause):
+    """A Core ``table(...)`` of a scoped table read across both workspaces, on purpose (a test lists each with why)."""
+
+    inherit_cache = True
+
+
+def both_table(name: str, *columns: ColumnClause[Any]) -> BothTable:
+    """``sqlalchemy.table`` for a scoped table, reading every workspace's rows: global outreach suppression (46.4)."""
+    assert name in SCOPED_TABLES, f"{name} has no workspace column"
+    return BothTable(name, *columns)
 
 
 @compiles(ScopedTable)
@@ -152,7 +188,7 @@ def _only_this_workspace(state: ORMExecuteState) -> None:
 
 @event.listens_for(Session, "before_flush")
 def _new_rows_join_this_workspace(session: Session, _context: Any, _instances: Any) -> None:
-    classes = scoped_classes()
+    classes = scoped_classes() + carried_classes()
     for row in session.new:
         if isinstance(row, classes) and getattr(row, "workspace", None) is None:
             row.workspace = current(session)  # type: ignore[attr-defined]

@@ -31,9 +31,14 @@ CORE_READS = {
     "gtm/modules/marketing/tables.py", "gtm/modules/meetings/records.py", "gtm/modules/meetings/repo.py", "gtm/modules/meetings/work.py",
     "gtm/modules/myday/sources.py", "gtm/modules/plan/ae.py", "gtm/modules/plan/first_meetings.py", "gtm/modules/prospects/lifecycle.py",
     "gtm/modules/reports/calls.py", "gtm/modules/reports/digest.py", "gtm/modules/reports/mail.py", "gtm/modules/reports/pod_report.py",
-    "gtm/modules/research/account.py", "gtm/modules/sequences/rules.py", "gtm/modules/tasks/repo.py", "gtm/modules/timeline/api.py",
+    "gtm/modules/research/account.py", "gtm/modules/tasks/repo.py", "gtm/modules/timeline/api.py",
     "gtm/platform/account_check.py",
 }  # fmt: skip
+
+# Core reads of a scoped table across both workspaces, on purpose, and why.
+BOTH_READS = {
+    "gtm/modules/sequences/rules.py": "outreach suppression is global (46.4): a deal in either workspace stops or holds a campaign to its people",
+}
 
 # Raw SQL on a scoped table, which no listener rewrites, and why each is right as it is.
 RAW_SQL = {
@@ -86,3 +91,21 @@ def test_no_core_query_uses_a_scoped_model_table():
     pattern = re.compile(rf"""(DealRecord|\bDeal)\.__table__|metadata\.tables\[\s*["']({NAMES})["']|\bTable\(\s*["']({NAMES})["']""")
     found = sorted(path for path, source in _sources().items() if pattern.search(source))
     assert found == [], "A mapped table used in a Core query isn't scoped by the listener: use the model or a lightweight table(...)."
+
+
+def test_every_read_across_both_workspaces_is_known():
+    pattern = re.compile(rf"""workspace\.both_table\(\s*["']({NAMES})["']""")
+    found = {path for path, source in _sources().items() if pattern.search(source)}
+    assert found == set(BOTH_READS), "A Core read across both workspaces: check it must see both, then list it here with why."
+
+
+def test_every_model_over_a_carried_table_maps_its_workspace():
+    from app.models.sequence import Enrollment, Sequence
+    from app.models.task import Task
+    from gtm.modules.linkedin_watch.models import EngageItemRecord
+    from gtm.modules.outreach.models import OutreachDraftRecord
+    from gtm.modules.sequences.models import EnrollmentRecord, SequenceRecord
+
+    mapped = set(workspace.carried_classes())
+    assert {Enrollment, Sequence, Task, EngageItemRecord, OutreachDraftRecord, EnrollmentRecord, SequenceRecord} <= mapped
+    assert {cls.__table__.name for cls in mapped} == set(workspace.CARRIED_TABLES)

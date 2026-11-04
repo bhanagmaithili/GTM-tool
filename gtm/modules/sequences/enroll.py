@@ -82,10 +82,10 @@ async def enroll(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, bo
     for position, item in enumerate(ready):
         contact = await session.get(ProspectRecord, item.prospect_id)
         account = await session.get(AccountRecord, contact.company_id) if contact.company_id else None
-        sender = rules.sender_for(actor.user_id, actor.is_admin, body.send_as, contact, account)
+        sender = rules.sender_for(actor.user_id, actor.is_admin, body.send_as, *await rules.owners_here(session, contact, account))
         # Follow-ups go first: when a rep's day is full, new people wait for room rather than crowd them out.
         waits = sequence.reviewed and await capacity.room_today(session, sender, conf, engine.now_utc()) <= 0
-        enrollment = EnrollmentRecord(id=uuid.uuid4(), contact_id=contact.id, sequence_id=sequence.id, version_id=sequence.current_version_id,
+        enrollment = EnrollmentRecord(id=uuid.uuid4(), contact_id=contact.id, sequence_id=sequence.id, workspace=sequence.workspace, version_id=sequence.current_version_id,
                                       enrolled_by=actor.user_id, sender_id=sender, enrolled_at=engine.now_utc(), current_step=0, status="queued" if waits else "active",
                                       group_id=group, timezone=(capacity.timezone_for(contact, account) if sequence.reviewed else contact.timezone) or None)  # fmt: skip
         try:

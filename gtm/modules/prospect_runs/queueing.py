@@ -12,6 +12,7 @@ from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.prospect_runs.vocabulary import ACCOUNT_MODES, FIX_SLOT, PARTNER_SLOT, PERSON_MODES, REVERIFY_AFTER, SLOT, SLOTS
 from gtm.modules.sourcing.models import SourcingAccountRecord, StudioJobSlotRecord, StudioRunRecord
 from gtm.modules.sourcing.vocabulary import ACTIVE_RUN_STATES
+from gtm.platform import workspace
 from gtm.platform.config import get_settings
 
 
@@ -26,6 +27,14 @@ async def usable_slot(session: AsyncSession, mode: str = "new", section: str | N
     key = PARTNER_SLOT if section == "partner" and mode not in PERSON_MODES else FIX_SLOT if mode in PERSON_MODES else SLOT
     slot = await session.get(StudioJobSlotRecord, key)
     return slot if slot is not None and slot.ready else None
+
+
+async def section_for(session: AsyncSession, company_id: uuid.UUID) -> str:
+    """Whose prospecting finds a company's people: Partnerships' when asked from Partnerships, else its sourcing row's."""
+    if workspace.current(session) == workspace.PARTNER:
+        return "partner"
+    found = await session.scalar(select(SourcingAccountRecord.section).where(SourcingAccountRecord.company_id == company_id, SourcingAccountRecord.is_test.is_(False)).limit(1))
+    return found or "sales"
 
 
 async def _active(session: AsyncSession, company_id: uuid.UUID, mode: str, contact_id: uuid.UUID | None) -> StudioRunRecord | None:

@@ -73,11 +73,14 @@ def digest(*values: object) -> str:
 
 
 def motion_of_tab(title: str) -> str | None:
-    """M1, M2 and M4 by what the tab says, then any tab starting IAS or Support. Everything else, like Archive, isn't read."""
+    """M1 to M5 by what the tab says, then any tab starting IAS or Support, and Partnerships' tab (46.10) as M3. Everything
+    else, like Archive, isn't read."""
     found = _MOTION.search(title)
     if found:
         return found.group(1)
     lowered = title.strip().lower()
+    if lowered.startswith("partner"):
+        return "M3"
     if lowered.startswith("support"):
         return "M4"
     if lowered.startswith("ias"):

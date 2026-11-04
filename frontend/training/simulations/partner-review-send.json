@@ -1,0 +1,94 @@
+{
+  "id": "partner-review-send",
+  "title": "Review and send partner drafts",
+  "personas": [
+    "partner"
+  ],
+  "feature": "partnerships",
+  "spec_sections": [
+    "46.4",
+    "46.7",
+    "46.8"
+  ],
+  "release": "v4.26-p-outreach",
+  "version": "v4.26-p-outreach",
+  "duration_min": 3,
+  "sandbox": "partner_review_send_v1",
+  "routes": [
+    "/partners/review-send"
+  ],
+  "summary": "Partnerships has its own Review & send: your partner campaigns' drafts, and nothing from Sales.",
+  "learned": [
+    "Where partner drafts wait",
+    "Editing and approving one",
+    "Who can't join a partner campaign"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/partners/review-send",
+      "target": "nav-partners-review-send",
+      "text": "Review & send is in the Partnerships menu now. It lists your partner campaigns' steps, and never a sales one.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "draft-row-0",
+      "text": "Open today's draft for Priya, who runs Northwind Consulting's SAP practice.",
+      "action": "click"
+    },
+    {
+      "id": "s3",
+      "target": "draft-why",
+      "text": "This says why Priya was chosen: what partner research found about her practice.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "target": "draft-body",
+      "text": "Partnerships' own agent writes partner drafts, with the partner pitch and the partner collateral only. Until it's turned on, write the step yourself here. Edit whatever doesn't sound like you.",
+      "action": "next"
+    },
+    {
+      "id": "s5",
+      "target": "draft-approve",
+      "text": "Decide what happens to it.",
+      "action": "choose",
+      "choices": {
+        "approve": {
+          "label": "Approve",
+          "toast": {
+            "type": "success",
+            "text": "Approved. It goes from your outreach inbox in your next sending window."
+          },
+          "then": "s6-approve"
+        },
+        "skip": {
+          "label": "Skip this step",
+          "toast": {
+            "type": "info",
+            "text": "Skipped. The campaign moves to the next step."
+          },
+          "then": "s6-skip"
+        }
+      }
+    },
+    {
+      "id": "s6-approve",
+      "text": "It goes from your own outreach inbox, as in Sales, and can still be cancelled from Approved until it goes.",
+      "action": "next",
+      "next": "s7"
+    },
+    {
+      "id": "s6-skip",
+      "text": "Skipped steps don't send. Use it when a step doesn't fit this partner.",
+      "action": "next",
+      "next": "s7"
+    },
+    {
+      "id": "s7",
+      "text": "Someone already in a Sales campaign can't join a partner one, and the other way round: adding them says whose campaign has them. A deal opening in either workspace ends a campaign to that account's people.",
+      "action": "next"
+    }
+  ]
+}

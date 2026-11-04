@@ -10,10 +10,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.alerts.replies import reply_alerts
 from gtm.modules.dealcycle.tell import _bell
 from gtm.modules.outreach import replies, touches
-from gtm.modules.outreach.vocabulary import REPLY_SLOT
+from gtm.modules.outreach.vocabulary import REPLY_SLOTS
 from gtm.modules.prospect_runs import queueing
 from gtm.modules.prospects.models import ProspectRecord
-from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
+from gtm.modules.sourcing.models import StudioRunRecord
 
 
 async def tell_the_rep(session: AsyncSession, contact_id: uuid.UUID, sender_id: uuid.UUID | None, *, message_id: str | None, subject: str | None, text: str | None, now: datetime) -> int:
@@ -43,22 +43,22 @@ async def unread(session: AsyncSession, contact_id: uuid.UUID, message_id: str |
     found = await session.scalar(select(a.id).where(a.email_message_id == message_id, a.contact_id == contact_id).limit(1))
     if found is None:
         return None
-    asked = await session.scalar(select(StudioRunRecord.id).where(StudioRunRecord.job_slot == REPLY_SLOT, StudioRunRecord.request["activity_id"].astext == str(found)).limit(1))
+    asked = await session.scalar(select(StudioRunRecord.id).where(StudioRunRecord.job_slot.in_(list(REPLY_SLOTS.values())), StudioRunRecord.request["activity_id"].astext == str(found)).limit(1))
     return None if asked else found
 
 
 async def read_from_mailbox(session: AsyncSession, contact_id: uuid.UUID, *, message_id: str | None, subject: str | None, sender: str | None, now: datetime) -> bool:
     """Someone we've run a campaign to wrote to a rep's own mailbox. Their campaign has ended there and the rep has been told, so the run only acts on an opt-out."""
-    slot = await session.get(StudioJobSlotRecord, REPLY_SLOT)
-    if not queueing.automatic_allowed() or slot is None or not slot.ready:
+    if not queueing.automatic_allowed():
         return False
     activity_id = await unread(session, contact_id, message_id)
     enrollment_id = await replies._enrollment_for(session, contact_id, None)
+    slot = await replies.reply_slot(session, enrollment_id)
     contact = await session.get(ProspectRecord, contact_id)
-    if activity_id is None or enrollment_id is None or contact is None or contact.do_not_contact:
+    if slot is None or activity_id is None or enrollment_id is None or contact is None or contact.do_not_contact:
         return False
     session.add(StudioRunRecord(
-        id=uuid.uuid4(), job_slot=REPLY_SLOT, workflow_id=slot.studio_id, status="queued", is_test=False, started_by_id=None, queued_at=now, counts={}, skipped=[],
+        id=uuid.uuid4(), job_slot=slot.key, workflow_id=slot.studio_id, status="queued", is_test=False, started_by_id=None, queued_at=now, counts={}, skipped=[],
         request={
             "from_mailbox": True, "contact_id": str(contact_id), "company_id": str(contact.company_id) if contact.company_id else None, "enrollment_id": str(enrollment_id), "activity_id": str(activity_id),
             "inbox_id": None, "thread_id": None, "rfc": message_id, "subject": subject, "from": sender, "received_at": now.isoformat(),

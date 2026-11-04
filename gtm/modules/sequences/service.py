@@ -18,6 +18,7 @@ from gtm.modules.sequences.schemas import (
 )  # fmt: skip
 from gtm.modules.sequences.templates import TEMPLATES
 from gtm.modules.sequences.vocabulary import CONDITIONS, EMAIL_MODES, KINDS, SEQUENCE_STATUSES, WAIT_UNITS
+from gtm.platform import workspace
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Forbidden, NotFound, Unprocessable
 from gtm.platform.identity import UserRecord
@@ -99,7 +100,8 @@ async def _steps(session: AsyncSession, version_id: uuid.UUID | None) -> list[St
 
 
 def visible(actor: Actor):
-    return (SequenceRecord.shared.is_(True)) | (SequenceRecord.owner_id == actor.user_id)
+    """Templates someone may use: shared ones and their own, of the workspace they're in (46.4)."""
+    return workspace.mine(SequenceRecord.workspace) & ((SequenceRecord.shared.is_(True)) | (SequenceRecord.owner_id == actor.user_id))
 
 
 def can_edit(actor: Actor, sequence: SequenceRecord) -> bool:
@@ -108,7 +110,7 @@ def can_edit(actor: Actor, sequence: SequenceRecord) -> bool:
 
 async def get(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, *, edit: bool = False) -> SequenceRecord:
     sequence = await session.get(SequenceRecord, sequence_id)
-    if sequence is None or not (sequence.shared or sequence.owner_id == actor.user_id or actor.is_admin):
+    if sequence is None or sequence.workspace != workspace.current(session) or not (sequence.shared or sequence.owner_id == actor.user_id or actor.is_admin):
         raise NotFound("No such sequence.")
     if edit and not can_edit(actor, sequence):
         raise Forbidden("Only its owner or an admin changes this sequence.")
@@ -160,7 +162,7 @@ async def summaries(session: AsyncSession, actor: Actor, sequences: list[Sequenc
 
 
 async def list_sequences(session: AsyncSession, actor: Actor, scope: str) -> list[SequenceSummary]:
-    query = select(SequenceRecord).where(visible(actor) if not actor.is_admin else SequenceRecord.id.is_not(None))
+    query = select(SequenceRecord).where(visible(actor) if not actor.is_admin else workspace.mine(SequenceRecord.workspace))
     query = query.where(SequenceRecord.status == "archived") if scope == "archived" else query.where(SequenceRecord.status != "archived")
     if scope == "mine":
         query = query.where(SequenceRecord.owner_id == actor.user_id)

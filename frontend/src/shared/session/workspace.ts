@@ -11,13 +11,13 @@ export type Workspace = "sales" | "partner";
 export const WORKSPACE_HEADER = "X-Workspace";
 export const PARTNER_ROOT = "/partners";
 /** Sales pages that have a Partnerships version at /partners<path>. More join as each part is built. */
-export const MIRRORED: readonly string[] = ["/deals"];
+export const MIRRORED: readonly string[] = ["/deals", "/prospects", "/review-send", "/sequences"];
 /** Partnerships pages that live outside /partners/ (spec 46.6 keeps Partner sourcing where it is). */
 const PARTNER_PAGES: readonly string[] = ["/partner-sourcing"];
 /** Sales pages with no Partnerships version yet: opening one is working in Sales. */
 const SALES_ONLY: readonly string[] = [
-  "/my-day", "/tasks", "/pipeline", "/meetings", "/pre-meeting-assistance", "/accounts", "/prospects", "/sales-sourcing", "/review-send",
-  "/sequences", "/data-room", "/pricing", "/marketing-inbound", "/day-review", "/sales-analytics", "/plan",
+  "/my-day", "/tasks", "/pipeline", "/meetings", "/pre-meeting-assistance", "/accounts", "/sales-sourcing", "/data-room", "/pricing",
+  "/marketing-inbound", "/day-review", "/sales-analytics", "/plan",
 ];
 // The switcher's last choice. The server reads it to decide where someone opens next time (spec 46.3).
 export const LAST_WORKSPACE = "workspace.last";

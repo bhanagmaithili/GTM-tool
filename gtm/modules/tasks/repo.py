@@ -26,7 +26,7 @@ tasks = table(
     column("title", String), column("description", Text), column("status", String), column("priority", String),
     column("source", String), column("recommended_action", String), column("due_at"), column("assigned_to_id", UUID),
     column("created_by_id", UUID), column("completed_at"), column("created_at"), column("updated_at"),
-    column("enrollment_id", UUID), column("step_id", UUID), column("system_key", String),
+    column("enrollment_id", UUID), column("step_id", UUID), column("system_key", String), column("workspace", String),
 )  # fmt: skip
 comments = table("task_comments", column("id", UUID), column("task_id", UUID), column("body", Text), column("created_by_id", UUID), column("created_at"))
 _contacts = table(
@@ -71,7 +71,8 @@ def _system_sales_task_on_a_customer():
 def listed():
     """The tasks the lists show: with the old auto-generated tasks switched off, the ones people made and the ones left for a person. Never the system's push on a customer's sale that's over."""
     shown = true() if get_settings().enable_system_tasks else or_(tasks.c.task_type == "manual", for_a_person())
-    return and_(shown, ~_system_sales_task_on_a_customer())
+    # Each workspace lists its own (46.4).
+    return and_(shown, ~_system_sales_task_on_a_customer(), workspace.mine(tasks.c.workspace))
 
 
 def workable():
