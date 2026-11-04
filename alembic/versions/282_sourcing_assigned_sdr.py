@@ -6,7 +6,7 @@ The SDR Annie picks is kept on the backlog row and written to the account's SDR,
 The Signals tab's Assign keeps the AE and SDR it picked on the signal (extra.assign) for the same tick; a partial index finds the ones not written yet.
 
 Revision ID: 282
-Revises: 276
+Revises: 277
 """
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from alembic import op
 from sqlalchemy.dialects.postgresql import UUID
 
 revision = "282"
-down_revision = "276"
+down_revision = "277"
 branch_labels = None
 depends_on = None
 
