@@ -14,4 +14,8 @@ export const ListDealsActivityItem = {
   '14d': '14d',
   '30d': '30d',
   none: 'none',
+  engaged: 'engaged',
+  gone_quiet: 'gone_quiet',
+  chasing: 'chasing',
+  cooling: 'cooling',
 } as const;

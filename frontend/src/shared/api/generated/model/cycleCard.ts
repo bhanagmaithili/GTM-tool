@@ -9,6 +9,7 @@ import type { CycleCardAcknowledgedAt } from './cycleCardAcknowledgedAt';
 import type { CycleCardAcknowledgedBy } from './cycleCardAcknowledgedBy';
 import type { CycleAttachment } from './cycleAttachment';
 import type { CycleCardBody } from './cycleCardBody';
+import type { CycleCardClearedBy } from './cycleCardClearedBy';
 import type { CycleCardCopiedNote } from './cycleCardCopiedNote';
 import type { CycleCardError } from './cycleCardError';
 import type { CycleCardInvite } from './cycleCardInvite';
@@ -37,6 +38,8 @@ export interface CycleCard {
   can_act?: boolean;
   can_approve_pricing?: boolean;
   cc?: string[];
+  /** Status sent_gmail: the email from the rep's own mailbox that did it. Reopen puts it back. */
+  cleared_by?: CycleCardClearedBy;
   /** "<SDR> sends this; you're copied", on an acknowledge-only card. */
   copied_note?: CycleCardCopiedNote;
   created_at: string;

@@ -6,7 +6,8 @@ the row's sender says: Instantly's poller writes our address on their replies), 
 domains that isn't bulk mail, a call from them, a call someone picked up (a conversation is both sides, by
 the reports' one call rule) and a meeting that was held (both sides). Never engagement: notes, comments,
 stage and field changes, imports, opens, clicks and bounces, email between teammates, bulk mail, booking
-notices, and meetings that were cancelled or moved. A no-show is kept as the client's missed meeting, a
+notices, and meetings that were cancelled or moved. A calendar change our side made (scheduling or moving a meeting we
+organise, accepting their proposed time or their invite) is ours. A no-show is kept as the client's missed meeting, a
 warning, not engagement.
 
 Some writers leave more than one row per touch: Aircall's conversation intelligence is a ``transcript`` row
@@ -82,6 +83,12 @@ def _email(row: Any) -> list[Event]:
             return []  # between teammates
         return [Event(row.created_at, "rep", "email", "email_sent", row.contact_id, row.id, rep_id=row.created_by_id)]
     return [Event(row.created_at, "client", "email", "reply", row.contact_id, row.id, rep_id=row.created_by_id)]
+
+
+def email_side(row: Any) -> Side | None:
+    """Whose an email row is by these rules: ours, theirs, or nobody's (bulk mail, between teammates, an open or a bounce)."""
+    found = _email(row)
+    return found[0].side if found else None
 
 
 def _both(at: datetime, contact_id: uuid.UUID | None, activity_id: uuid.UUID | None = None, meeting_id: uuid.UUID | None = None,
@@ -175,6 +182,11 @@ def from_meetings(rows: list[Any], now: datetime, emails: dict[str, uuid.UUID] |
         if meeting.is_internal or meeting.scheduled_at is None:
             continue
         status = (meeting.status or "scheduled").lower()
+        moved_at = getattr(meeting, "rep_moved_at", None)
+        if moved_at is not None and moved_at <= now and status not in ("cancelled", "canceled"):
+            # Our side scheduled or moved it, or accepted their invite or proposed time: the rep's move. It carries no meeting,
+            # so nothing shows the meeting's title through it (some mailboxes are map-only).
+            events.append(Event(moved_at, "rep", "calendar", "calendar", rep_id=meeting.owner_user_id))
         if status in NOT_HELD and status != NO_SHOW:
             continue  # cancelled or moved: nothing, and no reason to hide a copy that was held
         if any(abs(meeting.scheduled_at - at) <= SAME_SLOT for at in kept):

@@ -133,8 +133,9 @@ def check(qualification: Any, wanted: Mapping[str, int]) -> list[Check]:
     for field, needed in wanted.items():
         written = meddpicc.evidence_updated_at(notes.get(field))
         fresh = read_at is not None and (written is None or written <= read_at)
-        item = items.get(field, {}) if fresh else {}
-        supports = meddpicc.level(item.get("supports")) if fresh else None
+        # An item a saved read says nothing about hasn't been read: never "the notes back Not started" (ABBYY, 4 Nov).
+        item = items.get(field) if fresh and isinstance(items.get(field), dict) else {}
+        supports = meddpicc.level(item.get("supports")) if item else None
         why = item.get("why") if isinstance(item.get("why"), str) else None
         if levels[field] < needed:
             state: State = "level"
@@ -162,9 +163,14 @@ def pending(qualification: Any, gates: Gates, stage: str) -> list[Check]:
     return [item for item in check(qualification, needs(gates, stage)) if not item.ok]
 
 
+def complete(qualification: Any) -> bool:
+    """The latest read says something on every item. One saved before reads were checked may not, and is read again."""
+    return set(GATED_FIELDS) <= set(read_of(qualification)[1])
+
+
 def stale(qualification: Any) -> bool:
     """The AE has written on an item since the last read, or there's never been one."""
     read_at, _ = read_of(qualification)
-    if read_at is None:
+    if read_at is None or not complete(qualification):
         return True
     return any((written := meddpicc.evidence_updated_at(detail)) is not None and written > read_at for detail in notes_of(qualification).values())

@@ -291,6 +291,7 @@ async def _async_sync_inbox(connection_id: str) -> dict:
                 "companies_created": 0,
                 "tasks_created": 0,
                 "documents_added": 0,
+                "deal_cycle_cleared": 0,
             }
             caught_up = False
             given_up_total = 0

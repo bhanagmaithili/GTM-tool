@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.alerts import rules as alert_rules
 from gtm.modules.dealcycle import store, tell
-from gtm.modules.dealcycle.vocabulary import DAILY_WATCH_HOUR, WATCH_TIMEZONE
+from gtm.modules.dealcycle.vocabulary import DAILY_WATCH_HOUR, FIRST_DEAL_STAGE, WATCH_TIMEZONE
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.meddpicc import evidence, readiness
 from gtm.platform.clock import zone_for
@@ -47,10 +47,17 @@ def message(gates: readiness.Gates, rows: list[tuple[DealRecord, list[readiness.
     return f"MEDDPICC pending on {count} {'deal' if count == 1 else 'deals'}", "\n".join(lines) + "\n\nOpen in CRM starts with the first one."
 
 
+async def _to_read(session: AsyncSession, gates: readiness.Gates) -> list[DealRecord]:
+    """The watched deals, then those in Demo scheduled: nobody's reminded about them, but their move to Demo done is checked
+    against the read, so it should be current before the AE tries (P0, 4 Nov)."""
+    first = (await session.scalars(select(DealRecord).where(DealRecord.deleted_at.is_(None), DealRecord.pipeline_type == "deal", DealRecord.stage == FIRST_DEAL_STAGE))).all()
+    return [*await _watched(session, gates), *sorted(first, key=lambda deal: deal.name.lower())]
+
+
 async def refresh(session: AsyncSession, gates: readiness.Gates, now: datetime) -> int:
     """Read again the deals whose notes changed since their last read, up to the morning's limit. Returns how many were read."""
     read = 0
-    for deal in await _watched(session, gates):
+    for deal in await _to_read(session, gates):
         if read >= MOST_READS:
             break
         text = await evidence.inputs(session, deal, now)

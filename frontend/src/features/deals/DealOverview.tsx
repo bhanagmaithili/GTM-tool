@@ -12,6 +12,7 @@ import { money } from "@/shared/lib/money";
 import { labelOf } from "@/shared/lib/picklists";
 import { ReachIcons } from "@/features/reach/ReachIcons";
 import { Avatar, Button, InlineEdit, Tag } from "@/shared/ui";
+import { NextBestAction } from "./NextBestAction";
 import type { SaveDeal } from "./useDealPatch";
 
 function Highlight({ label, children, hint, tone }: { label: string; children: ReactNode; hint?: string; tone?: "danger" | "warning" }) {
@@ -80,34 +81,37 @@ export function DealOverview({ deal, options, canEdit, now, save }: Props) {
         </Highlight>
       </div>
 
-      <Section title="Next step">
-        <div className={cn("rounded-lg border px-3.5 py-3", overdue ? "border-danger bg-danger-soft" : "border-line")}>
-          <InlineEdit kind="textarea" label="Next step" emptyLabel="Add a next step…" value={deal.next_step} readOnly={!canEdit} onSave={(value) => save({ next_step: value })} />
-          <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-fg-muted">
-            {due && !canEdit ? <Tag color={overdue ? "red" : "blue"}>{overdue ? "Overdue" : "Due"} {formatDateTime(due)}</Tag> : null}
-            {canEdit ? <span className={overdue ? "font-medium text-danger" : undefined}>{overdue ? "Overdue since" : "Due"}</span> : null}
-            {canEdit ? (
-              <input
-                type="datetime-local"
-                aria-label="Next step due"
-                className="h-7 rounded-md border border-line bg-surface px-2 text-xs text-fg"
-                defaultValue={due ? new Date(due.getTime() - due.getTimezoneOffset() * 60_000).toISOString().slice(0, 16) : ""}
-                key={deal.next_step_due_at ?? "none"}
-                onBlur={(event) => {
-                  const next = event.target.value ? new Date(event.target.value).toISOString() : null;
-                  if (next !== (deal.next_step_due_at ?? null)) void save({ next_step_due_at: next });
-                }}
-              />
-            ) : null}
-            <span>{deal.owner ? `Beacon reminds ${deal.owner.name} when it's due.` : "Assign an AE to get a reminder."}</span>
-            {canEdit && deal.next_step ? (
-              <Button size="xs" className="ml-auto" onClick={() => void save({ next_step: null, next_step_due_at: null })}>
-                <Check /> Done
-              </Button>
-            ) : null}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Section title="Next step">
+          <div className={cn("rounded-lg border px-3.5 py-3", overdue ? "border-danger bg-danger-soft" : "border-line")}>
+            <InlineEdit kind="textarea" label="Next step" emptyLabel="Add a next step…" value={deal.next_step} readOnly={!canEdit} onSave={(value) => save({ next_step: value })} />
+            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-fg-muted">
+              {due && !canEdit ? <Tag color={overdue ? "red" : "blue"}>{overdue ? "Overdue" : "Due"} {formatDateTime(due)}</Tag> : null}
+              {canEdit ? <span className={overdue ? "font-medium text-danger" : undefined}>{overdue ? "Overdue since" : "Due"}</span> : null}
+              {canEdit ? (
+                <input
+                  type="datetime-local"
+                  aria-label="Next step due"
+                  className="h-7 rounded-md border border-line bg-surface px-2 text-xs text-fg"
+                  defaultValue={due ? new Date(due.getTime() - due.getTimezoneOffset() * 60_000).toISOString().slice(0, 16) : ""}
+                  key={deal.next_step_due_at ?? "none"}
+                  onBlur={(event) => {
+                    const next = event.target.value ? new Date(event.target.value).toISOString() : null;
+                    if (next !== (deal.next_step_due_at ?? null)) void save({ next_step_due_at: next });
+                  }}
+                />
+              ) : null}
+              <span>{deal.owner ? `Beacon reminds ${deal.owner.name} when it's due.` : "Assign an AE to get a reminder."}</span>
+              {canEdit && deal.next_step ? (
+                <Button size="xs" className="ml-auto" onClick={() => void save({ next_step: null, next_step_due_at: null })}>
+                  <Check /> Done
+                </Button>
+              ) : null}
+            </div>
           </div>
-        </div>
-      </Section>
+        </Section>
+        <NextBestAction dealId={deal.id} stages={options?.stages} now={now} onUse={canEdit ? (action) => void save({ next_step: action }) : undefined} />
+      </div>
 
       <DealEngagement dealId={deal.id} now={now} />
 

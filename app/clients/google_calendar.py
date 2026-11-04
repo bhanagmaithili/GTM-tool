@@ -45,11 +45,20 @@ class CalendarEvent:
     html_link: str = ""                  # link to the event in Google Calendar
     self_declined: bool = False          # the connected user declined it
     responses: dict[str, str] = field(default_factory=dict)  # attendee email -> accepted, tentative, needsAction
+    updated_at: Optional[datetime] = None  # Google's last change to the event (a time, an answer), naive UTC
 
     @property
     def is_inactive(self) -> bool:
         """Cancelled, or declined by the user whose calendar this is."""
         return self.status == "cancelled" or self.self_declined
+
+
+def _updated_at(raw: Any) -> Optional[datetime]:
+    try:
+        stamp = datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return stamp.astimezone(timezone.utc).replace(tzinfo=None) if stamp.tzinfo else stamp
 
 
 async def _refresh_token_if_needed(token_data: dict, client_id: str, client_secret: str, force: bool = False) -> dict:
@@ -188,6 +197,7 @@ def _parse_event(raw: dict, *, keep_inactive: bool = False) -> Optional[Calendar
         html_link=raw.get("htmlLink", ""),
         self_declined=self_declined,
         responses={a["email"].lower().strip(): str(a.get("responseStatus") or "") for a in raw.get("attendees", []) if a.get("email")},
+        updated_at=_updated_at(raw.get("updated")),
     )
 
 

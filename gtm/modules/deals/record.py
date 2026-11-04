@@ -44,7 +44,7 @@ def _meddpicc(qualification: Any) -> Meddpicc:
         backed = read.get(key) if read_at is not None and (written is None or written <= read_at) else None
         dimensions.append(MeddpiccDimension(
             key=key, label=readiness.LABELS[key], level=levels[key], flag=matrix["flags"].get(key) or meddpicc.flag(levels[key], detail, now), scored=key in MEDDPICC_FIELDS,
-            supports=meddpicc.level(backed.get("supports")) if backed else None, supports_why=backed.get("why") if backed else None,
+            supports=meddpicc.level(backed.get("supports")) if backed else None, supports_why=backed.get("why") if backed else None, read_at=read_at if backed else None,
             supports_sources=[str(source) for source in backed.get("sources") or []] if backed else [],
             notes=detail.get("notes") if isinstance(detail.get("notes"), str) else None,
             summary=detail.get("summary") if isinstance(detail.get("summary"), str) else None,

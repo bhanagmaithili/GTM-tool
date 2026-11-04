@@ -4,11 +4,14 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { CommitmentViewDoneBy } from './commitmentViewDoneBy';
 import type { CommitmentViewDueAt } from './commitmentViewDueAt';
 import type { CommitmentViewOwner } from './commitmentViewOwner';
 import type { CommitmentViewSource } from './commitmentViewSource';
 
 export interface CommitmentView {
+  /** The email that kept it, when an email did. */
+  done_by?: CommitmentViewDoneBy;
   due_at: CommitmentViewDueAt;
   id: string;
   overdue: boolean;

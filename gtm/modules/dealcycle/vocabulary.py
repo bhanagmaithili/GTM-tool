@@ -47,6 +47,8 @@ MOMENTUM = (ON_TRACK, SLOWING, STALLED)
 
 # A draft's life. "needs_pricing" waits for John or Rakesh before the rep can send it (spec 33.3).
 DRAFT, NEEDS_PRICING, APPROVED, SENDING, SENT, SKIPPED, FAILED = "draft", "needs_pricing", "approved", "sending", "sent", "skipped", "failed"
+# Done by an email the rep sent from their own mailbox: not sent from here, and they can reopen it (dealcycle.emails).
+SENT_GMAIL = "sent_gmail"
 OPEN_DRAFTS = (DRAFT, NEEDS_PRICING)
 EMAIL, INVITE = "email", "invite"
 

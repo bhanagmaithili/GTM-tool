@@ -42,6 +42,7 @@ from app.services.zippy_tagging import BEACON_SENDING_DOMAINS
 from gtm.modules.mailboxes import privacy
 from gtm.modules.meetings import notetaker
 from gtm.platform import account_check
+from gtm.modules.dealcycle import emails as dealcycle_emails
 from gtm.modules.deals import documents as deal_documents
 from gtm.modules.deals.stakeholders import add_stakeholder
 from gtm.platform.domains import is_test_prospect
@@ -673,6 +674,7 @@ async def process_personal_emails(
         "emails_processed": 0,
         "emails_failed": 0,
         "documents_added": 0,
+        "deal_cycle_cleared": 0,
     }
     attachment_bytes: dict[tuple[str, str], bytes | None] = {}
 
@@ -802,7 +804,17 @@ async def process_personal_emails(
             )  # fmt: skip
         if deal_id and not private:
             touched_deal_ids.add(deal_id)
+            await _clear_what_it_did(activity)
         return True
+
+    async def _clear_what_it_did(activity: Activity) -> None:
+        """The deal-cycle draft, commitment or reminder this email completes, cleared with it as proof. Never fails the email."""
+        try:
+            async with session.begin_nested():
+                await session.flush()
+                stats["deal_cycle_cleared"] += len(await dealcycle_emails.on_email(session, activity.id, datetime.utcnow()))
+        except Exception:
+            logger.warning("deal cycle: clearing what %s completed failed", activity.email_message_id, exc_info=True)
 
     async def prospect_replied(msg: EmailMessage, contact_id: UUID | None, user_domain: str) -> bool:
         """A prospect (not a teammate) answering an email someone on the team sent."""

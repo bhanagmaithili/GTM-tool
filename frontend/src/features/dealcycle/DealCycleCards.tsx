@@ -5,6 +5,7 @@ import type { DealCycleView } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
 import { formatDate, formatRelative } from "@/shared/lib/format";
 import { Badge, Button, Card, CardBody, Field, Select, Textarea, toast } from "@/shared/ui";
+import { KeptByEmail } from "./EmailProof";
 
 /** What an agent writes can be a list or an object, or a list of either. */
 function readable(value: unknown): string {
@@ -69,7 +70,7 @@ export function UpdatesCard({ view, onChanged }: { view: DealCycleView; onChange
 
 export function CommitmentsCard({ view, onChanged }: { view: DealCycleView; onChanged: () => void }) {
   const open = view.commitments.filter((item) => item.status === "open");
-  if (!open.length) return null;
+  if (!open.length && !view.commitments.some((item) => item.done_by)) return null;
   return (
     <Card data-tour="deal-commitments">
       <Head title="Commitments" description="Ours become tasks. Theirs get a reminder draft on the day." />
@@ -96,6 +97,7 @@ export function CommitmentsCard({ view, onChanged }: { view: DealCycleView; onCh
           </li>
         ))}
       </ul>
+      <KeptByEmail view={view} />
     </Card>
   );
 }

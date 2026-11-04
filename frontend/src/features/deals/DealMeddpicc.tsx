@@ -3,7 +3,7 @@ import { Sparkles } from "lucide-react";
 import type { DealDetail, DealOptions, ItemCheck, MeddpiccDimension } from "@/shared/api/generated/model";
 import { cn } from "@/shared/lib/cn";
 import { formatRelative } from "@/shared/lib/format";
-import { InlineEdit, Segmented, Tag, Tooltip, type TagColor } from "@/shared/ui";
+import { Button, InlineEdit, Segmented, Tag, Tooltip, type TagColor } from "@/shared/ui";
 import { MeddpiccStagePanel } from "./MeddpiccStagePanel";
 import { LEVEL_NAMES, askedLine, definitionOf, levelChoices, useReadiness } from "./readiness";
 import type { SaveDeal } from "./useDealPatch";
@@ -30,13 +30,22 @@ function BeaconRead({ dimension }: { dimension: MeddpiccDimension }) {
       <p className="flex items-start gap-1.5 text-xs text-fg-muted">
         <Sparkles aria-hidden className="mt-0.5 size-3 shrink-0 text-accent" />
         <span>
-          Beacon AI: the notes back <span className="font-medium text-fg">{LEVEL_NAMES[dimension.supports]}</span>. {dimension.supports_why}
+          Beacon AI{dimension.read_at ? `, ${formatRelative(dimension.read_at)}` : ""}: the notes back <span className="font-medium text-fg">{LEVEL_NAMES[dimension.supports]}</span>. {dimension.supports_why}
           {where}
         </span>
       </p>
     );
   }
-  if (!dimension.ai_reason) return null;
+  if (!dimension.ai_reason) {
+    // Written on, but no read speaks to it yet: say so, rather than nothing (ABBYY, 4 Nov).
+    if (!(dimension.notes || dimension.summary || dimension.level > 0)) return null;
+    return (
+      <p className="flex items-start gap-1.5 text-xs text-fg-muted">
+        <Sparkles aria-hidden className="mt-0.5 size-3 shrink-0 text-accent" />
+        <span>Beacon AI hasn&apos;t read this item since it last changed. It reads it when a stage move asks for it, or the next morning.</span>
+      </p>
+    );
+  }
   return (
     <p className="flex items-start gap-1.5 text-xs text-fg-muted">
       <Sparkles aria-hidden className="mt-0.5 size-3 shrink-0 text-accent" />
@@ -72,6 +81,15 @@ function Dimension({ dimension, asked, options, canEdit, save }: DimensionProps)
         )}
       </div>
       {asked ? <p className={cn("text-xs font-medium", asked.state === "ok" ? "text-success" : "text-warning")}>{askedLine(asked)}</p> : null}
+      {canEdit && dimension.level === 0 && (dimension.notes || dimension.summary) ? (
+        // Writing on an item doesn't set its level, and only the AE does (P0, 4 Nov: deals held with Pain written but no level).
+        <p className="flex flex-wrap items-center gap-2 text-xs text-warning" data-tour={`meddpicc-${dimension.key}-set-level`}>
+          It has notes but no level yet, so stage moves don't count it.
+          <Button size="xs" onClick={() => void save({ qualification: { meddpicc: { [dimension.key]: 1 }, meddpicc_reviewed_at: new Date().toISOString() } }).catch(() => undefined)}>
+            Set to {levels[1]?.label ?? LEVEL_NAMES[1]}
+          </Button>
+        </p>
+      ) : null}
       {hint ? <p className="text-xs text-fg-muted">{hint}</p> : null}
       {meaning ? <p className="text-xs text-fg-subtle">{LEVEL_NAMES[dimension.level]} means: {meaning}</p> : null}
       <div>

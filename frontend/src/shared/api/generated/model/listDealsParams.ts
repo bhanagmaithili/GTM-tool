@@ -44,7 +44,7 @@ close?: ListDealsCloseItem[];
 close_month?: string | null;
 next_step?: ListDealsNextStepItem[];
 /**
- * No touch for 7+, 14+ or 30+ days, or none ever.
+ * No touch for 7+, 14+ or 30+ days, none ever, or the card's tag (Engaged, Gone quiet, Chasing, Cooling). Any one chosen matches.
  */
 activity?: ListDealsActivityItem[];
 /**
