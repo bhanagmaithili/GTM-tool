@@ -6,8 +6,11 @@
  */
 import type { ContactReviewBuyingRole } from './contactReviewBuyingRole';
 import type { ContactReviewDecision } from './contactReviewDecision';
+import type { ContactReviewReason } from './contactReviewReason';
 
 export interface ContactReview {
   buying_role?: ContactReviewBuyingRole;
   decision?: ContactReviewDecision;
+  /** Why they're rejected, if you want to say. */
+  reason?: ContactReviewReason;
 }

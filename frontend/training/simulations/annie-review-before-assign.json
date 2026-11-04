@@ -1,0 +1,75 @@
+{
+  "id": "annie-review-before-assign",
+  "title": "Review prospects before you assign",
+  "personas": [
+    "annie",
+    "admin"
+  ],
+  "feature": "account_backlog",
+  "spec_sections": [
+    "51"
+  ],
+  "release": "v4.27-review",
+  "version": "v4.27-review",
+  "duration_min": 3,
+  "sandbox": "review_before_assign_v1",
+  "routes": [
+    "/sales-sourcing"
+  ],
+  "summary": "An account's waiting prospects are yours to decide before it goes to a rep, so the rep gets a clean list.",
+  "learned": [
+    "Where \"N prospects need your review\" shows",
+    "Approving, rejecting with a reason, and changing a buying role",
+    "What Assign anyway does",
+    "Not a fit for an account that doesn't fit"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sales-sourcing?tab=backlog",
+      "target": "backlog-contacts-0",
+      "text": "Acme Payroll says \"3 prospects need your review\". Before an account is assigned, waiting prospects are yours to decide, and nobody else sees them as a to-do.",
+      "action": "click"
+    },
+    {
+      "id": "s2",
+      "target": "contacts-review",
+      "text": "Each one shows their title, buying role, why the agent picked them, and their email and LinkedIn. Change the buying role here if it's wrong.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "target": "contact-approve",
+      "text": "Approve makes them ready. Reject asks why, if you want to say, and keeps them out for 180 days.",
+      "action": "choose",
+      "choices": {
+        "approve": {
+          "label": "Approve",
+          "toast": {
+            "type": "success",
+            "text": "Lee Park is ready"
+          },
+          "then": "s4"
+        },
+        "reject": {
+          "label": "Reject",
+          "toast": {
+            "type": "info",
+            "text": "Lee Park is rejected"
+          },
+          "then": "s4"
+        }
+      }
+    },
+    {
+      "id": "s4",
+      "text": "Assign tells you if any are still waiting: \"3 prospects are still waiting. Assign anyway?\". Anything you leave goes to the AE to decide, or the SDR when there's no AE.",
+      "action": "next"
+    },
+    {
+      "id": "s5",
+      "text": "An account that isn't a fit at all? Tick it and use Not a fit in the bulk bar. It's parked with your reason and its prospects are rejected with it. An admin can undo it.",
+      "action": "next"
+    }
+  ]
+}

@@ -54,6 +54,7 @@ class AccountContacts(BaseModel):
 class ContactReview(BaseModel):
     decision: Literal["approve", "reject"] | None = None
     buying_role: BuyingRole | None = None
+    reason: str | None = Field(None, max_length=500, description="Why they're rejected, if you want to say.")
 
 
 class AddContact(BaseModel):

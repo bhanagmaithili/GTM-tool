@@ -106,6 +106,7 @@ async def prospect_filters(
         campaign=campaign,
         zone_names=matched[0] if matched else None,
         zone_unknown=bool(matched and matched[1]),
+        viewer=actor,
     )
 
 
@@ -193,9 +194,22 @@ async def get_prospect_intel(prospect_id: uuid.UUID, session: DbSession, _actor:
 
 @router.post("/accounts/{account_id}/more-contacts", response_model=FindStarted, status_code=202)
 async def ask_for_more_contacts(account_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> FindStarted:
-    """Run the Prospecting Agent on this account again, leaving out the people it already has. Spends MoltSets credits,
-    and starts within a minute. New people arrive ready or waiting for review, like any prospecting result."""
+    """Retry prospecting: run the Prospecting Agent on this account again, passing in the people it already has and the rejected.
+    For the account's AE or SDR and admins; one retry per account per rep unless an admin allows another. Spends MoltSets credits,
+    and the credit budgets apply. What it finds waits for the review of whoever asked."""
     return await more_contacts.ask(session, actor, account_id, utc_now_naive())
+
+
+@router.get("/accounts/{account_id}/retry", response_model=more_contacts.RetryState)
+async def get_prospecting_retry(account_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> more_contacts.RetryState:
+    """Whether you can run Retry prospecting on this account, and why not."""
+    return await more_contacts.state(session, actor, account_id, utc_now_naive())
+
+
+@router.post("/accounts/{account_id}/retry/allow", response_model=more_contacts.RetryState)
+async def allow_prospecting_retry(account_id: uuid.UUID, body: more_contacts.AllowRetry, session: DbSession, actor: CurrentActor) -> more_contacts.RetryState:
+    """An admin lets this rep run Retry prospecting once more on the account."""
+    return await more_contacts.allow_more(session, actor, account_id, body.user_id, utc_now_naive())
 
 
 class ProspectIds(BaseModel):
@@ -205,12 +219,13 @@ class ProspectIds(BaseModel):
 class ProspectBulkReview(BaseModel):
     ids: list[uuid.UUID] = Field(min_length=1, max_length=200)
     decision: Literal["approve", "reject"]
+    reason: str | None = Field(None, max_length=500, description="Why they're rejected, if you want to say.")
 
 
 @router.post("/review", response_model=decide.Reviewed)
 async def review_prospects(body: ProspectBulkReview, session: DbSession, actor: CurrentActor) -> decide.Reviewed:
     """Approve or reject several people at once. Anyone you can't review is counted as skipped. Replace spends credits, so it's one person at a time."""
-    return await decide.review_many(session, actor, body.ids, body.decision, utc_now_naive())
+    return await decide.review_many(session, actor, body.ids, body.decision, utc_now_naive(), reason=body.reason)
 
 
 @router.post("/fix-contacts", response_model=FindStarted, status_code=202)
@@ -221,12 +236,14 @@ async def fix_prospect_contacts(body: ProspectIds, session: DbSession, actor: Cu
 
 class ProspectReview(BaseModel):
     decision: Literal["approve", "reject", "replace"]
+    reason: str | None = Field(None, max_length=500, description="Why they're rejected, if you want to say.")
+    buying_role: str | None = Field(None, description="Change their buying role as you decide: economic_buyer, champion, second_budget, signer or adjacent.")
 
 
 @router.post("/{prospect_id}/review", response_model=FindStarted)
 async def review_prospect(prospect_id: uuid.UUID, body: ProspectReview, session: DbSession, actor: CurrentActor) -> FindStarted:
     """Answer "Waiting for review". Replace rejects them and looks for someone else at the account, which spends MoltSets credits."""
-    return await decide.review(session, actor, prospect_id, body.decision, utc_now_naive())
+    return await decide.review(session, actor, prospect_id, body.decision, utc_now_naive(), reason=body.reason, buying_role=body.buying_role)
 
 
 @router.post("/{prospect_id}/find-email", response_model=FindStarted, status_code=202)

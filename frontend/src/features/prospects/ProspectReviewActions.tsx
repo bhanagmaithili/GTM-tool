@@ -13,7 +13,7 @@ interface Props {
   ownerId?: string | null;
 }
 
-/** "Waiting for review" answered where it's said: whoever prospected them, or a reviewer. */
+/** "Waiting for review" answered where it's said: whoever decides them, or a reviewer. */
 export function ProspectReviewActions({ prospectId, sdrId, ownerId }: Props) {
   const queryClient = useQueryClient();
   const { data: me } = useMe();
@@ -21,7 +21,8 @@ export function ProspectReviewActions({ prospectId, sdrId, ownerId }: Props) {
   const [replacing, setReplacing] = useState(false);
   if (!me || me.impersonated_by) return null;
   const reviewer = me.is_admin || me.capabilities.includes("review_sales_sourcing") || me.capabilities.includes("review_partner_sourcing");
-  if (!reviewer && me.id !== (sdrId ?? ownerId)) return null;
+  // The rows listed for review are already the ones this person decides (spec 51.4); elsewhere it's the AE, else the SDR.
+  if (!reviewer && me.id !== (ownerId ?? sdrId)) return null;
   const decide = async (decision: ProspectReviewDecision) => {
     setBusy(decision);
     try {

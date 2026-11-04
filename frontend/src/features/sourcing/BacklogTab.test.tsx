@@ -3,12 +3,14 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { BacklogOverview, BacklogPage, BacklogRow } from "@/shared/api/generated/model";
+import { ApiError } from "@/shared/api/http";
 import { TooltipProvider } from "@/shared/ui";
 import { BacklogTab } from "./BacklogTab";
 
 const state = vi.hoisted(() => ({ overview: null as BacklogOverview | null, page: null as BacklogPage | null, assign: vi.fn(), snooze: vi.fn(), dismiss: vi.fn() }));
 
 vi.mock("./AccountPanel", () => ({ AccountPanel: ({ accountId }: { accountId: string | null }) => (accountId ? <p>Panel for {accountId}</p> : null) }));
+vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: undefined }) }));
 vi.mock("./useRefreshSourcing", () => ({ useRefreshSourcing: () => vi.fn(), reportResult: vi.fn(), reportError: vi.fn() }));
 vi.mock("@/shared/api/generated/team/team", () => ({ useListTeamMembers: () => ({ data: [{ id: "u1", name: "Ada", role: "ae" }] }) }));
 vi.mock("@/shared/api/generated/intent/intent", () => ({ resolveIntentAlert: vi.fn(), snoozeIntentAlert: vi.fn() }));
@@ -53,8 +55,20 @@ describe("Account Backlog", () => {
     show();
     fireEvent.click(within(rowOf("Acme")).getByRole("button", { name: "Assign to AE" }));
     fireEvent.click(await screen.findByText("Ada"));
-    await waitFor(() => expect(state.assign).toHaveBeenCalledWith({ ids: ["a"], ae_id: "u1" }));
+    await waitFor(() => expect(state.assign).toHaveBeenCalledWith({ ids: ["a"], ae_id: "u1", assign_anyway: false }));
     expect(screen.queryByText("Panel for a")).toBeNull();
+  });
+
+  it("asks before assigning an account with prospects still waiting, and Assign anyway goes ahead (spec 51.2)", async () => {
+    state.page = { items: [account({ contacts_pending: 3, contacts_ready: 2, contacts_state: "done" })], total: 1, limit: 50, offset: 0 };
+    state.assign.mockReset().mockRejectedValueOnce(new ApiError(409, "Conflict", "3 prospects are still waiting. Assign anyway?")).mockResolvedValue({ changed: 1, skipped: [] });
+    show();
+    expect(screen.getByText("3 prospects need your review")).toBeInTheDocument();
+    fireEvent.click(within(rowOf("Acme")).getByRole("button", { name: "Assign to AE" }));
+    fireEvent.click(await screen.findByText("Ada"));
+    expect(await screen.findByText("3 prospects are still waiting. Assign anyway?")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Assign anyway" }));
+    await waitFor(() => expect(state.assign).toHaveBeenLastCalledWith({ ids: ["a"], ae_id: "u1", assign_anyway: true }));
   });
 
   it("snoozes and dismisses one account from its row, naming it", async () => {

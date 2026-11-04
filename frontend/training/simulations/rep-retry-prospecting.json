@@ -1,0 +1,45 @@
+{
+  "id": "rep-retry-prospecting",
+  "title": "Retry prospecting",
+  "personas": [
+    "ae",
+    "sdr"
+  ],
+  "feature": "accounts",
+  "spec_sections": [
+    "51.3",
+    "51.4"
+  ],
+  "release": "v4.27-review",
+  "version": "v4.27-review",
+  "duration_min": 2,
+  "sandbox": "retry_prospecting_v1",
+  "routes": [
+    "/accounts/10000000-0000-4000-8000-000000000000"
+  ],
+  "summary": "When an account you own needs more people, Retry prospecting looks once more, and what it finds waits for you.",
+  "learned": [
+    "Where Retry prospecting is",
+    "What it costs and how often you can run it",
+    "Why waiting prospects now show only to you"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/accounts/10000000-0000-4000-8000-000000000000",
+      "target": "account-tabs",
+      "text": "On an account you own, the account menu has Retry prospecting. It runs the Prospecting Agent again, passing in everyone already here and anyone rejected, so only new people come back.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "It uses MoltSets credits, so it's one retry per account unless an admin allows another, and the credit budgets can stop it. The dialog says how many you've used.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "text": "What it finds waits for your review, whatever their role, and never goes back to Annie. My day's \"Prospects awaiting review\" and the Waiting for review filter now show only the prospects you decide.",
+      "action": "next"
+    }
+  ]
+}

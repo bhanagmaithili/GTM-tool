@@ -13,13 +13,15 @@ from gtm.modules.migration import guards
 from gtm.modules.migration.models import MigrationSettingsRecord
 from gtm.modules.prospect_runs import batches, queueing
 from gtm.modules.prospect_runs.schemas import FindStarted
-from gtm.modules.prospect_runs.vocabulary import REJECT_SUPPRESS_DAYS
+from gtm.modules.prospect_runs.vocabulary import BUYING_ROLES, REJECT_SUPPRESS_DAYS
+from gtm.modules.prospects import deciders
+from gtm.modules.prospects.commands import mark_provenance
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.platform.auth import Actor
 from gtm.platform.audit import bind_actor
-from gtm.platform.errors import Conflict, Forbidden, NotFound
+from gtm.platform.errors import Conflict, Forbidden, NotFound, Unprocessable
 
-REVIEWING = ("review_sales_sourcing", "review_partner_sourcing")
+REVIEWING = deciders.REVIEWING
 # Bulk lookups spend credits, so they go in small, deliberate batches, ten accounts to a run as the migration's do.
 FIX_AT_ONCE = 50
 ACCOUNTS_TO_A_RUN = 10
@@ -32,16 +34,12 @@ class Reviewed(BaseModel):
 
 
 def _is_reviewer(actor: Actor) -> bool:
-    return not actor.impersonated_by and (actor.is_admin or any(actor.can(capability) for capability in REVIEWING))
+    return deciders.is_reviewer(actor)
 
 
-def may_review(actor: Actor, contact: ProspectRecord) -> bool:
-    """Whoever prospected them: their SDR, or their AE when there's no SDR. And anyone whose job is reviewing."""
-    if actor.impersonated_by:
-        return False
-    if actor.is_admin or any(actor.can(capability) for capability in REVIEWING):
-        return True
-    return actor.user_id == (contact.sdr_id or contact.assigned_to_id)
+def may_review(actor: Actor, contact: ProspectRecord, account: AccountRecord | None = None) -> bool:
+    """Whoever decides them (prospects/deciders.py, spec 51.4), and anyone whose job is reviewing."""
+    return deciders.may_review(actor, contact, account)
 
 
 async def _contact(session: AsyncSession, prospect_id: uuid.UUID) -> ProspectRecord:
@@ -51,19 +49,28 @@ async def _contact(session: AsyncSession, prospect_id: uuid.UUID) -> ProspectRec
     return contact
 
 
-async def review(session: AsyncSession, actor: Actor, prospect_id: uuid.UUID, decision: str, now: datetime) -> FindStarted:
+async def review(
+    session: AsyncSession, actor: Actor, prospect_id: uuid.UUID, decision: str, now: datetime, *, reason: str | None = None, buying_role: str | None = None
+) -> FindStarted:
     contact = await _contact(session, prospect_id)
-    if not may_review(actor, contact):
-        raise Forbidden("Reviewing them is for their SDR, or their AE when there's no SDR, and for reviewers.")
+    account = await session.get(AccountRecord, contact.company_id) if contact.company_id else None
+    if not may_review(actor, contact, account):
+        raise Forbidden("Reviewing them is for the account's AE (its SDR when there's no AE), the rep whose retry found them, and reviewers.")
     if contact.do_not_contact:
         raise Conflict("This person asked not to be contacted, so they stay out.")
+    if buying_role is not None and buying_role not in BUYING_ROLES:
+        raise Unprocessable(f"The buying role is one of {', '.join(BUYING_ROLES)}.")
     await bind_actor(session, actor.user_id)
     contact.updated_at = now
+    if buying_role is not None and buying_role != contact.buying_role:
+        contact.buying_role = buying_role
+        mark_provenance(contact, ["buying_role"], "manual", by=actor.user_id)
     if decision == "approve":
-        contact.prospect_status, contact.prospect_suppressed_until = "ready", None
+        contact.prospect_status, contact.prospect_suppressed_until, contact.rejected_reason = "ready", None, None
         await session.commit()
         return FindStarted(queued=False, detail="Approved. Campaigns can include them now.")
     contact.prospect_status, contact.prospect_suppressed_until = "rejected", now.date() + timedelta(days=REJECT_SUPPRESS_DAYS)
+    contact.rejected_reason = " ".join((reason or "").split())[:2000] or None
     if decision == "reject" or contact.company_id is None:
         await session.commit()
         return FindStarted(queued=False, detail="Rejected. They get no campaign drafts.")
@@ -96,12 +103,12 @@ async def find_email(session: AsyncSession, actor: Actor, prospect_id: uuid.UUID
     return FindStarted(queued=run is not None, detail="Looking for their email. It shows here in a few minutes." if run else "Someone's already looking for their email.")
 
 
-async def review_many(session: AsyncSession, actor: Actor, prospect_ids: list[uuid.UUID], decision: str, now: datetime) -> Reviewed:
+async def review_many(session: AsyncSession, actor: Actor, prospect_ids: list[uuid.UUID], decision: str, now: datetime, *, reason: str | None = None) -> Reviewed:
     """The same answer for several people, by the same rule as one. Anyone it doesn't apply to is counted, not an error."""
     updated = skipped = 0
     for prospect_id in dict.fromkeys(prospect_ids):
         try:
-            await review(session, actor, prospect_id, decision, now)
+            await review(session, actor, prospect_id, decision, now, reason=reason)
             updated += 1
         except (Forbidden, Conflict, NotFound):
             skipped += 1

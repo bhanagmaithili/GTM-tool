@@ -11,7 +11,7 @@ export function ContactsCell({ row, tour }: { row: BacklogRow; tour?: string }) 
   return (
     <span className="flex flex-wrap items-center gap-1 whitespace-nowrap" data-tour={tour}>
       <span className="tabular-nums">{row.contacts_ready} ready</span>
-      {row.contacts_pending ? <Tag color="amber">{row.contacts_pending} to review</Tag> : null}
+      {row.contacts_pending ? <Tag color="amber">{row.contacts_pending === 1 ? "1 prospect needs your review" : `${row.contacts_pending} prospects need your review`}</Tag> : null}
       {row.contacts_thin ? <Badge tone="warning">Thin</Badge> : null}
     </span>
   );

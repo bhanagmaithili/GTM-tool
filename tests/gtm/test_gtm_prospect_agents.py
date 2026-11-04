@@ -127,12 +127,12 @@ async def test_asking_for_more_contacts_starts_one_run_and_spends_nothing_twice(
     rep = await make_user(db_session, role="sdr")
     token = token_for(rep, "sdr")
     await set_slot(db_session)
-    account = await make_account(db_session, name="Acme", domain="acme.com")
+    account = await make_account(db_session, name="Acme", domain="acme.com", sdr_id=rep)  # spec 51.3: the account's own AE or SDR
 
     first = await api.post(f"/api/v2/prospects/accounts/{account}/more-contacts", headers=bearer(token))
     assert first.status_code == 202 and first.json()["queued"] is True
     second = await api.post(f"/api/v2/prospects/accounts/{account}/more-contacts", headers=bearer(token))
-    assert second.status_code == 202 and second.json()["queued"] is False
+    assert second.status_code == 409 and "used your retry" in second.json()["detail"]  # one retry per account per rep
     runs = (await db_session.scalars(select(StudioRunRecord).where(StudioRunRecord.request["company_id"].astext == str(account)))).all()
     assert len(runs) == 1 and runs[0].request["mode"] == "new" and runs[0].started_by_id == rep
 

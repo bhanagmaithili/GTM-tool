@@ -2,13 +2,14 @@ import { keepPreviousData } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
-import { approveSourcedAccounts, routeSourcedAccountsToPartnerships, useGetSourcingQueueFacets, useListSourcingQueue } from "@/shared/api/generated/sourcing/sourcing";
+import { approveSourcedAccounts, ignoreSourcedAccounts, routeSourcedAccountsToPartnerships, useGetSourcingQueueFacets, useListSourcingQueue } from "@/shared/api/generated/sourcing/sourcing";
 import type { ListSourcingQueueSection, MotionOverview, QueueRow } from "@/shared/api/generated/model";
 import { cn } from "@/shared/lib/cn";
 import { pickColumns, resolveColumns, type ColumnLayout } from "@/shared/lib/columns";
-import { useCan } from "@/shared/session/me";
+import { useCan, useMe } from "@/shared/session/me";
 import { usePreference } from "@/shared/session/preferences";
 import { Button, ColumnChooser, DataTable, EmptyState, Pagination } from "@/shared/ui";
+import { canMarkNotAFit, NotAFitDialog } from "@/features/accounts/NotAFitDialog";
 import { AccountAccordion } from "./AccountAccordion";
 import { canReview, verdictTint } from "./evidence";
 import { QUEUE_COLUMN_OPTIONS, queueColumns } from "./queueColumns";
@@ -29,6 +30,8 @@ export function ResearchQueue({ section, motion, ignoreDefaults }: { section: Li
   const [open, setOpen] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [dialog, setDialog] = useState<{ kind: "ignore" | "comment"; ids: string[]; reason?: IgnoreChoice } | null>(null);
+  const [notAFit, setNotAFit] = useState(false);
+  const { data: me } = useMe();
   const [busy, setBusy] = useState(false);
   const [layout, setLayout] = usePreference<ColumnLayout | null>("sourcing.columns", null);
   const refresh = useRefreshSourcing();
@@ -132,6 +135,11 @@ export function ResearchQueue({ section, motion, ignoreDefaults }: { section: Li
           <Button size="sm" onClick={() => setDialog({ kind: "comment", ids })}>
             Comment
           </Button>
+          {canMarkNotAFit(me) && section === "sales" ? (
+            <Button size="sm" onClick={() => setNotAFit(true)}>
+              Not a fit
+            </Button>
+          ) : null}
           <Button size="sm" variant="ghost" onClick={clear}>
             Clear
           </Button>
@@ -139,6 +147,17 @@ export function ResearchQueue({ section, motion, ignoreDefaults }: { section: Li
       ) : null}
       <IgnoreDialog ids={dialog?.kind === "ignore" ? dialog.ids : []} initialReason={dialog?.reason} defaults={ignoreDefaults} onClose={() => setDialog(null)} onDone={clear} />
       <CommentDialog ids={dialog?.kind === "comment" ? dialog.ids : []} onClose={() => setDialog(null)} onDone={clear} />
+      {/* Spec 51.5: each row closes as Ignored, not a fit; an account already in the CRM is also parked with its prospects rejected. */}
+      {notAFit ? (
+      <NotAFitDialog
+        open
+        accountIds={(query.data?.items ?? []).filter((row) => selected.has(row.id) && row.company_id).map((row) => row.company_id as string)}
+        count={ids.length}
+        onClose={() => setNotAFit(false)}
+        onDone={clear}
+        also={async (reason) => void (await ignoreSourcedAccounts({ ids, reason: "not_a_fit", comment: reason }))}
+      />
+      ) : null}
     </>
   );
 }

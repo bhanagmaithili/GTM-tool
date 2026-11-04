@@ -56,7 +56,8 @@ export function approveParts(item: Approval): RowParts {
   if (kind === "prospects_review") {
     const { count, mine } = item.source;
     const words = `${count} ${count === 1 ? "prospect" : "prospects"} waiting for review`;
-    return { kind, mark: clipboard, title: words, subtitle: mine ? "On your accounts: they get no campaign drafts until someone says yes" : "Across the team", primary: review(`/prospects?prospect_status=pending_review${mine ? "&mine=1" : "&mine=0"}`), label: words };
+    // Spec 51.4: the server counts and lists only the prospects this person decides.
+    return { kind, mark: clipboard, title: words, subtitle: mine ? "Yours to decide: they get no campaign drafts until you say yes" : "On accounts nobody owns yet: review them before you assign", primary: review("/prospects?prospect_status=pending_review&mine=0"), label: words };
   }
   if (kind === "to_fix") {
     const { title, subtitle, to, action } = item.source;

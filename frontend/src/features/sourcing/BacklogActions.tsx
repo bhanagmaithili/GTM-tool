@@ -6,6 +6,7 @@ import { resolveIntentAlert, snoozeIntentAlert } from "@/shared/api/generated/in
 import { assignSourcedAccounts, dismissSourcedAccounts, snoozeSourcedAccounts } from "@/shared/api/generated/sourcing/sourcing";
 import type { ActionItem, ReviewResult } from "@/shared/api/generated/model";
 import { useListTeamMembers } from "@/shared/api/generated/team/team";
+import { isApiError } from "@/shared/api/http";
 import { updateDeal } from "@/shared/api/legacy";
 import { formatNumber } from "@/shared/lib/format";
 import { Button, Card, Dialog, Field, Input, PersonPicker, Popover, PopoverContent, PopoverTrigger, Tag, Textarea, toast } from "@/shared/ui";
@@ -28,8 +29,11 @@ export function AssignButton({ ids, dealId, label, variant, onDone }: { ids: str
   const refresh = useRefreshSourcing();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const assign = async (aeId: string | null) => {
+  // Spec 51.2: prospects still waiting for review. Annie normally clears them first; anything left goes to the AE.
+  const [waiting, setWaiting] = useState<{ aeId: string; message: string } | null>(null);
+  const assign = async (aeId: string | null, anyway = false) => {
     setOpen(false);
+    setWaiting(null);
     if (!aeId) return;
     setBusy(true);
     try {
@@ -38,27 +42,52 @@ export function AssignButton({ ids, dealId, label, variant, onDone }: { ids: str
         await updateDeal(dealId, { assigned_to_id: aeId });
         toast.success(`${name} now owns this deal`);
       } else {
-        reportResult(await assignSourcedAccounts({ ids, ae_id: aeId }), (count) => `${name} now has ${plural(count)}`);
+        reportResult(await assignSourcedAccounts({ ids, ae_id: aeId, assign_anyway: anyway }), (count) => `${name} now has ${plural(count)}`);
       }
       onDone();
       refresh();
     } catch (error) {
-      reportError(error, "Couldn't assign that");
+      if (!dealId && isApiError(error) && error.status === 409) setWaiting({ aeId, message: error.message });
+      else reportError(error, "Couldn't assign that");
     } finally {
       setBusy(false);
     }
   };
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button size="sm" variant={variant} disabled={busy}>
-          {label}
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent side="top" className="w-60">
-        <PersonPicker people={team} preferRole="ae" allowUnassigned={false} onPick={assign} />
-      </PopoverContent>
-    </Popover>
+    <>
+      <WaitingDialog message={waiting?.message ?? null} onClose={() => setWaiting(null)} onAnyway={() => waiting && void assign(waiting.aeId, true)} />
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <Button size="sm" variant={variant} disabled={busy}>
+            {label}
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent side="top" className="w-60">
+          <PersonPicker people={team} preferRole="ae" allowUnassigned={false} onPick={(aeId) => void assign(aeId)} />
+        </PopoverContent>
+      </Popover>
+    </>
+  );
+}
+
+function WaitingDialog({ message, onClose, onAnyway }: { message: string | null; onClose: () => void; onAnyway: () => void }) {
+  return (
+    <Dialog
+      open={message !== null}
+      onOpenChange={(next) => !next && onClose()}
+      title="Prospects still waiting"
+      description="Approve or reject them on the account first, or assign anyway and the AE decides them."
+      footer={
+        <>
+          <Button onClick={onClose}>Review first</Button>
+          <Button variant="primary" onClick={onAnyway}>
+            Assign anyway
+          </Button>
+        </>
+      }
+    >
+      <p className="text-sm text-fg">{message}</p>
+    </Dialog>
   );
 }
 

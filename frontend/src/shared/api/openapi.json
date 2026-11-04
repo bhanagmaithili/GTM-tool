@@ -4832,6 +4832,20 @@
         "title": "AliasOptions",
         "type": "object"
       },
+      "AllowRetry": {
+        "properties": {
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id"
+        ],
+        "title": "AllowRetry",
+        "type": "object"
+      },
       "AlsoSales": {
         "description": "The line \"Also a sales account: AE <name>, deal <stage>\", for partner users only.",
         "properties": {
@@ -4911,6 +4925,12 @@
             "format": "uuid",
             "title": "Ae Id",
             "type": "string"
+          },
+          "assign_anyway": {
+            "default": false,
+            "description": "Assign even with prospects still waiting for review; the AE decides them.",
+            "title": "Assign Anyway",
+            "type": "boolean"
           },
           "ids": {
             "items": {
@@ -8970,6 +8990,19 @@
               }
             ],
             "title": "Decision"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why they're rejected, if you want to say.",
+            "title": "Reason"
           }
         },
         "title": "ContactReview",
@@ -18739,6 +18772,182 @@
         "title": "Holiday",
         "type": "object"
       },
+      "IcpState": {
+        "properties": {
+          "check": {
+            "anyOf": [
+              {
+                "enum": [
+                  "needed",
+                  "checking",
+                  "done",
+                  "failed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "needed until it has a verdict; None for accounts from before spec 51 or from Sales Sourcing.",
+            "title": "Check"
+          },
+          "checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "gated": {
+            "description": "True while it needs a verdict: no prospecting, and none of its people in a queue.",
+            "title": "Gated",
+            "type": "boolean"
+          },
+          "motion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motion"
+          },
+          "not_a_fit": {
+            "description": "Parked as Not a fit with this reason, undoable by an admin.",
+            "title": "Not A Fit",
+            "type": "boolean"
+          },
+          "not_a_fit_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Not A Fit Reason"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "tier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tier"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verdict"
+          }
+        },
+        "required": [
+          "check",
+          "gated",
+          "verdict",
+          "motion",
+          "tier",
+          "reason",
+          "checked_at",
+          "not_a_fit",
+          "not_a_fit_reason"
+        ],
+        "title": "IcpState",
+        "type": "object"
+      },
+      "IcpVerdictIn": {
+        "properties": {
+          "motion": {
+            "anyOf": [
+              {
+                "enum": [
+                  "M1",
+                  "M2",
+                  "M3",
+                  "M4",
+                  "M5"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motion"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "tier": {
+            "anyOf": [
+              {
+                "enum": [
+                  "A",
+                  "B",
+                  "C"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tier"
+          },
+          "verdict": {
+            "enum": [
+              "Target",
+              "Needs review",
+              "Non-target"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "verdict"
+        ],
+        "title": "IcpVerdictIn",
+        "type": "object"
+      },
       "IgnoreAccounts": {
         "properties": {
           "comment": {
@@ -27467,6 +27676,72 @@
         "title": "NoRep",
         "type": "object"
       },
+      "NotAFitIn": {
+        "properties": {
+          "ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Ids",
+            "type": "array"
+          },
+          "reason": {
+            "description": "Why it isn't a fit. Its prospects are rejected with \"Account not a fit: <reason>\".",
+            "maxLength": 500,
+            "minLength": 5,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ids",
+          "reason"
+        ],
+        "title": "NotAFitIn",
+        "type": "object"
+      },
+      "NotAFitResult": {
+        "properties": {
+          "changed": {
+            "title": "Changed",
+            "type": "integer"
+          },
+          "prospects_rejected": {
+            "title": "Prospects Rejected",
+            "type": "integer"
+          },
+          "skipped": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Skipped"
+            },
+            "title": "Skipped",
+            "type": "array"
+          }
+        },
+        "required": [
+          "changed",
+          "prospects_rejected"
+        ],
+        "title": "NotAFitResult",
+        "type": "object"
+      },
+      "NotAFitUndone": {
+        "properties": {
+          "prospects_restored": {
+            "title": "Prospects Restored",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "prospects_restored"
+        ],
+        "title": "NotAFitUndone",
+        "type": "object"
+      },
       "NotetakerNote": {
         "description": "A notetaker's notes, from the email it sent someone after the call (gtm.modules.meetings.notetaker).",
         "properties": {
@@ -32811,6 +33086,19 @@
             "minItems": 1,
             "title": "Ids",
             "type": "array"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why they're rejected, if you want to say.",
+            "title": "Reason"
           }
         },
         "required": [
@@ -34420,6 +34708,18 @@
       },
       "ProspectReview": {
         "properties": {
+          "buying_role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Change their buying role as you decide: economic_buyer, champion, second_budget, signer or adjacent.",
+            "title": "Buying Role"
+          },
           "decision": {
             "enum": [
               "approve",
@@ -34428,6 +34728,19 @@
             ],
             "title": "Decision",
             "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why they're rejected, if you want to say.",
+            "title": "Reason"
           }
         },
         "required": [
@@ -37577,6 +37890,42 @@
           "comment"
         ],
         "title": "ResumeBody",
+        "type": "object"
+      },
+      "RetryState": {
+        "properties": {
+          "allowed": {
+            "title": "Allowed",
+            "type": "integer"
+          },
+          "may": {
+            "description": "Whether this person can run Retry prospecting on the account now.",
+            "title": "May",
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why not, when they can't.",
+            "title": "Reason"
+          },
+          "used": {
+            "title": "Used",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "may",
+          "used",
+          "allowed"
+        ],
+        "title": "RetryState",
         "type": "object"
       },
       "ReviewComment": {
@@ -42248,6 +42597,24 @@
           "completed_at"
         ],
         "title": "SimulationStatus",
+        "type": "object"
+      },
+      "Skipped": {
+        "properties": {
+          "company": {
+            "title": "Company",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "company",
+          "reason"
+        ],
+        "title": "Skipped",
         "type": "object"
       },
       "SkippedAccount": {
@@ -50454,6 +50821,48 @@
         ]
       }
     },
+    "/api/v2/accounts/not-a-fit": {
+      "post": {
+        "description": "Bulk Not a fit (admins and Annie): parks each account with the reason and rejects its prospects, so they leave every queue.\nNothing is deleted. An account with a live deal is skipped and named.",
+        "operationId": "mark_accounts_not_a_fit",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotAFitIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotAFitResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mark Accounts Not A Fit",
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
     "/api/v2/accounts/options": {
       "get": {
         "operationId": "get_account_options",
@@ -51168,6 +51577,102 @@
         ]
       }
     },
+    "/api/v2/accounts/{account_id}/icp": {
+      "get": {
+        "description": "The account's own ICP verdict, whether it still needs one before it's prospected, and whether it's Not a fit.",
+        "operationId": "get_account_icp",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IcpState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Account Icp",
+        "tags": [
+          "accounts"
+        ]
+      },
+      "post": {
+        "description": "Set the verdict by hand (admins and Annie), while the Sourcing 3 qualifier is off. Non-target makes the account Not a fit\nand rejects its prospects with the reason.",
+        "operationId": "set_account_icp",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IcpVerdictIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IcpState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Account Icp",
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
     "/api/v2/accounts/{account_id}/meetings": {
       "get": {
         "description": "The account's meetings and its deals': what's coming up, and what happened at each call, with who was there, who\nspoke, tl;dv's notes, the next steps and the result. A recorded call shows once, as its calendar meeting.",
@@ -51207,6 +51712,50 @@
           }
         },
         "summary": "Get Account Meetings",
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
+    "/api/v2/accounts/{account_id}/not-a-fit/undo": {
+      "post": {
+        "description": "An admin undoes Not a fit: the account's status comes back, and so do the prospects it rejected, unless someone has decided them since.",
+        "operationId": "undo_account_not_a_fit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotAFitUndone"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Undo Account Not A Fit",
         "tags": [
           "accounts"
         ]
@@ -67905,7 +68454,7 @@
     },
     "/api/v2/prospects/accounts/{account_id}/more-contacts": {
       "post": {
-        "description": "Run the Prospecting Agent on this account again, leaving out the people it already has. Spends MoltSets credits,\nand starts within a minute. New people arrive ready or waiting for review, like any prospecting result.",
+        "description": "Retry prospecting: run the Prospecting Agent on this account again, passing in the people it already has and the rejected.\nFor the account's AE or SDR and admins; one retry per account per rep unless an admin allows another. Spends MoltSets credits,\nand the credit budgets apply. What it finds waits for the review of whoever asked.",
         "operationId": "ask_for_more_contacts",
         "parameters": [
           {
@@ -67942,6 +68491,104 @@
           }
         },
         "summary": "Ask For More Contacts",
+        "tags": [
+          "prospects"
+        ]
+      }
+    },
+    "/api/v2/prospects/accounts/{account_id}/retry": {
+      "get": {
+        "description": "Whether you can run Retry prospecting on this account, and why not.",
+        "operationId": "get_prospecting_retry",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetryState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Prospecting Retry",
+        "tags": [
+          "prospects"
+        ]
+      }
+    },
+    "/api/v2/prospects/accounts/{account_id}/retry/allow": {
+      "post": {
+        "description": "An admin lets this rep run Retry prospecting once more on the account.",
+        "operationId": "allow_prospecting_retry",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AllowRetry"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetryState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Allow Prospecting Retry",
         "tags": [
           "prospects"
         ]
@@ -71768,7 +72415,7 @@
     },
     "/api/v2/sourcing/backlog/assign": {
       "post": {
-        "description": "Give these to an AE now. The account's owner is written and the AE told within a minute.",
+        "description": "Give these to an AE now. The account's owner is written and the AE told within a minute. With prospects still waiting for review it answers 409 unless assign_anyway.",
         "operationId": "assign_sourced_accounts",
         "requestBody": {
           "content": {

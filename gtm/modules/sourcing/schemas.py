@@ -311,6 +311,7 @@ class SourcingBadges(BaseModel):
 
 class AssignAccounts(AccountIds):
     ae_id: uuid.UUID
+    assign_anyway: bool = Field(False, description="Assign even with prospects still waiting for review; the AE decides them.")
 
 
 class SnoozeAccounts(AccountIds):

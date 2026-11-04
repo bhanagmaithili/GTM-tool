@@ -24,6 +24,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AllowRetry,
   DeletedProspect,
   EngagementDetail,
   FindStarted,
@@ -45,6 +46,7 @@ import type {
   ProspectReview,
   ProspectSummary,
   RecordMeetings,
+  RetryState,
   Reviewed,
   TheirTime,
   ZoneCount
@@ -174,8 +176,9 @@ export function useListProspects<TData = Awaited<ReturnType<typeof listProspects
 
 
 /**
- * Run the Prospecting Agent on this account again, leaving out the people it already has. Spends MoltSets credits,
-and starts within a minute. New people arrive ready or waiting for review, like any prospecting result.
+ * Retry prospecting: run the Prospecting Agent on this account again, passing in the people it already has and the rejected.
+For the account's AE or SDR and admins; one retry per account per rep unless an admin allows another. Spends MoltSets credits,
+and the credit budgets apply. What it finds waits for the review of whoever asked.
  * @summary Ask For More Contacts
  */
 export const getAskForMoreContactsUrl = (accountId: string,) => {
@@ -242,6 +245,180 @@ export const useAskForMoreContacts = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getAskForMoreContactsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Whether you can run Retry prospecting on this account, and why not.
+ * @summary Get Prospecting Retry
+ */
+export const getGetProspectingRetryUrl = (accountId: string,) => {
+
+
+  
+
+  return `/api/v2/prospects/accounts/${accountId}/retry`
+}
+
+export const getProspectingRetry = async (accountId: string, options?: RequestInit): Promise<RetryState> => {
+  
+  return apiFetch<RetryState>(getGetProspectingRetryUrl(accountId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetProspectingRetryQueryKey = (accountId?: string,) => {
+    return [
+    `/api/v2/prospects/accounts/${accountId}/retry`
+    ] as const;
+    }
+
+    
+export const getGetProspectingRetryQueryOptions = <TData = Awaited<ReturnType<typeof getProspectingRetry>>, TError = HTTPValidationError>(accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectingRetry>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetProspectingRetryQueryKey(accountId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getProspectingRetry>>> = ({ signal }) => getProspectingRetry(accountId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(accountId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getProspectingRetry>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetProspectingRetryQueryResult = NonNullable<Awaited<ReturnType<typeof getProspectingRetry>>>
+export type GetProspectingRetryQueryError = HTTPValidationError
+
+
+export function useGetProspectingRetry<TData = Awaited<ReturnType<typeof getProspectingRetry>>, TError = HTTPValidationError>(
+ accountId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectingRetry>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProspectingRetry>>,
+          TError,
+          Awaited<ReturnType<typeof getProspectingRetry>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetProspectingRetry<TData = Awaited<ReturnType<typeof getProspectingRetry>>, TError = HTTPValidationError>(
+ accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectingRetry>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProspectingRetry>>,
+          TError,
+          Awaited<ReturnType<typeof getProspectingRetry>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetProspectingRetry<TData = Awaited<ReturnType<typeof getProspectingRetry>>, TError = HTTPValidationError>(
+ accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectingRetry>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Prospecting Retry
+ */
+
+export function useGetProspectingRetry<TData = Awaited<ReturnType<typeof getProspectingRetry>>, TError = HTTPValidationError>(
+ accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectingRetry>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetProspectingRetryQueryOptions(accountId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * An admin lets this rep run Retry prospecting once more on the account.
+ * @summary Allow Prospecting Retry
+ */
+export const getAllowProspectingRetryUrl = (accountId: string,) => {
+
+
+  
+
+  return `/api/v2/prospects/accounts/${accountId}/retry/allow`
+}
+
+export const allowProspectingRetry = async (accountId: string,
+    allowRetry: AllowRetry, options?: RequestInit): Promise<RetryState> => {
+  
+  return apiFetch<RetryState>(getAllowProspectingRetryUrl(accountId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      allowRetry,)
+  }
+);}
+
+
+
+
+export const getAllowProspectingRetryMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof allowProspectingRetry>>, TError,{accountId: string;data: AllowRetry}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof allowProspectingRetry>>, TError,{accountId: string;data: AllowRetry}, TContext> => {
+
+const mutationKey = ['allowProspectingRetry'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof allowProspectingRetry>>, {accountId: string;data: AllowRetry}> = (props) => {
+          const {accountId,data} = props ?? {};
+
+          return  allowProspectingRetry(accountId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AllowProspectingRetryMutationResult = NonNullable<Awaited<ReturnType<typeof allowProspectingRetry>>>
+    export type AllowProspectingRetryMutationBody = AllowRetry
+    export type AllowProspectingRetryMutationError = HTTPValidationError
+
+    /**
+ * @summary Allow Prospecting Retry
+ */
+export const useAllowProspectingRetry = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof allowProspectingRetry>>, TError,{accountId: string;data: AllowRetry}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof allowProspectingRetry>>,
+        TError,
+        {accountId: string;data: AllowRetry},
+        TContext
+      > => {
+
+      const mutationOptions = getAllowProspectingRetryMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

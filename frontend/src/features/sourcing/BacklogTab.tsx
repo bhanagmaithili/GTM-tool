@@ -6,7 +6,9 @@ import { useEffect, useMemo, useState } from "react";
 import { useGetSourcingBacklogOverview, useListSourcingBacklog } from "@/shared/api/generated/sourcing/sourcing";
 import type { BacklogRow, ListSourcingBacklogParams, ListSourcingBacklogSection } from "@/shared/api/generated/model";
 import { formatDay, formatNumber } from "@/shared/lib/format";
+import { useMe } from "@/shared/session/me";
 import { Badge, Button, DataTable, EmptyState, ErrorState, Pagination, SearchInput, Segmented, Select, Skeleton, Tag, Toolbar } from "@/shared/ui";
+import { canMarkNotAFit, NotAFitDialog } from "@/features/accounts/NotAFitDialog";
 import { AccountPanel } from "./AccountPanel";
 import { ActionItemsCard, AssignButton, BacklogRowActions, SetAsideDialog, type SetAside } from "./BacklogActions";
 import { ContactsCell, ThinAccountsCard } from "./BacklogContacts";
@@ -76,6 +78,8 @@ export function BacklogTab({ section }: { section: ListSourcingBacklogSection })
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [aside, setAside] = useState<{ ids: string[]; kind: SetAside; name?: string } | null>(null);
   const [open, setOpen] = useState<string | null>(null);
+  const [notAFit, setNotAFit] = useState(false);
+  const { data: me } = useMe();
   const overview = useGetSourcingBacklogOverview({ section }, { query: { refetchInterval: 60_000 } });
   const list = useListSourcingBacklog({ section, view, sort, q: q.trim() || undefined, limit: PAGE, offset }, { query: { placeholderData: keepPreviousData, refetchInterval: 60_000 } });
   useEffect(() => {
@@ -163,12 +167,18 @@ export function BacklogTab({ section }: { section: ListSourcingBacklogSection })
           <Button size="sm" onClick={() => setAside({ ids, kind: "dismiss" })}>
             Dismiss
           </Button>
+          {canMarkNotAFit(me) ? (
+            <Button size="sm" onClick={() => setNotAFit(true)}>
+              Not a fit
+            </Button>
+          ) : null}
           <Button size="sm" variant="ghost" onClick={clear}>
             Clear
           </Button>
         </div>
       ) : null}
       <SetAsideDialog ids={aside?.ids ?? []} name={aside?.name} kind={aside?.kind ?? null} onClose={() => setAside(null)} onDone={() => setSelected((before) => new Set([...before].filter((id) => !aside?.ids.includes(id))))} />
+      {notAFit ? <NotAFitDialog open accountIds={(list.data?.items ?? []).filter((row) => selected.has(row.id) && row.company_id).map((row) => row.company_id as string)} count={ids.length} onClose={() => setNotAFit(false)} onDone={clear} /> : null}
       <AccountPanel accountId={open} onClose={() => setOpen(null)} />
     </>
   );

@@ -13,6 +13,7 @@ from gtm.modules.accounts import repo, summary
 from gtm.modules.accounts.agents import sourcing_facts, sourcing_marks
 from gtm.modules.accounts.icp import Firmographics, score
 from gtm.modules.accounts.marketing import is_shared, may_edit
+from gtm.modules.accounts import icp_verdict
 from gtm.modules.accounts.models import AccountRecord, AccountStatusChange, SourcingBatch
 from gtm.modules.accounts.repo import AccountFilters, ListRow
 from gtm.modules.accounts.schemas import (
@@ -294,9 +295,9 @@ class NewAccount:
 
 
 async def create_accounts(
-    session: AsyncSession, actor: Actor, new_accounts: list[NewAccount], *, batch_label: str
+    session: AsyncSession, actor: Actor, new_accounts: list[NewAccount], *, batch_label: str, qualified: bool = False
 ) -> list[uuid.UUID]:
-    """Create accounts in one sourcing batch, skipping domains that already exist."""
+    """Create accounts in one sourcing batch, skipping domains that already exist. Unless they come with a verdict (Sales Sourcing), they need one first (spec 51)."""
     existing = await repo.find_by_domains(session, [a.domain for a in new_accounts])
     fresh = [a for a in new_accounts if a.domain.lower() not in existing]
     if not fresh:
@@ -332,6 +333,7 @@ async def create_accounts(
             use_case=[],
             created_at=now,
             updated_at=now,
+            icp_check=None if qualified else icp_verdict.NEEDED,
         )
         session.add(account)
         created.append(account.id)

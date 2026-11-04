@@ -7,6 +7,8 @@
 
 export interface AssignAccounts {
   ae_id: string;
+  /** Assign even with prospects still waiting for review; the AE decides them. */
+  assign_anyway?: boolean;
   /**
    * @minItems 1
    * @maxItems 200

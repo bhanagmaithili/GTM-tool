@@ -42,7 +42,7 @@ from gtm.modules.prospect_runs import planning as prospect_planning
 from gtm.modules.prospect_runs import results as prospect_results
 from gtm.modules.prospect_runs.vocabulary import SLOT as PROSPECT_SLOT
 from gtm.modules.prospect_runs.vocabulary import SLOTS as PROSPECT_SLOTS
-from gtm.modules.sourcing import backlog, connection, ingest, known, pacing, past_context, review, rework
+from gtm.modules.sourcing import backlog, connection, ingest, known, pacing, past_context, qualify, review, rework
 from gtm.modules.sourcing import settings as sourcing_settings
 from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
 from gtm.modules.sourcing.vocabulary import ACTIVE_RUN_STATES, MOTIONS, SCHEDULE_WINDOW_MINUTES, SECTION_OF, START_RETRY_SECONDS, TEST_RUN_DEFAULTS
@@ -153,6 +153,8 @@ async def _after_failure(session: AsyncSession, run: StudioRunRecord, now: datet
         await deal_cycle_intake.note_failure(session, run)
     elif run.job_slot in rework.SLOTS and not unknown_domains.is_lookup(run):
         await rework.note_failure(session, run, run.error, now)
+    elif run.job_slot == qualify.SLOT:
+        await qualify.note_failure(session, run)
 
 
 async def _payload_for(session: AsyncSession, run: StudioRunRecord, now: datetime) -> dict[str, Any]:
@@ -164,6 +166,8 @@ async def _payload_for(session: AsyncSession, run: StudioRunRecord, now: datetim
         return await (prospect_batches.build(session, run, now) if prospect_batches.is_batch(run) else prospect_payload.build(session, run, now))
     if unknown_domains.is_lookup(run):
         return unknown_domains.build(run)
+    if run.job_slot == qualify.SLOT:
+        return await qualify.build(session, run)
     if run.job_slot in DRAFTER_SLOTS.values():
         return await outreach_drafter.build(session, run, now)
     if run.job_slot in REPLY_SLOTS.values():
@@ -263,7 +267,7 @@ async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, ou
     if run.job_slot in PROSPECT_SLOTS:
         ending = prospect_batches.finish if prospect_batches.is_batch(run) else prospect_results.finish
     else:
-        ending = {INTENT_SLOT: intent_results.finish, event_sweeps.SLOT: event_sweeps.finish, **dict.fromkeys(DRAFTER_SLOTS.values(), outreach_drafter.finish), **dict.fromkeys(REPLY_SLOTS.values(), outreach_replies.finish), **dict.fromkeys(rework.SLOTS, rework.finish), **dict.fromkeys(DEAL_CYCLE_SLOTS, deal_cycle_intake.finish)}.get(run.job_slot)
+        ending = {INTENT_SLOT: intent_results.finish, event_sweeps.SLOT: event_sweeps.finish, qualify.SLOT: qualify.finish, **dict.fromkeys(DRAFTER_SLOTS.values(), outreach_drafter.finish), **dict.fromkeys(REPLY_SLOTS.values(), outreach_replies.finish), **dict.fromkeys(rework.SLOTS, rework.finish), **dict.fromkeys(DEAL_CYCLE_SLOTS, deal_cycle_intake.finish)}.get(run.job_slot)
     if ending is not None and not unknown_domains.is_lookup(run):
         await ending(session, run, status=status, output=output, error=error, now=now, partial=partial)
         return
@@ -389,6 +393,7 @@ async def tick(session: AsyncSession, studio: Studio | None = None, now: datetim
     await prospect_planning.plan_backlogged(session, current, allowed=schedule_allowed())
     outreach = await outreach_tick.run(session, current, allowed=schedule_allowed())
     reworks = await rework.plan(session, current)
+    await qualify.plan(session, current, allowed=schedule_allowed())
     await pacing.hold_over_limit(session, current)
     started = await _each(session, "queued", lambda run: _start(session, run, client, current), due_by=current)
     checked = await _each(session, "running", lambda run: _check_time(session, run, current), due_by=current)

@@ -1,0 +1,1781 @@
+{
+  "me": {
+    "role": "ae",
+    "is_admin": false,
+    "capabilities": [
+      "manage_own_pipeline"
+    ]
+  },
+  "reads": {
+    "/api/v2/accounts/summary": {
+      "total": 132,
+      "hot": 34,
+      "warm": 37,
+      "engaged": 0,
+      "unresolved_domains": 6,
+      "unenriched": 132,
+      "prospects": 1516,
+      "intent_hot": 19,
+      "intent_warm": 27,
+      "journey": [
+        {
+          "stage": "Unaware",
+          "count": 20
+        },
+        {
+          "stage": "Aware",
+          "count": 15
+        },
+        {
+          "stage": "Consideration",
+          "count": 19
+        },
+        {
+          "stage": "Opportunity",
+          "count": 22
+        },
+        {
+          "stage": "Customer",
+          "count": 21
+        }
+      ],
+      "never_touched": 28,
+      "researched": 0,
+      "target": 0,
+      "watch": 0,
+      "tier_a": 0,
+      "tier_b": 6,
+      "intent_high": 20
+    },
+    "/api/v2/accounts/options": {
+      "statuses": [
+        {
+          "value": "cold",
+          "label": "Cold"
+        },
+        {
+          "value": "in_progress",
+          "label": "In Progress"
+        },
+        {
+          "value": "meeting_booked",
+          "label": "Meeting Booked"
+        },
+        {
+          "value": "meeting_done",
+          "label": "Meeting Done"
+        },
+        {
+          "value": "in_pipeline",
+          "label": "In Pipeline"
+        },
+        {
+          "value": "not_a_fit",
+          "label": "Not a Fit"
+        },
+        {
+          "value": "dnd",
+          "label": "DND"
+        },
+        {
+          "value": "reach_out_later",
+          "label": "Reach Out Later"
+        }
+      ],
+      "tiers": [
+        {
+          "value": "hot",
+          "label": "Hot"
+        },
+        {
+          "value": "warm",
+          "label": "Warm"
+        },
+        {
+          "value": "monitor",
+          "label": "Monitor"
+        },
+        {
+          "value": "cold",
+          "label": "Cold"
+        }
+      ],
+      "dispositions": [
+        {
+          "value": "working",
+          "label": "Working"
+        },
+        {
+          "value": "interested",
+          "label": "Interested"
+        },
+        {
+          "value": "nurture",
+          "label": "Nurture"
+        },
+        {
+          "value": "not_interested",
+          "label": "Not Interested"
+        },
+        {
+          "value": "bad_fit",
+          "label": "Bad Fit"
+        },
+        {
+          "value": "do_not_target",
+          "label": "Do Not Target"
+        }
+      ],
+      "lanes": [
+        {
+          "value": "warm_intro",
+          "label": "Warm Intro"
+        },
+        {
+          "value": "event_follow_up",
+          "label": "Event Follow-up"
+        },
+        {
+          "value": "cold_operator",
+          "label": "Cold Operator"
+        },
+        {
+          "value": "cold_strategic",
+          "label": "Cold Strategic"
+        }
+      ],
+      "events": [
+        "TSIA World",
+        "PS Summit EU"
+      ],
+      "journey_stages": [
+        "Unaware",
+        "Aware",
+        "Consideration",
+        "Opportunity",
+        "Customer"
+      ],
+      "quiet_after_days": 14,
+      "continents": [
+        {
+          "value": "north_america",
+          "label": "North America"
+        },
+        {
+          "value": "europe",
+          "label": "Europe"
+        },
+        {
+          "value": "asia",
+          "label": "Asia"
+        },
+        {
+          "value": "australia",
+          "label": "Australia"
+        },
+        {
+          "value": "other",
+          "label": "Other"
+        }
+      ],
+      "verdicts": [
+        {
+          "value": "target",
+          "label": "Target"
+        },
+        {
+          "value": "watch",
+          "label": "Watch"
+        },
+        {
+          "value": "exclude",
+          "label": "Exclude"
+        }
+      ],
+      "opportunity_fields": []
+    },
+    "/api/v2/accounts": {
+      "items": [
+        {
+          "id": "10000000-0000-4000-8000-000000000000",
+          "name": "Northwind Networks",
+          "domain": "northwindnetworks.example",
+          "domain_unresolved": false,
+          "industry": "Procurement",
+          "headquarters": "Austin, USA",
+          "employee_count": 3500,
+          "funding_stage": "Public",
+          "icp_score": 45,
+          "icp_tier": "monitor",
+          "sourcing_tier": "B",
+          "sourcing_fit": 7,
+          "agent_intent_score": 6,
+          "agent_intent_trend": "up",
+          "high_intent_title": "Hiring spike: 4 implementation roles open",
+          "intent_score": 17,
+          "intent": "cold",
+          "journey_stage": "Unaware",
+          "account_status": "in_pipeline",
+          "disposition": null,
+          "recommended_outreach_lane": "cold_strategic",
+          "priority_tag": "P0",
+          "events": [
+            "TSIA World"
+          ],
+          "lead_origin": null,
+          "marketing_channel": null,
+          "shared": true,
+          "owner": {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "Alex Chen"
+          },
+          "sdr": {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "Sam Rivera"
+          },
+          "prospect_count": 19,
+          "enriched_at": null,
+          "created_at": "2026-11-01T03:44:30.302Z",
+          "updated_at": "2026-10-23T03:44:30.302Z",
+          "last_touch_at": "2026-10-28T03:44:30.302Z",
+          "held_for_rep_data": false,
+          "is_customer": false,
+          "open_deal": true
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000580",
+          "name": "Aperture Health",
+          "domain": "aperturehealth.example",
+          "domain_unresolved": false,
+          "industry": "Insurtech",
+          "headquarters": null,
+          "employee_count": 1364,
+          "funding_stage": "Public",
+          "icp_score": 84,
+          "icp_tier": "hot",
+          "sourcing_tier": null,
+          "sourcing_fit": null,
+          "agent_intent_score": 6,
+          "agent_intent_trend": "up",
+          "high_intent_title": "Public RFP for onboarding automation",
+          "intent_score": 95,
+          "intent": "hot",
+          "journey_stage": "Customer",
+          "account_status": "cold",
+          "disposition": null,
+          "recommended_outreach_lane": "cold_strategic",
+          "priority_tag": null,
+          "events": [
+            "TSIA World"
+          ],
+          "lead_origin": null,
+          "marketing_channel": null,
+          "shared": false,
+          "owner": {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "Alex Chen"
+          },
+          "sdr": {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "Sam Rivera"
+          },
+          "prospect_count": 9,
+          "enriched_at": null,
+          "created_at": "2026-08-29T03:44:30.302Z",
+          "updated_at": "2026-10-29T03:44:30.302Z",
+          "last_touch_at": "2026-08-15T03:44:30.302Z",
+          "held_for_rep_data": false,
+          "is_customer": false,
+          "open_deal": false
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000095",
+          "name": "Bluth Payroll",
+          "domain": "bluthpayroll.example",
+          "domain_unresolved": false,
+          "industry": "Construction",
+          "headquarters": "Austin, USA",
+          "employee_count": null,
+          "funding_stage": "Series D",
+          "icp_score": 55,
+          "icp_tier": "warm",
+          "sourcing_tier": null,
+          "sourcing_fit": null,
+          "agent_intent_score": 6,
+          "agent_intent_trend": "up",
+          "high_intent_title": null,
+          "intent_score": 81,
+          "intent": "hot",
+          "journey_stage": "Unaware",
+          "account_status": null,
+          "disposition": null,
+          "recommended_outreach_lane": "cold_strategic",
+          "priority_tag": null,
+          "events": [],
+          "lead_origin": null,
+          "marketing_channel": null,
+          "shared": false,
+          "owner": {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "Alex Chen"
+          },
+          "sdr": null,
+          "prospect_count": 17,
+          "enriched_at": null,
+          "created_at": "2026-05-25T03:44:30.302Z",
+          "updated_at": "2026-10-13T03:44:30.302Z",
+          "last_touch_at": "2026-07-30T03:44:30.302Z",
+          "held_for_rep_data": false,
+          "is_customer": false,
+          "open_deal": false
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000215",
+          "name": "Bluth HR",
+          "domain": "bluthhr.example",
+          "domain_unresolved": false,
+          "industry": "Construction",
+          "headquarters": "Paris, France",
+          "employee_count": null,
+          "funding_stage": "Series D",
+          "icp_score": 88,
+          "icp_tier": "hot",
+          "sourcing_tier": null,
+          "sourcing_fit": null,
+          "agent_intent_score": 6,
+          "agent_intent_trend": "up",
+          "high_intent_title": null,
+          "intent_score": 81,
+          "intent": "hot",
+          "journey_stage": "Opportunity",
+          "account_status": "meeting_booked",
+          "disposition": null,
+          "recommended_outreach_lane": "cold_strategic",
+          "priority_tag": null,
+          "events": [],
+          "lead_origin": null,
+          "marketing_channel": null,
+          "shared": false,
+          "owner": {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "Alex Chen"
+          },
+          "sdr": null,
+          "prospect_count": 17,
+          "enriched_at": null,
+          "created_at": "2026-05-17T03:44:30.302Z",
+          "updated_at": "2026-10-25T03:44:30.302Z",
+          "last_touch_at": "2026-10-24T03:44:30.302Z",
+          "held_for_rep_data": false,
+          "is_customer": false,
+          "open_deal": true
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000165",
+          "name": "Soylent Health",
+          "domain": "soylenthealth.example",
+          "domain_unresolved": false,
+          "industry": "Insurtech",
+          "headquarters": "Bangalore, India",
+          "employee_count": 764,
+          "funding_stage": "Public",
+          "icp_score": 0,
+          "icp_tier": "cold",
+          "sourcing_tier": null,
+          "sourcing_fit": null,
+          "agent_intent_score": 6,
+          "agent_intent_trend": "up",
+          "high_intent_title": null,
+          "intent_score": 71,
+          "intent": "hot",
+          "journey_stage": "Customer",
+          "account_status": "in_progress",
+          "disposition": null,
+          "recommended_outreach_lane": "cold_strategic",
+          "priority_tag": null,
+          "events": [],
+          "lead_origin": null,
+          "marketing_channel": null,
+          "shared": false,
+          "owner": {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "Alex Chen"
+          },
+          "sdr": {
+            "id": "00000000-0000-4000-8000-000000000013",
+            "name": "Lee Osei"
+          },
+          "prospect_count": 7,
+          "enriched_at": null,
+          "created_at": "2026-08-29T03:44:30.302Z",
+          "updated_at": "2026-10-29T03:44:30.302Z",
+          "last_touch_at": null,
+          "held_for_rep_data": false,
+          "is_customer": false,
+          "open_deal": false
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000710",
+          "name": "Harbor Software 710",
+          "domain": "harborsoftware710.example",
+          "domain_unresolved": false,
+          "industry": "Construction",
+          "headquarters": "Boston, USA",
+          "employee_count": 5636,
+          "funding_stage": "Public",
+          "icp_score": 0,
+          "icp_tier": "cold",
+          "sourcing_tier": null,
+          "sourcing_fit": null,
+          "agent_intent_score": 6,
+          "agent_intent_trend": "up",
+          "high_intent_title": "New VP Professional Services started",
+          "intent_score": 56,
+          "intent": "warm",
+          "journey_stage": null,
+          "account_status": "in_pipeline",
+          "disposition": null,
+          "recommended_outreach_lane": "cold_strategic",
+          "priority_tag": null,
+          "events": [],
+          "lead_origin": null,
+          "marketing_channel": null,
+          "shared": false,
+          "owner": {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "Alex Chen"
+          },
+          "sdr": {
+            "id": "00000000-0000-4000-8000-000000000014",
+            "name": "Noa Levi"
+          },
+          "prospect_count": 3,
+          "enriched_at": null,
+          "created_at": "2026-06-18T03:44:30.302Z",
+          "updated_at": "2026-10-17T03:44:30.302Z",
+          "last_touch_at": "2026-10-28T03:44:30.302Z",
+          "held_for_rep_data": false,
+          "is_customer": false,
+          "open_deal": true
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000255",
+          "name": "Bluth Labs",
+          "domain": "bluthlabs.example",
+          "domain_unresolved": false,
+          "industry": "Healthtech",
+          "headquarters": "Paris, France",
+          "employee_count": null,
+          "funding_stage": "Series B",
+          "icp_score": 38,
+          "icp_tier": "monitor",
+          "sourcing_tier": null,
+          "sourcing_fit": null,
+          "agent_intent_score": 6,
+          "agent_intent_trend": "up",
+          "high_intent_title": null,
+          "intent_score": 49,
+          "intent": "warm",
+          "journey_stage": null,
+          "account_status": "cold",
+          "disposition": null,
+          "recommended_outreach_lane": "cold_strategic",
+          "priority_tag": null,
+          "events": [],
+          "lead_origin": null,
+          "marketing_channel": null,
+          "shared": false,
+          "owner": {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "Alex Chen"
+          },
+          "sdr": {
+            "id": "00000000-0000-4000-8000-000000000014",
+            "name": "Noa Levi"
+          },
+          "prospect_count": 7,
+          "enriched_at": null,
+          "created_at": "2026-05-17T03:44:30.302Z",
+          "updated_at": "2026-10-15T03:44:30.302Z",
+          "last_touch_at": "2026-08-31T03:44:30.302Z",
+          "held_for_rep_data": false,
+          "is_customer": false,
+          "open_deal": false
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000420",
+          "name": "Aperture Logistics",
+          "domain": "aperturelogistics.example",
+          "domain_unresolved": false,
+          "industry": "PLM",
+          "headquarters": "Boston, USA",
+          "employee_count": 1276,
+          "funding_stage": "Series B",
+          "icp_score": 71,
+          "icp_tier": "warm",
+          "sourcing_tier": null,
+          "sourcing_fit": null,
+          "agent_intent_score": 6,
+          "agent_intent_trend": "up",
+          "high_intent_title": "New VP Professional Services started",
+          "intent_score": 43,
+          "intent": "warm",
+          "journey_stage": "Aware",
+          "account_status": "in_progress",
+          "disposition": null,
+          "recommended_outreach_lane": "cold_strategic",
+          "priority_tag": null,
+          "events": [],
+          "lead_origin": null,
+          "marketing_channel": null,
+          "shared": false,
+          "owner": {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "Alex Chen"
+          },
+          "sdr": {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "Sam Rivera"
+          },
+          "prospect_count": 23,
+          "enriched_at": null,
+          "created_at": "2026-05-09T03:44:30.302Z",
+          "updated_at": "2026-10-27T03:44:30.302Z",
+          "last_touch_at": "2026-11-01T03:44:30.302Z",
+          "held_for_rep_data": false,
+          "is_customer": false,
+          "open_deal": false
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000610",
+          "name": "Cyberdyne Health 610",
+          "domain": "cyberdynehealth610.example",
+          "domain_unresolved": false,
+          "industry": "Procurement",
+          "headquarters": null,
+          "employee_count": 5924,
+          "funding_stage": "Public",
+          "icp_score": 0,
+          "icp_tier": "cold",
+          "sourcing_tier": null,
+          "sourcing_fit": null,
+          "agent_intent_score": 6,
+          "agent_intent_trend": "up",
+          "high_intent_title": "Public RFP for onboarding automation",
+          "intent_score": 38,
+          "intent": "cold",
+          "journey_stage": "Customer",
+          "account_status": "cold",
+          "disposition": null,
+          "recommended_outreach_lane": "cold_strategic",
+          "priority_tag": null,
+          "events": [],
+          "lead_origin": null,
+          "marketing_channel": null,
+          "shared": false,
+          "owner": {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "Alex Chen"
+          },
+          "sdr": {
+            "id": "00000000-0000-4000-8000-000000000014",
+            "name": "Noa Levi"
+          },
+          "prospect_count": 7,
+          "enriched_at": null,
+          "created_at": "2026-10-08T03:44:30.302Z",
+          "updated_at": "2026-10-29T03:44:30.302Z",
+          "last_touch_at": null,
+          "held_for_rep_data": false,
+          "is_customer": false,
+          "open_deal": false
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000625",
+          "name": "Zenith Health 625",
+          "domain": "zenithhealth625.example",
+          "domain_unresolved": false,
+          "industry": "Customer success",
+          "headquarters": "Bangalore, India",
+          "employee_count": 8324,
+          "funding_stage": "Public",
+          "icp_score": 69,
+          "icp_tier": "warm",
+          "sourcing_tier": null,
+          "sourcing_fit": null,
+          "agent_intent_score": 6,
+          "agent_intent_trend": "up",
+          "high_intent_title": null,
+          "intent_score": 26,
+          "intent": "cold",
+          "journey_stage": "Customer",
+          "account_status": "in_progress",
+          "disposition": null,
+          "recommended_outreach_lane": "cold_strategic",
+          "priority_tag": null,
+          "events": [],
+          "lead_origin": null,
+          "marketing_channel": null,
+          "shared": false,
+          "owner": {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "Alex Chen"
+          },
+          "sdr": {
+            "id": "00000000-0000-4000-8000-000000000013",
+            "name": "Lee Osei"
+          },
+          "prospect_count": 1,
+          "enriched_at": null,
+          "created_at": "2026-10-08T03:44:30.302Z",
+          "updated_at": "2026-10-29T03:44:30.302Z",
+          "last_touch_at": null,
+          "held_for_rep_data": false,
+          "is_customer": false,
+          "open_deal": false
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000335",
+          "name": "Bluth Networks",
+          "domain": "bluthnetworks.example",
+          "domain_unresolved": false,
+          "industry": "Lending",
+          "headquarters": "Austin, USA",
+          "employee_count": null,
+          "funding_stage": "Public",
+          "icp_score": 90,
+          "icp_tier": "hot",
+          "sourcing_tier": null,
+          "sourcing_fit": null,
+          "agent_intent_score": 6,
+          "agent_intent_trend": "up",
+          "high_intent_title": null,
+          "intent_score": 11,
+          "intent": "cold",
+          "journey_stage": null,
+          "account_status": null,
+          "disposition": null,
+          "recommended_outreach_lane": "cold_strategic",
+          "priority_tag": null,
+          "events": [],
+          "lead_origin": null,
+          "marketing_channel": null,
+          "shared": false,
+          "owner": {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "Alex Chen"
+          },
+          "sdr": null,
+          "prospect_count": 13,
+          "enriched_at": null,
+          "created_at": "2026-07-04T03:44:30.302Z",
+          "updated_at": "2026-10-23T03:44:30.302Z",
+          "last_touch_at": "2026-09-08T03:44:30.302Z",
+          "held_for_rep_data": false,
+          "is_customer": true,
+          "open_deal": false
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000565",
+          "name": "Soylent Group",
+          "domain": "soylentgroup.example",
+          "domain_unresolved": false,
+          "industry": "HCM",
+          "headquarters": "Paris, France",
+          "employee_count": 4268,
+          "funding_stage": "Public",
+          "icp_score": 63,
+          "icp_tier": "warm",
+          "sourcing_tier": null,
+          "sourcing_fit": null,
+          "agent_intent_score": 6,
+          "agent_intent_trend": "up",
+          "high_intent_title": null,
+          "intent_score": 2,
+          "intent": "cold",
+          "journey_stage": "Opportunity",
+          "account_status": "in_progress",
+          "disposition": null,
+          "recommended_outreach_lane": "cold_strategic",
+          "priority_tag": null,
+          "events": [],
+          "lead_origin": null,
+          "marketing_channel": null,
+          "shared": false,
+          "owner": {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "Alex Chen"
+          },
+          "sdr": {
+            "id": "00000000-0000-4000-8000-000000000013",
+            "name": "Lee Osei"
+          },
+          "prospect_count": 15,
+          "enriched_at": null,
+          "created_at": "2026-05-17T03:44:30.302Z",
+          "updated_at": "2026-10-05T03:44:30.302Z",
+          "last_touch_at": "2026-10-28T03:44:30.302Z",
+          "held_for_rep_data": false,
+          "is_customer": false,
+          "open_deal": false
+        }
+      ],
+      "total": 12,
+      "limit": 50,
+      "offset": 0
+    },
+    "/api/v2/accounts/{id}/engagement": {
+      "engagement": {
+        "state": "engaged",
+        "label": "Engaged",
+        "reason": "Both sides active in the last two weeks",
+        "rep_30d": 4,
+        "client_30d": 2,
+        "rep_90d": 9,
+        "client_90d": 5,
+        "response_rate_90d": 0.5,
+        "since_reply": 0,
+        "momentum": "up",
+        "people_engaged_90d": 3,
+        "meetings_90d": 1,
+        "next_meeting": null,
+        "topic": null,
+        "last_rep": {
+          "at": "2026-10-30T03:44:30.302Z",
+          "label": "Email sent",
+          "who": "Alex Chen",
+          "detail": "Followed up on the pilot scope.",
+          "kind": "email",
+          "side": "rep",
+          "meeting_id": null,
+          "activity_id": null
+        },
+        "last_client": {
+          "at": "2026-10-30T03:44:30.302Z",
+          "label": "Reply",
+          "who": "Jordan Vale",
+          "detail": "Asked about pricing for two products.",
+          "kind": "email",
+          "side": "client",
+          "meeting_id": null,
+          "activity_id": null
+        },
+        "last_touch_at": "2026-10-28T03:44:30.302Z",
+        "channels": [
+          {
+            "channel": "email",
+            "rep": 6,
+            "client": 3
+          },
+          {
+            "channel": "linkedin",
+            "rep": 2,
+            "client": 0
+          }
+        ],
+        "people": [],
+        "recent": [
+          {
+            "at": "2026-10-30T03:44:30.302Z",
+            "label": "Reply",
+            "who": "Jordan Vale",
+            "detail": "Asked about pricing for two products.",
+            "kind": "email",
+            "side": "client",
+            "meeting_id": null,
+            "activity_id": null
+          },
+          {
+            "at": "2026-10-29T03:44:30.302Z",
+            "label": "Email sent",
+            "who": "Alex Chen",
+            "detail": "Followed up on the pilot scope.",
+            "kind": "email",
+            "side": "rep",
+            "meeting_id": null,
+            "activity_id": null
+          }
+        ],
+        "weeks": [
+          {
+            "start": "2026-08-17",
+            "rep": 0,
+            "client": 1
+          },
+          {
+            "start": "2026-08-24",
+            "rep": 0,
+            "client": 1
+          },
+          {
+            "start": "2026-08-31",
+            "rep": 0,
+            "client": 2
+          },
+          {
+            "start": "2026-09-07",
+            "rep": 0,
+            "client": 0
+          },
+          {
+            "start": "2026-09-14",
+            "rep": 0,
+            "client": 2
+          },
+          {
+            "start": "2026-09-21",
+            "rep": 0,
+            "client": 0
+          },
+          {
+            "start": "2026-09-28",
+            "rep": 0,
+            "client": 1
+          },
+          {
+            "start": "2026-10-05",
+            "rep": 0,
+            "client": 1
+          },
+          {
+            "start": "2026-10-12",
+            "rep": 0,
+            "client": 1
+          },
+          {
+            "start": "2026-10-19",
+            "rep": 0,
+            "client": 0
+          },
+          {
+            "start": "2026-10-26",
+            "rep": 0,
+            "client": 0
+          },
+          {
+            "start": "2026-11-02",
+            "rep": 0,
+            "client": 1
+          }
+        ],
+        "thresholds": {
+          "recent_days": 14,
+          "quiet_days": 30
+        }
+      },
+      "committee": [
+        {
+          "persona": "economic_buyer",
+          "label": "Economic Buyer",
+          "hint": "Signs off on budget",
+          "people": [
+            {
+              "id": "20000000-0000-4000-8000-000000000000",
+              "name": "Jordan Vale",
+              "title": "VP Professional Services",
+              "seniority": "vp",
+              "rep_touches": 1,
+              "responses": 1,
+              "last_touch_at": "2026-10-30T03:44:30.302Z",
+              "last_response_at": null,
+              "sequence_status": "sent"
+            },
+            {
+              "id": "20000000-0000-4000-8000-000000000001",
+              "name": "Riley Lund",
+              "title": "Director of Implementation",
+              "seniority": "vp",
+              "rep_touches": 2,
+              "responses": 0,
+              "last_touch_at": "2026-10-29T03:44:30.302Z",
+              "last_response_at": null,
+              "sequence_status": "sent"
+            }
+          ]
+        },
+        {
+          "persona": "champion",
+          "label": "Champion",
+          "hint": "Owns the problem and pushes for a fix",
+          "people": [
+            {
+              "id": "20000000-0000-4000-8000-000000000002",
+              "name": "Morgan Tran",
+              "title": "Chief Customer Officer",
+              "seniority": "vp",
+              "rep_touches": 3,
+              "responses": 0,
+              "last_touch_at": "2026-10-28T03:44:30.302Z",
+              "last_response_at": null,
+              "sequence_status": "sent"
+            },
+            {
+              "id": "20000000-0000-4000-8000-000000000003",
+              "name": "Casey Kerr",
+              "title": "Head of Onboarding",
+              "seniority": "vp",
+              "rep_touches": 0,
+              "responses": 0,
+              "last_touch_at": null,
+              "last_response_at": null,
+              "sequence_status": null
+            },
+            {
+              "id": "20000000-0000-4000-8000-000000000004",
+              "name": "Avery Sloan",
+              "title": "Senior Director, Delivery",
+              "seniority": "vp",
+              "rep_touches": 1,
+              "responses": 0,
+              "last_touch_at": "2026-10-26T03:44:30.302Z",
+              "last_response_at": null,
+              "sequence_status": "sent"
+            }
+          ]
+        },
+        {
+          "persona": "adjacent",
+          "label": "Adjacent",
+          "hint": "Near the buying group; a person approves them",
+          "people": [
+            {
+              "id": "20000000-0000-4000-8000-000000000005",
+              "name": "Quinn Iyer",
+              "title": "VP Customer Success",
+              "seniority": "vp",
+              "rep_touches": 2,
+              "responses": 0,
+              "last_touch_at": "2026-10-25T03:44:30.302Z",
+              "last_response_at": null,
+              "sequence_status": "sent"
+            },
+            {
+              "id": "20000000-0000-4000-8000-000000000006",
+              "name": "Reese Roth",
+              "title": "Implementation Manager",
+              "seniority": "vp",
+              "rep_touches": 3,
+              "responses": 1,
+              "last_touch_at": "2026-10-24T03:44:30.302Z",
+              "last_response_at": null,
+              "sequence_status": "sent"
+            }
+          ]
+        },
+        {
+          "persona": "unknown",
+          "label": "Unknown",
+          "hint": null,
+          "people": [
+            {
+              "id": "20000000-0000-4000-8000-000000000007",
+              "name": "Skyler Hale",
+              "title": "COO",
+              "seniority": "vp",
+              "rep_touches": 0,
+              "responses": 0,
+              "last_touch_at": null,
+              "last_response_at": null,
+              "sequence_status": null
+            },
+            {
+              "id": "20000000-0000-4000-8000-000000000008",
+              "name": "Dakota Quill",
+              "title": "CFO",
+              "seniority": "vp",
+              "rep_touches": 1,
+              "responses": 0,
+              "last_touch_at": "2026-10-22T03:44:30.302Z",
+              "last_response_at": null,
+              "sequence_status": "sent"
+            },
+            {
+              "id": "20000000-0000-4000-8000-000000000009",
+              "name": "Rowan Bishop",
+              "title": "Director PS Ops",
+              "seniority": "vp",
+              "rep_touches": 2,
+              "responses": 1,
+              "last_touch_at": "2026-10-21T03:44:30.302Z",
+              "last_response_at": null,
+              "sequence_status": "sent"
+            },
+            {
+              "id": "20000000-0000-4000-8000-000000000010",
+              "name": "Emery Pryce",
+              "title": "VP Professional Services",
+              "seniority": "vp",
+              "rep_touches": 3,
+              "responses": 0,
+              "last_touch_at": "2026-10-20T03:44:30.302Z",
+              "last_response_at": null,
+              "sequence_status": "sent"
+            },
+            {
+              "id": "20000000-0000-4000-8000-000000000011",
+              "name": "Hayden Nolan",
+              "title": "Director of Implementation",
+              "seniority": "vp",
+              "rep_touches": 0,
+              "responses": 0,
+              "last_touch_at": null,
+              "last_response_at": null,
+              "sequence_status": null
+            }
+          ]
+        }
+      ],
+      "missing_roles": [],
+      "prospects": 19,
+      "untouched": 3,
+      "relationships": [
+        {
+          "person": {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "Alex Chen"
+          },
+          "touches": 12,
+          "last_at": "2026-10-28T03:44:30.302Z"
+        },
+        {
+          "person": {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "Sam Rivera"
+          },
+          "touches": 4,
+          "last_at": "2026-10-28T03:44:30.302Z"
+        }
+      ]
+    },
+    "/api/v2/accounts/{id}/signals": {
+      "intent": {
+        "score": 6,
+        "trend": "up",
+        "checked_at": "2026-11-01T23:44:30.302Z",
+        "high": true,
+        "alert": {
+          "title": "Hiring spike: 4 implementation roles open",
+          "kind": "buying_signal",
+          "why_now": "Delivery capacity is the bottleneck on their new product rollout, per their careers page and a press release.",
+          "next_step": "Confirm the delivery workload with the PS lead"
+        },
+        "signals": [
+          {
+            "id": "30000000-0000-4000-8000-000000000000",
+            "polarity": "positive",
+            "source": "intent_agent",
+            "type": "hiring",
+            "detail": "4 implementation roles opened in the last month.",
+            "date": "2026-10-22",
+            "url": "https://careers.example.test/roles",
+            "strength": "strong"
+          },
+          {
+            "id": "31000000-0000-4000-8000-000000000000",
+            "polarity": "negative",
+            "source": "intent_agent",
+            "type": "competitor",
+            "detail": "Case study with an onboarding tool from last year.",
+            "date": "2026-03-10",
+            "url": "https://news.example.test/case",
+            "strength": "weak"
+          }
+        ]
+      },
+      "recotap": {
+        "score": 17,
+        "engagement": "cold",
+        "journey_stage": "Unaware",
+        "journey_source": "recotap",
+        "recotap_stage": "Unaware",
+        "icp_fit": null,
+        "website": 14,
+        "g2": 0,
+        "bombora": 21,
+        "advertising": 3,
+        "last_activity_at": "2026-10-31T03:44:30.302Z",
+        "synced_at": "2026-11-01T21:44:30.302Z",
+        "sample": false
+      },
+      "warm_intros": []
+    },
+    "/api/v2/accounts/{id}/sourcing": {
+      "id": "40000000-0000-4000-8000-000000000000",
+      "section": "sales",
+      "motion": "M1",
+      "domain": "northwindnetworks.example",
+      "company_name": "Northwind Networks",
+      "company_id": "10000000-0000-4000-8000-000000000000",
+      "status": "assigned",
+      "verdict": "Target",
+      "tier": "B",
+      "icp_fit": 7,
+      "intent": 6,
+      "confidence": "high",
+      "lead_package": "P1",
+      "source_id": null,
+      "channel": null,
+      "exa_fallback": false,
+      "possible_duplicate": false,
+      "duplicate_of_id": null,
+      "duplicate_of_name": null,
+      "is_test": false,
+      "returning": false,
+      "run_id": "run",
+      "routing_notes": [],
+      "hq": "Austin, USA",
+      "region": "US",
+      "category": "Procurement",
+      "core_sor": "ERP",
+      "fit_type": "Both",
+      "money_band": "$100M+",
+      "money_bar_met": true,
+      "revenue_best_usd": 220000000,
+      "revenue_best_value": "$220M ARR",
+      "revenue_best_source": "Crunchbase",
+      "revenue_source_count": 1,
+      "ownership": "PE-backed",
+      "owner_or_investors": null,
+      "funding_total_usd": null,
+      "last_round_type": null,
+      "last_round_date": null,
+      "employees_best": "1,200",
+      "ps_team": "80",
+      "impl_cycle_max_months": 3,
+      "negative_signal_types": [],
+      "negative_signal_count": 0,
+      "has_ps_hiring": true,
+      "route": null,
+      "icp_why": "ERP with partner-led rollouts and a 60-day implementation.",
+      "intent_why": "Hiring 4 implementation consultants and rolling out a new product line.",
+      "source_url": null,
+      "reason": "Fits M1: revenue over the bar and a large services team.",
+      "personas": [
+        "VP Professional Services"
+      ],
+      "has_full_evidence": true,
+      "comments": 0,
+      "created_at": "2026-08-14T03:44:30.302Z",
+      "reviewed_at": "2026-10-13T03:44:30.302Z",
+      "updated_at": "2026-10-13T03:44:30.302Z",
+      "research": {
+        "icp_why": "ERP with partner-led rollouts and a 60-day implementation.",
+        "intent_why": "Hiring 4 implementation consultants and rolling out a new product line.",
+        "reason": "Fits M1: revenue over the bar and a large services team.",
+        "revenue_metrics": [
+          {
+            "value": "$220M ARR",
+            "metric": "ARR",
+            "period": "2025",
+            "source_name": "Crunchbase",
+            "source_url": "https://crunchbase.example.test/x",
+            "as_of": "2026-08"
+          }
+        ],
+        "sources": [
+          "https://example.test/about"
+        ]
+      },
+      "research_history": [],
+      "past_context": null,
+      "review_after": null,
+      "ignore_reason": null,
+      "review_loop_state": "none",
+      "review_loop_error": null,
+      "thread": [],
+      "deliveries": []
+    },
+    "/api/v2/accounts/{id}/research": {
+      "run": null,
+      "brief": null,
+      "researched_at": null,
+      "sources": [],
+      "legacy": {
+        "analyzed_at": null,
+        "confidence": null,
+        "classification": null,
+        "overview": "Earlier AI overview of the company, from before the agents.",
+        "category": null,
+        "core_focus": null,
+        "fit_score": null,
+        "fit_why": null,
+        "intent_score": null,
+        "intent_why": null,
+        "opener": "An opener the old research suggested.",
+        "approach": "Start with the PS lead.",
+        "next_steps": [],
+        "competitors": [],
+        "implementation": null
+      }
+    },
+    "/api/v2/accounts/{id}/meetings": {
+      "upcoming": [],
+      "past": [],
+      "summary": null
+    },
+    "/api/v2/accounts/{id}": {
+      "id": "10000000-0000-4000-8000-000000000000",
+      "name": "Northwind Networks",
+      "domain": "northwindnetworks.example",
+      "domain_unresolved": false,
+      "industry": "Procurement",
+      "headquarters": "Austin, USA",
+      "employee_count": 3500,
+      "funding_stage": "Public",
+      "icp_score": 45,
+      "icp_tier": "monitor",
+      "sourcing_tier": "B",
+      "sourcing_fit": 7,
+      "agent_intent_score": 6,
+      "agent_intent_trend": "up",
+      "high_intent_title": "Hiring spike: 4 implementation roles open",
+      "intent_score": 17,
+      "intent": "cold",
+      "journey_stage": "Unaware",
+      "account_status": "in_pipeline",
+      "disposition": null,
+      "recommended_outreach_lane": "cold_strategic",
+      "priority_tag": "P0",
+      "events": [
+        "TSIA World"
+      ],
+      "lead_origin": null,
+      "marketing_channel": null,
+      "shared": true,
+      "owner": {
+        "id": "00000000-0000-4000-8000-000000000002",
+        "name": "Alex Chen"
+      },
+      "sdr": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "name": "Sam Rivera"
+      },
+      "prospect_count": 19,
+      "enriched_at": null,
+      "created_at": "2026-11-01T03:44:30.302Z",
+      "updated_at": "2026-10-23T03:44:30.302Z",
+      "last_touch_at": "2026-10-28T03:44:30.302Z",
+      "held_for_rep_data": false,
+      "is_customer": false,
+      "open_deal": true,
+      "additional_domains": [],
+      "vertical": null,
+      "region": "USA",
+      "ownership_stage": null,
+      "description": "Northwind Networks sells procurement software to mid-market and enterprise teams, with long, partner-led rollouts.",
+      "tech_stack": [],
+      "account_thesis": "Multi-product portfolio creates pressure to standardise how Northwind Networks delivers implementations.",
+      "why_now": "Hiring across delivery while a new product line rolls out.",
+      "beacon_angle": "Standardise implementation across acquired products and cut time to go-live.",
+      "outbound_summary": null,
+      "rep_feedback": null,
+      "pe_investors": null,
+      "vc_investors": null,
+      "strategic_investors": null,
+      "account_status_reason": null,
+      "use_case": [],
+      "marketing_owner": null,
+      "marketing_sdr": null,
+      "created_by_name": "Ana Reviewer",
+      "deal_count": 2,
+      "provenance": {
+        "industry": {
+          "source": "sourcing_1",
+          "at": null
+        }
+      },
+      "version": 1
+    },
+    "/api/v2/deals/options": {
+      "stages": [
+        {
+          "id": "demo_scheduled",
+          "label": "Demo scheduled",
+          "color": "#4f6ddf",
+          "group": "active",
+          "probability": null,
+          "stall_days": 14
+        },
+        {
+          "id": "demo_done",
+          "label": "Demo done",
+          "color": "#4f6ddf",
+          "group": "active",
+          "probability": null,
+          "stall_days": 14
+        },
+        {
+          "id": "qualified_lead",
+          "label": "Qualified lead",
+          "color": "#4f6ddf",
+          "group": "active",
+          "probability": null,
+          "stall_days": 14
+        },
+        {
+          "id": "closed_won",
+          "label": "Closed won",
+          "color": "#4f6ddf",
+          "group": "closed",
+          "probability": null,
+          "stall_days": 14
+        },
+        {
+          "id": "closed_lost",
+          "label": "Closed lost",
+          "color": "#4f6ddf",
+          "group": "closed",
+          "probability": null,
+          "stall_days": 14
+        }
+      ],
+      "sources": [],
+      "marketing_sources": [],
+      "lost_reasons": [],
+      "close_reasons": [],
+      "stage_note_reasons": [],
+      "forecast_categories": [],
+      "meddpicc_fields": [],
+      "priorities": [],
+      "tags": [],
+      "use_cases": [],
+      "geographies": [],
+      "regions": []
+    },
+    "/api/v2/deals": {
+      "items": [
+        {
+          "id": "50000000-0000-4000-8000-000000000000",
+          "name": "Northwind Networks \u2013 Platform",
+          "stage": "demo_done",
+          "account": {
+            "id": "10000000-0000-4000-8000-000000000000",
+            "name": "Northwind Networks"
+          },
+          "owner": {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "Alex Chen"
+          },
+          "sdr": {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "Sam Rivera"
+          },
+          "value": 90000,
+          "currency": "USD",
+          "next_step": "Send the pricing breakdown",
+          "next_step_due_at": "2026-11-05T03:44:30.302Z",
+          "next_step_updated_at": null,
+          "days_in_stage": 6,
+          "engagement": {
+            "state": "engaged",
+            "label": "Engaged",
+            "reason": "Both sides active",
+            "last_at": null
+          },
+          "contact_count": 3,
+          "created_at": "2026-09-23T03:44:30.302Z",
+          "updated_at": "2026-11-01T03:44:30.302Z",
+          "last_activity_at": "2026-10-30T03:44:30.302Z",
+          "tags": [],
+          "use_case": [],
+          "region": "",
+          "commit": false,
+          "is_marketing_lead": false,
+          "stalled": false,
+          "stall_threshold_days": 14,
+          "close_date": null,
+          "close_date_est": null,
+          "forecast_category": null,
+          "geography": null,
+          "health": null,
+          "health_score": null,
+          "marketing_source": null,
+          "meddpicc_score": null,
+          "priority": null,
+          "source": null
+        },
+        {
+          "id": "50000000-0000-4000-8000-000000000001",
+          "name": "Northwind Networks \u2013 Platform 2",
+          "stage": "closed_lost",
+          "account": {
+            "id": "10000000-0000-4000-8000-000000000000",
+            "name": "Northwind Networks"
+          },
+          "owner": {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "Alex Chen"
+          },
+          "sdr": {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "Sam Rivera"
+          },
+          "value": 90000,
+          "currency": "USD",
+          "next_step": null,
+          "next_step_due_at": null,
+          "next_step_updated_at": null,
+          "days_in_stage": 6,
+          "engagement": {
+            "state": "engaged",
+            "label": "Engaged",
+            "reason": "Both sides active",
+            "last_at": null
+          },
+          "contact_count": 3,
+          "created_at": "2026-09-23T03:44:30.302Z",
+          "updated_at": "2026-11-01T03:44:30.302Z",
+          "last_activity_at": "2026-10-30T03:44:30.302Z",
+          "tags": [],
+          "use_case": [],
+          "region": "",
+          "commit": false,
+          "is_marketing_lead": false,
+          "stalled": false,
+          "stall_threshold_days": 14,
+          "close_date": null,
+          "close_date_est": null,
+          "forecast_category": null,
+          "geography": null,
+          "health": null,
+          "health_score": null,
+          "marketing_source": null,
+          "meddpicc_score": null,
+          "priority": null,
+          "source": null
+        }
+      ],
+      "summary": {}
+    },
+    "/api/v2/deal-cycle/deals/{id}": {
+      "deal_id": "50000000-0000-4000-8000-000000000000",
+      "note": {
+        "stands": "Pricing asked, waiting on us.",
+        "blocking": "No answer on pricing yet.",
+        "warm": "Share the customer story.",
+        "engage": "Bring the COO in.",
+        "next_action": "Send the pricing breakdown and confirm who signs"
+      },
+      "note_at": "2026-11-01T03:44:30.302Z",
+      "alerts": [],
+      "answers": [],
+      "assessed_at": null,
+      "assessment": null,
+      "attendees": [],
+      "brief": null,
+      "brief_at": null,
+      "can_refresh": false,
+      "commitments": [],
+      "highlights": null,
+      "loss_review": null,
+      "loss_review_confirmed_at": null,
+      "meetings": [],
+      "open_cards": 0,
+      "prep": null,
+      "qualified_due_at": null,
+      "qualified_reason": null,
+      "qualified_status": null,
+      "documents": [],
+      "updates": []
+    },
+    "/api/v2/prospects": {
+      "items": [
+        {
+          "id": "20000000-0000-4000-8000-000000000000",
+          "name": "Jordan Vale",
+          "title": "VP Professional Services",
+          "seniority": "vp",
+          "rep_touches": 1,
+          "responses": 1,
+          "last_touch_at": "2026-10-30T03:44:30.302Z",
+          "last_response_at": null,
+          "sequence_status": "sent",
+          "account": {
+            "id": "10000000-0000-4000-8000-000000000000",
+            "name": "Northwind Networks"
+          },
+          "status": null,
+          "buying_role": "economic_buyer",
+          "persona": "unknown",
+          "email": "jordan@northwindnetworks.example",
+          "phone": null,
+          "linkedin_url": "https://linkedin.example.test/in/x",
+          "sdr": {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "Sam Rivera"
+          },
+          "owner": {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "Alex Chen"
+          },
+          "timezone": "America/Los_Angeles",
+          "last_call_at": null,
+          "domain_mismatch": false,
+          "marketing_channel": null,
+          "created_at": "2026-09-23T03:44:30.302Z",
+          "updated_at": "2026-11-01T03:44:30.302Z",
+          "tags": [],
+          "email_status": "valid",
+          "prospect_status": "ready",
+          "city": null,
+          "country": null
+        },
+        {
+          "id": "20000000-0000-4000-8000-000000000001",
+          "name": "Riley Lund",
+          "title": "Director of Implementation",
+          "seniority": "vp",
+          "rep_touches": 2,
+          "responses": 0,
+          "last_touch_at": "2026-10-29T03:44:30.302Z",
+          "last_response_at": null,
+          "sequence_status": "sent",
+          "account": {
+            "id": "10000000-0000-4000-8000-000000000000",
+            "name": "Northwind Networks"
+          },
+          "status": null,
+          "buying_role": "economic_buyer",
+          "persona": "unknown",
+          "email": "riley@northwindnetworks.example",
+          "phone": "+1 555 0100",
+          "linkedin_url": "https://linkedin.example.test/in/x",
+          "sdr": {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "Sam Rivera"
+          },
+          "owner": {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "Alex Chen"
+          },
+          "timezone": "America/Los_Angeles",
+          "last_call_at": null,
+          "domain_mismatch": false,
+          "marketing_channel": null,
+          "created_at": "2026-09-23T03:44:30.302Z",
+          "updated_at": "2026-11-01T03:44:30.302Z",
+          "tags": [],
+          "email_status": "valid",
+          "prospect_status": "ready",
+          "city": null,
+          "country": null
+        },
+        {
+          "id": "20000000-0000-4000-8000-000000000002",
+          "name": "Morgan Tran",
+          "title": "Chief Customer Officer",
+          "seniority": "vp",
+          "rep_touches": 3,
+          "responses": 0,
+          "last_touch_at": "2026-10-28T03:44:30.302Z",
+          "last_response_at": null,
+          "sequence_status": "sent",
+          "account": {
+            "id": "10000000-0000-4000-8000-000000000000",
+            "name": "Northwind Networks"
+          },
+          "status": null,
+          "buying_role": "champion",
+          "persona": "unknown",
+          "email": "morgan@northwindnetworks.example",
+          "phone": null,
+          "linkedin_url": "https://linkedin.example.test/in/x",
+          "sdr": {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "Sam Rivera"
+          },
+          "owner": {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "Alex Chen"
+          },
+          "timezone": "America/Los_Angeles",
+          "last_call_at": null,
+          "domain_mismatch": false,
+          "marketing_channel": null,
+          "created_at": "2026-09-23T03:44:30.302Z",
+          "updated_at": "2026-11-01T03:44:30.302Z",
+          "tags": [],
+          "email_status": "valid",
+          "prospect_status": "ready",
+          "city": null,
+          "country": null
+        },
+        {
+          "id": "20000000-0000-4000-8000-000000000003",
+          "name": "Casey Kerr",
+          "title": "Head of Onboarding",
+          "seniority": "vp",
+          "rep_touches": 0,
+          "responses": 0,
+          "last_touch_at": null,
+          "last_response_at": null,
+          "sequence_status": null,
+          "account": {
+            "id": "10000000-0000-4000-8000-000000000000",
+            "name": "Northwind Networks"
+          },
+          "status": null,
+          "buying_role": "champion",
+          "persona": "unknown",
+          "email": "casey@northwindnetworks.example",
+          "phone": "+1 555 0100",
+          "linkedin_url": "https://linkedin.example.test/in/x",
+          "sdr": {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "Sam Rivera"
+          },
+          "owner": {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "Alex Chen"
+          },
+          "timezone": "America/Los_Angeles",
+          "last_call_at": null,
+          "domain_mismatch": false,
+          "marketing_channel": null,
+          "created_at": "2026-09-23T03:44:30.302Z",
+          "updated_at": "2026-11-01T03:44:30.302Z",
+          "tags": [],
+          "email_status": "valid",
+          "prospect_status": "ready",
+          "city": null,
+          "country": null
+        },
+        {
+          "id": "20000000-0000-4000-8000-000000000004",
+          "name": "Avery Sloan",
+          "title": "Senior Director, Delivery",
+          "seniority": "vp",
+          "rep_touches": 1,
+          "responses": 0,
+          "last_touch_at": "2026-10-26T03:44:30.302Z",
+          "last_response_at": null,
+          "sequence_status": "sent",
+          "account": {
+            "id": "10000000-0000-4000-8000-000000000000",
+            "name": "Northwind Networks"
+          },
+          "status": null,
+          "buying_role": "champion",
+          "persona": "unknown",
+          "email": "avery@northwindnetworks.example",
+          "phone": null,
+          "linkedin_url": "https://linkedin.example.test/in/x",
+          "sdr": {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "Sam Rivera"
+          },
+          "owner": {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "Alex Chen"
+          },
+          "timezone": "America/Los_Angeles",
+          "last_call_at": null,
+          "domain_mismatch": false,
+          "marketing_channel": null,
+          "created_at": "2026-09-23T03:44:30.302Z",
+          "updated_at": "2026-11-01T03:44:30.302Z",
+          "tags": [],
+          "email_status": "valid",
+          "prospect_status": "ready",
+          "city": null,
+          "country": null
+        },
+        {
+          "id": "20000000-0000-4000-8000-000000000005",
+          "name": "Quinn Iyer",
+          "title": "VP Customer Success",
+          "seniority": "vp",
+          "rep_touches": 2,
+          "responses": 0,
+          "last_touch_at": "2026-10-25T03:44:30.302Z",
+          "last_response_at": null,
+          "sequence_status": "sent",
+          "account": {
+            "id": "10000000-0000-4000-8000-000000000000",
+            "name": "Northwind Networks"
+          },
+          "status": null,
+          "buying_role": null,
+          "persona": "unknown",
+          "email": "quinn@northwindnetworks.example",
+          "phone": "+1 555 0100",
+          "linkedin_url": "https://linkedin.example.test/in/x",
+          "sdr": {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "Sam Rivera"
+          },
+          "owner": {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "Alex Chen"
+          },
+          "timezone": "America/Los_Angeles",
+          "last_call_at": null,
+          "domain_mismatch": false,
+          "marketing_channel": null,
+          "created_at": "2026-09-23T03:44:30.302Z",
+          "updated_at": "2026-11-01T03:44:30.302Z",
+          "tags": [],
+          "email_status": "valid",
+          "prospect_status": "ready",
+          "city": null,
+          "country": null
+        }
+      ],
+      "total": 19,
+      "limit": 25,
+      "offset": 0
+    },
+    "/api/v2/timeline/accounts/{id}": {
+      "items": [
+        {
+          "id": "t1",
+          "kind": "email",
+          "title": "Email from them",
+          "body": "Asked about pricing for two products.",
+          "occurred_at": "2026-10-30T03:44:30.302Z",
+          "actor": {
+            "name": "Jordan Vale"
+          },
+          "prospect": null,
+          "deal": null,
+          "details": {
+            "direction": "inbound"
+          }
+        },
+        {
+          "id": "t2",
+          "kind": "email",
+          "title": "Email sent",
+          "body": "Followed up on the pilot scope.",
+          "occurred_at": "2026-10-29T03:44:30.302Z",
+          "actor": {
+            "name": "Alex Chen"
+          },
+          "prospect": null,
+          "deal": null,
+          "details": {
+            "direction": "outbound"
+          }
+        }
+      ],
+      "next_cursor": null
+    },
+    "/api/v2/prospects/accounts/{id}/retry": {
+      "may": true,
+      "used": 0,
+      "allowed": 1,
+      "reason": null
+    },
+    "/api/v2/accounts/{id}/icp": {
+      "check": null,
+      "gated": false,
+      "verdict": null,
+      "motion": null,
+      "tier": null,
+      "reason": null,
+      "checked_at": null,
+      "not_a_fit": false,
+      "not_a_fit_reason": null
+    }
+  }
+}

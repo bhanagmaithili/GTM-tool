@@ -5,6 +5,7 @@
  * OpenAPI spec version: 2
  */
 import type { ProspectBulkReviewDecision } from './prospectBulkReviewDecision';
+import type { ProspectBulkReviewReason } from './prospectBulkReviewReason';
 
 export interface ProspectBulkReview {
   decision: ProspectBulkReviewDecision;
@@ -13,4 +14,6 @@ export interface ProspectBulkReview {
    * @maxItems 200
    */
   ids: string[];
+  /** Why they're rejected, if you want to say. */
+  reason?: ProspectBulkReviewReason;
 }
