@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { CalendarCheck } from "lucide-react";
 import type { ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import { EngagementChip } from "@/features/engagement/EngagementChip";
 import { askDealUpdate, getGetDayReviewQueryKey, useGetDayReview } from "@/shared/api/generated/deal-cycle/deal-cycle";
@@ -9,7 +9,9 @@ import type { ReviewItem } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
 import { formatRelative } from "@/shared/lib/format";
 import { useNow } from "@/shared/lib/useNow";
-import { Button, EmptyState, ErrorState, IconMark, Page, PageHeader, Skeleton, toast } from "@/shared/ui";
+import { useMe } from "@/shared/session/me";
+import { workspaceOfPath } from "@/shared/session/workspace";
+import { Button, EmptyState, ErrorState, IconMark, Page, PageHeader, Segmented, Skeleton, toast } from "@/shared/ui";
 import { SetOwner } from "./SetOwner";
 import { waitingOnAnswer } from "./waitingOnAnswer";
 
@@ -41,6 +43,23 @@ function Items({ title, items, action }: { title: string; items: ReviewItem[]; a
   );
 }
 
+/** Sales and Partnerships each have a day review (spec 46.8): who works in both switches here. */
+function WorkspaceTabs() {
+  const { data: me } = useMe();
+  const navigate = useNavigate();
+  const here = workspaceOfPath(useLocation().pathname) === "partner" ? "partner" : "sales";
+  if (!me?.workspaces?.includes("partner")) return null;
+  return (
+    <Segmented
+      label="Workspace"
+      value={here}
+      options={[{ value: "sales", label: "Sales" }, { value: "partner", label: "Partnerships" }]}
+      onChange={(next) => navigate(next === "partner" ? "/partners/day-review" : "/day-review", { state: { workspace: next } })}
+      className="self-start"
+    />
+  );
+}
+
 /** Every deal that needs a push, for Rakesh and John (spec 33.4). */
 export default function DayReviewPage() {
   const queryClient = useQueryClient();
@@ -61,6 +80,7 @@ export default function DayReviewPage() {
     <Page>
       <PageHeader icon={<IconMark><CalendarCheck /></IconMark>} title="Day review" description="Deals that aren't Engaged, escalations, overdue commitments, pending decisions and old drafts." />
       <div className="flex flex-col gap-5 overflow-y-auto px-4 pt-4 pb-24 md:px-6">
+        <WorkspaceTabs />
         {query.isLoading ? <Skeleton className="h-64" /> : null}
         {query.error ? <ErrorState title="The day review didn't load" description={isApiError(query.error) ? query.error.message : undefined} /> : null}
         {nothing ? <EmptyState title="Nothing needs a push today" /> : null}

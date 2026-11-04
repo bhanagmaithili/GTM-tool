@@ -36,6 +36,7 @@ describe("workspaces", () => {
     expect(pathIn("partner", "/prospects/1")).toBe("/partners/prospects/1");
     expect(pathIn("partner", "/review-send")).toBe("/partners/review-send");
     expect(pathIn("partner", "/sequences/2")).toBe("/partners/sequences/2");
-    expect(pathIn("partner", "/my-day")).toBe("/my-day");
+    expect(pathIn("partner", "/my-day")).toBe("/partners/my-day");
+    expect(pathIn("partner", "/plan")).toBe("/plan");
   });
 });

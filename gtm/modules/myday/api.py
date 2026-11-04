@@ -26,6 +26,7 @@ from gtm.modules.myday.schemas import CatchUp, CloseDate, DayCounts, DealAttenti
 from gtm.modules.plan import service as plan
 from gtm.modules.tasks import repo
 from gtm.modules.tasks.repo import OPEN, tasks
+from gtm.platform import workspace
 from gtm.platform.auth import CurrentActor
 from gtm.platform.clock import local_day
 from gtm.platform.db import DbSession
@@ -148,7 +149,8 @@ async def get_my_day(
     older_tasks, oldest_task = (await session.execute(select(func.count(), func.min(tasks.c.due_at)).where(*mine, tasks.c.due_at < since))).one()
     older_followups, oldest_followup = await sources.followups_before(session, scope, since)
     meetings = await sources.meetings(session, me, day)
-    first_meetings = await plan.waiting_on(session, me)
+    # The sales plan's first meetings; Partnerships' plan comes with its analytics (step 5).
+    first_meetings = await plan.waiting_on(session, me) if workspace.current() == workspace.SALES else []
     new_leads = await sources.new_leads(session, me, day)
     replies = await sources.replies(session, me, day)
     alerts = await inbox.to_do(session, me, SHOWN_ON_MY_DAY) if me == actor.user_id and not actor.impersonated_by else []

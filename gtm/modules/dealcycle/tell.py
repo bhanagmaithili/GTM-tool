@@ -13,11 +13,13 @@ from gtm.modules.dealcycle import chat_card
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.notifications import events, service
 from gtm.modules.notifications.vocabulary import DEAL_ESCALATION, DEAL_HIGHLIGHTS, DEAL_NUDGE
+from gtm.platform import workspace
 from gtm.platform.identity import UserRecord
 
 _bell = table(
     "notifications", column("id", UUID(as_uuid=True)), column("user_id", UUID(as_uuid=True)), column("type", String), column("title", String), column("body", Text),
     column("action_payload", JSONB), column("dedup_key", String), column("dismissed_at", DateTime), column("created_at", DateTime), column("updated_at", DateTime),
+    column("workspace", String),
 )  # fmt: skip
 
 
@@ -37,7 +39,11 @@ async def bell(session: AsyncSession, user_id: uuid.UUID | None, kind: str, titl
     payload: dict[str, Any] = {"deal_id": str(deal_id)} if deal_id else {}
     if meeting_id:
         payload["meeting_id"] = str(meeting_id)
-    await session.execute(_bell.insert().values(id=uuid.uuid4(), user_id=user_id, type=kind, title=title[:300], body=body, action_payload=payload, dedup_key=dedupe, created_at=now, updated_at=now))
+    # A partner deal's bell is Partnerships' (46.4), whichever workspace the job runs in.
+    of = await session.scalar(select(DealRecord.workspace).where(DealRecord.id == deal_id).execution_options(**workspace.ALL_WORKSPACES)) if deal_id else None
+    await session.execute(_bell.insert().values(
+        id=uuid.uuid4(), user_id=user_id, type=kind, title=title[:300], body=body, action_payload=payload, dedup_key=dedupe, created_at=now, updated_at=now, workspace=of or workspace.current(session),
+    ))  # fmt: skip
     return True
 
 

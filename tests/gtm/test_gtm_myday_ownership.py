@@ -121,6 +121,7 @@ async def test_partnerships_uses_the_partner_owners(api, db_session):
         text("INSERT INTO company_workspace (id, company_id, workspace, ae_id, created_at, updated_at) VALUES (:id, :c, 'partner', :ae, :now, :now)"),
         {"id": uuid.uuid4(), "c": account, "ae": owner, "now": now},
     )
+    # A task made in Partnerships is Partnerships' (46.4).
     await insert_row(db_session, "tasks", title="Partner call", entity_type="company", entity_id=account, assigned_to_id=owner, task_type="manual", status="open",
                      due_at=now - timedelta(hours=1), created_at=now, updated_at=now, workspace="partner")  # fmt: skip  (tasks carry a workspace, 46.4)
     assert _names(await _day(api, owner, "ae", {workspace.HEADER: "partner"})) == ["Partner call"]

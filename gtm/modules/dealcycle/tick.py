@@ -11,8 +11,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.integrations.gmail import Gmail
 from gtm.integrations.google_workspace import TokenSource, Workspace
 from gtm.modules.dealcycle import calendar, commitments, dayreview, documents, drafts, ladder, meetings, mermaid, momentum, notes, stages, store
+from gtm.modules.dealcycle.vocabulary import PARTNER_SLOT
 from gtm.modules.prompts import versions
 from gtm.modules.sales_library import sync as library_sync
+from gtm.modules.sourcing.models import StudioJobSlotRecord
+from gtm.platform import workspace
 
 logger = logging.getLogger(__name__)
 
@@ -62,4 +65,18 @@ async def run(session: AsyncSession, google: Workspace, gmail: Gmail, tokens: To
     await _safely(session, "ladder_sync", lambda: ladder.sync(session, now), results)
     await _safely(session, "ladder", lambda: ladder.fire(session, now), results)
     await _safely(session, "sends", lambda: drafts.run_sends(session, gmail, google, tokens, now), results)
+    await partner_pass(session, now, results)
     return results
+
+
+async def partner_pass(session: AsyncSession, now: datetime, results: dict[str, Any]) -> None:
+    """Partner deals, in Partnerships, by its own deal assistant (46.8, 46.12): only once an admin turns it on."""
+    slot = await session.get(StudioJobSlotRecord, PARTNER_SLOT)
+    if slot is None or not slot.ready:
+        return
+    workspace.scope(session, workspace.PARTNER)
+    try:
+        for name, step in (("booked", meetings.scan_booked), ("in_step", meetings.keep_in_step), ("before", meetings.before_meetings), ("watch", momentum.daily_watch)):
+            await _safely(session, f"partner_{name}", lambda step=step: step(session, now), results)
+    finally:
+        workspace.scope(session, workspace.SALES)

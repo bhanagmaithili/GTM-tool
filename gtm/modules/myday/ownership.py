@@ -79,7 +79,10 @@ class Scope:
         return and_(account.is_not(None), account.in_(self._held()), account.not_in(self._accounts(ae_only=True)))
 
     def followups(self, contacts: TableClause):
-        """On My day's ``contacts``: the prospect's SDR, or its AE when it has none, and they're on the account (or it's theirs alone)."""
+        """On My day's ``contacts``: the prospect's SDR, or its AE when it has none, and they're on the account (or it's theirs alone).
+        In Partnerships a contact's own owners are Sales', so its people are those at the accounts I'm a partner owner of (46.4)."""
+        if self.partner:
+            return and_(contacts.c.company_id.in_(self._accounts()), not_(self._gone_quiet(contacts.c.company_id)))
         mine = func.coalesce(contacts.c.sdr_id, contacts.c.assigned_to_id) == self.me
         on_account = or_(contacts.c.company_id.is_(None), contacts.c.sdr_id == self.me, contacts.c.company_id.in_(self._accounts()))
         return and_(mine, on_account, not_(self._gone_quiet(contacts.c.company_id)))

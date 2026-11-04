@@ -22,6 +22,7 @@ from gtm.modules.outreach.vocabulary import REPLY_CATEGORIES, REPLY_KEY
 from gtm.modules.prospects import followups as followups_done
 from gtm.platform.clock import LocalDay
 from gtm.platform.types import utc_now_naive
+from gtm.modules.accounts.partner_only import partner_owned
 from gtm.platform import workspace
 
 contacts = table(
@@ -45,7 +46,7 @@ _meetings = table(
     "meetings",
     column("id", UUID), column("title", String), column("company_id", UUID), column("deal_id", UUID), column("scheduled_at"),
     column("status", String), column("meeting_type", String), column("call_level", String), column("meeting_url", Text),
-    column("owner_user_id", UUID), column("is_internal", Boolean), column("external_source", String),
+    column("owner_user_id", UUID), column("is_internal", Boolean), column("external_source", String), column("workspace", String),
 )  # fmt: skip
 _deal_state = table("deal_cycle_state", column("deal_id", UUID), column("brief", Text))
 _activities = table(
@@ -63,7 +64,7 @@ _cycle_meetings = table("deal_cycle_meetings", column("deal_id", UUID), column("
 _notifications = table(
     "notifications",
     column("id", UUID), column("user_id", UUID), column("type", String), column("title", String), column("body", Text),
-    column("action_payload", JSONB), column("dismissed_at"), column("accepted_at"), column("created_at"),
+    column("action_payload", JSONB), column("dismissed_at"), column("accepted_at"), column("created_at"), column("workspace", String),
 )  # fmt: skip
 
 # A follow-up on someone who's said no, booked or bounced isn't work.
@@ -83,7 +84,10 @@ LINK_BEHIND = timedelta(days=14)
 
 
 def owned_by(me: uuid.UUID):
-    """Your prospects: you're their SDR, or their AE with no SDR on them."""
+    """Your prospects: you're their SDR, or their AE with no SDR on them. In Partnerships, the people at the partner accounts
+    you're the partner AE or SDR on (46.4)."""
+    if workspace.current() == workspace.PARTNER:
+        return partner_owned(contacts.c.company_id, [me])
     return func.coalesce(contacts.c.sdr_id, contacts.c.assigned_to_id) == me
 
 
@@ -155,7 +159,7 @@ def _meeting_rows(*where, work_only: bool = True):
         .outerjoin(companies, companies.c.id == m.c.company_id)
         .outerjoin(_deals, _deals.c.id == m.c.deal_id)
         .outerjoin(_deal_state, _deal_state.c.deal_id == m.c.deal_id)
-        .where(m.c.is_internal.is_not(True), *((m.c.id.not_in(hidden_ids()),) if work_only else ()), *where)
+        .where(m.c.is_internal.is_not(True), workspace.mine(m.c.workspace), *((m.c.id.not_in(hidden_ids()),) if work_only else ()), *where)
     )
 
 
@@ -196,7 +200,9 @@ async def to_link(session: AsyncSession, me: uuid.UUID, day: LocalDay) -> list[M
 
 
 async def new_leads(session: AsyncSession, me: uuid.UUID, day: LocalDay) -> list[NewLead]:
-    """Marketing accounts handed to you this week where you haven't touched anyone yet."""
+    """Marketing accounts handed to you this week where you haven't touched anyone yet. Marketing hands accounts to Sales."""
+    if workspace.current() == workspace.PARTNER:
+        return []
     a = _assignments
     rows = (
         await session.execute(
@@ -293,7 +299,7 @@ async def suggestions(session: AsyncSession, me: uuid.UUID, day: LocalDay) -> li
     rows = (
         await session.execute(
             select(n)
-            .where(n.c.user_id == me, n.c.type.in_(SUGGESTION_TYPES), n.c.dismissed_at.is_(None), n.c.accepted_at.is_(None),
+            .where(n.c.user_id == me, workspace.mine(n.c.workspace), n.c.type.in_(SUGGESTION_TYPES), n.c.dismissed_at.is_(None), n.c.accepted_at.is_(None),
                    n.c.created_at >= day.now - SUGGESTION_WINDOW)  # fmt: skip
             .order_by(n.c.created_at.desc())
             .limit(20)

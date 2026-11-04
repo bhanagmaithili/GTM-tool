@@ -11,10 +11,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.notifications import audience as who
 from gtm.modules.notifications import render
 from gtm.modules.notifications import settings as notification_settings
-from gtm.modules.notifications.models import NotificationRuleRecord, NotificationSendRecord, NotificationSettingsRecord
+from gtm.modules.deals.models import DealRecord
+from gtm.modules.notifications.models import ChatSpaceRecord, NotificationRuleRecord, NotificationSendRecord, NotificationSettingsRecord
 from gtm.modules.notifications.vocabulary import COUNTS_FOR_DEDUPE, EVENTS, NO_OWNER_TEXT
+from gtm.platform import workspace
 
 _s = NotificationSendRecord
+# Partnerships' chat space (46.10). Its alerts go there and never to Sales' spaces; until it has a webhook, to the person only.
+PARTNER_SPACE = "partner_leads"
 
 
 def matches(rule: NotificationRuleRecord, details: dict[str, Any]) -> bool:
@@ -81,7 +85,8 @@ def queue(
     url = (details.get("tokens") or {}).get("url") or None
     queued = 0
     followup_due = now + timedelta(hours=rule.followup_hours) if rule.followup_hours and not test and details.get("alert_id") else None
-    if rule.chat_space_id:
+    space = details["chat_space_id"] if "chat_space_id" in details else rule.chat_space_id
+    if space:
         tokens = _tokens_for(details, chat=True, tags=tags, settings=settings, test=test)
         body = render.fill(rule.chat_template, tokens)
         # Someone the owner line didn't already tag.
@@ -89,7 +94,7 @@ def queue(
         if extra:
             body = f"{body}\n{' '.join(who.mention(email, settings) for email in extra)}"
         session.add(_s(
-            id=uuid.uuid4(), rule_id=rule.id, rule_name=rule.name, event=rule.event, channel="chat", chat_space_id=rule.chat_space_id, recipients=tags, body=f"[Test] {body}" if test else body, payload=payload,
+            id=uuid.uuid4(), rule_id=rule.id, rule_name=rule.name, event=rule.event, channel="chat", chat_space_id=space, recipients=tags, body=f"[Test] {body}" if test else body, payload=payload,
             dedupe_key=key, status=status, is_test=test, followup_due_at=followup_due, created_at=now,
         ))  # fmt: skip
         queued += 1
@@ -126,10 +131,24 @@ async def fire(session: AsyncSession, rule: NotificationRuleRecord, details: dic
     return queue(session, rule, details, settings, now, status="waiting" if rule.timing == "digest" and not EVENTS[rule.event].scheduled else "pending", key=key)
 
 
+async def with_workspace(session: AsyncSession, details: dict[str, Any]) -> dict[str, Any]:
+    """Which workspace the event is about: its deal's, else the one it was raised in. A partner event's chat goes to
+    Partnerships' space once it has a webhook, and nowhere else."""
+    found = details.get("workspace") or (workspace.PARTNER if details.get("section") == workspace.PARTNER else None)
+    if found is None and details.get("deal_id"):
+        found = await session.scalar(select(DealRecord.workspace).where(DealRecord.id == uuid.UUID(str(details["deal_id"]))).execution_options(**workspace.ALL_WORKSPACES))
+    found = found or workspace.current(session)
+    if found != workspace.PARTNER:
+        return {**details, "workspace": found}
+    space = await session.scalar(select(ChatSpaceRecord).where(ChatSpaceRecord.key == PARTNER_SPACE, ChatSpaceRecord.enabled.is_(True)))
+    return {**details, "workspace": found, "chat_space_id": space.id if space is not None and notification_settings.webhook_of(space) else None}
+
+
 async def emit(session: AsyncSession, event: str, details: dict[str, Any], now: datetime) -> int:
     """Run every rule on the event. Never for a do-not-target account (spec 10.4)."""
     if details.get("do_not_target"):
         return 0
+    details = await with_workspace(session, details)
     settings = await notification_settings.load(session)
     rules = (await session.scalars(select(NotificationRuleRecord).where(NotificationRuleRecord.event == event, NotificationRuleRecord.enabled.is_(True)).order_by(NotificationRuleRecord.position, NotificationRuleRecord.created_at))).all()
     fired = 0

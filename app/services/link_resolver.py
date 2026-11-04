@@ -13,6 +13,8 @@ a deal pulled whatever they attended to it. The rules here are the account check
 - The deal is chosen only if the account has exactly one open deal; otherwise the meeting is linked to the account alone.
   There is no guessing a deal from the most recently active one.
 - A title that strongly names a different company than the one found drops the link rather than trust the attendees.
+- Its deals are both workspaces' (spec 46.7). A company Sales and Partnerships both work goes to the side with an open deal
+  the people are on, else the side whose owner is on it, else Sales (``gtm.modules.partner_accounts.attach``).
 
 A meeting someone linked by hand is never run through this again; callers check ``manually_linked``.
 """
@@ -30,6 +32,8 @@ from app.models.company import Company
 from app.models.contact import Contact
 from app.models.deal import Deal
 from app.repositories.visibility import unscoped_for_background_job
+from gtm.modules.partner_accounts import attach
+from gtm.platform import workspace
 from gtm.platform.account_check import is_work_domain, owner_of, real_domains
 from gtm.platform.domains import domain_of, is_ours, is_test_prospect
 
@@ -46,7 +50,7 @@ logger = logging.getLogger(__name__)
 # bug. Three is where real meetings stop and multi-party events begin.
 MULTI_PARTY_DOMAIN_THRESHOLD = 3
 # A deal in one of these stages isn't being worked: a meeting is never linked to it on its own.
-CLOSED_STAGES = frozenset({"closed_won", "closed_lost", "not_a_fit", "cold", "on_hold", "nurture", "churned", "closed"})
+CLOSED_STAGES = frozenset({"closed_won", "closed_lost", "not_a_fit", "cold", "on_hold", "nurture", "churned", "closed", "p_not_a_fit", "p_on_hold", "p_lost", "p_dormant"})
 IN_USE = 2
 
 
@@ -63,6 +67,7 @@ def is_open_stage(stage: str | None) -> bool:
 class Link:
     company_id: uuid.UUID | None = None
     deal_id: uuid.UUID | None = None
+    workspace: str = "sales"
 
 
 def _name_key(value: str | None) -> str:
@@ -117,13 +122,16 @@ async def _accounts_for(session, emails: list[str], domains: list[str]) -> set[u
     return found
 
 
-async def _open_deals(session, company_id: uuid.UUID) -> list[uuid.UUID]:
-    rows = (await session.execute(unscoped_for_background_job(Deal, "link resolver system work").where(Deal.company_id == company_id))).scalars().all()
-    return [deal.id for deal in rows if is_open_stage(deal.stage) and getattr(deal, "deleted_at", None) is None]
+async def _open_deals(session, company_id: uuid.UUID) -> list[Deal]:
+    """Its open deals in both workspaces."""
+    query = unscoped_for_background_job(Deal, "link resolver system work").where(Deal.company_id == company_id).execution_options(**workspace.ALL_WORKSPACES)
+    rows = (await session.execute(query)).scalars().all()
+    return [deal for deal in rows if is_open_stage(deal.stage) and getattr(deal, "deleted_at", None) is None]
 
 
-async def resolve(session, outside_emails: list[str], *, title: str | None = None, name_candidates: list[tuple[str, uuid.UUID, str]] | None = None) -> Link:
-    """The account, and its deal if it has exactly one open, for a meeting with these outside people on it."""
+async def resolve(session, outside_emails: list[str], *, title: str | None = None, name_candidates: list[tuple[str, uuid.UUID, str]] | None = None, owner_id: uuid.UUID | None = None) -> Link:
+    """The account, its workspace, and its deal there if it has exactly one open, for a meeting with these outside people
+    on it. ``owner_id`` is whose mailbox or calendar it's in."""
     emails = list(dict.fromkeys(e.strip().lower() for e in outside_emails if e and "@" in e and not is_ours(e)))
     domains = list(dict.fromkeys(d for e in emails if not is_test_prospect(e) and is_work_domain(d := domain_of(e).removeprefix("www."))))
     if not emails:
@@ -144,4 +152,6 @@ async def resolve(session, outside_emails: list[str], *, title: str | None = Non
             logger.info("link_resolver: the title names a different account than the attendees — left unlinked")
             return Link()
     deals = await _open_deals(session, company_id)
-    return Link(company_id, deals[0] if len(deals) == 1 else None)
+    side = await attach.side_for(session, company_id, deals, emails, owner_id)
+    here = [deal.id for deal in deals if (deal.workspace or workspace.SALES) == side]
+    return Link(company_id, here[0] if len(here) == 1 else None, side)

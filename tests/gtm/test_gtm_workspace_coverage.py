@@ -100,6 +100,8 @@ def test_every_read_across_both_workspaces_is_known():
 
 
 def test_every_model_over_a_carried_table_maps_its_workspace():
+    from app.models.meeting import Meeting
+    from app.models.notification import Notification
     from app.models.sequence import Enrollment, Sequence
     from app.models.task import Task
     from gtm.modules.linkedin_watch.models import EngageItemRecord
@@ -107,5 +109,5 @@ def test_every_model_over_a_carried_table_maps_its_workspace():
     from gtm.modules.sequences.models import EnrollmentRecord, SequenceRecord
 
     mapped = set(workspace.carried_classes())
-    assert {Enrollment, Sequence, Task, EngageItemRecord, OutreachDraftRecord, EnrollmentRecord, SequenceRecord} <= mapped
+    assert {Enrollment, Sequence, Task, Meeting, Notification, EngageItemRecord, OutreachDraftRecord, EnrollmentRecord, SequenceRecord} <= mapped
     assert {cls.__table__.name for cls in mapped} == set(workspace.CARRIED_TABLES)

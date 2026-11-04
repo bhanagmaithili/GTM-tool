@@ -19,6 +19,7 @@ from app.models.company import Company
 from app.models.contact import Contact
 from app.models.deal import Deal
 from app.models.meeting import Meeting
+from gtm.platform import workspace
 from app.models.settings import WorkspaceSettings
 from app.services import link_resolver
 from app.services.call_levels import apply_auto_call_level
@@ -699,9 +700,9 @@ async def sync_tldv_meeting(
         # one place (``link_resolver``): the account the outside people belong to, its deal only if it has exactly one open.
         matched_contacts = await _match_contacts(session, attendee_emails)
         matched_contact_ids = [contact.id for contact in matched_contacts if contact.id]
-        link = await link_resolver.resolve(session, attendee_emails, title=str(meeting_payload.get("name") or ""))
+        link = await link_resolver.resolve(session, attendee_emails, title=str(meeting_payload.get("name") or ""), owner_id=rep_owner_id)
     company = await session.get(Company, link.company_id) if link.company_id else None
-    deal = await session.get(Deal, link.deal_id) if link.deal_id else None
+    deal = await session.get(Deal, link.deal_id, execution_options=workspace.ALL_WORKSPACES) if link.deal_id else None
     mapped_via_gmail = False
 
     transcript_text = _transcript_text(transcript_payload)
@@ -760,6 +761,7 @@ async def sync_tldv_meeting(
     if not getattr(meeting, "manually_linked", False):  # a link a person made is never second-guessed
         meeting.company_id = company.id if company and company.id else None
         meeting.deal_id = deal.id if deal and deal.id else None
+        meeting.workspace = link.workspace  # Sales or Partnerships, by who's on it (spec 46.7)
     meeting.scheduled_at = _parse_dt(meeting_payload.get("happenedAt"))
     # A transcript alone doesn't make it held: we can talk with nobody else there. A rep's outcome stays.
     if getattr(meeting, "outcome_source", None) != "manual":

@@ -35,6 +35,7 @@ from app.services import link_resolver
 from app.services.internal_domains import get_internal_domains
 from app.services.tldv_sync import _ensure_deal_contact, _match_contacts
 from gtm.modules.meetings import deal_date
+from gtm.platform import workspace
 from gtm.platform.domains import is_internal_address
 
 logger = logging.getLogger(__name__)
@@ -69,10 +70,10 @@ async def _resolve_link(
         return None, None, []
     internal_domains = await get_internal_domains(session)
     outside = [email for email in emails if not is_internal_address(email, internal_domains)]
-    link = await link_resolver.resolve(session, outside, title=getattr(meeting, "title", None) or "", name_candidates=name_candidates)
+    link = await link_resolver.resolve(session, outside, title=getattr(meeting, "title", None) or "", name_candidates=name_candidates, owner_id=getattr(meeting, "owner_user_id", None))
     contacts = await _match_contacts(session, outside)
     company = await session.get(Company, link.company_id) if link.company_id else None
-    deal = await session.get(Deal, link.deal_id) if link.deal_id else None
+    deal = await session.get(Deal, link.deal_id, execution_options=workspace.ALL_WORKSPACES) if link.deal_id else None
     return company, deal, [contact.id for contact in contacts if contact.id]
 
 
@@ -130,6 +131,8 @@ async def relink_unlinked_meetings(
         if not dry_run:
             meeting.company_id = new_company_id
             meeting.deal_id = new_deal_id
+            if deal is not None:
+                meeting.workspace = deal.workspace  # A partner deal's meeting is Partnerships' (spec 46.7).
             session.add(meeting)
             # Keep DealContact rows in sync, exactly like the live ingest does,
             # so the linked deal shows its participants.

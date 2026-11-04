@@ -120,7 +120,7 @@ export default function App() {
                 >
                   <Route element={<RouteErrorBoundary />}>
                     <Route index element={<HomeRedirect />} />
-                    <Route path="my-day" element={<MyDayPage />} />
+                    <Route path="my-day" element={<SalesPage><MyDayPage key="sales" /></SalesPage>} />
                     <Route path="pipeline" element={<PipelineRedirect />} />
                     <Route
                       path="import"
@@ -161,7 +161,7 @@ export default function App() {
                     <Route path="prospecting" element={<ProspectsRedirect />} />
                     <Route path="review-send" element={<SalesPage><ReviewSendPage key="sales" /></SalesPage>} />
                     <Route path="training" element={<TrainingLibraryPage />} />
-                    <Route path="day-review" element={<DayReviewPage />} />
+                    <Route path="day-review" element={<SalesPage><DayReviewPage key="sales" /></SalesPage>} />
                     <Route path="sequences" element={<SalesPage><SequencesPage key="sales" /></SalesPage>} />
                     <Route path="sequences/:id" element={<SalesPage><SequencePage key="sales" /></SalesPage>} />
                     <Route
@@ -198,7 +198,7 @@ export default function App() {
                       element={<ProspectsRedirect origin="marketing" />}
                     />
                     <Route path="contacts/:id" element={<ProspectRedirect />} />
-                    <Route path="meetings" element={<MeetingsPage />} />
+                    <Route path="meetings" element={<SalesPage><MeetingsPage key="sales" /></SalesPage>} />
                     <Route
                       path="meetings/manage"
                       element={<MeetingsRedirect />}
@@ -207,14 +207,11 @@ export default function App() {
                       path="pre-meeting-assistance"
                       element={<MeetingsRedirect />}
                     />
-                    <Route
-                      path="meetings/:id"
-                      element={<MeetingRecordPage />}
-                    />
+                    <Route path="meetings/:id" element={<SalesPage><MeetingRecordPage key="sales" /></SalesPage>} />
                     <Route path="deals" element={<SalesPage><DealsPage key="sales" /></SalesPage>} />
                     <Route path="deals/:id" element={<SalesPage><DealRecordPage key="sales" /></SalesPage>} />
                     {/* Partnerships (spec 46.3): the sales pages, reading partner rows. */}
-                    <Route path="partners" element={<Navigate to="/partners/deals" replace />} />
+                    <Route path="partners" element={<Navigate to="/partners/my-day" replace />} />
                     <Route path="partners/accounts" element={<PartnerPage><PartnerAccountsPage /></PartnerPage>} />
                     <Route path="partners/accounts/:id" element={<PartnerPage><PartnerAccountRecordPage /></PartnerPage>} />
                     <Route path="partners/deals" element={<PartnerPage><DealsPage key="partner" /></PartnerPage>} />
@@ -224,6 +221,11 @@ export default function App() {
                     <Route path="partners/review-send" element={<PartnerPage><ReviewSendPage key="partner" /></PartnerPage>} />
                     <Route path="partners/sequences" element={<PartnerPage><SequencesPage key="partner" /></PartnerPage>} />
                     <Route path="partners/sequences/:id" element={<PartnerPage><SequencePage key="partner" /></PartnerPage>} />
+                    <Route path="partners/day-review" element={<PartnerPage><DayReviewPage key="partner" /></PartnerPage>} />
+                    <Route path="partners/my-day" element={<PartnerPage><MyDayPage key="partner" /></PartnerPage>} />
+                    <Route path="partners/meetings" element={<PartnerPage><MeetingsPage key="partner" /></PartnerPage>} />
+                    <Route path="partners/meetings/:id" element={<PartnerPage><MeetingRecordPage key="partner" /></PartnerPage>} />
+                    <Route path="partners/tasks" element={<PartnerPage><TasksPage key="partner" /></PartnerPage>} />
                     <Route path="sales-analytics" element={<AnalyticsPage />} />
                     <Route
                       path="sales-analytics/:tab"
@@ -240,7 +242,7 @@ export default function App() {
                     />
                     <Route path="inbox" element={<InboxPage />} />
                     <Route path="feedback" element={<FeedbackPage />} />
-                    <Route path="tasks" element={<TasksPage />} />
+                    <Route path="tasks" element={<SalesPage><TasksPage key="sales" /></SalesPage>} />
                     <Route path="data-room" element={<DataRoomPage />} />
                     <Route path="pricing" element={<PricingPage />} />
                     <Route

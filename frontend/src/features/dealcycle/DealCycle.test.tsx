@@ -18,6 +18,7 @@ vi.mock("@/shared/api/generated/prospects/prospects", () => ({ useGetTheirTimes:
 vi.mock("@/shared/api/generated/linkedin-send/linkedin-send", () => ({ useGetMyLinkedinSend: () => ({ data: undefined }) }));
 vi.mock("@tanstack/react-query", async (load) => ({ ...(await load<object>()), useQueryClient: () => ({ invalidateQueries: vi.fn() }) }));
 vi.mock("@/shared/api/legacy", () => ({ uploadStageNoteAudio: api.upload }));
+vi.mock("@/shared/session/me", async (load) => ({ ...(await load<object>()), useMe: () => ({ data: undefined }) }));
 vi.mock("@/shared/api/generated/deal-cycle/deal-cycle", () => ({
   approveDealDraft: api.approve, skipDealDraft: api.skip, editDealDraft: api.edit, regenerateDealDraft: api.regenerate, approveDealDraftPricing: api.pricing, approveDealDocument: api.docApprove, skipDealDocument: api.docSkip, approveDealDocumentPricing: api.pricing, regenerateDealDocument: api.regenerate,
   addMeetingNotes: api.notes, markMeetingNoShow: api.noShow, refreshDealCycle: api.refresh, decideDealQualified: api.decide, decideDealUpdate: api.update, changeDealCommitment: api.commitment, confirmDealLossReview: api.loss, askDealUpdate: api.ask,
