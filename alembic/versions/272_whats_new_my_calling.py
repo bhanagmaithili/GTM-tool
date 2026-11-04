@@ -1,7 +1,7 @@
 """What's new: each rep's own Calling line in Settings, and Aircall email matches that are suggestions until an admin saves them.
 
 Revision ID: 272
-Revises: 271
+Revises: 274
 Create Date: 2026-11-04
 
 No schema change: a What's new row only.
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "272"
-down_revision = "271"
+down_revision = "274"
 branch_labels = None
 depends_on = None
 
