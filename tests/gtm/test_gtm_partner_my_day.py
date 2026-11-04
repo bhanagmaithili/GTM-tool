@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import uuid
+from datetime import timedelta
 
 from sqlalchemy import select, text
 
@@ -66,7 +67,8 @@ async def test_a_company_only_partnerships_works_is_partnerships_and_a_lost_part
 async def test_partner_my_day_lists_partner_follow_ups_and_meetings_only(api, db_session):
     shahruk, sandeep = await _partner_team(db_session)
     company = await _both_sides(db_session, shahruk, sandeep)
-    due = NOW.replace(hour=12)
+    # Later today, so it's both on today's My day and still upcoming (a fixed noon failed every afternoon).
+    due = min(NOW + timedelta(minutes=30), NOW.replace(hour=23, minute=59, second=59))
     await make_prospect(db_session, company, first_name="Priya", next_followup_at=due)
     sales_only = await make_account(db_session, name="Acme", domain="acme-m.example", assigned_to_id=shahruk)
     await make_prospect(db_session, sales_only, first_name="Sam", assigned_to_id=shahruk, next_followup_at=due)
