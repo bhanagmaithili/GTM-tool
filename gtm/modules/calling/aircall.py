@@ -7,7 +7,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from app.clients.aircall import AircallClient, AircallError
+from gtm.integrations.aircall import Aircall, AircallError
 from gtm.modules.calling.models import CallingRepRecord
 from gtm.modules.calling.schemas import AircallCheck, AircallNumber, AircallPerson
 from gtm.modules.calling.settings import Credentials
@@ -17,7 +17,7 @@ logger = logging.getLogger(__name__)
 
 def client(found: Credentials) -> Any:
     """Tests swap this for a fake: no test ever reaches Aircall."""
-    return AircallClient(api_id=found.api_id, api_token=found.api_token)
+    return Aircall(found.api_id, found.api_token)
 
 
 async def check(found: Credentials | None) -> AircallCheck:
@@ -59,8 +59,7 @@ async def dial(found: Credentials, rep: CallingRepRecord, phone: str) -> str | N
         availability = {item.get("id"): item.get("availability") for item in await aircall.list_user_availabilities()}
         if availability.get(rep.aircall_user_id) not in (None, "available"):
             return "Your Aircall app isn't available (signed out or busy)"
-        if not await aircall.initiate_call(rep.aircall_user_id, rep.aircall_number_id, phone):
-            return "Aircall couldn't start the call"
+        await aircall.start_call(rep.aircall_user_id, rep.aircall_number_id, phone)
     except AircallError:
         return "Aircall couldn't start the call"
     except Exception:  # noqa: BLE001 - whatever goes wrong, the rep can still call by Phone

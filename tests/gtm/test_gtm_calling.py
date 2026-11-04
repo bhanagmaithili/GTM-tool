@@ -8,8 +8,10 @@ import pytest
 from sqlalchemy import select, text
 
 from app.config import settings as classic
+from gtm.integrations.aircall import AircallError
 from gtm.modules.calling import aircall, records, route
 from gtm.modules.calling.models import CallingSettingsRecord
+from gtm.platform.config import get_settings
 from tests.gtm.factories import bearer, make_account, make_prospect, make_user, token_for
 
 WEBHOOK = "hook-secret-for-tests"
@@ -28,9 +30,10 @@ class FakeAircall:
     async def list_user_availabilities(self):
         return [{"id": 11, "availability": self.available}]
 
-    async def initiate_call(self, user_id, number_id, to):
+    async def start_call(self, user_id, number_id, to):
         self.calls.append((user_id, number_id, to))
-        return not self.fails
+        if self.fails:
+            raise AircallError(500)
 
 
 @pytest.fixture
@@ -54,8 +57,8 @@ async def classic_api(db_session):
 def fake(monkeypatch):
     found = FakeAircall()
     monkeypatch.setattr(aircall, "client", lambda credentials: found)
-    monkeypatch.setattr(classic, "AIRCALL_API_ID", "")
-    monkeypatch.setattr(classic, "AIRCALL_API_TOKEN", "")
+    for name in ("aircall_api_id", "aircall_api_token", "aircall_webhook_secret"):
+        monkeypatch.setattr(get_settings(), name, "")
     monkeypatch.setattr(classic, "AIRCALL_WEBHOOK_SECRET", "")
     return found
 

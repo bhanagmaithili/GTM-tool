@@ -81,6 +81,10 @@ class Settings(BaseSettings):
     studio_results_url: str = ""
     # What Signado must send to /api/v1/signals/webhook/signado. Unset, that endpoint refuses everything.
     signado_webhook_secret: str = ""
+    # Aircall, from the previous CRM version: the fallback until an admin connects it in Settings > Calling (spec 54.2).
+    aircall_api_id: str = ""
+    aircall_api_token: str = ""
+    aircall_webhook_secret: str = ""
     # Google Chat. The webhook is the demos space's until someone pastes one in Settings → Notifications. Outside
     # production, only the spaces listed here hear anything. The base is what webhook addresses must start with.
     google_chat_webhook_url: str = ""

@@ -18,6 +18,7 @@ from gtm.modules.calling.models import CallingRepRecord, CallingSettingsRecord
 from gtm.modules.calling.schemas import AircallState, CallingRep, CallingRepChange, CallingRule, CallingSettings, CallingSettingsChange, ToolView
 from gtm.modules.calling.vocabulary import AIRCALL, PHONE, STARTING_DEFAULT, STARTING_RULES, TOOL_LABELS
 from gtm.platform import access_log
+from gtm.platform.config import get_settings
 from gtm.platform.errors import NotFound, Unprocessable
 from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import PersonRef
@@ -46,10 +47,9 @@ async def load(session: AsyncSession) -> CallingSettingsRecord:
 
 
 def _environment() -> Credentials | None:
-    from app.config import settings as classic
-
-    if classic.AIRCALL_API_ID and classic.AIRCALL_API_TOKEN:
-        return Credentials(classic.AIRCALL_API_ID, classic.AIRCALL_API_TOKEN, classic.AIRCALL_WEBHOOK_SECRET or None, "environment")
+    env = get_settings()
+    if env.aircall_api_id and env.aircall_api_token:
+        return Credentials(env.aircall_api_id, env.aircall_api_token, env.aircall_webhook_secret or None, "environment")
     return None
 
 
@@ -66,15 +66,14 @@ def credentials(row: CallingSettingsRecord) -> Credentials | None:
 
 
 async def webhook_token(session: AsyncSession) -> str | None:
-    """The token Aircall puts in each webhook: Settings', else the environment's on its own."""
-    from app.config import settings as classic
-
+    """The token entered in Settings for the webhook Aircall sends. The classic webhook checks the environment's first."""
     try:
-        found = credentials(await session.get(CallingSettingsRecord, 1) or CallingSettingsRecord(id=1))
+        row = await session.get(CallingSettingsRecord, 1)
+        raw = unseal(row.aircall_sealed) if row is not None else None
+        return (json.loads(raw).get("webhook_token") or None) if raw else None
     except Exception:  # noqa: BLE001 - unreadable settings mean no Settings token; the environment's still counts
         logger.warning("Calling settings couldn't be read for the Aircall webhook token")
-        found = None
-    return (found.webhook_token if found and found.source == "settings" else None) or classic.AIRCALL_WEBHOOK_SECRET or None
+        return None
 
 
 async def view(session: AsyncSession, *, can_edit: bool) -> CallingSettings:
