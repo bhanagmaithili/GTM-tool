@@ -47,6 +47,7 @@ import type {
   KeepPausedBody,
   ListCampaignPausesParams,
   ManualSend,
+  MarkOutreachDraftSentBody,
   MessageCheck,
   MessageToCheck,
   OutreachSettings,
@@ -1000,7 +1001,7 @@ export const useMarkOutreachConnectSent = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * A LinkedIn step sent by hand: it's logged, and the campaign moves on.
+ * A step sent by hand: it's logged, and the campaign moves on. With LinkedIn checking on, a LinkedIn step waits for Watchtower to find it first.
  * @summary Mark Outreach Draft Sent
  */
 export const getMarkOutreachDraftSentUrl = (draftId: string,) => {
@@ -1011,14 +1012,16 @@ export const getMarkOutreachDraftSentUrl = (draftId: string,) => {
   return `/api/v2/outreach/drafts/${draftId}/mark-sent`
 }
 
-export const markOutreachDraftSent = async (draftId: string, options?: RequestInit): Promise<void> => {
+export const markOutreachDraftSent = async (draftId: string,
+    markOutreachDraftSentBody: MarkOutreachDraftSentBody, options?: RequestInit): Promise<void> => {
   
   return apiFetch<void>(getMarkOutreachDraftSentUrl(draftId),
   {      
     ...options,
-    method: 'POST'
-    
-    
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      markOutreachDraftSentBody,)
   }
 );}
 
@@ -1026,8 +1029,8 @@ export const markOutreachDraftSent = async (draftId: string, options?: RequestIn
 
 
 export const getMarkOutreachDraftSentMutationOptions = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markOutreachDraftSent>>, TError,{draftId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof markOutreachDraftSent>>, TError,{draftId: string}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markOutreachDraftSent>>, TError,{draftId: string;data: MarkOutreachDraftSentBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof markOutreachDraftSent>>, TError,{draftId: string;data: MarkOutreachDraftSentBody}, TContext> => {
 
 const mutationKey = ['markOutreachDraftSent'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -1039,10 +1042,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markOutreachDraftSent>>, {draftId: string}> = (props) => {
-          const {draftId} = props ?? {};
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markOutreachDraftSent>>, {draftId: string;data: MarkOutreachDraftSentBody}> = (props) => {
+          const {draftId,data} = props ?? {};
 
-          return  markOutreachDraftSent(draftId,requestOptions)
+          return  markOutreachDraftSent(draftId,data,requestOptions)
         }
 
         
@@ -1051,18 +1054,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type MarkOutreachDraftSentMutationResult = NonNullable<Awaited<ReturnType<typeof markOutreachDraftSent>>>
-    
+    export type MarkOutreachDraftSentMutationBody = MarkOutreachDraftSentBody
     export type MarkOutreachDraftSentMutationError = HTTPValidationError
 
     /**
  * @summary Mark Outreach Draft Sent
  */
 export const useMarkOutreachDraftSent = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markOutreachDraftSent>>, TError,{draftId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markOutreachDraftSent>>, TError,{draftId: string;data: MarkOutreachDraftSentBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof markOutreachDraftSent>>,
         TError,
-        {draftId: string},
+        {draftId: string;data: MarkOutreachDraftSentBody},
         TContext
       > => {
 

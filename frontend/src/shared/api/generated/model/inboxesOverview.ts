@@ -16,4 +16,6 @@ export interface InboxesOverview {
   inboxes: InboxView[];
   is_admin: boolean;
   max_inboxes: number;
+  /** Already warmed (49.8): a new inbox on one sends from day one. */
+  warmed_domains?: string[];
 }

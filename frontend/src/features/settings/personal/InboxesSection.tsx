@@ -131,13 +131,19 @@ function InboxCard({ inbox, isAdmin, showOwner, defaultCap, onChange }: { inbox:
 }
 
 /** A rep's outreach inboxes, or everyone's for an admin: what each can send today, and why it can't. */
+/** Rakesh, 3 Nov 2026: warmed domains send from day one; say which, from the setting. */
+function warmUpLine(warmed: string[]): string {
+  if (!warmed.length) return "A new inbox warms up for 21 days outside the CRM before it can send.";
+  return `A new inbox on ${warmed.join(" or ")} sends from day one, ramping up to its cap; on any other domain it warms up for 21 days first.`;
+}
+
 export function InboxesSection({ me }: SectionProps) {
   const queryClient = useQueryClient();
   const query = useGetOutreachInboxes();
   const [connecting, setConnecting] = useState(false);
   if (query.isLoading) return <Skeleton className="h-64" />;
   if (query.error || !query.data) return <ErrorState title="Outreach inboxes didn't load" />;
-  const { inboxes, connect_blocked: blocked, max_inboxes: most, default_cap: defaultCap, domains, is_admin: isAdmin } = query.data;
+  const { inboxes, connect_blocked: blocked, max_inboxes: most, default_cap: defaultCap, domains, is_admin: isAdmin, warmed_domains: warmed = [] } = query.data;
   const connect = async () => {
     setConnecting(true);
     try {
@@ -154,7 +160,7 @@ export function InboxesSection({ me }: SectionProps) {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <p className="min-w-0 flex-1 basis-72 text-sm text-fg-muted">
-          Campaign email goes from up to {most} inboxes of your own{domains.length ? `, on ${domains.join(" or ")}` : ""}: a separate Google login, or an alias of your beacon.li mailbox. A new inbox warms up for 21 days outside the CRM before it can send. Your main mailbox stays connected as it is.
+          Campaign email goes from up to {most} inboxes of your own{domains.length ? `, on ${domains.join(" or ")}` : ""}: a separate Google login, or an alias of your beacon.li mailbox. {warmUpLine(warmed)} Your main mailbox stays connected as it is.
         </p>
         <div className="flex flex-wrap gap-2">
           <AliasPicker blocked={blocked} onAdded={(next) => queryClient.setQueryData(getGetOutreachInboxesQueryKey(), next)} />

@@ -16,7 +16,7 @@ REPLY_EMAIL = "reply_email"
 REPLY_CHANNELS = (REPLY_EMAIL, "reply_linkedin")
 # What goes through an outreach inbox.
 EMAIL_CHANNELS = ("email", REPLY_EMAIL)
-OPEN_DRAFT = ("draft", "approved", "scheduled", "held")
+OPEN_DRAFT = ("draft", "approved", "scheduled", "held", "checking")  # checking: marked sent, Watchtower looking (linkedin_send/verify.py)
 # A LinkedIn invite's limit.
 CONNECT_NOTE_LIMIT = 200
 # Each draft is its own agent call (spec 29.3).

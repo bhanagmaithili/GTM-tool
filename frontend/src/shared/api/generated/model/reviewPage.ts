@@ -29,6 +29,8 @@ export interface ReviewPage {
   sent_today: DraftCard[];
   starts: CampaignStart[];
   upcoming: DraftCard[];
+  /** Mark sent on LinkedIn waits for Watchtower to find it (the LinkedIn sending switch). */
+  verify_mark_sent?: boolean;
   /** People waiting for room in this rep's day. */
   waiting_for_room: number;
   /** Approved LinkedIn steps Watchtower hasn't sent yet. */

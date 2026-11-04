@@ -41,6 +41,8 @@ export interface SendLimits {
   min_version?: string;
   /** @minimum 0 */
   pending_invite_cap: number;
+  /** Mark sent on LinkedIn waits for Watchtower to find it before the campaign moves on. Off until Watchtower checks. */
+  verify_mark_sent?: boolean;
   /**
    * @minimum 0
    * @maximum 90

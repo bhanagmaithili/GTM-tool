@@ -45,6 +45,7 @@ NOT_FOUND_NOTE = "Watchtower didn't find it on LinkedIn. Send it, or skip it."
 EXPIRED_NOTE = "Watchtower didn't check this in 3 working days. Open LinkedIn with Watchtower and mark it sent again, or skip it."
 CONFIRMED_TEXT = "Sent on LinkedIn outside the CRM, confirmed by Watchtower"
 NOT_FOUND_BELL = "linkedin_not_found"
+VERIFIED_VIA = "verified"  # activity metadata "marked"; the link source stays "watchtower" (varchar(12))
 COUNT_WINDOW = timedelta(days=7)
 
 
@@ -124,11 +125,11 @@ async def request(session: AsyncSession, draft: OutreachDraftRecord, rep_id: uui
 
 async def checks_for(session: AsyncSession, rep_id: uuid.UUID) -> VerifyChecks:
     rows = (await session.execute(
-        select(VerifyCheckRecord, ProspectRecord.name).join(OutreachDraftRecord, OutreachDraftRecord.id == VerifyCheckRecord.draft_id)
+        select(VerifyCheckRecord, ProspectRecord.first_name, ProspectRecord.last_name).join(OutreachDraftRecord, OutreachDraftRecord.id == VerifyCheckRecord.draft_id)
         .join(ProspectRecord, ProspectRecord.id == OutreachDraftRecord.contact_id, isouter=True)
         .where(VerifyCheckRecord.rep_user_id == rep_id, VerifyCheckRecord.status == CHECKING).order_by(VerifyCheckRecord.created_at).limit(50)
     )).all()  # fmt: skip
-    return VerifyChecks(items=[VerifyItem(id=row.id, action=row.action, profile_url=row.profile_url, contact_name=name, since_at=row.since_at, created_at=row.created_at) for row, name in rows])  # type: ignore[arg-type]
+    return VerifyChecks(items=[VerifyItem(id=row.id, action=row.action, profile_url=row.profile_url, contact_name=f"{first or ''} {last or ''}".strip() or None, since_at=row.since_at, created_at=row.created_at) for row, first, last in rows])  # type: ignore[arg-type]
 
 
 async def _back(session: AsyncSession, check: VerifyCheckRecord, draft: OutreachDraftRecord, status: str, note: str, now: datetime) -> None:
@@ -152,7 +153,7 @@ async def acknowledge(session: AsyncSession, rep_id: uuid.UUID, body: VerifyAck,
         if result.result == "confirmed":
             seen = (result.seen_at.replace(tzinfo=None) if result.seen_at else None) or now
             check.status, check.seen_at, check.resolved_at = "confirmed", seen, now
-            await linkedin_touch.record_sent(session, draft, rep_id, seen, via="watchtower_verify", content=check.note or CONFIRMED_TEXT)
+            await linkedin_touch.record_sent(session, draft, rep_id, seen, via="watchtower", content=check.note or CONFIRMED_TEXT, extra={"marked": VERIFIED_VIA})
             delivery.mark(draft, delivery.DONE_BY_HAND, None, None, now)
         elif result.result == "not_found":
             await _back(session, check, draft, "not_found", NOT_FOUND_NOTE, now)

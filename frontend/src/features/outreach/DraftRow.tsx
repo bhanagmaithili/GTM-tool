@@ -36,10 +36,11 @@ interface Props {
   onCall: () => void;
   tour?: string;
   watchtowerOn?: boolean;
+  verifyMarkSent?: boolean;
 }
 
 /** One step for one person, in a line, opening to everything you need to approve it. */
-export function DraftRow({ card, open, focused = false, selected, readOnly, onToggle, onTick, onDone, onChanged, onCall, tour, watchtowerOn }: Props) {
+export function DraftRow({ card, open, focused = false, selected, readOnly, onToggle, onTick, onDone, onChanged, onCall, tour, watchtowerOn, verifyMarkSent }: Props) {
   const now = useNow();
   const Icon = ICON[card.channel] ?? Mail;
   const row = useRef<HTMLLIElement>(null);
@@ -89,7 +90,7 @@ export function DraftRow({ card, open, focused = false, selected, readOnly, onTo
         </button>
         <ChevronDown aria-hidden className={cn("size-4 shrink-0 text-fg-muted transition-transform", open && "rotate-180")} />
       </div>
-      {open ? <DraftPanel card={card} readOnly={readOnly} onDone={onDone} onChanged={onChanged} onCall={onCall} watchtowerOn={watchtowerOn} /> : null}
+      {open ? <DraftPanel card={card} readOnly={readOnly} onDone={onDone} onChanged={onChanged} onCall={onCall} watchtowerOn={watchtowerOn} verifyMarkSent={verifyMarkSent} /> : null}
     </li>
   );
 }

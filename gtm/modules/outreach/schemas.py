@@ -258,6 +258,7 @@ class ReviewPage(BaseModel):
     needs_you: list[DraftCard] = Field(default_factory=list, description="Approved steps that can't go without the rep: Retry, Do it by hand or Skip.")
     waiting_for_watchtower: list[DraftCard] = Field(default_factory=list, description="Approved LinkedIn steps Watchtower hasn't sent yet.")
     watchtower_on: bool = Field(False, description="Watchtower sends this rep's LinkedIn steps once they're approved.")
+    verify_mark_sent: bool = Field(False, description="Mark sent on LinkedIn waits for Watchtower to find it (the LinkedIn sending switch).")
     waiting_for_room: int = Field(description="People waiting for room in this rep's day.")
     inbox_note: str | None = Field(None, description="Why this rep's campaign email can't go, when none of their inboxes can send.")
 
@@ -292,6 +293,7 @@ class InboxesOverview(BaseModel):
     max_inboxes: int
     default_cap: int = Field(description="The cap in Settings → Outreach, for an inbox without its own.")
     domains: list[str]
+    warmed_domains: list[str] = Field(default_factory=list, description="Already warmed (49.8): a new inbox on one sends from day one.")
     is_admin: bool
     inboxes: list[InboxView]
 

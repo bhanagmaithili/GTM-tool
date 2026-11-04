@@ -36,7 +36,7 @@ async def test_when_the_sdr_changes_the_draft_shows_and_goes_from_the_new_one(db
     deal.sdr_id = yan.user_id
     await db_session.commit()
     card = _card(await views.page(db_session, yan, rep_id=None, now=NOW), row)
-    assert card.sender.name == "Yan" and "The sender changed from Sam to Yan when the deal's SDR changed" in card.flags
+    assert card.sender.name == "Yan" and "The sender changed from Sam to Yan after this draft was written. Click Regenerate to rewrite it in Yan's voice." in card.flags
     assert card.body.endswith("Best,\nYan")  # The sign-off follows the sender.
     await db_session.refresh(row)
     assert row.sender_id == sam.user_id  # Looking writes nothing.
@@ -73,7 +73,7 @@ async def test_an_edited_draft_keeps_its_words_and_says_the_sender_changed(db_se
     await db_session.commit()
     card = _card(await views.page(db_session, yan, rep_id=None, now=NOW), row)
     assert card.body.endswith("Best,\nSam") and "Signed as Sam but sent from Yan" in card.message_check.flags
-    assert "The sender changed from Sam to Yan when the deal's SDR changed" in card.flags
+    assert "The sender changed from Sam to Yan after this draft was written. Click Regenerate to rewrite it in Yan's voice." in card.flags
 
 
 async def test_changing_the_deals_people_repoints_its_waiting_drafts_at_once(db_session):

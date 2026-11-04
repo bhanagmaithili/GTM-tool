@@ -26,8 +26,10 @@ from gtm.platform.identity import UserRecord
 NOBODY = "This deal has no AE or SDR now, so there's nobody to send it from. Give it one, then approve this again."
 
 
-def changed_note(old: str, new: str, seat: str) -> str:
-    return f"The sender changed from {old} to {new} when the deal's {seat} changed"
+def changed_note(old: str, new: str, seat: str | None = None) -> str:
+    """Rakesh, 3 Nov 2026: no rewrite by itself; say so, and point at Regenerate. ``seat`` is kept for the callers."""
+    first = new.split(" ")[0] if new and new != "nobody" else new
+    return f"The sender changed from {old} to {new} after this draft was written. Click Regenerate to rewrite it in {first}'s voice."
 
 
 async def _names(session: AsyncSession, ids: set[Any]) -> dict[Any, str]:

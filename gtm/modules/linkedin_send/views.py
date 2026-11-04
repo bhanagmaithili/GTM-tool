@@ -8,7 +8,7 @@ from typing import NamedTuple
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.linkedin_send import queue, settings as send_settings, versions
+from gtm.modules.linkedin_send import queue, settings as send_settings, verify, versions
 from gtm.modules.linkedin_send.models import LinkedInSendEventRecord, LinkedInSendHealthRecord, LinkedInSendItemRecord, LinkedInSendRepRecord
 from gtm.modules.linkedin_send.schemas import SendConfig, SendForContact, SendForMe, SendHours, SendLimits, SendOverview, SendRepView, SendWarning, SentStep
 from gtm.modules.linkedin_send.vocabulary import ACCEPTED, APPROVED, HARD_MAX, MIN_DELAY_FLOOR, NO_POLL_NUDGE, NOT_FOUND_VIA, OPEN, SENT
@@ -57,6 +57,7 @@ async def overview(session: AsyncSession, *, can_edit: bool, now: datetime) -> S
     since = now - timedelta(days=7)
     accepted = dict((await session.execute(select(LinkedInSendEventRecord.rep_user_id, func.count()).where(LinkedInSendEventRecord.type == ACCEPTED, LinkedInSendEventRecord.at >= since).group_by(LinkedInSendEventRecord.rep_user_id))).tuples().all())
     waiting = dict((await session.execute(select(_q.rep_user_id, func.count()).where(_q.status.in_(OPEN)).group_by(_q.rep_user_id))).tuples().all())
+    checked_not_found = await verify.not_found_counts(session, now)  # Mark sent that Watchtower checked and didn't find (257).
     # Marked sent, and Watchtower found no invitation (interim Mark sent, 3 Nov 2026).
     not_found = dict((await session.execute(
         select(_activities.c.created_by_id, func.count()).where(_activities.c.type == "linkedin", _activities.c.metadata["marked"].astext == NOT_FOUND_VIA, _activities.c.created_at >= since).group_by(_activities.c.created_by_id)
@@ -73,7 +74,7 @@ async def overview(session: AsyncSession, *, can_edit: bool, now: datetime) -> S
         people.append(SendRepView(
             user=PersonRef(id=user.id, name=user.name), enabled=rep.enabled if rep else False, mode=rep.mode if rep else "auto", connects_today=seen["connects_today"], connects_week=seen["connects_week"], messages_today=seen["messages_today"], accepted_week=accepted.get(user.id, 0),
             waiting=waiting.get(user.id, 0), last_poll_at=rep.last_poll_at if rep else None, paused_until=rep.paused_until if rep and rep.paused_until and rep.paused_until > now else None, pause_reason=rep.pause_reason if rep and rep.paused_until and rep.paused_until > now else None, timezone_set=rep.timezone_set if rep else None, timezone_seen=rep.timezone if rep else None, any_hours=rep.any_hours if rep else False, warnings=warnings.get(user.id, []),
-            version=versions.number_of(rep.last_client) if rep else None, update_required=send_settings.needs_update(limits, rep), marked_not_found_week=not_found.get(user.id, 0),
+            version=versions.number_of(rep.last_client) if rep else None, update_required=send_settings.needs_update(limits, rep), marked_not_found_week=not_found.get(user.id, 0) + checked_not_found.get(user.id, 0),
         ))  # fmt: skip
     saver = await session.get(UserRecord, uuid.UUID(limits["download_saved_by"])) if limits.get("download_saved_by") else None
     return SendOverview(

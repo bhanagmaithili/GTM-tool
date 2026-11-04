@@ -133,6 +133,7 @@ export default function ReviewSendPage() {
       onDone={() => next(card.id)}
       onChanged={refresh}
       watchtowerOn={data?.watchtower_on}
+      verifyMarkSent={data?.verify_mark_sent}
       onCall={() => work.setCall({ prospectId: card.contact.id, phone: card.contact.phone, cadenceTaskId: card.task_id ?? undefined, dialOnOpen: true })}
     />
   );

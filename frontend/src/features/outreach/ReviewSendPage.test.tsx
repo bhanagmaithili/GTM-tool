@@ -185,7 +185,7 @@ describe("Review & send", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(api.unapprove).toHaveBeenCalledWith("d1"));
     fireEvent.click(screen.getByRole("button", { name: "Mark sent" }));
-    await waitFor(() => expect(api.markSent).toHaveBeenCalledWith("d1"));
+    await waitFor(() => expect(api.markSent).toHaveBeenCalledWith("d1", {}));
   });
 
   it("says when an approved email goes, and from where", () => {

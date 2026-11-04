@@ -19653,6 +19653,14 @@
           "max_inboxes": {
             "title": "Max Inboxes",
             "type": "integer"
+          },
+          "warmed_domains": {
+            "description": "Already warmed (49.8): a new inbox on one sends from day one.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Warmed Domains",
+            "type": "array"
           }
         },
         "required": [
@@ -23369,6 +23377,25 @@
           "company_id"
         ],
         "title": "MapRow",
+        "type": "object"
+      },
+      "MarkSent": {
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When or how it went, e.g. \"sent on 28 Oct\".",
+            "title": "Note"
+          }
+        },
+        "title": "MarkSent",
         "type": "object"
       },
       "MarketingAccount": {
@@ -37915,6 +37942,12 @@
             "title": "Upcoming",
             "type": "array"
           },
+          "verify_mark_sent": {
+            "default": false,
+            "description": "Mark sent on LinkedIn waits for Watchtower to find it (the LinkedIn sending switch).",
+            "title": "Verify Mark Sent",
+            "type": "boolean"
+          },
           "waiting_for_room": {
             "description": "People waiting for room in this rep's day.",
             "title": "Waiting For Room",
@@ -40567,6 +40600,12 @@
             "title": "Pending Invite Cap",
             "type": "integer"
           },
+          "verify_mark_sent": {
+            "default": false,
+            "description": "Mark sent on LinkedIn waits for Watchtower to find it before the campaign moves on. Off until Watchtower checks.",
+            "title": "Verify Mark Sent",
+            "type": "boolean"
+          },
           "weekly_connect_cap": {
             "maximum": 90.0,
             "minimum": 0.0,
@@ -40855,7 +40894,7 @@
           },
           "marked_not_found_week": {
             "default": 0,
-            "description": "Connection requests they marked sent that Watchtower didn't find, and sent, in the last 7 days.",
+            "description": "Steps they marked sent on LinkedIn that Watchtower didn't find, in the last 7 days.",
             "title": "Marked Not Found Week",
             "type": "integer"
           },
@@ -63963,7 +64002,7 @@
     },
     "/api/v2/outreach/drafts/{draft_id}/mark-sent": {
       "post": {
-        "description": "A LinkedIn step sent by hand: it's logged, and the campaign moves on.",
+        "description": "A step sent by hand: it's logged, and the campaign moves on. With LinkedIn checking on, a LinkedIn step waits for Watchtower to find it first.",
         "operationId": "mark_outreach_draft_sent",
         "parameters": [
           {
@@ -63977,6 +64016,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/MarkSent"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "204": {
             "description": "Successful Response"

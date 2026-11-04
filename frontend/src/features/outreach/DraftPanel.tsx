@@ -16,6 +16,7 @@ import { useWatchtowerGate } from "@/features/reach/WatchtowerUpdate";
 import { deliveryLine } from "@/features/delivery/deliveryWords";
 import { NeedsYouActions } from "@/features/delivery/NeedsYouActions";
 import { MarkConnectSent } from "./MarkConnectSent";
+import { MarkSentChecked } from "./MarkSentChecked";
 import { useSendNow } from "@/features/delivery/useSendNow";
 import { TheirTime } from "@/features/reach/TheirTime";
 import { Context, Regenerate } from "./DraftContext";
@@ -35,10 +36,11 @@ interface Props {
   onChanged: () => void;
   onCall: () => void;
   watchtowerOn?: boolean;
+  verifyMarkSent?: boolean;
 }
 
 /** A step opened: what it's for and who it's to on one side, the words on the other, and everything a rep can do with them. */
-export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtowerOn }: Props) {
+export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtowerOn, verifyMarkSent }: Props) {
   const [detail, setDetail] = useState<DraftDetail | null>(null);
   const [subject, setSubject] = useState(card.subject ?? "");
   const [body, setBody] = useState(card.body ?? "");
@@ -209,14 +211,18 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
                     <Button size="sm" onClick={() => void copyAndOpen()}>
                       <Copy aria-hidden className="size-3.5" /> Copy and open <ExternalLink aria-hidden className="size-3" />
                     </Button>
-                    <Button size="sm" variant="primary" disabled={busy} onClick={() => void act(() => markOutreachDraftSent(card.id), "It wasn't marked sent", onDone)}>
-                      Mark sent
-                    </Button>
+                    {verifyMarkSent ? (
+                      <MarkSentChecked draftId={card.id} disabled={busy} onDone={onDone} />
+                    ) : (
+                      <Button size="sm" variant="primary" disabled={busy} onClick={() => void act(() => markOutreachDraftSent(card.id, {}), "It wasn't marked sent", onDone)}>
+                        Mark sent
+                      </Button>
+                    )}
                   </>
                 ) : card.send_via === "personal" ? (
                   <>
                     <SendManually card={card} onOpened={onChanged} />
-                    <Button size="sm" variant="primary" disabled={busy} onClick={() => void act(() => markOutreachDraftSent(card.id), "It wasn't marked sent", onDone)}>
+                    <Button size="sm" variant="primary" disabled={busy} onClick={() => void act(() => markOutreachDraftSent(card.id, {}), "It wasn't marked sent", onDone)}>
                       Mark sent
                     </Button>
                   </>
@@ -239,7 +245,7 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
                 <Button data-tour="draft-skip" size="sm" variant="ghost" disabled={busy} onClick={() => void act(() => skipOutreachDraft(card.id), "It wasn't skipped", onDone)}>
                   <SkipForward aria-hidden className="size-3.5" /> Skip step
                 </Button>
-                {card.channel === "linkedin_connect" && watchtowerOn ? <MarkConnectSent draftId={card.id} disabled={busy} onDone={onDone} /> : null}
+                {isLinkedIn(card.channel) && verifyMarkSent ? <MarkSentChecked draftId={card.id} disabled={busy} onDone={onDone} /> : card.channel === "linkedin_connect" && watchtowerOn ? <MarkConnectSent draftId={card.id} disabled={busy} onDone={onDone} /> : null}
                 {card.channel !== "call_task" ? (
                   <Button size="sm" variant="ghost" disabled={busy} onClick={() => void act(() => discardOutreachDraft(card.id), "It wasn't discarded")}>
                     <Trash2 aria-hidden className="size-3.5" /> Discard

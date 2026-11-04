@@ -82,7 +82,7 @@ describe("a card when Watchtower is out of date", () => {
     opened.mockRestore();
     fireEvent.click(screen.getByRole("button", { name: "Not now" }));
     fireEvent.click(screen.getByRole("button", { name: "Mark sent" }));
-    expect(api.markSent).toHaveBeenCalledWith("d1");
+    expect(api.markSent).toHaveBeenCalledWith("d1", {});
   });
 
   it("stops nothing once it's up to date", async () => {

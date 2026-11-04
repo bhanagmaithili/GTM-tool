@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.context import service as context_service
 from gtm.modules.linkedin_send import settings as linkedin_settings, views as linkedin_views
+from gtm.modules.linkedin_send import verify as linkedin_verify
 from gtm.modules.outreach import campaign, capacity, delivery, draft_check, own_mailbox, pauses, replies
 from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord
 from gtm.modules.outreach.schemas import DraftAccount, DraftCard, DraftContact, DraftDetail, MessageCheck, ReviewPage, SendingFrom
@@ -137,7 +138,7 @@ async def build(session: AsyncSession, actor: Actor, rep_id: uuid.UUID | None, t
         due = row[4].due_at if row[4] is not None else row[0].created_at
         if card.delivery_state == delivery.NEEDS_YOU:
             groups["needs_you"].append(card)
-        elif card.status == "approved" and card.watchtower == "Waiting":
+        elif card.status == "checking" or (card.status == "approved" and card.watchtower == "Waiting"):
             groups["watchtower"].append(card)
         elif card.status in ("approved", "scheduled"):
             groups["approved"].append(card)
@@ -157,7 +158,7 @@ async def build(session: AsyncSession, actor: Actor, rep_id: uuid.UUID | None, t
     return ReviewPage(
         paused=await pauses.open_for_rep(session, rep), reply_decisions=await replies.for_rep(session, rep),
         rep=PersonRef(id=person.id, name=person.name), can_choose_rep=actor.is_admin, starts=await campaign.starts_for(session, actor, rep), finished=await campaign.finished_for(session, rep), replies=groups["replies"], due_today=groups["due_today"], overdue=groups["overdue"],
-        approved=groups["approved"], upcoming=groups["upcoming"][:SHOWN_UPCOMING], sent_today=[_card(row, totals, sends, None, going) for row in sent], waiting_for_watchtower=groups["watchtower"], needs_you=groups["needs_you"], watchtower_on=await linkedin_settings.sending_on(session, rep), waiting_for_room=waiting, inbox_note=None if able else "None of these inboxes can send today, so emails and new campaigns wait. Connect one or check its warm-up in Settings → My outreach inboxes.",
+        approved=groups["approved"], upcoming=groups["upcoming"][:SHOWN_UPCOMING], sent_today=[_card(row, totals, sends, None, going) for row in sent], waiting_for_watchtower=groups["watchtower"], needs_you=groups["needs_you"], watchtower_on=await linkedin_settings.sending_on(session, rep), verify_mark_sent=await linkedin_verify.is_on(session), waiting_for_room=waiting, inbox_note=None if able else "None of these inboxes can send today, so emails and new campaigns wait. Connect one or check its warm-up in Settings → My outreach inboxes.",
     )  # fmt: skip
 
 

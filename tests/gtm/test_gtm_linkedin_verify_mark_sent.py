@@ -1,0 +1,169 @@
+"""Mark sent on LinkedIn, checked by Watchtower before the campaign moves on (Rakesh, 3 Nov 2026: "it should validate if that
+action is properly done"). Behind ``verify_mark_sent``; off, Mark sent is as it was."""
+from __future__ import annotations
+
+from datetime import timedelta
+
+import pytest
+from sqlalchemy import select, text
+
+from gtm.modules.linkedin_send import settings as send_settings, verify, views
+from gtm.modules.outreach import actions
+from gtm.modules.outreach.models import OutreachDraftRecord
+from gtm.modules.sequences.models import RunRecord
+from gtm.platform.errors import Forbidden, NotFound, Unprocessable
+from tests.gtm.test_gtm_linkedin_send import WORKING, _approved, _campaign_step, _item, reachable  # noqa: F401  (reachable: outside production the queue only reaches listed addresses)
+from tests.gtm.test_gtm_outreach import email_step, rep_actor
+
+
+async def _on(session) -> None:
+    row = await send_settings.row_of(session)
+    row.settings = {**(row.settings or {}), "verify_mark_sent": True}
+    await session.flush()
+
+
+async def _fresh(session, draft_id) -> OutreachDraftRecord:
+    return await session.get(OutreachDraftRecord, draft_id, populate_existing=True)
+
+
+async def _check(session, draft_id) -> verify.VerifyCheckRecord:
+    return (await session.scalars(select(verify.VerifyCheckRecord).where(verify.VerifyCheckRecord.draft_id == draft_id))).one()
+
+
+async def _logged(session, contact_id) -> list[str]:
+    return list((await session.execute(text("SELECT content FROM activities WHERE contact_id = :id AND type = 'linkedin' ORDER BY created_at"), {"id": contact_id})).scalars())
+
+
+async def _ack(session, rep, check, result, **fields) -> int:
+    return await verify.acknowledge(session, rep.user_id, verify.VerifyAck(results=[verify.VerifyResult(id=check.id, result=result, **fields)]), WORKING)
+
+
+async def test_mark_sent_puts_the_card_in_checking_and_asks_watchtower(db_session):
+    await _on(db_session)
+    rep = await rep_actor(db_session)
+    draft = await _campaign_step(db_session, rep)
+    await actions.mark_sent(db_session, rep, draft.id, WORKING, note="Sent on 28 Oct")
+    fresh = await _fresh(db_session, draft.id)
+    assert fresh.status == verify.CHECKING and fresh.send_note == verify.CHECKING_NOTE
+    [item] = (await verify.checks_for(db_session, rep.user_id)).items
+    assert item.action == "connect" and item.profile_url.startswith("https://linkedin.com/in/dana-")
+    assert await _logged(db_session, draft.contact_id) == []  # Nothing's logged until Watchtower finds it.
+    assert await _item(db_session, draft.id) is None  # A check never sends anything.
+
+
+async def test_confirmed_logs_the_touch_and_the_campaign_moves_on(db_session):
+    await _on(db_session)
+    rep = await rep_actor(db_session)
+    draft = await _campaign_step(db_session, rep)
+    await actions.mark_sent(db_session, rep, draft.id, WORKING)
+    assert await _ack(db_session, rep, await _check(db_session, draft.id), "confirmed", seen_at=WORKING - timedelta(hours=2)) == 1
+    fresh = await _fresh(db_session, draft.id)
+    run = await db_session.get(RunRecord, fresh.run_id, populate_existing=True)
+    assert fresh.status == "sent" and run.status == "done" and run.outcome == "sent"
+    assert await _logged(db_session, draft.contact_id) == [verify.CONFIRMED_TEXT]  # Never the drafted words.
+
+
+async def test_the_reps_note_is_what_is_logged(db_session):
+    await _on(db_session)
+    rep = await rep_actor(db_session)
+    draft = await _campaign_step(db_session, rep)
+    await actions.mark_sent(db_session, rep, draft.id, WORKING, note="  Sent   on 28 Oct ")
+    await _ack(db_session, rep, await _check(db_session, draft.id), "confirmed")
+    assert await _logged(db_session, draft.contact_id) == ["Sent on 28 Oct"]
+
+
+async def test_not_found_brings_the_card_back_tells_the_rep_and_counts(db_session):
+    await _on(db_session)
+    rep = await rep_actor(db_session)
+    draft = await _campaign_step(db_session, rep)
+    await actions.mark_sent(db_session, rep, draft.id, WORKING)
+    await _ack(db_session, rep, await _check(db_session, draft.id), "not_found")
+    fresh = await _fresh(db_session, draft.id)
+    assert fresh.status == "draft" and fresh.send_note == verify.NOT_FOUND_NOTE
+    bells = (await db_session.execute(text("SELECT count(*) FROM notifications WHERE user_id = :id AND type = :kind"), {"id": rep.user_id, "kind": verify.NOT_FOUND_BELL})).scalar()
+    assert bells == 1
+    overview = await views.overview(db_session, can_edit=True, now=WORKING)
+    assert next(person for person in overview.people if person.user.id == rep.user_id).marked_not_found_week == 1  # For admins.
+
+
+async def test_cant_check_brings_it_back_with_the_reason(db_session):
+    await _on(db_session)
+    rep = await rep_actor(db_session)
+    draft = await _campaign_step(db_session, rep)
+    await actions.mark_sent(db_session, rep, draft.id, WORKING)
+    await _ack(db_session, rep, await _check(db_session, draft.id), "cant_check", detail="not_logged_in")
+    fresh = await _fresh(db_session, draft.id)
+    assert fresh.status == "draft" and "not_logged_in" in (fresh.send_note or "")
+
+
+async def test_watchtower_offline_waits_then_comes_back_after_3_working_days(db_session):
+    await _on(db_session)
+    rep = await rep_actor(db_session)
+    draft = await _campaign_step(db_session, rep)
+    await actions.mark_sent(db_session, rep, draft.id, WORKING)
+    assert await verify.expire(db_session, WORKING + timedelta(days=1)) == 0
+    assert (await _fresh(db_session, draft.id)).status == verify.CHECKING
+    assert await verify.expire(db_session, WORKING + timedelta(days=7)) == 1
+    fresh = await _fresh(db_session, draft.id)
+    assert fresh.status == "draft" and fresh.send_note == verify.EXPIRED_NOTE  # Never confirmed by default.
+
+
+async def test_an_approved_card_comes_back_to_approve_again_when_not_found(db_session):
+    await _on(db_session)
+    rep = await rep_actor(db_session)
+    draft = await _approved(db_session, rep, "Mo")
+    await actions.mark_sent(db_session, rep, draft.id, WORKING)
+    check = await _check(db_session, draft.id)
+    assert check.prev_status == "approved"
+    await _ack(db_session, rep, check, "not_found")
+    fresh = await _fresh(db_session, draft.id)
+    assert fresh.status == "draft" and fresh.approved_at is None  # As any LinkedIn card that comes back (queue.back_to_rep).
+
+
+async def test_a_message_step_is_checked_as_a_message(db_session):
+    await _on(db_session)
+    rep = await rep_actor(db_session)
+    draft = await _campaign_step(db_session, rep, "Lu", body="Thanks for connecting.")
+    draft.channel = "linkedin_message"
+    await db_session.flush()
+    await actions.mark_sent(db_session, rep, draft.id, WORKING)
+    assert (await _check(db_session, draft.id)).action == "message"
+
+
+async def test_another_reps_watchtower_cant_answer_the_check(db_session):
+    await _on(db_session)
+    rep, other = await rep_actor(db_session), await rep_actor(db_session)
+    draft = await _campaign_step(db_session, rep)
+    await actions.mark_sent(db_session, rep, draft.id, WORKING)
+    assert await _ack(db_session, other, await _check(db_session, draft.id), "confirmed") == 0
+    assert (await _fresh(db_session, draft.id)).status == verify.CHECKING
+
+
+async def test_another_rep_cant_mark_it_sent(db_session):
+    await _on(db_session)
+    rep, other = await rep_actor(db_session), await rep_actor(db_session)
+    draft = await _campaign_step(db_session, rep, "Kai")
+    with pytest.raises((Forbidden, NotFound)):
+        await actions.mark_sent(db_session, other, draft.id, WORKING)
+    assert (await _fresh(db_session, draft.id)).status == "draft"
+
+
+async def test_an_email_step_isnt_checked(db_session):
+    await _on(db_session)
+    rep = await rep_actor(db_session)
+    draft = await _campaign_step(db_session, rep, "Eve", steps=[email_step(0)], body="Hi Eve")
+    with pytest.raises(Unprocessable):
+        await actions.mark_sent(db_session, rep, draft.id, WORKING)
+    assert (await db_session.scalars(select(verify.VerifyCheckRecord).where(verify.VerifyCheckRecord.draft_id == draft.id))).first() is None
+
+
+async def test_off_mark_sent_is_as_it_was(db_session):
+    rep = await rep_actor(db_session)
+    assert not await verify.is_on(db_session)
+    draft = await _campaign_step(db_session, rep)
+    with pytest.raises(Unprocessable, match="Approve it first"):
+        await actions.mark_sent(db_session, rep, draft.id, WORKING)
+    approved = await _approved(db_session, rep, "Ana")
+    await actions.mark_sent(db_session, rep, approved.id, WORKING)
+    assert (await _fresh(db_session, approved.id)).status == "sent"
+    assert (await db_session.scalars(select(verify.VerifyCheckRecord))).first() is None
