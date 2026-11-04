@@ -248,3 +248,40 @@ async def test_the_backfill_counts_first_then_files_the_last_12_months(db_sessio
     assert doc.filename == "Pricing.pdf" and doc.sources[0].email_id is not None
     again = await deal_documents_gmail.backfill(db_session, now, apply=True, client=lambda connection: gmail)
     assert again["files_added"] == 0 and len(await files.documents(db_session, deal)) == 1  # A rerun adds nothing twice.
+
+
+async def test_the_backfill_files_on_generic_plans_as_in_production(db_session):
+    """A long backfill runs each prepared insert many times on one connection, and Postgres then plans it without the values:
+    ON CONFLICT must still find both partial unique indexes (prod, 4 Nov: "no unique or exclusion constraint matching")."""
+    from app.services import deal_documents_gmail
+    from tests.gtm.factories import add_activity
+
+    await db_session.execute(text("SET plan_cache_mode = force_generic_plan"))
+    rep, mailbox, deal, pat = await _deal_with_buyer(db_session, "generic.example")
+    await _connect(db_session, rep, mailbox)
+    meta = {"synced_by_user_id": str(rep)}
+    for n in (1, 2):
+        await add_activity(db_session, type="email", source="personal_email_sync", deal_id=deal, email_message_id=f"<m{n}@generic.example>", email_from=pat, created_by_id=rep, created_at=datetime(2026, 10, n), metadata=meta)
+    mails = {f"g{n}": (_mail(f"<m{n}@generic.example>", pat, mailbox, Attachment("Pricing.pdf", "application/pdf", len(PDF), "", part_id="2"), gmail_id=f"g{n}"), {"2": PDF}) for n in (1, 2)}
+    gmail = FakeGmail(mails)
+    now = datetime(2026, 11, 4)
+
+    done = await deal_documents_gmail.backfill(db_session, now, apply=True, client=lambda connection: gmail)
+    again = await deal_documents_gmail.backfill(db_session, now, apply=True, client=lambda connection: gmail)
+    assert (done["files_added"], again["files_added"]) == (1, 0)
+    [doc] = await files.documents(db_session, deal)
+    assert sorted(source.kind for source in doc.sources) == ["email", "email"]  # The same file on two emails, each once.
+
+
+async def test_live_sync_files_on_generic_plans_as_in_production(db_session):
+    """Live sync goes through the same insert: a second email bringing a file already on the deal, and the same email synced
+    again, with Postgres planning without the values."""
+    await db_session.execute(text("SET plan_cache_mode = force_generic_plan"))
+    rep, mailbox, deal, pat = await _deal_with_buyer(db_session, "live.example")
+    first = _mail("<m1@live.example>", pat, mailbox, Attachment("Proposal.pdf", "application/pdf", len(PDF), "a1"))
+    second = _mail("<m2@live.example>", mailbox, pat, Attachment("Proposal v2.pdf", "application/pdf", len(PDF), "a2"))
+    stats, _ = await _sync(db_session, rep, mailbox, {"a1": PDF, "a2": PDF}, first, second)
+    assert stats["documents_added"] == 1
+    await _sync(db_session, rep, mailbox, {"a1": PDF}, first)
+    [doc] = await files.documents(db_session, deal)
+    assert sorted(source.filename for source in doc.sources) == ["Proposal v2.pdf", "Proposal.pdf"]

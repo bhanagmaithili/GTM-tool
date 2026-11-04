@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Literal, Protocol
 
-from sqlalchemy import DateTime, Integer, LargeBinary, String, and_, column, exists, func, select, table, update
+from sqlalchemy import DateTime, Integer, LargeBinary, String, and_, column, exists, func, select, table, text, update
 from sqlalchemy.dialects.postgresql import UUID, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -43,6 +43,11 @@ _sources = table(
     column("from_addr", String), column("from_name", String), column("filename", String), column("user_id", UUID), column("at", DateTime),
     column("mailbox_user_id", UUID), column("gmail_id", String), column("part_id", String),
 )  # fmt: skip
+# The partial unique indexes' predicates, as literal SQL exactly as migration 264 defines them. A bound parameter here (kind =
+# $1) lets Postgres match the index only while it plans with the values; on a generic plan (a statement prepared and run 6+
+# times on one connection, as the backfill does) ON CONFLICT finds no matching index and fails.
+_HASHED = text("sha256 IS NOT NULL")
+_FROM_EMAIL = text("kind = 'email'")
 
 
 class Attached(Protocol):
@@ -91,7 +96,7 @@ async def add_file(
             id=uuid.uuid4(), deal_id=deal_id, filename=filename[:500] or "unnamed", content_type=content_type, size_bytes=len(data),
             data=None if offloaded else data, offloaded_at=now if offloaded else None, source=kind, uploaded_by_id=user_id, uploaded_by_name=by_name,
             created_at=at, sha256=digest,
-        ).on_conflict_do_nothing(index_elements=["deal_id", "sha256"], index_where=_documents.c.sha256.isnot(None)).returning(_documents.c.id)
+        ).on_conflict_do_nothing(index_elements=["deal_id", "sha256"], index_where=_HASHED).returning(_documents.c.id)
     )  # fmt: skip
     document_id = inserted or await session.scalar(select(_documents.c.id).where(_documents.c.deal_id == deal_id, _documents.c.sha256 == digest))
     where = gmail or InGmail(None, None, None)
@@ -101,7 +106,7 @@ async def add_file(
         gmail_id=where.gmail_id, part_id=where.part_id,
     )  # fmt: skip
     if kind == "email":
-        source = source.on_conflict_do_nothing(index_elements=["document_id", "email_message_id"], index_where=_sources.c.kind == "email")
+        source = source.on_conflict_do_nothing(index_elements=["document_id", "email_message_id"], index_where=_FROM_EMAIL)
     await session.execute(source)
     if not inserted and kind == "upload":
         # Uploading it again is a person asking for it back, and an upload is always kept stored.
