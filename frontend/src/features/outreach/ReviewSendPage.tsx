@@ -19,6 +19,7 @@ import { CampaignStarts, FinishedCampaigns } from "./CampaignStarts";
 import { DraftRow } from "./DraftRow";
 import { PausedCampaigns } from "./PausedCampaigns";
 import { ReplyDecisions } from "./ReplyDecisions";
+import { nextAfter, workOrder } from "./reviewOrder";
 
 const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -64,7 +65,7 @@ export default function ReviewSendPage() {
     void queryClient.invalidateQueries({ queryKey: getGetReviewCountQueryKey({ tz: TZ }) });
   }, [queryClient, repId]);
 
-  const workable = useMemo(() => [...(data?.replies ?? []), ...(data?.overdue ?? []), ...(data?.due_today ?? [])], [data]);
+  const workable = useMemo(() => workOrder(data), [data]);
   const cards = useMemo(() => new Map(workable.map((card) => [card.id, card])), [workable]);
   // A card that's been dealt with leaves the page, and its tick goes with it.
   useEffect(() => {
@@ -74,14 +75,16 @@ export default function ReviewSendPage() {
     });
   }, [cards]);
 
+  // Done here this visit: skipped as the next one while the page catches up.
+  const [done, setDone] = useState<ReadonlySet<string>>(new Set());
   const next = useCallback(
     (after: string) => {
-      const index = workable.findIndex((card) => card.id === after);
-      const following = workable.slice(index + 1).find((card) => card.channel !== "call_task");
-      setOpen(following?.id ?? null);
+      const handled = new Set(done).add(after);
+      setDone(handled);
+      setOpen(nextAfter(workable, after, handled)?.id ?? null);
       refresh();
     },
-    [refresh, workable],
+    [done, refresh, workable],
   );
 
   const tick = (card: DraftCard, on: boolean) => {
