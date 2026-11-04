@@ -16,6 +16,7 @@ from gtm.modules.intent.models import IntentSignalRecord
 from gtm.modules.linkedin_watch import salesnav_items
 from gtm.modules.sourcing import owner_suggestions
 from gtm.modules.sourcing.names import root_domain
+from gtm.modules.watchtower import nudges
 from gtm.modules.watchtower.matching import excluded_companies
 from gtm.modules.watchtower.schemas import Attached, Nudged, TriagePage, TriageRow
 from gtm.modules.watchtower.signado import crm_company
@@ -82,14 +83,17 @@ async def dismiss(session: AsyncSession, signal_id: uuid.UUID) -> None:
 
 
 async def to_owners(session: AsyncSession, account: AccountRecord, signals: list[IntentSignalRecord], now: datetime) -> int:
-    """Signals now on an account with an AE or SDR leave the list, and this week's make their Engage on LinkedIn items."""
+    """Signals now on an account with an AE or SDR leave the list. This week's nudge them in My day, and Sales Navigator's make their Engage on LinkedIn items."""
     if not (account.assigned_to_id or account.sdr_id):
         return 0
     sent = 0
     for signal in signals:
         signal.triage = None
         sent += 1
-        if signal.source == "salesnav" and (signal.captured_at or signal.created_at) >= now - SENT_FOR:
+        if (signal.captured_at or signal.created_at) < now - SENT_FOR:
+            continue
+        await nudges.nudge(session, account.id, **nudges.of(signal), now=now)
+        if signal.source == "salesnav":
             await salesnav_items.make(
                 session, signal_id=signal.id, signal_type=signal.type, company_id=account.id, person=signal.person, person_url=signal.person_url,
                 post_url=signal.source_url, detail=signal.detail, strength=signal.strength or "medium", now=now,

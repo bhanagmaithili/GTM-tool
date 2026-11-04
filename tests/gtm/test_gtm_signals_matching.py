@@ -113,3 +113,28 @@ async def test_the_rematch_tool_counts_then_moves_only_when_applied(db_session):
     assert by_key["n"].triage == "unmatched" and by_key["n"].company_id is not None
     assert (by_key["x"].triage, by_key["x"].company_id) == ("unmatched", None)
     assert await items_for(db_session, ae) == 0  # 20 days old: on the timeline, not a fresh item
+
+
+async def nudge_tasks(session, account) -> list:
+    return list((await session.execute(text("SELECT title, status, assigned_to_id, source FROM tasks WHERE entity_id = :id AND system_key LIKE 'signal:%' ORDER BY created_at"), {"id": account})).all())
+
+
+async def test_a_matched_signal_nudges_the_owners_in_my_day_once_while_open(db_session):
+    ae, sdr = await make_user(db_session, role="ae"), await make_user(db_session, role="sdr")
+    account = await make_account(db_session, name="Acme", domain="acme.com", assigned_to_id=ae, sdr_id=sdr)
+
+    await sent(db_session, alert(type="job_change"), alert(key="a2", person="Raj", person_url="https://www.linkedin.com/in/raj"), alert(key="a3", type="profile_view", person="Lee", person_url="https://www.linkedin.com/in/lee"))
+
+    [task] = await nudge_tasks(db_session, account)
+    assert (task.status, task.assigned_to_id, task.source) == ("open", ae, "signals")  # an account's task is in My day for its AE and SDR
+    assert task.title == "Jane Doe at Acme started a new role. Reach out while it's fresh."
+
+    await db_session.execute(text("UPDATE tasks SET status = 'completed' WHERE entity_id = :id"), {"id": account})
+    await sent(db_session, alert(key="a4", person="Kim", person_url="https://www.linkedin.com/in/kim"))
+    assert [row.status for row in await nudge_tasks(db_session, account)] == ["completed", "open"]
+
+
+async def test_a_signal_at_an_account_nobody_owns_nudges_nobody(db_session):
+    account = await make_account(db_session, name="Acme", domain="acme.com")
+    await sent(db_session, alert())
+    assert await nudge_tasks(db_session, account) == []

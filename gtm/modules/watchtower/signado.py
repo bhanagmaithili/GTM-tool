@@ -19,6 +19,7 @@ from gtm.modules.accounts.repo import find_by_domains
 from gtm.modules.intent.models import IntentSignalRecord, IntentWatchRecord
 from gtm.modules.linkedin_watch import posts
 from gtm.modules.sourcing.names import root_domain
+from gtm.modules.watchtower import nudges
 from gtm.modules.watchtower.matching import ContactHit, clip, contacts_by_person, excluded_companies, load_watched, person_key, trigger_watch, web_url
 from gtm.modules.watchtower.signado_fields import extra_of, mapped, monitor_of, read_lead
 from gtm.modules.watchtower.vocabulary import COMPETITORS, PAIN_KEYWORDS
@@ -115,6 +116,8 @@ async def take_in(session: AsyncSession, body: Any, now: datetime, *, commit: bo
             continue
         tally["stored"] += 1
         tally["candidates"] += 1 if triage else 0
+        if company_id and triage is None:
+            await nudges.nudge(session, company_id, signal_id=signal_id, signal_type=engagement, person=clip(fields["person"]), detail=text, strength=strength, now=now)
         # The same post goes in the post store, with this lead's engagement on it (spec 47.1).
         await posts.from_signado(session, {**fields, "monitor": monitor, "text": text}, signal_id, now)
         if triggers and watch is not None:

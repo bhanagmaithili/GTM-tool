@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.intent.models import IntentSignalRecord, IntentWatchRecord
 from gtm.modules.linkedin_watch import salesnav_items
 from gtm.modules.watchtower.accounts_match import Accounts, load_accounts
+from gtm.modules.watchtower import nudges
 from gtm.modules.watchtower.config import ensure_person, is_enabled_for
 from gtm.modules.watchtower.matching import ContactHit, clip, contacts_by_person, excluded_companies, load_watched, person_key, trigger_watch, web_url, when
 from gtm.modules.watchtower.models import SalesNavRunRecord
@@ -104,6 +105,8 @@ async def take_in(session: AsyncSession, user_id: uuid.UUID, body: SignalsBody, 
                 session, signal_id=values["id"], signal_type=signal_type, company_id=company_id, person=values["person"], person_url=values["person_url"],
                 post_url=values["source_url"], detail=detail, strength=strength, now=now,
             )  # fmt: skip
+            if triage is None:
+                await nudges.nudge(session, company_id, signal_id=values["id"], signal_type=signal_type, person=values["person"], detail=detail, strength=strength, now=now)
         if reason is not None and watch is not None:
             trigger_watch(watch, reason, now)
             result.triggered += 1
