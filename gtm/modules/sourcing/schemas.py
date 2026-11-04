@@ -221,6 +221,15 @@ BacklogView = Literal["unassigned", "snoozed", "assigned", "dismissed"]
 BacklogSort = Literal["rank", "oldest", "company"]
 
 
+class BacklogUnderway(BaseModel):
+    """An older account Annie approved, while its prospecting runs: it goes to the picked AE and SDR when it finishes."""
+
+    chosen_ae: PersonRef | None = None
+    chosen_sdr: PersonRef | None = None
+    suggested_ae: PersonRef | None = None
+    suggested_sdr: PersonRef | None = None
+
+
 class BacklogRow(BaseModel):
     id: uuid.UUID
     section: Section
@@ -248,6 +257,7 @@ class BacklogRow(BaseModel):
     contacts_pending: int = 0
     contacts_thin: bool = False
     contacts_state: Literal["waiting", "finding", "done", "failed"] = "waiting"
+    prospecting_underway: BacklogUnderway | None = Field(default=None, description="Set while an approved older account's prospecting runs.")
 
 
 class BacklogPage(BaseModel):

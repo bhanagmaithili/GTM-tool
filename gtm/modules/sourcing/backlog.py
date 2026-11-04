@@ -91,7 +91,13 @@ async def list_backlog(session: AsyncSession, section: str, view: BacklogView, s
     states = await prospect_readiness.for_companies(session, [row.company_id for row in rows])
     companies = {company.id: company for company in (await session.scalars(select(AccountRecord).where(AccountRecord.id.in_(states.keys())))).all()} if states else {}
     returning = await past_context.with_history(session, [row.id for row in rows])
-    return [_row_view(row, today, _pair(suggester, row), names, states, companies, returning) for row in rows], total
+    views = [_row_view(row, today, _pair(suggester, row), names, states, companies, returning) for row in rows]
+    from gtm.modules.migration import older_backlog
+
+    underway = await older_backlog.underway(session, [row.company_id for row in rows if row.company_id])
+    for view in views:
+        view.prospecting_underway = underway.get(view.company_id) if view.company_id else None
+    return views, total
 
 
 def _pair(suggester: owner_suggestions.Suggester | None, row: SourcingAccountRecord) -> tuple[PersonRef | None, PersonRef | None]:
@@ -204,9 +210,15 @@ async def assign(session: AsyncSession, actor: Actor, allowed: set[str], ids: li
     companies = await ensure_companies(session, actor, [row for row in candidates if row.status in (*UNASSIGNED_STATUSES, "snoozed")])
     outcome = Outcome()
     # Creating companies committed, so the rows are locked again before they change.
+    from gtm.modules.migration import older_backlog
+
+    underway = await older_backlog.underway(session, [row.company_id for row in candidates if row.company_id])
     for row in await locked_rows(session, allowed, ids):
         if row.status not in (*UNASSIGNED_STATUSES, "snoozed"):
             outcome.skipped.append({"company": row.company_name, "reason": f"Already {row.status.replace('_', ' ')}"})
+            continue
+        if row.company_id in underway:
+            outcome.skipped.append({"company": row.company_name, "reason": "Prospecting is underway: pick its AE and SDR on the row, and it goes to them when it finishes."})
             continue
         row.company_id = row.company_id or companies.get(row.domain.lower())
         row.status, row.assigned_ae_id, row.assigned_at, row.assign_synced_at, row.snoozed_until, row.updated_at = "assigned", ae_id, now, None, None, now
