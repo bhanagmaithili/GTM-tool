@@ -14,7 +14,7 @@ from gtm.modules.accounts.marketing import MARKETING, is_marketing_role
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.prospect_runs import email_views
 from gtm.modules.prospect_runs.vocabulary import CONFLICTS_KEY, PROSPECTING_KEY
-from gtm.modules.prospects import campaigns, followups, lifecycle, repo
+from gtm.modules.prospects import campaigns, followups, lifecycle, repo, summary
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.prospects.repo import ProspectFilters
 from gtm.modules.prospects.timezones import their_zone
@@ -157,7 +157,7 @@ async def list_prospects(session: AsyncSession, filters: ProspectFilters, sort: 
 
 
 async def summarize(session: AsyncSession, filters: ProspectFilters) -> ProspectSummary:
-    return ProspectSummary(**await repo.summarize(session, filters))
+    return ProspectSummary(**await summary.summarize(session, filters))
 
 
 async def get_options(session: AsyncSession) -> ProspectOptions:
