@@ -1,0 +1,102 @@
+"""Moving one rep's sales accounts to others (Rakesh, 4 Nov): from a map, row by row, or round-robin; dry run first."""
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+
+import pytest
+from sqlalchemy import select, text
+
+from gtm.modules.accounts.models import AccountRecord, CompanyWorkspaceRecord
+from gtm.modules.deals.models import DealRecord
+from gtm.modules.prospects.models import ProspectRecord
+from gtm.platform import workspace
+from gtm.tools import reassign_owner
+from tests.gtm.factories import make_account, make_deal, make_prospect, make_user
+
+NOW = datetime(2026, 11, 4, 12)
+
+
+async def _people(session):
+    names = ("Shahruk Khan", "Bhavya Rao", "Pravalika Reddy", "Sandeep Rai")
+    return [await make_user(session, role="ae", name=name, email=f"{name.split()[0].lower()}.{uuid.uuid4().hex[:4]}@beacon.li") for name in names]
+
+
+def _map(tmp_path, *rows) -> object:
+    path = tmp_path / "map.csv"
+    path.write_text("account,slot,to_user,action\n" + "\n".join(",".join(row) for row in rows) + "\n")
+    return path
+
+
+async def test_a_map_moves_each_row_and_nothing_else(db_session, tmp_path):
+    shahruk, bhavya, pravalika, sandeep = await _people(db_session)
+    sdr = await make_user(db_session, role="sdr", name="Sdr Person")
+    gep = await make_account(db_session, name="GEP", assigned_to_id=shahruk, sdr_id=sdr)
+    live = await make_deal(db_session, gep, name="GEP - PS", stage="demo_done", assigned_to_id=shahruk)
+    won = await make_deal(db_session, gep, name="GEP - old", stage="closed_won", assigned_to_id=shahruk)
+    person = await make_prospect(db_session, gep, assigned_to_id=shahruk)
+    aderant = await make_account(db_session, name="Aderant", assigned_to_id=bhavya, sdr_id=shahruk)
+    conga = await make_account(db_session, name="Conga", assigned_to_id=sandeep)
+    reprospect = await make_deal(db_session, conga, name="Conga - Reprospect", stage="reprospect", assigned_to_id=shahruk)
+    pwc = await make_account(db_session, name="PWC", sdr_id=shahruk)
+    cold = await make_deal(db_session, pwc, name="PWC - Cold", stage="cold", assigned_to_id=pravalika, value=100000)
+    alpha = await make_account(db_session, name="Alpha", assigned_to_id=shahruk)
+    beta = await make_account(db_session, name="Beta", assigned_to_id=shahruk)
+    untouched = await make_account(db_session, name="Capillary", assigned_to_id=shahruk)
+    await db_session.commit()
+    path = _map(tmp_path, ("GEP", "ae", "Bhavya", "move"), ("Aderant", "sdr", "Bhavya", "move"), ("Conga", "ae", "Pravalika", "deal_only"), ("PWC", "", "", "to_partnerships"),
+                ("Alpha", "ae", "", "round_robin"), ("Beta", "ae", "", "round_robin"))  # fmt: skip
+
+    lines = await reassign_owner.run(db_session, source="Shahruk Khan", to=["Bhavya", "Pravalika", "Sandeep"], map_path=path)
+    await db_session.rollback()
+    text_ = "\n".join(lines)
+    assert "dry run, nothing changed" in lines[0] and "6 accounts" in lines[0]
+    assert "GEP | move | AE: Shahruk Khan -> Bhavya Rao | 1 prospects follow | deals moving: GEP - PS (Demo Done)" in text_
+    assert "PWC | to_partnerships" in text_ and "PWC - Cold (Cold -> partner Dormant, owner Pravalika Reddy unchanged)" in text_
+    assert "Totals:" in text_
+    assert (await db_session.get(AccountRecord, gep, populate_existing=True)).assigned_to_id == shahruk
+
+    await reassign_owner.run(db_session, source="Shahruk Khan", to=["Bhavya", "Pravalika", "Sandeep"], map_path=path, apply_it=True)
+    db_session.expire_all()
+    assert (await db_session.get(AccountRecord, gep)).assigned_to_id == bhavya
+    assert (await db_session.get(ProspectRecord, person)).assigned_to_id == bhavya
+    assert ((await db_session.get(DealRecord, live)).assigned_to_id, (await db_session.get(DealRecord, won)).assigned_to_id) == (bhavya, shahruk)
+    assert (await db_session.get(AccountRecord, aderant)).sdr_id == bhavya
+    assert ((await db_session.get(AccountRecord, conga)).assigned_to_id, (await db_session.get(DealRecord, reprospect)).assigned_to_id) == (sandeep, pravalika)
+    moved = await db_session.get(DealRecord, cold, execution_options=workspace.ALL_WORKSPACES)
+    assert (moved.workspace, moved.stage, moved.assigned_to_id) == ("partner", "p_dormant", pravalika)
+    assert (await db_session.scalar(select(CompanyWorkspaceRecord.ae_id).where(CompanyWorkspaceRecord.company_id == pwc))) == shahruk
+    # By load at the run: Pravalika had none, then all three had one, so it goes in name order.
+    assert [(await db_session.get(AccountRecord, a)).assigned_to_id for a in (alpha, beta)] == [pravalika, bhavya]
+    assert (await db_session.get(AccountRecord, untouched)).assigned_to_id == shahruk
+    bells = (await db_session.execute(text("SELECT count(*) FROM notifications WHERE type = 'account_nudge' AND title = :t"), {"t": reassign_owner.ASSIGNED_TITLE})).scalar()
+    assert bells >= 3
+
+
+async def test_a_map_that_doesnt_fit_stops_with_nothing_changed(db_session, tmp_path):
+    shahruk, bhavya, _, _ = await _people(db_session)
+    await make_account(db_session, name="Twin", assigned_to_id=shahruk)
+    await make_account(db_session, name="Twin", assigned_to_id=shahruk)
+    await make_account(db_session, name="Theirs", assigned_to_id=bhavya)
+    await db_session.commit()
+    cases = [("Nowhere", "matches 0 accounts"), ("Twin", "matches 2 accounts"), ("Theirs", "isn't Shahruk Khan")]
+    for name, said in cases:
+        with pytest.raises(reassign_owner.Stop, match=said):
+            await reassign_owner.run(db_session, source="Shahruk Khan", to=[], map_path=_map(tmp_path, (name, "ae", "Bhavya", "move")))
+
+
+async def test_without_a_map_it_keeps_partner_accounts_and_late_or_won_deals(db_session):
+    shahruk, bhavya, pravalika, sandeep = await _people(db_session)
+    qualified = await make_account(db_session, name="VitalEdge", assigned_to_id=shahruk)
+    await make_deal(db_session, qualified, stage="qualified_lead", assigned_to_id=shahruk)
+    churned = await make_account(db_session, name="Zluri", assigned_to_id=shahruk)
+    await make_deal(db_session, churned, stage="churned", assigned_to_id=shahruk)
+    partner = await make_account(db_session, name="Partner Co", assigned_to_id=shahruk)
+    db_session.add(CompanyWorkspaceRecord(id=uuid.uuid4(), company_id=partner, workspace="partner", ae_id=shahruk, partner_types=[], platforms=[], created_at=NOW, updated_at=NOW))
+    plain = await make_account(db_session, name="Cendyn", assigned_to_id=shahruk)
+    await db_session.commit()
+    lines = await reassign_owner.run(db_session, source="Shahruk Khan", to=["Bhavya", "Pravalika", "Sandeep"], map_path=None, keep_from="Qualified lead")
+    text_ = "\n".join(lines)
+    assert "VitalEdge | kept: a deal at Qualified Lead" in text_ and "Zluri | kept: a deal at Churned" in text_
+    assert "Partner Co" not in text_ and "Cendyn | round_robin | AE ->" in text_ and "1 accounts" in lines[0]
+    assert plain
