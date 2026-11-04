@@ -160,6 +160,7 @@ async def test_an_email_step_isnt_checked(db_session):
     assert (await db_session.scalars(select(verify.VerifyCheckRecord).where(verify.VerifyCheckRecord.draft_id == draft.id))).first() is None
 
 
+@pytest.mark.usefixtures("verify_off")
 async def test_off_mark_sent_is_as_it_was(db_session):
     rep = await rep_actor(db_session)
     assert not await verify.is_on(db_session)

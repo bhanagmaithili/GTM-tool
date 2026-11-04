@@ -698,6 +698,7 @@ async def test_skipping_moves_on_and_discarding_keeps_the_step(db_session):
     assert (await draft_of(db_session, contact)).channel == "linkedin_message"
 
 
+@pytest.mark.usefixtures("verify_off")
 async def test_a_linkedin_step_sent_by_hand_is_logged_and_moves_on(db_session):
     rep = await rep_actor(db_session)
     company = await company_for(db_session, rep)

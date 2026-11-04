@@ -14,6 +14,8 @@ from gtm.platform.errors import Forbidden, NotFound, Unprocessable
 from tests.gtm.test_gtm_linkedin_send import WORKING, _campaign_step, _item, reachable  # noqa: F401  (reachable: outside production the queue only reaches listed addresses)
 from tests.gtm.test_gtm_outreach import connect_step, email_step, message_step, rep_actor
 
+pytestmark = pytest.mark.usefixtures("verify_off")  # The interim Mark sent, before Watchtower checked it (267).
+
 
 async def _marked(session, rep, name="Dana"):
     draft = await _campaign_step(session, rep, name)
