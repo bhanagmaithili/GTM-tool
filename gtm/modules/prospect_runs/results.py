@@ -315,6 +315,13 @@ async def settle(session: AsyncSession, run: StudioRunRecord, company: AccountRe
         await notification_events.contacts_thin(session, run.section or "sales", company.id, company.name, state.ready, state.pending, state.missing, company.prospect_notes, now)
 
 
+def own_entry(output: dict[str, Any] | None, company_id: object) -> dict[str, Any] | None:
+    """Studio may answer one account the way it answers a batch: that account's entry in an accounts list."""
+    if isinstance(output, dict) and "contacts" not in output and isinstance(output.get("accounts"), list):
+        return next((item for item in output["accounts"] if isinstance(item, dict) and str(item.get("company_id")) == str(company_id)), output)
+    return output
+
+
 async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, output: dict[str, Any] | None, error: str | None, now: datetime, partial: bool = False) -> None:
     """End a run and take in its results, once."""
     request = run.request or {}
@@ -322,6 +329,7 @@ async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, ou
         await email_check.finish(session, run, status=status, output=output, error=error, now=now)
         return
     company = await session.get(AccountRecord, _uuid(request.get("company_id")))
+    output = own_entry(output, request.get("company_id"))
     tally: Tally | None = None
     if output and company is not None and run.ingested_at is None:
         tally = await apply(session, run, company, output, now)
