@@ -286,6 +286,7 @@ async def test_not_a_fit_rejects_its_prospects_takes_them_out_of_every_queue_and
     db_session.expire_all()
     assert (await db_session.get(ProspectRecord, waiting)).rejected_reason == "Account not a fit: Too big for us"
     assert (await backlog.list_backlog(db_session, "sales", "unassigned", "rank", None, 50, 0, NOW.date()))[1] == 0
+    assert (await backlog.overview(db_session, "sales", NOW.date())).unassigned == 0
     icp = (await api.get(f"/api/v2/accounts/{account}/icp", headers=bearer(token_for(rep, "ae")))).json()
     assert icp["not_a_fit"] and icp["not_a_fit_reason"] == "Too big for us"
 

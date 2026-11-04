@@ -171,7 +171,7 @@ async def action_item_count(session: AsyncSession, section: str, today: date) ->
 
 
 async def overview(session: AsyncSession, section: str, today: date) -> BacklogOverview:
-    counted = dict((await session.execute(select(_a.status, func.count()).where(_a.section == section, _a.is_test.is_(False)).group_by(_a.status))).tuples().all())
+    counted = dict((await session.execute(select(_a.status, func.count()).where(*_listed(section, tuple(status for statuses in VIEW_STATUSES.values() for status in statuses))).group_by(_a.status))).tuples().all())
     unassigned = sum(counted.get(status, 0) for status in UNASSIGNED_STATUSES)
     floor = sourcing_settings.windows_of(await sourcing_settings.load(session))["backlog_floor"]
     _, plan = await plan_rules.in_force(session, today)
