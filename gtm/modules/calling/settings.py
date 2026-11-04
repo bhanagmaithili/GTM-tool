@@ -15,7 +15,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.calling.models import CallingRepRecord, CallingSettingsRecord
-from gtm.modules.calling.schemas import AircallState, CallingRep, CallingRepChange, CallingRule, CallingSettings, CallingSettingsChange, ToolView
+from gtm.modules.calling.schemas import AircallState, CallingRep, CallingRepChange, CallingRule, CallingSettings, CallingSettingsChange, MyCalling, ToolView
 from gtm.modules.calling.vocabulary import AIRCALL, PHONE, STARTING_DEFAULT, STARTING_RULES, TOOL_LABELS
 from gtm.platform import access_log
 from gtm.platform.config import get_settings
@@ -88,6 +88,16 @@ async def view(session: AsyncSession, *, can_edit: bool) -> CallingSettings:
         aircall=AircallState(connected=connected, source=found.source if found else None, connected_at=row.aircall_connected_at if found and found.source == "settings" else None),  # type: ignore[arg-type]
         reps=reps,
     )
+
+
+async def mine(session: AsyncSession, user_id: uuid.UUID) -> MyCalling:
+    """What the rep sees of their own Aircall set-up. Nothing secret: their Aircall user and number only."""
+    row = await load(session)
+    rep = await session.get(CallingRepRecord, user_id)
+    return MyCalling(
+        aircall_on=bool((row.tools_on or {}).get(AIRCALL, True)), connected=credentials(row) is not None, set_up=bool(rep and rep.aircall_user_id and rep.aircall_number_id),
+        aircall_user=(rep.aircall_user_email or (str(rep.aircall_user_id) if rep.aircall_user_id else None)) if rep else None, aircall_number=rep.aircall_number if rep else None,
+    )  # fmt: skip
 
 
 async def _reps(session: AsyncSession) -> list[CallingRep]:

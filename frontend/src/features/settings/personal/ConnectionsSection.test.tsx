@@ -18,6 +18,7 @@ vi.mock("@/shared/api/generated/mailboxes/mailboxes", () => ({
   useGetMyMailboxes: () => ({ isLoading: false, data: { state: "ok", mailboxes: [] } satisfies MyMailboxes }),
 }));
 vi.mock("@/shared/lib/push", () => ({ listPushDevices: async () => [], getSubscriptionState: vi.fn(), enablePush: vi.fn(), disablePush: vi.fn() }));
+vi.mock("./MyCallingCard", () => ({ MyCallingCard: () => null }));
 vi.mock("@/features/settings/mailboxes/NeverLogCard", () => ({ NeverLogCard: () => null }));
 const watchtower = vi.hoisted(() => ({ current: undefined as WatchtowerCard | undefined }));
 vi.mock("@/shared/api/generated/linkedin-send/linkedin-send", () => ({

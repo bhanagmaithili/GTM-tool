@@ -28014,6 +28014,57 @@
         "title": "MyAttainment",
         "type": "object"
       },
+      "MyCalling": {
+        "description": "The rep's own Calling line in Settings: read-only, an admin sets it up.",
+        "properties": {
+          "aircall_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aircall Number"
+          },
+          "aircall_on": {
+            "description": "Aircall is one of the workspace's calling tools.",
+            "title": "Aircall On",
+            "type": "boolean"
+          },
+          "aircall_user": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aircall User"
+          },
+          "connected": {
+            "description": "The workspace's Aircall connection is there.",
+            "title": "Connected",
+            "type": "boolean"
+          },
+          "set_up": {
+            "description": "This rep has an Aircall user and a number to call from.",
+            "title": "Set Up",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "aircall_on",
+          "connected",
+          "set_up",
+          "aircall_user",
+          "aircall_number"
+        ],
+        "title": "MyCalling",
+        "type": "object"
+      },
       "MyDay": {
         "description": "Everything that's yours to do today, in one place, in your time zone.",
         "properties": {
@@ -55621,6 +55672,28 @@
           }
         },
         "summary": "Call Logged",
+        "tags": [
+          "calling"
+        ]
+      }
+    },
+    "/api/v2/calling/me": {
+      "get": {
+        "description": "The rep's own Calling line: connected as who, from which number, or that an admin sets it up.",
+        "operationId": "my_calling",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyCalling"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "My Calling",
         "tags": [
           "calling"
         ]

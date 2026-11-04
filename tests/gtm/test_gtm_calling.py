@@ -218,3 +218,15 @@ async def test_a_reps_own_choice_for_a_country_needs_the_switch_on(api, db_sessi
 def test_numbers_match_on_their_last_ten_digits():
     assert records.digits_of("+1 (512) 555-0100") == records.digits_of("5125550100") == "5125550100"
     assert timedelta(minutes=30) > timedelta(0)
+
+
+async def test_a_rep_sees_their_own_aircall_line_and_nothing_secret(api, db_session, fake):
+    _, admin_headers, rep, rep_headers = await _admin_and_rep(db_session)
+    before = (await api.get("/api/v2/calling/me", headers=rep_headers)).json()
+    assert before == {"aircall_on": True, "connected": False, "set_up": False, "aircall_user": None, "aircall_number": None}
+    await _connected(api, db_session, admin_headers, rep)
+    after = await api.get("/api/v2/calling/me", headers=rep_headers)
+    assert after.json() == {"aircall_on": True, "connected": True, "set_up": True, "aircall_user": "ada@beacon.li", "aircall_number": "+44 20 7946 0000"}
+    assert "tok-SECRET-1" not in after.text and WEBHOOK not in after.text
+    _, _, other, other_headers = await _admin_and_rep(db_session)
+    assert (await api.get("/api/v2/calling/me", headers=other_headers)).json()["set_up"] is False

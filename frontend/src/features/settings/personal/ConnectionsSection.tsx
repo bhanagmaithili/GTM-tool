@@ -13,6 +13,7 @@ import { SettingsCard } from "../ui/SettingsCard";
 import { PHONES_KEY, connectors, nextStep, type ConnectorKey } from "./connections";
 import { ConnectorRow } from "./ConnectorRow";
 import { GoogleDetails } from "./GoogleDetails";
+import { MyCallingCard } from "./MyCallingCard";
 import { PhoneDetails } from "./PhoneDetails";
 import { connectGoogle, useGmailSync } from "./useGmailSync";
 import { useExtensionVersion } from "./useExtensionVersion";
@@ -76,6 +77,7 @@ export function ConnectionsSection({ me }: SectionProps) {
           ))}
         </ul>
       </SettingsCard>
+      <MyCallingCard />
       <LinkedInHistoryCard mineOnly={me.id} />
       <NeverLogCard everyone={false} canEdit />
     </div>

@@ -35,7 +35,8 @@ import type {
   CallingSettingsChange,
   DialIn,
   DialOut,
-  HTTPValidationError
+  HTTPValidationError,
+  MyCalling
 } from '.././model';
 
 import { apiFetch } from '../../http';
@@ -403,6 +404,107 @@ export const useCallLogged = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * The rep's own Calling line: connected as who, from which number, or that an admin sets it up.
+ * @summary My Calling
+ */
+export const getMyCallingUrl = () => {
+
+
+  
+
+  return `/api/v2/calling/me`
+}
+
+export const myCalling = async ( options?: RequestInit): Promise<MyCalling> => {
+  
+  return apiFetch<MyCalling>(getMyCallingUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getMyCallingQueryKey = () => {
+    return [
+    `/api/v2/calling/me`
+    ] as const;
+    }
+
+    
+export const getMyCallingQueryOptions = <TData = Awaited<ReturnType<typeof myCalling>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof myCalling>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getMyCallingQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof myCalling>>> = ({ signal }) => myCalling({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof myCalling>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type MyCallingQueryResult = NonNullable<Awaited<ReturnType<typeof myCalling>>>
+export type MyCallingQueryError = unknown
+
+
+export function useMyCalling<TData = Awaited<ReturnType<typeof myCalling>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof myCalling>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof myCalling>>,
+          TError,
+          Awaited<ReturnType<typeof myCalling>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useMyCalling<TData = Awaited<ReturnType<typeof myCalling>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof myCalling>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof myCalling>>,
+          TError,
+          Awaited<ReturnType<typeof myCalling>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useMyCalling<TData = Awaited<ReturnType<typeof myCalling>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof myCalling>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary My Calling
+ */
+
+export function useMyCalling<TData = Awaited<ReturnType<typeof myCalling>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof myCalling>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getMyCallingQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
  * The rep's own tool for a country, while reps may choose.
  * @summary Set Call Preference
  */
