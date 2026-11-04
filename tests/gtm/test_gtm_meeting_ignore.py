@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from gtm.modules.alerts import trends
 from gtm.modules.dealcycle import meetings as cycle
@@ -22,6 +22,9 @@ def _series(key, at):
 
 
 async def _meeting(session, title, at, **columns):
+    if "attendees" not in columns and columns.get("company_id"):  # someone from the account is on its meetings
+        domain = await session.scalar(text("SELECT domain FROM companies WHERE id = :id"), {"id": columns["company_id"]})
+        columns["attendees"] = [{"email": f"guest@{domain}"}]
     values = {"status": "scheduled", "meeting_type": "discovery", "manually_linked": False, "is_internal": False, "created_at": utc_now_naive(), "scheduled_at": at, **columns}
     return await insert_row(session, "meetings", title=title, **values)
 
@@ -186,7 +189,7 @@ async def test_a_meeting_further_off_than_the_span_is_still_covered(api, db_sess
 
 
 async def test_a_copy_with_no_series_goes_by_title_and_account_and_with_no_account_by_calendar(api, db_session):
-    rep, other = await make_user(db_session, role="ae"), await make_user(db_session, role="ae")
+    rep, other = await make_user(db_session, role="ae", email="rep@beacon.test"), await make_user(db_session, role="ae")
     account = await make_account(db_session, name="Live Co")
     elsewhere = await make_account(db_session, name="Other Co")
     tomorrow = utc_now_naive() + timedelta(days=1)
@@ -197,7 +200,7 @@ async def test_a_copy_with_no_series_goes_by_title_and_account_and_with_no_accou
     assert await _upcoming(api, rep) == ["Status call"]
 
     mine = await _repeat(db_session, "Daily syncup", "syncup", tomorrow, owner_user_id=rep)
-    await _meeting(db_session, "Daily syncup", tomorrow, owner_user_id=other)
+    await _meeting(db_session, "Daily syncup", tomorrow, owner_user_id=other, attendees=[{"email": "rep@beacon.test"}])  # someone else's, the rep invited
     assert (await _ignore(api, rep, mine, "forever")).status_code == 200
     assert await _upcoming(api, rep) == ["Daily syncup", "Status call"]
 

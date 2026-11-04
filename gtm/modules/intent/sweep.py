@@ -19,8 +19,11 @@ from gtm.modules.intent.vocabulary import SWEPT_SEGMENTS
 from gtm.modules.mailboxes import privacy
 
 _contacts = table("contacts", column("id", UUID), column("company_id", UUID), column("email_click_count"))
-_activities = table("activities", column("id", UUID), column("contact_id", UUID), column("source", String), column("content", Text), column("email_subject", String), column("metadata", JSONB), column("created_at"))
-_meetings = table("meetings", column("id", UUID), column("company_id", UUID), column("title", String), column("is_internal"), column("created_at"))
+_activities = table(
+    "activities", column("id", UUID), column("contact_id", UUID), column("source", String), column("content", Text), column("email_subject", String), column("metadata", JSONB), column("created_at"),
+    column("type", String), column("medium", String), column("deal_id", UUID), column("email_from", String), column("email_to", Text), column("email_cc", Text), column("email_bcc", Text),
+)  # fmt: skip
+_meetings = table("meetings", column("id", UUID), column("company_id", UUID), column("title", String), column("is_internal"), column("created_at"), column("deal_id", UUID), column("attendees", JSONB))
 _recotap = table("recotap_accounts", column("company_id", UUID), column("score"), column("last_account_date"))
 
 
@@ -47,14 +50,16 @@ async def run(session: AsyncSession, now: datetime) -> int:
     meetings: dict[uuid.UUID, list[Any]] = {}
     if since is not None:
         found_replies = await session.execute(
-            select(_contacts.c.company_id, _activities.c.created_at, (await privacy.masked(session, _activities.c.metadata, _activities.c.email_subject)).label("email_subject")).join(_activities, _activities.c.contact_id == _contacts.c.id).where(
+            select(_contacts.c.company_id, _activities.c.created_at, _activities.c.email_subject).join(_activities, _activities.c.contact_id == _contacts.c.id).where(
                 _contacts.c.company_id.in_(company_ids), _activities.c.created_at > since,
                 or_(_activities.c.source == "email_reply", _activities.c.metadata["event_type"].astext == "reply_received"),
+                # A signal goes to the account's team: only mail and meetings clearly mapped to it (gtm.modules.mailboxes.privacy).
+                privacy.emails_seen(_activities, privacy.NOBODY),
             )
         )  # fmt: skip
         for reply in found_replies.all():
             replies.setdefault(reply.company_id, []).append(reply)
-        found_meetings = await session.execute(select(_meetings.c.company_id, _meetings.c.title, _meetings.c.created_at).where(_meetings.c.company_id.in_(company_ids), _meetings.c.created_at > since, _meetings.c.is_internal.is_not(True)))
+        found_meetings = await session.execute(select(_meetings.c.company_id, _meetings.c.title, _meetings.c.created_at).where(_meetings.c.company_id.in_(company_ids), _meetings.c.created_at > since, _meetings.c.is_internal.is_not(True), privacy.meetings_seen(_meetings, privacy.NOBODY)))
         for meeting in found_meetings.all():
             meetings.setdefault(meeting.company_id, []).append(meeting)
 

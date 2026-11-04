@@ -16,6 +16,7 @@ from app.models.meeting import Meeting
 from app.models.task import Task
 from app.services.record_access import is_marketing_role
 from gtm.modules.accounts.partner_only import outside_partner_only
+from gtm.modules.mailboxes import privacy
 
 router = APIRouter(prefix="/search", tags=["global-search"])
 
@@ -188,6 +189,8 @@ async def global_search(
                 Company.assigned_to_id == current_user.id,
             )
         )
+    # Only the people in a meeting see it unless it's clearly an account's, admins included (gtm.modules.mailboxes.privacy).
+    meeting_stmt = meeting_stmt.where(privacy.meetings_seen(Meeting, await privacy.viewer(session, current_user.id)))
     meeting_rows = (
         await session.execute(
             meeting_stmt.order_by(

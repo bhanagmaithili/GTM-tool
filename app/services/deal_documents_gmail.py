@@ -57,8 +57,9 @@ def _fetch_one(gmail: GmailInboxClient, gmail_id: str, part_id: str | None, file
 async def fetch_back(session: AsyncSession, doc: DealDocument, client: Client | None = None) -> bytes | None:
     """An offloaded file's bytes from the first mailbox that still has it, checked against its hash; None when none does."""
     client = client or _client
+    unsynced = await privacy.unsynced_users(session)  # a mailbox on the not-synced list isn't read (gtm.modules.mailboxes.privacy)
     for where in await documents.gmail_sources(session, doc.id):
-        connection = await _connection(session, where.mailbox_user_id) if where.mailbox_user_id else None
+        connection = await _connection(session, where.mailbox_user_id) if where.mailbox_user_id and where.mailbox_user_id not in unsynced else None
         if connection is None or not where.gmail_id:
             continue
         try:
@@ -85,8 +86,8 @@ async def backfill(session: AsyncSession, now: datetime, *, apply: bool, months:
         .order_by(Activity.created_at)
     )).all()  # fmt: skip
     clients: dict[uuid.UUID, GmailInboxClient | None] = {}
-    # A private mailbox's files stay in it (gtm.modules.mailboxes.privacy).
-    private = await privacy.private_users(session)
+    # A mailbox on the not-synced list isn't read (gtm.modules.mailboxes.privacy).
+    private = await privacy.unsynced_users(session)
     for activity_id, deal_id, message_id, at, meta in rows:
         counts["emails"] += 1
         raw_user = (meta or {}).get("synced_by_user_id")
@@ -96,7 +97,7 @@ async def backfill(session: AsyncSession, now: datetime, *, apply: bool, months:
             counts["no_mailbox"] += 1
             continue
         if user_id in private:
-            counts["private_mailbox"] += 1
+            counts["not_synced"] += 1
             continue
         if user_id not in clients:
             connection = await _connection(session, user_id)

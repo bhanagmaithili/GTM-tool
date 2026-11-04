@@ -1,51 +1,89 @@
-"""Private mailboxes (Rakesh, 4 Nov: "Map only, hide content"; "show a thread only to people on that email").
+"""Mail and meetings that aren't clearly the business of a CRM account are private to the people on them (Rakesh, 4 Nov:
+"If it is clearly mapped to a deal, that is still fine. That can be shared with everyone"; his worry is personal and
+investor mail that maps to no deal).
 
-A mailbox maps an email to its deal and account; nobody is told about a thread they weren't on. The private ones
-(``private_mailboxes``, one row, seeded by migration 284 with Rakesh and John) still sync, but only to map: their mail
-shows to its owner as it always has, and to everyone else as a stub (``STUB``, the date and the CRM people on it),
-never its subject, body, summary or files. It never rings a bell but its owner's, and no AI reads it. Engagement
-(last touch, Gone quiet) still counts it, since that's the mapping. Rows read before this get the same rule when
-they're read; nothing here deletes or rewrites one. Adding or removing someone is a one-line migration.
+Clearly mapped (``email_mapped``, ``meeting_mapped``) is a match by address, never a guess: one of the account's own people
+(a prospect at the account the email or meeting is filed under, or the prospect it's filed on) is in its From, To, Cc or
+Bcc or among its attendees by their exact address, or an address on one of the account's own domains is (its domain or
+one it also goes by, not a free-mail one).
+What's filed by reading the words (a company named in the text, the AI's guess) isn't clear. Clearly mapped mail and
+meetings show to everyone who can see the account or deal, the AI included, as before.
+
+Anything else shows only to the people on it. An email is someone's when their mailbox logged it, they sent it from the
+CRM, or one of their addresses (``addresses_of``: their CRM address, the mailbox they connected, their sign-in aliases and
+their own outreach inboxes) is in its From, To, Cc or Bcc. A meeting is someone's when they own it, their calendar
+brought it in, or one of their addresses is among its attendees. Anyone else, admins included, isn't shown it at all.
+Shared AI outputs (``for_record``) use only clearly mapped mail and meetings. It's a rule applied as rows are read:
+mapping, and engagement dates and counts, still use every row, and nothing is deleted or rewritten. Mailboxes on the
+not-synced list (``unsynced_mailboxes``, one row, Rakesh only: "ignore mine completely") aren't read at all.
 """
 from __future__ import annotations
 
-import dataclasses
+import re
 import uuid
 from collections.abc import Iterable
+from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import DateTime, Integer, String, and_, case, column, exists, false, func, not_, or_, select, table, true
+from sqlalchemy import DateTime, Integer, MetaData, String, and_, case, column, exists, false, func, literal, literal_column, not_, or_, select, table, true
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.sql.elements import ColumnElement
 
-from gtm.platform.auth import Actor
+from gtm.platform.account_check import FREE_MAIL
 from gtm.platform.db import Base
 from gtm.platform.identity import UserRecord
 
-STUB = "Email from a private mailbox"
-NOBODY = uuid.UUID(int=0)  # whose view the AI reads with: no mailbox's owner, so it gets every private email as a stub
 REPLY_ALERT = "reply_received"
 REPLY_KEY = "alert:reply:"  # gtm.modules.alerts.replies: the key is this plus the reply's Message-ID.
+_EDGE = "[^a-z0-9._%+'-]"  # nothing that can be part of an address may touch a match either side
 
-_activities = table("activities", column("email_message_id", String), column("email_from", String), column("email_to", String),
-                    column("email_cc", String), column("metadata", JSONB))  # fmt: skip
+_activities = table(
+    "activities", column("contact_id", UUID(as_uuid=True)), column("deal_id", UUID(as_uuid=True)), column("type", String), column("medium", String), column("created_by_id", UUID(as_uuid=True)), column("email_message_id", String),
+    column("email_from", String), column("email_to", String), column("email_cc", String), column("email_bcc", String), column("metadata", JSONB),
+)  # fmt: skip
 _connections = table("user_email_connections", column("user_id", UUID(as_uuid=True)), column("email_address", String))
+_aliases = table("user_aliases", column("user_id", UUID(as_uuid=True)), column("email", String))
+_inboxes = table("outreach_inbox", column("user_id", UUID(as_uuid=True)), column("email", String), column("send_as_address", String))
+_contacts = table("contacts", column("id", UUID(as_uuid=True)), column("company_id", UUID(as_uuid=True)), column("email", String))
+_deals = table("deals", column("id", UUID(as_uuid=True)), column("company_id", UUID(as_uuid=True)))
+_companies = table("companies", column("id", UUID(as_uuid=True)), column("domain", String), column("additional_domains", JSONB))
 
 
-class PrivateMailboxesRecord(Base):
-    __tablename__ = "private_mailboxes"
+class UnsyncedMailboxesRecord(Base):
+    __tablename__ = "unsynced_mailboxes"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, default=1)
     user_ids: Mapped[list[str]] = mapped_column(JSONB, default=list)
     updated_at: Mapped[Any] = mapped_column(DateTime, server_default=func.now())
 
 
-async def private_users(session: AsyncSession) -> set[uuid.UUID]:
-    row = await session.get(PrivateMailboxesRecord, 1)
+@dataclass(frozen=True)
+class Viewer:
+    """Who's looking, and every address that's theirs. ``user_id`` None is nobody: no email or meeting is theirs."""
+
+    user_id: uuid.UUID | None
+    addresses: frozenset[str] = frozenset()
+
+    @property
+    def pattern(self) -> str | None:
+        if not self.addresses:
+            return None
+        return f"(^|{_EDGE})({'|'.join(re.escape(a) for a in sorted(self.addresses))})($|{_EDGE})"
+
+    def on(self, *fields: str | None) -> bool:
+        text = ",".join(str(f) for f in fields if f).lower()
+        return bool(self.pattern and text and re.search(self.pattern, text))
+
+
+NOBODY = Viewer(None)
+
+
+async def unsynced_users(session: AsyncSession) -> set[uuid.UUID]:
+    row = await session.get(UnsyncedMailboxesRecord, 1)
     found = set()
-    for value in (row.user_ids if row is not None else None) or []:
+    for value in (row.user_ids if isinstance(row, UnsyncedMailboxesRecord) else None) or []:
         try:
             found.add(uuid.UUID(str(value)))
         except ValueError:
@@ -53,73 +91,228 @@ async def private_users(session: AsyncSession) -> set[uuid.UUID]:
     return found
 
 
-async def is_private(session: AsyncSession, user_id: uuid.UUID | None) -> bool:
-    return user_id is not None and user_id in await private_users(session)
-
-
-def for_ai(actor: Actor) -> Actor:
-    """The person the AI works for, seen as nobody's mailbox: it reads a private email as the stub, theirs too."""
-    return dataclasses.replace(actor, user_id=NOBODY)
-
-
-def synced_by(meta: Any) -> ColumnElement:
-    """Whose mailbox logged an activity ('' for anything no mailbox logged). ``meta``: the activities.metadata column."""
-    return func.coalesce(meta["synced_by_user_id"].as_string(), "")
-
-
-async def content_kept(session: AsyncSession, meta: Any, viewer_id: uuid.UUID | None = None) -> ColumnElement:
-    """For an activities query: leave out mail a private mailbox logged, unless it's the viewer's own. Without a viewer
-    (anything an AI reads, or that more than one person sees) it's left out whoever's it is."""
-    hidden = [str(u) for u in await private_users(session) if u != viewer_id]
-    return synced_by(meta).notin_(hidden) if hidden else true()
-
-
-async def masked(session: AsyncSession, meta: Any, value: Any, viewer_id: uuid.UUID | None = None) -> ColumnElement:
-    """For a column of what an email says (subject, body, summary): NULL where a private mailbox logged it and it isn't the
-    viewer's, so the row still counts (a touch, a reply) without saying anything."""
-    hidden = [str(u) for u in await private_users(session) if u != viewer_id]
-    return case((synced_by(meta).in_(hidden), None), else_=value) if hidden else value
-
-
-def stubbed(meta: Any, private: Iterable[uuid.UUID], viewer_id: uuid.UUID | None) -> bool:
-    """For a row already read: whether the viewer gets only the stub (``meta``: the row's metadata dict)."""
-    owner = (meta or {}).get("synced_by_user_id") if isinstance(meta, dict) else None
-    return bool(owner) and owner in {str(u) for u in private} and owner != str(viewer_id)
-
-
-def on_the_email(a: Any, addresses: set[str]) -> ColumnElement:
-    """Any of these addresses in the email's From, To or Cc."""
-    if not addresses:
-        return false()
-    people = func.lower(func.concat_ws(",", a.c.email_from, a.c.email_to, a.c.email_cc))
-    return or_(*(func.strpos(people, address) > 0 for address in sorted(addresses)))
+async def is_unsynced(session: AsyncSession, user_id: uuid.UUID | None) -> bool:
+    """Whether this person's mailbox and calendar are left unread entirely."""
+    return user_id is not None and user_id in await unsynced_users(session)
 
 
 async def addresses_of(session: AsyncSession, user_id: uuid.UUID) -> set[str]:
-    """Their CRM address and the mailbox they connected, lower-cased."""
-    found = {await session.scalar(select(UserRecord.email).where(UserRecord.id == user_id))}
+    """Their CRM address, the mailbox they connected, their sign-in aliases and their own outreach inboxes, lower-cased."""
+    found: set[str | None] = {await session.scalar(select(UserRecord.email).where(UserRecord.id == user_id))}
     found.update((await session.scalars(select(_connections.c.email_address).where(_connections.c.user_id == user_id))).all())
+    found.update((await session.scalars(select(_aliases.c.email).where(_aliases.c.user_id == user_id))).all())
+    for email, send_as in (await session.execute(select(_inboxes.c.email, _inboxes.c.send_as_address).where(_inboxes.c.user_id == user_id))).all():
+        found.update((email, send_as))
     return {a.strip().lower() for a in found if a and a.strip()}
 
 
+async def viewer(session: AsyncSession, user_id: uuid.UUID | None) -> Viewer:
+    return Viewer(user_id, frozenset(await addresses_of(session, user_id))) if user_id is not None else NOBODY
+
+
+async def for_record(session: AsyncSession, *owners: uuid.UUID | None) -> Viewer:
+    """Whose view a shared output (deal drafts and tasks, briefs, research) is built with: nobody's own, so it reads only the
+    clearly mapped mail and meetings everyone on the account may see. ``owners`` are kept for a change of mind."""
+    del session, owners
+    return NOBODY
+
+
 async def users_on(session: AsyncSession, people: Iterable[str | None]) -> set[uuid.UUID]:
-    """The CRM users at any of these addresses (their own, or the mailbox they connected)."""
+    """The CRM users at any of these addresses (any address that's theirs, as ``addresses_of`` has it)."""
     wanted = {p.strip().lower() for p in people if p and p.strip()}
     if not wanted:
         return set()
     found = set((await session.scalars(select(UserRecord.id).where(func.lower(UserRecord.email).in_(wanted)))).all())
     found.update((await session.scalars(select(_connections.c.user_id).where(func.lower(_connections.c.email_address).in_(wanted)))).all())
+    found.update((await session.scalars(select(_aliases.c.user_id).where(func.lower(_aliases.c.email).in_(wanted)))).all())
+    found.update((await session.scalars(select(_inboxes.c.user_id).where(or_(func.lower(_inboxes.c.email).in_(wanted), func.lower(_inboxes.c.send_as_address).in_(wanted))))).all())
     return found
 
 
+# Columns by name, from a Table (``table.c``), an aliased one or a mapped class; the classic model calls metadata event_metadata.
+def _col(a: Any, name: str) -> Any:
+    columns = getattr(a, "c", None)
+    found = getattr(columns, name, None) if columns is not None else getattr(a, name, None)
+    if name == "metadata" and (found is None or isinstance(found, MetaData)):  # a mapped class's .metadata is SQLAlchemy's
+        found = getattr(a, "event_metadata", None)
+    return found
+
+
+def _synced_by(meta: Any) -> ColumnElement:
+    return func.coalesce(meta["synced_by_user_id"].as_string(), "")
+
+
+def _is_email(a: Any) -> ColumnElement:
+    kinds = [func.lower(func.coalesce(c, "")) == "email" for c in (_col(a, "type"), _col(a, "medium")) if c is not None]
+    return or_(*kinds) if kinds else false()
+
+
+def email_theirs(a: Any, v: Viewer) -> ColumnElement:
+    """For an activities query: the email is the viewer's (``a``: the activities table or model)."""
+    if v.user_id is None:
+        return false()
+    clauses = []
+    if (meta := _col(a, "metadata")) is not None:
+        clauses.append(_synced_by(meta) == str(v.user_id))
+    if (by := _col(a, "created_by_id")) is not None:
+        clauses.append(by == v.user_id)
+    fields = [c for c in (_col(a, n) for n in ("email_from", "email_to", "email_cc", "email_bcc")) if c is not None]
+    if v.pattern and fields:
+        clauses.append(func.lower(func.concat_ws(",", *fields)).op("~")(v.pattern))
+    return or_(*clauses) if clauses else false()
+
+
+def _escaped(value: Any) -> ColumnElement:
+    """A stored address or domain as a regex that matches only itself."""
+    return func.regexp_replace(func.lower(func.trim(value)), r"([^a-z0-9@])", r"\\\1", "g")
+
+
+def _whole(pattern: Any) -> ColumnElement:
+    return func.concat(literal(f"(^|{_EDGE})"), pattern, literal(f"($|{_EDGE})"))
+
+
+def _account_of(contact_id: Any, deal_id: Any, company_id: Any = None) -> ColumnElement | None:
+    """The account a row is filed under: its own, its prospect's, or its deal's. Aliased, so the row's own table correlates."""
+    filed_on, filed_under = _contacts.alias("privacy_filed_on"), _deals.alias("privacy_filed_under")
+    found = [c for c in (
+        company_id,
+        select(filed_on.c.company_id).where(filed_on.c.id == contact_id).correlate_except(filed_on).scalar_subquery() if contact_id is not None else None,
+        select(filed_under.c.company_id).where(filed_under.c.id == deal_id).correlate_except(filed_under).scalar_subquery() if deal_id is not None else None,
+    ) if c is not None]  # fmt: skip
+    return func.coalesce(*found) if len(found) > 1 else found[0] if found else None
+
+
+def _mapped(people: ColumnElement, account: ColumnElement | None, contact_id: Any = None) -> ColumnElement:
+    """One of the account's own people, or the prospect it's filed on, by exact address; or an address on the account's own domain."""
+    if account is None and contact_id is None:
+        return false()
+    person, company = _contacts.alias("privacy_person"), _companies.alias("privacy_account")
+    whose = [c for c in ((person.c.id == contact_id) if contact_id is not None else None, (person.c.company_id == account) if account is not None else None) if c is not None]
+    by_person = exists(select(person.c.id).where(or_(*whose), func.coalesce(person.c.email, "") != "", people.op("~")(_whole(_escaped(person.c.email)))).correlate_except(person))
+    if account is None:
+        return by_person
+    by_domain = exists(select(company.c.id).where(
+        company.c.id == account, func.coalesce(company.c.domain, "") != "", func.lower(func.trim(company.c.domain)).not_in(sorted(FREE_MAIL)),
+        people.op("~")(func.concat(literal("@"), _escaped(company.c.domain), literal(f"($|{_EDGE})"))),
+    ).correlate_except(company))  # fmt: skip
+    # Its other domains (a rebrand, a regional one) are its own too, as account_check has them.
+    other = _companies.alias("privacy_other_domains")
+    listed = case((func.jsonb_typeof(other.c.additional_domains) == "array", other.c.additional_domains), else_=literal_column("'[]'::jsonb"))
+    alias_domain = func.jsonb_array_elements_text(listed).table_valued("value").alias("privacy_alias_domain")
+    by_alias = exists(select(literal(1)).select_from(other).join(alias_domain, true()).where(
+        other.c.id == account, func.coalesce(alias_domain.c.value, "") != "", func.lower(func.trim(alias_domain.c.value)).not_in(sorted(FREE_MAIL)),
+        people.op("~")(func.concat(literal("@"), _escaped(alias_domain.c.value), literal(f"($|{_EDGE})"))),
+    ).correlate_except(other, alias_domain))  # fmt: skip
+    return or_(by_person, by_domain, by_alias)
+
+
+def email_mapped(a: Any) -> ColumnElement:
+    """For an activities query: the email is clearly the business of the account or deal it's filed under."""
+    fields = [c for c in (_col(a, n) for n in ("email_from", "email_to", "email_cc", "email_bcc")) if c is not None]
+    if not fields:
+        return false()
+    contact_id, deal_id = _col(a, "contact_id"), _col(a, "deal_id")
+    return _mapped(func.lower(func.concat_ws(",", *fields)), _account_of(contact_id, deal_id), contact_id)
+
+
+def emails_seen(a: Any, v: Viewer) -> ColumnElement:
+    """For an activities query: every row but the emails that aren't clearly an account's and the viewer wasn't on."""
+    return or_(~_is_email(a), email_mapped(a), email_theirs(a, v))
+
+
+def meeting_mapped(m: Any) -> ColumnElement:
+    """For a meetings query: one of the account's people, or someone on its domain, is among the attendees."""
+    attendees = _col(m, "attendees")
+    if attendees is None:
+        return false()
+    return _mapped(func.lower(func.cast(attendees, String)), _account_of(None, _col(m, "deal_id"), _col(m, "company_id")))
+
+
+def meeting_theirs(m: Any, v: Viewer) -> ColumnElement:
+    if v.user_id is None:
+        return false()
+    clauses = [c == v.user_id for c in (_col(m, "owner_user_id"), _col(m, "synced_by_user_id")) if c is not None]
+    if v.pattern and (attendees := _col(m, "attendees")) is not None:
+        clauses.append(func.lower(func.cast(attendees, String)).op("~")(v.pattern))
+    return or_(*clauses) if clauses else false()
+
+
+def meetings_seen(m: Any, v: Viewer) -> ColumnElement:
+    """For a meetings query (``m``: the table or model): the clearly mapped ones, and the others the viewer is in."""
+    return or_(meeting_mapped(m), meeting_theirs(m, v))
+
+
+def _get(row: Any, name: str) -> Any:
+    if isinstance(row, dict):
+        return row.get(name) if name in row or name != "metadata" else row.get("event_metadata")
+    value = getattr(row, name, None)
+    if name == "metadata" and (value is None or isinstance(value, MetaData)):
+        value = getattr(row, "event_metadata", None)
+    return value
+
+
+def is_email(row: Any) -> bool:
+    return any(str(_get(row, n) or "").lower() == "email" for n in ("type", "medium"))
+
+
+def sees_email(v: Viewer, row: Any, mapped: Iterable[Any] = ()) -> bool:
+    """For a row already read: True unless it's an email that isn't clearly mapped (its id isn't in ``mapped``, from
+    ``mapped_emails``) and the viewer wasn't on."""
+    if not is_email(row) or _get(row, "id") in set(mapped):
+        return True
+    if v.user_id is None:
+        return False
+    meta = _get(row, "metadata")
+    if isinstance(meta, dict) and str(meta.get("synced_by_user_id") or "") == str(v.user_id):
+        return True
+    if str(_get(row, "created_by_id") or "") == str(v.user_id):
+        return True
+    return v.on(*(_get(row, n) for n in ("email_from", "email_to", "email_cc", "email_bcc")))
+
+
+def sees_meeting(v: Viewer, row: Any, mapped: Iterable[Any] = ()) -> bool:
+    """For a meeting already read: clearly mapped (its id in ``mapped``, from ``mapped_meetings``) or the viewer is in it."""
+    if _get(row, "id") in set(mapped):
+        return True
+    if v.user_id is None:
+        return False
+    if any(str(_get(row, n) or "") == str(v.user_id) for n in ("owner_user_id", "synced_by_user_id")):
+        return True
+    attendees = _get(row, "attendees")
+    return v.on(str(attendees) if attendees else None)
+
+
+_activity_rows = table(
+    "activities", column("id", UUID(as_uuid=True)), column("contact_id", UUID(as_uuid=True)), column("deal_id", UUID(as_uuid=True)),
+    column("email_from", String), column("email_to", String), column("email_cc", String), column("email_bcc", String),
+)  # fmt: skip
+_meeting_rows = table("meetings", column("id", UUID(as_uuid=True)), column("company_id", UUID(as_uuid=True)), column("deal_id", UUID(as_uuid=True)), column("attendees", JSONB))
+
+
+async def mapped_emails(session: AsyncSession, ids: Iterable[Any]) -> set[Any]:
+    """Which of these activities are clearly mapped emails, for rows already read (``sees_email``'s ``mapped``)."""
+    wanted = [i for i in ids if i is not None]
+    if not wanted:
+        return set()
+    a = _activity_rows
+    return set((await session.scalars(select(a.c.id).where(a.c.id.in_(wanted), email_mapped(a)))).all())
+
+
+async def mapped_meetings(session: AsyncSession, ids: Iterable[Any]) -> set[Any]:
+    wanted = [i for i in ids if i is not None]
+    if not wanted:
+        return set()
+    m = _meeting_rows
+    return set((await session.scalars(select(m.c.id).where(m.c.id.in_(wanted), meeting_mapped(m)))).all())
+
+
 async def reply_alert_shown(session: AsyncSession, n: Any, viewer_id: uuid.UUID) -> ColumnElement:
-    """For a notifications query (``n``: the table): a "replied" alert about mail a mailbox logged shows only to someone
-    on that email through a mailbox that isn't private, or whose mailbox logged it. Campaign replies (Instantly, the
-    outreach inboxes) aren't anyone's mailbox and show as before."""
+    """For a notifications query (``n``: the table): a "replied" alert about mail a mailbox logged shows as it was raised when
+    the mail is clearly the account's, and otherwise only to someone on that email. Campaign replies (Instantly, the outreach
+    inboxes) aren't anyone's mailbox and show as before."""
     a = _activities
-    private = [str(u) for u in await private_users(session) if u != viewer_id]
-    copies = select(a.c.email_message_id).where(a.c.email_message_id == func.substr(n.c.dedup_key, len(REPLY_KEY) + 1), synced_by(a.c.metadata) != "")
-    on_it = on_the_email(a, await addresses_of(session, viewer_id))
-    theirs = copies.where(or_(synced_by(a.c.metadata) == str(viewer_id), and_(on_it, synced_by(a.c.metadata).notin_(private)) if private else on_it))
+    copies = select(a.c.email_message_id).where(a.c.email_message_id == func.substr(n.c.dedup_key, len(REPLY_KEY) + 1), _synced_by(a.c.metadata) != "")
+    theirs = copies.where(or_(email_mapped(a), email_theirs(a, await viewer(session, viewer_id))))
     about_mail = and_(n.c.type == REPLY_ALERT, func.coalesce(n.c.dedup_key, "").startswith(REPLY_KEY))
     return not_(and_(about_mail, exists(copies), ~exists(theirs)))
+

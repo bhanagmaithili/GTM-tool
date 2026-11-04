@@ -40,7 +40,7 @@ from app.services.meddpicc_updates import (
     get_meddpicc_snapshot,
 )
 from app.services.task_codes import CODE_TO_ACTION, LLM_CODES
-from app.services.task_signals import _stage_reached
+from app.services.task_signals import ACTIVITIES, _stage_reached
 from app.services.zippy_tagging import BEACON_SENDING_DOMAINS
 from gtm.platform.domains import is_test_prospect
 from gtm.modules.mailboxes import privacy
@@ -1032,8 +1032,8 @@ async def emit_ai_tasks(
     activities = (
         await session.execute(
             select(Activity)
-            # Private mailboxes' mail never reaches the AI (gtm.modules.mailboxes.privacy).
-            .where(Activity.deal_id == deal.id, await privacy.content_kept(session, Activity.event_metadata, None))
+            # Shared output: built only from clearly mapped emails (for_record) (gtm.modules.mailboxes.privacy).
+            .where(Activity.deal_id == deal.id, privacy.emails_seen(ACTIVITIES, await privacy.for_record(session, deal.assigned_to_id, deal.sdr_id)))
             .order_by(Activity.created_at.desc())
             .limit(25)
         )

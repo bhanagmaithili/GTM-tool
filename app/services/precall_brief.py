@@ -34,6 +34,8 @@ from app.models.company import Company
 from app.models.contact import Contact
 from app.models.outreach import OutreachSequence
 from app.models.signal import Signal
+from app.services.task_signals import ACTIVITIES
+from app.services.timeline import visible_activities
 from gtm.modules.mailboxes import privacy
 
 
@@ -133,7 +135,7 @@ def _email_opened_from_metadata(metadata: Any) -> bool:
 
 
 async def _load_last_email_to_prospect(
-    session: AsyncSession, contact_id: UUID, email: Optional[str], viewer_id: Optional[UUID] = None
+    session: AsyncSession, contact_id: UUID, email: Optional[str], viewer: privacy.Viewer = privacy.NOBODY
 ) -> Optional[dict[str, Any]]:
     """Return the most recent outbound email activity targeting this contact."""
     stmt = (
@@ -141,8 +143,8 @@ async def _load_last_email_to_prospect(
         .where(
             Activity.contact_id == contact_id,
             or_(Activity.type == "email", Activity.source == "instantly"),
-            # Others' private mailboxes' mail stays with its owner (gtm.modules.mailboxes.privacy).
-            await privacy.content_kept(session, Activity.event_metadata, viewer_id),
+            # Only the people on an email see it (gtm.modules.mailboxes.privacy).
+            privacy.emails_seen(ACTIVITIES, viewer),
         )
         .order_by(Activity.created_at.desc())
         .limit(10)
@@ -191,16 +193,16 @@ async def _load_last_email_to_prospect(
 
 
 async def _load_recent_activities(
-    session: AsyncSession, contact_id: UUID, limit: int = 3, viewer_id: Optional[UUID] = None
+    session: AsyncSession, contact_id: UUID, limit: int = 3, viewer: privacy.Viewer = privacy.NOBODY
 ) -> list[dict[str, Any]]:
     stmt = (
         select(Activity)
-        # Others' private mailboxes' mail stays with its owner (gtm.modules.mailboxes.privacy).
-        .where(Activity.contact_id == contact_id, await privacy.content_kept(session, Activity.event_metadata, viewer_id))
+        # Only the people on an email or in a meeting see it (gtm.modules.mailboxes.privacy).
+        .where(Activity.contact_id == contact_id, privacy.emails_seen(ACTIVITIES, viewer))
         .order_by(Activity.created_at.desc())
         .limit(limit)
     )
-    rows = (await session.execute(stmt)).scalars().all()
+    rows = await visible_activities(session, (await session.execute(stmt)).scalars().all(), viewer)
     return [
         {
             "type": row.type,
@@ -255,10 +257,11 @@ async def build_precall_brief(
         await session.get(Company, contact.company_id) if contact.company_id else None
     )
 
+    viewer = await privacy.viewer(session, viewer_id)
     last_email = await _load_last_email_to_prospect(
-        session, contact_id, contact.email, viewer_id
+        session, contact_id, contact.email, viewer
     )
-    recent_activities = await _load_recent_activities(session, contact_id, viewer_id=viewer_id)
+    recent_activities = await _load_recent_activities(session, contact_id, viewer=viewer)
     recent_signals = await _load_recent_signals(
         session, contact.company_id, limit=5
     )

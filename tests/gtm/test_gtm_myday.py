@@ -101,7 +101,7 @@ async def test_a_follow_up_is_met_by_our_email_a_linkedin_message_or_a_meeting_n
 
 async def test_todays_meetings_are_the_external_ones_i_own_or_that_are_on_my_deals(api, db_session):
     me, other = await make_user(db_session, role="ae"), await make_user(db_session, role="ae")
-    account = await make_account(db_session, name="Meet Co")
+    account = await make_account(db_session, name="Meet Co", domain="meet.example")
     deal = await make_deal(db_session, account, name="Meet Co - Beacon", assigned_to_id=me)
     day = local_day("UTC")
     later = day.now + (day.end - day.now) / 2
@@ -111,7 +111,7 @@ async def test_todays_meetings_are_the_external_ones_i_own_or_that_are_on_my_dea
         return await insert_row(db_session, "meetings", title=title, **values)
 
     await meeting("Discovery", pre_brief="An old brief", meeting_url="https://meet.example/abc")
-    await meeting("Demo", owner_user_id=other, deal_id=deal, scheduled_at=later - timedelta(minutes=1))
+    await meeting("Demo", owner_user_id=other, deal_id=deal, scheduled_at=later - timedelta(minutes=1), attendees=[{"email": "buyer@meet.example"}])
     await db_session.execute(text("INSERT INTO deal_cycle_state (deal_id, brief) VALUES (:deal, 'Their CFO joins')"), {"deal": deal})
     await meeting("Internal sync", is_internal=True)
     await meeting("Cancelled", status="cancelled")
@@ -138,12 +138,12 @@ async def test_new_leads_unanswered_replies_and_decisions_waiting_on_me(api, db_
                          remind_at=now + timedelta(hours=22), status="pending")  # fmt: skip
     await add_activity(db_session, contact_id=worked_contact, type="call", created_by_id=me, created_at=now - timedelta(hours=1))
 
-    replier = await make_prospect(db_session, None, first_name="Ria", sdr_id=me)
-    await add_activity(db_session, contact_id=replier, type="email", email_subject="Re: Intro", content="Sounds good, send times",
+    replier = await make_prospect(db_session, None, first_name="Ria", sdr_id=me, email="ria@ria.example")
+    await add_activity(db_session, contact_id=replier, type="email", email_from="ria@ria.example", email_subject="Re: Intro", content="Sounds good, send times",
                        metadata={"event_type": "reply_received"}, created_at=now - timedelta(hours=3))  # fmt: skip
-    answered = await make_prospect(db_session, None, first_name="Ans", sdr_id=me)
-    await add_activity(db_session, contact_id=answered, type="email", metadata={"event_type": "reply_received"}, created_at=now - timedelta(hours=3))
-    await add_activity(db_session, contact_id=answered, type="email", created_by_id=me, created_at=now - timedelta(hours=1))
+    answered = await make_prospect(db_session, None, first_name="Ans", sdr_id=me, email="ans@ans.example")
+    await add_activity(db_session, contact_id=answered, type="email", email_from="ans@ans.example", metadata={"event_type": "reply_received"}, created_at=now - timedelta(hours=3))
+    await add_activity(db_session, contact_id=answered, type="email", email_to="ans@ans.example", created_by_id=me, created_at=now - timedelta(hours=1))
 
     async def notification(**columns):
         return await insert_row(db_session, "notifications", user_id=me, type="meeting_booked_suggest_deal", title="Meeting booked: create a deal?",
@@ -166,11 +166,11 @@ async def test_someone_marked_do_not_contact_leaves_my_callbacks_steps_leads_and
     now = day.now
     soon = now + (day.end - now) / 2
     account = await make_account(db_session, name="Off Limits Co")
-    off = await make_prospect(db_session, account, first_name="Off", last_name="Limits", sdr_id=me, next_followup_at=soon, phone="+15550103", do_not_contact=True)
-    fine = await make_prospect(db_session, account, first_name="Fine", last_name="Lee", sdr_id=me, next_followup_at=soon, phone="+15550104")
+    off = await make_prospect(db_session, account, first_name="Off", last_name="Limits", sdr_id=me, next_followup_at=soon, phone="+15550103", do_not_contact=True, email="off@offlimits.example")
+    fine = await make_prospect(db_session, account, first_name="Fine", last_name="Lee", sdr_id=me, next_followup_at=soon, phone="+15550104", email="fine@offlimits.example")
     await insert_row(db_session, "marketing_assignment_reminders", company_id=account, user_id=me, role="sdr", assigned_at=now - timedelta(hours=2), remind_at=now + timedelta(hours=22), status="pending")
-    for person in (off, fine):
-        await add_activity(db_session, contact_id=person, type="email", email_subject="Re: Hi", metadata={"event_type": "reply_received"}, created_at=now - timedelta(hours=1))
+    for person, address in ((off, "off@offlimits.example"), (fine, "fine@offlimits.example")):
+        await add_activity(db_session, contact_id=person, type="email", email_from=address, email_subject="Re: Hi", metadata={"event_type": "reply_received"}, created_at=now - timedelta(hours=1))
 
     async def step(title, person, **columns):
         return await insert_row(db_session, "tasks", title=title, entity_type="contact", entity_id=person, task_type="manual", status="open", assigned_to_id=me, due_at=soon, created_at=now, updated_at=now, **columns)
@@ -195,8 +195,8 @@ async def test_my_inbox_panel_leaves_out_alerts_a_panel_here_already_lists(api, 
     mine = await make_account(db_session, name="Lead Co")
     theirs = await make_account(db_session, name="Teammate Lead Co")
     await insert_row(db_session, "marketing_assignment_reminders", company_id=mine, user_id=me, role="ae", assigned_at=now - timedelta(hours=2), remind_at=now + timedelta(hours=22), status="pending")
-    replier = await make_prospect(db_session, None, first_name="Ria", assigned_to_id=me)
-    await add_activity(db_session, contact_id=replier, type="email", metadata={"event_type": "reply_received"}, created_at=now - timedelta(hours=1))
+    replier = await make_prospect(db_session, None, first_name="Ria", assigned_to_id=me, email="ria@ria.example")
+    await add_activity(db_session, contact_id=replier, type="email", email_from="ria@ria.example", metadata={"event_type": "reply_received"}, created_at=now - timedelta(hours=1))
     missing_deal = await make_deal(db_session, mine, name="Missing notes", assigned_to_id=me)
     coming_deal = await make_deal(db_session, mine, name="Coming up", assigned_to_id=me)
     quiet_deal = await make_deal(db_session, mine, name="Recording failed", assigned_to_id=me)
@@ -268,7 +268,7 @@ async def test_a_campaign_reply_shows_what_the_reply_agent_made_of_it_and_leaves
 
     async def reply(first_name, **metadata):
         person = await make_prospect(db_session, None, first_name=first_name, last_name="Lee", sdr_id=me, email=f"{first_name}@acme.example")
-        activity = await add_activity(db_session, contact_id=person, type="email", source="campaign", email_subject="Re: Hello", content="Tell me more", metadata=metadata, created_at=ago)
+        activity = await add_activity(db_session, contact_id=person, type="email", source="campaign", email_from=f"{first_name}@acme.example", email_subject="Re: Hello", content="Tell me more", metadata=metadata, created_at=ago)
         return person, activity
 
     _, read = await reply("Read", event="reply_received", event_type="reply_received", reply_category="interested", reply_summary="Wants pricing")

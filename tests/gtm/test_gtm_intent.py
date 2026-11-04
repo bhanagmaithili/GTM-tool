@@ -265,7 +265,7 @@ async def test_the_sweep_notices_engagement_after_its_first_look(db_session):
 
     later = NOW + timedelta(days=1)
     await db_session.execute(update(ProspectRecord).where(ProspectRecord.id == person).values(email_click_count=5))
-    await db_session.execute(text("INSERT INTO meetings (id, company_id, title, is_internal, manually_linked, created_at, updated_at, scheduled_at, status) VALUES (gen_random_uuid(), :c, 'Intro', false, false, :at, :at, :at, 'scheduled')"), {"c": company, "at": later - timedelta(hours=1)})
+    await db_session.execute(text("INSERT INTO meetings (id, company_id, title, is_internal, manually_linked, attendees, created_at, updated_at, scheduled_at, status) VALUES (gen_random_uuid(), :c, 'Intro', false, false, '[{\"email\": \"dana@acme.com\"}]', :at, :at, :at, 'scheduled')"), {"c": company, "at": later - timedelta(hours=1)})
     assert await sweep.run(db_session, later) == 1
 
     signals = {signal.type: signal for signal in (await db_session.scalars(select(IntentSignalRecord))).all()}

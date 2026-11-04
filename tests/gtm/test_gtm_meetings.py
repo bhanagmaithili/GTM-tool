@@ -32,17 +32,18 @@ async def _list(api, user, role="ae", **params):
 
 async def test_meetings_split_into_upcoming_needing_an_outcome_and_past(api, db_session):
     me, other = await make_user(db_session, role="ae"), await make_user(db_session, role="ae")
-    account = await make_account(db_session, name="Split Co", assigned_to_id=me)
+    account = await make_account(db_session, name="Split Co", domain="split.example", assigned_to_id=me)
     deal = await make_deal(db_session, account, assigned_to_id=me)
+    elsewhere = await make_account(db_session, name="Their Co", domain="their.example", assigned_to_id=other)
     now = utc_now_naive()
-    mine = {"company_id": account, "deal_id": deal, "owner_user_id": other}
+    mine = {"company_id": account, "deal_id": deal, "owner_user_id": other, "attendees": [{"email": "buyer@split.example"}]}
     later = await _meeting(db_session, "Demo next week", scheduled_at=now + timedelta(days=2), **mine)
     live = await _meeting(db_session, "Happening now", scheduled_at=now - timedelta(minutes=30), **mine)
     ended = await _meeting(db_session, "This morning", scheduled_at=now - timedelta(hours=3), **mine)
     old = await _meeting(db_session, "A month ago", scheduled_at=now - timedelta(days=30), **mine)
     held = await _meeting(db_session, "Held", scheduled_at=now - timedelta(days=2), status="completed", **mine)
     called_off = await _meeting(db_session, "Called off", scheduled_at=now + timedelta(days=1), status="cancelled", **mine)
-    theirs = await _meeting(db_session, "Someone else's", scheduled_at=now + timedelta(days=1), owner_user_id=other)
+    theirs = await _meeting(db_session, "Someone else's", scheduled_at=now + timedelta(days=1), owner_user_id=other, company_id=elsewhere, attendees=[{"email": "buyer@their.example"}])
     internal = await _meeting(db_session, "Team sync", scheduled_at=now + timedelta(days=1), owner_user_id=me, is_internal=True)
 
     upcoming = await _list(api, me)
@@ -59,10 +60,10 @@ async def test_meetings_split_into_upcoming_needing_an_outcome_and_past(api, db_
 
 async def test_filters_search_types_levels_prep_and_the_24_hour_review(api, db_session):
     me = await make_user(db_session, role="ae")
-    account = await make_account(db_session, name="Filter Co", assigned_to_id=me)
+    account = await make_account(db_session, name="Filter Co", domain="filter.example", assigned_to_id=me)
     deal = await make_deal(db_session, account, assigned_to_id=me)
     soon = utc_now_naive() + timedelta(hours=5)
-    briefed = await _meeting(db_session, "Briefed demo", scheduled_at=soon, company_id=account, deal_id=deal, meeting_type="demo", call_level="L2")
+    briefed = await _meeting(db_session, "Briefed demo", scheduled_at=soon, company_id=account, deal_id=deal, meeting_type="demo", call_level="L2", attendees=[{"email": "pat@filter.example"}])
     db_session.add(DealStateRecord(deal_id=deal, brief="Ready.", brief_at=utc_now_naive() + timedelta(minutes=1)))
     await db_session.flush()
     unlinked = await _meeting(db_session, "No deal yet", scheduled_at=soon, company_id=account, owner_user_id=me,
@@ -84,13 +85,13 @@ async def test_filters_search_types_levels_prep_and_the_24_hour_review(api, db_s
 
 async def test_prep_counts_the_agents_brief_and_the_fallback_prep_not_what_older_tools_wrote(api, db_session):
     me = await make_user(db_session, role="ae")
-    account = await make_account(db_session, name="Prep Co", assigned_to_id=me)
+    account = await make_account(db_session, name="Prep Co", domain="prep.example", assigned_to_id=me)
     now = utc_now_naive()
     soon = now + timedelta(days=1)
 
     async def on_a_deal(title, brief_at=None, stage="demo_scheduled", notes_state="waiting", **columns):
         deal = await make_deal(db_session, account, assigned_to_id=me, stage=stage)
-        meeting = await _meeting(db_session, title, scheduled_at=soon, company_id=account, deal_id=deal, created_at=now, **columns)
+        meeting = await _meeting(db_session, title, scheduled_at=soon, company_id=account, deal_id=deal, created_at=now, attendees=[{"email": "buyer@prep.example"}], **columns)
         if brief_at:
             db_session.add(DealStateRecord(deal_id=deal, highlights="Who's coming.", brief_at=brief_at))
         if notes_state:
@@ -129,7 +130,7 @@ async def test_a_meeting_shows_who_is_in_the_room_its_prep_its_outcome_and_the_e
     account = await make_account(db_session, name="Room Co")
     known = await make_prospect(db_session, account, first_name="Kim", last_name="Ray", title="VP Professional Services", email="kim@room.example", phone="+1 415 555 0100")
     now = utc_now_naive()
-    earlier = await _meeting(db_session, "Intro", scheduled_at=now - timedelta(days=10), status="completed", company_id=account, ai_summary="Agreed to a demo.")
+    earlier = await _meeting(db_session, "Intro", scheduled_at=now - timedelta(days=10), status="completed", company_id=account, ai_summary="Agreed to a demo.", attendees=[{"name": "Kim Ray", "email": "kim@room.example"}])
     meeting = await _meeting(
         db_session, "Room demo", scheduled_at=now - timedelta(hours=2), company_id=account, external_source="tldv",
         meeting_url="https://tldv.io/app/meetings/abc", raw_notes="They want a PoC.", meeting_score=80, next_steps="Send the scope.",
@@ -165,8 +166,8 @@ async def test_the_research_tab_reads_what_the_agents_found_and_nothing_older(ap
     me = await make_user(db_session, role="ae")
     account = await make_account(db_session, name="Agent Co", domain="agentco.example")
     now = utc_now_naive()
-    meeting = await _meeting(db_session, "Agent demo", scheduled_at=now + timedelta(days=1), company_id=account, research_data={"executive_briefing": "Old intel."})
-    unlinked = await _meeting(db_session, "No account", scheduled_at=now + timedelta(days=1))
+    meeting = await _meeting(db_session, "Agent demo", scheduled_at=now + timedelta(days=1), company_id=account, attendees=[{"email": "ana@agentco.example"}], research_data={"executive_briefing": "Old intel."})
+    unlinked = await _meeting(db_session, "No account", scheduled_at=now + timedelta(days=1), owner_user_id=me)
     db_session.add(SourcingAccountRecord(company_name="Agent Co", domain="agentco.example", section="sales", company_id=account, motion="M1", lead_package="Implementation", is_test=False, status="backlog", research={"verdict": "Target", "icp_why": "Services heavy.", "personas": ["VP PS"], "internal_note": "not for agents"}))
     db_session.add(IntentSignalRecord(company_id=account, domain="agentco.example", source="exa", type="hiring", polarity="positive", detail="Hiring a VP of Delivery", created_at=now - timedelta(days=1)))
     db_session.add(IntentSignalRecord(company_id=account, domain="agentco.example", source="exa", type="news", polarity="positive", detail="Too long ago", created_at=now - timedelta(days=200)))

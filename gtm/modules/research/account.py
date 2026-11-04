@@ -48,10 +48,13 @@ _contacts = table("contacts", column("id", UUID), column("company_id", UUID), co
                   column("title", String), column("persona", String), column("seniority", String))  # fmt: skip
 _deals = workspace.table("deals", column("id", UUID), column("company_id", UUID), column("name", String), column("stage", String), column("deleted_at"))
 _activities = table("activities", column("id", UUID), column("type", String), column("contact_id", UUID), column("deal_id", UUID),
-                    column("created_at"), column("content", Text), column("ai_summary", Text), column("email_subject", String), column("metadata", JSONB))  # fmt: skip
+                    column("created_at"), column("content", Text), column("ai_summary", Text), column("email_subject", String), column("metadata", JSONB),
+                    column("medium", String), column("created_by_id", UUID), column("email_from", String), column("email_to", Text), column("email_cc", Text),
+                    column("email_bcc", Text))  # fmt: skip
 _meetings = table("meetings", column("id", UUID), column("company_id", UUID), column("deal_id", UUID), column("title", String),
                   column("scheduled_at"), column("status", String), column("ai_summary", Text), column("raw_notes", Text),
-                  column("next_steps", Text), column("what_went_right", Text), column("what_went_wrong", Text), column("is_internal"))  # fmt: skip
+                  column("next_steps", Text), column("what_went_right", Text), column("what_went_wrong", Text), column("is_internal"),
+                  column("owner_user_id", UUID), column("synced_by_user_id", UUID), column("attendees", JSONB))  # fmt: skip
 
 
 # The brief as Claude hands it in. Claims cite: web pages by URL, records by their [key].
@@ -132,6 +135,8 @@ def _who(first: str | None, last: str | None) -> str:
 
 async def _crm(session: AsyncSession, account: AccountRecord, registry: Registry, now: datetime) -> str:
     """The account as our CRM knows it: its people, deals, what's been tried and what reps heard, each record keyed for citing."""
+    # Research is stored on the account, so it's built only from mail and meetings clearly mapped to it (gtm.modules.mailboxes.privacy).
+    seen_by = await privacy.for_record(session, account.assigned_to_id, account.sdr_id)
     people = (await session.execute(select(_contacts).where(_contacts.c.company_id == account.id).limit(60))).all()
     names = {p.id: _who(p.first_name, p.last_name) for p in people}
     lines = ["Prospects we have there:"]
@@ -165,8 +170,7 @@ async def _crm(session: AsyncSession, account: AccountRecord, registry: Registry
     ids = [e.activity_id for e in touches if e.activity_id]
     a = _activities
     if ids:
-        # A private mailbox's email counts as a touch, but the AI never reads what it says (gtm.modules.mailboxes.privacy).
-        kept = await privacy.content_kept(session, a.c.metadata)
+        kept = privacy.emails_seen(a, seen_by)  # an email the owner isn't on counts as a touch, but nothing it says is read
         for row in (await session.execute(select(a.c.id, a.c.email_subject, a.c.ai_summary, a.c.content).where(a.c.id.in_(ids), kept))).all():
             found.said[row.id] = next((s for s in (snippet(row.ai_summary), snippet(row.email_subject), snippet(row.content)) if s), "")
     lines.append("What's been tried and how they responded (newest first):")
@@ -194,7 +198,7 @@ async def _crm(session: AsyncSession, account: AccountRecord, registry: Registry
     )).all()  # fmt: skip
     m = _meetings
     held = (await session.execute(
-        select(m).where(or_(m.c.company_id == account.id, m.c.deal_id.in_(live)), m.c.is_internal.is_not(True), m.c.scheduled_at <= now,
+        select(m).where(or_(m.c.company_id == account.id, m.c.deal_id.in_(live)), m.c.is_internal.is_not(True), m.c.scheduled_at <= now, privacy.meetings_seen(m, seen_by),
                         or_(m.c.ai_summary.is_not(None), m.c.raw_notes.is_not(None), m.c.next_steps.is_not(None)))
         .order_by(m.c.scheduled_at.desc()).limit(6)
     )).all()  # fmt: skip

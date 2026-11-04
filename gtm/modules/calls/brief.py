@@ -31,8 +31,10 @@ _companies = table("companies", column("id", UUID), column("name", String), colu
 _activities = table(
     "activities",
     column("id", UUID), column("contact_id", UUID), column("type", String), column("source", String), column("content", Text),
-    column("email_subject", String), column("created_at"), column("metadata", JSONB),
+    column("email_subject", String), column("created_at"), column("metadata", JSONB), column("medium", String), column("created_by_id", UUID),
+    column("email_from", String), column("email_to", Text), column("email_cc", Text), column("email_bcc", Text),
 )  # fmt: skip
+_owners = table("contacts", column("id", UUID), column("assigned_to_id", UUID), column("sdr_id", UUID))
 _signals = table(
     "signals",
     column("company_id", UUID), column("signal_type", String), column("title", String), column("summary", Text),
@@ -63,12 +65,18 @@ def _event(metadata: Any) -> str:
     return str(metadata.get("event_type") or metadata.get("event") or "").lower() if isinstance(metadata, dict) else ""
 
 
+async def _owner_view(session: AsyncSession, prospect_id: uuid.UUID) -> privacy.Viewer:
+    owners = (await session.execute(select(_owners.c.assigned_to_id, _owners.c.sdr_id).where(_owners.c.id == prospect_id))).first()
+    return await privacy.for_record(session, *(owners or (None, None)))
+
+
 async def _last_email(session: AsyncSession, prospect_id: uuid.UUID) -> BriefEmail | None:
     """The newest outbound email, and whether a later open or click shows it landed."""
     rows = (
         await session.execute(
             select(_activities)
-            .where(_activities.c.contact_id == prospect_id, or_(_activities.c.type == "email", _activities.c.source == "instantly"), await privacy.content_kept(session, _activities.c.metadata))
+            # Only mail clearly mapped to the account (gtm.modules.mailboxes.privacy).
+            .where(_activities.c.contact_id == prospect_id, or_(_activities.c.type == "email", _activities.c.source == "instantly"), privacy.emails_seen(_activities, await _owner_view(session, prospect_id)))
             .order_by(_activities.c.created_at.desc())
             .limit(10)
         )
