@@ -1253,7 +1253,7 @@ async def sales_activity_drilldown(
             activity = shown.get(unit.last.id)
             if activity is None:
                 continue
-            content_hidden = privacy.stubbed(activity.event_metadata, private_mailboxes, _user.id)
+            content_hidden = privacy.stubbed(activity.event_metadata, private_mailboxes, getattr(_user, "id", None))
             deal = deal_info.get(activity.deal_id)
             contact = contact_info.get(activity.contact_id)
             medium = str(activity.medium or "").strip().lower()
