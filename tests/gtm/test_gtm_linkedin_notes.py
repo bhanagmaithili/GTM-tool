@@ -94,6 +94,7 @@ async def test_doing_the_task_by_hand_closes_its_note_and_leaves_the_campaign_al
     assert (await db_session.get(EnrollmentRecord, enrollment.id)).current_step == 2
 
 
+@pytest.mark.usefixtures("verify_off")
 async def test_marking_the_note_sent_closes_the_task_and_leaves_the_campaign_alone(db_session):
     rep = await rep_actor(db_session)
     await _switched_on_without_watchtower(db_session, rep)

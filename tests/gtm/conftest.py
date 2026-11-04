@@ -105,6 +105,12 @@ async def db_session(gtm_database_url: str) -> AsyncIterator[AsyncSession]:
     await engine.dispose()
 
 
+@pytest_asyncio.fixture
+async def verify_off(db_session: AsyncSession) -> None:
+    """Mark sent on LinkedIn as it was before Watchtower checked it: migration 267 switched the check on."""
+    await db_session.execute(text("UPDATE linkedin_send_settings SET settings = settings - 'verify_mark_sent' WHERE id = 1"))
+
+
 @pytest.fixture
 def gtm_app(db_session: AsyncSession):
     from contextlib import asynccontextmanager

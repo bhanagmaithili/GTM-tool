@@ -1,0 +1,65 @@
+{
+  "id": "rep-linkedin-mark-sent-checked",
+  "title": "Mark a LinkedIn step sent",
+  "personas": [
+    "ae",
+    "sdr"
+  ],
+  "feature": "review_send",
+  "spec_sections": [
+    "49"
+  ],
+  "release": "v4.30-verify",
+  "version": "v4.30-verify",
+  "duration_min": 2,
+  "sandbox": "linkedin_verify_v1",
+  "routes": [
+    "/review-send"
+  ],
+  "summary": "Already sent a LinkedIn step yourself? Mark it sent, and Watchtower checks LinkedIn before the campaign moves on.",
+  "learned": [
+    "Mark sent, with an optional note",
+    "What Watchtower checks",
+    "What happens if it isn't found"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/review-send",
+      "target": "draft-row-0",
+      "text": "Say you've already sent this LinkedIn message to Dana yourself. Open it.",
+      "action": "click"
+    },
+    {
+      "id": "s2",
+      "target": "draft-mark-sent-checked",
+      "text": "Mark sent tells the CRM you sent it outside the CRM. You can add a note, like the day you sent it.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "text": "Mark it sent.",
+      "action": "choose",
+      "choices": {
+        "confirm": {
+          "label": "Confirm",
+          "toast": {
+            "type": "success",
+            "text": "Watchtower is checking LinkedIn"
+          },
+          "then": "s4"
+        }
+      }
+    },
+    {
+      "id": "s4",
+      "text": "The card shows Checking. Next time LinkedIn's open with Watchtower, it looks for your message to Dana. When it finds it, the step counts as sent and the campaign moves on.",
+      "action": "next"
+    },
+    {
+      "id": "s5",
+      "text": "If Watchtower can't find it, or can't check, the card comes back to Review & send with why: send it, or skip it. If it hasn't checked within 3 working days, the card comes back too. The check never sends anything.",
+      "action": "next"
+    }
+  ]
+}
