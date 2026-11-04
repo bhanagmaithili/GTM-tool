@@ -222,7 +222,9 @@ async def test_reverify_lists_the_contacts_so_only_gaps_get_looked_up(db_session
     built = await prospect_payload.build(db_session, run, NOW)
     assert built["accounts"][0]["company_id"] == str(company) and "contacts" in built["accounts"][0]
     run.request = {"mode": "new", "company_id": str(company)}
-    assert "accounts" not in await prospect_payload.build(db_session, run, NOW)
+    fresh = await prospect_payload.build(db_session, run, NOW)
+    # A new run also sends its one account as a list, as a batch does (Studio found no account without it, 3 Nov), but no contacts to reverify.
+    assert fresh["accounts"][0]["company_id"] == str(company) and "contacts" not in fresh["accounts"][0]
 
 
 # Results
