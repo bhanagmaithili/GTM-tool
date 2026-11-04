@@ -104,7 +104,7 @@ async def page(session: AsyncSession, actor: Actor, *, rep_id: uuid.UUID | None,
     failed = (await session.execute(select(_d, DealRecord).join(DealRecord, DealRecord.id == _d.deal_id).where(DealRecord.deleted_at.is_(None), _d.status.in_(("approved", "sending", "failed")), who).order_by(_d.updated_at.desc()).limit(30))).all()
     docs = (await session.execute(select(_doc, DealRecord).join(DealRecord, DealRecord.id == _doc.deal_id).where(DealRecord.deleted_at.is_(None), _doc.status.in_(DOC_OPEN), who).order_by(_doc.created_at.desc()).limit(50))).all()
     sent = (await session.execute(select(_d, DealRecord).join(DealRecord, DealRecord.id == _d.deal_id).where(DealRecord.deleted_at.is_(None), _d.status.in_((SENT, SENT_GMAIL)), who).order_by(func.coalesce(_d.sent_at, _d.updated_at).desc()).limit(SHOW_SENT))).all()
-    proof = await emails.proofs(session, {row.cleared_by_activity_id for row, _ in sent if row.cleared_by_activity_id})
+    proof = await emails.proofs(session, {row.cleared_by_activity_id for row, _ in sent if row.cleared_by_activity_id}, actor.user_id)
     # The SDR's drafts are theirs to send: once the AE has seen one, or it's on its way, it leaves the AE's queue (spec 52).
     drafts = [(row, deal) for row, deal in drafts if not (row.acknowledged_at and deal.assigned_to_id == person and acknowledge.sdr_sends(row, deal))]
     failed = [(row, deal) for row, deal in failed if not (deal.assigned_to_id == person and acknowledge.sdr_sends(row, deal))]
@@ -173,7 +173,7 @@ async def deal_view(session: AsyncSession, actor: Actor, deal_id: uuid.UUID, now
     user_names = dict((await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_(users)))).tuples().all()) if users else {}
     contact_names = {row.id: row.name for row in (await session.scalars(select(ProspectRecord).where(ProspectRecord.id.in_(contacts)))).all()} if contacts else {}
     meeting_rows = (await session.execute(select(MeetingStateRecord, meetings.c.title).join(meetings, meetings.c.id == MeetingStateRecord.meeting_id).where(MeetingStateRecord.deal_id == deal_id).order_by(MeetingStateRecord.scheduled_at.desc()).limit(10))).all()
-    kept_by = await emails.proofs(session, {row.done_activity_id for row in commitments if row.done_activity_id})
+    kept_by = await emails.proofs(session, {row.done_activity_id for row in commitments if row.done_activity_id}, actor.user_id)
     open_drafts = await session.scalar(select(func.count()).select_from(_d).where(_d.deal_id == deal_id, _d.status.in_(OPEN_DRAFTS))) or 0
     open_docs = await session.scalar(select(func.count()).select_from(_doc).where(_doc.deal_id == deal_id, _doc.status == DOC_READY)) or 0
     running = await session.scalar(select(StudioRunRecord.id).where(StudioRunRecord.job_slot.in_(WHOLE_SLOTS), StudioRunRecord.status.in_(ACTIVE_RUN_STATES), StudioRunRecord.request["deal_id"].astext == str(deal_id)).limit(1))

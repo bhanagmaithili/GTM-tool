@@ -18,7 +18,7 @@ export function EmailProofLink({ dealId, proof }: { dealId: string; proof: Proof
 export function ClearedByEmail({ dealId, proof, busy, onReopen }: { dealId: string; proof: Proof; busy: boolean; onReopen: () => void }) {
   return (
     <p className="flex flex-wrap items-center gap-1.5 rounded-md bg-surface-overlay px-3 py-2 text-xs text-fg-muted" data-tour="cycle-cleared-by">
-      <Mail aria-hidden className="size-3.5" /> Done by your email <EmailProofLink dealId={dealId} proof={proof} />, so it wasn't sent from here.
+      <Mail aria-hidden className="size-3.5" /> Done by an email from Gmail, <EmailProofLink dealId={dealId} proof={proof} />, so it wasn't sent from here.
       <Button size="xs" className="ml-auto" disabled={busy} onClick={onReopen}>
         <RotateCcw /> Reopen
       </Button>

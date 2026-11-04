@@ -2,7 +2,8 @@
 
 From the deploy on, each email filed on a deal clears what it completes as it arrives (gtm.modules.dealcycle.emails). This is
 for what was open before: each deal with a waiting draft, an open commitment or an open reminder, against its emails of the
-last 60 days, oldest first, by the same rules. Nothing is sent.
+last 60 days, oldest first, by the same rules (a private mailbox's email clears drafts and reminders, is never read by the AI,
+and prints as its stub). Nothing is sent.
 
 The dry run is read-only (SELECTs): it lists each draft and reminder an email would clear, with that email, and how many
 commitments --apply would check. Checking a commitment is a yes/no AI read inside the AI budget, so only --apply runs it, and a
@@ -24,6 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.dealcycle import emails, kept
 from gtm.modules.dealcycle.models import CommitmentRecord, DealDraftRecord, ReminderRecord
 from gtm.modules.dealcycle.vocabulary import EMAIL, ITEM_TAG, OPEN, OPEN_DRAFTS
+from gtm.modules.mailboxes import privacy
 from gtm.platform.db import get_engine, get_session_factory
 from gtm.platform.types import utc_now_naive
 
@@ -45,18 +47,20 @@ async def sweep(session: AsyncSession, now: datetime, *, apply: bool, check: ema
         asked["commitment checks --apply would run"] += 1
         return None
 
+    private = await privacy.private_users(session)
     found: list[tuple[emails.Cleared, emails.Proof]] = []
     seen: set[str] = set()
     for deal_id in await _deals(session):
         rows = (await session.execute(
-            select(emails.activities.c.id, emails.activities.c.email_subject, emails.activities.c.created_at)
+            select(emails.activities.c.id, emails.activities.c.email_subject, emails.activities.c.created_at, emails.activities.c.metadata)
             .where(emails.activities.c.deal_id == deal_id, emails.activities.c.type == "email", emails.activities.c.created_at >= now - LOOK_BACK).order_by(emails.activities.c.created_at)
         )).all()  # fmt: skip
         for row in rows:
             for item in await emails.on_email(session, row.id, now, check=check if apply else dry, apply=apply):
                 if item.item_id not in seen:
                     seen.add(item.item_id)
-                    found.append((item, emails.Proof(row.id, row.email_subject, row.created_at)))
+                    shown = privacy.STUB if privacy.stubbed(row.metadata, private, None) else row.email_subject  # whoever runs it sees the stub
+                    found.append((item, emails.Proof(row.id, shown, row.created_at)))
                     asked[item.kind] += 1
     return found, asked
 

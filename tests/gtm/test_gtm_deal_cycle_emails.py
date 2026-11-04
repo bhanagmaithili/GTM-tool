@@ -157,3 +157,29 @@ async def test_live_sync_clears_the_draft_an_email_from_gmail_did(db_session, mo
     assert stats["deal_cycle_cleared"] == 1
     await db_session.refresh(draft)
     assert draft.status == SENT_GMAIL and draft.cleared_by_activity_id is not None
+
+
+async def test_a_private_mailboxs_email_clears_a_draft_but_no_ai_reads_it_and_others_see_the_stub(db_session):
+    """Privacy (migration 284): a private mailbox maps, so its email still clears what it did; nobody's AI reads it, and the
+    proof is its stub to anyone but its owner."""
+    import json
+
+    from sqlalchemy import text
+
+    from gtm.modules.mailboxes import privacy
+
+    owner, deal = await _deal(db_session, "private.example")
+    await db_session.execute(text("UPDATE private_mailboxes SET user_ids = CAST(:ids AS jsonb) WHERE id = 1"), {"ids": json.dumps([str(owner)])})
+    draft = await _draft(db_session, deal, ["dana@private.example"])
+    db_session.add(CommitmentRecord(deal_id=deal, owner_side=BEACON, text="Send the pricing", status=OPEN, created_at=NOW - timedelta(days=4), updated_at=NOW - timedelta(days=4)))
+    sent = await add_activity(db_session, type="email", source="personal_email_sync", deal_id=deal, email_from="rakesh@beacon.li", email_to="dana@private.example",
+                              email_subject="Our pricing, privately", content="Pricing attached.", created_at=NOW - timedelta(hours=1), metadata={"synced_by_user_id": str(owner)})  # fmt: skip
+    assert [item.kind for item in await emails.on_email(db_session, sent, NOW, check=never)] == ["draft"]  # `never` would raise if asked
+    await db_session.commit()
+    await db_session.refresh(draft)
+    assert draft.status == SENT_GMAIL
+    assert (await emails.proofs(db_session, {sent}, owner))[sent].subject == "Our pricing, privately"
+    assert (await emails.proofs(db_session, {sent}, uuid.uuid4()))[sent].subject == privacy.STUB
+    assert (await emails.proofs(db_session, {sent}, None))[sent].subject == privacy.STUB
+    found, _ = await clear_done_by_email.sweep(db_session, NOW, apply=False)
+    assert all(proof.subject == privacy.STUB for _, proof in found if proof.activity_id == sent)

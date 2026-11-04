@@ -7,9 +7,10 @@ A rep who answers from Gmail shouldn't be reminded about it. On every email sent
   again since.
 - Theirs: "gone quiet" and "nobody has started" are answered.
 - Either side: an open commitment on the sender's side ("We said: send the security pack") is done when a yes/no AI read
-  (``kept``) says the email does it. When the read can't run, it stays open.
+  (``kept``) says the email does it. When the read can't run, it stays open. A private mailbox's email is never read for it.
 
-Each cleared reminder keeps the email (``resolved_by_activity_id``), and its bells are dismissed. Nothing is sent. With
+Each cleared reminder keeps the email (``resolved_by_activity_id``), and its bells are dismissed. The email shown as proof is a
+private mailbox's stub to anyone but its owner. Nothing is sent. With
 ``apply=False`` it only says what it would clear: the tool for what was already open (gtm/tools/clear_done_by_email.py) uses that.
 """
 from __future__ import annotations
@@ -28,6 +29,7 @@ from gtm.modules.dealcycle import kept, tell
 from gtm.modules.dealcycle.models import CommitmentRecord, DealDraftRecord, ReminderRecord
 from gtm.modules.dealcycle.vocabulary import BEACON, DONE, EMAIL, ITEM_COMMITMENT, ITEM_DRAFT, ITEM_TAG, LADDER_TAGS, OPEN, OPEN_DRAFTS, PROSPECT, SENT_GMAIL
 from gtm.modules.engagement.rules import email_side
+from gtm.modules.mailboxes import privacy
 from gtm.platform.domains import addresses, is_bulk, is_ours
 
 activities = table(
@@ -50,11 +52,13 @@ class Proof:
     at: datetime
 
 
-async def proofs(session: AsyncSession, ids: set[uuid.UUID]) -> dict[uuid.UUID, Proof]:
+async def proofs(session: AsyncSession, ids: set[uuid.UUID], viewer_id: uuid.UUID | None) -> dict[uuid.UUID, Proof]:
+    """Each email as ``viewer_id`` may see it: a private mailbox's shows its stub to anyone but its owner (no viewer: to everyone)."""
     if not ids:
         return {}
-    rows = await session.execute(select(activities.c.id, activities.c.email_subject, activities.c.created_at).where(activities.c.id.in_(list(ids))))
-    return {row.id: Proof(row.id, row.email_subject, row.created_at) for row in rows}
+    private = await privacy.private_users(session)
+    rows = await session.execute(select(activities.c.id, activities.c.email_subject, activities.c.created_at, activities.c.metadata).where(activities.c.id.in_(list(ids))))
+    return {row.id: Proof(row.id, privacy.STUB if privacy.stubbed(row.metadata, private, viewer_id) else row.email_subject, row.created_at) for row in rows}
 
 
 @dataclass(frozen=True)
@@ -132,5 +136,7 @@ async def on_email(session: AsyncSession, activity_id: uuid.UUID, now: datetime,
     if side is None:
         return []
     out = await _drafts(session, row, now, apply) if side == "rep" else []
-    out += await _commitments(session, row, side, now, check, apply)
+    # A private mailbox's email still maps (drafts, the answered tags), but no AI reads what it says (mailboxes.privacy).
+    if not privacy.stubbed(row.metadata, await privacy.private_users(session), None):
+        out += await _commitments(session, row, side, now, check, apply)
     return out + await _answered(session, row, side, now, apply)
