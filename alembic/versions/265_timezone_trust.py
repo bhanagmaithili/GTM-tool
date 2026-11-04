@@ -1,7 +1,7 @@
 """Time zone trust (spec 53.6): where each prospect's time zone came from, and What's new for it.
 
 Revision ID: 265
-Revises: 268
+Revises: 269
 Create Date: 2026-11-04
 
 ``contacts.timezone_source``: verified (a rep set it, or enrichment found it with a city), inferred (from where they are,
@@ -19,7 +19,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "265"
-down_revision = "268"
+down_revision = "269"
 branch_labels = None
 depends_on = None
 
