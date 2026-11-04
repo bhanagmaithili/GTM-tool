@@ -24,6 +24,7 @@ from tests.gtm.test_gtm_outreach import company_for, email_step, enrolled, perso
 
 _q = LinkedInSendItemRecord
 OLD, FIXED = "watchtower/0.3.0", "watchtower/0.3.3"
+DUE = datetime(2026, 11, 3, 0, 0)
 
 
 @pytest.fixture(autouse=True)
@@ -201,6 +202,9 @@ async def _approved_email(session, rep, name: str, **fields) -> OutreachDraftRec
     contact = await person(session, rep, company, name, **fields)
     await enrolled(session, rep, await sequence_with(session, rep, [email_step()], name=f"C{uuid.uuid4().hex[:6]}"), contact)
     draft = await written(session, contact, "Hello there", "Hi")
+    # Enrolling makes the step due on the real clock, and nothing goes before it's due. Pin it to the tests' day, before any
+    # time they plan at, or what goes when depends on the hour the suite runs.
+    (await session.get(RunRecord, draft.run_id)).due_at = DUE
     await actions.approve(session, rep, draft.id, WORKING)
     return draft
 

@@ -6,7 +6,15 @@ background workers the real app boots.
 """
 from __future__ import annotations
 
+import os
+
 import pytest
+
+# The /api/v2 (gtm) routes build their DB session before the auth check, and gtm settings require these two. A run of
+# the classic tests on their own (without tests/gtm, whose conftest sets them) otherwise answers 500 instead of 401.
+# Opening a session does no I/O, so the URL is only the classic app's own default.
+os.environ.setdefault("JWT_SECRET", "gtm-test-signing-secret-of-at-least-32-bytes")
+os.environ.setdefault("DATABASE_URL", "postgresql+asyncpg://beacon:beacon_dev@localhost:5432/beacon_crm")
 
 
 @pytest.fixture

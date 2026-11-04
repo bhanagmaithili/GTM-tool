@@ -18,7 +18,7 @@ from gtm.modules.outreach import actions, capacity, inbox_health, inbox_limits, 
 from gtm.modules.outreach.inboxes_api import gmail_dependency
 from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord
 from gtm.modules.outreach.schemas import InboxChange
-from gtm.modules.outreach.vocabulary import BOUNCE_HOLD, ELSEWHERE_HOLD
+from gtm.modules.outreach.vocabulary import BOUNCE_HOLD, ELSEWHERE_HOLD, SEND_GAP_MINUTES
 from gtm.modules.prospect_runs import queueing
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences import engine
@@ -603,7 +603,9 @@ async def test_after_three_failures_or_a_permanent_one_a_rep_decides(db_session,
     gmail.fail_send = None
     card = await actions.retry(db_session, rep, draft.id, moment())
     assert card.status == "approved" and card.error is None and (await db_session.get(RunRecord, draft.run_id)).status == "waiting"
-    assert (await tick(db_session, gmail, moment()))["sent"] == 1
+    # The inbox that tried waits its random 3 to 8 minutes before the next send, as after any send. Placing may pick it
+    # again, so look once that gap is past, or it depends on which inbox the planner took.
+    assert (await tick(db_session, gmail, moment() + timedelta(minutes=SEND_GAP_MINUTES[1] + 1)))["sent"] == 1
 
 
 async def test_a_limit_from_gmail_pauses_the_inbox_and_tells_people(db_session, gmail):
