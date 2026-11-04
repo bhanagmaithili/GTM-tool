@@ -166,7 +166,7 @@ export function AccountHeader({ account, options, canEdit, canMerge, canDelete, 
                     <Pause /> Pause all campaigns
                   </MenuItem>
                   <MenuItem onSelect={() => onDialog("more_contacts")}>
-                    <UserPlus /> Find more contacts (uses credits)
+                    <UserPlus /> Retry prospecting (uses credits)
                   </MenuItem>
                   <MenuItem onSelect={() => setDealOpen(true)}>
                     <Handshake /> Create deal

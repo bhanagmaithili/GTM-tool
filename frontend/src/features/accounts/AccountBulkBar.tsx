@@ -1,4 +1,4 @@
-import { CalendarPlus, Download, UserRoundPlus, X } from "lucide-react";
+import { Ban, CalendarPlus, Download, UserRoundPlus, X } from "lucide-react";
 import { useState } from "react";
 
 import type { AccountOptions, ExportAccountsParams, TeamMember } from "@/shared/api/generated/model";
@@ -7,7 +7,9 @@ import { assignAccounts } from "@/shared/api/legacy";
 import { tagAccounts } from "@/shared/api/legacyAccounts";
 import { formatNumber } from "@/shared/lib/format";
 import { Button, PersonPicker, Popover, PopoverContent, PopoverTrigger, toast } from "@/shared/ui";
+import { useMe } from "@/shared/session/me";
 import { EventPicker } from "./EventPicker";
+import { canMarkNotAFit, NotAFitDialog } from "./NotAFitDialog";
 import { downloadAccountsCsv } from "./exportAccounts";
 import type { useAccountSelection } from "./useAccountSelection";
 import { useRefreshAccounts } from "./useRefreshAccounts";
@@ -36,6 +38,8 @@ export function AccountBulkBar({ selection, options, team, canAssign, origin, ex
   const refresh = useRefreshAccounts();
   const [busy, setBusy] = useState<Busy>(null);
   const [picking, setPicking] = useState<"ae" | "sdr" | "event" | null>(null);
+  const [notAFit, setNotAFit] = useState<string[] | null>(null);
+  const { data: me } = useMe();
   if (selection.count === 0) return null;
 
   const run = async (kind: Busy, action: () => Promise<void>) => {
@@ -123,6 +127,22 @@ export function AccountBulkBar({ selection, options, team, canAssign, origin, ex
       <Button size="sm" loading={busy === "export"} onClick={() => void exportRows()}>
         <Download /> Export
       </Button>
+      {canMarkNotAFit(me) ? (
+        <Button size="sm" onClick={() => void run(null, async () => setNotAFit((await selection.resolve()).map((row) => row.id).slice(0, 200)))}>
+          <Ban /> Not a fit
+        </Button>
+      ) : null}
+      {notAFit ? (
+      <NotAFitDialog
+        open
+        accountIds={notAFit ?? []}
+        onClose={() => setNotAFit(null)}
+        onDone={() => {
+          selection.clear();
+          refresh();
+        }}
+      />
+      ) : null}
       <Button size="icon" variant="ghost" aria-label="Clear selection" onClick={selection.clear}>
         <X />
       </Button>

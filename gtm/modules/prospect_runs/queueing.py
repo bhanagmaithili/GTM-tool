@@ -7,6 +7,7 @@ from datetime import datetime
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.accounts import icp_verdict, not_a_fit
 from gtm.modules.accounts.customers import customers_among
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.prospect_runs.vocabulary import ACCOUNT_MODES, FIX_SLOT, PARTNER_SLOT, PERSON_MODES, REVERIFY_AFTER, SLOT, SLOTS
@@ -47,7 +48,8 @@ async def _active(session: AsyncSession, company_id: uuid.UUID, mode: str, conta
 
 
 async def queue_run(
-    session: AsyncSession, slot: StudioJobSlotRecord, company_id: uuid.UUID, mode: str, now: datetime, *, section: str | None = None, contact_id: uuid.UUID | None = None, started_by: uuid.UUID | None = None, due: datetime | None = None
+    session: AsyncSession, slot: StudioJobSlotRecord, company_id: uuid.UUID, mode: str, now: datetime, *, section: str | None = None, contact_id: uuid.UUID | None = None, started_by: uuid.UUID | None = None, due: datetime | None = None,
+    extra: dict[str, str] | None = None,
 ) -> StudioRunRecord | None:  # fmt: skip
     """Line up one run. Asking twice for the same thing gets the one already going, so this returns None. The caller commits."""
     if await _active(session, company_id, mode, contact_id):
@@ -58,7 +60,10 @@ async def queue_run(
     # An account that has already bought isn't searched for people on its own; a rep asking by hand still can.
     if mode in ACCOUNT_MODES and started_by is None and await customers_among(session, [company_id]):
         return None
-    request = {"mode": mode, "company_id": str(company_id), "company_name": company.name, **({"contact_id": str(contact_id)} if contact_id else {})}
+    # No account is searched for people before it has its ICP verdict, nor once it's Not a fit (spec 51.2).
+    if mode in ACCOUNT_MODES and (await icp_verdict.is_gated(session, company_id) or company.account_status == not_a_fit.STATUS):
+        return None
+    request = {"mode": mode, "company_id": str(company_id), "company_name": company.name, **({"contact_id": str(contact_id)} if contact_id else {}), **(extra or {})}
     run = StudioRunRecord(id=uuid.uuid4(), job_slot=slot.key, workflow_id=slot.studio_id, status="queued", section=section, is_test=False, started_by_id=started_by, queued_at=due or now, counts={"company": company.name}, skipped=[], request=request)
     session.add(run)
     if mode in ACCOUNT_MODES:

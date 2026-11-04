@@ -56,7 +56,9 @@ describe("Contacts on a backlog account", () => {
     fireEvent.click(screen.getByRole("button", { name: "Approve" }));
     await waitFor(() => expect(api.review).toHaveBeenCalledWith("a1", "c1", { decision: "approve" }));
     fireEvent.click(screen.getByRole("button", { name: "Reject" }));
-    await waitFor(() => expect(api.review).toHaveBeenCalledWith("a1", "c1", { decision: "reject" }));
+    fireEvent.change(screen.getByLabelText("Why reject Dana Lee"), { target: { value: "Wrong team" } });
+    fireEvent.click(screen.getByRole("button", { name: "Reject" }));
+    await waitFor(() => expect(api.review).toHaveBeenCalledWith("a1", "c1", { decision: "reject", reason: "Wrong team" }));
   });
 
   it("changes a buying role", async () => {
@@ -131,7 +133,7 @@ describe("Contacts in the backlog list", () => {
     expect(screen.getByText("Failed")).toBeTruthy();
     rerender(<ContactsCell row={row({ contacts_state: "done", contacts_ready: 2, contacts_pending: 1, contacts_thin: true })} />);
     expect(screen.getByText("2 ready")).toBeTruthy();
-    expect(screen.getByText("1 to review")).toBeTruthy();
+    expect(screen.getByText("1 prospect needs your review")).toBeTruthy();
     expect(screen.getByText("Thin")).toBeTruthy();
   });
 

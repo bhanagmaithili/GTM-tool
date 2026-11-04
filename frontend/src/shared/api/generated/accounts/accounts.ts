@@ -38,7 +38,12 @@ import type {
   GetAccountSummaryParams,
   HTTPValidationError,
   HistoryEntry,
+  IcpState,
+  IcpVerdictIn,
   ListAccountsParams,
+  NotAFitIn,
+  NotAFitResult,
+  NotAFitUndone,
   PageAccountListItem,
   RecordMeetings,
   ReviewLaterIn,
@@ -253,6 +258,79 @@ export const useExportAccounts = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getExportAccountsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Bulk Not a fit (admins and Annie): parks each account with the reason and rejects its prospects, so they leave every queue.
+Nothing is deleted. An account with a live deal is skipped and named.
+ * @summary Mark Accounts Not A Fit
+ */
+export const getMarkAccountsNotAFitUrl = () => {
+
+
+  
+
+  return `/api/v2/accounts/not-a-fit`
+}
+
+export const markAccountsNotAFit = async (notAFitIn: NotAFitIn, options?: RequestInit): Promise<NotAFitResult> => {
+  
+  return apiFetch<NotAFitResult>(getMarkAccountsNotAFitUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      notAFitIn,)
+  }
+);}
+
+
+
+
+export const getMarkAccountsNotAFitMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markAccountsNotAFit>>, TError,{data: NotAFitIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof markAccountsNotAFit>>, TError,{data: NotAFitIn}, TContext> => {
+
+const mutationKey = ['markAccountsNotAFit'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markAccountsNotAFit>>, {data: NotAFitIn}> = (props) => {
+          const {data} = props ?? {};
+
+          return  markAccountsNotAFit(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MarkAccountsNotAFitMutationResult = NonNullable<Awaited<ReturnType<typeof markAccountsNotAFit>>>
+    export type MarkAccountsNotAFitMutationBody = NotAFitIn
+    export type MarkAccountsNotAFitMutationError = HTTPValidationError
+
+    /**
+ * @summary Mark Accounts Not A Fit
+ */
+export const useMarkAccountsNotAFit = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markAccountsNotAFit>>, TError,{data: NotAFitIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof markAccountsNotAFit>>,
+        TError,
+        {data: NotAFitIn},
+        TContext
+      > => {
+
+      const mutationOptions = getMarkAccountsNotAFitMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }
@@ -855,6 +933,181 @@ export function useGetAccountHistory<TData = Awaited<ReturnType<typeof getAccoun
 
 
 /**
+ * The account's own ICP verdict, whether it still needs one before it's prospected, and whether it's Not a fit.
+ * @summary Get Account Icp
+ */
+export const getGetAccountIcpUrl = (accountId: string,) => {
+
+
+  
+
+  return `/api/v2/accounts/${accountId}/icp`
+}
+
+export const getAccountIcp = async (accountId: string, options?: RequestInit): Promise<IcpState> => {
+  
+  return apiFetch<IcpState>(getGetAccountIcpUrl(accountId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetAccountIcpQueryKey = (accountId?: string,) => {
+    return [
+    `/api/v2/accounts/${accountId}/icp`
+    ] as const;
+    }
+
+    
+export const getGetAccountIcpQueryOptions = <TData = Awaited<ReturnType<typeof getAccountIcp>>, TError = HTTPValidationError>(accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountIcp>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAccountIcpQueryKey(accountId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAccountIcp>>> = ({ signal }) => getAccountIcp(accountId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(accountId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAccountIcp>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAccountIcpQueryResult = NonNullable<Awaited<ReturnType<typeof getAccountIcp>>>
+export type GetAccountIcpQueryError = HTTPValidationError
+
+
+export function useGetAccountIcp<TData = Awaited<ReturnType<typeof getAccountIcp>>, TError = HTTPValidationError>(
+ accountId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountIcp>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAccountIcp>>,
+          TError,
+          Awaited<ReturnType<typeof getAccountIcp>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAccountIcp<TData = Awaited<ReturnType<typeof getAccountIcp>>, TError = HTTPValidationError>(
+ accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountIcp>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAccountIcp>>,
+          TError,
+          Awaited<ReturnType<typeof getAccountIcp>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAccountIcp<TData = Awaited<ReturnType<typeof getAccountIcp>>, TError = HTTPValidationError>(
+ accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountIcp>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Account Icp
+ */
+
+export function useGetAccountIcp<TData = Awaited<ReturnType<typeof getAccountIcp>>, TError = HTTPValidationError>(
+ accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountIcp>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAccountIcpQueryOptions(accountId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Set the verdict by hand (admins and Annie), while the Sourcing 3 qualifier is off. Non-target makes the account Not a fit
+and rejects its prospects with the reason.
+ * @summary Set Account Icp
+ */
+export const getSetAccountIcpUrl = (accountId: string,) => {
+
+
+  
+
+  return `/api/v2/accounts/${accountId}/icp`
+}
+
+export const setAccountIcp = async (accountId: string,
+    icpVerdictIn: IcpVerdictIn, options?: RequestInit): Promise<IcpState> => {
+  
+  return apiFetch<IcpState>(getSetAccountIcpUrl(accountId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      icpVerdictIn,)
+  }
+);}
+
+
+
+
+export const getSetAccountIcpMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setAccountIcp>>, TError,{accountId: string;data: IcpVerdictIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setAccountIcp>>, TError,{accountId: string;data: IcpVerdictIn}, TContext> => {
+
+const mutationKey = ['setAccountIcp'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setAccountIcp>>, {accountId: string;data: IcpVerdictIn}> = (props) => {
+          const {accountId,data} = props ?? {};
+
+          return  setAccountIcp(accountId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetAccountIcpMutationResult = NonNullable<Awaited<ReturnType<typeof setAccountIcp>>>
+    export type SetAccountIcpMutationBody = IcpVerdictIn
+    export type SetAccountIcpMutationError = HTTPValidationError
+
+    /**
+ * @summary Set Account Icp
+ */
+export const useSetAccountIcp = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setAccountIcp>>, TError,{accountId: string;data: IcpVerdictIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setAccountIcp>>,
+        TError,
+        {accountId: string;data: IcpVerdictIn},
+        TContext
+      > => {
+
+      const mutationOptions = getSetAccountIcpMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * The account's meetings and its deals': what's coming up, and what happened at each call, with who was there, who
 spoke, tl;dv's notes, the next steps and the result. A recorded call shows once, as its calendar meeting.
  * @summary Get Account Meetings
@@ -957,6 +1210,77 @@ export function useGetAccountMeetings<TData = Awaited<ReturnType<typeof getAccou
 
 
 /**
+ * An admin undoes Not a fit: the account's status comes back, and so do the prospects it rejected, unless someone has decided them since.
+ * @summary Undo Account Not A Fit
+ */
+export const getUndoAccountNotAFitUrl = (accountId: string,) => {
+
+
+  
+
+  return `/api/v2/accounts/${accountId}/not-a-fit/undo`
+}
+
+export const undoAccountNotAFit = async (accountId: string, options?: RequestInit): Promise<NotAFitUndone> => {
+  
+  return apiFetch<NotAFitUndone>(getUndoAccountNotAFitUrl(accountId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getUndoAccountNotAFitMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof undoAccountNotAFit>>, TError,{accountId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof undoAccountNotAFit>>, TError,{accountId: string}, TContext> => {
+
+const mutationKey = ['undoAccountNotAFit'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof undoAccountNotAFit>>, {accountId: string}> = (props) => {
+          const {accountId} = props ?? {};
+
+          return  undoAccountNotAFit(accountId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UndoAccountNotAFitMutationResult = NonNullable<Awaited<ReturnType<typeof undoAccountNotAFit>>>
+    
+    export type UndoAccountNotAFitMutationError = HTTPValidationError
+
+    /**
+ * @summary Undo Account Not A Fit
+ */
+export const useUndoAccountNotAFit = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof undoAccountNotAFit>>, TError,{accountId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof undoAccountNotAFit>>,
+        TError,
+        {accountId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getUndoAccountNotAFitMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * The CRM's earlier AI research, from before the agents: who they are, why now, buying signals, the Beacon angle, how to
 approach them, what we'd tried and heard, and the fit. Kept to read; nothing starts a new one.
  * @summary Get Account Research

@@ -21,7 +21,7 @@ from gtm.modules.accounts import lifecycle as account_lifecycle
 from gtm.modules.accounts.models import AccountRecord as A
 from gtm.modules.accounts.vocabulary import INACTIVE_STATUSES
 from gtm.modules.marketing.channels import channel_clause
-from gtm.modules.prospects import followups, lifecycle
+from gtm.modules.prospects import deciders, followups, lifecycle
 from gtm.modules.prospects.models import ProspectRecord as P
 from gtm.modules.prospects.search import search as _search
 from gtm.modules.prospects.vocabulary import (
@@ -37,6 +37,7 @@ from gtm.modules.timeline.pace import late_before
 from gtm.modules.timeline.rollup import late_people
 from gtm.platform.domains import PERSONAL_MAIL
 from gtm.platform import workspace
+from gtm.platform.auth import Actor
 from gtm.platform.identity import UserRecord
 from gtm.platform.types import utc_now_naive
 
@@ -87,6 +88,8 @@ class ProspectFilters:
     emails_opened: bool = False
     tz: str = "UTC"
     ids: tuple[uuid.UUID, ...] = ()
+    # Spec 51.4: who's looking. Waiting for review then means the prospects they decide (prospects/deciders.py).
+    viewer: Actor | None = None
 
 
 def call_attempts():
@@ -191,9 +194,15 @@ def sendable_email():
     )
 
 
-def _prospecting_clause(values: tuple[str, ...]):
+def _prospecting_clause(values: tuple[str, ...], viewer: Actor | None = None):
     named = [v for v in values if v not in (NOT_PROSPECTED, MARKED_DO_NOT_CONTACT)]
-    clauses = [P.prospect_status.in_(named)] if named else []
+    if viewer is not None and deciders.WAITING in named:
+        named.remove(deciders.WAITING)
+        clauses = [deciders.shows_to(viewer, P, A)]
+        if named:
+            clauses.append(P.prospect_status.in_(named))
+    else:
+        clauses = [P.prospect_status.in_(named)] if named else []
     if NOT_PROSPECTED in values:
         clauses.append(P.prospect_status.is_(None))
     if MARKED_DO_NOT_CONTACT in values:
@@ -255,7 +264,7 @@ def apply_filters(stmt: Select, f: ProspectFilters) -> Select:
     if f.statuses:
         stmt = stmt.where(lifecycle.status_clause(f.statuses))
     if f.prospect_statuses:
-        stmt = stmt.where(_prospecting_clause(f.prospect_statuses))
+        stmt = stmt.where(_prospecting_clause(f.prospect_statuses, f.viewer))
     if f.sequence_statuses:
         stmt = stmt.where(P.sequence_status.in_(f.sequence_statuses))
     if f.channels:
@@ -372,7 +381,7 @@ async def summarize(session: AsyncSession, f: ProspectFilters) -> dict[str, int]
     start, end = day_bounds(f.tz)
     sub = (
         visible(f)
-        .with_only_columns(P.id, P.next_followup_at, P.email_open_count, P.email, P.prospect_status, lifecycle.in_campaign().label("in_campaign"), call_attempts().label("calls"),
+        .with_only_columns(P.id, P.next_followup_at, P.email_open_count, P.email, P.prospect_status, (deciders.shows_to(f.viewer, P, A) if f.viewer is not None else P.prospect_status == deciders.WAITING).label("waiting_review"), lifecycle.in_campaign().label("in_campaign"), call_attempts().label("calls"),
                            lifecycle.ever_called().label("ever_called"), lifecycle.has_meeting().label("has_meeting"),
                            # Checked only where there's a follow-up: a met one isn't due or overdue.
                            case((P.next_followup_at.is_(None), false()), else_=followups.handled(P.__table__, datetime.utcnow())).label("followup_done"))
@@ -391,7 +400,7 @@ async def summarize(session: AsyncSession, f: ProspectFilters) -> dict[str, int]
                 func.count().filter(sub.c.email_open_count > 0),
                 func.count().filter(or_(sub.c.email.is_(None), sub.c.email == "")),
                 func.count().filter(sub.c.in_campaign),
-                func.count().filter(sub.c.prospect_status == "pending_review"),
+                func.count().filter(sub.c.waiting_review),
             ).select_from(sub)
         )
     ).one()

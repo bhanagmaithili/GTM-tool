@@ -68,7 +68,7 @@ export function useDayData(person: string | null, viewedRole: string | null | un
   const partnerOverview = useGetSourcingOverview({ section: "partner" }, { query: { enabled: reviewer && canPartner, refetchInterval: TWO_MINUTES } });
   const backlog = useGetSourcingBacklogOverview({ section: "sales" }, { query: { enabled: sourcing, refetchInterval: TWO_MINUTES } });
   const agency = useListSourcingQueue({ section: "sales", status: ["agency_review"], limit: 100 }, { query: { enabled: sourcing, staleTime: 60_000 } });
-  const toReview = useListProspects({ prospect_status: ["pending_review"], limit: 1, ...(reviewer ? {} : { mine: true }) }, { query: { enabled: reviewer || (mine && (persona === "sdr" || persona === "ae")), staleTime: 60_000 } });
+  const toReview = useListProspects({ prospect_status: ["pending_review"], limit: 1 }, { query: { enabled: reviewer || (mine && (persona === "sdr" || persona === "ae")), staleTime: 60_000 } });
   const library = useGetSalesLibrary({ query: { enabled: reviewer, staleTime: FIVE_MINUTES, retry: false } });
   const training = useGetTrainingReport({ query: { enabled: reviewer, staleTime: FIVE_MINUTES, retry: false } });
   const mailboxes = useGetTeamMailboxes({ query: { enabled: reviewer, staleTime: FIVE_MINUTES, retry: false } });

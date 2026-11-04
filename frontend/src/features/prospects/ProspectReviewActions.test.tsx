@@ -58,8 +58,8 @@ describe("ProspectReviewActions", () => {
     await waitFor(() => expect(reviewProspect).toHaveBeenCalledWith("p-1", { decision: "replace" }));
   });
 
-  it("is for their SDR, their AE when there's no SDR, and reviewers", () => {
-    renderInRow({ sdrId: "someone-else", ownerId: "u-sdr" });
+  it("is for their AE, their SDR when there's no AE, and reviewers (spec 51.4)", () => {
+    renderInRow({ sdrId: "u-sdr", ownerId: "someone-else" });
     expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
   });
 

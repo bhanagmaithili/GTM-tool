@@ -225,7 +225,7 @@ def _flagged(contact: ProspectRecord) -> bool:
     return isinstance(block, dict) and "left_company_suspected" in block
 
 
-def _write_findings(fields: _Fields, item: dict[str, Any], run_id: uuid.UUID, now: datetime) -> None:
+def _write_findings(fields: _Fields, item: dict[str, Any], run_id: uuid.UUID, now: datetime, retry_by: uuid.UUID | None = None) -> None:
     contact = fields.contact
     fields.take("buying_role", _one_of(item.get("buying_role"), BUYING_ROLES))
     match = _one_of(item.get("persona_match"), PERSONA_MATCHES)
@@ -239,7 +239,12 @@ def _write_findings(fields: _Fields, item: dict[str, Any], run_id: uuid.UUID, no
     # Someone who approved them after this was flagged has decided.
     approved_anyway = contact.prospect_status == "ready" and contact.email_status == EMAIL_ELSEWHERE
     # What someone decided stands. Core is ready; anything else waits for a person.
-    if contact.prospect_status in (None, "pending_review"):
+    if retry_by is not None:
+        # A rep's Retry prospecting (spec 51.3): what it finds waits for that rep, whatever the role, and never goes back
+        # to Annie. Someone already decided stays decided, rejected included.
+        if contact.prospect_status in (None, "pending_review"):
+            contact.prospect_status, contact.review_owner_id = "pending_review", retry_by
+    elif contact.prospect_status in (None, "pending_review"):
         contact.prospect_status = "ready" if contact.persona_match == "core" else "pending_review"
     elif contact.prospect_status == "rejected" and not is_suppressed(contact, now.date()):
         contact.prospect_status, contact.prospect_suppressed_until = "pending_review", None
@@ -255,6 +260,7 @@ async def apply(session: AsyncSession, run: StudioRunRecord, company: AccountRec
     raw = output.get("contacts")
     items = [item for item in raw if isinstance(item, dict)] if isinstance(raw, list) else []
     target = _uuid(request.get("contact_id")) if request.get("mode") == "fix_contact" else None
+    retry_by = _uuid(request.get("retry_by"))
     people = list((await session.scalars(select(_p).where(_p.company_id == company.id))).all())
     for item in items:
         label = _text(item.get("linkedin_url")) or _text(item.get("email")) or _name_of(item.get("first_name"), item.get("last_name"))
@@ -276,7 +282,7 @@ async def apply(session: AsyncSession, run: StudioRunRecord, company: AccountRec
         fields = _Fields(contact, run.id, now)
         if item.get("action") != "keep" or created:
             await _write_person(session, fields, item)
-        _write_findings(fields, item, run.id, now)
+        _write_findings(fields, item, run.id, now, retry_by)
         changed = set(fields.changed)
         fields.save()
         refresh_derived(contact, company, changed, explicit_timezone="timezone" in changed)

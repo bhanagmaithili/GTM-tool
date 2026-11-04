@@ -16,6 +16,8 @@ export type AccountDialog = "merge" | "delete" | "sequence" | "more_contacts";
 
 interface Props {
   account: { id: string; name: string };
+  /** The account's AE and SDR, for an admin to allow another Retry prospecting. */
+  owners?: { id: string; name: string }[];
   dialog: AccountDialog;
   onClose: () => void;
   /** Said first when adding everyone to a sequence needs a second thought. */
@@ -24,7 +26,7 @@ interface Props {
 }
 
 /** Merge, delete, and add everyone to a sequence: the account actions that need a word first. */
-export function AccountDialogs({ account, dialog, onClose, warn, customer }: Props) {
+export function AccountDialogs({ account, owners, dialog, onClose, warn, customer }: Props) {
   const [warned, setWarned] = useState(false);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -52,7 +54,7 @@ export function AccountDialogs({ account, dialog, onClose, warn, customer }: Pro
     },
     onError: (error) => toast.error(isApiError(error) ? error.message : "Couldn't delete the account"),
   });
-  if (dialog === "more_contacts") return <AskForContacts account={account} note={customer ? "This account is a customer, so nothing looks for people here on its own." : undefined} onClose={onClose} />;
+  if (dialog === "more_contacts") return <AskForContacts account={account} owners={owners} note={customer ? "This account is a customer, so nothing looks for people here on its own." : undefined} onClose={onClose} />;
   if (dialog === "sequence" && warn && !warned) {
     return (
       <Dialog

@@ -81,6 +81,9 @@ class ProspectRecord(Base):
     do_not_contact_reason: Mapped[str | None] = mapped_column(Text)
     do_not_contact_at: Mapped[datetime | None] = mapped_column(DateTime)
     prospect_suppressed_until: Mapped[date | None] = mapped_column(Date)
+    # Spec 51: who decides them when it isn't the account's AE (the rep whose retry found them), and why they were rejected.
+    review_owner_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    rejected_reason: Mapped[str | None] = mapped_column(Text)
 
     # Migration (spec 31): who this record absorbed, where they've worked, where they came from, and what happened with them before.
     merged_from: Mapped[list[Any] | None] = mapped_column(JSONB)

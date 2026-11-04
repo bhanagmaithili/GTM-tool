@@ -14,10 +14,16 @@ async def _waiting(session, **columns):
     return await make_prospect(session, account, email="ana@initech.example", prospect_status="pending_review", **columns)
 
 
-async def test_their_sdr_can_approve_and_someone_elses_cant(db_session, api):
+async def _waiting_at(session, **account):
+    company = await make_account(session, name="Initech", domain="initech.example", **account)
+    return await make_prospect(session, company, email="ana@initech.example", prospect_status="pending_review")
+
+
+async def test_the_accounts_sdr_decides_when_theres_no_ae_and_someone_elses_cant(db_session, api):
+    """Spec 51.4: the account's AE decides, its SDR when there's no AE."""
     sdr = await make_user(db_session, role="sdr")
     other = await make_user(db_session, role="sdr")
-    prospect = await _waiting(db_session, sdr_id=sdr)
+    prospect = await _waiting_at(db_session, sdr_id=sdr)
     await db_session.commit()
     refused = await api.post(f"/api/v2/prospects/{prospect}/review", json={"decision": "approve"}, headers=bearer(token_for(other, "sdr")))
     assert refused.status_code == 403
@@ -27,9 +33,9 @@ async def test_their_sdr_can_approve_and_someone_elses_cant(db_session, api):
     assert (await db_session.get(ProspectRecord, prospect)).prospect_status == "ready"
 
 
-async def test_the_ae_reviews_when_theres_no_sdr_and_rejecting_keeps_them_out(db_session, api):
+async def test_the_accounts_ae_reviews_and_rejecting_keeps_them_out(db_session, api):
     ae = await make_user(db_session, role="ae")
-    prospect = await _waiting(db_session, assigned_to_id=ae)
+    prospect = await _waiting_at(db_session, assigned_to_id=ae)
     await db_session.commit()
     done = await api.post(f"/api/v2/prospects/{prospect}/review", json={"decision": "reject"}, headers=bearer(token_for(ae, "ae")))
     assert done.status_code == 200

@@ -46,9 +46,9 @@ export function canLogCall(me: MeRead | undefined, prospect: Owned): boolean {
   return Boolean(me && !me.impersonated_by && (me.is_admin || isRep(me))) || canEditProspect(me, prospect);
 }
 
-/** Fixes list item 8: whoever prospected the account (its SDR, or the AE acting as SDR), and admins or anyone reviewing sourcing. */
+/** Spec 51.4: the AE decides, the SDR when there's no AE; admins and anyone reviewing sourcing can too. The server has the last word (a retry's finds are the rep's who ran it). */
 export function canReview(me: MeRead | undefined, prospect: Owned): boolean {
   if (!me || me.impersonated_by) return false;
   if (me.is_admin || me.capabilities.includes("review_sales_sourcing") || me.capabilities.includes("review_partner_sourcing")) return true;
-  return prospect.sdr?.id === me.id || (!prospect.sdr && prospect.owner?.id === me.id);
+  return prospect.owner?.id === me.id || (!prospect.owner && prospect.sdr?.id === me.id);
 }

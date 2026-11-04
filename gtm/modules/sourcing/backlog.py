@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts import repo as accounts_repo
 from gtm.modules.accounts import service as accounts_service
+from gtm.modules.accounts import not_a_fit
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.intent import alerts as intent_alerts
 from gtm.modules.outreach import campaign as outreach_campaign
@@ -23,6 +24,7 @@ from gtm.modules.plan import rules as plan_rules
 from gtm.modules.plan.calendar import quarter_of
 from gtm.modules.prospect_runs import queueing as prospect_queueing
 from gtm.modules.prospect_runs import readiness as prospect_readiness
+from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sourcing import past_context
 from gtm.modules.sourcing import settings as sourcing_settings
 from gtm.modules.sourcing.models import SourcingAccountRecord
@@ -32,7 +34,7 @@ from gtm.modules.sourcing.schemas import ActionItem, AssignmentWindow, BacklogOv
 from gtm.modules.sourcing.vocabulary import UNASSIGNED_STATUSES
 from gtm.platform import workspace
 from gtm.platform.auth import Actor
-from gtm.platform.errors import Unprocessable
+from gtm.platform.errors import Conflict, Unprocessable
 from gtm.platform.identity import UserRecord, capabilities_for
 from gtm.platform.schemas import PersonRef
 
@@ -48,7 +50,9 @@ def rank_expression():
 
 
 def _listed(section: str, statuses: tuple[str, ...]) -> Any:
-    return (_a.section == section, _a.is_test.is_(False), _a.status.in_(statuses))
+    # An account marked Not a fit leaves the backlog until an admin undoes it (spec 51.5).
+    parked = select(AccountRecord.id).where(AccountRecord.account_status == not_a_fit.STATUS)
+    return (_a.section == section, _a.is_test.is_(False), _a.status.in_(statuses), _a.company_id.is_(None) | _a.company_id.not_in(parked))
 
 
 @dataclass
@@ -167,7 +171,7 @@ async def action_item_count(session: AsyncSession, section: str, today: date) ->
 
 
 async def overview(session: AsyncSession, section: str, today: date) -> BacklogOverview:
-    counted = dict((await session.execute(select(_a.status, func.count()).where(_a.section == section, _a.is_test.is_(False)).group_by(_a.status))).tuples().all())
+    counted = dict((await session.execute(select(_a.status, func.count()).where(*_listed(section, tuple(status for statuses in VIEW_STATUSES.values() for status in statuses))).group_by(_a.status))).tuples().all())
     unassigned = sum(counted.get(status, 0) for status in UNASSIGNED_STATUSES)
     floor = sourcing_settings.windows_of(await sourcing_settings.load(session))["backlog_floor"]
     _, plan = await plan_rules.in_force(session, today)
@@ -190,16 +194,28 @@ async def ensure_companies(session: AsyncSession, actor: Actor, rows: list[Sourc
     if missing:
         await accounts_service.create_accounts(
             session, actor, [accounts_service.NewAccount(row.company_name, domain, "studio_research", {**(row.research or {}), **({"hidden_until_assigned": True} if hidden else {})}) for domain, row in missing.items()], batch_label="Account Sourcing",
+            qualified=True,
         )  # fmt: skip
         found = await accounts_repo.find_by_domains(session, domains)
     return found
 
 
-async def assign(session: AsyncSession, actor: Actor, allowed: set[str], ids: list[uuid.UUID], ae_id: uuid.UUID, now: datetime) -> Outcome:
+async def still_waiting(session: AsyncSession, company_ids: list[uuid.UUID]) -> int:
+    """Prospects still waiting for review at these accounts (spec 51.2 step 3)."""
+    if not company_ids:
+        return 0
+    return int(await session.scalar(select(func.count()).select_from(ProspectRecord).where(ProspectRecord.company_id.in_(company_ids), ProspectRecord.prospect_status == "pending_review")) or 0)
+
+
+async def assign(session: AsyncSession, actor: Actor, allowed: set[str], ids: list[uuid.UUID], ae_id: uuid.UUID, now: datetime, *, anyway: bool = False) -> Outcome:
     ae = await session.get(UserRecord, ae_id)
     if ae is None or not ae.is_active:
         raise Unprocessable("That person isn't an active teammate.")
     candidates = await locked_rows(session, allowed, ids)
+    # Annie reviews before she assigns. What's left after "Assign anyway" goes to the AE to decide (prospects/deciders.py).
+    waiting = await still_waiting(session, [row.company_id for row in candidates if row.company_id and row.status in (*UNASSIGNED_STATUSES, "snoozed")])
+    if waiting and not anyway:
+        raise Conflict(f"{waiting} {'prospect is' if waiting == 1 else 'prospects are'} still waiting. Assign anyway?")
     if any(row.section == "partner" for row in candidates) and workspace.CAPABILITY not in await capabilities_for(session, ae.role, ae.id):
         raise Unprocessable("Partner accounts are owned by the partnerships team. Pick someone who works in Partnerships.")
     companies = await ensure_companies(session, actor, [row for row in candidates if row.status in (*UNASSIGNED_STATUSES, "snoozed")])

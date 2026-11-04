@@ -4,8 +4,14 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { ProspectReviewBuyingRole } from './prospectReviewBuyingRole';
 import type { ProspectReviewDecision } from './prospectReviewDecision';
+import type { ProspectReviewReason } from './prospectReviewReason';
 
 export interface ProspectReview {
+  /** Change their buying role as you decide: economic_buyer, champion, second_budget, signer or adjacent. */
+  buying_role?: ProspectReviewBuyingRole;
   decision: ProspectReviewDecision;
+  /** Why they're rejected, if you want to say. */
+  reason?: ProspectReviewReason;
 }

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import replace
+from datetime import datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query, Response
@@ -9,7 +10,8 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select, text
 
 from gtm.modules.accounts import partner_vocabulary  # noqa: F401  registers Partnerships' tags (46.4a)
-from gtm.modules.accounts import agents, opportunity, service
+from gtm.modules.accounts import agents, icp_verdict, not_a_fit, opportunity, service
+from gtm.modules.prospects import deciders
 from gtm.modules.accounts.engagement import account_engagement
 from gtm.modules.accounts.export import MAX_ROWS, export_csv
 from gtm.modules.accounts.facets import CONTINENT_LABELS, VERDICT_LABELS
@@ -250,3 +252,94 @@ async def account_research_moved(account_id: uuid.UUID, _actor: CurrentActor) ->
     raise Gone("Account research moved to the agents: Sourcing 1 researches each account, and Intent 1 keeps its signals current.")
 
 
+
+
+# ── Spec 51: the account's ICP verdict and Not a fit ─────────────────────────
+
+
+class IcpState(BaseModel):
+    check: Literal["needed", "checking", "done", "failed"] | None = Field(description="needed until it has a verdict; None for accounts from before spec 51 or from Sales Sourcing.")
+    gated: bool = Field(description="True while it needs a verdict: no prospecting, and none of its people in a queue.")
+    verdict: str | None
+    motion: str | None
+    tier: str | None
+    reason: str | None
+    checked_at: datetime | None
+    not_a_fit: bool = Field(description="Parked as Not a fit with this reason, undoable by an admin.")
+    not_a_fit_reason: str | None
+
+
+class IcpVerdictIn(BaseModel):
+    verdict: Literal["Target", "Needs review", "Non-target"]
+    motion: Literal["M1", "M2", "M3", "M4", "M5"] | None = None
+    tier: Literal["A", "B", "C"] | None = None
+    reason: str | None = Field(None, max_length=2000)
+
+
+class NotAFitIn(BaseModel):
+    ids: list[uuid.UUID] = Field(min_length=1, max_length=200)
+    reason: str = Field(min_length=5, max_length=500, description="Why it isn't a fit. Its prospects are rejected with \"Account not a fit: <reason>\".")
+
+
+class NotAFitUndone(BaseModel):
+    prospects_restored: int
+
+
+def _may_judge_fit(actor: Actor) -> None:
+    if not deciders.reviews_sales(actor):
+        raise Forbidden("Setting an account's ICP verdict or Not a fit is for admins and Annie (sales sourcing reviewers).")
+
+
+async def _icp_state(session, account: AccountRecord) -> IcpState:
+    record = await not_a_fit.open_record(session, account.id) if account.account_status == not_a_fit.STATUS else None
+    return IcpState(
+        check=account.icp_check, gated=await icp_verdict.is_gated(session, account.id), verdict=account.icp_verdict, motion=account.icp_motion, tier=account.icp_verdict_tier,
+        reason=account.icp_reason, checked_at=account.icp_checked_at, not_a_fit=record is not None, not_a_fit_reason=record.reason if record else None,
+    )  # fmt: skip
+
+
+async def _live_account(session, account_id: uuid.UUID) -> AccountRecord:
+    account = await session.get(AccountRecord, account_id)
+    if account is None or account.deleted_at is not None:
+        raise NotFound("This account doesn't exist or was deleted.")
+    return account
+
+
+@router.get("/{account_id}/icp", response_model=IcpState)
+async def get_account_icp(account_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> IcpState:
+    """The account's own ICP verdict, whether it still needs one before it's prospected, and whether it's Not a fit."""
+    return await _icp_state(session, await _live_account(session, account_id))
+
+
+@router.post("/{account_id}/icp", response_model=IcpState)
+async def set_account_icp(account_id: uuid.UUID, body: IcpVerdictIn, session: DbSession, actor: CurrentActor) -> IcpState:
+    """Set the verdict by hand (admins and Annie), while the Sourcing 3 qualifier is off. Non-target makes the account Not a fit
+    and rejects its prospects with the reason."""
+    _may_judge_fit(actor)
+    account = await _live_account(session, account_id)
+    await icp_verdict.set_verdict(session, account, body.verdict, motion=body.motion, tier=body.tier, reason=body.reason, by=actor.user_id, now=utc_now_naive())
+    await session.commit()
+    return await _icp_state(session, account)
+
+
+@router.post("/not-a-fit", response_model=not_a_fit.NotAFitResult)
+async def mark_accounts_not_a_fit(body: NotAFitIn, session: DbSession, actor: CurrentActor) -> not_a_fit.NotAFitResult:
+    """Bulk Not a fit (admins and Annie): parks each account with the reason and rejects its prospects, so they leave every queue.
+    Nothing is deleted. An account with a live deal is skipped and named."""
+    _may_judge_fit(actor)
+    result = await not_a_fit.mark_many(session, body.ids, " ".join(body.reason.split()), actor.user_id, utc_now_naive())
+    await session.commit()
+    return result
+
+
+@router.post("/{account_id}/not-a-fit/undo", response_model=NotAFitUndone)
+async def undo_account_not_a_fit(account_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> NotAFitUndone:
+    """An admin undoes Not a fit: the account's status comes back, and so do the prospects it rejected, unless someone has decided them since."""
+    if actor.impersonated_by or not actor.is_admin:
+        raise Forbidden("Undoing Not a fit is for admins.")
+    account = await _live_account(session, account_id)
+    if await not_a_fit.open_record(session, account.id) is None:
+        raise Unprocessable("This account isn't marked Not a fit by this tool, so there's nothing to undo.")
+    restored = await not_a_fit.undo(session, account, actor.user_id, utc_now_naive())
+    await session.commit()
+    return NotAFitUndone(prospects_restored=restored)

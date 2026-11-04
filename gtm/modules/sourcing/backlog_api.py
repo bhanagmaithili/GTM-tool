@@ -50,8 +50,8 @@ async def get_sourcing_backlog_overview(section: Section, session: DbSession, ac
 
 @router.post("/backlog/assign", response_model=ReviewResult)
 async def assign_sourced_accounts(body: AssignAccounts, session: DbSession, actor: CurrentActor) -> ReviewResult:
-    """Give these to an AE now. The account's owner is written and the AE told within a minute."""
-    return result_of(await backlog.assign(session, actor, allowed_sections(actor), body.ids, body.ae_id, utc_now_naive()))
+    """Give these to an AE now. The account's owner is written and the AE told within a minute. With prospects still waiting for review it answers 409 unless assign_anyway."""
+    return result_of(await backlog.assign(session, actor, allowed_sections(actor), body.ids, body.ae_id, utc_now_naive(), anyway=body.assign_anyway))
 
 
 @router.post("/backlog/snooze", response_model=ReviewResult)

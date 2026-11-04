@@ -185,7 +185,7 @@ export function useListSourcingBacklog<TData = Awaited<ReturnType<typeof listSou
 
 
 /**
- * Give these to an AE now. The account's owner is written and the AE told within a minute.
+ * Give these to an AE now. The account's owner is written and the AE told within a minute. With prospects still waiting for review it answers 409 unless assign_anyway.
  * @summary Assign Sourced Accounts
  */
 export const getAssignSourcedAccountsUrl = () => {

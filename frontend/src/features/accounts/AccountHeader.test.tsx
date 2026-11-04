@@ -76,14 +76,14 @@ describe("AccountHeader", () => {
     expect(screen.queryByRole("button", { name: "Change status" })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "More actions" }));
     expect(screen.getByRole("menuitem", { name: /Change history/ })).toBeInTheDocument();
-    for (const name of [/Edit all fields/, /Add everyone/, /Pause all/, /Find more contacts/, /Create deal/, /Merge/, /Delete/]) expect(screen.queryByRole("menuitem", { name })).not.toBeInTheDocument();
+    for (const name of [/Edit all fields/, /Add everyone/, /Pause all/, /Retry prospecting/, /Create deal/, /Merge/, /Delete/]) expect(screen.queryByRole("menuitem", { name })).not.toBeInTheDocument();
   });
 
-  it("says Find more contacts uses credits, for an editor", async () => {
+  it("says Retry prospecting uses credits, for an editor", async () => {
     show(account(), true);
 
     await userEvent.click(screen.getByRole("button", { name: "More actions" }));
-    expect(screen.getByRole("menuitem", { name: "Find more contacts (uses credits)" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Retry prospecting (uses credits)" })).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: "Create deal" })).toBeInTheDocument();
   });
 });

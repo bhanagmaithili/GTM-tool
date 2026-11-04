@@ -18,8 +18,10 @@ const ROLES: { value: Role; label: string }[] = [
 ];
 const FIELD_LABEL: Record<string, string> = { first_name: "First name", last_name: "Last name", title: "Title", seniority: "Seniority", email: "Email", phone: "Phone", linkedin_url: "LinkedIn", timezone: "Time zone", buying_role: "Buying role" };
 
-function ContactRow({ contact, busy, onReview }: { contact: BacklogContact; busy: boolean; onReview: (body: { decision?: "approve" | "reject"; buying_role?: Role }) => void }) {
+function ContactRow({ contact, busy, onReview }: { contact: BacklogContact; busy: boolean; onReview: (body: { decision?: "approve" | "reject"; buying_role?: Role; reason?: string | null }) => void }) {
   const waiting = contact.prospect_status === "pending_review";
+  const [rejecting, setRejecting] = useState(false);
+  const [reason, setReason] = useState("");
   return (
     <li className="flex flex-col gap-1.5 px-4 py-3 text-sm">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -78,13 +80,24 @@ function ContactRow({ contact, busy, onReview }: { contact: BacklogContact; busy
               Approve
             </Button>
           ) : null}
-          {contact.prospect_status !== "rejected" ? (
-            <Button size="sm" variant="ghost" disabled={busy} onClick={() => onReview({ decision: "reject" })}>
+          {contact.prospect_status !== "rejected" && !rejecting ? (
+            <Button size="sm" variant="ghost" disabled={busy} onClick={() => setRejecting(true)}>
               Reject
             </Button>
           ) : null}
         </div>
       )}
+      {rejecting ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <Input aria-label={`Why reject ${contact.name}`} placeholder="Why, if you want to say (optional)" maxLength={500} value={reason} onChange={(event) => setReason(event.target.value)} className="h-8 min-w-0 flex-1 basis-56" />
+          <Button size="sm" disabled={busy} onClick={() => (onReview({ decision: "reject", reason: reason.trim() || null }), setRejecting(false))}>
+            Reject
+          </Button>
+          <Button size="sm" variant="ghost" disabled={busy} onClick={() => setRejecting(false)}>
+            Cancel
+          </Button>
+        </div>
+      ) : null}
     </li>
   );
 }

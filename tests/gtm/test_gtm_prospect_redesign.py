@@ -57,9 +57,10 @@ async def test_a_rep_can_add_someone_junior_and_automatic_can_not(db_session):
 
 async def test_review_in_bulk_goes_by_the_same_rule_and_counts_who_it_skipped(db_session, api):
     sdr = await make_user(db_session, role="sdr")
-    account = await make_account(db_session, name="Acme", domain="acme.com")
+    account = await make_account(db_session, name="Acme", domain="acme.com", sdr_id=sdr)  # spec 51.4: the account's AE decides, its SDR when there's no AE
+    unowned = await make_account(db_session, name="Unowned", domain="unowned.com")
     mine = await make_prospect(db_session, account, email="a@acme.com", prospect_status="pending_review", sdr_id=sdr)
-    theirs = await make_prospect(db_session, account, email="b@acme.com", prospect_status="pending_review")
+    theirs = await make_prospect(db_session, unowned, email="b@unowned.com", prospect_status="pending_review", sdr_id=sdr)
     stopped = await make_prospect(db_session, account, email="c@acme.com", prospect_status="pending_review", sdr_id=sdr, do_not_contact=True)
     await db_session.commit()
     done = await api.post("/api/v2/prospects/review", json={"ids": [str(mine), str(theirs), str(stopped), str(uuid.uuid4())], "decision": "approve"}, headers=bearer(token_for(sdr, "sdr")))

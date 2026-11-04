@@ -84,9 +84,10 @@ async def review_contact(session: AsyncSession, actor: Actor, allowed: set[str],
         raise Conflict("This person asked not to be contacted, so they stay out.")
     await bind_actor(session, actor.user_id)
     if body.decision == "approve":
-        contact.prospect_status, contact.prospect_suppressed_until = "ready", None
+        contact.prospect_status, contact.prospect_suppressed_until, contact.rejected_reason = "ready", None, None
     elif body.decision == "reject":
         contact.prospect_status, contact.prospect_suppressed_until = "rejected", now.date() + timedelta(days=REJECT_SUPPRESS_DAYS)
+        contact.rejected_reason = " ".join((body.reason or "").split())[:2000] or None
     if body.buying_role:
         contact.buying_role = body.buying_role
         mark_provenance(contact, ["buying_role"], "manual", by=actor.user_id)
