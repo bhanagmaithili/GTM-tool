@@ -20,6 +20,7 @@ from gtm.modules.watchtower.matching import clip
 from gtm.modules.watchtower.models import SalesNavPersonRecord, SalesNavQueueRecord
 from gtm.modules.watchtower.schemas import FillResult, QueueItem
 from gtm.modules.watchtower.vocabulary import COUNTED_SAVES, MAX_ATTEMPTS, QUEUE_SEGMENTS, RETRY_AFTER_DAYS, RETRYABLE, UNMATCHED_KEEP_DAYS
+from gtm.platform import workspace
 from gtm.platform.clock import zone_for
 from gtm.platform.errors import NotFound
 from gtm.platform.identity import UserRecord
@@ -36,6 +37,7 @@ async def fill(session: AsyncSession, now: datetime) -> FillResult:
         return result
     # Only reps whose Watchtower has reported a Sales Navigator page, and who aren't switched off (spec 48.7).
     syncing = set((await session.scalars(select(SalesNavPersonRecord.user_id).where(SalesNavPersonRecord.enabled.is_(True), SalesNavPersonRecord.salesnav_seen_at.is_not(None)))).all())
+    syncing -= await workspace.partnerships_team(session)  # Sales reps only for now (Rakesh 4 Nov).
     active_users = set((await session.scalars(select(UserRecord.id).where(UserRecord.is_active.is_(True)))).all())
     watches = list((await session.scalars(select(IntentWatchRecord).where(IntentWatchRecord.segment.in_(QUEUE_SEGMENTS), IntentWatchRecord.company_id.is_not(None)))).all())
     deal_ids = {watch.deal_id for watch in watches if watch.deal_id}

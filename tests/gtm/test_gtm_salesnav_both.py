@@ -84,3 +84,17 @@ async def test_sync_waits_for_a_salesnav_page_and_an_admins_off_still_wins(db_se
     assert (await db_session.get(SalesNavPersonRecord, rep)).salesnav_seen_at == NOW
     await config.save_person(db_session, rep, SalesNavPersonChange(enabled=False), NOW)
     assert (await config.config_for(db_session, rep, None, NOW, seen=True)).enabled is False
+
+
+async def test_the_partnerships_teams_sales_navigator_never_syncs_for_now(db_session):
+    """Rakesh 4 Nov: sales reps only, so a partner rep's seen=1 doesn't switch their sync on."""
+    from sqlalchemy import text
+
+    partner = await make_user(db_session, role="ae")
+    await db_session.execute(text("INSERT INTO user_permissions (user_id, capability, allowed) VALUES (:id, 'partner_workspace', true)"), {"id": partner})
+    assert (await config.config_for(db_session, partner, None, NOW, seen=True)).enabled is False
+    body = SignalsBody(run_id="r", signals=[IncomingSignal(type="news", key="n1", company="Nowhere")])
+    assert (await signals.take_in(db_session, partner, body, None, NOW)).disabled
+    lead = await make_user(db_session, role="sales_head")
+    await db_session.execute(text("INSERT INTO user_permissions (user_id, capability, allowed) VALUES (:id, 'partner_workspace', true)"), {"id": lead})
+    assert (await config.config_for(db_session, lead, None, NOW, seen=True)).enabled is True  # Someone leading sales still syncs.

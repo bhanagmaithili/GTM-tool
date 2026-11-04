@@ -14,6 +14,7 @@ from gtm.modules.linkedin_history.schemas import HistoryOverview, HistoryRep, Hi
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences import engine
 from gtm.modules.sequences.models import EnrollmentRecord
+from gtm.platform import workspace
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Forbidden, NotFound
 from gtm.platform.identity import UserRecord
@@ -36,7 +37,8 @@ async def overview(session: AsyncSession, actor: Actor) -> HistoryOverview:
     people = select(UserRecord.id, UserRecord.name).where(UserRecord.is_active.is_(True), UserRecord.role.in_(REP_ROLES))
     if not actor.is_admin:
         people = people.where(UserRecord.id == actor.user_id)
-    users = (await session.execute(people.order_by(func.lower(UserRecord.name)))).all()
+    partners = await workspace.partnerships_team(session)  # Sales reps only for now (Rakesh 4 Nov).
+    users = [user for user in (await session.execute(people.order_by(func.lower(UserRecord.name)))).all() if user.id not in partners]
     names = dict((await session.execute(select(UserRecord.id, UserRecord.name))).tuples().all())
     latest: dict[uuid.UUID, HistoryRunRecord] = {}
     for run in (await session.scalars(select(HistoryRunRecord).where(HistoryRunRecord.user_id.in_([user.id for user in users])).order_by(HistoryRunRecord.requested_at))).all():

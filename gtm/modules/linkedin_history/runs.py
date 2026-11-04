@@ -26,6 +26,7 @@ from gtm.modules.linkedin_send.models import LinkedInSendSettingsRecord
 from gtm.modules.linkedin_send.versions import number_of, older_than
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.watchtower.matching import contacts_by_person, person_key
+from gtm.platform import workspace
 
 _activities = table(
     "activities",
@@ -58,11 +59,16 @@ async def open_run(session: AsyncSession, user_id: uuid.UUID) -> HistoryRunRecor
     return await session.scalar(select(HistoryRunRecord).where(HistoryRunRecord.user_id == user_id, HistoryRunRecord.status.in_(OPEN)).order_by(HistoryRunRecord.requested_at.desc()).limit(1))
 
 
+async def for_them(session: AsyncSession, user_id: uuid.UUID) -> bool:
+    """Switched on, and a sales rep: the partnerships team doesn't import for now (Rakesh 4 Nov)."""
+    return await switched_on(session) and not await workspace.on_partnerships_team(session, user_id)
+
+
 async def config_for(session: AsyncSession, user_id: uuid.UUID) -> HistoryConfig:
     run = await open_run(session, user_id)
     done_at = await session.scalar(select(HistoryRunRecord.done_at).where(HistoryRunRecord.user_id == user_id, HistoryRunRecord.status == DONE, HistoryRunRecord.test.is_(False)).order_by(HistoryRunRecord.done_at.desc()).limit(1))
     return HistoryConfig(
-        enabled=await switched_on(session), run_id=run.id if run else None, requested_at=run.requested_at if run else None, done_at=done_at, test=bool(run and run.test),
+        enabled=await for_them(session, user_id), run_id=run.id if run else None, requested_at=run.requested_at if run else None, done_at=done_at, test=bool(run and run.test),
         max_conversations=MAX_CONVERSATIONS, max_messages_per_thread=MAX_MESSAGES_PER_THREAD, batch_size=BATCH_SIZE,
     )  # fmt: skip
 
@@ -71,6 +77,8 @@ async def request(session: AsyncSession, user_id: uuid.UUID, by: uuid.UUID, now:
     """A new import for this rep, or the one already open: asking twice doesn't start two."""
     if not await switched_on(session):
         raise Refused(403, "disabled", "LinkedIn history import is switched off in Settings > Watchtower.")
+    if await workspace.on_partnerships_team(session, user_id):
+        raise Refused(403, "disabled", "LinkedIn history import is for sales reps for now.")
     run = await open_run(session, user_id)
     if run is None:
         run = HistoryRunRecord(id=uuid.uuid4(), user_id=user_id, requested_by_id=by, requested_at=now, test=test, status=REQUESTED)
@@ -107,7 +115,7 @@ def _check_limits(body: HistoryBatch) -> None:
 async def take_in(session: AsyncSession, user_id: uuid.UUID, body: HistoryBatch, client: str | None, now: datetime) -> HistoryBatchResult:
     if number_of(client) is None or older_than(client, MIN_CLIENT):
         raise Refused(426, "client_too_old", f"History import needs Watchtower {MIN_CLIENT} or newer.")
-    if not await switched_on(session):
+    if not await for_them(session, user_id):
         raise Refused(403, "disabled", "LinkedIn history import is switched off in Settings > Watchtower.")
     run = await open_run(session, user_id)
     if run is None:

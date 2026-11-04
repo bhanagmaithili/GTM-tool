@@ -162,3 +162,15 @@ def test_the_key_ignores_spacing_and_the_day_estimate_but_not_a_repeat():
     assert first == runs.message_key("https://www.linkedin.com/messaging/thread/x", "sent", "Hi there", 1)
     assert first != runs.message_key("https://www.linkedin.com/messaging/thread/x", "sent", "Hi there", 2)
     assert first != runs.message_key("https://www.linkedin.com/messaging/thread/x", "received", "Hi there", 1)
+
+
+async def test_the_partnerships_team_doesnt_import_for_now(watchtower, api, db_session):
+    """Rakesh 4 Nov: sales reps only. Someone given Partnerships personally (and not leading sales) is on that team."""
+    _, admin, *_ = await _scene(db_session)
+    partner = await make_user(db_session, role="ae", name="Pat Partner")
+    await db_session.execute(text("INSERT INTO user_permissions (user_id, capability, allowed) VALUES (:id, 'partner_workspace', true)"), {"id": partner})
+    assert (await watchtower.get("/api/v1/linkedin/history-config", headers=_as(partner))).json()["enabled"] is False
+    refused = await watchtower.post("/api/v1/linkedin/history/request", headers=_as(partner))
+    assert (refused.status_code, refused.json()["code"]) == (403, "disabled")
+    view = (await api.get("/api/v2/linkedin-history", headers=bearer(token_for(admin, "admin")))).json()
+    assert str(partner) not in {row["user"]["id"] for row in view["reps"]}
