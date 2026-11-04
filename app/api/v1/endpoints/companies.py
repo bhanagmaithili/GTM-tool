@@ -19,6 +19,7 @@ from app.schemas.common import PaginatedResponse
 from app.services.icp_scorer import score_company
 from app.services.sdr_reassignment import sync_company_sdr_assignment_to_contacts
 from gtm.modules.deals import owners as deal_owners
+from gtm.modules.tasks import handover as task_handover
 
 router = APIRouter(prefix="/companies", tags=["companies"])
 
@@ -51,6 +52,7 @@ async def _apply_company_update(session, company: Company, update_data: dict, ch
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc))
     previous_sdr_id = company.sdr_id
+    previous_ae_id = company.assigned_to_id
     previous_account_status = company.account_status
     from app.services.account_status import resolve_status_reason
 
@@ -63,6 +65,8 @@ async def _apply_company_update(session, company: Company, update_data: dict, ch
     if "assigned_to_id" in update_data:
         # Its deals with no owner take the new AE, and its live deals the same AE (spec 45 and 45.5).
         await deal_owners.follow_account(session, company.id, datetime.utcnow(), changed_by_id, sync_live=True)
+        # The open tasks the last AE had on it go too (spec 53.4).
+        await task_handover.follow_account_owner(session, company.id, previous_ae_id, company.assigned_to_id, datetime.utcnow())
     # Keep the disable cascade identical to the account-sourcing update path:
     # both routes can park an account, so both must stop its outreach.
     if (

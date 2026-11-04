@@ -15,6 +15,7 @@ from gtm.modules.dealcycle.vocabulary import MISSING, WAITING
 from gtm.modules.meetings.work import hidden_ids, hold_ids, to_link_ids
 from gtm.modules.deals import stages as pipeline_settings
 from gtm.modules.inbox.schemas import InboxItem
+from gtm.modules.myday.ownership import Scope
 from gtm.modules.myday.schemas import Callable, FollowUp, Meeting, NewLead, Ref, Reply, Suggestion
 from gtm.modules.plan.schemas import FirstMeeting
 from gtm.modules.outreach.vocabulary import REPLY_CATEGORIES, REPLY_KEY
@@ -115,12 +116,12 @@ def _open_followups():
     return ~followups_done.handled(contacts, utc_now_naive())
 
 
-async def followups(session: AsyncSession, me: uuid.UUID, day: LocalDay, since: datetime) -> list[FollowUp]:
+async def followups(session: AsyncSession, scope: Scope, day: LocalDay, since: datetime) -> list[FollowUp]:
     """Follow-ups due by the end of today, back to ``since`` (older ones are catch-up)."""
     rows = (
         await session.execute(
             select(contacts)
-            .where(owned_by(me), contacts.c.next_followup_at >= since, contacts.c.next_followup_at < day.end, *workable(), _open_followups())
+            .where(scope.followups(contacts), contacts.c.next_followup_at >= since, contacts.c.next_followup_at < day.end, *workable(), _open_followups())
             .order_by(contacts.c.next_followup_at)
             .limit(LIST_CAP)
         )
@@ -129,18 +130,18 @@ async def followups(session: AsyncSession, me: uuid.UUID, day: LocalDay, since: 
     return [FollowUp(prospect=people[row.id], due_at=row.next_followup_at, note=row.call_notes) for row in rows]
 
 
-async def followups_before(session: AsyncSession, me: uuid.UUID, since: datetime) -> tuple[int, datetime | None]:
+async def followups_before(session: AsyncSession, scope: Scope, since: datetime) -> tuple[int, datetime | None]:
     """How many follow-ups have been overdue since before ``since``, and the oldest."""
     stmt = select(func.count(), func.min(contacts.c.next_followup_at)).where(
-        owned_by(me), contacts.c.next_followup_at < since, *workable(), _open_followups()
+        scope.followups(contacts), contacts.c.next_followup_at < since, *workable(), _open_followups()
     )
     count, oldest = (await session.execute(stmt)).one()
     return int(count or 0), oldest
 
 
-async def followups_between(session: AsyncSession, me: uuid.UUID, start: datetime, end: datetime) -> int:
+async def followups_between(session: AsyncSession, scope: Scope, start: datetime, end: datetime) -> int:
     window = (contacts.c.next_followup_at >= start) & (contacts.c.next_followup_at < end)
-    return await session.scalar(select(func.count()).select_from(contacts).where(owned_by(me), window, *workable(), _open_followups())) or 0
+    return await session.scalar(select(func.count()).select_from(contacts).where(scope.followups(contacts), window, *workable(), _open_followups())) or 0
 
 
 def my_deal_ids(me: uuid.UUID):

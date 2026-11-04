@@ -16,6 +16,7 @@ from gtm.modules.accounts.models import CompanyWorkspaceRecord as W
 from gtm.modules.accounts.partner_vocabulary import ENTITY
 from gtm.modules.deals import partner_stages
 from gtm.modules.deals.models import DealRecord as D
+from gtm.modules.tasks import handover
 from gtm.modules.partner_accounts.schemas import PartnerAccountChange, PartnerPerson, SalesDealLink
 from gtm.platform import picklists, workspace
 from gtm.platform.errors import NotFound, Unprocessable
@@ -66,6 +67,9 @@ async def change(session: AsyncSession, company_id: uuid.UUID, body: PartnerAcco
     if body.status_reason is not None:
         row.status_reason = body.status_reason.strip() or None
     moved = (ae, sdr) != (row.ae_id, row.sdr_id)
+    # Spec 53.4: the open tasks the last partner owners had on the account go to the new ones.
+    for previous, new in ((row.ae_id, ae), (row.sdr_id, sdr)):
+        await handover.follow_account_owner(session, company_id, previous, new, now, by_prospect=False)
     row.ae_id, row.sdr_id, row.updated_at = ae, sdr, now
     if moved:
         # 45.5 inside Partnerships: the account's live partner deals have the same AE and SDR.
