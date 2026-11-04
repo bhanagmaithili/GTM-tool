@@ -3,7 +3,7 @@ import { Sparkles } from "lucide-react";
 import type { DealDetail, DealOptions, ItemCheck, MeddpiccDimension } from "@/shared/api/generated/model";
 import { cn } from "@/shared/lib/cn";
 import { formatRelative } from "@/shared/lib/format";
-import { InlineEdit, Segmented, Tag, Tooltip, type TagColor } from "@/shared/ui";
+import { Button, InlineEdit, Segmented, Tag, Tooltip, type TagColor } from "@/shared/ui";
 import { MeddpiccStagePanel } from "./MeddpiccStagePanel";
 import { LEVEL_NAMES, askedLine, definitionOf, levelChoices, useReadiness } from "./readiness";
 import type { SaveDeal } from "./useDealPatch";
@@ -72,6 +72,15 @@ function Dimension({ dimension, asked, options, canEdit, save }: DimensionProps)
         )}
       </div>
       {asked ? <p className={cn("text-xs font-medium", asked.state === "ok" ? "text-success" : "text-warning")}>{askedLine(asked)}</p> : null}
+      {canEdit && dimension.level === 0 && (dimension.notes || dimension.summary) ? (
+        // Writing on an item doesn't set its level, and only the AE does (P0, 4 Nov: deals held with Pain written but no level).
+        <p className="flex flex-wrap items-center gap-2 text-xs text-warning" data-tour={`meddpicc-${dimension.key}-set-level`}>
+          It has notes but no level yet, so stage moves don't count it.
+          <Button size="xs" onClick={() => void save({ qualification: { meddpicc: { [dimension.key]: 1 }, meddpicc_reviewed_at: new Date().toISOString() } }).catch(() => undefined)}>
+            Set to {levels[1]?.label ?? LEVEL_NAMES[1]}
+          </Button>
+        </p>
+      ) : null}
       {hint ? <p className="text-xs text-fg-muted">{hint}</p> : null}
       {meaning ? <p className="text-xs text-fg-subtle">{LEVEL_NAMES[dimension.level]} means: {meaning}</p> : null}
       <div>

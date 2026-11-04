@@ -1,6 +1,6 @@
 {
   "id": "deal-moves-with-you",
-  "title": "Working a deal: the next best action",
+  "title": "Working a deal: next best action and MEDDPICC levels",
   "personas": [
     "ae",
     "sdr",
@@ -13,11 +13,13 @@
   "duration_min": 1,
   "sandbox": "deal_p0_v1",
   "routes": [
-    "/deals/00000000-0000-4000-8000-000000000071"
+    "/deals/00000000-0000-4000-8000-000000000071",
+    "/deals/00000000-0000-4000-8000-000000000071?tab=meddpicc"
   ],
-  "summary": "The deal note's next best action sits beside Next step on the deal's Overview.",
+  "summary": "The deal note's next best action sits beside Next step, and an item with notes but no level asks for one, so the move to Demo done isn't held.",
   "learned": [
-    "Where the next best action is, and making it the next step"
+    "Where the next best action is, and making it the next step",
+    "Setting a level where an item has notes but none"
   ],
   "steps": [
     {
@@ -25,6 +27,13 @@
       "route": "/deals/00000000-0000-4000-8000-000000000071",
       "target": "deal-next-best-action",
       "text": "The deal note's next best action is at the top of Overview, beside Next step. Make it the next step copies it there, where it gets a due date and a reminder.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/deals/00000000-0000-4000-8000-000000000071?tab=meddpicc",
+      "target": "meddpicc-identify_pain-set-level",
+      "text": "Pain has notes, filled in from Dana's call, but no level. Writing doesn't set a level and only you do, so moves that ask for Pain held. One click sets it to Identified, and Beacon AI now reads what the CRM filled in too.",
       "action": "next"
     }
   ]

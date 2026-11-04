@@ -144,3 +144,36 @@ async def test_each_morning_reads_again_only_the_deals_whose_notes_changed(monke
     assert await digest.refresh(db_session, gates, ago()) == 0 and len(fake.calls) == 1
     deal = await db_session.get(DealRecord, changed, populate_existing=True)
     assert readiness.read_of(deal.qualification)[1]["champion"]["supports"] == 2
+
+
+async def test_the_read_sees_what_the_crm_filled_in_so_an_item_it_filled_isnt_read_as_empty(monkeypatch, db_session):
+    """P0, 4 Nov: Pain filled in by an accepted MEDDPICC task (a summary and evidence, no rep note) was read as backing nothing."""
+    ae, _, account = await _scene(db_session)
+    filled = {"meddpicc": {"identify_pain": 1}, "meddpicc_details": {"identify_pain": {
+        "summary": "Onboarding takes 90 days and costs two hires a year.", "evidence": "\"we lose a quarter per customer\"",
+        "contact": {"name": "Dana Lee", "title": "VP Services"}, "updated_at": ago(hours=3).isoformat(), "auto_applied": True,
+    }}}  # fmt: skip
+    deal_id = await make_deal(db_session, account, name="Filled", stage="demo_scheduled", assigned_to_id=ae, qualification=filled)
+    fake = FakeAi({"identify_pain": {"supports": 1, "why": "Dana said onboarding takes 90 days.", "sources": ["Filled in by the CRM"]}})
+    monkeypatch.setattr(ai, "claude_client", lambda: fake)
+    assert await evidence.read(db_session, await db_session.get(DealRecord, deal_id), ago(hours=1), user_id=ae) is None
+    await db_session.commit()
+    [call] = fake.calls
+    asked = call["messages"][0]["content"]
+    assert "Filled in by the CRM" in asked and "Onboarding takes 90 days" in asked and "we lose a quarter" in asked and "Dana Lee, VP Services" in asked
+    deal = await db_session.get(DealRecord, deal_id, populate_existing=True)
+    [pain] = readiness.check(deal.qualification, {"identify_pain": 1})
+    assert pain.ok  # Demo done's Pain at Identified: the AE's level and the read both reach it
+
+
+async def test_the_morning_also_reads_demo_scheduled_deals_so_the_move_to_demo_done_is_current(monkeypatch, db_session):
+    ae, _, account = await _scene(db_session)
+    note = {"meddpicc": {"identify_pain": 1}, "meddpicc_details": {"identify_pain": {"notes": "Dana: go-lives take a quarter.", "updated_at": ago(days=1).isoformat()}}}
+    deal_id = await make_deal(db_session, account, name="Booked", stage="demo_scheduled", assigned_to_id=ae, qualification=note)
+    fake = FakeAi({"identify_pain": {"supports": 1, "why": "Dana said go-lives take a quarter.", "sources": ["Rep's note"]}})
+    monkeypatch.setattr(ai, "claude_client", lambda: fake)
+    gates = await readiness.load(db_session)
+    assert await digest.refresh(db_session, gates, ago()) == 1
+    assert (await digest.pending_by_owner(db_session, gates)) == {}  # read, but nobody's reminded about Demo scheduled deals
+    deal = await db_session.get(DealRecord, deal_id, populate_existing=True)
+    assert readiness.check(deal.qualification, {"identify_pain": 1})[0].ok

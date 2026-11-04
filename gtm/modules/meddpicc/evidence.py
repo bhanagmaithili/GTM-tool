@@ -85,12 +85,23 @@ def _part(header: str, text: Any) -> str | None:
     return f"[{header}]\n{words[:PART_CHARS]}" if words else None
 
 
+def _filled(detail: dict[str, Any]) -> str | None:
+    """What the CRM itself wrote on an item (an accepted MEDDPICC task): its summary, the evidence quoted and who said it. The
+    deal's MEDDPICC shows it as the item's text, so the read must see it too, or the item looks filled in and the read says
+    the notes back nothing."""
+    contact = detail.get("contact") if isinstance(detail.get("contact"), dict) else {}
+    who = ", ".join(str(contact[key]) for key in ("name", "title") if contact.get(key))
+    said = [str(detail.get("summary") or "").strip(), f"Evidence: {detail['evidence']}" if detail.get("evidence") else "", f"From: {who}" if who else ""]
+    return " ".join(part for part in said if part) or None
+
+
 async def inputs(session: AsyncSession, deal: DealRecord, now: datetime) -> str:
     """Everything the read looks at, newest first, as one text. Its hash is the read's key."""
     built = await context.for_deal(session, deal.id, now) or {}
     parts: list[str | None] = []
     notes = notes_of(deal.qualification)
     parts += [_part(f"Rep's note on {LABELS[field]}, {str(detail.get('updated_at') or '')[:10]}", detail.get("notes")) for field, detail in notes.items()]
+    parts += [_part(f"Filled in by the CRM from a call or email, on {LABELS[field]}, {str(detail.get('updated_at') or '')[:10]}", filled) for field, detail in notes.items() if (filled := _filled(detail))]
     state = await session.get(DealStateRecord, deal.id)
     if state is not None:
         parts.append(_part(f"Deal Assistant brief, {state.brief_at:%Y-%m-%d}" if state.brief_at else "Deal Assistant brief", state.brief))
