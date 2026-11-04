@@ -1,7 +1,7 @@
 """LinkedIn history import (spec 48.3): each rep's imports, the dedupe keys, test results and the opt-out review on a prospect.
 
 Revision ID: 269
-Revises: 264
+Revises: 268
 Create Date: 2026-11-04
 
 The switch starts off (linkedin_send_settings.settings.history_enabled). Nothing is imported until an admin turns it on and an
@@ -16,7 +16,7 @@ from alembic import op
 from sqlalchemy.dialects.postgresql import UUID
 
 revision = "269"
-down_revision = "264"
+down_revision = "268"
 branch_labels = None
 depends_on = None
 
