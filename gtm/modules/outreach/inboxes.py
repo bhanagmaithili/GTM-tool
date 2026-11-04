@@ -96,7 +96,7 @@ async def overview(session: AsyncSession, actor: Actor, now: datetime) -> Inboxe
     mine = sum(1 for inbox, _ in rows if inbox.user_id == actor.user_id and inbox.status not in NOT_IN_USE)
     mains = await own_mailbox.main_addresses(session, [inbox.user_id for inbox, _ in rows if limits.is_alias(inbox)])
     return InboxesOverview(
-        connect_blocked=blocked_reason(actor, outreach, mine), max_inboxes=int(outreach["inboxes_per_rep"]), default_cap=int(outreach["inbox_cap"]), domains=list(outreach["domains"]), warmed_domains=list(outreach.get("warmed_domains") or []), is_admin=actor.is_admin, inboxes=[_view(inbox, owner, actor, outreach, now, today, mains) for inbox, owner in rows],
+        connect_blocked=blocked_reason(actor, outreach, mine), max_inboxes=int(outreach["inboxes_per_rep"]), default_cap=int(outreach["inbox_cap"]), domains=list(outreach["domains"]), warmed_domains=list(outreach.get("domains") or []), is_admin=actor.is_admin, inboxes=[_view(inbox, owner, actor, outreach, now, today, mains) for inbox, owner in rows],
     )  # fmt: skip
 
 
@@ -173,7 +173,9 @@ async def finish_connect(session: AsyncSession, gmail: Gmail, code: str | None, 
 
 
 def already_warmed(domain: str, outreach: dict[str, Any]) -> bool:
-    listed = {str(item).lower() for item in outreach.get("warmed_domains") or []}
+    """Every outreach domain counts as warmed (Rakesh, 4 Nov: "assume all the outreach domains are already warmed"): a new inbox or
+    alias on one sends from day one, and still climbs the ramp to its cap."""
+    listed = {str(item).lower() for item in outreach.get("domains") or []}
     return domain.lower() in listed or (root_domain(domain) or "") in listed
 
 
