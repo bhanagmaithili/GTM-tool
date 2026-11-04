@@ -8,7 +8,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
-from gtm.modules.outreach import capacity, settings as outreach_settings_module
+from gtm.modules.outreach import capacity, fit_hold, settings as outreach_settings_module
 from gtm.modules.outreach import system_tasks
 from gtm.modules.outreach.schemas import CampaignStart, FinishedCampaign, StartCampaign, StartContact, StartResult, TemplateOption
 from gtm.modules.outreach.system_tasks import tasks
@@ -135,10 +135,13 @@ async def release_queued(session: AsyncSession, now: datetime) -> int:
         await session.commit()
         return 0
     conf = await engine.settings(session)
+    # A Not a fit account or a rejected person waits, and its slot goes to the next: starting it would only make held steps.
+    # It's never ended for the rep, and it starts as usual once that's undone (fit_hold).
+    held = await fit_hold.notes_for(session, [enrollment.id for enrollment in rows])
     released = 0
     full: set[uuid.UUID | None] = set()
     for enrollment in rows:
-        if enrollment.sender_id in full:
+        if enrollment.sender_id in full or enrollment.id in held:
             continue
         if enrollment.sender_id is None or await capacity.room_today(session, enrollment.sender_id, conf, now) <= 0:
             full.add(enrollment.sender_id)

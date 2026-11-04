@@ -14,7 +14,7 @@ from gtm.modules.linkedin_send import settings as linkedin_settings, views as li
 from gtm.modules.linkedin_send import verify as linkedin_verify
 from gtm.modules.outreach import campaign, capacity, delivery, draft_check, fit_hold, meeting_note, own_mailbox, pauses, replies
 from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord
-from gtm.modules.outreach.schemas import DraftAccount, DraftCard, DraftContact, DraftDetail, MessageCheck, ReviewPage, SendingFrom
+from gtm.modules.outreach.schemas import DraftAccount, DraftCard, DraftContact, DraftDetail, MessageCheck, ReviewPage, SendingFrom, WaitingHeld
 from gtm.modules.outreach.vocabulary import CHANNEL_LABELS, EMAIL_CHANNELS, OPEN_DRAFT, REPLY_CHANNELS, REPLY_KEY, SHOWN_UPCOMING, WRITTEN_CHANNELS
 from gtm.modules.prospect_runs import email_views
 from gtm.modules.prospect_runs.email_schemas import EmailCheck
@@ -159,13 +159,16 @@ async def build(session: AsyncSession, actor: Actor, rep_id: uuid.UUID | None, t
             groups["upcoming"].append(card)
     # What's going next comes first, and anything with no time yet comes last.
     groups["approved"].sort(key=lambda card: (card.scheduled_for is None, card.scheduled_for or now))
-    waiting = await session.scalar(select(func.count()).select_from(_e).where(_e.sender_id == rep, workspace.mine(_e.workspace), _e.status == "queued")) or 0
+    queued = (await session.execute(select(_e.id, ProspectRecord, AccountRecord.name).join(ProspectRecord, ProspectRecord.id == _e.contact_id).outerjoin(AccountRecord, AccountRecord.id == ProspectRecord.company_id).where(_e.sender_id == rep, workspace.mine(_e.workspace), _e.status == "queued"))).all()
+    stuck = await fit_hold.notes_for(session, [row[0] for row in queued])
+    waiting = len(queued) - len(stuck)
+    waiting_held = [WaitingHeld(contact_id=person.id, name=person.name, account=account, note=fit_hold.reason(stuck[enrollment_id])) for enrollment_id, person, account in queued if enrollment_id in stuck]
     conf = await engine.settings(session)
     able = await capacity.daily_capacity(session, rep, conf, now)
     return ReviewPage(
         paused=await pauses.open_for_rep(session, rep), reply_decisions=await replies.for_rep(session, rep),
         rep=PersonRef(id=person.id, name=person.name), can_choose_rep=actor.is_admin, starts=await campaign.starts_for(session, actor, rep), finished=await campaign.finished_for(session, rep), replies=groups["replies"], due_today=groups["due_today"], overdue=groups["overdue"],
-        approved=groups["approved"], upcoming=groups["upcoming"][:SHOWN_UPCOMING], sent_today=[_card(row, totals, sends, None, going) for row in sent], waiting_for_watchtower=groups["watchtower"], needs_you=groups["needs_you"], watchtower_on=await linkedin_settings.sending_on(session, rep), verify_mark_sent=await linkedin_verify.is_on(session), waiting_for_room=waiting, inbox_note=None if able else "None of these inboxes can send today, so emails and new campaigns wait. Connect one or check its warm-up in Settings → My outreach inboxes.",
+        approved=groups["approved"], upcoming=groups["upcoming"][:SHOWN_UPCOMING], sent_today=[_card(row, totals, sends, None, going) for row in sent], waiting_for_watchtower=groups["watchtower"], needs_you=groups["needs_you"], watchtower_on=await linkedin_settings.sending_on(session, rep), verify_mark_sent=await linkedin_verify.is_on(session), waiting_for_room=waiting, waiting_held=waiting_held, inbox_note=None if able else "None of these inboxes can send today, so emails and new campaigns wait. Connect one or check its warm-up in Settings → My outreach inboxes.",
     )  # fmt: skip
 
 

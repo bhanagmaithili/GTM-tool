@@ -143,6 +143,14 @@ class StartContact(BaseModel):
     note: str | None
 
 
+class WaitingHeld(BaseModel):
+    """A campaign waiting for room that won't start: the account is Not a fit, or the person was rejected."""
+    contact_id: uuid.UUID
+    name: str | None
+    account: str | None
+    note: str = Field(description="Why it won't start, in the rep's words.")
+
+
 class CampaignStart(BaseModel):
     task_id: uuid.UUID
     company_id: uuid.UUID
@@ -262,6 +270,7 @@ class ReviewPage(BaseModel):
     watchtower_on: bool = Field(False, description="Watchtower sends this rep's LinkedIn steps once they're approved.")
     verify_mark_sent: bool = Field(False, description="Mark sent on LinkedIn waits for Watchtower to find it (the LinkedIn sending switch).")
     waiting_for_room: int = Field(description="People waiting for room in this rep's day.")
+    waiting_held: list[WaitingHeld] = Field(default_factory=list, description="Waiting campaigns that won't start until Not a fit is undone or the person restored. They're never ended for the rep.")
     inbox_note: str | None = Field(None, description="Why this rep's campaign email can't go, when none of their inboxes can send.")
 
 

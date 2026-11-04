@@ -110,8 +110,9 @@ async def stop_now(session: AsyncSession, enrollment: EnrollmentRecord, settings
     account = await session.get(AccountRecord, contact.company_id)
     if account is None or account.deleted_at is not None:
         return "account_disabled"
-    status = (account.account_status or "").lower()
-    if status in INACTIVE_STATUSES and (status == ACCOUNT_DND or enrollment.id not in await let_past(session, [enrollment.id], SET_ASIDE)):
+    # Not a fit never ends a campaign by itself (Rakesh, 4 Nov): each step is held with a note when it comes due (outreach/fit_hold.py),
+    # and ending it is the rep's call. An account that mustn't be contacted at all still ends it.
+    if (account.account_status or "").lower() == ACCOUNT_DND:
         return "account_disabled"
     since = enrollment.enrolled_at
     stops = {**settings, **((sequence.settings or {}) if sequence else {})}

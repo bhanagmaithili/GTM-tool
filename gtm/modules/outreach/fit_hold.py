@@ -40,6 +40,12 @@ def note_for(contact: Any, account: Any) -> str | None:
     return None
 
 
+def reason(note: str) -> str:
+    """The note without what to do about a step, for a campaign that hasn't started: "Acme is marked Not a fit." """
+    words = note.removeprefix(NOTE_START).removesuffix(NOTE_END)
+    return words[:1].upper() + words[1:]
+
+
 async def notes_for(session: AsyncSession, enrollment_ids: Collection[uuid.UUID]) -> dict[uuid.UUID, str]:
     """For each of these enrollments that must not send, why. One query, for a page or a queue."""
     if not enrollment_ids:

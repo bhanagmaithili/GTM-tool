@@ -20,6 +20,7 @@ import { DraftRow } from "./DraftRow";
 import { PausedCampaigns } from "./PausedCampaigns";
 import { ReplyDecisions } from "./ReplyDecisions";
 import { leftIn, nextAfter, workOrder } from "./reviewOrder";
+import { WaitingHeldList } from "./WaitingHeldList";
 
 const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -213,6 +214,7 @@ export default function ReviewSendPage() {
             <CampaignStarts starts={data.starts} onChanged={refresh} />
             <PausedCampaigns paused={data.paused} onChanged={refresh} />
             {data.waiting_for_room ? <p className="text-xs text-fg-muted">{formatNumber(data.waiting_for_room)} waiting for room in your day. They start on their own as your inboxes free up.</p> : null}
+            <WaitingHeldList held={data.waiting_held} />
             {through && done.size ? (
               <p role="status" className="rounded-md border border-line bg-surface-overlay px-3 py-2 text-sm text-fg">
                 You&apos;re through this list: {formatNumber(done.size)} done, {formatNumber(left)} left.
