@@ -66,6 +66,12 @@ async def apply_contact_update(
 
     # Not a Contact column — pulled out before the generic setattr loop below.
     cadence_task_id = update_data.pop("cadence_task_id", None)
+    # A wrong number is about the phone, not the person (Rakesh, 4 Nov): a call logged with it never changes their status, whatever
+    # an older screen or a workspace setting sent, so it can't make them DND. apply_call_disposition_effects marks the phone invalid.
+    from gtm.modules.prospects.vocabulary import WRONG_NUMBER
+
+    if update_data.get("call_disposition") == WRONG_NUMBER:
+        update_data.pop("account_status", None)
     previous_call_disposition = contact.call_disposition
     previous_sdr_id = contact.sdr_id
     previous_ae_id = contact.assigned_to_id
@@ -93,6 +99,11 @@ async def apply_contact_update(
     # A new number hasn't been shown to be wrong. The classic model has no phone_status field.
     if contact.phone != previous_phone:
         await session.execute(text("UPDATE contacts SET phone_status = 'unknown' WHERE id = :id"), {"id": contact.id})
+        from gtm.modules.outreach import system_tasks
+        from gtm.modules.prospects.vocabulary import new_number_key
+        from gtm.platform.types import utc_now_naive
+
+        await system_tasks.close(session, now=utc_now_naive(), status="completed", system_key=new_number_key(contact.id))
 
     company = await _contact_company(session, user, contact)
     # If the rep updated the phone (or the contact still has no timezone),

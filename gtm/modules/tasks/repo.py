@@ -12,6 +12,7 @@ from sqlalchemy.orm import aliased
 
 from gtm.modules.prospects import zone_trust
 from gtm.modules.accounts.vocabulary import REVIEW_STATUS_ACTION
+from gtm.modules.prospects.vocabulary import NEW_NUMBER_ACTION
 from gtm.modules.meetings.work import customer_only_accounts
 from gtm.modules.outreach.vocabulary import TASK_SOURCE
 from gtm.modules.tasks.schemas import TaskComment, TaskItem, TaskProspect, TaskRecord, TaskStep
@@ -50,8 +51,8 @@ OPEN = "open"
 DONE = ("completed", "dismissed")
 PRIORITY_RANK = case((tasks.c.priority == "high", 0), (tasks.c.priority == "medium", 1), else_=2)
 # What the agents and the migration leave for a person, which no other page lists: a commitment made on a deal, someone
-# to follow up personally, an agency account to revisit. A campaign's own decisions stay on Review & send.
-FOR_A_PERSON = ("deal_commitment", "follow_up_personally", "revisit_agency_account", "linkedin_not_sent", REVIEW_STATUS_ACTION)
+# to follow up personally, an agency account to revisit, a new number to find. A campaign's own decisions stay on Review & send.
+FOR_A_PERSON = ("deal_commitment", "follow_up_personally", "revisit_agency_account", "linkedin_not_sent", REVIEW_STATUS_ACTION, NEW_NUMBER_ACTION)
 POST_SALE_KEY = "deal_closed_won"
 
 

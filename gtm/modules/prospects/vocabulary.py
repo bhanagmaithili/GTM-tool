@@ -63,6 +63,16 @@ SEQUENCE_STATUSES = register(ENTITY, "sequence_status", [
 #   books_meeting                     a meeting was booked on the call;
 #   status_<value>                    the prospect status it sets (a booked meeting is never downgraded,
 #                                     and Not interested or DND only move to a booked meeting).
+# A wrong number is about the phone, not the person (Rakesh, 4 Nov): it marks only that phone invalid, and no workspace setting
+# can make it set a status, so it never makes anyone DND or do not contact.
+WRONG_NUMBER = "invalid_number_wrong_number"
+STATUS_GROUP = "Sets the prospect's status to"
+# What it asks for instead: a task for their rep to find the right number, closed once the number changes.
+NEW_NUMBER_ACTION = "find_new_number"
+
+
+def new_number_key(contact_id: object) -> str:
+    return f"new_number:{contact_id}"
 CALL_OUTCOMES = register(ENTITY, "call_disposition", [
     O(value="demo_scheduled_booked", label="Demo Scheduled/Booked", color="green", hint="They agreed to a demo; the deal suggestion follows",
       flags={"status_meeting_booked": True, "positive": True, "spoke": True, "books_meeting": True}),
@@ -87,7 +97,7 @@ CALL_OUTCOMES = register(ENTITY, "call_disposition", [
     O(value="invalid_number_wrong_number", label="Invalid Number/Wrong Number", color="red", hint="Fix the number before calling again",
       flags={"no_contact": True}),
     O(value="hang_up", label="Hung-up", color="amber", hint="They hung up before you could talk", flags={"no_contact": True}),
-], FieldMeta(title="Call dispositions", description="What happened on a call, as the call screen offers it. Each one decides where it's grouped, the call outcome it suggests and the prospect status it sets.", fixed=True, groups=(FlagGroup("Shown under", {"positive": "Positive", "negative": "Negative", "no_contact": "No contact"}, single=True, none="Follow-up"), FlagGroup("Suggests the call outcome", {"spoke": "Connected", "callback": "Callback"}, single=True, none="No answer"), FlagGroup("Sets the prospect's status to", {f"status_{o.value}": o.label for o in STATUSES}, single=True, none="Leave it as it is", help="A booked meeting is never downgraded, and Not interested or DND only move to a booked meeting."), FlagGroup("Follow-up", {"follow_up": "Asks for a follow-up date and creates a reminder"}), FlagGroup("Meeting", {"books_meeting": "Counts as a meeting booked on the call"}))))  # fmt: skip
+], FieldMeta(title="Call dispositions", description="What happened on a call, as the call screen offers it. Each one decides where it's grouped, the call outcome it suggests and the prospect status it sets.", fixed=True, groups=(FlagGroup("Shown under", {"positive": "Positive", "negative": "Negative", "no_contact": "No contact"}, single=True, none="Follow-up"), FlagGroup("Suggests the call outcome", {"spoke": "Connected", "callback": "Callback"}, single=True, none="No answer"), FlagGroup(STATUS_GROUP, {f"status_{o.value}": o.label for o in STATUSES}, single=True, none="Leave it as it is", help="A booked meeting is never downgraded, and Not interested or DND only move to a booked meeting."), FlagGroup("Follow-up", {"follow_up": "Asks for a follow-up date and creates a reminder"}), FlagGroup("Meeting", {"books_meeting": "Counts as a meeting booked on the call"})), closed=((WRONG_NUMBER, STATUS_GROUP),)))  # fmt: skip
 
 LINKEDIN_STATUSES = register(ENTITY, "linkedin_status", [
     O(value="sent", label="Sent", color="amber", hint="You sent a connection request"),
