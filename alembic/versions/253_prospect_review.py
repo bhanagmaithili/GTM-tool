@@ -1,7 +1,7 @@
 """Prospect review before assign (spec 51): an ICP verdict on the account, who decides a waiting prospect, retries, Not a fit.
 
 Revision ID: 253
-Revises: 267
+Revises: 264
 Create Date: 2026-11-04
 
 - ``companies`` gains the account's own verdict (icp_verdict, icp_motion, icp_tier, icp_reason, icp_checked_at/by) and
@@ -24,7 +24,7 @@ from alembic import op
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 
 revision = "253"
-down_revision = "267"
+down_revision = "264"
 branch_labels = None
 depends_on = None
 
