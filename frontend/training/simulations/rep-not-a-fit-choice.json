@@ -1,0 +1,55 @@
+{
+  "id": "rep-not-a-fit-choice",
+  "title": "Not a fit: this person or the whole account",
+  "personas": [
+    "ae",
+    "sdr"
+  ],
+  "feature": "prospects",
+  "spec_sections": [
+    "P0"
+  ],
+  "release": "v4.34-p0accounts",
+  "version": "v4.34-p0accounts",
+  "duration_min": 2,
+  "sandbox": "prospects_v1",
+  "routes": [
+    "/prospects"
+  ],
+  "summary": "Not a fit asks whether it's the person or the whole account, and why. A whole account goes to Annie. Campaigns are only stopped with Pause. CEOs have their own view, and owners come from the account.",
+  "learned": [
+    "Mark a person or a whole account Not a fit",
+    "Stop campaigns with Pause, not Not a fit",
+    "Find CEOs in their own view",
+    "Change owners on the account"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/prospects",
+      "target": "prospects-views",
+      "text": "There's a new CEOs view here. CEOs (CEO or Chief Executive in their title) are never ticked or added to a campaign by themselves; you add one by hand when you mean to.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "On a prospect waiting for review, Not a fit now asks: just this person, or the whole account? Then why, in a few words.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "text": "Just the person: they're rejected with your reason. The whole account: everyone there is rejected, and the account goes to Annie, who reassigns it or drops it. You can also pick several accounts on Accounts and use Mark not fit.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "text": "Not a fit never ends a campaign. Steps are held, so nothing more goes. To stop campaigns, use Pause: it asks for this prospect or the whole account and a reason, and Annie reviews it.",
+      "action": "next"
+    },
+    {
+      "id": "s5",
+      "text": "A prospect's AE and SDR are the account's now. Change them on the account, and every prospect there follows.",
+      "action": "next"
+    }
+  ]
+}

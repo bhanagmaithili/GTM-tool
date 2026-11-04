@@ -1,0 +1,55 @@
+{
+  "id": "annie-p0-accounts",
+  "title": "Accounts reps marked not a fit, and older accounts into the backlog",
+  "personas": [
+    "annie",
+    "admin"
+  ],
+  "feature": "sourcing",
+  "spec_sections": [
+    "P0"
+  ],
+  "release": "v4.34-p0accounts",
+  "version": "v4.34-p0accounts",
+  "duration_min": 2,
+  "sandbox": "older_accounts_v1",
+  "routes": [
+    "/sales-sourcing"
+  ],
+  "summary": "A new tab lists accounts reps marked not a fit, to reassign or drop. Approving an older account keeps it in the Account Backlog while prospecting runs, and you pick its AE and SDR there. Nudge tells an account's owners to look again.",
+  "learned": [
+    "Reassign or drop an account a rep marked not a fit",
+    "Pick an approved account's AE and SDR in the backlog",
+    "Nudge an account's current owners"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sales-sourcing",
+      "target": "older-accounts-tab",
+      "text": "Next to Older accounts to review there's a new tab: Marked not a fit by reps. Each row says who marked it, when and why.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "Reassign undoes Not a fit (its people come back, and held steps go back to their rep) and gives it the AE and SDR you pick, who are told. Drop keeps it Not a fit and takes it off everyone's list.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "target": "older-approve-0",
+      "text": "Approve no longer makes an account disappear. It goes to the Account Backlog as Prospecting underway, and you pick its AE and SDR right there, with a suggestion.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "text": "When prospecting finishes, the account and all its prospects go to the AE and SDR you picked, and they're told a new account has been assigned to them. If you haven't picked yet, it waits in the backlog for you.",
+      "action": "next"
+    },
+    {
+      "id": "s5",
+      "text": "Nudge tells an account's current AE and SDR to look at it again, with its signal, without changing owners. Someone who has left isn't told, and the dialog says so.",
+      "action": "next"
+    }
+  ]
+}
