@@ -226,7 +226,7 @@ export default function ReviewSendPage() {
                 ) : null}
               </p>
             ) : null}
-            <Section title="Needs you" count={data.needs_you?.length ?? 0} hint="These can't go without you.">
+            <Section title="Needs you" count={data.needs_you?.length ?? 0} hint="These can't go without you." tour="review-needs-you">
               {data.needs_you?.map((card) => row(card))}
             </Section>
             <Section title="Replies to answer" count={data.replies.length} tour="review-replies">

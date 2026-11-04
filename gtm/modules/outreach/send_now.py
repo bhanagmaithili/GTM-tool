@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.linkedin_send import settings as linkedin_settings
 from gtm.modules.linkedin_send.models import LinkedInSendItemRecord
-from gtm.modules.outreach import actions, delivery, inbox_limits as limits, own_mailbox
+from gtm.modules.outreach import actions, delivery, fit_hold, inbox_limits as limits, own_mailbox
 from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord
 from gtm.modules.outreach.placing import sticky_inbox
 from gtm.modules.outreach.vocabulary import EMAIL_CHANNELS, LINKEDIN_CHANNELS, REPLY_CHANNELS
@@ -113,6 +113,9 @@ async def send(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, *, appr
     if approve and draft.status == "draft":
         await actions.approve(session, actor, draft_id, now)
         draft, enrollment = await actions._draft(session, actor, draft_id)
+    if draft.reason_code == fit_hold.CODE or (draft.status in ("approved", "scheduled") and await fit_hold.hold_if_due(session, draft, now)):
+        await session.commit()
+        raise Unprocessable(draft.reason_text or fit_hold.PERSON_NOTE)
     if draft.status not in ("approved", "scheduled") or draft.claimed_at is not None or delivery.of_draft(draft) == delivery.NEEDS_YOU:
         raise Unprocessable("Only an approved step that's waiting to go can be sent now.")
     if draft.channel in EMAIL_CHANNELS:

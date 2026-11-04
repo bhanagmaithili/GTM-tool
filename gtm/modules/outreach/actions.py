@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.linkedin_send import queue as linkedin_queue, settings as linkedin_settings
 from gtm.modules.linkedin_send import verify
-from gtm.modules.outreach import delivery, draft_check, drafter, inbox_limits, linkedin_touch, making, own_mailbox, page, sender, system_tasks, tone_read, touches
+from gtm.modules.outreach import delivery, draft_check, drafter, fit_hold, inbox_limits, linkedin_touch, making, own_mailbox, page, sender, system_tasks, tone_read, touches
 from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord
 from gtm.modules.outreach.schemas import BulkApprove, BulkResult, BulkSkipped, DraftCard, DraftDetail, DraftEdit, ManualSend, RegenerateDraft, ToneReadResult
 from gtm.modules.outreach.vocabulary import CONNECT_NOTE_LIMIT, EMAIL_CHANNELS, LINKEDIN_CHANNELS, MAX_LINKS, REPLY_EMAIL, WRITTEN_CHANNELS, link_count
@@ -84,6 +84,9 @@ async def _approve(session: AsyncSession, actor: Actor, draft: OutreachDraftReco
     draft.opened_at = draft.opened_at or now
     if draft.signal_id:
         await system_tasks.close(session, now=now, status="completed", system_key=f"signal_touch:{draft.id}")
+    # Approving is theirs to do, but it never sends to a Not a fit account or a rejected person: the card says so in Needs you.
+    if await fit_hold.hold_if_due(session, draft, now):
+        return
     await linkedin_queue.on_approved(session, draft, actor.user_id, now, marked_by_rep=marked_by_rep)
 
 

@@ -15,7 +15,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.outreach import message_check
+from gtm.modules.outreach import fit_hold, message_check
 from gtm.modules.sequences import engine, rules, timing
 from gtm.modules.sequences.merge import label, render
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, SequenceRecord, SettingsRecord, StepRecord
@@ -90,6 +90,9 @@ async def claim_due(session: AsyncSession, *, limit: int = 25) -> list[SendJob]:
     for run, enrollment, sequence in rows:
         if len(jobs) >= limit:
             break
+        if (note := await fit_hold.note_of(session, enrollment.id)) is not None:
+            await needs_you(session, run, enrollment, note)
+            continue
         if (reason := await rules.stop_now(session, enrollment, conf)) is not None:
             await engine.end(session, enrollment, reason, now=now)
             continue

@@ -21,6 +21,8 @@ export interface NeedsYouStep {
 
 // When the words are the problem, they can change them before it goes again.
 const WORDS_PROBLEM = new Set(["note_too_long", "note_limit"]);
+// A Not a fit account or a rejected person: nothing goes to them, by hand either, so it's Skip (or end the campaign).
+const NOT_TO_SEND = "not_a_fit";
 
 /** Retry, Do it by hand or Skip (spec 40.6). Retry and by hand are sending, so an out-of-date Watchtower stops them. */
 export function NeedsYouActions({ step, onDone }: { step: NeedsYouStep; onDone: () => void }) {
@@ -58,14 +60,20 @@ export function NeedsYouActions({ step, onDone }: { step: NeedsYouStep; onDone: 
     setAsking(true);
   };
 
+  const held = step.reason_code === NOT_TO_SEND;
+
   return (
     <>
-      <Button size="sm" variant="primary" disabled={busy} onClick={() => (step.reason_code && WORDS_PROBLEM.has(step.reason_code) ? setEditing(step.body ?? "") : retry())}>
-        <RefreshCw aria-hidden className="size-3.5" /> Retry
-      </Button>
-      <Button size="sm" disabled={busy} onClick={byHand}>
-        Do it by hand <ExternalLink aria-hidden className="size-3" />
-      </Button>
+      {held ? null : (
+        <>
+          <Button size="sm" variant="primary" disabled={busy} onClick={() => (step.reason_code && WORDS_PROBLEM.has(step.reason_code) ? setEditing(step.body ?? "") : retry())}>
+            <RefreshCw aria-hidden className="size-3.5" /> Retry
+          </Button>
+          <Button size="sm" disabled={busy} onClick={byHand}>
+            Do it by hand <ExternalLink aria-hidden className="size-3" />
+          </Button>
+        </>
+      )}
       <Button size="sm" variant="ghost" disabled={busy} onClick={() => void act(() => (task ? skipOutreachTask(step.id) : skipOutreachStep(step.id)), "It wasn't skipped")}>
         <SkipForward aria-hidden className="size-3.5" /> Skip
       </Button>

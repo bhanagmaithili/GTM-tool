@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.gmail import Gmail, GmailError, build_raw
 from gtm.integrations.google_workspace import GoogleError
-from gtm.modules.outreach import alias_send, delivery, draft_check, inbox_health, inbox_limits as limits, main_mailbox, own_mailbox, send_now
+from gtm.modules.outreach import alias_send, delivery, draft_check, fit_hold, inbox_health, inbox_limits as limits, main_mailbox, own_mailbox, send_now
 from gtm.modules.outreach import touches
 from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord, SendAttemptRecord
 from gtm.modules.outreach.placing import PERSONAL, last_sent, plan, sticky_inbox  # noqa: F401  callers reach these through the sender
@@ -105,6 +105,9 @@ async def _prepare(session: AsyncSession, inbox: OutreachInboxRecord | own_mailb
     # An answer to a reply isn't a campaign step. Their campaign can be waiting or over, and the rep has still chosen to send it.
     answering = draft.channel == REPLY_EMAIL
     if enrollment is None or (enrollment.status != "active" and not answering):
+        return None
+    # Held before the stop rules, which would end the campaign: that's the rep's to do.
+    if not answering and await fit_hold.hold_if_due(session, draft, now):
         return None
     if not answering and (reason := await rules.stop_now(session, enrollment, conf)) is not None:
         await engine.end(session, enrollment, reason, now=now)
@@ -324,6 +327,7 @@ async def run_sends(sessions: Any, gmail: Gmail, now: datetime, tokens: Any = No
     async with sessions() as session:
         expired = await _expire_claims(session, now)
         await _release_fixed(session, now)
+        await fit_hold.release(session, now)
         await _activate_ready(session, now)
         placed = await plan(session, now)
         await session.commit()
