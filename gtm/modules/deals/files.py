@@ -6,7 +6,7 @@ Replying sends through the rep's own Gmail and uploads go through the classic
 from __future__ import annotations
 
 import uuid
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 from sqlalchemy import Integer, String, Text, column, select, table
@@ -26,7 +26,13 @@ _documents = table(
     "deal_documents",
     column("id", UUID), column("deal_id", UUID), column("filename", String), column("content_type", String),
     column("size_bytes", Integer), column("uploaded_by_name", String), column("created_at"), column("source", String),
-    column("drive_file_id", String), column("drive_web_view_link", Text),
+    column("drive_file_id", String), column("drive_web_view_link", Text), column("archived_at"), column("archived_by_name", String),
+    column("offloaded_at"),
+)  # fmt: skip
+_sources = table(
+    "deal_document_sources",
+    column("document_id", UUID), column("kind", String), column("activity_id", UUID), column("from_addr", String), column("from_name", String),
+    column("filename", String), column("at"),
 )  # fmt: skip
 
 PREVIEW = 300
@@ -55,6 +61,16 @@ class EmailThread(BaseModel):
     messages: list[EmailMessage]
 
 
+class DocumentSource(BaseModel):
+    kind: Literal["email", "upload", "drive"]
+    by: str | None = Field(description="Who sent the email, or who uploaded or linked it.")
+    from_addr: str | None
+    filename: str = Field(description="The name it had there; the same file can come under two names.")
+    email_id: uuid.UUID | None = Field(description="The email it came on (an activity on this deal), to open it.")
+    email_subject: str | None
+    at: UtcDatetime
+
+
 class DealDocument(BaseModel):
     id: uuid.UUID
     filename: str
@@ -63,6 +79,11 @@ class DealDocument(BaseModel):
     uploaded_by: str | None
     at: UtcDatetime
     drive_link: str | None = Field(description="Set for a Drive file linked by reference; open it in Drive.")
+    from_email: bool = Field(description="It came from the deal's email, not an upload.")
+    archived_at: UtcDatetime | None = None
+    archived_by: str | None = None
+    opens_from_gmail: bool = Field(False, description="An email attachment older than 180 days: its stored copy was taken out and it opens from Gmail.")
+    sources: list[DocumentSource] = Field(description="Every email and upload it came from, newest first.")
 
 
 def _intent(meta: dict[str, Any]) -> str | None:
@@ -97,12 +118,27 @@ async def email_threads(session: AsyncSession, deal_id: uuid.UUID) -> list[Email
     return list(threads.values())
 
 
-async def documents(session: AsyncSession, deal_id: uuid.UUID) -> list[DealDocument]:
-    rows = (await session.execute(select(_documents).where(_documents.c.deal_id == deal_id).order_by(_documents.c.created_at.desc()))).all()
+async def documents(session: AsyncSession, deal_id: uuid.UUID, *, archived: bool = False) -> list[DealDocument]:
+    """The deal's files, newest first: the current ones, or with ``archived`` the ones removed (which can be restored)."""
+    kept = _documents.c.archived_at.isnot(None) if archived else _documents.c.archived_at.is_(None)
+    rows = (await session.execute(select(_documents).where(_documents.c.deal_id == deal_id, kept).order_by(_documents.c.created_at.desc()))).all()
+    seen: dict[uuid.UUID, list[DocumentSource]] = {row.id: [] for row in rows}
+    if seen:
+        found = await session.execute(
+            select(_sources, _activities.c.email_subject).outerjoin(_activities, _activities.c.id == _sources.c.activity_id)
+            .where(_sources.c.document_id.in_(list(seen))).order_by(_sources.c.at.desc())
+        )  # fmt: skip
+        for source in found:
+            seen[source.document_id].append(DocumentSource(
+                kind=source.kind, by=source.from_name or source.from_addr, from_addr=source.from_addr, filename=source.filename,
+                email_id=source.activity_id, email_subject=source.email_subject, at=source.at,
+            ))  # fmt: skip
     return [
         DealDocument(
             id=row.id, filename=row.filename, content_type=row.content_type, size_bytes=row.size_bytes,
             uploaded_by=row.uploaded_by_name, at=row.created_at, drive_link=row.drive_web_view_link if row.drive_file_id else None,
+            from_email=row.source == "email", archived_at=row.archived_at, archived_by=row.archived_by_name, opens_from_gmail=row.offloaded_at is not None,
+            sources=seen[row.id],
         )  # fmt: skip
         for row in rows
     ]

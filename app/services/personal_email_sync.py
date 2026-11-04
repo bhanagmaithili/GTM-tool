@@ -41,6 +41,7 @@ from app.services.reply_alerts import reply_key, tell_about_reply
 from app.services.zippy_tagging import BEACON_SENDING_DOMAINS
 from gtm.modules.meetings import notetaker
 from gtm.platform import account_check
+from gtm.modules.deals import documents as deal_documents
 from gtm.modules.deals.stakeholders import add_stakeholder
 from gtm.platform.domains import is_test_prospect
 from app.models.user import User
@@ -647,6 +648,7 @@ async def process_personal_emails(
     *,
     on_message_done: Callable[[EmailMessage, bool], Awaitable[None]] | None = None,
     should_stop: Callable[[], bool] | None = None,
+    fetch_attachment: Callable[[str, str], bytes | None] | None = None,
 ) -> dict:
     """
     Process a batch of EmailMessages fetched from a user's personal inbox.
@@ -654,7 +656,9 @@ async def process_personal_emails(
     Each message commits on its own; a failing message is rolled back, counted
     in ``emails_failed`` and reported to ``on_message_done(msg, ok=False)`` so
     the caller can hold its cursor. ``should_stop`` is checked before each
-    message (the caller's time budget).
+    message (the caller's time budget). ``fetch_attachment(gmail_id, attachment_id)``
+    fetches an attached file's bytes for the deal's Documents; without it, files
+    aren't collected.
 
     Returns summary dict: {activities_created, contacts_created,
                            companies_created, tasks_created, emails_processed,
@@ -667,7 +671,16 @@ async def process_personal_emails(
         "tasks_created": 0,
         "emails_processed": 0,
         "emails_failed": 0,
+        "documents_added": 0,
     }
+    attachment_bytes: dict[tuple[str, str], bytes | None] = {}
+
+    def fetched(gmail_id: str, attachment_id: str) -> bytes | None:
+        """An email filed on two deals fetches each file once."""
+        key = (gmail_id, attachment_id)
+        if key not in attachment_bytes:
+            attachment_bytes[key] = fetch_attachment(gmail_id, attachment_id) if fetch_attachment else None
+        return attachment_bytes[key]
 
     if not messages:
         return stats
@@ -777,6 +790,13 @@ async def process_personal_emails(
         )
         session.add(activity)
         stats["activities_created"] += 1
+        if deal_id and msg.attachments and fetch_attachment is not None:
+            await session.flush()
+            stats["documents_added"] += await deal_documents.from_email(
+                session, [deal_id], msg.attachments, lambda attachment_id: fetched(msg.gmail_id, attachment_id), activity_ids={deal_id: activity.id},
+                message_id=msg.message_id, from_addr=msg.from_addr or None, from_name=msg.from_name or None, at=activity.created_at,
+                mailbox_user_id=sync_user.id, gmail_id=msg.gmail_id, now=datetime.utcnow(),
+            )  # fmt: skip
         if deal_id:
             touched_deal_ids.add(deal_id)
         return True

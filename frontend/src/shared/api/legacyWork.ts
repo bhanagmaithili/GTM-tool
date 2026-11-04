@@ -61,7 +61,7 @@ export function setFollowUp(prospectId: string, at: string | null) {
   return apiFetch<unknown>(`/api/v1/contacts/${prospectId}`, { method: "PUT", body: JSON.stringify({ next_followup_at: at }) });
 }
 
-/** Stored with the deal; 20 MB at most. */
+/** Stored with the deal; 25 MB at most. The same file already on the deal joins its row. */
 export function uploadDealDocument(dealId: string, file: File) {
   const form = new FormData();
   form.append("file", file);
@@ -76,8 +76,13 @@ export function linkDriveDocument(dealId: string, driveFileId: string, filename:
   });
 }
 
-export function deleteDealDocument(dealId: string, documentId: string) {
+/** Archives it: nothing is deleted from a deal, and it can be restored. */
+export function archiveDealDocument(dealId: string, documentId: string) {
   return apiFetch<void>(`/api/v1/deals/${dealId}/documents/${documentId}`, { method: "DELETE" });
+}
+
+export function restoreDealDocument(dealId: string, documentId: string) {
+  return apiFetch<void>(`/api/v1/deals/${dealId}/documents/${documentId}/restore`, { method: "POST" });
 }
 
 /** The stored file, fetched with the session so it can be previewed or saved. */

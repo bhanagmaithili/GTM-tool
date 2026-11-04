@@ -1,32 +1,37 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Download, ExternalLink, FileText, Link2, Trash2, Upload } from "lucide-react";
-import { useRef, useState } from "react";
+import { Link2, Search, Upload } from "lucide-react";
+import { useRef, useState, type DragEvent } from "react";
 
 import { getListDealDocumentsQueryKey, useListDealDocuments } from "@/shared/api/generated/deals/deals";
 import type { DealDocument } from "@/shared/api/generated/model";
-import { deleteDealDocument, downloadDealDocument, linkDriveDocument, uploadDealDocument } from "@/shared/api/legacyWork";
-import { formatRelative } from "@/shared/lib/format";
+import { archiveDealDocument, downloadDealDocument, linkDriveDocument, restoreDealDocument, uploadDealDocument } from "@/shared/api/legacyWork";
 import { useNow } from "@/shared/lib/useNow";
-import { Button, Dialog, EmptyState, Field, Input, Skeleton, Tag, toast } from "@/shared/ui";
-import { driveFileId } from "./driveLink";
+import { Button, EmptyState, Input, Skeleton, Switch, toast } from "@/shared/ui";
+import { DriveLinkDialog, PreviewDialog } from "./DocumentDialogs";
+import { DocumentRow } from "./DocumentRow";
 
-const MAX_BYTES = 20 * 1024 * 1024;
-const INLINE = /^(application\/pdf|image\/|text\/|application\/json)/;
+const MAX_BYTES = 25 * 1024 * 1024;
+// Files come from outside senders' email too, so only types the browser shows without running anything open in place (never HTML or SVG).
+const INLINE = /^(application\/pdf|image\/(png|jpe?g|gif|webp)|text\/(plain|csv))$/;
 
-function size(bytes: number | null): string {
-  if (!bytes) return "";
-  return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+function save(url: string, filename: string) {
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
 }
 
-/** Proposals, MSAs and decks for the deal: uploaded here or linked from Drive. */
-export function DealDocuments({ dealId, canEdit }: { dealId: string; canEdit: boolean }) {
+/** Every file from the deal's emails, sent and received, plus uploads and Drive links (spec 53.2). Remove archives; it can be restored. */
+export function DealDocuments({ dealId, canEdit, onOpenEmail }: { dealId: string; canEdit: boolean; onOpenEmail?: (emailId: string) => void }) {
   const now = useNow();
   const queryClient = useQueryClient();
-  const documents = useListDealDocuments(dealId);
+  const [archived, setArchived] = useState(false);
+  const [query, setQuery] = useState("");
+  const [dragging, setDragging] = useState(false);
+  const documents = useListDealDocuments(dealId, { archived });
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [linking, setLinking] = useState(false);
-  const [drive, setDrive] = useState({ link: "", name: "" });
   const [preview, setPreview] = useState<{ doc: DealDocument; url: string } | null>(null);
   const refresh = () => void queryClient.invalidateQueries({ queryKey: getListDealDocumentsQueryKey(dealId) });
 
@@ -45,29 +50,28 @@ export function DealDocuments({ dealId, canEdit }: { dealId: string; canEdit: bo
     }
   };
 
-  const upload = (file: File | undefined) => {
-    if (!file) return;
-    if (file.size > MAX_BYTES) return toast.error("Files up to 20 MB only; link bigger ones from Drive");
-    void run(() => uploadDealDocument(dealId, file), `${file.name} uploaded`);
+  const upload = (files: FileList | File[] | null | undefined) => {
+    for (const file of Array.from(files ?? [])) {
+      if (file.size > MAX_BYTES) toast.error(`${file.name} is over 25 MB; link it from Drive instead`);
+      else void run(() => uploadDealDocument(dealId, file), `${file.name} uploaded`);
+    }
+  };
+
+  const drop = (event: DragEvent) => {
+    event.preventDefault();
+    setDragging(false);
+    if (canEdit && !archived) upload(event.dataTransfer.files);
   };
 
   const open = async (doc: DealDocument) => {
     if (doc.drive_link) return window.open(doc.drive_link, "_blank", "noopener,noreferrer");
     try {
-      const blob = await downloadDealDocument(dealId, doc.id);
-      const url = URL.createObjectURL(blob);
-      if (INLINE.test(doc.content_type ?? blob.type)) setPreview({ doc, url });
+      const url = URL.createObjectURL(await downloadDealDocument(dealId, doc.id));
+      if (INLINE.test(doc.content_type ?? "")) setPreview({ doc, url });
       else save(url, doc.filename);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "The file didn't open");
     }
-  };
-
-  const save = (url: string, filename: string) => {
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = filename;
-    link.click();
   };
 
   const closePreview = () => {
@@ -75,85 +79,78 @@ export function DealDocuments({ dealId, canEdit }: { dealId: string; canEdit: bo
     setPreview(null);
   };
 
-  const id = driveFileId(drive.link);
+  const needle = query.trim().toLowerCase();
+  const shown = (documents.data ?? []).filter((doc) => !needle || [doc.filename, ...doc.sources.map((source) => source.filename)].some((name) => name.toLowerCase().includes(needle)));
   return (
     <div className="flex flex-col gap-3">
-      {canEdit ? (
-        <div className="flex flex-wrap gap-2">
-          <input ref={input} type="file" className="hidden" onChange={(event) => upload(event.target.files?.[0])} aria-label="Upload a document" />
-          <Button size="sm" variant="primary" loading={busy && !linking} onClick={() => input.current?.click()}>
-            <Upload /> Upload
-          </Button>
-          <Button size="sm" onClick={() => setLinking(true)}>
-            <Link2 /> Link from Drive
-          </Button>
-        </div>
-      ) : null}
-      {documents.isLoading ? (
-        <Skeleton className="h-24" />
-      ) : documents.data?.length ? (
-        <ul className="divide-y divide-line-subtle rounded-lg border border-line">
-          {documents.data.map((doc) => (
-            <li key={doc.id} className="flex items-center gap-3 px-3 py-2">
-              <FileText aria-hidden className="size-4 shrink-0 text-fg-muted" />
-              <button type="button" onClick={() => void open(doc)} className="min-w-0 flex-1 truncate text-left text-sm font-medium text-fg hover:underline">
-                {doc.filename}
-              </button>
-              {doc.drive_link ? <Tag color="blue">Drive</Tag> : null}
-              <span className="text-xs whitespace-nowrap text-fg-subtle">
-                {[size(doc.size_bytes), doc.uploaded_by, formatRelative(doc.at, now)].filter(Boolean).join(" · ")}
-              </span>
-              {doc.drive_link ? <ExternalLink aria-hidden className="size-3.5 text-fg-subtle" /> : null}
-              {canEdit ? (
-                <Button size="icon" variant="ghost" aria-label={`Delete ${doc.filename}`} onClick={() => window.confirm(`Delete ${doc.filename}?`) && void run(() => deleteDealDocument(dealId, doc.id), "Document deleted")}>
-                  <Trash2 />
-                </Button>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <EmptyState title="No documents yet" description="Upload the proposal, MSA or deck, or link it from Drive so the whole team finds it here." />
-      )}
-      <Dialog
-        open={linking}
-        onOpenChange={setLinking}
-        title="Link a Drive file"
-        description="Paste the file's share link. Nothing is copied; Drive's own sharing decides who can open it."
-        footer={
-          <Button variant="primary" disabled={!id} loading={busy} onClick={() => id && void run(() => linkDriveDocument(dealId, id, drive.name.trim() || "Drive file", drive.link.trim()), "Linked from Drive").then((ok) => ok && (setLinking(false), setDrive({ link: "", name: "" })))}>
-            Link it
-          </Button>
-        }
-      >
-        <div className="flex flex-col gap-3">
-          <Field label="Share link" error={drive.link && !id ? "That doesn't look like a Drive file link" : undefined}>
-            <Input value={drive.link} onChange={(event) => setDrive({ ...drive, link: event.target.value })} placeholder="https://drive.google.com/file/d/…" />
-          </Field>
-          <Field label="Name">
-            <Input value={drive.name} onChange={(event) => setDrive({ ...drive, name: event.target.value })} placeholder="Acme MSA v3" />
-          </Field>
-        </div>
-      </Dialog>
-      {preview ? (
-        <Dialog
-          open
-          onOpenChange={(next) => !next && closePreview()}
-          title={preview.doc.filename}
-          className="w-[min(60rem,calc(100vw-2rem))]"
-          footer={
-            <Button onClick={() => save(preview.url, preview.doc.filename)}>
-              <Download /> Download
+      <div className="flex flex-wrap items-center gap-2">
+        {canEdit ? (
+          <>
+            <input ref={input} type="file" multiple className="hidden" onChange={(event) => upload(event.target.files)} aria-label="Upload a document" />
+            <Button size="sm" variant="primary" loading={busy && !linking} data-tour="deal-documents-upload" onClick={() => input.current?.click()}>
+              <Upload /> Upload
             </Button>
-          }
-        >
-          {(preview.doc.content_type ?? "").startsWith("image/") ? (
-            <img src={preview.url} alt={preview.doc.filename} className="max-h-[70vh] w-full object-contain" />
-          ) : (
-            <iframe src={preview.url} title={preview.doc.filename} className="h-[70vh] w-full rounded-md border border-line" />
-          )}
-        </Dialog>
-      ) : null}
+            <Button size="sm" onClick={() => setLinking(true)}>
+              <Link2 /> Link from Drive
+            </Button>
+          </>
+        ) : null}
+        <span className="relative min-w-40 flex-1">
+          <Search aria-hidden className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-fg-subtle" />
+          <Input aria-label="Search documents" placeholder="Search by name" className="pl-7" value={query} onChange={(event) => setQuery(event.target.value)} />
+        </span>
+        <Switch checked={archived} onChange={setArchived} label="Show archived" />
+        <span className="text-xs text-fg-muted">Show archived</span>
+      </div>
+      <div
+        data-tour="deal-documents-list"
+        onDragOver={(event) => {
+          if (!canEdit || archived) return;
+          event.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={drop}
+        className={`rounded-lg ${dragging ? "ring-2 ring-accent" : ""}`}
+      >
+        {documents.isLoading ? (
+          <Skeleton className="h-24" />
+        ) : shown.length ? (
+          <ul className="divide-y divide-line-subtle rounded-lg border border-line">
+            {shown.map((doc, index) => (
+              <DocumentRow
+                key={doc.id}
+                doc={doc}
+                index={index}
+                now={now}
+                canEdit={canEdit}
+                busy={busy}
+                onOpen={() => void open(doc)}
+                onArchive={() => void run(() => archiveDealDocument(dealId, doc.id), `${doc.filename} archived; Show archived brings it back`)}
+                onRestore={() => void run(() => restoreDealDocument(dealId, doc.id), `${doc.filename} restored`)}
+                onOpenEmail={onOpenEmail}
+              />
+            ))}
+          </ul>
+        ) : needle ? (
+          <EmptyState title="No document matches" description="Search looks at file names." />
+        ) : archived ? (
+          <EmptyState title="Nothing archived" description="Archived files show here and can be restored." />
+        ) : (
+          <EmptyState title="No documents yet" description="Files sent or received in the deal's email show here on their own. Upload the proposal, MSA or deck, drop it here, or link it from Drive." />
+        )}
+      </div>
+      <DriveLinkDialog
+        open={linking}
+        busy={busy}
+        onOpenChange={setLinking}
+        onLink={async (id, name, link) => {
+          const ok = await run(() => linkDriveDocument(dealId, id, name, link), "Linked from Drive");
+          if (ok) setLinking(false);
+          return ok;
+        }}
+      />
+      {preview ? <PreviewDialog doc={preview.doc} url={preview.url} onClose={closePreview} onSave={() => save(preview.url, preview.doc.filename)} /> : null}
     </div>
   );
 }

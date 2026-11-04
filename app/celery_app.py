@@ -12,6 +12,7 @@ celery_app = Celery(
         "app.tasks.health",
         "app.tasks.tldv_sync",
         "app.tasks.personal_email_sync",
+        "app.tasks.deal_documents",
         "app.tasks.alert_rules",
         "app.tasks.meeting_outcomes",
         "app.tasks.account_upkeep",
@@ -110,6 +111,11 @@ celery_app.conf.update(
         # Drop Zippy-generated documents past their retention window. Off-peak
         # and daily: the table gains a handful of rows a month at most, so this
         # is housekeeping, not a hot path.
+        # Deal email attachments past 180 days open from Gmail (spec 53.2). Counts only until DEAL_DOCUMENTS_OFFLOAD is on.
+        "offload-old-deal-email-attachments": {
+            "task": "app.tasks.deal_documents.offload_old_email_attachments",
+            "schedule": crontab(hour=3, minute=45),
+        },
         "purge-expired-zippy-documents": {
             "task": "app.tasks.zippy_documents.purge_expired_zippy_documents",
             "schedule": crontab(hour=3, minute=30),

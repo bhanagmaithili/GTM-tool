@@ -32,6 +32,7 @@ import type {
   EngagementDetail,
   HTTPValidationError,
   HistoryEntry,
+  ListDealDocumentsParams,
   ListDealsParams,
   RecordMeetings,
   StageNoteView,
@@ -466,19 +467,29 @@ export function useGetDeal<TData = Awaited<ReturnType<typeof getDeal>>, TError =
 
 
 /**
+ * Every file from the deal's email and every upload, one row per file. ``archived`` lists the removed ones instead.
  * @summary List Deal Documents
  */
-export const getListDealDocumentsUrl = (dealId: string,) => {
+export const getListDealDocumentsUrl = (dealId: string,
+    params?: ListDealDocumentsParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
 
-  
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/v2/deals/${dealId}/documents`
+  return stringifiedParams.length > 0 ? `/api/v2/deals/${dealId}/documents?${stringifiedParams}` : `/api/v2/deals/${dealId}/documents`
 }
 
-export const listDealDocuments = async (dealId: string, options?: RequestInit): Promise<DealDocument[]> => {
+export const listDealDocuments = async (dealId: string,
+    params?: ListDealDocumentsParams, options?: RequestInit): Promise<DealDocument[]> => {
   
-  return apiFetch<DealDocument[]>(getListDealDocumentsUrl(dealId),
+  return apiFetch<DealDocument[]>(getListDealDocumentsUrl(dealId,params),
   {      
     ...options,
     method: 'GET'
@@ -491,23 +502,25 @@ export const listDealDocuments = async (dealId: string, options?: RequestInit): 
 
 
 
-export const getListDealDocumentsQueryKey = (dealId?: string,) => {
+export const getListDealDocumentsQueryKey = (dealId?: string,
+    params?: ListDealDocumentsParams,) => {
     return [
-    `/api/v2/deals/${dealId}/documents`
+    `/api/v2/deals/${dealId}/documents`, ...(params ? [params]: [])
     ] as const;
     }
 
     
-export const getListDealDocumentsQueryOptions = <TData = Awaited<ReturnType<typeof listDealDocuments>>, TError = HTTPValidationError>(dealId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDealDocuments>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+export const getListDealDocumentsQueryOptions = <TData = Awaited<ReturnType<typeof listDealDocuments>>, TError = HTTPValidationError>(dealId: string,
+    params?: ListDealDocumentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDealDocuments>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getListDealDocumentsQueryKey(dealId);
+  const queryKey =  queryOptions?.queryKey ?? getListDealDocumentsQueryKey(dealId,params);
 
   
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listDealDocuments>>> = ({ signal }) => listDealDocuments(dealId, { signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listDealDocuments>>> = ({ signal }) => listDealDocuments(dealId,params, { signal, ...requestOptions });
 
       
 
@@ -521,7 +534,8 @@ export type ListDealDocumentsQueryError = HTTPValidationError
 
 
 export function useListDealDocuments<TData = Awaited<ReturnType<typeof listDealDocuments>>, TError = HTTPValidationError>(
- dealId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDealDocuments>>, TError, TData>> & Pick<
+ dealId: string,
+    params: undefined |  ListDealDocumentsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDealDocuments>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listDealDocuments>>,
           TError,
@@ -531,7 +545,8 @@ export function useListDealDocuments<TData = Awaited<ReturnType<typeof listDealD
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useListDealDocuments<TData = Awaited<ReturnType<typeof listDealDocuments>>, TError = HTTPValidationError>(
- dealId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDealDocuments>>, TError, TData>> & Pick<
+ dealId: string,
+    params?: ListDealDocumentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDealDocuments>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listDealDocuments>>,
           TError,
@@ -541,7 +556,8 @@ export function useListDealDocuments<TData = Awaited<ReturnType<typeof listDealD
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useListDealDocuments<TData = Awaited<ReturnType<typeof listDealDocuments>>, TError = HTTPValidationError>(
- dealId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDealDocuments>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ dealId: string,
+    params?: ListDealDocumentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDealDocuments>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
@@ -549,11 +565,12 @@ export function useListDealDocuments<TData = Awaited<ReturnType<typeof listDealD
  */
 
 export function useListDealDocuments<TData = Awaited<ReturnType<typeof listDealDocuments>>, TError = HTTPValidationError>(
- dealId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDealDocuments>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ dealId: string,
+    params?: ListDealDocumentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDealDocuments>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient 
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getListDealDocumentsQueryOptions(dealId,options)
+  const queryOptions = getListDealDocumentsQueryOptions(dealId,params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

@@ -4,18 +4,29 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { DealDocumentArchivedAt } from './dealDocumentArchivedAt';
+import type { DealDocumentArchivedBy } from './dealDocumentArchivedBy';
 import type { DealDocumentContentType } from './dealDocumentContentType';
 import type { DealDocumentDriveLink } from './dealDocumentDriveLink';
 import type { DealDocumentSizeBytes } from './dealDocumentSizeBytes';
+import type { DocumentSource } from './documentSource';
 import type { DealDocumentUploadedBy } from './dealDocumentUploadedBy';
 
 export interface DealDocument {
+  archived_at?: DealDocumentArchivedAt;
+  archived_by?: DealDocumentArchivedBy;
   at: string;
   content_type: DealDocumentContentType;
   /** Set for a Drive file linked by reference; open it in Drive. */
   drive_link: DealDocumentDriveLink;
   filename: string;
+  /** It came from the deal's email, not an upload. */
+  from_email: boolean;
   id: string;
+  /** An email attachment older than 180 days: its stored copy was taken out and it opens from Gmail. */
+  opens_from_gmail?: boolean;
   size_bytes: DealDocumentSizeBytes;
+  /** Every email and upload it came from, newest first. */
+  sources: DocumentSource[];
   uploaded_by: DealDocumentUploadedBy;
 }

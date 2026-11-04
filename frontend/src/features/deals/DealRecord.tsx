@@ -59,6 +59,7 @@ export function DealRecord({ deal, options, team, me, back, panel }: Props) {
   const [moveTo, setMoveTo] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [call, setCall] = useState<CallTarget | null>(null);
+  const [emailId, setEmailId] = useState<string | null>(null);
   const save = useDealPatch(deal.id);
   // The whole team works the whole pipeline; view-as is read-only.
   const canEdit = Boolean(me && !me.impersonated_by);
@@ -114,7 +115,9 @@ export function DealRecord({ deal, options, team, me, back, panel }: Props) {
         <TabsTrigger value="calls">Calls</TabsTrigger>
         <TabsTrigger value="emails">Emails</TabsTrigger>
         <TabsTrigger value="tasks">Tasks</TabsTrigger>
-        <TabsTrigger value="documents">Documents</TabsTrigger>
+        <TabsTrigger value="documents" data-tour="deal-tab-documents">
+          Documents
+        </TabsTrigger>
         <TabsTrigger value="history">History</TabsTrigger>
       </TabsList>
       <TabsContent value="overview">
@@ -150,14 +153,21 @@ export function DealRecord({ deal, options, team, me, back, panel }: Props) {
         />
       </TabsContent>
       <TabsContent value="emails" className="py-5">
-        <DealEmails deal={deal} options={options} />
+        <DealEmails deal={deal} options={options} focus={emailId} />
       </TabsContent>
       <TabsContent value="tasks" className="py-5">
         <RecordTasks entityType="deal" entityId={deal.id} name={deal.name} team={team} meId={me?.id} canEdit={canEdit} />
       </TabsContent>
       <TabsContent value="documents" className="py-5">
         <StageContent stage={deal.stage} />
-        <DealDocuments dealId={deal.id} canEdit={canEdit} />
+        <DealDocuments
+          dealId={deal.id}
+          canEdit={canEdit}
+          onOpenEmail={(id) => {
+            setEmailId(id);
+            openTab("emails");
+          }}
+        />
       </TabsContent>
       <TabsContent value="history" className="flex flex-col gap-3 py-3">
         <DealStageNotes deal={deal} options={options} canEdit={canEdit} />

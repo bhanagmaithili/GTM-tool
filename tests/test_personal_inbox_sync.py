@@ -279,7 +279,7 @@ def _install_task_fakes(monkeypatch, *, connection, windows, budget_after_messag
 
     processed = []
 
-    async def fake_process(*, session, messages, connection, sync_user, on_message_done, should_stop):
+    async def fake_process(*, session, messages, connection, sync_user, on_message_done, should_stop, fetch_attachment=None):
         stats = {"emails_processed": 0, "emails_failed": 0, "activities_created": 0}
         for msg in messages:
             if should_stop():

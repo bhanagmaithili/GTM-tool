@@ -290,6 +290,7 @@ async def _async_sync_inbox(connection_id: str) -> dict:
                 "contacts_created": 0,
                 "companies_created": 0,
                 "tasks_created": 0,
+                "documents_added": 0,
             }
             caught_up = False
             given_up_total = 0
@@ -338,6 +339,7 @@ async def _async_sync_inbox(connection_id: str) -> dict:
                     sync_user=user,
                     on_message_done=progress.on_message_done,
                     should_stop=out_of_time,
+                    fetch_attachment=getattr(gmail, "fetch_attachment", None),
                 )
                 for key in totals:
                     if key in stats:
