@@ -19,8 +19,8 @@ export interface PauseReviewBody {
    */
   comment: string;
   /**
-   * For the whole account: every open campaign there.
-   * @maxItems 50
+   * For the whole account: every open campaign there. The Accounts list sends up to 200.
+   * @maxItems 200
    */
   company_ids?: string[];
   /**

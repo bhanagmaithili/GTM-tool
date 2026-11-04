@@ -14,7 +14,7 @@ class PauseReviewBody(PauseBody):
     """One or several accounts, or one person's campaigns."""
 
     scope: Literal["person", "account"] = "person"
-    company_ids: list[uuid.UUID] = Field(default_factory=list, max_length=50, description="For the whole account: every open campaign there.")
+    company_ids: list[uuid.UUID] = Field(default_factory=list, max_length=200, description="For the whole account: every open campaign there. The Accounts list sends up to 200.")
     enrollment_ids: list[uuid.UUID] = Field(default_factory=list, max_length=50, description="For this prospect: their campaign.")
 
 

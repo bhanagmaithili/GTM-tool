@@ -31307,12 +31307,12 @@
             "type": "string"
           },
           "company_ids": {
-            "description": "For the whole account: every open campaign there.",
+            "description": "For the whole account: every open campaign there. The Accounts list sends up to 200.",
             "items": {
               "format": "uuid",
               "type": "string"
             },
-            "maxItems": 50,
+            "maxItems": 200,
             "title": "Company Ids",
             "type": "array"
           },

@@ -2,7 +2,7 @@
 Review & send's new buttons, and filters inside a campaign (P0 batch, Rakesh's "Agreed", 4 Nov).
 
 Revision ID: 281
-Revises: 279
+Revises: 280
 Create Date: 2026-11-04
 
 No schema change: a What's new row only.
@@ -15,7 +15,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "281"
-down_revision = "279"
+down_revision = "280"
 branch_labels = None
 depends_on = None
 
