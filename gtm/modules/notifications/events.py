@@ -8,6 +8,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.deals import stages as deal_stages
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.intent.models import IntentWatchRecord
@@ -69,7 +70,8 @@ async def high_intent(session: AsyncSession, alert_id: uuid.UUID, domain: str, d
     kind = alert.get("kind")
     new_account = alert.get("new_account") if isinstance(alert.get("new_account"), dict) else {}
     ae = await _person(session, deal.assigned_to_id, "ae") if deal else await _person(session, row.assigned_ae_id, "ae") if row else None
-    sdr = await _person(session, deal.sdr_id, "sdr") if deal else None
+    sdr_id = (deal.sdr_id or await session.scalar(select(AccountRecord.sdr_id).where(AccountRecord.id == deal.company_id))) if deal else None
+    sdr = await _person(session, sdr_id, "sdr")
     owner = ae or sdr
     stage_id = deal.stage if deal else (row.status if row else None)
     pipeline = await deal_stages.load(session)
@@ -83,7 +85,9 @@ async def high_intent(session: AsyncSession, alert_id: uuid.UUID, domain: str, d
         path = "/partner-sourcing?tab=backlog" if section == "partner" else "/sales-sourcing?tab=backlog"
     score, trend = event.get("intent_score"), event.get("trend")
     details: dict[str, Any] = {
-        "alert_id": str(alert_id), "deal_id": str(deal.id) if deal else None, "sourcing_account_id": str(row.id) if row else None, "domain": domain, "section": section, "owner": owner, "owner_id": str(deal.assigned_to_id) if deal and deal.assigned_to_id else None, "ae": ae, "kind": kind, "segment": watch.segment if watch else None,
+        "alert_id": str(alert_id), "deal_id": str(deal.id) if deal else None, "sourcing_account_id": str(row.id) if row else None, "domain": domain, "section": section, "owner": owner, "owner_id": str(deal.assigned_to_id) if deal and deal.assigned_to_id else None, "ae": ae,
+        # Both the AE and the SDR hear about it, one notification each (spec 48.6).
+        "sdr": sdr if ae else None, "kind": kind, "segment": watch.segment if watch else None,
         "stage_id": stage_id, "motion": row.motion if row else (deal.motion_fit if deal else None), "score": score if isinstance(score, int) else None, "do_not_target": bool(deal and deal.do_not_target), "has_owner_line": True,
         "dedupe": f"{domain}:{first.get('type') or kind or 'trigger'}",
         "tokens": {

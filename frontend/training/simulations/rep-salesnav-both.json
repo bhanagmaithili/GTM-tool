@@ -1,0 +1,85 @@
+{
+  "id": "rep-salesnav-both",
+  "title": "Sales Navigator signals for both of you",
+  "personas": [
+    "ae",
+    "sdr"
+  ],
+  "feature": "engage-on-linkedin",
+  "spec_sections": [
+    "48.6",
+    "48.7"
+  ],
+  "release": "v4.29-sn-both",
+  "version": "v4.29-sn-both",
+  "duration_min": 1,
+  "sandbox": "my_day_v1",
+  "routes": [
+    "/my-day"
+  ],
+  "summary": "What one of you finds in Sales Navigator reaches the account's AE and SDR alike, each with your own item to act on.",
+  "learned": [
+    "Where a Sales Navigator signal shows up",
+    "Each of you marks your own item done",
+    "What makes an item and what doesn't"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/my-day",
+      "action": "next",
+      "text": "Of an AE and SDR pair, usually only one has Sales Navigator. Whatever either of you catches there now reaches you both.",
+      "after": {
+        "update_sandbox": {
+          "set": {
+            "/api/v2/engage/mine": {
+              "test_items": 0,
+              "engage": [
+                {
+                  "id": "00000000-0000-4000-8000-000000000051",
+                  "kind": "post",
+                  "route": "salesnav",
+                  "high_intent": false,
+                  "deal_risk": false,
+                  "priority": 3,
+                  "account": {
+                    "id": "00000000-0000-4000-8000-0000000000b1",
+                    "name": "Kyriba"
+                  },
+                  "person_name": "Dana Lee",
+                  "person_url": "https://www.linkedin.com/in/example/",
+                  "post_url": "https://www.linkedin.com/feed/update/urn:li:activity:7390000000000000051/",
+                  "post_author": "Dana Lee",
+                  "post_text": null,
+                  "why": "Dana Lee at Kyriba posted. We're hiring three implementation leads to speed up go-lives.",
+                  "engage_angle": "Comment on what they wrote with a point of view of your own. Leave Beacon out of it.",
+                  "engaged_by": [],
+                  "created_at": "2026-11-04T09:00:00Z"
+                }
+              ],
+              "thought_leadership": []
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "s2",
+      "target": "engage-row-0",
+      "action": "next",
+      "text": "Someone at your account posted, so you and your teammate on the account each get this item, whoever's Sales Navigator caught it. It says who, why it matters and how to engage."
+    },
+    {
+      "id": "s3",
+      "target": "engage-row-0",
+      "action": "next",
+      "text": "Each of you marks your own item Done, so one of you engaging doesn't take it off the other's list."
+    },
+    {
+      "id": "s4",
+      "target": "engage-on-linkedin",
+      "action": "next",
+      "text": "A post, a comment, a new job or a promotion makes an item. A lead saved or viewed only goes on the account's signals, and a signal both of you caught shows there once."
+    }
+  ]
+}

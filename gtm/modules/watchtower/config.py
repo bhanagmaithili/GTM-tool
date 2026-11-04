@@ -44,20 +44,27 @@ async def ensure_person(session: AsyncSession, user_id: uuid.UUID) -> SalesNavPe
     return await session.get(SalesNavPersonRecord, user_id, populate_existing=True)  # type: ignore[return-value]
 
 
+def syncing(settings: dict[str, Any], person: SalesNavPersonRecord | None) -> bool:
+    """Sync runs once their Watchtower has reported a Sales Navigator page, unless someone switched it off (spec 48.7). A rep
+    with LinkedIn sending only never has it on, so never sees a Sales Navigator error."""
+    return bool(settings["enabled"]) and person is not None and person.enabled and person.salesnav_seen_at is not None
+
+
 async def is_enabled_for(session: AsyncSession, user_id: uuid.UUID) -> bool:
-    settings = settings_of(await load_settings(session))
-    person = await session.get(SalesNavPersonRecord, user_id)
-    return bool(settings["enabled"]) and (person.enabled if person else True)
+    return syncing(settings_of(await load_settings(session)), await session.get(SalesNavPersonRecord, user_id))
 
 
-async def config_for(session: AsyncSession, user_id: uuid.UUID, client: str | None, now: datetime) -> ExtensionConfig:
+async def config_for(session: AsyncSession, user_id: uuid.UUID, client: str | None, now: datetime, *, seen: bool = False) -> ExtensionConfig:
+    """``seen``: their Watchtower has a Sales Navigator page open, so from now on their sync can run."""
     settings = settings_of(await load_settings(session))
     person = await ensure_person(session, user_id)
     if client:
         person.last_client = client[:100]
+    if seen and person.salesnav_seen_at is None:
+        person.salesnav_seen_at = now
     person.updated_at = now
     await session.commit()
-    enabled = bool(settings["enabled"]) and person.enabled
+    enabled = syncing(settings, person)
     return ExtensionConfig(
         enabled=enabled, saves_enabled=enabled and person.saves_enabled, save_cap=cap_for(settings, person), max_alert_pages=settings["max_alert_pages"], list_name=settings["list_name"], min_delay_s=settings["min_delay_s"], max_delay_s=settings["max_delay_s"],
     )  # fmt: skip
@@ -105,7 +112,7 @@ async def overview(session: AsyncSession, *, can_edit: bool, now: datetime) -> S
     for user in users:
         person, run = rows.get(user.id), last_runs.get(user.id)
         people.append(SalesNavPersonView(
-            user=PersonRef(id=user.id, name=user.name), enabled=person.enabled if person else True, saves_enabled=person.saves_enabled if person else False, save_cap=person.save_cap if person else None, last_sync_at=person.last_sync_at if person else None,
+            user=PersonRef(id=user.id, name=user.name), enabled=person.enabled if person else True, salesnav_seen_at=person.salesnav_seen_at if person else None, saves_enabled=person.saves_enabled if person else False, save_cap=person.save_cap if person else None, last_sync_at=person.last_sync_at if person else None,
             last_client=person.last_client if person else None, alerts_read=run.alerts_read if run else 0, signals_stored=run.signals_stored if run else 0, saves_today=saves.get(user.id, 0), errors_today=errors.get(user.id, 0),
             last_error=last_errors.get(user.id), pending=pending.get(user.id, 0), saved_total=saved.get(user.id, 0), calibration_at=person.calibration_at if person else None,
         ))  # fmt: skip

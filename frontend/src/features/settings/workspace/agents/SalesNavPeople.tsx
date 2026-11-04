@@ -73,7 +73,11 @@ export function SalesNavPeople({ view, onSaved }: { view: SalesNavOverview; onSa
             const off = !view.can_edit || busy === person.user.id;
             return (
               <tr key={person.user.id}>
-                <td className="px-4 py-2 font-medium whitespace-nowrap text-fg">{person.user.name}</td>
+                <td className="px-4 py-2 whitespace-nowrap">
+                  <span className="font-medium text-fg">{person.user.name}</span>
+                  {/* Sync waits for their Watchtower to see a Sales Navigator page (spec 48.7). */}
+                  {person.salesnav_seen_at ? null : <span className="block text-xs text-fg-muted">Waiting for Sales Navigator</span>}
+                </td>
                 <td className="px-4 py-2">
                   <Switch checked={person.enabled} disabled={off} label={`Extension for ${person.user.name}`} onChange={(enabled) => void change(person, { enabled })} />
                 </td>

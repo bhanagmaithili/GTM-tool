@@ -39941,6 +39941,7 @@
             "title": "Calibration At"
           },
           "enabled": {
+            "description": "Someone's switch. Sync also waits for their Watchtower to report a Sales Navigator page.",
             "title": "Enabled",
             "type": "boolean"
           },
@@ -39987,6 +39988,19 @@
             "default": 0,
             "title": "Pending",
             "type": "integer"
+          },
+          "salesnav_seen_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When their Watchtower first reported a Sales Navigator page; empty means their sync hasn't started.",
+            "title": "Salesnav Seen At"
           },
           "save_cap": {
             "anyOf": [

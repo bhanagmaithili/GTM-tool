@@ -804,3 +804,14 @@ async def test_settings_saved_keep_the_shape(db_session):
     await rules.save_settings(db_session, SettingsBody(sender_mailbox=" Annie@Beacon.li ", chat_user_ids={" A@B.co ": " 123 ", "c@d.co": " "}), NOW)
     settings = await notification_settings.load(db_session)
     assert settings.sender_mailbox == "annie@beacon.li" and settings.chat_user_ids == {"a@b.co": "123"}
+
+
+async def test_a_high_intent_alert_reaches_the_ae_and_the_accounts_sdr_one_each(db_session):
+    """Spec 48.6: only one of the pair has Sales Navigator, and both act on what it finds."""
+    owner, company, deal = await deal_with_owner(db_session)
+    sdr = await make_user(db_session, role="sdr", name="Sam Sdr", email=f"sam.{uuid.uuid4().hex[:6]}@beacon.li")
+    await db_session.execute(text("UPDATE companies SET sdr_id = :sdr WHERE id = :id"), {"sdr": sdr, "id": company})
+    await apply(db_session, trigger(deal_id=deal))
+    email = await sends(db_session, channel="email")
+    assert sorted(row.recipients[0] for row in email) == sorted([await email_of(db_session, owner), await email_of(db_session, sdr)])
+    assert all(len(row.recipients) == 1 for row in email)

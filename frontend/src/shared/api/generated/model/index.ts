@@ -2441,6 +2441,7 @@ export * from './salesNavPersonViewCalibrationAt';
 export * from './salesNavPersonViewLastClient';
 export * from './salesNavPersonViewLastError';
 export * from './salesNavPersonViewLastSyncAt';
+export * from './salesNavPersonViewSalesnavSeenAt';
 export * from './salesNavPersonViewSaveCap';
 export * from './salesNavSettings';
 export * from './scorecard';

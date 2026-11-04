@@ -42,6 +42,12 @@ describe("Sales Navigator extension", () => {
     expect(screen.getByText("Never")).toBeTruthy();
   });
 
+  it("says who's waiting for their Watchtower to see Sales Navigator (spec 48.7)", () => {
+    api.view = overview({ people: [person({}), person({ user: { id: "u2", name: "Sandeep" }, salesnav_seen_at: "2026-11-03T10:00:00" })] });
+    show();
+    expect(screen.getAllByText("Waiting for Sales Navigator")).toHaveLength(1);
+  });
+
   it("turns one person's saves on once there's a calibration", async () => {
     show();
     fireEvent.click(screen.getByRole("switch", { name: "Saves for Pravalika" }));

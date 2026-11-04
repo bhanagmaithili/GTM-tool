@@ -170,12 +170,16 @@ class EngagementRecord(Base):
 
 
 class EngageItemRecord(Base):
-    """A post someone at Beacon should engage on, in My day. One confirmed engagement closes it for everyone it was for."""
+    """A post someone at Beacon should engage on, in My day. One confirmed engagement closes it for everyone it was for.
+
+    A Sales Navigator item (spec 48.6) has no post of ours: it points at its intent signal, and it's one person's own.
+    """
 
     __tablename__ = "engage_item"
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
-    post_ref: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("linkedin_post.id", ondelete="CASCADE"))
+    post_ref: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("linkedin_post.id", ondelete="CASCADE"))
+    signal_ref: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("intent_signal.id", ondelete="CASCADE"))
     company_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("companies.id", ondelete="CASCADE"))
     user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"))
     route: Mapped[str] = mapped_column(String(16))

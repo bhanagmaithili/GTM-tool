@@ -27,6 +27,9 @@ def _reach(spec: dict[str, Any], details: dict[str, Any], settings: Notification
     if spec.get("owner"):
         if owner:
             found.add(owner["email"], owner.get("why") or ("You own this." if owner.get("role") == "ae" else "You're the SDR, and there's no AE on this."))
+            # An owner AE's SDR too, where the event names one (spec 48.6: a high-intent alert reaches both).
+            if details.get("sdr"):
+                found.add(details["sdr"]["email"], "You're the SDR on this.")
         else:
             for email in fallback:
                 found.add(email, "Nobody owns this, and you're on the fallback list.")

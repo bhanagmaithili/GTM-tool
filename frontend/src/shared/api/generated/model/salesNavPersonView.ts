@@ -8,6 +8,7 @@ import type { SalesNavPersonViewCalibrationAt } from './salesNavPersonViewCalibr
 import type { SalesNavPersonViewLastClient } from './salesNavPersonViewLastClient';
 import type { SalesNavPersonViewLastError } from './salesNavPersonViewLastError';
 import type { SalesNavPersonViewLastSyncAt } from './salesNavPersonViewLastSyncAt';
+import type { SalesNavPersonViewSalesnavSeenAt } from './salesNavPersonViewSalesnavSeenAt';
 import type { SalesNavPersonViewSaveCap } from './salesNavPersonViewSaveCap';
 import type { PersonRef } from './personRef';
 
@@ -15,12 +16,15 @@ export interface SalesNavPersonView {
   /** In the last sync. */
   alerts_read?: number;
   calibration_at?: SalesNavPersonViewCalibrationAt;
+  /** Someone's switch. Sync also waits for their Watchtower to report a Sales Navigator page. */
   enabled: boolean;
   errors_today?: number;
   last_client?: SalesNavPersonViewLastClient;
   last_error?: SalesNavPersonViewLastError;
   last_sync_at?: SalesNavPersonViewLastSyncAt;
   pending?: number;
+  /** When their Watchtower first reported a Sales Navigator page; empty means their sync hasn't started. */
+  salesnav_seen_at?: SalesNavPersonViewSalesnavSeenAt;
   /** Their own limit. Empty uses the org default. */
   save_cap?: SalesNavPersonViewSaveCap;
   saved_total?: number;

@@ -51,6 +51,8 @@ class SalesNavPersonRecord(Base):
     calibration_at: Mapped[datetime | None] = mapped_column(DateTime)
     last_sync_at: Mapped[datetime | None] = mapped_column(DateTime)
     last_client: Mapped[str | None] = mapped_column(String)
+    # When their Watchtower first reported a Sales Navigator page. Until then their sync is off (spec 48.7).
+    salesnav_seen_at: Mapped[datetime | None] = mapped_column(DateTime)
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 
