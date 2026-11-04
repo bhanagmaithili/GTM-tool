@@ -48,13 +48,8 @@ def _drop_database(server_url: str, name: str) -> None:
         conn.close()
 
 
-@pytest.fixture(scope="session")
-def gtm_database_url() -> Iterator[str]:
-    server_url = os.environ.get("GTM_TEST_DATABASE_URL")
-    if not server_url:
-        pytest.skip("Set GTM_TEST_DATABASE_URL to run the DB-backed gtm tests")
-
-    name = f"gtm_test_{uuid.uuid4().hex[:10]}"
+def _migrate(server_url: str, name: str) -> str | None:
+    """Create ``name`` and run the real Alembic chain on it. Returns the error, if it failed."""
     conn = psycopg2.connect(_admin_dsn(server_url))
     conn.autocommit = True
     try:
@@ -62,26 +57,88 @@ def gtm_database_url() -> Iterator[str]:
             cur.execute(f'CREATE DATABASE "{name}"')
     finally:
         conn.close()
-
     base = make_url(server_url).set(database=name)
-    async_url = base.set(drivername="postgresql+asyncpg").render_as_string(hide_password=False)
-    sync_url = base.set(drivername="postgresql").render_as_string(hide_password=False)
     migrate = subprocess.run(
         [sys.executable, "-m", "alembic", "upgrade", "head"],
         cwd=REPO_ROOT,
-        env={**os.environ, "SYNC_DATABASE_URL": sync_url, "DATABASE_URL": async_url},
+        env={
+            **os.environ,
+            "SYNC_DATABASE_URL": base.set(drivername="postgresql").render_as_string(hide_password=False),
+            "DATABASE_URL": base.set(drivername="postgresql+asyncpg").render_as_string(hide_password=False),
+        },
         capture_output=True,
         text=True,
     )
     if migrate.returncode != 0:
         _drop_database(server_url, name)
-        pytest.fail(f"alembic upgrade head failed:\n{migrate.stderr[-4000:]}")
+        return migrate.stderr[-4000:]
+    return None
 
+
+def _clone_from_template(server_url: str, template: str, name: str) -> None:
+    """Migrate the template once per test run, then copy it.
+
+    Under pytest-xdist every worker is its own process with its own session fixtures, so each used to replay the whole
+    chain. Workers of one run share ``template`` (named after the run's uid) and take turns under an advisory lock: the
+    first migrates it, the rest copy it. A worker that finds it gone (another finished and dropped it) migrates it again.
+    """
+    conn = psycopg2.connect(_admin_dsn(server_url))
+    conn.autocommit = True
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT pg_advisory_lock(hashtext(%s))", (template,))
+            try:
+                cur.execute("SELECT 1 FROM pg_database WHERE datname = %s", (template,))
+                if cur.fetchone() is None:
+                    error = _migrate(server_url, template)
+                    if error:
+                        pytest.fail(f"alembic upgrade head failed:\n{error}")
+                cur.execute(f'CREATE DATABASE "{name}" TEMPLATE "{template}"')
+            finally:
+                cur.execute("SELECT pg_advisory_unlock(hashtext(%s))", (template,))
+    finally:
+        conn.close()
+
+
+def _drop_template(server_url: str, template: str) -> None:
+    """Whichever worker finishes first drops it; one still to copy migrates it again, so nothing waits on the others."""
+    conn = psycopg2.connect(_admin_dsn(server_url))
+    conn.autocommit = True
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT pg_advisory_lock(hashtext(%s))", (template,))
+            try:
+                cur.execute(f'DROP DATABASE IF EXISTS "{template}" WITH (FORCE)')
+            finally:
+                cur.execute("SELECT pg_advisory_unlock(hashtext(%s))", (template,))
+    finally:
+        conn.close()
+
+
+@pytest.fixture(scope="session")
+def gtm_database_url() -> Iterator[str]:
+    server_url = os.environ.get("GTM_TEST_DATABASE_URL")
+    if not server_url:
+        pytest.skip("Set GTM_TEST_DATABASE_URL to run the DB-backed gtm tests")
+
+    name = f"gtm_test_{uuid.uuid4().hex[:10]}"
+    run = os.environ.get("PYTEST_XDIST_TESTRUNUID")
+    template = f"gtm_tpl_{run[:16]}" if run else None
+    if template:
+        _clone_from_template(server_url, template, name)
+    else:
+        error = _migrate(server_url, name)
+        if error:
+            pytest.fail(f"alembic upgrade head failed:\n{error}")
+
+    async_url = make_url(server_url).set(database=name, drivername="postgresql+asyncpg").render_as_string(hide_password=False)
     os.environ.setdefault("DATABASE_URL", async_url)
     try:
         yield async_url
     finally:
         _drop_database(server_url, name)
+        if template:
+            _drop_template(server_url, template)
 
 
 @pytest_asyncio.fixture

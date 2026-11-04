@@ -11,7 +11,7 @@ from datetime import datetime, timedelta
 import pytest
 from sqlalchemy import text
 
-from gtm.modules.linkedin_send import card, settings as send_settings
+from gtm.modules.linkedin_send import api as linkedin_send_api, card, settings as send_settings
 from gtm.modules.watchtower.models import SalesNavPersonRecord
 from tests.gtm.factories import bearer, make_user, token_for
 
@@ -69,7 +69,9 @@ async def test_sales_navigator_check_ins_count_and_get_their_own_line(db_session
     assert shown.state == "off"  # Checked in, but LinkedIn sending isn't on for them yet.
 
 
-async def test_an_admin_sets_where_reps_download_and_every_rep_sees_it(db_session, api):
+async def test_an_admin_sets_where_reps_download_and_every_rep_sees_it(db_session, api, monkeypatch):
+    # The rep checked in 2 minutes before NOW; the endpoint reads the clock, so it's NOW there too, whatever the hour.
+    monkeypatch.setattr(linkedin_send_api, "utc_now_naive", lambda: NOW)
     admin, sdr = await make_user(db_session, role="admin", name="Annie"), await _rep(db_session, "watchtower/0.3.3", role="sdr")
     await _workspace(db_session, min_version="0.3.3")
     await db_session.commit()
