@@ -29,6 +29,7 @@ import type {
   AddContact,
   AgentAccessChange,
   AssignAccounts,
+  AssignSdr,
   BackfillPreview,
   BackfillResult,
   BacklogOverview,
@@ -253,6 +254,78 @@ export const useAssignSourcedAccounts = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getAssignSourcedAccountsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Give these an SDR, before or after their AE. The account's SDR is written, with its prospects, and the SDR told within a minute of there being an account.
+ * @summary Assign Sourced Accounts Sdr
+ */
+export const getAssignSourcedAccountsSdrUrl = () => {
+
+
+  
+
+  return `/api/v2/sourcing/backlog/assign-sdr`
+}
+
+export const assignSourcedAccountsSdr = async (assignSdr: AssignSdr, options?: RequestInit): Promise<ReviewResult> => {
+  
+  return apiFetch<ReviewResult>(getAssignSourcedAccountsSdrUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      assignSdr,)
+  }
+);}
+
+
+
+
+export const getAssignSourcedAccountsSdrMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof assignSourcedAccountsSdr>>, TError,{data: AssignSdr}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof assignSourcedAccountsSdr>>, TError,{data: AssignSdr}, TContext> => {
+
+const mutationKey = ['assignSourcedAccountsSdr'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof assignSourcedAccountsSdr>>, {data: AssignSdr}> = (props) => {
+          const {data} = props ?? {};
+
+          return  assignSourcedAccountsSdr(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AssignSourcedAccountsSdrMutationResult = NonNullable<Awaited<ReturnType<typeof assignSourcedAccountsSdr>>>
+    export type AssignSourcedAccountsSdrMutationBody = AssignSdr
+    export type AssignSourcedAccountsSdrMutationError = HTTPValidationError
+
+    /**
+ * @summary Assign Sourced Accounts Sdr
+ */
+export const useAssignSourcedAccountsSdr = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof assignSourcedAccountsSdr>>, TError,{data: AssignSdr}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof assignSourcedAccountsSdr>>,
+        TError,
+        {data: AssignSdr},
+        TContext
+      > => {
+
+      const mutationOptions = getAssignSourcedAccountsSdrMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

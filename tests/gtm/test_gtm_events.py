@@ -290,7 +290,7 @@ async def test_the_pre_event_alert_lists_watched_companies_for_the_people_going(
     user = await make_user(db_session, role="admin")
     going = await make_user(db_session, role="ae")
     await watched_company(db_session, "acme.com")
-    await make_account(db_session, name="Unwatched", domain="unwatched.com")
+    await make_account(db_session, name="Unwatched", domain="unwatched.com", account_status="not_a_fit")  # every other account is watched (4 Nov)
     row = await event(db_session, user, date_start=TODAY + timedelta(days=14), beacon_attending=True, beacon_people=[going])
     await swept(db_session, studio, row, taking_part(), taking_part(domain="unwatched.com", company="Unwatched"), taking_part(edition_year=2024, role="speaker"))
     alerts = await brief.due_alerts(db_session, TODAY)

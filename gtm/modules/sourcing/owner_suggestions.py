@@ -1,0 +1,74 @@
+"""Who an account could go to: the AE and SDR the Account Backlog and the Signals tab suggest (spec 6, P0 4 Nov).
+
+AE: the account's own AE while they're active, else whoever has the fewest from the backlog.
+SDR: the account's own SDR while they're active, else the SDR that AE most often works with, else whoever has the fewest accounts.
+Each suggestion counts, so a list shares out evenly.
+"""
+from __future__ import annotations
+
+import uuid
+from collections import Counter
+from dataclasses import dataclass, field
+from typing import Iterable
+
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.modules.accounts.models import AccountRecord
+from gtm.modules.sourcing.models import SourcingAccountRecord
+from gtm.platform.identity import UserRecord
+from gtm.platform.schemas import PersonRef
+
+_a = SourcingAccountRecord
+
+
+def _fewest(people: dict[uuid.UUID, str], load: dict[uuid.UUID, int]) -> uuid.UUID | None:
+    return min(people, key=lambda person: (load.get(person, 0), people[person].lower())) if people else None
+
+
+@dataclass
+class Suggester:
+    people: dict[uuid.UUID, str]
+    load: dict[uuid.UUID, int]
+    owners: dict[uuid.UUID, uuid.UUID | None] = field(default_factory=dict)
+    sdrs: dict[uuid.UUID, str] = field(default_factory=dict)
+    sdr_load: dict[uuid.UUID, int] = field(default_factory=dict)
+    sdr_owners: dict[uuid.UUID, uuid.UUID | None] = field(default_factory=dict)
+    pairs: dict[uuid.UUID, uuid.UUID] = field(default_factory=dict)
+
+    def next_for(self, row: object) -> PersonRef | None:
+        """The AE, for a row with a ``company_id``."""
+        company_id = getattr(row, "company_id", None)
+        owner = self.owners.get(company_id) if company_id else None
+        chosen = owner if owner in self.people else _fewest(self.people, self.load)
+        if chosen is None:
+            return None
+        self.load[chosen] = self.load.get(chosen, 0) + 1
+        return PersonRef(id=chosen, name=self.people[chosen])
+
+    def sdr_for(self, company_id: uuid.UUID | None, ae: PersonRef | None) -> PersonRef | None:
+        owner = self.sdr_owners.get(company_id) if company_id else None
+        paired = self.pairs.get(ae.id) if ae else None
+        chosen = owner if owner in self.sdrs else paired if paired in self.sdrs else _fewest(self.sdrs, self.sdr_load)
+        if chosen is None:
+            return None
+        self.sdr_load[chosen] = self.sdr_load.get(chosen, 0) + 1
+        return PersonRef(id=chosen, name=self.sdrs[chosen])
+
+
+async def suggester(session: AsyncSession, company_ids: Iterable[uuid.UUID | None]) -> Suggester:
+    active = (await session.execute(select(UserRecord.id, UserRecord.name, UserRecord.role).where(UserRecord.is_active.is_(True), UserRecord.role.in_(("ae", "sdr"))))).all()
+    people = {row.id: row.name for row in active if row.role == "ae"}
+    sdrs = {row.id: row.name for row in active if row.role == "sdr"}
+    load = dict((await session.execute(select(_a.assigned_ae_id, func.count()).where(_a.status == "assigned", _a.assigned_ae_id.is_not(None)).group_by(_a.assigned_ae_id))).tuples().all())
+    live = AccountRecord.deleted_at.is_(None)
+    sdr_load = dict((await session.execute(select(AccountRecord.sdr_id, func.count()).where(live, AccountRecord.sdr_id.is_not(None)).group_by(AccountRecord.sdr_id))).tuples().all())
+    together = Counter({(row.assigned_to_id, row.sdr_id): row.n for row in (await session.execute(
+        select(AccountRecord.assigned_to_id, AccountRecord.sdr_id, func.count().label("n")).where(live, AccountRecord.assigned_to_id.is_not(None), AccountRecord.sdr_id.in_(sdrs or [None])).group_by(AccountRecord.assigned_to_id, AccountRecord.sdr_id)
+    )).all()})  # fmt: skip
+    pairs: dict[uuid.UUID, uuid.UUID] = {}
+    for (ae, sdr), _ in sorted(together.items(), key=lambda item: (-item[1], sdrs.get(item[0][1], "").lower())):
+        pairs.setdefault(ae, sdr)
+    wanted = {company for company in company_ids if company}
+    owned = (await session.execute(select(AccountRecord.id, AccountRecord.assigned_to_id, AccountRecord.sdr_id).where(AccountRecord.id.in_(wanted)))).all() if wanted else []
+    return Suggester(people, load, {row.id: row.assigned_to_id for row in owned}, sdrs, sdr_load, {row.id: row.sdr_id for row in owned}, pairs)

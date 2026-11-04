@@ -46,6 +46,9 @@ class SourcingAccountRecord(Base):
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime)
     assigned_ae_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     assigned_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # Annie's Assign SDR (P0, 4 Nov). Written to the account's SDR as soon as there's an account, then stamped.
+    assigned_sdr_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    sdr_synced_at: Mapped[datetime | None] = mapped_column(DateTime)
     possible_duplicate: Mapped[bool] = mapped_column(Boolean, default=False)
     duplicate_of_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("companies.id", ondelete="SET NULL"))
     duplicate_of_name: Mapped[str | None] = mapped_column(String)

@@ -7,18 +7,19 @@ import { ApiError } from "@/shared/api/http";
 import { TooltipProvider } from "@/shared/ui";
 import { BacklogTab } from "./BacklogTab";
 
-const state = vi.hoisted(() => ({ overview: null as BacklogOverview | null, page: null as BacklogPage | null, assign: vi.fn(), snooze: vi.fn(), dismiss: vi.fn() }));
+const state = vi.hoisted(() => ({ overview: null as BacklogOverview | null, page: null as BacklogPage | null, assign: vi.fn(), assignSdr: vi.fn(), snooze: vi.fn(), dismiss: vi.fn() }));
 
 vi.mock("./AccountPanel", () => ({ AccountPanel: ({ accountId }: { accountId: string | null }) => (accountId ? <p>Panel for {accountId}</p> : null) }));
 vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: undefined }) }));
 vi.mock("./useRefreshSourcing", () => ({ useRefreshSourcing: () => vi.fn(), reportResult: vi.fn(), reportError: vi.fn() }));
-vi.mock("@/shared/api/generated/team/team", () => ({ useListTeamMembers: () => ({ data: [{ id: "u1", name: "Ada", role: "ae" }] }) }));
+vi.mock("@/shared/api/generated/team/team", () => ({ useListTeamMembers: () => ({ data: [{ id: "u1", name: "Ada", role: "ae" }, { id: "u2", name: "Sam", role: "sdr" }] }) }));
 vi.mock("@/shared/api/generated/intent/intent", () => ({ resolveIntentAlert: vi.fn(), snoozeIntentAlert: vi.fn() }));
 vi.mock("@/shared/api/legacy", () => ({ updateDeal: vi.fn() }));
 vi.mock("@/shared/api/generated/sourcing/sourcing", () => ({
   useGetSourcingBacklogOverview: () => ({ data: state.overview, isLoading: false, error: null }),
   useListSourcingBacklog: () => ({ data: state.page, isLoading: false, error: null, refetch: vi.fn() }),
   assignSourcedAccounts: state.assign,
+  assignSourcedAccountsSdr: state.assignSdr,
   snoozeSourcedAccounts: state.snooze,
   dismissSourcedAccounts: state.dismiss,
 }));
@@ -45,7 +46,7 @@ describe("Account Backlog", () => {
   beforeEach(() => {
     state.overview = overview();
     state.page = { items: [], total: 0, limit: 50, offset: 0 };
-    for (const mock of [state.assign, state.snooze, state.dismiss]) mock.mockReset().mockResolvedValue({ changed: 1, skipped: [] });
+    for (const mock of [state.assign, state.assignSdr, state.snooze, state.dismiss]) mock.mockReset().mockResolvedValue({ changed: 1, skipped: [] });
   });
 
   const rowOf = (name: string) => screen.getByText(name).closest("tr") as HTMLElement;
@@ -57,6 +58,15 @@ describe("Account Backlog", () => {
     fireEvent.click(await screen.findByText("Ada"));
     await waitFor(() => expect(state.assign).toHaveBeenCalledWith({ ids: ["a"], ae_id: "u1", assign_anyway: false }));
     expect(screen.queryByText("Panel for a")).toBeNull();
+  });
+
+  it("assigns the suggested SDR next to Assign to AE, and shows the suggestion in its column", async () => {
+    state.page = { items: [account({ suggested_sdr: { id: "u2", name: "Sam" } })], total: 1, limit: 50, offset: 0 };
+    show();
+    expect(within(rowOf("Acme")).getByText("Suggested: Sam")).toBeTruthy();
+    fireEvent.click(within(rowOf("Acme")).getByRole("button", { name: "Assign SDR" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Suggested: Sam" }));
+    await waitFor(() => expect(state.assignSdr).toHaveBeenCalledWith({ ids: ["a"], sdr_id: "u2" }));
   });
 
   it("asks before assigning an account with prospects still waiting, and Assign anyway goes ahead (spec 51.2)", async () => {

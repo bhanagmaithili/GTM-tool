@@ -5,7 +5,7 @@ from fastapi import APIRouter
 
 from gtm.modules.sourcing import backlog
 from gtm.modules.sourcing.review_api import allowed_sections, result_of
-from gtm.modules.sourcing.schemas import AssignAccounts, BacklogOverview, BacklogPage, BacklogSort, BacklogView, DismissAccounts, ReviewResult, SnoozeAccounts, SourcingBadges
+from gtm.modules.sourcing.schemas import AssignAccounts, AssignSdr, BacklogOverview, BacklogPage, BacklogSort, BacklogView, DismissAccounts, ReviewResult, SnoozeAccounts, SourcingBadges
 from gtm.modules.sourcing.vocabulary import Section
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
@@ -52,6 +52,12 @@ async def get_sourcing_backlog_overview(section: Section, session: DbSession, ac
 async def assign_sourced_accounts(body: AssignAccounts, session: DbSession, actor: CurrentActor) -> ReviewResult:
     """Give these to an AE now. The account's owner is written and the AE told within a minute. With prospects still waiting for review it answers 409 unless assign_anyway."""
     return result_of(await backlog.assign(session, actor, allowed_sections(actor), body.ids, body.ae_id, utc_now_naive(), anyway=body.assign_anyway))
+
+
+@router.post("/backlog/assign-sdr", response_model=ReviewResult)
+async def assign_sourced_accounts_sdr(body: AssignSdr, session: DbSession, actor: CurrentActor) -> ReviewResult:
+    """Give these an SDR, before or after their AE. The account's SDR is written, with its prospects, and the SDR told within a minute of there being an account."""
+    return result_of(await backlog.assign_sdr(session, allowed_sections(actor), body.ids, body.sdr_id, utc_now_naive()))
 
 
 @router.post("/backlog/snooze", response_model=ReviewResult)

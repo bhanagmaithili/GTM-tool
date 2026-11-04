@@ -12,4 +12,5 @@ export type ListSignalTriageWhich = typeof ListSignalTriageWhich[keyof typeof Li
 export const ListSignalTriageWhich = {
   candidate: 'candidate',
   unmatched: 'unmatched',
+  sent: 'sent',
 } as const;

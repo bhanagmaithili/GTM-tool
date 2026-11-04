@@ -53,7 +53,11 @@
           "contacts_state": "done",
           "contacts_ready": 2,
           "contacts_pending": 1,
-          "contacts_thin": true
+          "contacts_thin": true,
+          "suggested_sdr": {
+            "id": "00000000-0000-4000-8000-000000000062",
+            "name": "Sandeep"
+          }
         }
       ],
       "total": 1,

@@ -1,0 +1,60 @@
+{
+  "me": {
+    "role": "admin",
+    "is_admin": true
+  },
+  "reads": {
+    "/api/v2/watchtower/triage": {
+      "items": [
+        {
+          "id": "30000000-0000-4000-8000-000000000011",
+          "source": "salesnav",
+          "person": "Priya Raman",
+          "person_url": "https://www.linkedin.com/in/example-priya",
+          "title": "Director, Customer Onboarding",
+          "company_name": "Larkspur Software",
+          "domain": "larkspur-software.example",
+          "company_id": null,
+          "account_name": null,
+          "type": "job_change",
+          "detail": "Started a new role as Director, Customer Onboarding.",
+          "monitor": null,
+          "source_url": null,
+          "date": "2026-11-04",
+          "strength": "strong",
+          "created_at": "2026-11-04T09:00:00",
+          "ae": null,
+          "sdr": null,
+          "suggested_ae": {
+            "id": "30000000-0000-4000-8000-000000000051",
+            "name": "Pravalika"
+          },
+          "suggested_sdr": {
+            "id": "30000000-0000-4000-8000-000000000052",
+            "name": "Sandeep"
+          }
+        }
+      ],
+      "total": 1,
+      "limit": 50,
+      "offset": 0,
+      "candidates": 0,
+      "unmatched": 1,
+      "sent": 3
+    },
+    "/api/v2/team/members": [
+      {
+        "id": "30000000-0000-4000-8000-000000000051",
+        "name": "Pravalika",
+        "role": "ae",
+        "is_active": true
+      },
+      {
+        "id": "30000000-0000-4000-8000-000000000052",
+        "name": "Sandeep",
+        "role": "sdr",
+        "is_active": true
+      }
+    ]
+  }
+}

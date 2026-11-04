@@ -5137,6 +5137,61 @@
         "title": "AssignAccounts",
         "type": "object"
       },
+      "AssignSdr": {
+        "properties": {
+          "ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Ids",
+            "type": "array"
+          },
+          "sdr_id": {
+            "format": "uuid",
+            "title": "Sdr Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ids",
+          "sdr_id"
+        ],
+        "title": "AssignSdr",
+        "type": "object"
+      },
+      "AssignSignal": {
+        "properties": {
+          "ae_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ae Id"
+          },
+          "sdr_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sdr Id"
+          }
+        },
+        "title": "AssignSignal",
+        "type": "object"
+      },
       "AssignmentWindow": {
         "properties": {
           "closes_on": {
@@ -5882,6 +5937,16 @@
             ],
             "title": "Assigned At"
           },
+          "assigned_sdr": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "company_id": {
             "anyOf": [
               {
@@ -6039,6 +6104,16 @@
             "type": "string"
           },
           "suggested_ae": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "suggested_sdr": {
             "anyOf": [
               {
                 "$ref": "#/components/schemas/PersonRef"
@@ -21600,12 +21675,20 @@
             "title": "Batch Size",
             "type": "integer"
           },
+          "client_every_days": {
+            "title": "Client Every Days",
+            "type": "integer"
+          },
           "enabled": {
             "title": "Enabled",
             "type": "boolean"
           },
           "hot_every_days": {
             "title": "Hot Every Days",
+            "type": "integer"
+          },
+          "longtail_every_days": {
+            "title": "Longtail Every Days",
             "type": "integer"
           },
           "min_gap_active": {
@@ -21642,6 +21725,8 @@
           "min_gap_other",
           "hot_every_days",
           "warm_every_days",
+          "longtail_every_days",
+          "client_every_days",
           "active_weekdays",
           "batch_items",
           "batch_size"
@@ -21693,6 +21778,19 @@
             ],
             "title": "Batch Size"
           },
+          "client_every_days": {
+            "anyOf": [
+              {
+                "maximum": 365.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Every Days"
+          },
           "enabled": {
             "anyOf": [
               {
@@ -21716,6 +21814,19 @@
               }
             ],
             "title": "Hot Every Days"
+          },
+          "longtail_every_days": {
+            "anyOf": [
+              {
+                "maximum": 365.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Longtail Every Days"
           },
           "min_gap_active": {
             "anyOf": [
@@ -29067,6 +29178,20 @@
           "events"
         ],
         "title": "NotificationsOverview",
+        "type": "object"
+      },
+      "Nudged": {
+        "properties": {
+          "told": {
+            "description": "How many of the account's AE and SDR were told. 0 when they were told about it today already.",
+            "title": "Told",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "told"
+        ],
+        "title": "Nudged",
         "type": "object"
       },
       "Objection": {
@@ -49024,6 +49149,12 @@
             "title": "Offset",
             "type": "integer"
           },
+          "sent": {
+            "default": 0,
+            "description": "Signals that went to an account's AE or SDR in the last 7 days, matched or assigned.",
+            "title": "Sent",
+            "type": "integer"
+          },
           "total": {
             "title": "Total",
             "type": "integer"
@@ -49045,6 +49176,28 @@
       },
       "TriageRow": {
         "properties": {
+          "account_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The CRM account it's on: with nobody on it while waiting, or its owners once assigned.",
+            "title": "Account Name"
+          },
+          "ae": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "company_id": {
             "anyOf": [
               {
@@ -49144,6 +49297,16 @@
             ],
             "title": "Person Url"
           },
+          "sdr": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "source": {
             "title": "Source",
             "type": "string"
@@ -49169,6 +49332,27 @@
               }
             ],
             "title": "Strength"
+          },
+          "suggested_ae": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Waiting rows only: the account's own AE, or who'd get it from the backlog."
+          },
+          "suggested_sdr": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "title": {
             "anyOf": [
@@ -74696,6 +74880,48 @@
         ]
       }
     },
+    "/api/v2/sourcing/backlog/assign-sdr": {
+      "post": {
+        "description": "Give these an SDR, before or after their AE. The account's SDR is written, with its prospects, and the SDR told within a minute of there being an account.",
+        "operationId": "assign_sourced_accounts_sdr",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignSdr"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Assign Sourced Accounts Sdr",
+        "tags": [
+          "sourcing"
+        ]
+      }
+    },
     "/api/v2/sourcing/backlog/dismiss": {
       "post": {
         "operationId": "dismiss_sourced_accounts",
@@ -78561,7 +78787,7 @@
     },
     "/api/v2/watchtower/triage": {
       "get": {
-        "description": "New account candidates from Signado, or Sales Navigator signals that match nothing.",
+        "description": "New account candidates from Signado, Sales Navigator signals that match nothing, or what was assigned from them this week.",
         "operationId": "list_signal_triage",
         "parameters": [
           {
@@ -78572,7 +78798,8 @@
               "default": "candidate",
               "enum": [
                 "candidate",
-                "unmatched"
+                "unmatched",
+                "sent"
               ],
               "title": "Which",
               "type": "string"
@@ -78625,6 +78852,60 @@
           }
         },
         "summary": "List Signal Triage",
+        "tags": [
+          "watchtower"
+        ]
+      }
+    },
+    "/api/v2/watchtower/triage/{signal_id}/assign": {
+      "post": {
+        "description": "Give a waiting signal's account an AE and SDR, for whoever can use the Signals tab. The owners are written within a minute, as the\nAccount Backlog's are (prospects follow, the reps are told), and the signal goes to them. 404 \"Not in the CRM yet.\" until the company's been added.",
+        "operationId": "assign_signal_triage",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "signal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Signal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignSignal"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Attached"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Assign Signal Triage",
         "tags": [
           "watchtower"
         ]
@@ -78705,6 +78986,50 @@
           }
         },
         "summary": "Dismiss Signal Triage",
+        "tags": [
+          "watchtower"
+        ]
+      }
+    },
+    "/api/v2/watchtower/triage/{signal_id}/nudge": {
+      "post": {
+        "description": "Tell the account's AE and SDR to look at this signal. Once a day each.",
+        "operationId": "nudge_signal_owners",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "signal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Signal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Nudged"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Nudge Signal Owners",
         "tags": [
           "watchtower"
         ]

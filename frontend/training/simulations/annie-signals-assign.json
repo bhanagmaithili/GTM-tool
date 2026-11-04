@@ -1,0 +1,46 @@
+{
+  "id": "annie-signals-assign",
+  "title": "Assign a signal's account to an AE and SDR",
+  "personas": [
+    "annie",
+    "admin"
+  ],
+  "feature": "signado",
+  "spec_sections": [
+    "14.2",
+    "14.4"
+  ],
+  "release": "v4.33-signals",
+  "version": "v4.33-signals",
+  "duration_min": 2,
+  "sandbox": "annie_signals_assign_v1",
+  "routes": [
+    "/sales-sourcing"
+  ],
+  "summary": "Signals at owned accounts go straight to their AE and SDR. The rest show a suggested AE and SDR, and Assign gives the account to them.",
+  "learned": [
+    "The suggested AE and SDR",
+    "Assigning from the list",
+    "Nudging from Assigned"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sales-sourcing?tab=signals",
+      "target": "signals-assign-0",
+      "text": "This signal matches nobody yet. The suggested AE is the account's own AE, or whoever has the fewest from the backlog. The suggested SDR is the one that AE works with most.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "signals-assign-0",
+      "text": "Assign sets the account's AE and SDR, with the suggested ones picked to start with, and its prospects follow them. The signal then goes to both of them in My day's Engage on LinkedIn. A company we don't have is added first, as Add as account does.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "text": "A signal at an account that has an AE or SDR never waits here: it goes straight to them, matched by domain or name. Sent to owners lists this week's, matched or assigned, with who got each one. Nudge rings their bell, at most once a day each.",
+      "action": "next"
+    }
+  ]
+}

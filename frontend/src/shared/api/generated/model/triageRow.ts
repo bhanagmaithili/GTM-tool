@@ -4,6 +4,8 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { TriageRowAccountName } from './triageRowAccountName';
+import type { TriageRowAe } from './triageRowAe';
 import type { TriageRowCompanyId } from './triageRowCompanyId';
 import type { TriageRowCompanyName } from './triageRowCompanyName';
 import type { TriageRowDate } from './triageRowDate';
@@ -12,12 +14,18 @@ import type { TriageRowDomain } from './triageRowDomain';
 import type { TriageRowMonitor } from './triageRowMonitor';
 import type { TriageRowPerson } from './triageRowPerson';
 import type { TriageRowPersonUrl } from './triageRowPersonUrl';
+import type { TriageRowSdr } from './triageRowSdr';
 import type { TriageRowSourceUrl } from './triageRowSourceUrl';
 import type { TriageRowStrength } from './triageRowStrength';
+import type { TriageRowSuggestedAe } from './triageRowSuggestedAe';
+import type { TriageRowSuggestedSdr } from './triageRowSuggestedSdr';
 import type { TriageRowTitle } from './triageRowTitle';
 import type { TriageRowType } from './triageRowType';
 
 export interface TriageRow {
+  /** The CRM account it's on: with nobody on it while waiting, or its owners once assigned. */
+  account_name?: TriageRowAccountName;
+  ae?: TriageRowAe;
   company_id?: TriageRowCompanyId;
   company_name?: TriageRowCompanyName;
   created_at: string;
@@ -28,9 +36,13 @@ export interface TriageRow {
   monitor?: TriageRowMonitor;
   person?: TriageRowPerson;
   person_url?: TriageRowPersonUrl;
+  sdr?: TriageRowSdr;
   source: string;
   source_url?: TriageRowSourceUrl;
   strength?: TriageRowStrength;
+  /** Waiting rows only: the account's own AE, or who'd get it from the backlog. */
+  suggested_ae?: TriageRowSuggestedAe;
+  suggested_sdr?: TriageRowSuggestedSdr;
   title?: TriageRowTitle;
   type?: TriageRowType;
 }

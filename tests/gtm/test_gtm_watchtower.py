@@ -517,15 +517,15 @@ async def test_the_lists_show_what_waits_and_dismissing_takes_it_off_for_good(db
     ae = await salesnav_rep(db_session)
     await signado.take_in(db_session, lead(domain="newco.io", company="NewCo"), NOW)
     await sent(db_session, ae, alert(company="Who Dis", person_url="https://linkedin.com/in/n"))
-    candidates = await triage.listed(db_session, "candidate", 50, 0)
+    candidates = await triage.listed(db_session, "candidate", 50, 0, NOW)
     assert (candidates.total, candidates.candidates, candidates.unmatched) == (1, 1, 1)
     assert candidates.items[0].monitor == "Rocketlane"
-    assert (await triage.listed(db_session, "unmatched", 50, 0)).items[0].source == "salesnav"
+    assert (await triage.listed(db_session, "unmatched", 50, 0, NOW)).items[0].source == "salesnav"
 
     await triage.dismiss(db_session, candidates.items[0].id)
-    assert (await triage.listed(db_session, "candidate", 50, 0)).total == 0
+    assert (await triage.listed(db_session, "candidate", 50, 0, NOW)).total == 0
     await signado.take_in(db_session, lead(domain="newco.io", company="NewCo"), NOW)
-    assert (await triage.listed(db_session, "candidate", 50, 0)).total == 0  # The same lead again stays dismissed.
+    assert (await triage.listed(db_session, "candidate", 50, 0, NOW)).total == 0  # The same lead again stays dismissed.
 
 
 async def test_unmatched_signals_go_after_30_days_and_candidates_stay(db_session):
