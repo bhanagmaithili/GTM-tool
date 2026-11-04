@@ -133,7 +133,7 @@ async def test_a_partner_deal_is_assisted_only_by_partnerships_deal_assistant_wi
     assert run is not None and run.job_slot == "partner.deal_cycle"
     workspace.scope(db_session, workspace.PARTNER)
     data = json.loads((await payload.build(db_session, run, NOW))["data"])
-    assert data["workspace"] == "partner" and data["sales_library"] == [] and "proof_points" not in data
+    assert data["workspace"] == "partner" and data["sales_library"] == [] and data["proof_points"] == [] == data["beacon_facts"]
 
 
 async def test_day_review_has_a_partnerships_tab_with_partner_deals_only(api, db_session):
