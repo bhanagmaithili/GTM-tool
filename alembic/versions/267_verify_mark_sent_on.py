@@ -1,7 +1,7 @@
 """Switch on Mark sent checked by Watchtower (257), and What's new for it.
 
 Revision ID: 267
-Revises: 257
+Revises: 266
 Create Date: 2026-11-04
 
 Rakesh, 4 Nov ("yes to both"): on once B2 is live and Watchtower 0.3.6 is the minimum. It merges one key into the LinkedIn sending
@@ -15,7 +15,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "267"
-down_revision = "257"
+down_revision = "266"
 branch_labels = None
 depends_on = None
 

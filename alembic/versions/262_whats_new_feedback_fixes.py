@@ -1,7 +1,7 @@
 """What's new for the quick feedback fixes (spec 53.3, 53.4, 53.7) and the meeting note on campaign cards.
 
 Revision ID: 262
-Revises: 257
+Revises: 260
 Create Date: 2026-11-04
 
 No schema change: a What's new row only. Emails already stored keep the 2,000 characters kept then; new ones are kept whole.
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "262"
-down_revision = "257"
+down_revision = "260"
 branch_labels = None
 depends_on = None
 

@@ -1,7 +1,7 @@
 """What's new for Save & Next on Review & send (spec 53.5). No schema change.
 
 Revision ID: 266
-Revises: 252
+Revises: 262
 Create Date: 2026-11-04
 """
 import json
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "266"
-down_revision = "252"
+down_revision = "262"
 branch_labels = None
 depends_on = None
 
