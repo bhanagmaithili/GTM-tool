@@ -10,7 +10,7 @@ from sqlalchemy import select, text
 from app.config import settings as classic
 from gtm.integrations.aircall import AircallError
 from gtm.modules.calling import aircall, records, route
-from gtm.modules.calling.models import CallingSettingsRecord
+from gtm.modules.calling.models import CallingDialRecord, CallingSettingsRecord
 from gtm.platform.config import get_settings
 from tests.gtm.factories import bearer, make_account, make_prospect, make_user, token_for
 
@@ -230,3 +230,22 @@ async def test_a_rep_sees_their_own_aircall_line_and_nothing_secret(api, db_sess
     assert "tok-SECRET-1" not in after.text and WEBHOOK not in after.text
     _, _, other, other_headers = await _admin_and_rep(db_session)
     assert (await api.get("/api/v2/calling/me", headers=other_headers)).json()["set_up"] is False
+
+
+async def test_the_docked_phone_dials_without_ringing_the_app_and_its_call_id_joins_exactly(api, classic_api, db_session, fake):
+    _, admin_headers, rep, rep_headers = await _admin_and_rep(db_session)
+    account = await make_account(db_session, name="Brit Co", domain=f"b{uuid.uuid4().hex[:6]}.co.uk")
+    prospect = await make_prospect(db_session, account, first_name="Cy", phone="+44 20 7946 0004")
+    await _connected(api, db_session, admin_headers, rep)
+    body = {"prospect_id": str(prospect), "phone": "+44 20 7946 0004", "via": "dock"}
+    first = (await api.post("/api/v2/calling/dial", json=body, headers=rep_headers)).json()
+    assert first["tool"] == "aircall" and first["started"] and first["dial_id"] and fake.calls == []  # Aircall's API isn't asked to ring the app
+    assert (await api.post(f"/api/v2/calling/dials/{first['dial_id']}/call", json={"call_id": "9100"}, headers=rep_headers)).status_code == 204
+    _, _, _, other_headers = await _admin_and_rep(db_session)
+    assert (await api.post(f"/api/v2/calling/dials/{first['dial_id']}/call", json={"call_id": "1"}, headers=other_headers)).status_code == 404
+    # A second dial to the same number is the latest, so matching by number and time would pick it. The call id picks the first.
+    second = (await api.post("/api/v2/calling/dial", json=body, headers=rep_headers)).json()
+    payload = {"event": "call.ended", "token": WEBHOOK, "data": {"id": 9100, "direction": "outbound", "raw_digits": "+44 20 7946 0004", "duration": 42, "user": {"id": 11, "email": "ada@beacon.li"}}}
+    assert (await classic_api.post("/api/v1/webhooks/aircall", json=payload)).status_code == 200
+    joined = {row.id: row.activity_id for row in (await db_session.execute(select(CallingDialRecord.id, CallingDialRecord.activity_id).where(CallingDialRecord.id.in_([uuid.UUID(first["dial_id"]), uuid.UUID(second["dial_id"])])))).all()}
+    assert joined[uuid.UUID(first["dial_id"])] is not None and joined[uuid.UUID(second["dial_id"])] is None

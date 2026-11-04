@@ -5,6 +5,7 @@
  * OpenAPI spec version: 2
  */
 import type { DialInTool } from './dialInTool';
+import type { DialInVia } from './dialInVia';
 
 export interface DialIn {
   /**
@@ -15,4 +16,6 @@ export interface DialIn {
   prospect_id: string;
   /** The rep's pick for this call, when they may choose. */
   tool?: DialInTool;
+  /** Aircall only. dock: the phone docked in the CRM dials it, so Aircall isn't asked to ring the rep's app. */
+  via?: DialInVia;
 }

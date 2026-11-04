@@ -12,6 +12,7 @@ import { BeaconWordmark } from "./BeaconWordmark";
 import { CommandPalette } from "./CommandPalette";
 import { GiveFeedbackDialog } from "@/features/feedback/GiveFeedbackDialog";
 import { ZippyDock } from "@/features/zippy/ZippyPanel";
+import { AircallDock } from "@/features/calls/dock/AircallDock";
 import { ReachProvider } from "@/features/reach/ReachProvider";
 import { ZippyProvider } from "@/features/zippy/ZippyProvider";
 import { Notifications } from "./Notifications";
@@ -122,6 +123,7 @@ export default function AppShell() {
         </div>
         <ZippyDock />
       </div>
+      <AircallDock sidebarCollapsed={collapsed} />
 
       <DialogPrimitive.Root open={drawerOpen} onOpenChange={setDrawerOpen}>
         <DialogPrimitive.Portal>

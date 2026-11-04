@@ -1,0 +1,75 @@
+{
+  "id": "rep-aircall-dock",
+  "title": "Aircall calls ring inside the CRM",
+  "personas": [
+    "ae",
+    "sdr"
+  ],
+  "feature": "calling",
+  "spec_sections": [
+    "54"
+  ],
+  "release": "v4.33-dock",
+  "version": "v4.33-dock",
+  "duration_min": 1,
+  "sandbox": "calling_v1",
+  "routes": [
+    "/review-send"
+  ],
+  "summary": "Aircall calls start, ring and end in the Aircall phone docked at the bottom left, and the log, recording and summary land on one call entry.",
+  "learned": [
+    "Where the Aircall phone is and signing in once",
+    "Calling with Call · Aircall from the CRM",
+    "Minimising or hiding the phone"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/review-send",
+      "target": "draft-row-0",
+      "action": "click",
+      "text": "Today's step for Dana is a call. Open it."
+    },
+    {
+      "id": "s2",
+      "target": "draft-call",
+      "action": "click",
+      "text": "Start the call from here.",
+      "after": {
+        "update_sandbox": {
+          "set": {
+            "/api/v2/calling/route": {
+              "tool": "aircall",
+              "label": "Aircall",
+              "country": "GB",
+              "why": "The calling rules send GB numbers to Aircall.",
+              "fallback": null,
+              "can_choose": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "s3",
+      "target": "call-dial",
+      "action": "next",
+      "text": "A UK number reads Call · Aircall. Press it and the call starts in the Aircall phone docked at the bottom left of the CRM. It rings and ends there, without leaving the page."
+    },
+    {
+      "id": "s4",
+      "action": "next",
+      "text": "The first time, sign in to Aircall inside that phone and allow the microphone when your browser asks. After that it stays signed in. If you haven't signed in, Aircall rings your Aircall app instead."
+    },
+    {
+      "id": "s5",
+      "action": "next",
+      "text": "The minus button tucks the phone into a small Aircall button; a call carries on while it's tucked away. The eye button hides it on this browser; bring it back from Settings > Connections > Calling."
+    },
+    {
+      "id": "s6",
+      "action": "next",
+      "text": "Log the outcome as usual. Aircall's recording and summary land on that same call entry. US and India numbers still go by Phone."
+    }
+  ]
+}

@@ -12935,6 +12935,22 @@
         "title": "DeliveryItem",
         "type": "object"
       },
+      "DialCall": {
+        "description": "Aircall's id for the call the docked phone just started, so its reports join this dial exactly.",
+        "properties": {
+          "call_id": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Call Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "call_id"
+        ],
+        "title": "DialCall",
+        "type": "object"
+      },
       "DialIn": {
         "properties": {
           "phone": {
@@ -12963,6 +12979,16 @@
             ],
             "description": "The rep's pick for this call, when they may choose.",
             "title": "Tool"
+          },
+          "via": {
+            "default": "app",
+            "description": "Aircall only. dock: the phone docked in the CRM dials it, so Aircall isn't asked to ring the rep's app.",
+            "enum": [
+              "app",
+              "dock"
+            ],
+            "title": "Via",
+            "type": "string"
           }
         },
         "required": [
@@ -55625,6 +55651,53 @@
           }
         },
         "summary": "Dial",
+        "tags": [
+          "calling"
+        ]
+      }
+    },
+    "/api/v2/calling/dials/{dial_id}/call": {
+      "post": {
+        "description": "The docked phone's call id for this dial, so Aircall's report joins it by id rather than by number and time.",
+        "operationId": "dial_call",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dial_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Dial Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DialCall"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Dial Call",
         "tags": [
           "calling"
         ]

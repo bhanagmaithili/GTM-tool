@@ -33,6 +33,7 @@ import type {
   CallingRepChange,
   CallingSettings,
   CallingSettingsChange,
+  DialCall,
   DialIn,
   DialOut,
   HTTPValidationError,
@@ -327,6 +328,79 @@ export const useDial = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getDialMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * The docked phone's call id for this dial, so Aircall's report joins it by id rather than by number and time.
+ * @summary Dial Call
+ */
+export const getDialCallUrl = (dialId: string,) => {
+
+
+  
+
+  return `/api/v2/calling/dials/${dialId}/call`
+}
+
+export const dialCall = async (dialId: string,
+    dialCall: DialCall, options?: RequestInit): Promise<void> => {
+  
+  return apiFetch<void>(getDialCallUrl(dialId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      dialCall,)
+  }
+);}
+
+
+
+
+export const getDialCallMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof dialCall>>, TError,{dialId: string;data: DialCall}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof dialCall>>, TError,{dialId: string;data: DialCall}, TContext> => {
+
+const mutationKey = ['dialCall'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof dialCall>>, {dialId: string;data: DialCall}> = (props) => {
+          const {dialId,data} = props ?? {};
+
+          return  dialCall(dialId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DialCallMutationResult = NonNullable<Awaited<ReturnType<typeof dialCall>>>
+    export type DialCallMutationBody = DialCall
+    export type DialCallMutationError = HTTPValidationError
+
+    /**
+ * @summary Dial Call
+ */
+export const useDialCall = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof dialCall>>, TError,{dialId: string;data: DialCall}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof dialCall>>,
+        TError,
+        {dialId: string;data: DialCall},
+        TContext
+      > => {
+
+      const mutationOptions = getDialCallMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

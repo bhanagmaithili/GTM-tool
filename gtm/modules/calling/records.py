@@ -62,6 +62,16 @@ async def for_webhook(session: AsyncSession, *, call_id: str | None, agent_email
     return found
 
 
+async def link_call(session: AsyncSession, user_id: uuid.UUID, dial_id: uuid.UUID, call_id: str) -> None:
+    """The docked phone reports Aircall's id for the call it started. A dial already joined to a call keeps that one."""
+    dial = await session.get(_d, dial_id)
+    if dial is None or dial.user_id != user_id:
+        raise NotFound("That call isn't one of yours.")
+    if dial.aircall_call_id is None:
+        dial.aircall_call_id = call_id
+    await session.commit()
+
+
 def rep_logged(activity: Any) -> bool:
     """The rep's own call log, whose words and outcome Aircall's reports never overwrite."""
     meta = activity.event_metadata if isinstance(getattr(activity, "event_metadata", None), dict) else {}

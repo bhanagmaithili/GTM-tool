@@ -2,9 +2,10 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, PhoneCall } from "lucide-react";
 
 import { telHref } from "@/features/prospects/links";
-import { callRoute, dial, getCallRouteQueryKey, setCallPreference } from "@/shared/api/generated/calling/calling";
+import { callRoute, dial, dialCall, getCallRouteQueryKey, setCallPreference } from "@/shared/api/generated/calling/calling";
 import type { CallRouteTool } from "@/shared/api/generated/model";
 import { Button, Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger, Tooltip, toast } from "@/shared/ui";
+import { readyDock } from "./dial";
 
 type Tool = NonNullable<CallRouteTool>;
 const LABELS: Record<Tool, string> = { phone: "Phone", aircall: "Aircall" };
@@ -44,10 +45,18 @@ export function CallButton({ prospectId, phone, callOff, onDialed }: Props) {
       return;
     }
     try {
-      const out = await dial({ prospect_id: prospectId, phone, tool: chosen ?? null });
+      const docked = await readyDock();
+      const out = await dial({ prospect_id: prospectId, phone, tool: chosen ?? null, via: docked ? "dock" : "app" });
       if (out.tool === "aircall") {
-        toast.success(out.message ?? "Aircall is ringing your Aircall app");
-        onDialed({ tool: "aircall", dialId: out.dial_id ?? null });
+        const dialId = out.dial_id ?? null;
+        if (docked && dialId) {
+          const sent = await docked.dial(phone, (callId) => void dialCall(dialId, { call_id: callId }).catch(() => undefined));
+          if (sent) toast.success(out.message ?? "Calling from the Aircall phone");
+          else toast.warning("The Aircall phone couldn't dial", { description: "If you're already on a call, end it and press Call again, or dial in the phone." });
+        } else {
+          toast.success(out.message ?? "Aircall is ringing your Aircall app");
+        }
+        onDialed({ tool: "aircall", dialId });
       } else {
         toast.info(out.message ?? "This call goes by Phone");
         byPhone();

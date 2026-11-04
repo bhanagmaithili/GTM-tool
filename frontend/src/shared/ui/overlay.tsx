@@ -38,6 +38,10 @@ export function Dialog({ open, onOpenChange, title, description, children, foote
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="fixed inset-0 z-[300] bg-ink/25 backdrop-blur-[1px] motion-overlay dark:bg-black/55" />
         <DialogPrimitive.Content
+          // A click in something docked over every page (the Aircall phone, data-over-dialogs) uses it; it doesn't close the dialog.
+          onInteractOutside={(event) => {
+            if (event.target instanceof Element && event.target.closest("[data-over-dialogs]")) event.preventDefault();
+          }}
           className={cn(
             "fixed z-[301] flex flex-col border-line bg-surface-floating font-ui text-fg shadow-modal focus:outline-none",
             side === "center"

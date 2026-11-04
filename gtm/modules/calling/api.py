@@ -6,7 +6,7 @@ import uuid
 from fastapi import APIRouter, Query, status
 
 from gtm.modules.calling import aircall, records, service, settings
-from gtm.modules.calling.schemas import AircallCheck, AircallConnect, CallingRepChange, CallingSettings, CallingSettingsChange, CallLogged, CallPreference, CallRoute, DialIn, DialOut, MyCalling
+from gtm.modules.calling.schemas import AircallCheck, AircallConnect, CallingRepChange, CallingSettings, CallingSettingsChange, CallLogged, CallPreference, CallRoute, DialCall, DialIn, DialOut, MyCalling
 from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Forbidden
@@ -75,7 +75,13 @@ async def call_route(session: DbSession, actor: CurrentActor, prospect_id: uuid.
 
 @router.post("/dial", response_model=DialOut)
 async def dial(body: DialIn, session: DbSession, actor: CurrentActor) -> DialOut:
-    return await service.dial(session, actor.user_id, body.prospect_id, body.phone, body.tool, utc_now_naive())
+    return await service.dial(session, actor.user_id, body.prospect_id, body.phone, body.tool, utc_now_naive(), via=body.via)
+
+
+@router.post("/dials/{dial_id}/call", status_code=status.HTTP_204_NO_CONTENT)
+async def dial_call(dial_id: uuid.UUID, body: DialCall, session: DbSession, actor: CurrentActor) -> None:
+    """The docked phone's call id for this dial, so Aircall's report joins it by id rather than by number and time."""
+    await records.link_call(session, actor.user_id, dial_id, body.call_id)
 
 
 @router.post("/dials/{dial_id}/logged", status_code=status.HTTP_204_NO_CONTENT)

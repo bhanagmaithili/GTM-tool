@@ -1,10 +1,25 @@
 import { ringMobile, sendTestPush, type RingResult } from "@/shared/api/legacyCalls";
 import { toast } from "@/shared/ui";
+import { dock, type DockHandle } from "./dock/bridge";
 
 /*
- * Dialling is per rep: the Beacon app on their phone (a push that opens the dialler), or the phone's own dialler
- * through a tel: link. (The Aircall softphone was removed: the team doesn't use Aircall.)
+ * Dialling: the calling rules pick Phone (the Beacon app on the rep's phone, or the device's dialler through a tel: link) or
+ * Aircall. Aircall calls ring in the Aircall phone docked in the CRM (brought back 4 Nov); with no dock, or while the rep
+ * hasn't signed in to it, Aircall rings their Aircall app instead.
  */
+
+/** How long the Call button waits for the rep to sign in to the docked phone before ringing their Aircall app instead. */
+const SIGN_IN_WAIT_MS = 8000;
+
+/** The docked Aircall phone, open and signed in, or null when there's none or the rep didn't sign in in time. */
+export async function readyDock(): Promise<DockHandle | null> {
+  const handle = dock();
+  if (!handle) return null;
+  handle.open();
+  if (handle.signedIn()) return handle;
+  toast.info("Sign in to Aircall in the phone at the bottom left", { description: "The call starts there once you're in." });
+  return (await handle.whenSignedIn(SIGN_IN_WAIT_MS)) ? handle : null;
+}
 
 function describeRing(result: RingResult, automatic: boolean): void {
   // Ringing on every call is a setting; when the workspace has no push set up, say so only when asked.

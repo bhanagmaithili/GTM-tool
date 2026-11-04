@@ -116,6 +116,7 @@ class DialIn(BaseModel):
     prospect_id: uuid.UUID
     phone: str = Field(min_length=3, max_length=40)
     tool: Tool | None = Field(None, description="The rep's pick for this call, when they may choose.")
+    via: Literal["app", "dock"] = Field("app", description="Aircall only. dock: the phone docked in the CRM dials it, so Aircall isn't asked to ring the rep's app.")
 
 
 class DialOut(BaseModel):
@@ -123,6 +124,12 @@ class DialOut(BaseModel):
     started: bool = Field(description="Aircall is ringing the rep's Aircall app. For Phone, the browser opens the dialler.")
     message: str | None
     dial_id: uuid.UUID | None = Field(description="For an Aircall call: pass it when logging the outcome, so Aircall's report joins that one entry.")
+
+
+class DialCall(BaseModel):
+    """Aircall's id for the call the docked phone just started, so its reports join this dial exactly."""
+
+    call_id: str = Field(min_length=1, max_length=40)
 
 
 class CallPreference(BaseModel):
