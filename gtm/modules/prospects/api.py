@@ -13,7 +13,7 @@ from gtm.modules.engagement.schemas import EngagementDetail
 from gtm.modules.meetings import records as meeting_records
 from gtm.modules.meetings.records import RecordMeetings
 from gtm.modules.prospect_runs.schemas import FindStarted
-from gtm.modules.prospects import commands, decide, history, intel, more_contacts, reach, service, zones
+from gtm.modules.prospects import commands, decide, history, intel, more_contacts, reach, restore, service, zones
 from gtm.modules.prospects.repo import ProspectFilters
 from gtm.modules.prospects.schemas import (
     DeletedProspect,
@@ -232,6 +232,18 @@ async def review_prospects(body: ProspectBulkReview, session: DbSession, actor: 
 async def fix_prospect_contacts(body: ProspectIds, session: DbSession, actor: CurrentActor) -> FindStarted:
     """Look up the missing email and LinkedIn for these people, leaving phone numbers out. Spends MoltSets credits, so reviewers start it, 50 at a time."""
     return await decide.fix_contacts(session, actor, body.ids, utc_now_naive())
+
+
+class ProspectRestore(BaseModel):
+    ids: list[uuid.UUID] = Field(min_length=1, max_length=200)
+    note: str | None = Field(None, max_length=500, description="Why they're coming back, kept on their timeline.")
+
+
+@router.post("/restore", response_model=restore.Restored)
+async def restore_prospects(body: ProspectRestore, session: DbSession, actor: CurrentActor) -> restore.Restored:
+    """An admin takes back rejections: each person goes back to Waiting for review, decided by spec 51's rule, with a note on
+    their timeline. Anyone who can't come back (not rejected, do not contact, their account Not a fit) is named with why."""
+    return await restore.restore(session, actor, body.ids, utc_now_naive(), body.note)
 
 
 class ProspectReview(BaseModel):

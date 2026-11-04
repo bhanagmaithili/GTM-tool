@@ -1,0 +1,48 @@
+{
+  "id": "admin-restore-prospect",
+  "title": "Restore a rejected prospect",
+  "personas": [
+    "admin"
+  ],
+  "feature": "prospects",
+  "spec_sections": [
+    "51"
+  ],
+  "release": "v4.28-restore",
+  "version": "v4.28-restore",
+  "duration_min": 1,
+  "sandbox": "prospects_review_v1",
+  "routes": [
+    "/prospects"
+  ],
+  "summary": "A prospect rejected by mistake can come back: an admin's Restore puts them back to Waiting for review, for whoever decides them, and keeps the rejection as a note.",
+  "learned": [
+    "Where Restore is",
+    "Who decides a restored prospect",
+    "When Restore doesn't apply"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/prospects",
+      "target": "prospects-views",
+      "text": "Open a rejected prospect. Next to \"Someone turned them down\" admins see Restore. In the Waiting for review list it's in the Review column of a rejected row.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "Restore puts them back to Waiting for review. The usual rule picks who decides them: the rep whose retry found them, else the account's AE, else its SDR, else Annie and the reviewers. Their rejection and suppression are cleared.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "text": "Their timeline keeps a note of who restored them, what the rejection said, and the reason you give, if any.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "text": "Someone whose account is Not a fit comes back by undoing Not a fit on the account, not one by one. Do not contact stays out. If the account still waits for its ICP verdict, they're restored but show in no queue until it has one.",
+      "action": "next"
+    }
+  ]
+}

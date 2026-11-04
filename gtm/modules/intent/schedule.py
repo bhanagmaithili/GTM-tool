@@ -129,8 +129,9 @@ async def release_finished(session: AsyncSession) -> None:
         await session.commit()
 
 
-async def check_now(session: AsyncSession, actor_id: uuid.UUID, *, domain_value: str | None, company_id: uuid.UUID | None, company_name: str | None, deal_id: uuid.UUID | None, sourcing_account_id: uuid.UUID | None, now: datetime) -> StudioRunRecord:
-    """The "Check intent now" button: one account, starting within a minute. Ignores the gaps and the cap."""
+async def check_now(session: AsyncSession, actor_id: uuid.UUID, *, domain_value: str | None, company_id: uuid.UUID | None, company_name: str | None, deal_id: uuid.UUID | None, sourcing_account_id: uuid.UUID | None, now: datetime, reason: str = "manual") -> StudioRunRecord:
+    """The "Check intent now" button: one account, starting within a minute. Ignores the gaps and the cap. ``reason`` is the
+    watch_reason Studio reads ("manual_partner": check it as a partner, M3)."""
     domain = root_domain(domain_value)
     if not domain:
         raise Unprocessable("This account has no real domain to check.")
@@ -144,7 +145,7 @@ async def check_now(session: AsyncSession, actor_id: uuid.UUID, *, domain_value:
         # Not on the watchlist: this one check, and the next reconcile takes it off again.
         row = IntentWatchRecord(domain=domain, company_name=company_name or domain, company_id=company_id, deal_id=deal_id, sourcing_account_id=sourcing_account_id, segment="longtail", sweep_state={}, created_at=now, updated_at=now)
         session.add(row)
-    row.trigger_reason, row.triggered_at = "manual", now
+    row.trigger_reason, row.triggered_at = reason, now
     await session.flush()
     run = queue_run(session, slot, [row], "event", now, started_by=actor_id)
     await session.flush()

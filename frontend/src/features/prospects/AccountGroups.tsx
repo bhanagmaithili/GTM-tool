@@ -13,6 +13,7 @@ import { CampaignCell } from "./CampaignCell";
 import { BuyingRoleTag, TopFlag } from "./ProspectFlags";
 import { OptionTag } from "./ProspectCells";
 import { ProspectReviewActions } from "./ProspectReviewActions";
+import { RestoreProspect } from "./RestoreProspect";
 import { ReachCell } from "./ReachCell";
 import { useRefreshProspects } from "./useRefreshProspects";
 
@@ -92,7 +93,7 @@ export function AccountGroups({ rows, options, now, linkState, onCall, review = 
                   )}
                   <span className="whitespace-nowrap max-md:hidden">{p.call_disposition ? <OptionTag options={options?.call_outcomes} value={p.call_disposition} /> : <span className="text-fg-subtle">Not called</span>}</span>
                   {review ? (
-                    <span className="flex justify-end max-md:hidden">{p.prospect_status === "pending_review" ? <ProspectReviewActions prospectId={p.id} sdrId={p.sdr?.id} ownerId={p.owner?.id} /> : null}</span>
+                    <span className="flex justify-end max-md:hidden">{p.prospect_status === "pending_review" ? <ProspectReviewActions prospectId={p.id} sdrId={p.sdr?.id} ownerId={p.owner?.id} /> : p.prospect_status === "rejected" ? <RestoreProspect prospectId={p.id} name={p.name} /> : null}</span>
                   ) : (
                     <span className="whitespace-nowrap text-fg-muted max-md:hidden">{p.last_touch_at ? formatRelative(p.last_touch_at, now) : "Never"}</span>
                   )}

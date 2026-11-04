@@ -43,9 +43,11 @@ import type {
   ProspectOptions,
   ProspectPatch,
   ProspectReach,
+  ProspectRestore,
   ProspectReview,
   ProspectSummary,
   RecordMeetings,
+  Restored,
   RetryState,
   Reviewed,
   TheirTime,
@@ -703,6 +705,79 @@ export function useGetProspectOptions<TData = Awaited<ReturnType<typeof getProsp
 
 
 /**
+ * An admin takes back rejections: each person goes back to Waiting for review, decided by spec 51's rule, with a note on
+their timeline. Anyone who can't come back (not rejected, do not contact, their account Not a fit) is named with why.
+ * @summary Restore Prospects
+ */
+export const getRestoreProspectsUrl = () => {
+
+
+  
+
+  return `/api/v2/prospects/restore`
+}
+
+export const restoreProspects = async (prospectRestore: ProspectRestore, options?: RequestInit): Promise<Restored> => {
+  
+  return apiFetch<Restored>(getRestoreProspectsUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      prospectRestore,)
+  }
+);}
+
+
+
+
+export const getRestoreProspectsMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof restoreProspects>>, TError,{data: ProspectRestore}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof restoreProspects>>, TError,{data: ProspectRestore}, TContext> => {
+
+const mutationKey = ['restoreProspects'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof restoreProspects>>, {data: ProspectRestore}> = (props) => {
+          const {data} = props ?? {};
+
+          return  restoreProspects(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RestoreProspectsMutationResult = NonNullable<Awaited<ReturnType<typeof restoreProspects>>>
+    export type RestoreProspectsMutationBody = ProspectRestore
+    export type RestoreProspectsMutationError = HTTPValidationError
+
+    /**
+ * @summary Restore Prospects
+ */
+export const useRestoreProspects = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof restoreProspects>>, TError,{data: ProspectRestore}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof restoreProspects>>,
+        TError,
+        {data: ProspectRestore},
+        TContext
+      > => {
+
+      const mutationOptions = getRestoreProspectsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * Approve or reject several people at once. Anyone you can't review is counted as skipped. Replace spends credits, so it's one person at a time.
  * @summary Review Prospects
  */
