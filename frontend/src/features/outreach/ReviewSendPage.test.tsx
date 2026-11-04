@@ -143,8 +143,7 @@ describe("Review & send", () => {
   it("has no Skip or Discard: Pause campaign, Pause account and Mark not fit instead (4 Nov 2026)", () => {
     show();
     openCard();
-    expect(screen.queryByRole("button", { name: /Skip/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: /Discard/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Skip|Discard/ })).toBeNull();
     expect(screen.getByRole("button", { name: /Pause campaign/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Pause account/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Mark not fit/ })).toBeTruthy();
