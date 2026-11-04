@@ -60,7 +60,7 @@ export function CallingSection(_props: SectionProps) {
       </SettingsCard>
       <AircallCard view={view} onChecked={setCheck} onChanged={() => void refresh()} />
       <CallingRules view={view} saving={saving} onSave={(change) => void save(change)} />
-      <CallingReps view={view} aircall={check} onMap={(rep, change) => void map(rep, change)} />
+      <CallingReps view={view} aircall={check} onMap={map} />
     </div>
   );
 }

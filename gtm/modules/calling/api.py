@@ -6,7 +6,7 @@ import uuid
 from fastapi import APIRouter, Query, status
 
 from gtm.modules.calling import aircall, records, service, settings
-from gtm.modules.calling.schemas import AircallCheck, AircallConnect, CallingRepChange, CallingSettings, CallingSettingsChange, CallLogged, CallPreference, CallRoute, DialIn, DialOut
+from gtm.modules.calling.schemas import AircallCheck, AircallConnect, CallingRepChange, CallingSettings, CallingSettingsChange, CallLogged, CallPreference, CallRoute, DialIn, DialOut, MyCalling
 from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Forbidden
@@ -82,6 +82,14 @@ async def dial(body: DialIn, session: DbSession, actor: CurrentActor) -> DialOut
 async def call_logged(dial_id: uuid.UUID, body: CallLogged, session: DbSession, actor: CurrentActor) -> None:
     """The rep saved this Aircall call's outcome: Aircall's report of it joins that one entry."""
     await records.logged(session, actor.user_id, dial_id, body.activity_id)
+
+
+@router.get("/me", response_model=MyCalling)
+async def my_calling(session: DbSession, actor: CurrentActor) -> MyCalling:
+    """The rep's own Calling line: connected as who, from which number, or that an admin sets it up."""
+    mine = await settings.mine(session, actor.user_id)
+    await session.commit()
+    return mine
 
 
 @router.put("/me/preference", status_code=status.HTTP_204_NO_CONTENT)

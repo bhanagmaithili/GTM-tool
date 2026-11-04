@@ -86,6 +86,16 @@ class AircallNumber(BaseModel):
     digits: str
 
 
+class MyCalling(BaseModel):
+    """The rep's own Calling line in Settings: read-only, an admin sets it up."""
+
+    aircall_on: bool = Field(description="Aircall is one of the workspace's calling tools.")
+    connected: bool = Field(description="The workspace's Aircall connection is there.")
+    set_up: bool = Field(description="This rep has an Aircall user and a number to call from.")
+    aircall_user: str | None
+    aircall_number: str | None
+
+
 class CallingRepChange(BaseModel):
     aircall_user_id: int | None = None
     aircall_user_email: str | None = Field(None, max_length=320)
