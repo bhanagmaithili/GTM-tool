@@ -6,7 +6,7 @@ import uuid
 from fastapi import APIRouter
 
 from gtm.modules.accounts import rep_not_a_fit
-from gtm.modules.accounts.rep_not_a_fit import Marked, Reassigned, ReassignIn, RepNotAFitIn, RepNotAFitItem
+from gtm.modules.accounts.rep_not_a_fit import Marked, Reassigned, ReassignIn, RepNotAFitIn, RepNotAFitItem, RepNotAFitPreview
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.types import utc_now_naive
@@ -18,6 +18,12 @@ router = APIRouter(prefix="/accounts", tags=["accounts"])
 async def mark_account_not_a_fit_by_rep(account_id: uuid.UUID, body: RepNotAFitIn, session: DbSession, actor: CurrentActor) -> Marked:
     """The account's AE or SDR says the whole account isn't a fit: its people are rejected and their steps held, no campaign ends, and it waits for Annie."""
     return await rep_not_a_fit.mark(session, actor, account_id, body, utc_now_naive())
+
+
+@router.get("/{account_id}/rep-not-a-fit", response_model=RepNotAFitPreview)
+async def preview_account_not_a_fit_by_rep(account_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> RepNotAFitPreview:
+    """How many people it would reject, and how many also come out of Instantly."""
+    return await rep_not_a_fit.preview(session, actor, account_id)
 
 
 @router.get("/rep-not-a-fit", response_model=list[RepNotAFitItem])

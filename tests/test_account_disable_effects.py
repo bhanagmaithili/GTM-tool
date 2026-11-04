@@ -71,3 +71,21 @@ async def test_not_a_fit_takes_leads_out_of_instantly_but_never_ends_a_campaign(
 
     assert stop.await_count == 0
     assert summary == {"contacts": 2, "instantly_leads_removed": 1, "enrollments_stopped": 0}
+
+
+async def test_a_reps_not_a_fit_only_takes_its_leads_out_of_instantly(monkeypatch):
+    from app.services.account_status import remove_account_from_instantly
+
+    company = SimpleNamespace(id=uuid4(), account_status="not_a_fit")
+    pushed = Contact(id=uuid4(), first_name="A", email="a@acme.com", instantly_campaign_id="camp-1")
+    other = Contact(id=uuid4(), first_name="B", email="b@acme.com")
+    session = MagicMock()
+    session.execute = AsyncMock(side_effect=[_result([pushed, other]), _result([])])
+    remove = AsyncMock(return_value=True)
+    monkeypatch.setattr(disposition_effects, "remove_from_instantly", remove)
+    stop = AsyncMock(return_value=1)
+    monkeypatch.setattr(sequences, "stop_contact_enrollments", stop)
+
+    assert await remove_account_from_instantly(session, company, reason="account_status=not_a_fit") == 1
+    assert [c.args[0] for c in remove.await_args_list] == [pushed] and pushed.instantly_status == "removed"
+    assert stop.await_count == 0

@@ -51,6 +51,7 @@ import type {
   RecordMeetings,
   RepNotAFitIn,
   RepNotAFitItem,
+  RepNotAFitPreview,
   ReviewLaterIn,
   ReviewLaterView,
   UpdateAccountParams
@@ -1528,6 +1529,107 @@ export const useUndoAccountNotAFit = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * How many people it would reject, and how many also come out of Instantly.
+ * @summary Preview Account Not A Fit By Rep
+ */
+export const getPreviewAccountNotAFitByRepUrl = (accountId: string,) => {
+
+
+  
+
+  return `/api/v2/accounts/${accountId}/rep-not-a-fit`
+}
+
+export const previewAccountNotAFitByRep = async (accountId: string, options?: RequestInit): Promise<RepNotAFitPreview> => {
+  
+  return apiFetch<RepNotAFitPreview>(getPreviewAccountNotAFitByRepUrl(accountId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getPreviewAccountNotAFitByRepQueryKey = (accountId?: string,) => {
+    return [
+    `/api/v2/accounts/${accountId}/rep-not-a-fit`
+    ] as const;
+    }
+
+    
+export const getPreviewAccountNotAFitByRepQueryOptions = <TData = Awaited<ReturnType<typeof previewAccountNotAFitByRep>>, TError = HTTPValidationError>(accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewAccountNotAFitByRep>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getPreviewAccountNotAFitByRepQueryKey(accountId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof previewAccountNotAFitByRep>>> = ({ signal }) => previewAccountNotAFitByRep(accountId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(accountId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof previewAccountNotAFitByRep>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type PreviewAccountNotAFitByRepQueryResult = NonNullable<Awaited<ReturnType<typeof previewAccountNotAFitByRep>>>
+export type PreviewAccountNotAFitByRepQueryError = HTTPValidationError
+
+
+export function usePreviewAccountNotAFitByRep<TData = Awaited<ReturnType<typeof previewAccountNotAFitByRep>>, TError = HTTPValidationError>(
+ accountId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewAccountNotAFitByRep>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof previewAccountNotAFitByRep>>,
+          TError,
+          Awaited<ReturnType<typeof previewAccountNotAFitByRep>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function usePreviewAccountNotAFitByRep<TData = Awaited<ReturnType<typeof previewAccountNotAFitByRep>>, TError = HTTPValidationError>(
+ accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewAccountNotAFitByRep>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof previewAccountNotAFitByRep>>,
+          TError,
+          Awaited<ReturnType<typeof previewAccountNotAFitByRep>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function usePreviewAccountNotAFitByRep<TData = Awaited<ReturnType<typeof previewAccountNotAFitByRep>>, TError = HTTPValidationError>(
+ accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewAccountNotAFitByRep>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Preview Account Not A Fit By Rep
+ */
+
+export function usePreviewAccountNotAFitByRep<TData = Awaited<ReturnType<typeof previewAccountNotAFitByRep>>, TError = HTTPValidationError>(
+ accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewAccountNotAFitByRep>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getPreviewAccountNotAFitByRepQueryOptions(accountId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
  * The account's AE or SDR says the whole account isn't a fit: its people are rejected and their steps held, no campaign ends, and it waits for Annie.
  * @summary Mark Account Not A Fit By Rep
  */

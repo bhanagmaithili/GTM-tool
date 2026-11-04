@@ -2448,6 +2448,22 @@ async def push_recotap_activities(
     return await recotap_push_activities(session, limit=limit, dry_run=dry_run)
 
 
+@router.post("/companies/{company_id}/instantly-removal")
+async def remove_not_a_fit_from_instantly(company_id: UUID, current_user: CurrentUser, session: DBSession = None):
+    """After a rep's Not a fit in the rebuilt app: its prospects come out of Instantly, which sends outside the CRM's hold.
+    Only for an account that is Not a fit; nothing else changes, and Reassign never puts them back."""
+    from app.services.account_status import remove_account_from_instantly
+
+    company = await CompanyRepository(session).get_or_raise(company_id)
+    if not can_see_company(company, current_user):
+        raise HTTPException(status_code=404, detail="Company not found")
+    if company.account_status != "not_a_fit":
+        raise HTTPException(status_code=409, detail="Only a Not a fit account's prospects come out of Instantly here.")
+    removed = await remove_account_from_instantly(session, company, reason="account_status=not_a_fit")
+    await session.commit()
+    return {"removed": removed}
+
+
 @router.put("/companies/{company_id}", response_model=CompanyRead)
 async def update_sourced_company(company_id: UUID, payload: CompanyUpdate, current_user: CurrentUser, session: DBSession = None):
     """Update sourced company workflow fields like owner, disposition, and rep feedback."""

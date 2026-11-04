@@ -38735,6 +38735,27 @@
         "title": "RepNotAFitItem",
         "type": "object"
       },
+      "RepNotAFitPreview": {
+        "description": "What marking the whole account would touch, for the rep's confirmation.",
+        "properties": {
+          "in_instantly": {
+            "description": "Of its prospects, those pushed to Instantly, who come out of it too.",
+            "title": "In Instantly",
+            "type": "integer"
+          },
+          "people": {
+            "description": "Prospects it would reject (the ones not rejected already).",
+            "title": "People",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "people",
+          "in_instantly"
+        ],
+        "title": "RepNotAFitPreview",
+        "type": "object"
+      },
       "RepSheets": {
         "properties": {
           "heyreach_sender_id": {
@@ -53912,6 +53933,48 @@
       }
     },
     "/api/v2/accounts/{account_id}/rep-not-a-fit": {
+      "get": {
+        "description": "How many people it would reject, and how many also come out of Instantly.",
+        "operationId": "preview_account_not_a_fit_by_rep",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepNotAFitPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Account Not A Fit By Rep",
+        "tags": [
+          "accounts"
+        ]
+      },
       "post": {
         "description": "The account's AE or SDR says the whole account isn't a fit: its people are rejected and their steps held, no campaign ends, and it waits for Annie.",
         "operationId": "mark_account_not_a_fit_by_rep",

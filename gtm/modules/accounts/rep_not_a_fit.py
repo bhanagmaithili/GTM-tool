@@ -55,6 +55,13 @@ class Marked(BaseModel):
     prospects_rejected: int
 
 
+class RepNotAFitPreview(BaseModel):
+    """What marking the whole account would touch, for the rep's confirmation."""
+
+    people: int = Field(description="Prospects it would reject (the ones not rejected already).")
+    in_instantly: int = Field(description="Of its prospects, those pushed to Instantly, who come out of it too.")
+
+
 class RepNotAFitItem(BaseModel):
     id: uuid.UUID
     company_id: uuid.UUID
@@ -104,6 +111,23 @@ async def mark(session, actor: Actor, company_id: uuid.UUID, body: RepNotAFitIn,
                                  was_ae_id=account.assigned_to_id, was_sdr_id=account.sdr_id, created_at=now))  # fmt: skip
     await session.commit()
     return Marked(prospects_rejected=rejected)
+
+
+_PREVIEW = text(
+    "SELECT count(*) FILTER (WHERE c.prospect_status IS DISTINCT FROM 'rejected'), "
+    "count(*) FILTER (WHERE c.instantly_campaign_id IS NOT NULL OR EXISTS (SELECT 1 FROM outreach_sequences o WHERE o.contact_id = c.id AND o.instantly_campaign_id IS NOT NULL)) "
+    "FROM contacts c WHERE c.company_id = :company"
+)
+
+
+async def preview(session, actor: Actor, company_id: uuid.UUID) -> RepNotAFitPreview:
+    account = await session.get(AccountRecord, company_id)
+    if account is None or account.deleted_at is not None:
+        raise NotFound("That account isn't in the CRM.")
+    if not may_mark(actor, account):
+        raise Forbidden("Only the account's AE or SDR, or a reviewer, marks it Not a fit.")
+    people, in_instantly = (await session.execute(_PREVIEW, {"company": company_id})).one()
+    return RepNotAFitPreview(people=people or 0, in_instantly=in_instantly or 0)
 
 
 def _require(actor: Actor) -> None:

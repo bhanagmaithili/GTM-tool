@@ -108,6 +108,50 @@ async def bump_company_account_status(
     return target
 
 
+async def _in_instantly(session: AsyncSession, contacts) -> set:
+    """Which of these prospects were pushed to Instantly: on the contact, or through a legacy OutreachSequence campaign."""
+    from app.models.outreach import OutreachSequence
+
+    contact_ids = {c.id for c in contacts}
+    in_instantly = {c.id for c in contacts if c.instantly_campaign_id}
+    if contact_ids:
+        in_instantly.update(
+            (
+                await session.execute(
+                    select(OutreachSequence.contact_id).where(
+                        OutreachSequence.contact_id.in_(contact_ids),
+                        OutreachSequence.instantly_campaign_id.is_not(None),
+                    )
+                )
+            ).scalars().all()
+        )
+    return in_instantly
+
+
+async def _remove(contact: Contact, reason: str) -> bool:
+    from app.services.disposition_effects import remove_from_instantly
+
+    if not await remove_from_instantly(contact, reason=reason):
+        return False
+    contact.instantly_status = "removed"
+    return True
+
+
+async def remove_account_from_instantly(session: AsyncSession, company: Company, *, reason: str) -> int:
+    """Only the Instantly half of the disable cascade: a rep's Not a fit marked in the rebuilt app (gtm rep_not_a_fit),
+    which can't reach Instantly itself. Nothing else changes; campaigns in the CRM stay, their steps held. Caller commits."""
+    contacts = (
+        await session.execute(unscoped_for_background_job(Contact, "account status system work").where(Contact.company_id == company.id))
+    ).scalars().all()
+    in_instantly = await _in_instantly(session, contacts)
+    removed = 0
+    for contact in contacts:
+        if contact.id in in_instantly and await _remove(contact, reason):
+            session.add(contact)
+            removed += 1
+    return removed
+
+
 async def apply_account_disable_effects(
     session: AsyncSession,
     company: Company,
@@ -118,8 +162,8 @@ async def apply_account_disable_effects(
 
     Every prospect of the account that was pushed to Instantly (contact-level
     ``instantly_campaign_id`` or a legacy ``OutreachSequence`` campaign) is
-    taken out of the campaigns they are in — just their lead record — and any
-    active sequence enrollment is ended. Campaigns are never paused: they are
+    taken out of the campaigns they are in — just their lead record — and, for
+    DND, any active sequence enrollment is ended (never for Not a fit). Campaigns are never paused: they are
     shared across accounts, so pausing one stopped other accounts' prospects,
     while the old pause-unless-shared rule usually did nothing and the parked
     account's prospects kept getting steps.
@@ -133,36 +177,19 @@ async def apply_account_disable_effects(
     Best-effort per prospect: an Instantly failure is logged and skipped so the
     status update itself never fails. Caller commits.
     """
-    from app.models.outreach import OutreachSequence
-    from app.services.disposition_effects import remove_from_instantly
     from app.services.sequences import stop_contact_enrollments
 
     contacts = (
         await session.execute(unscoped_for_background_job(Contact, "account status system work").where(Contact.company_id == company.id))
     ).scalars().all()
-    contact_ids = {c.id for c in contacts}
-
-    in_instantly = {c.id for c in contacts if c.instantly_campaign_id}
-    if contact_ids:
-        in_instantly.update(
-            (
-                await session.execute(
-                    select(OutreachSequence.contact_id).where(
-                        OutreachSequence.contact_id.in_(contact_ids),
-                        OutreachSequence.instantly_campaign_id.is_not(None),
-                    )
-                )
-            ).scalars().all()
-        )
-
+    in_instantly = await _in_instantly(session, contacts)
     leads_removed = 0
     enrollments_stopped = 0
     # Not a fit never ends a campaign by itself (Rakesh, 4 Nov): its steps are held at send time (gtm fit_hold), and only the
     # rep's own "Stop for this account" ends them. Instantly sends outside that hold, so its leads still come out.
     ends_campaigns = company.account_status != "not_a_fit"
     for contact in contacts:
-        if contact.id in in_instantly and await remove_from_instantly(contact, reason=reason):
-            contact.instantly_status = "removed"
+        if contact.id in in_instantly and await _remove(contact, reason):
             session.add(contact)
             leads_removed += 1
         if ends_campaigns:

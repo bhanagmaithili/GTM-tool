@@ -1,11 +1,12 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
-import { markAccountNotAFitByRep } from "@/shared/api/generated/accounts/accounts";
-import type { StopPreview } from "@/shared/api/generated/model";
+import { markAccountNotAFitByRep, previewAccountNotAFitByRep } from "@/shared/api/generated/accounts/accounts";
+import type { RepNotAFitPreview, StopPreview } from "@/shared/api/generated/model";
 import { previewStopForAccount, stopForAccount } from "@/shared/api/generated/outreach/outreach";
 import { reviewProspect } from "@/shared/api/generated/prospects/prospects";
 import { isApiError } from "@/shared/api/http";
+import { removeNotAFitFromInstantly } from "@/shared/api/legacy";
 import { Button, Dialog, Field, Segmented, Switch, Textarea, toast } from "@/shared/ui";
 
 const MIN_REASON = 5;
@@ -33,8 +34,20 @@ export function RepNotAFitDialog({ account, person, onClose, onDone }: Props) {
   const [stop, setStop] = useState(false);
   const [preview, setPreview] = useState<StopPreview | null>(null);
   const [busy, setBusy] = useState(false);
+  const [touches, setTouches] = useState<RepNotAFitPreview | null>(null);
   const whole = scope === "account" && Boolean(account);
   const accountName = account?.name || "this account";
+
+  useEffect(() => {
+    if (!whole || !account || touches) return;
+    let live = true;
+    previewAccountNotAFitByRep(account.id)
+      .then((found) => live && setTouches(found))
+      .catch(() => undefined); // Only fills in the counts; the rest of the confirmation stands without them.
+    return () => {
+      live = false;
+    };
+  }, [account, touches, whole]);
 
   useEffect(() => {
     if (!stop || !account || preview) return;
@@ -64,6 +77,13 @@ export function RepNotAFitDialog({ account, person, onClose, onDone }: Props) {
           const stopped = await stopForAccount(account.id);
           message += ` ${plural(stopped.done, "campaign")} stopped.`;
         }
+        if (touches?.in_instantly) {
+          try {
+            await removeNotAFitFromInstantly(account.id);
+          } catch {
+            toast.error("It's marked Not a fit, but taking its people out of Instantly didn't go through. Tell an admin, so they can take them out.");
+          }
+        }
         toast.success(message);
       } else if (person) {
         toast.success((await reviewProspect(person.id, { decision: "reject", reason: reason.trim() })).detail);
@@ -79,7 +99,7 @@ export function RepNotAFitDialog({ account, person, onClose, onDone }: Props) {
   };
 
   const what = whole
-    ? `Everyone at ${accountName} is rejected with this reason, and their campaign steps are held: nothing more goes to them. ${stop ? "The campaigns listed below end now." : "Their campaigns are not ended."} Annie then reassigns the account or drops it.`
+    ? `${touches ? `${touches.people} ${touches.people === 1 ? "person" : "people"}` : "Everyone"} at ${accountName} ${touches?.people === 1 ? "is" : "are"} rejected with this reason, and their campaign steps are held: nothing more goes to them. ${stop ? "The campaigns listed below end now." : "Their campaigns are not ended."} Annie then reassigns the account or drops it.`
     : `${person?.name ?? "They"} ${person ? "is" : "are"} rejected with this reason, and their campaign steps are held: nothing more goes to them. Their campaign is not ended.`;
 
   return (
@@ -114,6 +134,7 @@ export function RepNotAFitDialog({ account, person, onClose, onDone }: Props) {
         <Field label="Why" hint={reason.trim().length < MIN_REASON ? "A few words, so the next person knows" : undefined}>
           <Textarea rows={3} maxLength={500} value={reason} placeholder="For example: no services team, or too small" onChange={(event) => setReason(event.target.value)} />
         </Field>
+        {whole && touches?.in_instantly ? <p className="text-sm text-fg">Also removed from Instantly.</p> : null}
         {whole ? (
           <div className="flex flex-col gap-2 rounded-lg border border-line p-3">
             <label className="flex items-center justify-between gap-3 text-sm">
