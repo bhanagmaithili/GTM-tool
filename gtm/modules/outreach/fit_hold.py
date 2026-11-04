@@ -1,0 +1,94 @@
+"""Nothing goes to a Not a fit account or a rejected person (Rakesh's "A", 4 Nov): checked at the moment of sending, in every path that sends.
+
+Not a fit rejects an account's people but leaves their campaigns alone, as campaigns are never ended for a rep. So a step that comes
+due for one of them is held, not sent: it waits in Needs you with the reason, the run doesn't move on, and the rep skips it or ends
+the campaign. Undoing Not a fit, or restoring the person, lets it go back to the rep to approve again. Someone who chose to start
+the campaign past the account being set aside (rules.SET_ASIDE) has already decided, so their steps go.
+"""
+from __future__ import annotations
+
+import uuid
+from collections.abc import Collection
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy import or_, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.modules.accounts import not_a_fit
+from gtm.modules.accounts.models import AccountRecord
+from gtm.modules.outreach import delivery
+from gtm.modules.outreach.models import OutreachDraftRecord
+from gtm.modules.prospects.models import ProspectRecord
+from gtm.modules.sequences import rules
+from gtm.modules.sequences.models import EnrollmentRecord, RunRecord
+
+CODE = "not_a_fit"
+REJECTED = "rejected"
+NOTE_START, NOTE_END = "Not sent: ", " Skip the step or end the campaign."
+ACCOUNT_NOTE = NOTE_START + "{account} is marked Not a fit." + NOTE_END
+PERSON_NOTE = NOTE_START + "this person was rejected." + NOTE_END
+_d, _e, _t = OutreachDraftRecord, EnrollmentRecord, delivery.tasks
+
+
+def note_for(contact: Any, account: Any) -> str | None:
+    """Why nothing may go to this person, in the rep's words, or None."""
+    if account is not None and account.account_status == not_a_fit.STATUS:
+        return ACCOUNT_NOTE.format(account=account.name or "The account")
+    if contact is not None and contact.prospect_status == REJECTED:
+        return PERSON_NOTE
+    return None
+
+
+async def notes_for(session: AsyncSession, enrollment_ids: Collection[uuid.UUID]) -> dict[uuid.UUID, str]:
+    """For each of these enrollments that must not send, why. One query, for a page or a queue."""
+    if not enrollment_ids:
+        return {}
+    rows = (await session.execute(
+        select(_e.id, ProspectRecord, AccountRecord).join(ProspectRecord, ProspectRecord.id == _e.contact_id).outerjoin(AccountRecord, AccountRecord.id == ProspectRecord.company_id)
+        .where(_e.id.in_(list(enrollment_ids)), or_(ProspectRecord.prospect_status == REJECTED, AccountRecord.account_status == not_a_fit.STATUS))
+    )).all()  # fmt: skip
+    if not rows:
+        return {}
+    let_past = await rules.let_past(session, [row[0] for row in rows], rules.SET_ASIDE)
+    return {enrollment_id: note for enrollment_id, contact, account in rows if enrollment_id not in let_past and (note := note_for(contact, account))}
+
+
+async def note_of(session: AsyncSession, enrollment_id: uuid.UUID | None) -> str | None:
+    return (await notes_for(session, [enrollment_id])).get(enrollment_id) if enrollment_id else None
+
+
+def hold(draft: OutreachDraftRecord, note: str, now: datetime) -> None:
+    """Off the inbox and out of the send, with its approval kept on record. Its words aren't touched."""
+    draft.status, draft.hold_reason, draft.scheduled_for, draft.claimed_at, draft.send_now_at, draft.send_note = "held", note, None, None, None, None
+    if draft.sent_at is None:
+        draft.outreach_inbox_id = None
+    delivery.mark(draft, delivery.NEEDS_YOU, CODE, note, now)
+
+
+async def hold_if_due(session: AsyncSession, draft: OutreachDraftRecord, now: datetime) -> bool:
+    """The check at the moment of sending. True: it's held, so it doesn't go."""
+    note = await note_of(session, draft.enrollment_id)
+    if note is not None:
+        hold(draft, note, now)
+    return note is not None
+
+
+async def release(session: AsyncSession, now: datetime) -> int:
+    """Not a fit was undone, or the person restored: back to the rep to approve again. A classic run goes back on its schedule."""
+    held = (await session.scalars(select(_d).where(_d.status == "held", _d.reason_code == CODE))).all()
+    runs = (await session.scalars(select(RunRecord).where(RunRecord.status == "attention", RunRecord.attention.startswith(NOTE_START)))).all()
+    still = await notes_for(session, {*(draft.enrollment_id for draft in held), *(run.enrollment_id for run in runs)})
+    released = 0
+    for draft in held:
+        if draft.enrollment_id not in still:
+            draft.status, draft.hold_reason, draft.approved_by, draft.approved_at = "draft", None, None, None
+            delivery.clear(draft, now)
+            released += 1
+    for run in runs:
+        if run.enrollment_id not in still and (run.attention or "").endswith(NOTE_END):
+            if run.task_id:
+                await session.execute(update(_t).where(_t.c.id == run.task_id, _t.c.status == "open").values(status="dismissed", completed_at=now, updated_at=now))
+            run.status, run.attention, run.task_id, run.updated_at = "scheduled", None, None, now
+            released += 1
+    return released

@@ -40,7 +40,7 @@ from gtm.modules.linkedin_send.vocabulary import (
     UNSENT_AFTER_WORKING_DAYS,
     WAITING_NOTE,
 )
-from gtm.modules.outreach import delivery, linkedin_touch
+from gtm.modules.outreach import delivery, fit_hold, linkedin_touch
 from gtm.modules.outreach.models import ContactLinkedInLinkRecord, OutreachDraftRecord, SendAttemptRecord
 from gtm.modules.outreach.vocabulary import LINKEDIN_CHANNELS, REPLY_CHANNELS
 from gtm.modules.prospects.models import ProspectRecord
@@ -140,10 +140,15 @@ async def next_items(session: AsyncSession, rep_id: uuid.UUID, limit: int, now: 
         .where(_q.rep_user_id == rep_id, _q.status == APPROVED, (_q.not_before.is_(None)) | (_q.not_before <= now), *((_q.send_now.is_(True),) if only_pressed else ()))
         .order_by(_q.send_now.desc(), _q.approved_at, _q.id).with_for_update(of=_q, skip_locked=True)
     )).all()  # fmt: skip
+    held = await fit_hold.notes_for(session, {draft.enrollment_id for _, draft, _, _ in rows if draft is not None and draft.channel not in REPLY_CHANNELS})
     items = []
     for item, draft, contact, enrollment in rows:
         if draft is not None and draft.status in _GONE:
             item.status, item.updated_at = CANCELLED, now
+            continue
+        if draft is not None and draft.status == APPROVED and draft.enrollment_id in held:
+            item.status, item.updated_at = CANCELLED, now
+            fit_hold.hold(draft, held[draft.enrollment_id], now)
             continue
         # Held by a pause or a reply, or they've asked not to be contacted: it waits, and it isn't sent.
         if contact.do_not_contact or (draft is not None and (draft.status != APPROVED or (enrollment.status != "active" and draft.channel not in REPLY_CHANNELS))):

@@ -1,0 +1,89 @@
+{
+  "me": {
+    "role": "ae",
+    "is_admin": false,
+    "capabilities": [
+      "manage_own_pipeline"
+    ]
+  },
+  "reads": {
+    "/api/v2/outreach/review": {
+      "rep": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "name": "Ada Rep"
+      },
+      "needs_you": [
+        {
+          "id": "00000000-0000-4000-8000-000000000011",
+          "enrollment_id": "00000000-0000-4000-8000-000000000021",
+          "channel": "email",
+          "channel_label": "Email",
+          "step_index": 2,
+          "step_total": 10,
+          "goal": "A first email",
+          "sequence_name": "Beacon 19-day",
+          "status": "held",
+          "thread": "new",
+          "subject": "Data moves in your Q1 rollout",
+          "body": "Hi Dana, one question on your Q1 rollout: what's slowing the data moves most?",
+          "contact": {
+            "id": "00000000-0000-4000-8000-000000000031",
+            "name": "Dana Lee",
+            "title": "VP Professional Services",
+            "email": "dana@acmepayroll.example",
+            "email_sendable": true,
+            "phone": "+1 415 555 0100",
+            "why_this_person": "Runs implementation at Acme Payroll, and their team of 40 is hiring.",
+            "buying_role": "economic_buyer",
+            "timezone": "America/New_York",
+            "linkedin_url": "https://www.linkedin.com/in/dana-lee-example"
+          },
+          "account": {
+            "id": "00000000-0000-4000-8000-000000000041",
+            "name": "Acme Payroll",
+            "domain": "acmepayroll.example"
+          },
+          "opened": true,
+          "due_at": "2026-11-02T15:00:00Z",
+          "approved_at": "2026-11-02T14:00:00Z",
+          "hold_reason": "Not sent: Acme Payroll is marked Not a fit. Skip the step or end the campaign.",
+          "delivery_state": "needs_you",
+          "delivery_reason": "Not sent: Acme Payroll is marked Not a fit. Skip the step or end the campaign.",
+          "reason_code": "not_a_fit"
+        }
+      ],
+      "due_today": [
+        {
+          "id": "00000000-0000-4000-8000-000000000013",
+          "enrollment_id": "00000000-0000-4000-8000-000000000022",
+          "channel": "email",
+          "channel_label": "Email",
+          "step_index": 1,
+          "step_total": 10,
+          "goal": "A first email",
+          "sequence_name": "Beacon 19-day",
+          "status": "draft",
+          "thread": "new",
+          "subject": "Implementation at Globex",
+          "body": "Hi Sam, quick question on how your team runs implementations.",
+          "contact": {
+            "id": "00000000-0000-4000-8000-000000000032",
+            "name": "Sam Hill",
+            "title": "Director, Implementation",
+            "email": "sam@globex.example",
+            "email_sendable": true,
+            "buying_role": "champion"
+          },
+          "account": {
+            "id": "00000000-0000-4000-8000-000000000042",
+            "name": "Globex",
+            "domain": "globex.example"
+          },
+          "opened": true,
+          "due_at": "2026-11-02T15:00:00Z"
+        }
+      ],
+      "upcoming": []
+    }
+  }
+}

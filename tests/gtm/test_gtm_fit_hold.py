@@ -1,0 +1,210 @@
+"""Nothing goes to a Not a fit account or a rejected person (Rakesh's "A", 4 Nov): held at the moment of sending, never ended, back to the rep once undone."""
+from __future__ import annotations
+
+from datetime import timedelta
+
+import pytest
+from gtm.modules.accounts import not_a_fit
+from gtm.modules.accounts.models import AccountRecord
+from gtm.modules.linkedin_send import queue
+from gtm.modules.outreach import actions, delivery, fit_hold, page, send_now
+from gtm.modules.outreach.models import OutreachDraftRecord
+from gtm.modules.prospects.models import ProspectRecord
+from gtm.modules.sequences.models import EnrollmentRecord, RunRecord
+from gtm.platform.errors import Unprocessable
+from tests.gtm.test_gtm_linkedin_send import WORKING, _approved as linkedin_approved, _campaign_step, _item
+from tests.gtm.test_gtm_outreach import rep_actor
+from tests.gtm.test_gtm_outreach_sending import FakeGmail, approved, fresh, moment, reachable, scene, tick, workspace_in_utc, written  # noqa: F401
+
+_d = OutreachDraftRecord
+
+
+@pytest.fixture
+def gmail() -> FakeGmail:
+    return FakeGmail()
+
+
+async def _account_of(session, contact) -> AccountRecord:
+    person = await session.get(ProspectRecord, contact)
+    return await session.get(AccountRecord, person.company_id)
+
+
+async def _not_a_fit(session, rep, contact, when) -> AccountRecord:
+    account = await _account_of(session, contact)
+    await not_a_fit.mark(session, account, "Too small for us", rep.user_id, when)
+    await session.flush()
+    return account
+
+
+async def _still_running(session, draft: _d) -> None:
+    """The campaign isn't ended and the step hasn't moved on."""
+    enrollment = await session.get(EnrollmentRecord, draft.enrollment_id, populate_existing=True)
+    run = await session.get(RunRecord, draft.run_id, populate_existing=True)
+    assert enrollment.status == "active" and run.status in ("waiting", "scheduled")
+
+
+# Email
+
+
+async def test_an_approved_email_to_a_not_a_fit_account_is_held_with_the_reason(db_session, gmail):
+    rep, contact, _ = await scene(db_session)
+    draft = await approved(db_session, rep, contact, moment())
+    account = await _not_a_fit(db_session, rep, contact, moment())
+    assert (await tick(db_session, gmail, moment()))["sent"] == 0 and gmail.sent == []
+    await fresh(db_session, draft)
+    assert (draft.status, draft.delivery_state, draft.reason_code) == ("held", delivery.NEEDS_YOU, fit_hold.CODE)
+    assert draft.reason_text == f"Not sent: {account.name} is marked Not a fit. Skip the step or end the campaign."
+    await _still_running(db_session, draft)
+    # Another minute changes nothing: it stays held, and nothing goes.
+    assert (await tick(db_session, gmail, moment() + timedelta(minutes=1)))["sent"] == 0
+
+
+async def test_an_approved_email_to_a_rejected_person_is_held(db_session, gmail):
+    rep, contact, _ = await scene(db_session)
+    draft = await approved(db_session, rep, contact, moment())
+    (await db_session.get(ProspectRecord, contact)).prospect_status = "rejected"
+    await db_session.flush()
+    assert (await tick(db_session, gmail, moment()))["sent"] == 0 and gmail.sent == []
+    await fresh(db_session, draft)
+    assert draft.status == "held" and draft.reason_text == fit_hold.PERSON_NOTE
+    await _still_running(db_session, draft)
+
+
+async def test_undoing_not_a_fit_puts_it_back_to_approve_and_then_it_goes(db_session, gmail):
+    rep, contact, _ = await scene(db_session)
+    draft = await approved(db_session, rep, contact, moment())
+    account = await _not_a_fit(db_session, rep, contact, moment())
+    await tick(db_session, gmail, moment())
+    await not_a_fit.undo(db_session, account, rep.user_id, moment())
+    await db_session.flush()
+    await tick(db_session, gmail, moment() + timedelta(minutes=1))
+    await fresh(db_session, draft)
+    assert (draft.status, draft.delivery_state, draft.hold_reason, draft.approved_at) == ("draft", None, None, None)
+    await actions.approve(db_session, rep, draft.id, moment() + timedelta(minutes=2))
+    assert (await tick(db_session, gmail, moment() + timedelta(minutes=3)))["sent"] == 1
+    await fresh(db_session, draft)
+    assert draft.status == "sent"
+
+
+async def test_someone_on_a_good_account_is_unaffected(db_session, gmail):
+    rep, contact, _ = await scene(db_session)
+    _, elsewhere, _ = await scene(db_session, first="Sam", rep=rep)
+    draft = await approved(db_session, rep, contact, moment())
+    await _not_a_fit(db_session, rep, elsewhere, moment())
+    assert (await tick(db_session, gmail, moment()))["sent"] == 1
+    await fresh(db_session, draft)
+    assert draft.status == "sent" and draft.reason_code is None
+
+
+async def test_approving_one_is_allowed_but_it_never_sends_and_says_why(db_session, gmail):
+    rep, contact, _ = await scene(db_session)
+    draft = await written(db_session, contact, "Hello Dana", "Quick question")
+    account = await _not_a_fit(db_session, rep, contact, moment())
+    card = await actions.approve(db_session, rep, draft.id, moment())
+    assert (card.status, card.delivery_state) == ("held", delivery.NEEDS_YOU) and account.name in card.delivery_reason
+    assert (await tick(db_session, gmail, moment()))["sent"] == 0
+
+
+async def test_send_now_says_why_and_sends_nothing(db_session, gmail):
+    rep, contact, _ = await scene(db_session)
+    draft = await approved(db_session, rep, contact, moment())
+    await _not_a_fit(db_session, rep, contact, moment())
+    with pytest.raises(Unprocessable, match="Not a fit"):
+        await send_now.send(db_session, rep, draft.id, approve=False, after_hours_ok=True, now=moment())
+    assert (await tick(db_session, gmail, moment()))["sent"] == 0
+    await fresh(db_session, draft)
+    assert draft.status == "held"
+
+
+async def test_review_and_send_shows_them_in_needs_you_before_and_after_approval(db_session, gmail):
+    rep, contact, _ = await scene(db_session)
+    draft = await written(db_session, contact, "Hello Dana", "Quick question")
+    await _not_a_fit(db_session, rep, contact, moment())
+    shown = await page.build(db_session, rep, None, "UTC", moment())
+    assert [card.id for card in shown.needs_you] == [draft.id] and shown.needs_you[0].reason_code == fit_hold.CODE
+    assert draft.id not in {card.id for card in [*shown.due_today, *shown.overdue, *shown.upcoming]}
+    await actions.approve(db_session, rep, draft.id, moment())
+    after = await page.build(db_session, rep, None, "UTC", moment())
+    assert [card.id for card in after.needs_you] == [draft.id] and "Not a fit" in after.needs_you[0].delivery_reason
+
+
+async def test_skip_closes_the_held_step(db_session, gmail):
+    from gtm.modules.outreach import step_actions
+
+    rep, contact, _ = await scene(db_session)
+    draft = await approved(db_session, rep, contact, moment())
+    await _not_a_fit(db_session, rep, contact, moment())
+    await tick(db_session, gmail, moment())
+    await step_actions.skip(db_session, rep, draft.id, moment())
+    await fresh(db_session, draft)
+    assert draft.status == "skipped" and gmail.sent == []
+
+
+# LinkedIn
+
+
+async def test_a_linkedin_step_isnt_served_to_watchtower_and_is_held(db_session):
+    rep = await rep_actor(db_session)
+    draft = await linkedin_approved(db_session, rep)
+    account = await _not_a_fit(db_session, rep, draft.contact_id, WORKING)
+    assert await queue.next_items(db_session, rep.user_id, 10, WORKING) == []
+    assert (await _item(db_session, draft.id)).status == "cancelled"
+    await fresh(db_session, draft)
+    assert draft.status == "held" and draft.reason_text == fit_hold.ACCOUNT_NOTE.format(account=account.name)
+    await _still_running(db_session, draft)
+
+
+async def test_a_linkedin_step_to_a_rejected_person_isnt_served(db_session):
+    rep = await rep_actor(db_session)
+    draft = await linkedin_approved(db_session, rep)
+    (await db_session.get(ProspectRecord, draft.contact_id)).prospect_status = "rejected"
+    await db_session.flush()
+    assert await queue.next_items(db_session, rep.user_id, 10, WORKING) == []
+    await fresh(db_session, draft)
+    assert draft.reason_text == fit_hold.PERSON_NOTE
+
+
+async def test_approving_a_linkedin_step_after_not_a_fit_puts_nothing_on_the_queue(db_session):
+    rep = await rep_actor(db_session)
+    draft = await _campaign_step(db_session, rep)
+    await _not_a_fit(db_session, rep, draft.contact_id, WORKING)
+    await actions.approve(db_session, rep, draft.id, WORKING)
+    assert await _item(db_session, draft.id) is None
+
+
+async def test_restoring_the_linkedin_step_lets_it_go_again(db_session, gmail):
+    rep = await rep_actor(db_session)
+    draft = await linkedin_approved(db_session, rep)
+    account = await _not_a_fit(db_session, rep, draft.contact_id, WORKING)
+    await queue.next_items(db_session, rep.user_id, 10, WORKING)
+    await not_a_fit.undo(db_session, account, rep.user_id, WORKING)
+    assert await fit_hold.release(db_session, WORKING) == 1
+    await db_session.flush()
+    await fresh(db_session, draft)
+    assert draft.status == "draft"
+    await actions.approve(db_session, rep, draft.id, WORKING)
+    assert [item["contact_id"] for item in await queue.next_items(db_session, rep.user_id, 10, WORKING)] == [draft.contact_id]
+
+
+async def test_someone_who_chose_to_start_past_the_set_aside_account_still_sends(db_session):
+    from gtm.modules.sequences import rules
+    from gtm.platform.access_log import AccessEventRecord
+
+    rep = await rep_actor(db_session)
+    draft = await linkedin_approved(db_session, rep)
+    await _not_a_fit(db_session, rep, draft.contact_id, WORKING)
+    db_session.add(AccessEventRecord(actor_id=rep.user_id, action=rules.OVERRIDE, target_type="enrollment", target_id=str(draft.enrollment_id), summary="Started past the blocker", detail={"blockers": [rules.SET_ASIDE]}))
+    await db_session.flush()
+    assert len(await queue.next_items(db_session, rep.user_id, 10, WORKING)) == 1
+
+
+async def test_held_steps_show_on_my_day_with_the_reason(db_session, gmail):
+    from gtm.modules.outreach import deliveries
+
+    rep, contact, _ = await scene(db_session)
+    draft = await approved(db_session, rep, contact, moment())
+    account = await _not_a_fit(db_session, rep, contact, moment())
+    await tick(db_session, gmail, moment())
+    board = await deliveries.build(db_session, rep, None, "UTC", None, delivery.NEEDS_YOU, moment())
+    shown = [item for item in board.items if item.id == draft.id]
+    assert len(shown) == 1 and shown[0].reason_code == fit_hold.CODE and account.name in shown[0].reason

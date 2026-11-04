@@ -12,7 +12,7 @@ from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.context import service as context_service
 from gtm.modules.linkedin_send import settings as linkedin_settings, views as linkedin_views
 from gtm.modules.linkedin_send import verify as linkedin_verify
-from gtm.modules.outreach import campaign, capacity, delivery, draft_check, meeting_note, own_mailbox, pauses, replies
+from gtm.modules.outreach import campaign, capacity, delivery, draft_check, fit_hold, meeting_note, own_mailbox, pauses, replies
 from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord
 from gtm.modules.outreach.schemas import DraftAccount, DraftCard, DraftContact, DraftDetail, MessageCheck, ReviewPage, SendingFrom
 from gtm.modules.outreach.vocabulary import CHANNEL_LABELS, EMAIL_CHANNELS, OPEN_DRAFT, REPLY_CHANNELS, REPLY_KEY, SHOWN_UPCOMING, WRITTEN_CHANNELS
@@ -135,9 +135,13 @@ async def build(session: AsyncSession, actor: Actor, rep_id: uuid.UUID | None, t
     checks = await _email_checks(session, rows, rep, now)
     going = await _how_it_goes(session, [*rows, *sent], now)
     notes = await meeting_note.for_cards(session, [(row[2], row[3]) for row in rows], now)
+    # Steps to a Not a fit account or a rejected person never go (fit_hold), so the rep closes them from Needs you, before or after approving.
+    held = await fit_hold.notes_for(session, {row[1].id for row in rows if row[0].channel not in REPLY_CHANNELS})
     groups: dict[str, list[DraftCard]] = {"replies": [], "due_today": [], "overdue": [], "approved": [], "upcoming": [], "watchtower": [], "needs_you": []}
     for row in rows:
         card = _card(row, totals, sends, checks, going, notes)
+        if (note := held.get(row[1].id)) and card.channel not in REPLY_CHANNELS and card.status != "checking" and card.delivery_state != delivery.NEEDS_YOU:
+            card.delivery_state, card.delivery_reason, card.reason_code = delivery.NEEDS_YOU, note, fit_hold.CODE
         due = row[4].due_at if row[4] is not None else row[0].created_at
         if card.delivery_state == delivery.NEEDS_YOU:
             groups["needs_you"].append(card)

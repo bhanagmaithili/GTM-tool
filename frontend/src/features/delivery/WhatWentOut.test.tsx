@@ -95,6 +95,15 @@ describe("What went out today", () => {
     await waitFor(() => expect(api.retry).toHaveBeenCalledWith("s1", { text: "Shorter." }));
   });
 
+  it("offers only Skip for a step to a Not a fit account: nothing goes to them, by hand either", () => {
+    api.data = board([item({ channel: "email", channel_label: "Email", reason_code: "not_a_fit", reason: "Not sent: ESG is marked Not a fit. Skip the step or end the campaign." })]);
+    const card = show();
+    expect(within(card).getByText(/ESG is marked Not a fit/)).toBeTruthy();
+    expect(within(card).queryByRole("button", { name: /Retry/ })).toBeNull();
+    expect(within(card).queryByRole("button", { name: /Do it by hand/ })).toBeNull();
+    expect(within(card).getByRole("button", { name: /Skip/ })).toBeTruthy();
+  });
+
   it("stops Retry when Watchtower is out of date", async () => {
     api.watchtower = { update_required: true, min_version: "0.3.3", version: "0.3.0", download_url: null };
     api.data = board([item()]);
