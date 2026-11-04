@@ -101,6 +101,13 @@ class Workspace(Protocol):
     async def save_event(self, user_id: uuid.UUID, event_id: str | None, body: dict[str, Any]) -> dict[str, Any]: ...
 
 
+def checkable(url: str | None) -> bool:
+    """Whether a link can be checked from here. A published Google Form (forms/d/e/...) opens only for someone signed in at
+    beacon.li and has no Drive ID to ask about, so a check can't tell whether it works: it's never called broken."""
+    parsed = urlparse((url or "").strip())
+    return not (parsed.hostname == "docs.google.com" and parsed.path.startswith("/forms/d/e/"))
+
+
 def file_id_of(url_or_id: str | None) -> str | None:
     """The Drive ID in a Google link, or the value itself when it already looks like one."""
     value = (url_or_id or "").strip()

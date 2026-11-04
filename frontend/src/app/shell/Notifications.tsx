@@ -36,7 +36,8 @@ export function Notifications({ className }: { className?: string }) {
               <span
                 key={unread}
                 aria-hidden
-                className="absolute top-0.5 right-0.5 grid h-3.5 min-w-3.5 place-items-center rounded-full bg-danger px-0.5 text-[9px] font-semibold text-ink-fg motion-beacon [--ui-beacon-color:var(--ui-danger)] [--ui-beacon-count:2] [--ui-beacon-scale:2]"
+                // Centred at any count: no inherited line height, figures of one width, a circle for one digit and a pill past it.
+                className="absolute top-0 right-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] leading-none font-semibold tabular-nums text-ink-fg motion-beacon [--ui-beacon-color:var(--ui-danger)] [--ui-beacon-count:2] [--ui-beacon-scale:2]"
               >
                 {unread > 99 ? "99+" : unread}
               </span>
