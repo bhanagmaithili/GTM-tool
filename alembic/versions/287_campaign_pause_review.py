@@ -1,6 +1,6 @@
 """Annie's review of a rep's pause: scope, one batch per Pause, and the review (Rakesh, 4 Nov).
 
-Revision ID: 282
+Revision ID: 287
 Revises: 281
 Create Date: 2026-11-04
 
@@ -10,7 +10,7 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects.postgresql import UUID
 
-revision = "282"
+revision = "287"
 down_revision = "281"
 branch_labels = None
 depends_on = None
