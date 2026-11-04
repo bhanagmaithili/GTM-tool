@@ -3,6 +3,8 @@ import { ChevronDown, ChevronRight, Mail, PenLine, Reply } from "lucide-react";
 import { useState } from "react";
 
 import { useReach, type EmailTarget } from "@/features/reach/reach";
+import { EmailBody } from "@/features/timeline/EmailBody";
+import { splitQuoted } from "@/features/timeline/emailText";
 import { getListDealEmailsQueryKey, useListDealEmails } from "@/shared/api/generated/deals/deals";
 import type { DealDetail, DealOptions, EmailMessage, EmailThread } from "@/shared/api/generated/model";
 import { gmailConnectUrl, gmailStatus } from "@/shared/api/legacyWork";
@@ -43,7 +45,7 @@ function Thread({ thread, now, onReply }: { thread: EmailThread; now: Date; onRe
                 </Button>
               </div>
               {message.ai_summary ? <p className="mt-1 text-fg">{message.ai_summary}</p> : null}
-              {message.preview ? <p className="mt-1 line-clamp-4 whitespace-pre-wrap text-fg-muted">{message.preview}</p> : null}
+              {message.body || message.preview ? <EmailBody body={message.body ?? message.preview ?? ""} /> : null}
             </li>
           ))}
         </ul>
@@ -85,7 +87,7 @@ export function DealEmails({ deal, options }: { deal: DealDetail; options: DealO
       to: message.from_addr ?? "",
       cc: message.cc_addrs ?? "",
       subject: (message.subject ?? thread.subject ?? "").startsWith("Re:") ? (message.subject ?? "") : `Re: ${message.subject ?? thread.subject ?? ""}`,
-      body: `\n\nOn ${formatDateTime(message.at)}, ${message.from_addr ?? "they"} wrote:\n> ${(message.preview ?? "").replace(/\n/g, "\n> ")}`,
+      body: `\n\nOn ${formatDateTime(message.at)}, ${message.from_addr ?? "they"} wrote:\n> ${splitQuoted(message.body ?? message.preview ?? "").text.replace(/\n/g, "\n> ")}`,
       threadId: thread.thread_id,
       inReplyTo: message.message_id ?? undefined,
     });

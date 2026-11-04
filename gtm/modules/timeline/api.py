@@ -34,7 +34,6 @@ router = APIRouter(prefix="/timeline", tags=["timeline"])
 
 BODY_PREVIEW = 600
 # An email reads in full on the timeline (the page folds a long one), up to this much.
-EMAIL_BODY = 6000
 
 Kind = Literal["email", "call", "linkedin", "meeting", "comment", "change"]
 KindFilter = Annotated[list[Kind], Query(description="Only these kinds of event; all when none is given.")]
@@ -218,7 +217,7 @@ async def _page(session, acts: Select, meets: Select | None, cursor: str | None,
             kind=row.type or "activity",
             occurred_at=row.created_at,
             title=_activity_title(row),
-            body=_preview(row.content, EMAIL_BODY) if row.type == "email" and row.content else _preview(row.ai_summary or row.content),
+            body=row.content.strip() if row.type == "email" and row.content else _preview(row.ai_summary or row.content),
             actor=PersonRef(id=row.actor_id, name=row.actor_name) if row.actor_id else None,
             prospect=RecordRef(id=row.contact_id, name=prospect_name) if row.contact_id and prospect_name else None,
             deal=RecordRef(id=row.deal_id, name=row.deal_name) if row.deal_id and row.deal_name else None,

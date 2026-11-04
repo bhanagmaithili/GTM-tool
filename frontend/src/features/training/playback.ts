@@ -58,3 +58,23 @@ export function speedFactor(): number {
     return 1;
   }
 }
+
+const AUTOPLAY = "crm.training.autoplay";
+
+/** "Show me" waits for Next on every step unless the person has switched autoplay on (spec 53.7). Kept per browser. */
+export function autoplayOn(): boolean {
+  try {
+    return window.localStorage.getItem(AUTOPLAY) === "on";
+  } catch {
+    return false;
+  }
+}
+
+export function keepAutoplay(on: boolean): void {
+  try {
+    if (on) window.localStorage.setItem(AUTOPLAY, "on");
+    else window.localStorage.removeItem(AUTOPLAY);
+  } catch {
+    // Private windows: it lasts for this run only.
+  }
+}

@@ -10,6 +10,7 @@ from app.models.company import Company
 from app.models.contact import Contact
 from app.services.sequences import follow_owner_change
 from gtm.modules.deals import owners as deal_owners
+from gtm.modules.tasks import handover as task_handover
 
 
 class CascadeResult(NamedTuple):
@@ -177,6 +178,8 @@ async def sync_company_sdr_assignment_to_contacts(
         session.add(contact)
         moved.append(contact)
 
+    # The other open tasks the last SDR had on the account go too (spec 53.4).
+    await task_handover.follow_account_owner(session, company.id, previous_sdr_id, company.sdr_id, datetime.utcnow())
     # Its deals with no SDR take the new one, and its live deals the same SDR as the account (spec 45 and 45.5).
     await deal_owners.follow_account(session, company.id, datetime.utcnow(), sync_live=True)
     return CascadeResult(contacts=list(contacts), moved=moved, kept_divergent=kept_divergent)
@@ -215,6 +218,8 @@ async def sync_company_ae_assignment_to_contacts(
         session.add(contact)
         moved.append(contact)
 
+    # The other open tasks the last AE had on the account go too (spec 53.4).
+    await task_handover.follow_account_owner(session, company.id, previous_ae_id, company.assigned_to_id, datetime.utcnow())
     # Its deals with no owner take the new AE, and its live deals the same AE as the account (spec 45 and 45.5).
     await deal_owners.follow_account(session, company.id, datetime.utcnow(), sync_live=True)
     return CascadeResult(contacts=list(contacts), moved=moved, kept_divergent=kept_divergent)

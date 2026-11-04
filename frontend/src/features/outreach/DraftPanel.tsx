@@ -21,6 +21,7 @@ import { useSendNow } from "@/features/delivery/useSendNow";
 import { TheirTime } from "@/features/reach/TheirTime";
 import { Context, Regenerate } from "./DraftContext";
 import { FromPicker } from "./FromPicker";
+import { MeetingNote } from "./MeetingNote";
 import { PauseCampaignButton } from "./PauseCampaignButton";
 import { SendManually } from "./SendManually";
 import { useDraftTone } from "./useDraftTone";
@@ -127,6 +128,7 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
     <div className="flex flex-col gap-4 border-t border-line-subtle bg-surface px-4 py-3 md:flex-row">
       <Context card={card} detail={detail} readOnly={readOnly} onChanged={onChanged} onSkipped={onDone} />
       <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <MeetingNote card={card} readOnly={readOnly} onChanged={onDone} />
         {card.sending_from ? <SendingFrom from={card.sending_from} /> : null}
         <FromPicker card={card} readOnly={readOnly} onChanged={onChanged} />
         {card.error ? <p className="text-xs break-words text-danger">{card.error}</p> : null}

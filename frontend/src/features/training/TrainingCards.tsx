@@ -51,7 +51,7 @@ export function placeCard(rect: DOMRect | null): CSSProperties {
   return { left: Math.max(12, Math.min(rect.right + 12, window.innerWidth - width - 12)), width, top: Math.max(44, Math.min(rect.top, window.innerHeight - 260)) };
 }
 
-export function InstructionCard({ rect, position, children, onBack, onSkip, onExit, canBack }: { rect: DOMRect | null; position: string; children: ReactNode; onBack: () => void; onSkip: () => void; onExit: () => void; canBack: boolean }) {
+export function InstructionCard({ rect, position, children, onBack, onSkip, onExit, canBack, footer }: { rect: DOMRect | null; position: string; children: ReactNode; onBack: () => void; onSkip: () => void; onExit: () => void; canBack: boolean; footer?: ReactNode }) {
   return (
     // eslint-disable-next-line no-restricted-syntax -- placed beside an element measured from the page
     <div {...UI} role="dialog" aria-label="Training step" className="pointer-events-auto fixed z-[10001] flex max-h-[60vh] flex-col gap-3 overflow-y-auto rounded-lg border border-line bg-surface-floating p-4 font-ui text-sm text-fg shadow-modal" style={placeCard(rect)}>
@@ -69,6 +69,7 @@ export function InstructionCard({ rect, position, children, onBack, onSkip, onEx
         <Button size="sm" variant="ghost" onClick={onSkip}>
           Skip step
         </Button>
+        {footer}
       </div>
     </div>
   );

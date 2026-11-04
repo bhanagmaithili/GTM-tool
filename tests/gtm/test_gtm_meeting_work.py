@@ -266,6 +266,8 @@ async def test_the_systems_push_on_a_customer_leaves_the_lists_and_what_a_person
     await make_deal(db_session, live, name="Live Co - Beacon", stage="demo_done")
     await make_deal(db_session, live, name="Live Co - first", stage="closed_won")
     prospect = await make_prospect(db_session, live, first_name="Pat", last_name="Prospect")
+    # Both accounts are the rep's: My day lists only an account's own SDR's and AE's work (spec 53.4).
+    await db_session.execute(text("UPDATE companies SET assigned_to_id = :rep WHERE id IN (:a, :b)"), {"rep": rep, "a": customer, "b": live})
     mine = {"assigned_to_id": rep}
     left = {"task_type": "system", "source": "outreach", "recommended_action": "follow_up_personally", **mine}
     await _task(db_session, "Follow up on the customer", "contact", person, **left)

@@ -21,7 +21,7 @@ from gtm.modules.deals.filters import DealFilters
 from gtm.modules.deals.schemas import DealCard
 from gtm.modules.inbox import service as inbox
 from gtm.modules.inbox.kinds import SHOWN_ON_MY_DAY
-from gtm.modules.myday import sources
+from gtm.modules.myday import ownership, sources
 from gtm.modules.myday.schemas import CatchUp, CloseDate, DayCounts, DealAttention, DueCount, MyDay, Ref
 from gtm.modules.plan import service as plan
 from gtm.modules.tasks import repo
@@ -116,10 +116,11 @@ async def get_my_day_count(session: DbSession, actor: CurrentActor, tz: str = Qu
     """The sidebar badge: callbacks, sequence steps and tasks due by tonight, as "Do now" lists them."""
     day = local_day(tz)
     since = day.start - CATCH_UP_AFTER
+    scope = await ownership.scope(session, actor.user_id, day.now)
     tasks_due = await session.scalar(
-        select(func.count()).where(repo.listed(), repo.workable(), tasks.c.assigned_to_id == actor.user_id, tasks.c.status == OPEN, tasks.c.due_at >= since, tasks.c.due_at < day.end)
+        select(func.count()).where(repo.listed(), repo.workable(), scope.tasks(), tasks.c.status == OPEN, tasks.c.due_at >= since, tasks.c.due_at < day.end)
     )
-    return DueCount(due_now=(tasks_due or 0) + await sources.followups_between(session, actor.user_id, since, day.end))
+    return DueCount(due_now=(tasks_due or 0) + await sources.followups_between(session, scope, since, day.end))
 
 
 @router.get("", response_model=MyDay)
@@ -136,14 +137,16 @@ async def get_my_day(
     since = day.start - CATCH_UP_AFTER
     name = await session.scalar(select(UserRecord.name).where(UserRecord.id == me)) or "You"
 
-    mine = (repo.listed(), repo.workable(), tasks.c.assigned_to_id == me, tasks.c.status == OPEN)
+    # Only the account's own SDR or AE sees its work, and not its prospecting once it's past the demo (spec 53.4).
+    scope = await ownership.scope(session, me, day.now)
+    mine = (repo.listed(), repo.workable(), scope.tasks(), tasks.c.status == OPEN)
     task_rows = (
         await session.execute(repo.base_query().where(*mine, tasks.c.due_at >= since, tasks.c.due_at < day.end).order_by(*repo.open_order()))
     ).all()
-    followups = await sources.followups(session, me, day, since)
+    followups = await sources.followups(session, scope, day, since)
     later_tasks = await session.scalar(select(func.count()).where(*mine, tasks.c.due_at >= day.end, tasks.c.due_at < day.week_end))
     older_tasks, oldest_task = (await session.execute(select(func.count(), func.min(tasks.c.due_at)).where(*mine, tasks.c.due_at < since))).one()
-    older_followups, oldest_followup = await sources.followups_before(session, me, since)
+    older_followups, oldest_followup = await sources.followups_before(session, scope, since)
     meetings = await sources.meetings(session, me, day)
     first_meetings = await plan.waiting_on(session, me)
     new_leads = await sources.new_leads(session, me, day)
@@ -170,7 +173,7 @@ async def get_my_day(
             overdue=sum(1 for at in due if at < day.now),
             due_today=sum(1 for at in due if at >= day.now),
             meetings=len(meetings),
-            upcoming_week=(later_tasks or 0) + await sources.followups_between(session, me, day.end, day.week_end),
+            upcoming_week=(later_tasks or 0) + await sources.followups_between(session, scope, day.end, day.week_end),
         ),
     )
 

@@ -53,6 +53,8 @@ logger = logging.getLogger(__name__)
 # First key of pg_advisory_xact_lock(int, int) for email-message dedupe, so
 # these locks can never collide with an advisory lock taken for anything else.
 _EMAIL_DEDUPE_LOCK_NAMESPACE = 0x454D  # "EM"
+# An email is kept whole, to its end, so the deal's Emails and Activity can show all of it (spec 53.3).
+EMAIL_CONTENT = 20000
 
 
 async def lock_email_message(session: AsyncSession, message_id: str | None) -> None:
@@ -747,7 +749,7 @@ async def process_personal_emails(
             medium="email",
             deal_id=deal_id,
             contact_id=contact_id,
-            content=msg.body_text[:2000] if msg.body_text else None,
+            content=(msg.full_text or msg.body_text)[:EMAIL_CONTENT] or None,
             ai_summary=ai_summary,
             email_message_id=msg.message_id,
             email_subject=msg.subject,

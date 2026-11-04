@@ -8,6 +8,8 @@ import { cn } from "@/shared/lib/cn";
 import { formatDateTime, formatRelative, humanize } from "@/shared/lib/format";
 import { Button, EmptyState, ErrorState, Skeleton, Tag, Tooltip } from "@/shared/ui";
 
+import { EmailBody } from "./EmailBody";
+
 const ICONS: Record<string, LucideIcon> = {
   call: Phone,
   email: Mail,
@@ -28,7 +30,7 @@ const KINDS: { value: TimelineKind; label: string }[] = [
   { value: "change", label: "Changes" },
 ];
 
-// Past this an email folds, with a button to read the rest.
+// Past this a note or summary folds, with a button to read the rest. An email shows whole, its history folded.
 const FOLD_AT = 480;
 
 const text = (value: unknown) => (typeof value === "string" && value.trim() ? value.trim() : null);
@@ -103,7 +105,7 @@ function EventRow({ event, showProspect }: { event: TimelineEvent; showProspect:
         </div>
         {context ? <div className="mt-0.5 text-xs text-fg-muted">{context}</div> : null}
         {event.kind === "email" ? <Recipients details={event.details} /> : null}
-        {event.body ? <Body body={event.body} /> : null}
+        {event.body ? event.kind === "email" ? <EmailBody body={event.body} /> : <Body body={event.body} /> : null}
         {recording && /^https?:\/\//.test(recording) ? (
           <a href={recording} target="_blank" rel="noreferrer" className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline">
             <ExternalLink aria-hidden className="size-3" /> Call recording

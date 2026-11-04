@@ -12770,6 +12770,17 @@
             "description": "The outreach inbox it goes, or went, from.",
             "title": "Inbox Email"
           },
+          "meeting_note": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MeetingNote"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Someone else at the account has a meeting booked, or just missed one: a note only, nothing pauses."
+          },
           "message_check": {
             "anyOf": [
               {
@@ -13462,6 +13473,18 @@
             "format": "date-time",
             "title": "At",
             "type": "string"
+          },
+          "body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The whole email as synced, quoted history included; the page folds the history.",
+            "title": "Body"
           },
           "cc_addrs": {
             "anyOf": [
@@ -25188,6 +25211,54 @@
           "has_recording"
         ],
         "title": "MeetingListItem",
+        "type": "object"
+      },
+      "MeetingNote": {
+        "properties": {
+          "account": {
+            "title": "Account",
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "booked",
+              "no_show",
+              "cancelled"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "more": {
+            "default": 0,
+            "description": "How many more of the same kind there are.",
+            "title": "More",
+            "type": "integer"
+          },
+          "with_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The person at the account it's with: their name, else their email.",
+            "title": "With Name"
+          }
+        },
+        "required": [
+          "kind",
+          "account",
+          "with_name",
+          "at"
+        ],
+        "title": "MeetingNote",
         "type": "object"
       },
       "MeetingOptions": {

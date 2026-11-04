@@ -16,6 +16,7 @@ import type { FromChoice } from './fromChoice';
 import type { DraftCardGoal } from './draftCardGoal';
 import type { DraftCardHoldReason } from './draftCardHoldReason';
 import type { DraftCardInboxEmail } from './draftCardInboxEmail';
+import type { DraftCardMeetingNote } from './draftCardMeetingNote';
 import type { DraftCardMessageCheck } from './draftCardMessageCheck';
 import type { DraftCardNextAttemptAt } from './draftCardNextAttemptAt';
 import type { DraftCardPsLine } from './draftCardPsLine';
@@ -61,6 +62,8 @@ export interface DraftCard {
   id: string;
   /** The outreach inbox it goes, or went, from. */
   inbox_email?: DraftCardInboxEmail;
+  /** Someone else at the account has a meeting booked, or just missed one: a note only, nothing pauses. */
+  meeting_note?: DraftCardMeetingNote;
   /** How the words read, while they can still change. */
   message_check?: DraftCardMessageCheck;
   next_attempt_at?: DraftCardNextAttemptAt;

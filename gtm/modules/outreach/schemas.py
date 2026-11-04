@@ -7,6 +7,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field, field_validator
 
 from gtm.modules.outreach.alias_schemas import FromChoice
+from gtm.modules.outreach.meeting_note import MeetingNote
 from gtm.modules.prospect_runs.email_schemas import EmailCheck
 from gtm.platform.schemas import PersonRef
 from gtm.platform.types import UtcDatetime
@@ -109,6 +110,7 @@ class DraftCard(BaseModel):
     sending_from: SendingFrom | None = Field(None, description="For an email: where it goes from.")
     from_choices: list[FromChoice] = Field(default_factory=list, description="With more than one identity and no earlier thread: the From drop-down, chosen one included (spec 49.6).")
     message_check: MessageCheck | None = Field(None, description="How the words read, while they can still change.")
+    meeting_note: MeetingNote | None = Field(None, description="Someone else at the account has a meeting booked, or just missed one: a note only, nothing pauses.")
 
 
 class DraftDetail(BaseModel):

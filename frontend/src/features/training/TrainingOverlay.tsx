@@ -2,9 +2,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "react-router-dom";
 
-import { Button, toast } from "@/shared/ui";
+import { Button, Switch, toast } from "@/shared/ui";
 import { advance, backToChoice, choose, goBack, otherPath, startRun, stepOf, wrongClick, type Run } from "./engine";
-import { fieldValue, pickOption, pressElement, speedFactor, tourElement, typeInto } from "./playback";
+import { autoplayOn, fieldValue, keepAutoplay, pickOption, pressElement, speedFactor, tourElement, typeInto } from "./playback";
 import { DummyModal, EndCard, FakeCursor, InstructionCard, ModeBanner, NotifyPreview, Spotlight, WorkingBar } from "./TrainingCards";
 import type { Outcome, SandboxPatch, Simulation, Step } from "./types";
 import { useTourTarget } from "./useTourTarget";
@@ -36,6 +36,9 @@ export function TrainingOverlay({ simulation, run, setRun, onPatch, onFinish }: 
   const [notify, setNotify] = useState<Outcome["notify"] | null>(null);
   const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
   const [typed, setTyped] = useState(false);
+  // "Show me" shows a step, then waits for Next, unless autoplay is on (spec 53.7).
+  const [autoplay, setAutoplay] = useState(autoplayOn);
+  const [shown, setShown] = useState(false);
   const closeModal = useRef<(() => void) | null>(null);
   const latest = useRef(run);
   latest.current = run;
@@ -47,6 +50,7 @@ export function TrainingOverlay({ simulation, run, setRun, onPatch, onFinish }: 
   useEffect(() => {
     setHint(null);
     setTyped(false);
+    setShown(false);
     if (step?.route && `${location.pathname}${location.search}` !== step.route) navigate(step.route);
     // Only when the step changes: the page moving under it isn't a reason to go back.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -80,7 +84,7 @@ export function TrainingOverlay({ simulation, run, setRun, onPatch, onFinish }: 
         setModal(outcome.modal);
         await new Promise<void>((done) => {
           closeModal.current = done;
-          if (latest.current.mode === "show_me") setTimeout(done, 2500 / speed);
+          if (latest.current.mode === "show_me" && autoplayOn()) setTimeout(done, 2500 / speed);
         });
         setModal(null);
       }
@@ -175,12 +179,12 @@ export function TrainingOverlay({ simulation, run, setRun, onPatch, onFinish }: 
     };
   }, [step?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // "Show me": about three seconds a step, with a cursor doing what a person would.
+  // "Show me": a cursor does what a person would, then Next moves on; with autoplay, about three seconds a step.
   useEffect(() => {
-    if (!step || !showMe || step.action === "wait") return;
+    if (!step || !showMe || step.action === "wait" || (step.action === "choose" && !autoplay)) return;
     let live = true;
     void (async () => {
-      await sleep((SHOW_ME_PAUSE * (step.target ? 0.6 : 1)) / speed);
+      await sleep((SHOW_ME_PAUSE * (step.target ? 0.6 : 1) * (autoplay ? 1 : 0.4)) / speed);
       if (!live) return;
       const element = tourElement(step.target);
       if (element) {
@@ -198,12 +202,23 @@ export function TrainingOverlay({ simulation, run, setRun, onPatch, onFinish }: 
         if (name) void pick(step, name);
         return;
       }
-      void moveOn(step);
+      if (autoplay) void moveOn(step);
+      else setShown(true);
     })();
     return () => {
       live = false;
     };
   }, [step?.id, showMe]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Autoplay switched on after a step was shown carries on from there.
+  useEffect(() => {
+    if (step && showMe && autoplay && shown) void moveOn(step);
+  }, [autoplay]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const switchAutoplay = (on: boolean) => {
+    keepAutoplay(on);
+    setAutoplay(on);
+  };
 
   const other = otherPath(run, simulation);
   if (!step) {
@@ -222,7 +237,12 @@ export function TrainingOverlay({ simulation, run, setRun, onPatch, onFinish }: 
       <ModeBanner onExit={() => onFinish(run, false)} />
       <Spotlight rect={rect} />
       <FakeCursor at={cursor} />
-      <InstructionCard rect={rect} position={`Step ${index} of about ${simulation.steps.filter((item) => !item.id.includes("-")).length || simulation.steps.length}`} canBack={run.history.length > 0} onBack={() => setRun(goBack(run))} onSkip={() => setRun(advance(run, simulation))} onExit={() => onFinish(run, false)}>
+      <InstructionCard rect={rect} position={`Step ${index} of about ${simulation.steps.filter((item) => !item.id.includes("-")).length || simulation.steps.length}`} canBack={run.history.length > 0} onBack={() => setRun(goBack(run))} onSkip={() => setRun(advance(run, simulation))} onExit={() => onFinish(run, false)}
+        footer={showMe ? (
+          <label className="ml-auto flex items-center gap-1.5 text-fg-muted">
+            Autoplay <Switch label="Autoplay" checked={autoplay} onChange={switchAutoplay} />
+          </label>
+        ) : null}>
         <p className="break-words">{step.text}</p>
         {step.caption ? <p className="break-words text-xs text-fg-muted">{step.caption}</p> : null}
         {step.action === "type" && !showMe ? <p className="text-xs text-fg-muted">Type: {step.value}</p> : null}
@@ -230,7 +250,7 @@ export function TrainingOverlay({ simulation, run, setRun, onPatch, onFinish }: 
         {working ? <WorkingBar label={working.label} progress={working.progress} /> : null}
         {notify ? <NotifyPreview notify={notify} /> : null}
         {stranded && needsThePage(step) ? <p className="text-xs text-fg-muted">This part of the screen isn't showing here, so carry on with Next.</p> : null}
-        {step.action === "choose" && !showMe ? (
+        {step.action === "choose" && (!showMe || !autoplay) ? (
           <div className="flex flex-wrap gap-2">
             {Object.entries(step.choices ?? {}).map(([name, choice]) => (
               <Button key={name} size="sm" variant={run.branchesTried.includes(`${step.id}:${name}`) ? "ghost" : "primary"} disabled={Boolean(working)} onClick={() => void pick(step, name)}>
@@ -239,7 +259,7 @@ export function TrainingOverlay({ simulation, run, setRun, onPatch, onFinish }: 
             ))}
           </div>
         ) : null}
-        {!showMe && (step.action === "next" || step.action === "jump" || (step.action === "type" && typed) || (stranded && needsThePage(step))) ? (
+        {(showMe ? !autoplay && shown : step.action === "next" || step.action === "jump" || (step.action === "type" && typed) || (stranded && needsThePage(step))) ? (
           <span className="flex justify-end">
             <Button size="sm" variant="primary" disabled={Boolean(working)} onClick={() => void moveOn(step)}>
               Next

@@ -125,7 +125,7 @@ async def test_auto_generated_tasks_come_back_as_suggestions_when_they_are_switc
 async def test_what_the_agents_and_the_migration_leave_for_a_person_lists_as_a_task_and_old_auto_generated_ones_stay_hidden(api, db_session):
     me = await make_user(db_session, role="ae")
     deal = await make_deal(db_session, None)
-    prospect = await make_prospect(db_session, await make_account(db_session, name="Left Co"))
+    prospect = await make_prospect(db_session, await make_account(db_session, name="Left Co", assigned_to_id=me))
     now = utc_now_naive()
     left = {"task_type": "system", "source": "outreach", "assigned_to_id": me, "due_at": now}
     promised = await _task(db_session, "Send the ROI", recommended_action="deal_commitment", entity_type="deal", entity_id=deal, **left)

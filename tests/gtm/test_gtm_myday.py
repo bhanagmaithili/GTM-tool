@@ -23,8 +23,8 @@ def _naive(value: str) -> datetime:
 
 async def test_todays_follow_ups_and_tasks_are_listed_and_week_old_ones_wait_for_catch_up(api, db_session):
     me, other = await make_user(db_session, role="sdr"), await make_user(db_session, role="sdr")
-    account = await make_account(db_session, name="Day Co")
-    parked = await make_account(db_session, name="Parked Co", account_status="not_a_fit")
+    account = await make_account(db_session, name="Day Co", sdr_id=me)
+    parked = await make_account(db_session, name="Parked Co", account_status="not_a_fit", sdr_id=me)
     day = local_day("UTC")
     now = day.now
 
