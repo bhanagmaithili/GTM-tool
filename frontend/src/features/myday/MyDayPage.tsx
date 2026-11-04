@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
+import { NoNumber } from "@/features/calls/NoNumber";
 import { NewTaskDialog } from "@/features/tasks/NewTaskDialog";
 import { TaskDetailSheet } from "@/features/tasks/TaskDetailSheet";
 import { TaskWork } from "@/features/tasks/TaskWork";
@@ -20,7 +21,7 @@ import { HeaderAlert } from "./header/HeaderAlert";
 import { ShortcutsDialog } from "./header/ShortcutsDialog";
 import { NowCard } from "./now/NowCard";
 import { nowHoldsInk, nowState, shownByNow } from "./now/nowState";
-import { buildQueue, dialList } from "./queue/buildQueue";
+import { buildQueue, dialList, noNumberList } from "./queue/buildQueue";
 import type { DayFilter } from "./queue/dayFilter";
 import { groupQueue } from "./queue/group";
 import { Queue } from "./queue/Queue";
@@ -95,6 +96,8 @@ export function MyDayPage() {
   const state = useMemo(() => (d ? nowState(d, data.cycle, groupQueue(items), now) : null), [d, data.cycle, items, now]);
   const listed = useMemo(() => (state ? items.filter((item) => !shownByNow(state)(item.id)) : items), [items, state]);
   const dials = useMemo(() => dialList(items.filter((item) => item.groupKey !== "warm_followups"), now), [items, now]);
+  // The calls Start calling skips for having no number, offered for Re-enrich (4 Nov 2026).
+  const noNumber = useMemo(() => noNumberList(items), [items]);
   // An email can be read and sent from a task page, not from here, so "work through" leaves emails out.
   const steps = useMemo(() => items.flatMap((item) => (item.kind === "step" && item.source.step?.type !== "email" ? [item.source] : [])), [items]);
 
@@ -141,6 +144,7 @@ export function MyDayPage() {
           onDial={startCalling}
           onShortcuts={() => setShortcuts(true)}
         />
+        {canAct ? <NoNumber people={noNumber} onFound={() => void day.refetch()} /> : null}
         {day.isLoading || !me ? (
           <div className="flex flex-col gap-4">
             <Skeleton className="h-28" />

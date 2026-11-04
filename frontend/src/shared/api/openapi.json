@@ -32513,6 +32513,171 @@
         "title": "PersonalUpdate",
         "type": "object"
       },
+      "PhoneLookup": {
+        "description": "Someone a call queue skips because they have no number, and what their last lookup found.",
+        "properties": {
+          "looked_up_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Looked Up At"
+          },
+          "prospect_id": {
+            "format": "uuid",
+            "title": "Prospect Id",
+            "type": "string"
+          },
+          "state": {
+            "description": "never: not looked up. looking: a lookup is under way. not_found: the last one found no number. failed: it didn't run.",
+            "enum": [
+              "never",
+              "looking",
+              "not_found",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "prospect_id",
+          "state"
+        ],
+        "title": "PhoneLookup",
+        "type": "object"
+      },
+      "PhoneLookupsRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "prospect_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Prospect Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "prospect_ids"
+        ],
+        "title": "PhoneLookupsRequest",
+        "type": "object"
+      },
+      "PhoneNotFound": {
+        "description": "One row of the \"Phone number not found\" queue, for admins and the Head of Sales.",
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account"
+          },
+          "account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
+          },
+          "ae": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ae"
+          },
+          "looked_up_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Looked Up At"
+          },
+          "looked_up_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Looked Up By"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "prospect_id": {
+            "format": "uuid",
+            "title": "Prospect Id",
+            "type": "string"
+          },
+          "sdr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sdr"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "prospect_id",
+          "name",
+          "title",
+          "account_id",
+          "account",
+          "ae",
+          "sdr",
+          "looked_up_at",
+          "looked_up_by"
+        ],
+        "title": "PhoneNotFound",
+        "type": "object"
+      },
       "PhoneNumber": {
         "properties": {
           "label": {
@@ -71058,6 +71223,78 @@
           }
         },
         "summary": "Search People",
+        "tags": [
+          "prospecting"
+        ]
+      }
+    },
+    "/api/v2/prospecting/phone-lookups": {
+      "post": {
+        "description": "For the people a call queue skips for having no number: whether each was looked up, and what came of it. Reads only.",
+        "operationId": "phone_lookups",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhoneLookupsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PhoneLookup"
+                  },
+                  "title": "Response Phone Lookups",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Phone Lookups",
+        "tags": [
+          "prospecting"
+        ]
+      }
+    },
+    "/api/v2/prospecting/phone-not-found": {
+      "get": {
+        "description": "The Phone number not found queue: everyone whose last lookup found no number. Admins and the Head of Sales.",
+        "operationId": "phone_not_found",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PhoneNotFound"
+                  },
+                  "title": "Response Phone Not Found",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Phone Not Found",
         "tags": [
           "prospecting"
         ]

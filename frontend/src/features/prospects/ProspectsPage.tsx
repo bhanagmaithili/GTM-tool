@@ -2,7 +2,7 @@ import { keepPreviousData } from "@tanstack/react-query";
 import type { ColumnDef, SortingState } from "@tanstack/react-table";
 import { UsersRound } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
-import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 
 import type { ColumnLayout } from "@/shared/lib/columns";
 import type { ProspectListItem } from "@/shared/api/generated/model";
@@ -11,6 +11,7 @@ import { useListTeamMembers } from "@/shared/api/generated/team/team";
 import { columnsFor, pickColumns, resolveColumns } from "@/shared/lib/columns";
 import { datedFilename, downloadCsv } from "@/shared/lib/csv";
 import { formatNumber } from "@/shared/lib/format";
+import { hasFlag } from "@/shared/lib/picklists";
 import { useNow } from "@/shared/lib/useNow";
 import { usePageInRange } from "@/shared/lib/usePageInRange";
 import { adminHere } from "@/shared/session/marketing";
@@ -21,6 +22,7 @@ import { ListKeysHelp } from "@/features/accounts/ListKeysHelp";
 import { accountsPersona, usesReviewerViews } from "@/features/accounts/persona";
 import { useListKeys } from "@/features/accounts/useListKeys";
 import { CallScreen } from "@/features/calls/CallScreen";
+import { NoNumber } from "@/features/calls/NoNumber";
 import { useChannelLabel } from "@/features/marketing/useChannels";
 import { useCallBlock } from "@/features/calls/useCallBlock";
 import { canAssignProspect, canEditProspect, canLogCall } from "./access";
@@ -108,6 +110,8 @@ export function ProspectsPage() {
   // A run of calls leaves out anyone marked do not contact, a number we know is wrong, and people nobody has given a title yet.
   const callable = useMemo(() => prospects.data?.items.filter((p) => !p.do_not_contact && p.phone_status !== "invalid" && p.phone && p.title), [prospects.data?.items]);
   const block = useCallBlock(callable, options?.statuses);
+  // Skipped for having no number to dial: Re-enrich is offered for them (4 Nov 2026).
+  const noNumber = useMemo(() => (prospects.data?.items ?? []).filter((p) => !p.do_not_contact && p.title && (!p.phone || p.phone_status === "invalid") && !hasFlag(options?.statuses, p.status, "no_calls")).map((p) => ({ id: p.id, name: p.name })), [prospects.data?.items, options?.statuses]);
   const openCall = block.open;
   const calls = Boolean(me && canLogCall(me, { owner: null, sdr: null }));
 
@@ -212,6 +216,18 @@ export function ProspectsPage() {
         <ProspectSavedViews views={saved.views} activeId={savedActiveId} onOpen={openSaved} onSave={saveCurrent} onDelete={saved.remove} offerSave={offerSave} readOnly={Boolean(me?.impersonated_by)} />
       </ViewTabs>
       <ProspectsToolbar state={state} update={update} reset={resetView} hasFilters={edited} options={options} team={team} marketing={persona === "marketing"} view={currentView} zones={zoneCounts.data} />
+      {rep && calls ? (
+        <div className="px-4 pt-3 md:px-6">
+          <NoNumber people={noNumber} onFound={() => void prospects.refetch()} />
+        </div>
+      ) : null}
+      {isAdmin ? (
+        <div className="px-4 pt-2 text-xs md:px-6">
+          <Link to="/prospects/phone-not-found" className="text-accent hover:underline">
+            Phone number not found
+          </Link>
+        </div>
+      ) : null}
       <ProspectStats
         summary={summary.data}
         state={state}

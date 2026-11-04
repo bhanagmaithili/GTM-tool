@@ -31,7 +31,10 @@ import type {
   EnrichmentRunRead,
   HTTPValidationError,
   PeopleSearchRequest,
-  PeopleSearchResult
+  PeopleSearchResult,
+  PhoneLookup,
+  PhoneLookupsRequest,
+  PhoneNotFound
 } from '.././model';
 
 import { apiFetch } from '../../http';
@@ -386,6 +389,179 @@ export const useSearchPeople = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * For the people a call queue skips for having no number: whether each was looked up, and what came of it. Reads only.
+ * @summary Phone Lookups
+ */
+export const getPhoneLookupsUrl = () => {
+
+
+  
+
+  return `/api/v2/prospecting/phone-lookups`
+}
+
+export const phoneLookups = async (phoneLookupsRequest: PhoneLookupsRequest, options?: RequestInit): Promise<PhoneLookup[]> => {
+  
+  return apiFetch<PhoneLookup[]>(getPhoneLookupsUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      phoneLookupsRequest,)
+  }
+);}
+
+
+
+
+export const getPhoneLookupsMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof phoneLookups>>, TError,{data: PhoneLookupsRequest}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof phoneLookups>>, TError,{data: PhoneLookupsRequest}, TContext> => {
+
+const mutationKey = ['phoneLookups'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof phoneLookups>>, {data: PhoneLookupsRequest}> = (props) => {
+          const {data} = props ?? {};
+
+          return  phoneLookups(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PhoneLookupsMutationResult = NonNullable<Awaited<ReturnType<typeof phoneLookups>>>
+    export type PhoneLookupsMutationBody = PhoneLookupsRequest
+    export type PhoneLookupsMutationError = HTTPValidationError
+
+    /**
+ * @summary Phone Lookups
+ */
+export const usePhoneLookups = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof phoneLookups>>, TError,{data: PhoneLookupsRequest}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof phoneLookups>>,
+        TError,
+        {data: PhoneLookupsRequest},
+        TContext
+      > => {
+
+      const mutationOptions = getPhoneLookupsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * The Phone number not found queue: everyone whose last lookup found no number. Admins and the Head of Sales.
+ * @summary Phone Not Found
+ */
+export const getPhoneNotFoundUrl = () => {
+
+
+  
+
+  return `/api/v2/prospecting/phone-not-found`
+}
+
+export const phoneNotFound = async ( options?: RequestInit): Promise<PhoneNotFound[]> => {
+  
+  return apiFetch<PhoneNotFound[]>(getPhoneNotFoundUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getPhoneNotFoundQueryKey = () => {
+    return [
+    `/api/v2/prospecting/phone-not-found`
+    ] as const;
+    }
+
+    
+export const getPhoneNotFoundQueryOptions = <TData = Awaited<ReturnType<typeof phoneNotFound>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof phoneNotFound>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getPhoneNotFoundQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof phoneNotFound>>> = ({ signal }) => phoneNotFound({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof phoneNotFound>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type PhoneNotFoundQueryResult = NonNullable<Awaited<ReturnType<typeof phoneNotFound>>>
+export type PhoneNotFoundQueryError = unknown
+
+
+export function usePhoneNotFound<TData = Awaited<ReturnType<typeof phoneNotFound>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof phoneNotFound>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof phoneNotFound>>,
+          TError,
+          Awaited<ReturnType<typeof phoneNotFound>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function usePhoneNotFound<TData = Awaited<ReturnType<typeof phoneNotFound>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof phoneNotFound>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof phoneNotFound>>,
+          TError,
+          Awaited<ReturnType<typeof phoneNotFound>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function usePhoneNotFound<TData = Awaited<ReturnType<typeof phoneNotFound>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof phoneNotFound>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Phone Not Found
+ */
+
+export function usePhoneNotFound<TData = Awaited<ReturnType<typeof phoneNotFound>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof phoneNotFound>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getPhoneNotFoundQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
  * Enrich a selection: every prospect you may edit that isn't already enriching.
  * @summary Enrich Prospects
  */

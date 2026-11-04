@@ -141,3 +141,31 @@ class BulkProspectEnrichRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     prospect_ids: list[uuid.UUID] = Field(min_length=1, max_length=100)
+
+
+class PhoneLookupsRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    prospect_ids: list[uuid.UUID] = Field(min_length=1, max_length=500)
+
+
+class PhoneLookup(BaseModel):
+    """Someone a call queue skips because they have no number, and what their last lookup found."""
+
+    prospect_id: uuid.UUID
+    state: Literal["never", "looking", "not_found", "failed"] = Field(description="never: not looked up. looking: a lookup is under way. not_found: the last one found no number. failed: it didn't run.")
+    looked_up_at: datetime | None = None
+
+
+class PhoneNotFound(BaseModel):
+    """One row of the "Phone number not found" queue, for admins and the Head of Sales."""
+
+    prospect_id: uuid.UUID
+    name: str
+    title: str | None
+    account_id: uuid.UUID | None
+    account: str | None
+    ae: str | None
+    sdr: str | None
+    looked_up_at: datetime | None
+    looked_up_by: str | None

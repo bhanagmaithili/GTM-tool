@@ -235,3 +235,13 @@ export function dialList(items: QueueItem[], now: Date = new Date()): Dial[] {
   });
   return hoursFirst(dials, (dial) => dial, now);
 }
+
+/** The calls "Start calling" skips for having no number to dial: call steps and callbacks, each person once. */
+export function noNumberList(items: QueueItem[]): { id: string; name: string }[] {
+  const seen = new Map<string, string>();
+  for (const item of items) {
+    const person = item.kind === "step" && item.source.step?.type === "call" ? item.source.prospect : item.kind === "callback" ? item.source.prospect : null;
+    if (person && !person.phone && !seen.has(person.id)) seen.set(person.id, person.name);
+  }
+  return [...seen].map(([id, name]) => ({ id, name }));
+}
