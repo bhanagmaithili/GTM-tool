@@ -13,7 +13,7 @@ const SERIES = [
   { key: "rep", label: "Us", color: "var(--color-series-1)" },
   { key: "client", label: "Them", color: "var(--color-series-2)" },
 ];
-const CHANNELS: Record<string, string> = { email: "Email", call: "Calls", meeting: "Meetings", linkedin: "LinkedIn", whatsapp: "WhatsApp" };
+const CHANNELS: Record<string, string> = { email: "Email", call: "Calls", meeting: "Meetings", calendar: "Calendar", linkedin: "LinkedIn", whatsapp: "WhatsApp" };
 const RECENT_SHOWN = 5;
 const PEOPLE_SHOWN = 5;
 

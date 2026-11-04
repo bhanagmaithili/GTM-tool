@@ -43,7 +43,8 @@ A = table(
 )  # fmt: skip
 M = table("meetings", column("id", UUID), column("deal_id", UUID), column("company_id", UUID), column("title", String),
           column("scheduled_at", DateTime), column("status", String), column("is_internal"), column("attendees", JSONB),
-          column("owner_user_id", UUID), column("external_source", String), column("external_source_id", String), column("manually_linked", Boolean))  # fmt: skip
+          column("owner_user_id", UUID), column("external_source", String), column("external_source_id", String), column("manually_linked", Boolean),
+          column("rep_moved_at", DateTime))  # fmt: skip
 DC = table("deal_contacts", column("deal_id", UUID), column("contact_id", UUID))
 C = table("contacts", column("id", UUID), column("company_id", UUID), column("email", String))
 D = workspace.table("deals", column("id", UUID), column("company_id", UUID), column("deleted_at"))
@@ -57,7 +58,7 @@ _LIGHT = (A.c.id, A.c.deal_id, A.c.contact_id, A.c.type, A.c.source, A.c.medium,
           A.c.email_to, A.c.email_cc, A.c.email_bcc, A.c.call_id, A.c.call_outcome, A.c.call_duration, _META,
           text("CASE WHEN activities.type = 'call' THEN activities.content END AS content"))  # fmt: skip
 _MEETING = (M.c.id, M.c.deal_id, M.c.company_id, M.c.title, M.c.scheduled_at, M.c.status, M.c.is_internal, M.c.attendees, M.c.owner_user_id,
-            M.c.external_source, M.c.external_source_id, M.c.manually_linked)  # fmt: skip
+            M.c.external_source, M.c.external_source_id, M.c.manually_linked, M.c.rep_moved_at)  # fmt: skip
 # Whose a touch's contact is: read beside the touch, to tell the account's people from a teammate or another account's.
 _WHOSE = (C.c.email.label("contact_email"), C.c.company_id.label("contact_company"))
 _ROW_VERSION = text("activities.xmin::text::bigint AS v")

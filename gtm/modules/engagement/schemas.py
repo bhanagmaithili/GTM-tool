@@ -16,8 +16,8 @@ Scope = Literal["deal", "account", "prospect"]
 class EngagementTouch(BaseModel):
     at: UtcDatetime
     side: Literal["rep", "client"]
-    channel: str = Field(description="email, call, meeting, linkedin or whatsapp.")
-    kind: str = Field(description="email_sent, reply, call, conversation, meeting, no_show, linkedin or whatsapp.")
+    channel: str = Field(description="email, call, meeting, calendar, linkedin or whatsapp.")
+    kind: str = Field(description="email_sent, reply, call, conversation, meeting, no_show, calendar, linkedin or whatsapp.")
     label: str = Field(description='What happened: "Email sent", "Email from them", "Conversation", "Meeting held"…')
     detail: str | None = Field(description="What it said: the subject, the summary or the meeting's title.")
     who: str | None = Field(description="The teammate (our side) or the person at the client (theirs), when known.")

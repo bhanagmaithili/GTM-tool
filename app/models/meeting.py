@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from typing import Any, Optional
 from uuid import UUID, uuid4
 
-from sqlalchemy import Column, String, Text
+from sqlalchemy import Boolean, Column, String, Text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlmodel import Field, SQLModel
 from pydantic import field_validator
@@ -66,6 +66,10 @@ class Meeting(MeetingBase, table=True):
     # Sales or Partnerships (spec 46.4). A new row takes its writer's choice, else the workspace it's made in (gtm.platform.workspace).
     workspace: Optional[str] = Field(default=None, sa_column=Column(String(16), nullable=False, server_default="sales"))
     synced_at: Optional[datetime] = None
+    # When our side last acted on the invite (scheduled or moved a meeting we organise, accepted theirs): the rep's move for
+    # engagement. Whether someone on our side has accepted, so a later acceptance is seen as new (app.services.calendar_sync).
+    rep_moved_at: Optional[datetime] = None
+    we_accepted: bool = Field(default=False, sa_column=Column(Boolean, nullable=False, server_default="false"))
     manually_linked: bool = Field(default=False)
     meeting_url: Optional[str] = Field(default=None, sa_column=Column(Text))
     recording_url: Optional[str] = Field(default=None, sa_column=Column(Text))

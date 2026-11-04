@@ -22,6 +22,7 @@ from gtm.platform.identity import UserRecord
 LABELS = {
     "email_sent": "Email sent", "reply": "Email from them", "call": "Call", "conversation": "Conversation",
     "meeting": "Meeting held", "no_show": "Missed meeting", "linkedin": "LinkedIn", "whatsapp": "WhatsApp",
+    "calendar": "Calendar: meeting set or accepted",
 }  # fmt: skip
 RECENT = 12
 _contacts = table("contacts", column("id", UUID), column("first_name", String), column("last_name", String), column("title", String))

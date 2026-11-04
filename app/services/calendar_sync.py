@@ -36,7 +36,7 @@ from gtm.modules.meetings import deal_date
 from app.services.link_resolver import company_name_candidates as load_name_candidates
 from app.services.link_resolver import resolve as resolve_link
 from app.services.zippy_tagging import BEACON_SENDING_DOMAINS
-from gtm.platform.domains import is_test_prospect, mailbox_of
+from gtm.platform.domains import is_ours, is_test_prospect, mailbox_of
 
 logger = logging.getLogger(__name__)
 
@@ -100,6 +100,22 @@ def _response_of(email: str, responses: dict[str, str]) -> str | None:
     if said in (None, "", "needsAction") and (mailbox := mailbox_of(email)):
         return responses.get(mailbox) or said
     return said
+
+
+def _we_accepted(event: CalendarEvent) -> bool:
+    return any(answer == "accepted" and is_ours(email) for email, answer in event.responses.items())
+
+
+def note_our_move(meeting: Meeting, event: CalendarEvent, *, new: bool, time_changed: bool, now: datetime) -> bool:
+    """A change on the invite that our side made counts as the rep's move (engagement): scheduling or moving a meeting we
+    organise (accepting their proposed time is that), or someone on our side accepting their invite. Returns whether it noted one."""
+    accepted = _we_accepted(event)
+    ours = is_ours(event.organizer_email)
+    move = (ours and (new or time_changed)) or (not ours and accepted and (new or time_changed or not meeting.we_accepted))
+    meeting.we_accepted = accepted
+    if move:
+        meeting.rep_moved_at = event.updated_at or now
+    return move
 
 
 async def _find_calendar_meeting(session: AsyncSession, source_id: str) -> Meeting | None:
@@ -296,10 +312,13 @@ async def sync_calendar_events(
             now = datetime.utcnow()
             if existing:
                 changed = False
-                if scheduled_at and existing.scheduled_at != scheduled_at:
+                time_changed = bool(scheduled_at and existing.scheduled_at != scheduled_at)
+                if time_changed:
                     moved.add(existing.deal_id)
                     existing.scheduled_at = scheduled_at
                     reopen_if_moved_ahead(existing, scheduled_at, now)
+                    changed = True
+                if note_our_move(existing, event, new=False, time_changed=time_changed, now=now):
                     changed = True
                 if ends_at and existing.ends_at != ends_at:
                     existing.ends_at = ends_at
@@ -393,6 +412,7 @@ async def sync_calendar_events(
                     created_at=now,
                     updated_at=now,
                 )
+                note_our_move(meeting, event, new=True, time_changed=False, now=now)
                 try:
                     # Savepoint + flush: the same gcal event is upserted by every
                     # Beacon attendee's sync, and concurrent syncs both pass the

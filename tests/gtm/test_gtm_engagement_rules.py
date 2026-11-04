@@ -209,3 +209,19 @@ def test_a_call_from_them_is_theirs_and_a_booked_meeting_doesnt_answer_their_ema
     booked = [Upcoming(uuid.uuid4(), "Demo", NOW + timedelta(days=20))]
     summary = summarize([ours(5), theirs(3)], now=NOW, thresholds=Thresholds(), upcoming=booked)
     assert summary.state == "waiting_on_us" and summary.next_meeting is not None
+
+
+def test_a_calendar_change_our_side_made_is_our_move_and_ends_waiting_on_us():
+    # OneTrust proposed a new time (Google's notice arrives as their email); the rep accepted it in the calendar a day later.
+    proposal = from_activities([row("email", email_from="ana@onetrust.example", email_to="rep@beacon.li", days=2)], KINDS)
+    accepted = meeting(days=-5)
+    accepted.rep_moved_at = NOW - timedelta(days=1)
+    held, coming = from_meetings([accepted], NOW)
+    assert sides(held) == [("rep", "calendar")]
+    after = summarize(merge(proposal, held), now=NOW, thresholds=Thresholds(), upcoming=coming)
+    assert after.state == "engaged" and after.last_rep is not None and after.last_rep.channel == "calendar"
+    # Without our move it waits on us, and a cancelled meeting's or a future-dated change counts for nothing.
+    assert summarize(proposal, now=NOW, thresholds=Thresholds()).state == "waiting_on_us"
+    cancelled, later = meeting(days=-5, status="cancelled"), meeting(days=-5)
+    cancelled.rep_moved_at, later.rep_moved_at = NOW - timedelta(days=1), NOW + timedelta(hours=1)
+    assert from_meetings([cancelled, later], NOW)[0] == []
