@@ -116,6 +116,9 @@ async def test_an_account_entering_the_backlog_gets_its_contacts_with_nobody_tou
     assert payload["mode"] == "new" and payload["company_id"] == str(row.company_id) and payload["domain"] == "acme.com" and payload["company_name"] == "Acme"
     assert payload["motion"] == "M1" and payload["lead_package"] == "P1" and payload["personas"] == ["VP Implementation"] and payload["bucket"] == "core"
     assert payload["target_count"] == 8 and payload["min_count"] == 3 and payload["existing_contacts"] == [] and payload["contact_id"] is None
+    # Studio's workflow reads its accounts list, as in a batch: one entry, the account itself (no list made every run fail, 3 Nov).
+    [account] = payload["accounts"]
+    assert account["mode"] == "new" and account["company_id"] == str(row.company_id) and account["domain"] == "acme.com" and account["existing_contacts"] == [] and "accounts" not in account
 
     run = await run_of(db_session, row.company_id)
     studio.finish(run.execution_id, result(
@@ -638,3 +641,15 @@ async def test_a_flag_on_only_one_field_still_counts_and_studio_hears_its_own_wo
     built = await prospect_payload.account_payload(db_session, await db_session.get(AccountRecord, company), "new", None, NOW)
 
     assert {row["email_status"] for row in built["existing_contacts"]} == {"other_company"}
+
+
+async def test_one_accounts_run_takes_its_people_when_studio_answers_with_an_accounts_list(db_session, studio):
+    await set_slot(db_session)
+    company = await make_account(db_session, name="Acme", domain="acme.com")
+    other = str(uuid.uuid4())
+    answer = {"accounts": [result(person("Not", "Ours"), company_id=other), result(person("Bea", "Buyer"), company_id=str(company))]}
+
+    run = await run_mode(db_session, studio, company, answer)
+
+    assert run.status == "succeeded" and run.counts["created"] == 1
+    assert set(await contacts_at(db_session, company)) == {"Bea Buyer"}

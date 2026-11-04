@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.integrations.studio import StudioError
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.prospect_runs import email_check
-from gtm.modules.prospect_runs.vocabulary import MIN_READY, TARGET_COUNT, VERIFY_EMAIL
+from gtm.modules.prospect_runs.vocabulary import ACCOUNT_MODES, MIN_READY, TARGET_COUNT, VERIFY_EMAIL
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences.rules import EMAIL_ELSEWHERE, contact_stop
 from gtm.modules.sourcing.models import SourcingAccountRecord, StudioRunRecord
@@ -38,7 +38,11 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
     company = await session.get(AccountRecord, uuid.UUID(str(request.get("company_id"))))
     if company is None or company.deleted_at is not None:
         raise StudioError("That company was deleted before prospecting started.")
-    return await account_payload(session, company, request.get("mode"), request.get("contact_id"), now)
+    found = await account_payload(session, company, request.get("mode"), request.get("contact_id"), now)
+    if request.get("mode") in ACCOUNT_MODES and "accounts" not in found:
+        # The workflow works through its accounts list, as in a batch. Without one it found no account, did nothing and said failed (3 Nov on).
+        found["accounts"] = [dict(found)]
+    return found
 
 
 async def account_payload(session: AsyncSession, company: AccountRecord, mode: str | None, contact_id: str | None, now: datetime) -> dict[str, Any]:
