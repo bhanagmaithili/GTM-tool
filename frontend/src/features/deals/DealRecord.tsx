@@ -2,25 +2,11 @@ import { useMutation } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 
-import type {
-  DealDetail,
-  DealOptions,
-  MeRead,
-  TeamMember,
-} from "@/shared/api/generated/model";
+import type { DealDetail, DealOptions, MeRead, TeamMember } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
 import { deleteDeal } from "@/shared/api/legacy";
 import { useNow } from "@/shared/lib/useNow";
-import {
-  Button,
-  Dialog,
-  Page,
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-  toast,
-} from "@/shared/ui";
+import { Button, Dialog, Page, Tabs, TabsContent, TabsList, TabsTrigger, toast } from "@/shared/ui";
 import { CallHistory } from "@/features/calls/CallHistory";
 import { CallScreen, type CallTarget } from "@/features/calls/CallScreen";
 import { StageContent } from "@/features/dataroom/StageContent";
@@ -81,32 +67,18 @@ export function DealRecord({ deal, options, team, me, back, panel }: Props) {
   const remove = useMutation({
     mutationFn: () => deleteDeal(deal.id),
     onSuccess: () => {
-      toast.success(`${deal.name} deleted`, {
-        description: "An admin can restore it from Settings → Trash.",
-      });
+      toast.success(`${deal.name} deleted`, { description: "An admin can restore it from Settings → Trash." });
       refresh();
       setDeleting(false);
       if (panel) panel.onDeleted();
       else navigate(back.to);
     },
-    onError: (error) =>
-      toast.error(
-        isApiError(error) ? error.message : "Couldn't delete the deal",
-      ),
+    onError: (error) => toast.error(isApiError(error) ? error.message : "Couldn't delete the deal"),
   });
 
   const logCall: CallTarget = {
     prospectId: null,
-    deal: {
-      id: deal.id,
-      name: deal.name,
-      nextStep: deal.next_step,
-      stakeholders: deal.stakeholders.map(({ id, name, title }) => ({
-        id,
-        name,
-        title,
-      })),
-    },
+    deal: { id: deal.id, name: deal.name, nextStep: deal.next_step, stakeholders: deal.stakeholders.map(({ id, name, title }) => ({ id, name, title })) },
   };
   const tab = panel ? panel.tab : asDealTab(params.get("tab"), false);
   const openTab = (value: string) => {
@@ -125,31 +97,18 @@ export function DealRecord({ deal, options, team, me, back, panel }: Props) {
       { replace: true, state: location.state },
     );
   };
-  const details = (
-    <DealDetailsPanel
-      deal={deal}
-      options={options}
-      team={team}
-      canEdit={canEdit}
-      save={save}
-    />
-  );
+  const details = <DealDetailsPanel deal={deal} options={options} team={team} canEdit={canEdit} save={save} />;
 
   const tabs = (
     <Tabs value={tab} onValueChange={openTab}>
-      <TabsList
-        className={panel ? "-mx-4 px-4" : "-mx-4 px-4 md:-mx-6 md:px-6"}
-      >
+      <TabsList className={panel ? "-mx-4 px-4" : "-mx-4 px-4 md:-mx-6 md:px-6"}>
         <TabsTrigger value="overview">Overview</TabsTrigger>
         {panel ? <TabsTrigger value="details">Details</TabsTrigger> : null}
         <TabsTrigger value="cycle" data-tour="deal-tab-cycle">
           Deal cycle
         </TabsTrigger>
         <TabsTrigger value="meddpicc">
-          MEDDPICC{" "}
-          <span className="text-fg-subtle tabular-nums">
-            {deal.meddpicc.score === null ? "" : `${deal.meddpicc.score}%`}
-          </span>
+          MEDDPICC <span className="text-fg-subtle tabular-nums">{deal.meddpicc.score === null ? "" : `${deal.meddpicc.score}%`}</span>
         </TabsTrigger>
         <TabsTrigger value="activity">Activity</TabsTrigger>
         <TabsTrigger value="meetings">Meetings</TabsTrigger>
@@ -162,13 +121,7 @@ export function DealRecord({ deal, options, team, me, back, panel }: Props) {
         <TabsTrigger value="history">History</TabsTrigger>
       </TabsList>
       <TabsContent value="overview">
-        <DealOverview
-          deal={deal}
-          options={options}
-          canEdit={canEdit}
-          now={now}
-          save={save}
-        />
+        <DealOverview deal={deal} options={options} canEdit={canEdit} now={now} save={save} />
       </TabsContent>
       {panel ? (
         <TabsContent value="details" className="-mx-4">
@@ -179,12 +132,7 @@ export function DealRecord({ deal, options, team, me, back, panel }: Props) {
         <DealCyclePanel dealId={deal.id} stages={options?.stages} />
       </TabsContent>
       <TabsContent value="meddpicc">
-        <DealMeddpicc
-          deal={deal}
-          options={options}
-          canEdit={canEdit}
-          save={save}
-        />
+        <DealMeddpicc deal={deal} options={options} canEdit={canEdit} save={save} />
       </TabsContent>
       <TabsContent value="activity" className="py-5">
         <DealActivity dealId={deal.id} canComment={canEdit} />
@@ -197,11 +145,7 @@ export function DealRecord({ deal, options, team, me, back, panel }: Props) {
           dealId={deal.id}
           action={
             canEdit ? (
-              <Button
-                size="sm"
-                variant="primary"
-                onClick={() => setCall(logCall)}
-              >
+              <Button size="sm" variant="primary" onClick={() => setCall(logCall)}>
                 Log a call
               </Button>
             ) : null
@@ -212,14 +156,7 @@ export function DealRecord({ deal, options, team, me, back, panel }: Props) {
         <DealEmails deal={deal} options={options} focus={emailId} />
       </TabsContent>
       <TabsContent value="tasks" className="py-5">
-        <RecordTasks
-          entityType="deal"
-          entityId={deal.id}
-          name={deal.name}
-          team={team}
-          meId={me?.id}
-          canEdit={canEdit}
-        />
+        <RecordTasks entityType="deal" entityId={deal.id} name={deal.name} team={team} meId={me?.id} canEdit={canEdit} />
       </TabsContent>
       <TabsContent value="documents" className="py-5">
         <StageContent stage={deal.stage} />
@@ -255,11 +192,7 @@ export function DealRecord({ deal, options, team, me, back, panel }: Props) {
   );
   const dialogs = (
     <>
-      <StageMoveDialog
-        move={moveTo ? { deal, to: moveTo } : null}
-        options={options}
-        onClose={() => setMoveTo(null)}
-      />
+      <StageMoveDialog move={moveTo ? { deal, to: moveTo } : null} options={options} onClose={() => setMoveTo(null)} />
       <CallScreen target={call} onClose={() => setCall(null)} />
       <Dialog
         open={deleting}
@@ -269,11 +202,7 @@ export function DealRecord({ deal, options, team, me, back, panel }: Props) {
         footer={
           <>
             <Button onClick={() => setDeleting(false)}>Cancel</Button>
-            <Button
-              variant="danger"
-              loading={remove.isPending}
-              onClick={() => remove.mutate()}
-            >
+            <Button variant="danger" loading={remove.isPending} onClick={() => remove.mutate()}>
               Delete deal
             </Button>
           </>
@@ -298,10 +227,7 @@ export function DealRecord({ deal, options, team, me, back, panel }: Props) {
       {header}
       <div className="flex flex-1 flex-col lg:flex-row">
         <div className="min-w-0 flex-1 px-4 md:px-6">{tabs}</div>
-        <aside
-          aria-label="Deal details"
-          className="w-full shrink-0 border-t border-line lg:w-[22rem] lg:border-t-0 lg:border-l"
-        >
+        <aside aria-label="Deal details" className="w-full shrink-0 border-t border-line lg:w-[22rem] lg:border-t-0 lg:border-l">
           {details}
         </aside>
       </div>

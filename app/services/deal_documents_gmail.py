@@ -1,10 +1,18 @@
 """Deal documents and Gmail (spec 53.2): open a file whose stored copy was taken out after 180 days, and the 12-month backfill.
 
 Both go through the mailbox the email was synced from, with that rep's own connection. Nothing here sends or changes mail.
+Both only count unless told to apply; the first real run of each waits for Rakesh's word:
+
+    python -m app.services.deal_documents_gmail backfill             # read Gmail and count, change nothing
+    python -m app.services.deal_documents_gmail backfill --apply     # file the last 12 months' attachments on their deals
+    python -m app.services.deal_documents_gmail offload              # count stored email attachments past 180 days
+    python -m app.services.deal_documents_gmail offload --apply      # take their stored copies out (they open from Gmail)
 """
 from __future__ import annotations
 
+import argparse
 import asyncio
+import json
 import logging
 import uuid
 from collections import Counter
@@ -118,3 +126,30 @@ async def backfill(session: AsyncSession, now: datetime, *, apply: bool, months:
         counts["files_added"] += added
         await session.commit()
     return counts
+
+
+async def _main(command: str, apply: bool, months: int) -> dict:
+    from app.database import AsyncSessionLocal, engine
+
+    now = datetime.utcnow()
+    async with AsyncSessionLocal() as session:
+        if command == "backfill":
+            result: dict = dict(await backfill(session, now, apply=apply, months=months))
+        else:
+            count = await documents.offload(session, now, apply=apply)
+            result = {"files": count.files, "bytes": count.bytes}
+        if apply:
+            await session.commit()
+        else:
+            await session.rollback()
+    await engine.dispose()
+    return {"command": command, "applied": apply, **result}
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("command", choices=["backfill", "offload"])
+    parser.add_argument("--apply", action="store_true")
+    parser.add_argument("--months", type=int, default=BACKFILL_MONTHS)
+    args = parser.parse_args()
+    print(json.dumps(asyncio.run(_main(args.command, args.apply, args.months)), indent=2))
