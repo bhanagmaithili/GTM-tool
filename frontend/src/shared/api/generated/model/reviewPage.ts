@@ -11,6 +11,7 @@ import type { PauseView } from './pauseView';
 import type { PersonRef } from './personRef';
 import type { ReplyDecision } from './replyDecision';
 import type { CampaignStart } from './campaignStart';
+import type { WaitingHeld } from './waitingHeld';
 
 export interface ReviewPage {
   approved: DraftCard[];
@@ -35,6 +36,8 @@ export interface ReviewPage {
   waiting_for_room: number;
   /** Approved LinkedIn steps Watchtower hasn't sent yet. */
   waiting_for_watchtower?: DraftCard[];
+  /** Waiting campaigns that won't start until Not a fit is undone or the person restored. They're never ended for the rep. */
+  waiting_held?: WaitingHeld[];
   /** Watchtower sends this rep's LinkedIn steps once they're approved. */
   watchtower_on?: boolean;
 }

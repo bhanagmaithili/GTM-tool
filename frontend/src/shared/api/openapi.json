@@ -39592,6 +39592,14 @@
             "title": "Waiting For Watchtower",
             "type": "array"
           },
+          "waiting_held": {
+            "description": "Waiting campaigns that won't start until Not a fit is undone or the person restored. They're never ended for the rep.",
+            "items": {
+              "$ref": "#/components/schemas/WaitingHeld"
+            },
+            "title": "Waiting Held",
+            "type": "array"
+          },
           "watchtower_on": {
             "default": false,
             "description": "Watchtower sends this rep's LinkedIn steps once they're approved.",
@@ -49637,6 +49645,51 @@
           "reason"
         ],
         "title": "WaitingDomain",
+        "type": "object"
+      },
+      "WaitingHeld": {
+        "description": "A campaign waiting for room that won't start: the account is Not a fit, or the person was rejected.",
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account"
+          },
+          "contact_id": {
+            "format": "uuid",
+            "title": "Contact Id",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "note": {
+            "description": "Why it won't start, in the rep's words.",
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "contact_id",
+          "name",
+          "account",
+          "note"
+        ],
+        "title": "WaitingHeld",
         "type": "object"
       },
       "WarmIntro": {

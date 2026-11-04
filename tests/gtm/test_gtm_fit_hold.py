@@ -229,3 +229,55 @@ async def test_held_steps_show_on_my_day_with_the_reason(db_session, gmail):
     board = await deliveries.build(db_session, rep, None, "UTC", None, delivery.NEEDS_YOU, moment())
     shown = [item for item in board.items if item.id == draft.id]
     assert len(shown) == 1 and shown[0].reason_code == fit_hold.CODE and account.name in shown[0].reason
+
+
+# Waiting for room
+
+
+async def test_a_waiting_campaign_at_a_not_a_fit_account_doesnt_start_and_its_place_goes_to_the_next(db_session):
+    from sqlalchemy import select, text
+
+    from gtm.modules.outreach import campaign, capacity
+    from gtm.modules.sequences import engine, enroll
+    from gtm.modules.sequences.manage import _store
+    from gtm.modules.sequences.schemas import EnrollIn
+    from tests.gtm.test_gtm_outreach import company_for, email_step, now, person, sequence_with
+
+    rep = await rep_actor(db_session, inboxes=1)
+    await _store(db_session, rep, {"outreach": {"inboxes_per_rep": 1, "inbox_cap": 2}})
+    sequence = await sequence_with(db_session, rep, [email_step()])
+    good = await company_for(db_session, rep, name="Good Co")
+    bad = await company_for(db_session, rep, name="Parked Co")
+    one = await person(db_session, rep, good, "One")
+    two = await person(db_session, rep, good, "Two")
+    three = await person(db_session, rep, bad, "Three")
+    four = await person(db_session, rep, await company_for(db_session, rep, name="Fine Co"), "Four")
+    assert (await enroll.enroll(db_session, rep, sequence, EnrollIn(prospect_ids=[one, two, three, four]))).queued == 2
+    waiting = {row.contact_id: row for row in (await db_session.scalars(select(EnrollmentRecord).where(EnrollmentRecord.status == "queued"))).all()}
+    waiting[three].enrolled_at = waiting[four].enrolled_at - timedelta(minutes=1)  # Three is first in line.
+    account = await db_session.get(AccountRecord, bad)
+    await not_a_fit.mark(db_session, account, "Too small for us", rep.user_id, now())
+    await db_session.flush()
+
+    # Tomorrow there's room for one: it goes to Four, and Three keeps waiting. Nothing ends it.
+    tomorrow = now() + timedelta(days=1)
+    await db_session.execute(text("UPDATE sequence_step_runs SET due_at = :due WHERE enrollment_id IN (SELECT id FROM enrollments WHERE contact_id = :two)"), {"due": tomorrow + timedelta(days=5), "two": two})
+    await db_session.execute(text("UPDATE sequence_step_runs SET due_at = :due WHERE enrollment_id IN (SELECT id FROM enrollments WHERE contact_id = :one)"), {"due": tomorrow, "one": one})
+    assert await capacity.room_today(db_session, rep.user_id, await engine.settings(db_session), tomorrow) == 1
+    assert await campaign.release_queued(db_session, tomorrow) == 1
+    for row in waiting.values():
+        await db_session.refresh(row)
+    assert (waiting[three].status, waiting[three].stop_reason, waiting[four].status) == ("queued", None, "active")
+
+    shown = await page.build(db_session, rep, None, "UTC", tomorrow)
+    assert shown.waiting_for_room == 0 and [(held.contact_id, held.account, held.note) for held in shown.waiting_held] == [(three, "Parked Co", "Parked Co is marked Not a fit.")]
+
+    # Undone, it starts as usual.
+    await not_a_fit.undo(db_session, account, rep.user_id, tomorrow)
+    later = tomorrow + timedelta(days=7)
+    await db_session.execute(text("UPDATE sequence_step_runs SET due_at = :due WHERE status IN ('scheduled', 'waiting', 'queued')"), {"due": later + timedelta(days=30)})
+    await db_session.flush()
+    assert await capacity.room_today(db_session, rep.user_id, await engine.settings(db_session), later) >= 1
+    assert await campaign.release_queued(db_session, later) == 1
+    await db_session.refresh(waiting[three])
+    assert waiting[three].status == "active"
