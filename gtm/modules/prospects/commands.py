@@ -18,12 +18,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.migration import titles
+from gtm.modules.outreach import system_tasks
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.prospects.persona import classify_persona
 from gtm.modules.prospects.schemas import ProspectDetail, ProspectPatch
 from gtm.modules.prospects.service import PROVENANCE_KEY, get_prospect, load, provenance_of
 from gtm.modules.prospects import zone_trust
 from gtm.modules.prospects.timezones import infer_timezone_with_source, location_of
+from gtm.modules.prospects.vocabulary import new_number_key
 from gtm.platform.audit import bind_actor
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Conflict, Unprocessable
@@ -145,6 +147,8 @@ async def update_prospect(session: AsyncSession, actor: Actor, prospect_id: uuid
         refresh_derived(p, account, changed, explicit_timezone="timezone" in cleaned)
         mark_provenance(p, sorted(changed & set(TRACKED)), "manual", actor.user_id)
         p.updated_at = utc_now_naive()
+    if "phone" in changed:
+        await system_tasks.close(session, now=utc_now_naive(), status="completed", system_key=new_number_key(p.id))
     await session.commit()
     await session.refresh(p)
     return await get_prospect(session, prospect_id)
@@ -198,6 +202,8 @@ async def apply_enrichment(session: AsyncSession, prospect_id: uuid.UUID, facts:
         p.email_verified = facts.email_verified
     refresh_derived(p, account, set(updated), explicit_timezone="timezone" in updated)
     mark_provenance(p, updated, source)
+    if "phone" in updated:
+        await system_tasks.close(session, now=utc_now_naive(), status="completed", system_key=new_number_key(p.id))
     data = dict(p.enrichment_data or {})
     providers = dict(data.get("providers") or {})
     providers[source] = {**raw, "fetched_at": utc_now_naive().isoformat() + "Z"}

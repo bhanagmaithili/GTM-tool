@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { PicklistOption } from "@/shared/api/generated/model";
-import { callSummary, defaultFollowUp, fromLocalInput, groupDispositions, needsFollowUp, sequenceStatusAfterEmail, statusAfterCall, suggestedOutcome } from "./callRules";
+import { callSummary, defaultFollowUp, fromLocalInput, groupDispositions, needsFollowUp, sequenceStatusAfterEmail, statusAfterCall, suggestedOutcome, WRONG_NUMBER } from "./callRules";
 
 const option = (value: string, flags: Record<string, boolean> = {}): PicklistOption => ({ value, label: value, color: "gray", hint: null, flags });
 
@@ -34,6 +34,12 @@ describe("call rules", () => {
     expect(suggestedOutcome(DISPOSITIONS, "hang_up")).toBe("attempted");
     expect(needsFollowUp(DISPOSITIONS, "callback")).toBe(true);
     expect(needsFollowUp(DISPOSITIONS, "demo")).toBe(false);
+  });
+
+  it("never moves a status on a wrong number, even when an older setting says DND", () => {
+    const old = [{ value: WRONG_NUMBER, label: "Invalid Number/Wrong Number", color: "red" as const, flags: { status_dnd: true, no_contact: true } }];
+    expect(statusAfterCall(old, WRONG_NUMBER, "in_progress")).toBeUndefined();
+    expect(statusAfterCall(old, WRONG_NUMBER, null)).toBeUndefined();
   });
 
   it("never downgrades a booked meeting, and lets a hard no move only to a booking", () => {

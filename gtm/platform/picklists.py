@@ -83,6 +83,9 @@ class FieldMeta:
     signed in may change the options, not only admins (putting a field back on
     the built-in options stays with admins). ``edit_capability``: people holding
     it may change the options too (resetting still stays with admins).
+    ``closed`` pairs an option with a group's title: that option never carries
+    the group's flags, whatever a workspace saved (a wrong number sets no
+    prospect status).
     """
 
     title: str
@@ -96,6 +99,7 @@ class FieldMeta:
     locked: tuple[str, ...] = ()
     anyone_edits: bool = False
     edit_capability: str | None = None
+    closed: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -157,8 +161,20 @@ def defaults(entity: str, field: str) -> list[PicklistOption]:
     return list(_DEFAULTS.get((entity, field), []))
 
 
-async def options(session: AsyncSession, entity: str, field: str) -> list[PicklistOption]:
-    """The workspace's options for a field, or the defaults when it hasn't changed them."""
+def closed_flags(meta: FieldMeta, value: str) -> frozenset[str]:
+    """The flags ``value`` may never carry (FieldMeta.closed)."""
+    titles = {title for closed_value, title in meta.closed if closed_value == value}
+    return frozenset(flag for group in meta.groups if group.title in titles for flag in group.flags)
+
+
+def _without_closed(entity: str, field: str, opts: list[PicklistOption]) -> list[PicklistOption]:
+    meta = _META.get((entity, field))
+    if meta is None or not meta.closed:
+        return opts
+    return [option.model_copy(update={"flags": {k: v for k, v in option.flags.items() if k not in closed_flags(meta, option.value)}}) for option in opts]
+
+
+async def _saved(session: AsyncSession, entity: str, field: str) -> list[PicklistOption]:
     store = _STORES.get((entity, field))
     if store is not None:
         saved = await store.load(session)
@@ -171,6 +187,11 @@ async def options(session: AsyncSession, entity: str, field: str) -> list[Pickli
             # A malformed workspace edit must not take the page down; fall back to the defaults.
             pass
     return defaults(entity, field)
+
+
+async def options(session: AsyncSession, entity: str, field: str) -> list[PicklistOption]:
+    """The workspace's options for a field, or the defaults when it hasn't changed them. A closed flag never comes back, even from an older save."""
+    return _without_closed(entity, field, await _saved(session, entity, field))
 
 
 def with_flag(opts: list[PicklistOption], flag: str) -> frozenset[str]:

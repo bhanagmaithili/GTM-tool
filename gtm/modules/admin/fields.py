@@ -24,7 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.admin.schemas import FieldRead, FlagGroupRead, ItemRename
 from gtm.platform.errors import Conflict, NotFound, Unprocessable
 from gtm.platform.identity import UserRecord
-from gtm.platform.picklists import FieldMeta, PicklistOption, PicklistRow, RenamedItem, defaults, options, registered, store_for
+from gtm.platform.picklists import FieldMeta, PicklistOption, PicklistRow, RenamedItem, closed_flags, defaults, options, registered, store_for
 from gtm.platform.schemas import PersonRef
 
 MAX_LABEL, MAX_HINT, MAX_OPTIONS = 120, 4000, 200
@@ -140,6 +140,9 @@ def clean(
         # Flags no group describes stay exactly as they were.
         kept = {flag: on for flag, on in (before[value].flags if value in before else {}).items() if flag not in editable and on}
         chosen = {flag: True for flag, on in option.flags.items() if on and flag in editable}
+        if refused := chosen.keys() & closed_flags(meta, value):
+            group = next(group for group in meta.groups if refused & group.flags.keys())
+            raise Unprocessable(f"“{label}” can't have “{group.title}”: it says something about the phone, not the person.")
         for group in meta.groups:
             if group.single and len(chosen.keys() & group.flags.keys()) > 1:
                 raise Unprocessable(f"“{label}” can have only one “{group.title}”.")

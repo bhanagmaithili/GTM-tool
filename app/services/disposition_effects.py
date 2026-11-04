@@ -516,6 +516,21 @@ async def _stop_outreach(
         changes["sequence_enrollment"] = "stopped"
 
 
+async def _ask_for_new_number(session: AsyncSession, contact: Contact) -> bool:
+    """One open "find a new number" task for their rep (SDR, else AE); it closes when the number changes."""
+    from gtm.modules.outreach import system_tasks
+    from gtm.modules.prospects.vocabulary import NEW_NUMBER_ACTION, new_number_key
+    from gtm.platform.types import utc_now_naive
+
+    name = " ".join(part for part in (contact.first_name, contact.last_name) if part) or "this prospect"
+    task_id = await system_tasks.add(
+        session, action=NEW_NUMBER_ACTION, title=f"Find a new number for {name}", entity_type="contact", entity_id=contact.id,
+        description=f"{contact.phone or 'Their number'} was a wrong number, so it's marked invalid. Email and LinkedIn carry on as before.",
+        assigned_to=contact.sdr_id or contact.assigned_to_id, payload={"contact_id": str(contact.id), "phone": contact.phone}, system_key=new_number_key(contact.id), now=utc_now_naive(),
+    )  # fmt: skip
+    return task_id is not None
+
+
 async def apply_call_disposition_effects(
     session: AsyncSession,
     contact: Contact,
@@ -551,10 +566,13 @@ async def apply_call_disposition_effects(
         contact.updated_at = datetime.utcnow()
         session.add(contact)
 
-    # A wrong number says something about the phone, not the person. The classic model has no phone_status field.
+    # A wrong number says something about the phone, not the person (Rakesh, 4 Nov): it marks that phone invalid and asks their
+    # rep for a new number. It never sets do not contact or DND, and email and LinkedIn carry on. The classic model has no phone_status field.
     if disposition == _WRONG_NUMBER_DISPOSITION:
         await session.execute(text("UPDATE contacts SET phone_status = 'invalid' WHERE id = :id"), {"id": contact.id})
         changes["phone_status"] = "invalid"
+        if await _ask_for_new_number(session, contact):
+            changes["task"] = "find a new number"
 
     new_status = derive_status_from_call_disposition(
         disposition, contact.sequence_status

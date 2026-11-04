@@ -48,13 +48,16 @@ export function needsFollowUp(dispositions: PicklistOption[] | undefined, dispos
 
 const STATUS_FLAG = "status_";
 const HARD_NO = new Set(["not_interested", "dnd"]);
+/** A wrong number is about the phone, not the person: it marks the phone invalid and never changes their status. */
+export const WRONG_NUMBER = "invalid_number_wrong_number";
 
 /**
  * The prospect status a disposition moves to, or undefined to leave it.
  * A booked meeting is never downgraded, and Not interested or DND only move
- * to a booked meeting (the classic rule).
+ * to a booked meeting (the classic rule). A wrong number never moves it.
  */
 export function statusAfterCall(dispositions: PicklistOption[] | undefined, disposition: string, current: string | null): string | undefined {
+  if (disposition === WRONG_NUMBER) return undefined;
   const option = dispositions?.find((item) => item.value === disposition);
   const flags = option?.flags ?? {};
   const flag = Object.keys(flags).find((name) => name.startsWith(STATUS_FLAG) && flags[name]);
