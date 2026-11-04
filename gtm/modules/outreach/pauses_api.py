@@ -5,8 +5,8 @@ import uuid
 
 from fastapi import APIRouter
 
-from gtm.modules.outreach import pauses
-from gtm.modules.outreach.schemas import KeepPausedBody, PauseAllResult, PauseBody, PauseView, ResumeBody
+from gtm.modules.outreach import account_campaigns, pauses
+from gtm.modules.outreach.schemas import AccountsCampaignsResult, KeepPausedBody, PauseAccountsBody, PauseAllResult, PauseBody, PauseView, ResumeBody, SkipAccountsBody
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Unprocessable
@@ -23,6 +23,18 @@ async def pause_campaign(enrollment_id: uuid.UUID, body: PauseBody, session: DbS
 @router.post("/accounts/{company_id}/pause-all", response_model=PauseAllResult)
 async def pause_all_campaigns(company_id: uuid.UUID, body: PauseBody, session: DbSession, actor: CurrentActor) -> PauseAllResult:
     return await pauses.pause_account(session, actor, company_id, body, utc_now_naive())
+
+
+@router.post("/accounts/pause-all", response_model=AccountsCampaignsResult)
+async def pause_campaigns_at_accounts(body: PauseAccountsBody, session: DbSession, actor: CurrentActor) -> AccountsCampaignsResult:
+    """The Accounts list's bulk Pause: every running campaign at the picked accounts, with one reason."""
+    return await account_campaigns.pause_accounts(session, actor, body, utc_now_naive())
+
+
+@router.post("/accounts/skip-step", response_model=AccountsCampaignsResult)
+async def skip_campaign_steps_at_accounts(body: SkipAccountsBody, session: DbSession, actor: CurrentActor) -> AccountsCampaignsResult:
+    """The Accounts list's bulk Skip: each running campaign's current step, the one-step skip."""
+    return await account_campaigns.skip_accounts(session, actor, body)
 
 
 @router.post("/pauses/{pause_id}/resume", response_model=PauseView)

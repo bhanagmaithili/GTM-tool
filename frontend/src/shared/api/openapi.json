@@ -2608,6 +2608,30 @@
         "title": "AccountsAnswer",
         "type": "object"
       },
+      "AccountsCampaignsResult": {
+        "description": "What a bulk action did across the picked accounts. ``skipped`` are the ones the rep may not change, or a step already sending.",
+        "properties": {
+          "accounts": {
+            "title": "Accounts",
+            "type": "integer"
+          },
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "skipped": {
+            "title": "Skipped",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "done",
+          "skipped",
+          "accounts"
+        ],
+        "title": "AccountsCampaignsResult",
+        "type": "object"
+      },
       "ActionDecision": {
         "properties": {
           "error": {
@@ -31081,6 +31105,64 @@
         "title": "PastedNotes",
         "type": "object"
       },
+      "PauseAccountsBody": {
+        "description": "Pause every running campaign at several accounts at once, with one reason and comment.",
+        "properties": {
+          "comment": {
+            "description": "What exactly happened. It goes on the timeline and to the agents.",
+            "maxLength": 2000,
+            "minLength": 15,
+            "title": "Comment",
+            "type": "string"
+          },
+          "ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Ids",
+            "type": "array"
+          },
+          "reason": {
+            "enum": [
+              "replied_handling_personally",
+              "replied_not_now",
+              "replied_not_interested",
+              "meeting_booked",
+              "in_active_conversation_elsewhere",
+              "wrong_person",
+              "referred_to_someone_else",
+              "contact_left_company",
+              "account_on_hold",
+              "do_not_contact",
+              "other"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "resume_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resume On"
+          }
+        },
+        "required": [
+          "reason",
+          "comment",
+          "ids"
+        ],
+        "title": "PauseAccountsBody",
+        "type": "object"
+      },
       "PauseAllResult": {
         "properties": {
           "paused": {
@@ -44106,6 +44188,31 @@
           "completed_at"
         ],
         "title": "SimulationStatus",
+        "type": "object"
+      },
+      "SkipAccountsBody": {
+        "properties": {
+          "dry_run": {
+            "default": false,
+            "description": "Count the steps it would skip, changing nothing (for the confirmation).",
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "title": "SkipAccountsBody",
         "type": "object"
       },
       "Skipped": {
@@ -66408,6 +66515,90 @@
         "summary": "Test Chat Space",
         "tags": [
           "notifications"
+        ]
+      }
+    },
+    "/api/v2/outreach/accounts/pause-all": {
+      "post": {
+        "description": "The Accounts list's bulk Pause: every running campaign at the picked accounts, with one reason.",
+        "operationId": "pause_campaigns_at_accounts",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PauseAccountsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountsCampaignsResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pause Campaigns At Accounts",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/accounts/skip-step": {
+      "post": {
+        "description": "The Accounts list's bulk Skip: each running campaign's current step, the one-step skip.",
+        "operationId": "skip_campaign_steps_at_accounts",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SkipAccountsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountsCampaignsResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Skip Campaign Steps At Accounts",
+        "tags": [
+          "outreach"
         ]
       }
     },

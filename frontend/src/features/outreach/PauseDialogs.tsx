@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { pauseAllCampaigns, pauseCampaign, resumeCampaign } from "@/shared/api/generated/outreach/outreach";
+import { pauseAllCampaigns, pauseCampaign, pauseCampaignsAtAccounts, resumeCampaign } from "@/shared/api/generated/outreach/outreach";
 import type { PauseBody, PauseBodyReason } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
 import { Button, Dialog, Field, Input, Select, Textarea, toast } from "@/shared/ui";
@@ -21,8 +21,8 @@ const REASONS: { value: PauseBodyReason; label: string }[] = [
 const MIN_COMMENT = 15;
 
 interface PauseProps {
-  /** One person's campaign, or every running campaign on an account. */
-  target: { enrollmentId: string; name: string } | { companyId: string; name: string };
+  /** One person's campaign, every running campaign on an account, or on several accounts picked on the Accounts list. */
+  target: { enrollmentId: string; name: string } | { companyId: string; name: string } | { companyIds: string[]; name: string };
   onClose: () => void;
   onDone: (reason: PauseBodyReason) => void;
 }
@@ -34,13 +34,17 @@ export function PauseCampaignDialog({ target, onClose, onDone }: PauseProps) {
   const [resumeOn, setResumeOn] = useState("");
   const [busy, setBusy] = useState(false);
   const left = MIN_COMMENT - comment.trim().length;
-  const whole = "companyId" in target;
+  const whole = "companyId" in target || "companyIds" in target;
   const submit = async () => {
     if (!reason) return;
     const body: PauseBody = { reason, comment: comment.trim(), ...(resumeOn ? { resume_on: resumeOn } : {}) };
     setBusy(true);
     try {
-      if ("companyId" in target) {
+      if ("companyIds" in target) {
+        const result = await pauseCampaignsAtAccounts({ ...body, ids: target.companyIds });
+        const left = result.skipped ? `. ${result.skipped} left as they were: they aren't yours to change.` : "";
+        toast.success(`${result.done === 1 ? "1 campaign" : `${result.done} campaigns`} paused at ${result.accounts === 1 ? "1 account" : `${result.accounts} accounts`}${left}`);
+      } else if ("companyId" in target) {
         const result = await pauseAllCampaigns(target.companyId, body);
         toast.success(result.paused === 1 ? "1 campaign paused" : `${result.paused} campaigns paused`);
       } else {

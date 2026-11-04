@@ -93,6 +93,13 @@ async def pause_account(session: AsyncSession, actor: Actor, company_id: uuid.UU
     """Every running campaign on the account the rep's allowed to pause. One they aren't is left, and counted."""
     if await session.get(AccountRecord, company_id) is None:
         raise NotFound("That account isn't in the CRM.")
+    result = await pause_at(session, actor, company_id, body, now)
+    await session.commit()
+    return result
+
+
+async def pause_at(session: AsyncSession, actor: Actor, company_id: uuid.UUID, body: PauseBody, now: datetime) -> PauseAllResult:
+    """pause_account without the commit, for pausing several accounts in one go."""
     enrollments = (await session.scalars(
         select(_e).join(ProspectRecord, ProspectRecord.id == _e.contact_id).join(SequenceRecord, SequenceRecord.id == _e.sequence_id).where(ProspectRecord.company_id == company_id, _e.status == "active", SequenceRecord.reviewed.is_(True))
     )).all()  # fmt: skip
@@ -105,7 +112,6 @@ async def pause_account(session: AsyncSession, actor: Actor, company_id: uuid.UU
             continue
         await pause_enrollment(session, actor, enrollment, body, now)
         paused += 1
-    await session.commit()
     return PauseAllResult(paused=paused, skipped=skipped)
 
 

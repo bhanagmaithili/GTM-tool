@@ -24,6 +24,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AccountsCampaignsResult,
   AliasAdd,
   AliasOptions,
   BulkApprove,
@@ -52,6 +53,7 @@ import type {
   MessageToCheck,
   OutreachSettings,
   OutreachSettingsView,
+  PauseAccountsBody,
   PauseAllResult,
   PauseBody,
   PauseView,
@@ -61,6 +63,7 @@ import type {
   ReviewCount,
   ReviewPage,
   SendNowResult,
+  SkipAccountsBody,
   StartCampaign,
   StartResult,
   StepDoneByHand,
@@ -79,6 +82,150 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
 /**
+ * The Accounts list's bulk Pause: every running campaign at the picked accounts, with one reason.
+ * @summary Pause Campaigns At Accounts
+ */
+export const getPauseCampaignsAtAccountsUrl = () => {
+
+
+  
+
+  return `/api/v2/outreach/accounts/pause-all`
+}
+
+export const pauseCampaignsAtAccounts = async (pauseAccountsBody: PauseAccountsBody, options?: RequestInit): Promise<AccountsCampaignsResult> => {
+  
+  return apiFetch<AccountsCampaignsResult>(getPauseCampaignsAtAccountsUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      pauseAccountsBody,)
+  }
+);}
+
+
+
+
+export const getPauseCampaignsAtAccountsMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof pauseCampaignsAtAccounts>>, TError,{data: PauseAccountsBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof pauseCampaignsAtAccounts>>, TError,{data: PauseAccountsBody}, TContext> => {
+
+const mutationKey = ['pauseCampaignsAtAccounts'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof pauseCampaignsAtAccounts>>, {data: PauseAccountsBody}> = (props) => {
+          const {data} = props ?? {};
+
+          return  pauseCampaignsAtAccounts(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PauseCampaignsAtAccountsMutationResult = NonNullable<Awaited<ReturnType<typeof pauseCampaignsAtAccounts>>>
+    export type PauseCampaignsAtAccountsMutationBody = PauseAccountsBody
+    export type PauseCampaignsAtAccountsMutationError = HTTPValidationError
+
+    /**
+ * @summary Pause Campaigns At Accounts
+ */
+export const usePauseCampaignsAtAccounts = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof pauseCampaignsAtAccounts>>, TError,{data: PauseAccountsBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof pauseCampaignsAtAccounts>>,
+        TError,
+        {data: PauseAccountsBody},
+        TContext
+      > => {
+
+      const mutationOptions = getPauseCampaignsAtAccountsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * The Accounts list's bulk Skip: each running campaign's current step, the one-step skip.
+ * @summary Skip Campaign Steps At Accounts
+ */
+export const getSkipCampaignStepsAtAccountsUrl = () => {
+
+
+  
+
+  return `/api/v2/outreach/accounts/skip-step`
+}
+
+export const skipCampaignStepsAtAccounts = async (skipAccountsBody: SkipAccountsBody, options?: RequestInit): Promise<AccountsCampaignsResult> => {
+  
+  return apiFetch<AccountsCampaignsResult>(getSkipCampaignStepsAtAccountsUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      skipAccountsBody,)
+  }
+);}
+
+
+
+
+export const getSkipCampaignStepsAtAccountsMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof skipCampaignStepsAtAccounts>>, TError,{data: SkipAccountsBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof skipCampaignStepsAtAccounts>>, TError,{data: SkipAccountsBody}, TContext> => {
+
+const mutationKey = ['skipCampaignStepsAtAccounts'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof skipCampaignStepsAtAccounts>>, {data: SkipAccountsBody}> = (props) => {
+          const {data} = props ?? {};
+
+          return  skipCampaignStepsAtAccounts(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SkipCampaignStepsAtAccountsMutationResult = NonNullable<Awaited<ReturnType<typeof skipCampaignStepsAtAccounts>>>
+    export type SkipCampaignStepsAtAccountsMutationBody = SkipAccountsBody
+    export type SkipCampaignStepsAtAccountsMutationError = HTTPValidationError
+
+    /**
+ * @summary Skip Campaign Steps At Accounts
+ */
+export const useSkipCampaignStepsAtAccounts = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof skipCampaignStepsAtAccounts>>, TError,{data: SkipAccountsBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof skipCampaignStepsAtAccounts>>,
+        TError,
+        {data: SkipAccountsBody},
+        TContext
+      > => {
+
+      const mutationOptions = getSkipCampaignStepsAtAccountsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary Pause All Campaigns
  */
 export const getPauseAllCampaignsUrl = (companyId: string,) => {

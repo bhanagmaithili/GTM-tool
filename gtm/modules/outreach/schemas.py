@@ -398,3 +398,22 @@ class OutreachSettingsView(OutreachSettings):
     templates: list[TemplateOption]
     stages: list[StageOption]
 
+
+
+class PauseAccountsBody(PauseBody):
+    """Pause every running campaign at several accounts at once, with one reason and comment."""
+
+    ids: list[uuid.UUID] = Field(min_length=1, max_length=200)
+
+
+class SkipAccountsBody(BaseModel):
+    ids: list[uuid.UUID] = Field(min_length=1, max_length=200)
+    dry_run: bool = Field(default=False, description="Count the steps it would skip, changing nothing (for the confirmation).")
+
+
+class AccountsCampaignsResult(BaseModel):
+    """What a bulk action did across the picked accounts. ``skipped`` are the ones the rep may not change, or a step already sending."""
+
+    done: int
+    skipped: int
+    accounts: int
