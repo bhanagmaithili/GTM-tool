@@ -150,7 +150,7 @@ async def test_partner_drafts_wait_for_partnerships_own_drafter_and_never_go_to_
     await db_session.flush()
     data = json.loads((await drafter.build(db_session, run, soon()))["data"])
     assert data["workspace"] == "partner" and [row["name"] for row in data["sales_library"]] == ["SI partner suite"]
-    assert "beacon_facts" not in data and "proof_points" not in data
+    assert data["beacon_facts"] == [] and data["proof_points"] == []
 
 
 async def test_a_reply_to_a_partner_campaign_goes_to_partnerships_reply_agent_only(db_session, monkeypatch):

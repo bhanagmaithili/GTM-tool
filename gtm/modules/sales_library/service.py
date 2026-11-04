@@ -217,8 +217,9 @@ async def for_run(session: AsyncSession, motion: str | None, *, partner: bool = 
 
 
 async def partner_for_run(session: AsyncSession) -> dict[str, Any]:
-    """What a partner agent run gets (46.12): the workspace, and Partnerships' own tab, empty until it's in the sheet."""
-    return {"workspace": "partner", "sales_library": await for_run(session, None, partner=True)}
+    """What a partner agent run gets (46.12): the workspace, and Partnerships' own tab (the sheet's "Partner"), whose rows
+    count once approved. No Beacon facts or proof points: those are sales' (Claude's partner agents, 4 Nov)."""
+    return {"workspace": "partner", "sales_library": await for_run(session, None, partner=True), "beacon_facts": [], "proof_points": []}
 
 
 async def proof_for_run(session: AsyncSession) -> list[dict[str, Any]]:
