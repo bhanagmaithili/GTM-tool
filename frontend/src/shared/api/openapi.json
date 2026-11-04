@@ -24889,6 +24889,19 @@
         "title": "MarkSent",
         "type": "object"
       },
+      "Marked": {
+        "properties": {
+          "prospects_rejected": {
+            "title": "Prospects Rejected",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "prospects_rejected"
+        ],
+        "title": "Marked",
+        "type": "object"
+      },
       "MarketingAccount": {
         "properties": {
           "added_at": {
@@ -37600,6 +37613,62 @@
         "title": "Readiness",
         "type": "object"
       },
+      "ReassignIn": {
+        "properties": {
+          "ae_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ae Id"
+          },
+          "sdr_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sdr Id"
+          }
+        },
+        "title": "ReassignIn",
+        "type": "object"
+      },
+      "Reassigned": {
+        "properties": {
+          "prospects_back": {
+            "title": "Prospects Back",
+            "type": "integer"
+          },
+          "prospects_moved": {
+            "title": "Prospects Moved",
+            "type": "integer"
+          },
+          "told": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Told",
+            "type": "array"
+          }
+        },
+        "required": [
+          "prospects_back",
+          "prospects_moved",
+          "told"
+        ],
+        "title": "Reassigned",
+        "type": "object"
+      },
       "RecordLink": {
         "properties": {
           "id": {
@@ -38537,6 +38606,133 @@
           "won"
         ],
         "title": "RepFunnel",
+        "type": "object"
+      },
+      "RepNotAFitIn": {
+        "properties": {
+          "reason": {
+            "maxLength": 500,
+            "minLength": 5,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "RepNotAFitIn",
+        "type": "object"
+      },
+      "RepNotAFitItem": {
+        "properties": {
+          "company": {
+            "title": "Company",
+            "type": "string"
+          },
+          "company_id": {
+            "format": "uuid",
+            "title": "Company Id",
+            "type": "string"
+          },
+          "domain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Domain"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "marked_at": {
+            "format": "date-time",
+            "title": "Marked At",
+            "type": "string"
+          },
+          "marked_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Marked By"
+          },
+          "prospects_rejected": {
+            "title": "Prospects Rejected",
+            "type": "integer"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "suggested_ae": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "suggested_sdr": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "was_ae": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The AE when it was marked; '(left)' after a name means they've left.",
+            "title": "Was Ae"
+          },
+          "was_sdr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Was Sdr"
+          }
+        },
+        "required": [
+          "id",
+          "company_id",
+          "company",
+          "domain",
+          "reason",
+          "marked_by",
+          "marked_at",
+          "prospects_rejected",
+          "was_ae",
+          "was_sdr",
+          "suggested_ae",
+          "suggested_sdr"
+        ],
+        "title": "RepNotAFitItem",
         "type": "object"
       },
       "RepSheets": {
@@ -47441,6 +47637,68 @@
         "title": "StepsSendNow",
         "type": "object"
       },
+      "StopLine": {
+        "properties": {
+          "campaign": {
+            "title": "Campaign",
+            "type": "string"
+          },
+          "enrollment_id": {
+            "format": "uuid",
+            "title": "Enrollment Id",
+            "type": "string"
+          },
+          "person": {
+            "title": "Person",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "step": {
+            "title": "Step",
+            "type": "integer"
+          },
+          "yours": {
+            "description": "False: not yours to stop, so it stays.",
+            "title": "Yours",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enrollment_id",
+          "person",
+          "campaign",
+          "step",
+          "status",
+          "yours"
+        ],
+        "title": "StopLine",
+        "type": "object"
+      },
+      "StopPreview": {
+        "description": "What \"Stop for this account\" would end, for the confirmation to list.",
+        "properties": {
+          "company": {
+            "title": "Company",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/StopLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          }
+        },
+        "required": [
+          "company",
+          "lines"
+        ],
+        "title": "StopPreview",
+        "type": "object"
+      },
       "SuggestedUpdate": {
         "properties": {
           "field": {
@@ -52662,6 +52920,120 @@
         ]
       }
     },
+    "/api/v2/accounts/rep-not-a-fit": {
+      "get": {
+        "operationId": "list_rep_not_a_fit",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RepNotAFitItem"
+                  },
+                  "title": "Response List Rep Not A Fit",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Rep Not A Fit",
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
+    "/api/v2/accounts/rep-not-a-fit/{row_id}/drop": {
+      "post": {
+        "operationId": "drop_rep_not_a_fit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "row_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Row Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Drop Rep Not A Fit",
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
+    "/api/v2/accounts/rep-not-a-fit/{row_id}/reassign": {
+      "post": {
+        "operationId": "reassign_rep_not_a_fit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "row_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Row Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReassignIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reassigned"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reassign Rep Not A Fit",
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
     "/api/v2/accounts/summary": {
       "get": {
         "operationId": "get_account_summary",
@@ -53534,6 +53906,60 @@
           }
         },
         "summary": "Undo Account Not A Fit",
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
+    "/api/v2/accounts/{account_id}/rep-not-a-fit": {
+      "post": {
+        "description": "The account's AE or SDR says the whole account isn't a fit: its people are rejected and their steps held, no campaign ends, and it waits for Annie.",
+        "operationId": "mark_account_not_a_fit_by_rep",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RepNotAFitIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Marked"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mark Account Not A Fit By Rep",
         "tags": [
           "accounts"
         ]
@@ -66650,6 +67076,92 @@
           }
         },
         "summary": "Pause All Campaigns",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/accounts/{company_id}/stop-all": {
+      "get": {
+        "description": "Every open campaign at the account, and whether it's the rep's to stop: what the confirmation lists.",
+        "operationId": "preview_stop_for_account",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Company Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StopPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Stop For Account",
+        "tags": [
+          "outreach"
+        ]
+      },
+      "post": {
+        "description": "The rep's own \"Stop for this account\": ends every open campaign there they may change. Nothing else ends campaigns for a whole account.",
+        "operationId": "stop_for_account",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Company Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountsCampaignsResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stop For Account",
         "tags": [
           "outreach"
         ]

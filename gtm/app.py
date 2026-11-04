@@ -6,6 +6,7 @@ from fastapi.routing import APIRoute
 
 from gtm.modules.access.api import router as access_router
 from gtm.modules.accounts.api import router as accounts_router
+from gtm.modules.accounts.rep_not_a_fit_api import router as rep_not_a_fit_router
 from gtm.modules.partner_accounts.api import router as partner_accounts_router
 from gtm.modules.adoption.api import router as adoption_router
 from gtm.modules.admin.api import router as admin_router
@@ -67,6 +68,7 @@ from gtm.platform.errors import API_PREFIX
 MODULE_ROUTERS: tuple[APIRouter, ...] = (
     me_router,
     team_router,
+    rep_not_a_fit_router,
     accounts_router,
     partner_accounts_router,
     prospects_router,

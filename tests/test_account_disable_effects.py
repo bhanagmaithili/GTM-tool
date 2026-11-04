@@ -1,6 +1,7 @@
 """Parking an account (not_a_fit / dnd) takes its prospects out of Instantly
-one lead at a time and ends their sequences — it never pauses a campaign,
-which is shared across accounts.
+one lead at a time — it never pauses a campaign, which is shared across
+accounts. DND ends their sequences; Not a fit never does (Rakesh, 4 Nov): its
+steps are held at send time and only the rep's "Stop for this account" ends them.
 
 Pure-logic tests: the session and the Instantly/sequence helpers are stubbed.
 """
@@ -21,7 +22,7 @@ def _result(rows):
 
 
 async def test_removes_only_prospects_pushed_to_instantly_and_ends_sequences(monkeypatch):
-    company = SimpleNamespace(id=uuid4(), instantly_campaign_id="shared-campaign")
+    company = SimpleNamespace(id=uuid4(), instantly_campaign_id="shared-campaign", account_status="dnd")
     pushed = Contact(id=uuid4(), first_name="A", email="a@acme.com", instantly_campaign_id="camp-1")
     legacy = Contact(id=uuid4(), first_name="B", email="b@acme.com")
     untouched = Contact(id=uuid4(), first_name="C", email="c@acme.com")
@@ -43,7 +44,7 @@ async def test_removes_only_prospects_pushed_to_instantly_and_ends_sequences(mon
 
 
 async def test_instantly_failure_does_not_mark_the_prospect_removed(monkeypatch):
-    company = SimpleNamespace(id=uuid4(), instantly_campaign_id=None)
+    company = SimpleNamespace(id=uuid4(), instantly_campaign_id=None, account_status="not_a_fit")
     pushed = Contact(id=uuid4(), first_name="A", email="a@acme.com", instantly_campaign_id="camp-1")
     session = MagicMock()
     session.execute = AsyncMock(side_effect=[_result([pushed]), _result([])])
@@ -54,3 +55,19 @@ async def test_instantly_failure_does_not_mark_the_prospect_removed(monkeypatch)
 
     assert pushed.instantly_status != "removed"
     assert summary["instantly_leads_removed"] == 0
+
+
+async def test_not_a_fit_takes_leads_out_of_instantly_but_never_ends_a_campaign(monkeypatch):
+    company = SimpleNamespace(id=uuid4(), instantly_campaign_id=None, account_status="not_a_fit")
+    pushed = Contact(id=uuid4(), first_name="A", email="a@acme.com", instantly_campaign_id="camp-1")
+    enrolled = Contact(id=uuid4(), first_name="B", email="b@acme.com")
+    session = MagicMock()
+    session.execute = AsyncMock(side_effect=[_result([pushed, enrolled]), _result([])])
+    monkeypatch.setattr(disposition_effects, "remove_from_instantly", AsyncMock(return_value=True))
+    stop = AsyncMock(return_value=1)
+    monkeypatch.setattr(sequences, "stop_contact_enrollments", stop)
+
+    summary = await apply_account_disable_effects(session, company, reason="account_status=not_a_fit")
+
+    assert stop.await_count == 0
+    assert summary == {"contacts": 2, "instantly_leads_removed": 1, "enrollments_stopped": 0}

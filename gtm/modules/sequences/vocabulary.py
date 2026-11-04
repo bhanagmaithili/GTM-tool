@@ -67,6 +67,7 @@ STOP_REASONS: dict[str, str] = {
     "do_not_contact": "Do not contact",
     "not_interested": "Not interested",
     "account_disabled": "Account set aside",
+    "stopped_for_account": "Stopped for the whole account by their rep",
     "removed": "Taken out",
     "out_of_steps": "Finished every step",
 }

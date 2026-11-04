@@ -157,12 +157,16 @@ async def apply_account_disable_effects(
 
     leads_removed = 0
     enrollments_stopped = 0
+    # Not a fit never ends a campaign by itself (Rakesh, 4 Nov): its steps are held at send time (gtm fit_hold), and only the
+    # rep's own "Stop for this account" ends them. Instantly sends outside that hold, so its leads still come out.
+    ends_campaigns = company.account_status != "not_a_fit"
     for contact in contacts:
         if contact.id in in_instantly and await remove_from_instantly(contact, reason=reason):
             contact.instantly_status = "removed"
             session.add(contact)
             leads_removed += 1
-        enrollments_stopped += await stop_contact_enrollments(session, contact_id=contact.id, reason=reason)
+        if ends_campaigns:
+            enrollments_stopped += await stop_contact_enrollments(session, contact_id=contact.id, reason=reason)
 
     if leads_removed or enrollments_stopped:
         logger.info(

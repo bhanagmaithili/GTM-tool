@@ -59,7 +59,7 @@ export function NowCard({ prospect: p, options, now, canCall, canEdit, isOwner, 
 
   const button =
     action?.kind === "review" ? (
-      <ProspectReviewActions prospectId={p.id} sdrId={p.sdr?.id} ownerId={p.owner?.id} />
+      <ProspectReviewActions prospectId={p.id} sdrId={p.sdr?.id} ownerId={p.owner?.id} name={p.name} account={p.account ? { id: p.account.id, name: p.account.name } : null} />
     ) : action?.kind === "call" ? (
       // The header already has an ink Call, so this one only stands out when a follow-up is due.
       <Button size="sm" variant={action.label === "Call: follow-up due" ? "primary" : "secondary"} data-tour="prospect-now-primary" onClick={onCall}>

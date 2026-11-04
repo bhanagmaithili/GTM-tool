@@ -3,6 +3,7 @@ import { Download, History, Radar, Search, ShieldAlert, TestTube2 } from "lucide
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
+import { useListRepNotAFit } from "@/shared/api/generated/accounts/accounts";
 import { useListOlderAccounts } from "@/shared/api/generated/migration/migration";
 import { exportSourcingQueue, getExportSourcingQueueXlsxUrl, getGetSourcingOverviewQueryKey, getListSourcingRunsQueryKey, startSourcingRun, useGetSourcingOverview } from "@/shared/api/generated/sourcing/sourcing";
 import type { GetSourcingOverviewSection, MotionOverview } from "@/shared/api/generated/model";
@@ -13,6 +14,7 @@ import { useCan, useMe } from "@/shared/session/me";
 import { Badge, Button, Dialog, EmptyState, ErrorState, IconMark, Menu, MenuContent, MenuItem, MenuTrigger, Page, PageHeader, Segmented, Skeleton, Tabs, TabsList, TabsTrigger, Tag, toast } from "@/shared/ui";
 import { BacklogTab } from "./BacklogTab";
 import { OlderAccounts } from "./OlderAccounts";
+import { RepNotAFit } from "./RepNotAFit";
 import { RUN_STATUS_LABEL, runSummary, runTone } from "./runLabels";
 import { queueFiltersFrom } from "./queueFilters";
 import { ResearchQueue } from "./ResearchQueue";
@@ -22,6 +24,7 @@ import { TestRunDialog } from "./TestRunDialog";
 
 const CAPABILITY: Record<GetSourcingOverviewSection, string> = { sales: "review_sales_sourcing", partner: "review_partner_sourcing" };
 const OLDER_VIEW = "older";
+const REP_NOT_A_FIT_VIEW = "rep_not_a_fit";
 
 /** The motion's run going now, or how its last one ended. */
 function RunLine({ motion }: { motion: MotionOverview }) {
@@ -50,6 +53,7 @@ export default function SourcingPage({ section }: { section: GetSourcingOverview
   const queryClient = useQueryClient();
   const overview = useGetSourcingOverview({ section }, { query: { enabled: allowed, refetchInterval: 30_000 } });
   const older = useListOlderAccounts({ query: { enabled: allowed && section === "sales", refetchInterval: 60_000 } });
+  const repNotAFit = useListRepNotAFit({ query: { enabled: allowed && section === "sales", refetchInterval: 60_000 } });
   const [testing, setTesting] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -112,6 +116,7 @@ export default function SourcingPage({ section }: { section: GetSourcingOverview
   const runActive = Boolean(current.active_run && !current.active_run.is_test);
   // Accounts assigned long ago that wait for Annie and the reps (spec 31.18). Sales only, as the migration is.
   const olderView = section === "sales" && params.get("motion") === OLDER_VIEW;
+  const repNotAFitView = section === "sales" && params.get("motion") === REP_NOT_A_FIT_VIEW;
   const olderWaiting = older.data?.items.length ?? 0;
 
   return (
@@ -136,7 +141,7 @@ export default function SourcingPage({ section }: { section: GetSourcingOverview
                 ...(section === "sales" ? [{ value: "signals" as const, label: "Signals" }] : []),
               ]}
             />
-            {tab === "research" && !olderView ? (
+            {tab === "research" && !olderView && !repNotAFitView ? (
               <>
                 <Button size="sm" variant="ghost" onClick={() => setLogOpen(true)}>
                   <History aria-hidden className="size-3.5" /> Run log
@@ -176,7 +181,7 @@ export default function SourcingPage({ section }: { section: GetSourcingOverview
         <>
           <div className="border-b border-line px-4 pt-1 md:px-6">
             <Tabs
-              value={olderView ? OLDER_VIEW : current.motion}
+              value={olderView ? OLDER_VIEW : repNotAFitView ? REP_NOT_A_FIT_VIEW : current.motion}
               onValueChange={(motion) =>
                 setParams((before) => {
                   const next = new URLSearchParams(before);
@@ -198,11 +203,19 @@ export default function SourcingPage({ section }: { section: GetSourcingOverview
                     {olderWaiting > 0 ? <Tag className="tabular-nums">{olderWaiting}</Tag> : null}
                   </TabsTrigger>
                 ) : null}
+                {section === "sales" ? (
+                  <TabsTrigger value={REP_NOT_A_FIT_VIEW}>
+                    Marked not a fit by reps
+                    {repNotAFit.data?.length ? <Tag className="tabular-nums">{repNotAFit.data.length}</Tag> : null}
+                  </TabsTrigger>
+                ) : null}
               </TabsList>
             </Tabs>
           </div>
           {olderView ? (
             <OlderAccounts />
+          ) : repNotAFitView ? (
+            <RepNotAFit />
           ) : (
             <>
               <div className="border-b border-line px-4 py-2 md:px-6">
