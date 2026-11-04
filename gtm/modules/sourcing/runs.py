@@ -43,6 +43,7 @@ from gtm.modules.prospect_runs import results as prospect_results
 from gtm.modules.prospect_runs.vocabulary import SLOT as PROSPECT_SLOT
 from gtm.modules.prospect_runs.vocabulary import SLOTS as PROSPECT_SLOTS
 from gtm.modules.sourcing import backlog, connection, ingest, known, pacing, past_context, qualify, review, rework
+from gtm.modules.sourcing.run_failures import after_failure as _after_failure
 from gtm.modules.sourcing import settings as sourcing_settings
 from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
 from gtm.modules.sourcing.vocabulary import ACTIVE_RUN_STATES, MOTIONS, SCHEDULE_WINDOW_MINUTES, SECTION_OF, START_RETRY_SECONDS, TEST_RUN_DEFAULTS
@@ -139,22 +140,6 @@ async def build_payload(session: AsyncSession, run: StudioRunRecord, today: date
 
 def _fail(run: StudioRunRecord, error: str, now: datetime) -> None:
     run.status, run.error, run.ended_at = "failed", error, now
-
-
-async def _after_failure(session: AsyncSession, run: StudioRunRecord, now: datetime) -> None:
-    """A run that ended with nothing to take in. What it was working on shouldn't look as if it's still going."""
-    if run.job_slot in PROSPECT_SLOTS:
-        await (prospect_batches.note_failure(session, run) if prospect_batches.is_batch(run) else prospect_results.note_failure(session, run))
-    elif run.job_slot in DRAFTER_SLOTS.values():
-        await outreach_drafter.note_failure(session, run)
-    elif run.job_slot in REPLY_SLOTS.values():
-        await outreach_replies.note_failure(session, run, now)
-    elif run.job_slot in DEAL_CYCLE_SLOTS:
-        await deal_cycle_intake.note_failure(session, run)
-    elif run.job_slot in rework.SLOTS and not unknown_domains.is_lookup(run):
-        await rework.note_failure(session, run, run.error, now)
-    elif run.job_slot == qualify.SLOT:
-        await qualify.note_failure(session, run)
 
 
 async def _payload_for(session: AsyncSession, run: StudioRunRecord, now: datetime) -> dict[str, Any]:

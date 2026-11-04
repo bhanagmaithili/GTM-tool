@@ -1,0 +1,34 @@
+"""What a Studio run was working on, put back when the run ends with nothing to take in (split out of runs.py)."""
+from __future__ import annotations
+
+from datetime import datetime
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.modules.dealcycle import intake as deal_cycle_intake
+from gtm.modules.dealcycle.vocabulary import SLOTS as DEAL_CYCLE_SLOTS
+from gtm.modules.migration import unknown_domains
+from gtm.modules.outreach import drafter as outreach_drafter
+from gtm.modules.outreach import replies as outreach_replies
+from gtm.modules.outreach.vocabulary import DRAFTER_SLOTS, REPLY_SLOTS
+from gtm.modules.prospect_runs import batches as prospect_batches
+from gtm.modules.prospect_runs import results as prospect_results
+from gtm.modules.prospect_runs.vocabulary import SLOTS as PROSPECT_SLOTS
+from gtm.modules.sourcing import qualify, rework
+from gtm.modules.sourcing.models import StudioRunRecord
+
+
+async def after_failure(session: AsyncSession, run: StudioRunRecord, now: datetime) -> None:
+    """A run that ended with nothing to take in. What it was working on shouldn't look as if it's still going."""
+    if run.job_slot in PROSPECT_SLOTS:
+        await (prospect_batches.note_failure(session, run) if prospect_batches.is_batch(run) else prospect_results.note_failure(session, run))
+    elif run.job_slot in DRAFTER_SLOTS.values():
+        await outreach_drafter.note_failure(session, run)
+    elif run.job_slot in REPLY_SLOTS.values():
+        await outreach_replies.note_failure(session, run, now)
+    elif run.job_slot in DEAL_CYCLE_SLOTS:
+        await deal_cycle_intake.note_failure(session, run)
+    elif run.job_slot in rework.SLOTS and not unknown_domains.is_lookup(run):
+        await rework.note_failure(session, run, run.error, now)
+    elif run.job_slot == qualify.SLOT:
+        await qualify.note_failure(session, run)
