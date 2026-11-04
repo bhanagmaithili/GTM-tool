@@ -170,7 +170,7 @@ class TriagePage(BaseModel):
     offset: int
     candidates: int = 0
     unmatched: int = 0
-    sent: int = Field(0, description="Signals assigned from the list in the last 7 days.")
+    sent: int = Field(0, description="Signals that went to an account's AE or SDR in the last 7 days, matched or assigned.")
 
 
 class AssignSignal(BaseModel):

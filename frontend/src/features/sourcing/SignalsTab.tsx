@@ -13,8 +13,8 @@ import { AssignSignal, NudgeOwners } from "./SignalAssign";
 const PAGE = 50;
 const EMPTY: Record<ListSignalTriageWhich, { title: string; description: string }> = {
   candidate: { title: "No new account candidates", description: "People Signado hears from, at companies nobody's watching yet, show up here. They never go to research by themselves." },
-  unmatched: { title: "Nothing unmatched", description: "Sales Navigator alerts that match no contact or watched company wait here for 30 days." },
-  sent: { title: "Nothing assigned this week", description: "Signals you assign show here for 7 days, with who has them, so you can nudge them." },
+  unmatched: { title: "Nothing unmatched", description: "Sales Navigator alerts at an account nobody owns, or a company we don't have, wait here. Ones at an owned account go straight to its AE and SDR." },
+  sent: { title: "Nothing sent this week", description: "Signals at accounts with an AE or SDR show here for 7 days, so you can nudge them." },
 };
 
 function webUrl(value: string | null | undefined): string | null {
@@ -74,13 +74,13 @@ export function SignalsTab() {
         <span className="flex max-w-48 flex-col">
           <span className="truncate">{row.account_name ?? row.company_name ?? "Not named"}</span>
           {row.domain ? <span className="truncate text-xs text-fg-muted">{row.domain}</span> : null}
-          {which !== "sent" && row.company_id ? <span className="text-xs text-fg-muted">No owner</span> : null}
+          {which !== "sent" ? <span className="text-xs text-fg-muted">{row.company_id ? "No owner" : "Not in the CRM"}</span> : null}
         </span>
       ),
     },
     {
       id: "owners",
-      header: which === "sent" ? "Assigned to" : "Suggested",
+      header: which === "sent" ? "Sent to" : "Suggested",
       cell: ({ row: { original: row } }) => {
         const [ae, sdr] = which === "sent" ? [row.ae, row.sdr] : [row.suggested_ae, row.suggested_sdr];
         return (
@@ -146,7 +146,7 @@ export function SignalsTab() {
           options={[
             { value: "candidate", label: counted ? `New account candidates (${counted.candidates})` : "New account candidates" },
             { value: "unmatched", label: counted ? `Unmatched (${counted.unmatched})` : "Unmatched" },
-            { value: "sent", label: counted ? `Assigned (${counted.sent ?? 0})` : "Assigned" },
+            { value: "sent", label: counted ? `Sent to owners (${counted.sent ?? 0})` : "Sent to owners" },
           ]}
         />
       </Toolbar>

@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.intent.models import IntentSignalRecord, IntentWatchRecord
 from gtm.modules.linkedin_watch import salesnav_items
+from gtm.modules.watchtower.accounts_match import Accounts, load_accounts
 from gtm.modules.watchtower.config import ensure_person, is_enabled_for
 from gtm.modules.watchtower.matching import ContactHit, clip, contacts_by_person, excluded_companies, load_watched, person_key, trigger_watch, web_url, when
 from gtm.modules.watchtower.models import SalesNavRunRecord
@@ -58,15 +59,24 @@ async def take_in(session: AsyncSession, user_id: uuid.UUID, body: SignalsBody, 
     contacts = await contacts_by_person(session, {key for signal in body.signals if (key := person_key(signal.person_url))})
     watched = await load_watched(session)
     excluded = await excluded_companies(session, {hit.company_id for hit in contacts.values()})
+    accounts: Accounts | None = None
     for signal in body.signals:
         hit: ContactHit | None = contacts.get(person_key(signal.person_url) or "")
         if hit is not None and hit.company_id in excluded:
             result.ignored += 1
             continue
         watch = watched.of_company(hit.company_id, hit.domain) if hit else watched.find(company_url=signal.company_url, name=signal.company)
-        domain = (hit.domain if hit else None) or (watch.domain if watch else None)
-        company_id = hit.company_id if hit else (watch.company_id if watch else None)
-        triage = None if hit is not None or watch is not None else "unmatched"
+        account = None
+        if hit is None and watch is None:
+            # Any account we have: one with an AE or SDR goes to them, one with nobody waits on the list with its account named.
+            accounts = accounts or await load_accounts(session)
+            account = accounts.find(company_url=signal.company_url, name=signal.company)
+            if account is not None and await excluded_companies(session, {account.id}):
+                result.ignored += 1
+                continue
+        domain = (hit.domain if hit else None) or (watch.domain if watch else None) or (account.domain if account else None)
+        company_id = hit.company_id if hit else (watch.company_id if watch else None) or (account.id if account else None)
+        triage = None if hit is not None or watch is not None or (account is not None and account.owned) else "unmatched"
         signal_type = signal.type if signal.type in SIGNAL_TYPES else "other"
         detail = clip(signal.detail, 4000) or clip(signal.headline, 4000)
         strength = strength_of(signal_type, " ".join(part for part in (signal.detail, signal.headline) if part))

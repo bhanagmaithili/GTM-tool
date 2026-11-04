@@ -1,0 +1,115 @@
+"""Signals reach the owners of the account they name: matched by domain, then name (P0, 4 Nov).
+
+Before, a Sales Navigator signal matched only a known prospect or a watched company, so owned accounts' signals sat in Unmatched.
+"""
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+from typing import Any
+
+import pytest
+from sqlalchemy import func, select, text, update
+
+from gtm.modules.intent.models import IntentSignalRecord
+from gtm.modules.linkedin_watch.models import EngageItemRecord
+from gtm.modules.watchtower import config, signals, triage
+from gtm.modules.watchtower.schemas import IncomingSignal, SignalsBody
+from gtm.tools import rematch_unmatched_signals as rematch
+from tests.gtm.factories import make_account, make_user
+
+pytestmark = pytest.mark.asyncio
+
+NOW = datetime(2026, 11, 4, 12, 0)
+
+
+def alert(**fields: Any) -> IncomingSignal:
+    return IncomingSignal(**{"type": "post", "key": "a1", "person": "Jane Doe", "person_url": "https://www.linkedin.com/in/jane-doe", "company": "Acme", "detail": "Our go-live backlog", "captured_at": "2026-11-04T10:00:00Z", **fields})
+
+
+async def sent(session, *items: IncomingSignal):
+    rep = await make_user(session, role="ae", name="Zoe Capture")  # last by name, so never the suggested AE
+    await config.config_for(session, rep, None, NOW, seen=True)
+    return await signals.take_in(session, rep, SignalsBody(run_id="run-1", signals=list(items)), "watchtower/0.2.0", NOW)
+
+
+async def one(session) -> IntentSignalRecord:
+    return await session.scalar(select(IntentSignalRecord).execution_options(populate_existing=True))
+
+
+async def items_for(session, user) -> int:
+    return int(await session.scalar(select(func.count()).select_from(EngageItemRecord).where(EngageItemRecord.user_id == user)) or 0)
+
+
+async def bells(session, user) -> int:
+    return int(await session.scalar(text("SELECT count(*) FROM notifications WHERE user_id = :u AND type = 'signal_nudge'"), {"u": user}) or 0)
+
+
+async def test_a_signal_at_an_owned_account_goes_to_its_ae_and_sdr_by_name(db_session):
+    ae, sdr = await make_user(db_session, role="ae"), await make_user(db_session, role="sdr")
+    account = await make_account(db_session, name="Acme Inc", domain="acme.com", assigned_to_id=ae, sdr_id=sdr)
+
+    result = await sent(db_session, alert())
+
+    signal = await one(db_session)
+    assert (signal.triage, signal.company_id, signal.domain, result.unmatched) == (None, account, "acme.com", 0)
+    assert await items_for(db_session, ae) == 1 and await items_for(db_session, sdr) == 1
+
+
+async def test_the_domain_wins_over_the_name(db_session):
+    ae = await make_user(db_session, role="ae")
+    by_domain = await make_account(db_session, name="Acme Holdings", domain="acme.io", assigned_to_id=ae)
+    await make_account(db_session, name="Acme", domain="other.com", assigned_to_id=ae)
+
+    await sent(db_session, alert(company_url="https://www.acme.io/about"))
+
+    assert (await one(db_session)).company_id == by_domain
+
+
+async def test_two_accounts_with_the_same_name_match_neither(db_session):
+    ae = await make_user(db_session, role="ae")
+    await make_account(db_session, name="Acme", domain="acme.com", assigned_to_id=ae)
+    await make_account(db_session, name="ACME, Inc.", domain="acme.co.uk", assigned_to_id=ae)
+
+    await sent(db_session, alert())
+
+    signal = await one(db_session)
+    assert (signal.triage, signal.company_id) == ("unmatched", None)
+
+
+async def test_an_account_nobody_owns_waits_with_its_account_and_suggested_owners(db_session):
+    ae, sdr = await make_user(db_session, role="ae", name="Pravalika"), await make_user(db_session, role="sdr", name="Sandeep")
+    await make_account(db_session, name="Paired", domain="paired.com", assigned_to_id=ae, sdr_id=sdr)
+    account = await make_account(db_session, name="Acme", domain="acme.com")
+
+    await sent(db_session, alert())
+
+    page = await triage.listed(db_session, "unmatched", 50, 0, NOW)
+    [row] = page.items
+    assert (row.company_id, row.account_name, row.ae, row.sdr) == (account, "Acme", None, None)
+    assert (row.suggested_ae.name, row.suggested_sdr.name) == ("Pravalika", "Sandeep")  # the SDR that AE works with
+
+
+async def test_the_rematch_tool_counts_then_moves_only_when_applied(db_session):
+    ae, sdr = await make_user(db_session, role="ae", name="Bhavya"), await make_user(db_session, role="sdr")
+    owned = await make_account(db_session, name="Owned", domain="owned.com", assigned_to_id=ae, sdr_id=sdr)
+    await make_account(db_session, name="Nobody", domain="nobody.com")
+    await sent(db_session, alert(key="o", company="Owned"), alert(key="n", company="Nobody"), alert(key="x", company="Stranger"))
+    # These came in before the rule: all three wait in Unmatched.
+    await db_session.execute(update(IntentSignalRecord).values(triage="unmatched", company_id=None, domain=None))
+    old = await db_session.scalar(select(IntentSignalRecord).where(IntentSignalRecord.signal_key == "o"))
+    old.captured_at = NOW - timedelta(days=20)
+    await db_session.execute(text("DELETE FROM engage_item"))
+    await db_session.commit()
+
+    _, lines = await rematch.run(db_session, apply_it=False)
+    assert "  to owners: 1" in lines and "  no owner: 1" in lines and "  not in the CRM: 1" in lines
+    assert "    Bhavya: 1" in lines and "    Nobody: 1 signal (by name only)" in lines
+    assert await db_session.scalar(select(func.count()).select_from(IntentSignalRecord).where(IntentSignalRecord.triage == "unmatched")) == 3
+
+    await rematch.run(db_session, apply_it=True)
+
+    by_key = {row.signal_key: row for row in (await db_session.scalars(select(IntentSignalRecord).execution_options(populate_existing=True))).all()}
+    assert (by_key["o"].triage, by_key["o"].company_id) == (None, owned)
+    assert by_key["n"].triage == "unmatched" and by_key["n"].company_id is not None
+    assert (by_key["x"].triage, by_key["x"].company_id) == ("unmatched", None)
+    assert await items_for(db_session, ae) == 0  # 20 days old: on the timeline, not a fresh item

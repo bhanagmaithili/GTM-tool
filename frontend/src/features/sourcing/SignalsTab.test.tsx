@@ -94,7 +94,7 @@ describe("Signals tab", () => {
     expect(screen.getByRole("radio", { name: "New account candidates (2)" })).toBeTruthy();
     fireEvent.click(screen.getByRole("radio", { name: "Unmatched (1)" }));
     expect(api.which[api.which.length - 1]).toBe("unmatched");
-    fireEvent.click(screen.getByRole("radio", { name: "Assigned (4)" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Sent to owners (4)" }));
     expect(api.which[api.which.length - 1]).toBe("sent");
   });
 
@@ -116,7 +116,7 @@ describe("Signals tab", () => {
   it("shows who an assigned signal went to and nudges them", async () => {
     api.items = [{ ...lead, company_id: "a1", account_name: "NewCo", ae: { id: "u-ae", name: "Pravalika" }, sdr: { id: "u-sdr", name: "Sandeep" } }];
     show();
-    fireEvent.click(screen.getByRole("radio", { name: "Assigned (4)" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Sent to owners (4)" }));
     expect(screen.getByText("SDR: Sandeep")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Dismiss" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Nudge" }));

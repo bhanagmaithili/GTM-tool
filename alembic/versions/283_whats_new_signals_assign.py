@@ -22,13 +22,15 @@ VERSION = "v4.33-signals"
 _REP = (
     "Annie can now give you an account straight from Signals in Sales Sourcing: when she assigns a signal's account to you, as its AE "
     "or SDR, the account and its prospects become yours and the signal arrives in My day's Engage on LinkedIn. She can also nudge you "
-    "about a signal she assigned, which shows in your bell."
+    "about a signal she assigned, which shows in your bell. More Sales Navigator signals reach you too: any signal at an account where "
+    "you're the AE or SDR now comes to you, matched by the account's domain or its name. If two accounts share a name, it isn't guessed."
 )
 _ANNIE = (
     "On Signals, each signal waiting for you shows a suggested AE and SDR: the account's own, else whoever has the fewest from the backlog, "
     "and for the SDR, the one that AE works with most. Assign sets them on the account, with the suggested ones picked to start with, and "
-    "sends the signal to them. A company we don't have is added first, as Add as account does. The new Assigned list shows what you assigned "
-    "this week, with Nudge to ring their bell. In the Account Backlog, Assign SDR sits next to Assign to AE, with a suggested SDR."
+    "sends the signal to them. A company we don't have is added first, as Add as account does. Signals at accounts with an owner now go straight to "
+    "that AE and SDR, matched by domain or name, so Unmatched holds only accounts nobody owns and companies we don't have. Sent to owners "
+    "shows this week's, matched or assigned, with Nudge to ring their bell. In the Account Backlog, Assign SDR sits next to Assign to AE, with a suggested SDR."
 )
 _NOTES = {"ae": _REP, "sdr": _REP, "annie": _ANNIE, "admin": _ANNIE}
 _SIMULATIONS = {"annie-signals-assign": ["annie", "admin"], "annie-backlog-assign-sdr": ["annie", "admin"], "rep-engage-on-linkedin": ["ae", "sdr"]}

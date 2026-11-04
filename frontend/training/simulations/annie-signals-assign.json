@@ -17,7 +17,7 @@
   "routes": [
     "/sales-sourcing"
   ],
-  "summary": "Signals waiting for you show a suggested AE and SDR. Assign gives the account to them with its signal, and Assigned lets you nudge them.",
+  "summary": "Signals at owned accounts go straight to their AE and SDR. The rest show a suggested AE and SDR, and Assign gives the account to them.",
   "learned": [
     "The suggested AE and SDR",
     "Assigning from the list",
@@ -39,7 +39,7 @@
     },
     {
       "id": "s3",
-      "text": "Assigned lists what you assigned this week, with who has it. Nudge rings their bell, at most once a day each.",
+      "text": "A signal at an account that has an AE or SDR never waits here: it goes straight to them, matched by domain or name. Sent to owners lists this week's, matched or assigned, with who got each one. Nudge rings their bell, at most once a day each.",
       "action": "next"
     }
   ]

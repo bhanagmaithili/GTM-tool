@@ -6,7 +6,7 @@ import uuid
 from datetime import datetime, timedelta
 from typing import Literal
 
-from sqlalchemy import DateTime, String, Text, column, func, or_, select, table, text, update
+from sqlalchemy import DateTime, String, Text, and_, column, func, or_, select, table, text, update
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -38,8 +38,10 @@ _bell = table(
 
 
 def _sent(now: datetime):
-    """What Annie assigned from the list in the last 7 days."""
-    return (_s.triage.is_(None), _s.extra["assigned_at"].astext >= (now - SENT_FOR).isoformat())
+    """What went to an account's owners in the last 7 days: matched as it came in, or assigned from the list."""
+    owned = select(_a.id).where(_a.deleted_at.is_(None), or_(_a.assigned_to_id.is_not(None), _a.sdr_id.is_not(None)))
+    came_in = and_(_s.source.in_(("salesnav", "signado")), _s.created_at >= now - SENT_FOR, _s.company_id.in_(owned))
+    return (_s.triage.is_(None), or_(came_in, _s.extra["assigned_at"].astext >= (now - SENT_FOR).isoformat()))
 
 
 async def listed(session: AsyncSession, which: TriageList, limit: int, offset: int, now: datetime) -> TriagePage:
