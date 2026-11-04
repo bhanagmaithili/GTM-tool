@@ -10,7 +10,7 @@
     "33.2"
   ],
   "release": "v2.6",
-  "version": "v3.8",
+  "version": "v4.32",
   "duration_min": 3,
   "sandbox": "deal_brief_v1",
   "routes": [
@@ -50,7 +50,7 @@
       "id": "s3",
       "route": "/review-send?tab=cycle",
       "target": "cycle-card-0",
-      "text": "The SDR's intro email is a draft on the Deal cycle tab of Review & send. It goes from the SDR's own inbox, with the AE in copy.",
+      "text": "The SDR's intro email is a draft on the Deal cycle tab of Review & send. It goes from the SDR's own inbox, with the AE in copy. Nobody's copied on their own email, so when you're the AE and the SDR, nobody is.",
       "action": "next"
     },
     {

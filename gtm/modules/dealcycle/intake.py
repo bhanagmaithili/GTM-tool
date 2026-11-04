@@ -10,11 +10,11 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.dealcycle import commitments, contract, guards, reading, replies, store, tell
+from gtm.modules.dealcycle import commitments, contract, copies, guards, reading, replies, store, tell
 from gtm.modules.outreach import own_mailbox
 from gtm.modules.dealcycle.models import DealDocumentRecord, DealDraftRecord, DealStateRecord, MeetingStateRecord
 from gtm.modules.dealcycle.payload import _activities as a
-from gtm.modules.dealcycle.senders import SDR_SENDS, sender_for  # noqa: F401  (sender_for is imported from here too)
+from gtm.modules.dealcycle.senders import sender_for  # noqa: F401  (sender_for is imported from here too)
 from gtm.modules.dealcycle.vocabulary import (
     UNLISTED_PROMPTS,
     BELL_BRIEF, BELL_NUDGE, BELL_PRICING, BOOKED, BRIEF_REFRESH, DOC, DOC_PENDING, DRAFT, EMAIL, INVITE, MOMENTUM, NEEDS_PRICING, OPEN_DRAFTS, ROI, ROI_KEY, SINGLE_SLOTS, WATCH,
@@ -130,11 +130,7 @@ async def save_draft(session: AsyncSession, run: StudioRunRecord | None, deal: D
     if blocked:
         to = [email for email in to if email not in blocked]
         flags.append(f"Left off, as they've asked not to be contacted: {', '.join(sorted(blocked))}")
-    cc = _emails(item.get("cc"))
-    if key in SDR_SENDS and deal.assigned_to_id:
-        ae = await session.scalar(select(UserRecord.email).where(UserRecord.id == deal.assigned_to_id))
-        if ae and ae.lower() not in cc:
-            cc.append(ae.lower())
+    cc = await copies.for_deal(session, deal, key, sender, _emails(item.get("cc")))
     pricing = bool(item.get("contains_pricing")) or guards.mentions_pricing(subject, body, *[attachment["name"] for attachment in attachments])
     meeting = meeting_id or (uuid.UUID(str(request["meeting_id"])) if request.get("meeting_id") else None)
     row = into

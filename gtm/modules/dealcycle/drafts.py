@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.gmail import Gmail, GmailError, build_raw, plain_links, with_signature
 from gtm.integrations.google_workspace import GoogleError, TokenSource, Workspace
-from gtm.modules.dealcycle import acknowledge, guards, intake, ladder, reading, repoint, singles, store, tell
+from gtm.modules.dealcycle import acknowledge, copies, guards, intake, ladder, reading, repoint, singles, store, tell
 from gtm.modules.dealcycle.models import DealDocumentRecord, DealDraftRecord
 from gtm.modules.dealcycle.vocabulary import APPROVED, DOC_APPROVED, DOC_PENDING, DOC_READY, DOC_SKIPPED, DRAFT, EMAIL, FAILED, INVITE, ITEM_DRAFT, NEEDS_PRICING, OPEN_DRAFTS, SENDING, SENT, SKIPPED
 from gtm.modules.deals.models import DealRecord
@@ -90,7 +90,7 @@ async def edit(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, body: C
     if body.to is not None:
         row.to_emails = [email.strip().lower() for email in body.to if "@" in email]
     if body.cc is not None:
-        row.cc_emails = [email.strip().lower() for email in body.cc if "@" in email]
+        row.cc_emails = await copies.without_sender(session, row.sender_id, body.cc)
     if body.attachments is not None:
         made_here = frozenset(url for url in (await session.scalars(select(_doc.url).where(_doc.deal_id == deal.id, _doc.url.is_not(None)))).all())
         row.attachments, flags = await guards.clean_attachments(session, body.attachments, made_here=made_here)
@@ -308,6 +308,7 @@ async def _send_email(session: AsyncSession, row: DealDraftRecord, gmail: Gmail,
         raise GoogleError(stops[0])
     if not row.edited:
         row.body = checked.text
+    row.cc_emails = await copies.without_sender(session, row.sender_id, row.cc_emails)
     raw = build_raw(from_email=sender, from_name=name, to=", ".join(row.to_emails), cc=", ".join(row.cc_emails or []) or None, subject=row.subject or "", body=with_signature(_with_attachments(row), (await own_mailbox.main_signatures(session, [row.sender_id])).get(row.sender_id)), in_reply_to=row.in_reply_to)
     token = await tokens.access_token(row.sender_id)
     sent = await gmail.send(token, raw, row.thread_id)

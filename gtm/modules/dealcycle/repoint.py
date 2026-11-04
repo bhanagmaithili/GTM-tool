@@ -16,6 +16,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.dealcycle import copies
 from gtm.modules.dealcycle.models import DealDraftRecord
 from gtm.modules.dealcycle.senders import SDR_SENDS, sender_for
 from gtm.modules.dealcycle.vocabulary import OPEN_DRAFTS
@@ -47,6 +48,7 @@ async def repoint(session: AsyncSession, row: DealDraftRecord, deal: Any, now: d
     names = await _names(session, {row.sender_id, want})
     old = names.get(row.sender_id, "someone who's left") if row.sender_id else "nobody"
     row.sender_id = want
+    row.cc_emails = await copies.for_deal(session, deal, row.prompt_key, want, row.cc_emails)
     row.thread_id, row.in_reply_to = await _thread_of(session, deal.id, want)
     note = changed_note(old, names.get(want, "nobody"), "SDR" if row.prompt_key in SDR_SENDS else "AE")
     row.flags = list(dict.fromkeys([*(row.flags or []), note]))
