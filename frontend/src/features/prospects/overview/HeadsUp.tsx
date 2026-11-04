@@ -3,6 +3,7 @@ import { CircleAlert, OctagonX } from "lucide-react";
 import type { ProspectDetail } from "@/shared/api/generated/model";
 import { formatDate } from "@/shared/lib/format";
 import { flagsOf, type FlagKey } from "../flags";
+import { RestoreProspect } from "../RestoreProspect";
 
 function words(key: FlagKey, p: ProspectDetail): string {
   switch (key) {
@@ -34,6 +35,7 @@ export function HeadsUp({ prospect: p, now, reviewer }: { prospect: ProspectDeta
             {key === "dnc" ? <span className="font-medium">Do not contact. </span> : null}
             {words(key, p)}
           </span>
+          {key === "rejected" ? <RestoreProspect prospectId={p.id} name={p.name} /> : null}
         </li>
       ))}
     </ul>

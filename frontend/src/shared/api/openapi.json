@@ -35819,6 +35819,38 @@
         "title": "ProspectReach",
         "type": "object"
       },
+      "ProspectRestore": {
+        "properties": {
+          "ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Ids",
+            "type": "array"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why they're coming back, kept on their timeline.",
+            "title": "Note"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "title": "ProspectRestore",
+        "type": "object"
+      },
       "ProspectReview": {
         "properties": {
           "buying_role": {
@@ -38934,6 +38966,66 @@
           }
         },
         "title": "ResolveAlert",
+        "type": "object"
+      },
+      "RestoreSkip": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "reason"
+        ],
+        "title": "RestoreSkip",
+        "type": "object"
+      },
+      "Restored": {
+        "properties": {
+          "restored": {
+            "title": "Restored",
+            "type": "integer"
+          },
+          "skipped": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RestoreSkip"
+            },
+            "title": "Skipped",
+            "type": "array"
+          },
+          "waiting_on_verdict": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Waiting On Verdict",
+            "type": "array"
+          }
+        },
+        "required": [
+          "restored"
+        ],
+        "title": "Restored",
         "type": "object"
       },
       "Results": {
@@ -70500,6 +70592,48 @@
           }
         },
         "summary": "Get Prospect Options",
+        "tags": [
+          "prospects"
+        ]
+      }
+    },
+    "/api/v2/prospects/restore": {
+      "post": {
+        "description": "An admin takes back rejections: each person goes back to Waiting for review, decided by spec 51's rule, with a note on\ntheir timeline. Anyone who can't come back (not rejected, do not contact, their account Not a fit) is named with why.",
+        "operationId": "restore_prospects",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProspectRestore"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Restored"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Restore Prospects",
         "tags": [
           "prospects"
         ]
