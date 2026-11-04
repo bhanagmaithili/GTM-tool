@@ -1,7 +1,7 @@
 """Partnerships' own My day, Meetings and bell (spec 46.7, 46.8; step 4b).
 
 Revision ID: 261
-Revises: 260
+Revises: 267
 Create Date: 2026-11-04
 
 Meetings and notifications carry a workspace (46.4). Every row there is now stays Sales (the column's default), so nothing
@@ -16,7 +16,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "261"
-down_revision = "260"
+down_revision = "267"
 branch_labels = None
 depends_on = None
 
