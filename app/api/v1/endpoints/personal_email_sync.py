@@ -177,6 +177,9 @@ async def personal_gmail_callback(
     # Queue the initial backfill immediately
     from app.tasks.personal_email_sync import sync_personal_inbox
     sync_personal_inbox.delay(str(connection.id))
+    # And look for its outreach aliases, listed as found until the rep turns one on.
+    from app.tasks.outreach_aliases import find_aliases
+    find_aliases.delay(str(connection.user_id))
 
     # Redirect back to the frontend settings page
     frontend_url = getattr(app_settings, "FRONTEND_URL", "http://localhost:3000")

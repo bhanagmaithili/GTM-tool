@@ -14,6 +14,7 @@ import type { SectionProps } from "@/features/settings/sectionProps";
 import { NumberField } from "@/features/settings/ui/fields";
 import { SettingRow, SettingsCard } from "@/features/settings/ui/SettingsCard";
 import { AliasPicker } from "./AliasPicker";
+import { FoundAliasCard } from "./FoundAliasCard";
 import { MainMailboxCard } from "./MainMailboxCard";
 import { SignatureEditor } from "./SignatureEditor";
 
@@ -155,7 +156,13 @@ export function InboxesSection({ me }: SectionProps) {
   };
   const mine = inboxes.filter((inbox) => inbox.owner.id === me.id);
   const others = inboxes.filter((inbox) => inbox.owner.id !== me.id);
-  const card = (inbox: InboxView, showOwner: boolean) => <InboxCard key={inbox.id} inbox={inbox} isAdmin={isAdmin} showOwner={showOwner} defaultCap={defaultCap} onChange={(next) => queryClient.setQueryData(getGetOutreachInboxesQueryKey(), next)} />;
+  const changed = (next: InboxesOverview) => queryClient.setQueryData(getGetOutreachInboxesQueryKey(), next);
+  const card = (inbox: InboxView, showOwner: boolean) =>
+    inbox.status === "found" ? (
+      <FoundAliasCard key={inbox.id} inbox={inbox} showOwner={showOwner} onChange={changed} />
+    ) : (
+      <InboxCard key={inbox.id} inbox={inbox} isAdmin={isAdmin} showOwner={showOwner} defaultCap={defaultCap} onChange={changed} />
+    );
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">

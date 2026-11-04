@@ -44,6 +44,10 @@ INBOX_ACTIVE = "active"
 INBOX_WARMING = "warming"
 INBOX_PAUSED = "paused"
 INBOX_DISCONNECTED = "disconnected"
+# An alias found in the rep's Gmail (alias_find): listed, never sending, no warm-up running, until the rep turns it on.
+INBOX_FOUND = "found"
+# Not one of the rep's identities yet: doesn't count towards their limit, isn't offered as a From, isn't anyone's mail to route.
+NOT_IN_USE = (INBOX_DISCONNECTED, INBOX_FOUND)
 BOUNCE_HOLD = "Their email bounced. Prospecting is looking for a new one."
 ELSEWHERE_HOLD = "Their email is at another company, so they may have left. Check before you reach out."
 GRADE_HOLD = "Their email can't be sent to: it isn't graded A or B."

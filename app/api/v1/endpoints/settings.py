@@ -973,6 +973,10 @@ async def gmail_callback(
         from app.tasks.personal_email_sync import sync_personal_inbox
 
         sync_personal_inbox.delay(str(connection.id))
+        # And look for its outreach aliases, listed as found until the rep turns one on.
+        from app.tasks.outreach_aliases import find_aliases
+
+        find_aliases.delay(str(connection.user_id))
         query = urlencode({"gmail_connected": "1", "email": gmail_info["email_address"]})
         return RedirectResponse(f"{settings.FRONTEND_URL}/settings?{query}")
 
