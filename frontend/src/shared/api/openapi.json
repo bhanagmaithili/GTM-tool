@@ -21614,12 +21614,20 @@
             "title": "Batch Size",
             "type": "integer"
           },
+          "client_every_days": {
+            "title": "Client Every Days",
+            "type": "integer"
+          },
           "enabled": {
             "title": "Enabled",
             "type": "boolean"
           },
           "hot_every_days": {
             "title": "Hot Every Days",
+            "type": "integer"
+          },
+          "longtail_every_days": {
+            "title": "Longtail Every Days",
             "type": "integer"
           },
           "min_gap_active": {
@@ -21656,6 +21664,8 @@
           "min_gap_other",
           "hot_every_days",
           "warm_every_days",
+          "longtail_every_days",
+          "client_every_days",
           "active_weekdays",
           "batch_items",
           "batch_size"
@@ -21707,6 +21717,19 @@
             ],
             "title": "Batch Size"
           },
+          "client_every_days": {
+            "anyOf": [
+              {
+                "maximum": 365.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Every Days"
+          },
           "enabled": {
             "anyOf": [
               {
@@ -21730,6 +21753,19 @@
               }
             ],
             "title": "Hot Every Days"
+          },
+          "longtail_every_days": {
+            "anyOf": [
+              {
+                "maximum": 365.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Longtail Every Days"
           },
           "min_gap_active": {
             "anyOf": [
@@ -49041,7 +49077,7 @@
           },
           "sent": {
             "default": 0,
-            "description": "Signals assigned from the list in the last 7 days.",
+            "description": "Signals that went to an account's AE or SDR in the last 7 days, matched or assigned.",
             "title": "Sent",
             "type": "integer"
           },

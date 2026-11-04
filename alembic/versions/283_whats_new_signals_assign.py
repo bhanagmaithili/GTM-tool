@@ -1,4 +1,4 @@
-"""What's new: Assign with a suggested AE and SDR and Nudge on the Signals tab, and Assign SDR in the Account Backlog (P0, 4 Nov).
+"""What's new: signals go to the account's owners and their My day, Assign and Nudge on the Signals tab, Assign SDR in the Account Backlog, and every account on the intent watchlist (P0, 4 Nov).
 
 Revision ID: 283
 Revises: 282
@@ -20,17 +20,20 @@ depends_on = None
 
 VERSION = "v4.33-signals"
 _REP = (
-    "Annie can now give you an account straight from Signals in Sales Sourcing: when she assigns a signal's account to you, as its AE "
-    "or SDR, the account and its prospects become yours and the signal arrives in My day's Engage on LinkedIn. She can also nudge you "
-    "about a signal she assigned, which shows in your bell. More Sales Navigator signals reach you too: any signal at an account where "
-    "you're the AE or SDR now comes to you, matched by the account's domain or its name. If two accounts share a name, it isn't guessed."
+    "More signals reach you. Any Sales Navigator or Signado signal at an account where you're the AE or SDR now comes to you, matched "
+    "by the account's domain or its name (if two accounts share a name, it isn't guessed). Each one shows in My day as a task on the "
+    "account to reach out while it's fresh, one at a time per account, as well as in Engage on LinkedIn. Every account you own now has "
+    "its turn for an intent check too, not only those with a deal. Annie can also give you an account straight from Signals, with its "
+    "prospects, and nudge you about a signal, which shows in your bell."
 )
 _ANNIE = (
-    "On Signals, each signal waiting for you shows a suggested AE and SDR: the account's own, else whoever has the fewest from the backlog, "
-    "and for the SDR, the one that AE works with most. Assign sets them on the account, with the suggested ones picked to start with, and "
-    "sends the signal to them. A company we don't have is added first, as Add as account does. Signals at accounts with an owner now go straight to "
-    "that AE and SDR, matched by domain or name, so Unmatched holds only accounts nobody owns and companies we don't have. Sent to owners "
-    "shows this week's, matched or assigned, with Nudge to ring their bell. In the Account Backlog, Assign SDR sits next to Assign to AE, with a suggested SDR."
+    "Signals at accounts with an owner now go straight to that AE and SDR, matched by domain or name, and show in their My day. "
+    "Unmatched holds only accounts nobody owns and companies we don't have, each with a suggested AE and SDR: the account's own, else "
+    "whoever has the fewest from the backlog, and for the SDR, the one that AE works with most. Assign sets them on the account and sends "
+    "the signal to them; a company we don't have is added first. Sent to owners shows this week's, matched or assigned, with Nudge to ring "
+    "their bell. In the Account Backlog, Assign SDR sits next to Assign to AE, with a suggested SDR. Intent tracking now watches every "
+    "account except Not a fit, DND and do not target ones: owned accounts with no deal are warm, unowned ones longtail, and longtail and "
+    "clients are checked every 90 days (Settings). The nightly cap is unchanged, filled active first, then hot, warm, longtail, clients."
 )
 _NOTES = {"ae": _REP, "sdr": _REP, "annie": _ANNIE, "admin": _ANNIE}
 _SIMULATIONS = {"annie-signals-assign": ["annie", "admin"], "annie-backlog-assign-sdr": ["annie", "admin"], "rep-engage-on-linkedin": ["ae", "sdr"]}
@@ -40,7 +43,7 @@ def upgrade() -> None:
     op.get_bind().execute(
         sa.text(
             "INSERT INTO release (id, version, released_at, title, notes_by_persona, simulation_ids, simulation_personas, required) "
-            "VALUES (:id, :version, :at, 'Assign signals to an AE and SDR', CAST(:notes AS jsonb), CAST(:ids AS jsonb), CAST(:personas AS jsonb), false) ON CONFLICT DO NOTHING"
+            "VALUES (:id, :version, :at, 'Signals reach the account''s owners', CAST(:notes AS jsonb), CAST(:ids AS jsonb), CAST(:personas AS jsonb), false) ON CONFLICT DO NOTHING"
         ),
         {"id": uuid.uuid4(), "version": VERSION, "at": datetime(2026, 11, 4), "notes": json.dumps(_NOTES), "ids": json.dumps(list(_SIMULATIONS)), "personas": json.dumps(_SIMULATIONS)},
     )

@@ -7,8 +7,10 @@
 import type { IntentSettingsChangeActiveWeekdays } from './intentSettingsChangeActiveWeekdays';
 import type { IntentSettingsChangeBatchItems } from './intentSettingsChangeBatchItems';
 import type { IntentSettingsChangeBatchSize } from './intentSettingsChangeBatchSize';
+import type { IntentSettingsChangeClientEveryDays } from './intentSettingsChangeClientEveryDays';
 import type { IntentSettingsChangeEnabled } from './intentSettingsChangeEnabled';
 import type { IntentSettingsChangeHotEveryDays } from './intentSettingsChangeHotEveryDays';
+import type { IntentSettingsChangeLongtailEveryDays } from './intentSettingsChangeLongtailEveryDays';
 import type { IntentSettingsChangeMinGapActive } from './intentSettingsChangeMinGapActive';
 import type { IntentSettingsChangeMinGapOther } from './intentSettingsChangeMinGapOther';
 import type { IntentSettingsChangeNightlyCap } from './intentSettingsChangeNightlyCap';
@@ -20,8 +22,10 @@ export interface IntentSettingsChange {
   active_weekdays?: IntentSettingsChangeActiveWeekdays;
   batch_items?: IntentSettingsChangeBatchItems;
   batch_size?: IntentSettingsChangeBatchSize;
+  client_every_days?: IntentSettingsChangeClientEveryDays;
   enabled?: IntentSettingsChangeEnabled;
   hot_every_days?: IntentSettingsChangeHotEveryDays;
+  longtail_every_days?: IntentSettingsChangeLongtailEveryDays;
   min_gap_active?: IntentSettingsChangeMinGapActive;
   min_gap_other?: IntentSettingsChangeMinGapOther;
   nightly_cap?: IntentSettingsChangeNightlyCap;

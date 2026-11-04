@@ -66,7 +66,7 @@ export function IntentCard() {
       <SettingRow label="Time zone">
         <Input aria-label="Time zone" value={draft.timezone} disabled={!editable} onChange={(event) => patch({ timezone: event.target.value })} className="w-full sm:w-56" />
       </SettingRow>
-      <SettingRow label="Full checks a night" description="Triggered first, then active, hot and warm. The rest roll to the next night.">
+      <SettingRow label="Full checks a night" description="Active first, then hot, warm, longtail and clients; triggered ones first within each. The rest roll to the next night.">
         <NumberField label="Full checks a night" value={draft.nightly_cap} min={1} max={1000} disabled={!editable} onChange={(nightly_cap) => patch({ nightly_cap })} />
       </SettingRow>
       <SettingRow stacked label="Active deals are checked on">
@@ -84,6 +84,12 @@ export function IntentCard() {
       </SettingRow>
       <SettingRow label="Warm accounts, every">
         <NumberField label="Warm accounts, every" value={draft.warm_every_days} min={1} max={365} unit="days" disabled={!editable} onChange={(warm_every_days) => patch({ warm_every_days })} />
+      </SettingRow>
+      <SettingRow label="Longtail accounts, every" description="No owner and no deal, closed lost over a year ago, not a fit or churned.">
+        <NumberField label="Longtail accounts, every" value={draft.longtail_every_days} min={1} max={365} unit="days" disabled={!editable} onChange={(longtail_every_days) => patch({ longtail_every_days })} />
+      </SettingRow>
+      <SettingRow label="Clients, every">
+        <NumberField label="Clients, every" value={draft.client_every_days} min={1} max={365} unit="days" disabled={!editable} onChange={(client_every_days) => patch({ client_every_days })} />
       </SettingRow>
       <SettingRow label="Least time between checks, active" description="Triggered and manual checks ignore this.">
         <NumberField label="Least time between checks, active" value={draft.min_gap_active} min={0} max={90} unit="days" disabled={!editable} onChange={(min_gap_active) => patch({ min_gap_active })} />

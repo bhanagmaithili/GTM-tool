@@ -11,7 +11,7 @@ export interface TriagePage {
   items: TriageRow[];
   limit: number;
   offset: number;
-  /** Signals assigned from the list in the last 7 days. */
+  /** Signals that went to an account's AE or SDR in the last 7 days, matched or assigned. */
   sent?: number;
   total: number;
   unmatched?: number;

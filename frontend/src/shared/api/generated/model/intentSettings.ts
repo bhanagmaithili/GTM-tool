@@ -9,8 +9,10 @@ export interface IntentSettings {
   active_weekdays: number[];
   batch_items: number;
   batch_size: number;
+  client_every_days: number;
   enabled: boolean;
   hot_every_days: number;
+  longtail_every_days: number;
   min_gap_active: number;
   min_gap_other: number;
   nightly_cap: number;

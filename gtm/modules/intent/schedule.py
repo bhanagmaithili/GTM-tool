@@ -16,7 +16,7 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.intent.models import IntentWatchRecord
-from gtm.modules.intent.vocabulary import CHECKED_SEGMENTS, DEFAULT_INTENT, SEGMENT_ORDER, SLOT
+from gtm.modules.intent.vocabulary import DEFAULT_INTENT, SCHEDULED_SEGMENTS, SEGMENT_ORDER, SLOT
 from gtm.modules.sourcing.models import SourcingSettingsRecord, StudioJobSlotRecord, StudioRunRecord
 from gtm.modules.sourcing.names import root_domain
 from gtm.modules.sourcing.settings import load as load_settings
@@ -49,23 +49,24 @@ async def save_settings(session: AsyncSession, actor_id: uuid.UUID, changes: dic
 
 
 def is_due(row: IntentWatchRecord, settings: dict[str, Any], now: datetime, local_weekday: int) -> bool:
-    """A trigger ignores the gaps. Otherwise: active on its check days, hot weekly, warm monthly, never sooner than the minimum gap."""
+    """A trigger ignores the gaps. Otherwise: active on its check days, then each segment every so many days, never sooner than the minimum gap."""
     if row.trigger_reason:
         return True
-    if row.segment not in CHECKED_SEGMENTS:
+    if row.segment not in SCHEDULED_SEGMENTS:
         return False
     if row.segment == "active" and local_weekday not in settings["active_weekdays"]:
         return False
     if row.last_checked_at is None:
         return True
     gap = settings["min_gap_active"] if row.segment == "active" else settings["min_gap_other"]
-    every = {"active": gap, "hot": settings["hot_every_days"], "warm": settings["warm_every_days"]}[row.segment]
+    every = {"active": gap, "hot": settings["hot_every_days"], "warm": settings["warm_every_days"], "longtail": settings["longtail_every_days"], "client": settings["client_every_days"]}[row.segment]
     return now - row.last_checked_at >= timedelta(days=max(gap, every))
 
 
 def order_key(row: IntentWatchRecord) -> tuple[Any, ...]:
-    """Triggered first, then active, hot, warm. Within those, whoever has waited longest."""
-    return (0 if row.trigger_reason else 1, SEGMENT_ORDER.index(row.segment), row.last_checked_at or datetime.min, row.domain)
+    """Active, then hot, warm, longtail and client, so a longtail or client check never takes an active or hot account's place.
+    Within a segment, triggered first, then whoever has waited longest."""
+    return (SEGMENT_ORDER.index(row.segment), 0 if row.trigger_reason else 1, row.last_checked_at or datetime.min, row.domain)
 
 
 def queue_run(session: AsyncSession, slot: StudioJobSlotRecord, rows: list[IntentWatchRecord], mode: str, now: datetime, *, started_by: uuid.UUID | None = None) -> StudioRunRecord:

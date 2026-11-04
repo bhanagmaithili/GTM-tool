@@ -71,6 +71,8 @@ class IntentSettings(BaseModel):
     min_gap_other: int
     hot_every_days: int
     warm_every_days: int
+    longtail_every_days: int
+    client_every_days: int
     active_weekdays: list[int]
     batch_items: int
     batch_size: int
@@ -85,6 +87,8 @@ class IntentSettingsChange(BaseModel):
     min_gap_other: int | None = Field(default=None, ge=0, le=365)
     hot_every_days: int | None = Field(default=None, ge=1, le=365)
     warm_every_days: int | None = Field(default=None, ge=1, le=365)
+    longtail_every_days: int | None = Field(default=None, ge=1, le=365)
+    client_every_days: int | None = Field(default=None, ge=1, le=365)
     active_weekdays: list[Annotated[int, Field(ge=0, le=6)]] | None = None
     batch_items: int | None = Field(default=None, ge=1, le=25)
     batch_size: int | None = Field(default=None, ge=1, le=25)

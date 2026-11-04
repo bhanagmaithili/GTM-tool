@@ -1,4 +1,8 @@
-"""Keeping the watchlist in step with deals and the Account Backlog (spec 7.2 and 15.1).
+"""Keeping the watchlist in step with deals, the Account Backlog and every other account (spec 7.2 and 15.1).
+
+Every live account with a real domain is on it (Rakesh, 4 Nov: no stage is left out), in the segment its most urgent record
+gives it. One with no deal is warm if someone owns it and longtail if nobody does. Left out are only people's decisions: do not
+target, Not a fit and DND accounts, keep watching = no, junk, and systems integrators (Partnership sourcing has its own).
 
 The tick compares what deals say with what's on the list instead of each stage writer calling a hook, so the board, bulk
 moves, Zippy and automations are all covered, and a writer added later can't forget to. A deal joins, moves segment or
@@ -10,13 +14,13 @@ import uuid
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.deals import stages as deal_stages
 from gtm.modules.deals.models import DealRecord
-from gtm.modules.accounts.vocabulary import AGENCY_TAG
+from gtm.modules.accounts.vocabulary import AGENCY_TAG, INACTIVE_STATUSES
 from gtm.modules.intent.models import IntentAlertRecord, IntentWatchRecord
 from gtm.modules.intent.vocabulary import CHECKED_SEGMENTS, ENTERED_RECENTLY_DAYS, JUNK_TAG, MQL_STAGE, SEGMENT_ORDER, is_watching, segment_of_deal
 from gtm.modules.sourcing.models import SourcingAccountRecord
@@ -24,6 +28,8 @@ from gtm.modules.sourcing.names import root_domain
 from gtm.modules.sourcing.vocabulary import UNASSIGNED_STATUSES
 
 _w = IntentWatchRecord
+# The stage a watched account with no deal shows.
+NO_DEAL = "no_deal"
 
 
 @dataclass
@@ -59,6 +65,8 @@ async def _candidates(session: AsyncSession, today: date) -> tuple[dict[str, _Ca
     )).all()  # fmt: skip
     found: dict[str, _Candidate] = {}
     excluded: set[str] = set()
+    # Not watched because someone said so, or it's Partnerships': the account doesn't come back as one with no deal.
+    kept_out: set[str] = set()
     not_watched: list[uuid.UUID] = []
     for deal in deals:
         domain = root_domain(deal.domain)
@@ -70,13 +78,14 @@ async def _candidates(session: AsyncSession, today: date) -> tuple[dict[str, _Ca
         if not is_watching(deal.keep_watching, deal.watch_until, today):
             if deal.high_intent:
                 not_watched.append(deal.id)
+            kept_out.add(domain)
             continue
         if JUNK_TAG in (deal.tags or []) or deal.motion_fit == "M3":
+            kept_out.add(domain)
             continue  # Junk isn't tracked, and a systems integrator belongs to Partnership sourcing.
         entered = (deal.stage_entered_at or deal.created_at).date() if (deal.stage_entered_at or deal.created_at) else None
-        segment = segment_of_deal(deal.stage, groups.get(deal.stage), entered, deal.revisit_date, today)
-        if segment is None:
-            continue
+        # A stage nobody's mapped is still watched, at the back.
+        segment = segment_of_deal(deal.stage, groups.get(deal.stage), entered, deal.revisit_date, today) or "longtail"
         candidate = _Candidate(domain, segment, deal.stage, deal.company_id, deal.name, deal_id=deal.id, entered=entered, reason="mql_gate" if deal.stage == MQL_STAGE else "entered_stage")
         if _better(candidate, found.get(domain)):
             found[domain] = candidate
@@ -96,6 +105,19 @@ async def _candidates(session: AsyncSession, today: date) -> tuple[dict[str, _Ca
         domain = root_domain(company.domain)
         if domain and _better(_Candidate(domain, "warm", AGENCY_TAG, company.id, company.name), found.get(domain)):
             found[domain] = _Candidate(domain, "warm", AGENCY_TAG, company.id, company.name)
+    # Everything else: an account with no deal (or none we watch) is still on the list.
+    accounts = (await session.execute(
+        select(AccountRecord.id, AccountRecord.name, AccountRecord.domain, AccountRecord.disposition, AccountRecord.assigned_to_id, AccountRecord.sdr_id)
+        .where(AccountRecord.deleted_at.is_(None), func.coalesce(func.lower(AccountRecord.account_status), "").not_in(INACTIVE_STATUSES))
+    )).all()  # fmt: skip
+    for company in accounts:
+        domain = root_domain(company.domain)
+        if not domain or domain in found or domain in kept_out:
+            continue
+        if company.disposition == "do_not_target":
+            excluded.add(domain)
+            continue
+        found[domain] = _Candidate(domain, "warm" if company.assigned_to_id or company.sdr_id else "longtail", NO_DEAL, company.id, company.name, reason="account")
     return found, excluded, not_watched
 
 

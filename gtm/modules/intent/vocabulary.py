@@ -11,8 +11,10 @@ ACTIVE_STAGES = frozenset({MQL_STAGE, "demo_scheduled", "demo_done", "qualified_
 HOT_STAGES = frozenset({"reprospect", "nurture", "backlog"})
 # A deal in one of these sits in the watchlist through its company; these are what deals and backlog rows can become.
 SEGMENT_ORDER = ("active", "hot", "warm", "longtail", "client")
-# What a full check can be scheduled for. Longtail and clients get none unless something triggers one.
+# Moving into one of these makes a check due at once. Longtail and clients wait for their turn or a trigger.
 CHECKED_SEGMENTS = frozenset({"active", "hot", "warm"})
+# Every segment has a scheduled check: no stage is left out (Rakesh, 4 Nov). The nightly cap and SEGMENT_ORDER decide who goes first.
+SCHEDULED_SEGMENTS = frozenset(SEGMENT_ORDER)
 SWEPT_SEGMENTS = frozenset({"active", "hot", "warm", "longtail"})
 
 HOT_WHEN_REVISIT_WITHIN_DAYS = 30
@@ -26,7 +28,7 @@ KEY_PEOPLE_AT_LEAST = 3
 
 DEFAULT_INTENT: dict[str, object] = {
     "enabled": False, "run_time": "04:00", "timezone": "America/Los_Angeles", "nightly_cap": 60, "min_gap_active": 3, "min_gap_other": 7,
-    "hot_every_days": 7, "warm_every_days": 30, "active_weekdays": [0, 3], "batch_items": 25, "batch_size": 2,
+    "hot_every_days": 7, "warm_every_days": 30, "longtail_every_days": 90, "client_every_days": 90, "active_weekdays": [0, 3], "batch_items": 25, "batch_size": 2,
 }  # fmt: skip
 
 SEVERITY_FOR_ALERT = {"deal_risk": "risk", "deal_acceleration": "acceleration", "buying_signal": "buying", "champion_moved": "champion"}

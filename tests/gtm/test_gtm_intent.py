@@ -134,6 +134,28 @@ async def test_deals_and_backlog_join_the_list_and_leave_it(db_session):
     assert await watchlist.reconcile(db_session, NOW) == {"added": 0, "moved": 0, "removed": 0}
 
 
+async def test_every_account_is_watched_except_what_people_decided(db_session):
+    """Rakesh, 4 Nov: no stage is left out. Owned with no deal is warm, nobody's is longtail; people's decisions stay out."""
+    owner = await make_user(db_session, role="ae")
+    await make_account(db_session, name="Owned", domain="owned.com", assigned_to_id=owner)
+    await make_account(db_session, name="Nobody", domain="nobody.com")
+    await make_account(db_session, name="Unfit", domain="unfit.com", account_status="not_a_fit")
+    await make_account(db_session, name="Dnd", domain="dnd.com", account_status="DND")
+    await make_account(db_session, name="Stop", domain="stop.com", disposition="do_not_target")
+    await deal_on(db_session, "junk.com", "new_stage_18", tags=["junk_marketing_lead"])
+    await deal_on(db_session, "quiet.com", "cold", keep_watching="no")
+    await deal_on(db_session, "odd.com", "some_parked_stage")
+    await db_session.flush()
+
+    await watchlist.reconcile(db_session, NOW)
+
+    rows = await watched(db_session)
+    assert {domain: (row.segment, row.stage) for domain, row in rows.items()} == {
+        "owned.com": ("warm", watchlist.NO_DEAL), "nobody.com": ("longtail", watchlist.NO_DEAL), "odd.com": ("longtail", "some_parked_stage"),
+    }  # fmt: skip
+    assert not any(row.trigger_reason for row in rows.values())  # joining the list isn't hundreds of checks at once
+
+
 async def test_entering_a_watched_stage_is_a_trigger(db_session):
     _, deal = await deal_on(db_session, "acme.com", "cold")
     await watchlist.reconcile(db_session, NOW)
@@ -197,18 +219,35 @@ async def test_one_company_is_watched_once_through_its_most_urgent_deal(db_sessi
         ("active", None, 3, True), ("active", None, 2, False), ("active", 2, 3, False), ("active", 3, 3, True), ("active", 10, 1, False),
         ("hot", None, 2, True), ("hot", 6, 2, False), ("hot", 7, 2, True),
         ("warm", 29, 2, False), ("warm", 30, 2, True),
-        ("longtail", None, 3, False), ("client", None, 3, False),
+        ("longtail", None, 3, True), ("longtail", 89, 2, False), ("longtail", 90, 2, True), ("client", None, 3, True), ("client", 89, 2, False), ("client", 90, 2, True),
     ],
 )
 def test_who_is_due(segment, days_ago, weekday, due):
+    """Every segment has its turn: no stage is left out (Rakesh, 4 Nov)."""
     row = IntentWatchRecord(domain="a.com", segment=segment, last_checked_at=NOW - timedelta(days=days_ago) if days_ago is not None else None)
-    settings = {"active_weekdays": [0, 3], "min_gap_active": 3, "min_gap_other": 7, "hot_every_days": 7, "warm_every_days": 30}
+    settings = {"active_weekdays": [0, 3], "min_gap_active": 3, "min_gap_other": 7, "hot_every_days": 7, "warm_every_days": 30, "longtail_every_days": 90, "client_every_days": 90}
     assert schedule.is_due(row, settings, NOW, weekday) is due
 
 
 def test_a_trigger_ignores_the_schedule_and_the_gaps():
     row = IntentWatchRecord(domain="a.com", segment="longtail", trigger_reason="crm_engagement", last_checked_at=NOW)
     assert schedule.is_due(row, {"active_weekdays": [], "min_gap_active": 3, "min_gap_other": 7, "hot_every_days": 7, "warm_every_days": 30}, NOW, 2) is True
+
+
+async def test_longtail_and_client_checks_never_take_an_active_or_hot_accounts_place(db_session, studio):
+    db_session.add_all([
+        IntentWatchRecord(domain="longtail.com", segment="longtail", trigger_reason="crm_engagement", sweep_state={}),
+        IntentWatchRecord(domain="client.com", segment="client", trigger_reason="champion_moved", sweep_state={}),
+        IntentWatchRecord(domain="never.com", segment="longtail", sweep_state={}),
+        IntentWatchRecord(domain="hot.com", segment="hot", last_checked_at=NOW - timedelta(days=8), sweep_state={}),
+        IntentWatchRecord(domain="active.com", segment="active", last_checked_at=NOW - timedelta(days=4), sweep_state={}),
+    ])  # fmt: skip
+    await db_session.flush()
+
+    settings = {**schedule.settings_of(await sourcing_settings.load(db_session)), "nightly_cap": 2, "batch_items": 25}
+    await schedule.plan_tonight(db_session, settings, NOW, 3)
+
+    assert {domain for domain, row in (await watched(db_session)).items() if row.queued_run_id} == {"active.com", "hot.com"}
 
 
 async def test_tonights_plan_keeps_the_cap_and_order_and_batches(db_session, studio):
