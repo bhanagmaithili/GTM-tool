@@ -63,7 +63,6 @@ import type {
   ReviewCount,
   ReviewPage,
   SendNowResult,
-  SkipAccountsBody,
   StartCampaign,
   StartResult,
   StepDoneByHand,
@@ -151,78 +150,6 @@ export const usePauseCampaignsAtAccounts = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getPauseCampaignsAtAccountsMutationOptions(options);
-
-      return useMutation(mutationOptions, queryClient);
-    }
-    /**
- * The Accounts list's bulk Skip: each running campaign's current step, the one-step skip.
- * @summary Skip Campaign Steps At Accounts
- */
-export const getSkipCampaignStepsAtAccountsUrl = () => {
-
-
-  
-
-  return `/api/v2/outreach/accounts/skip-step`
-}
-
-export const skipCampaignStepsAtAccounts = async (skipAccountsBody: SkipAccountsBody, options?: RequestInit): Promise<AccountsCampaignsResult> => {
-  
-  return apiFetch<AccountsCampaignsResult>(getSkipCampaignStepsAtAccountsUrl(),
-  {      
-    ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(
-      skipAccountsBody,)
-  }
-);}
-
-
-
-
-export const getSkipCampaignStepsAtAccountsMutationOptions = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof skipCampaignStepsAtAccounts>>, TError,{data: SkipAccountsBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof skipCampaignStepsAtAccounts>>, TError,{data: SkipAccountsBody}, TContext> => {
-
-const mutationKey = ['skipCampaignStepsAtAccounts'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-      
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof skipCampaignStepsAtAccounts>>, {data: SkipAccountsBody}> = (props) => {
-          const {data} = props ?? {};
-
-          return  skipCampaignStepsAtAccounts(data,requestOptions)
-        }
-
-        
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type SkipCampaignStepsAtAccountsMutationResult = NonNullable<Awaited<ReturnType<typeof skipCampaignStepsAtAccounts>>>
-    export type SkipCampaignStepsAtAccountsMutationBody = SkipAccountsBody
-    export type SkipCampaignStepsAtAccountsMutationError = HTTPValidationError
-
-    /**
- * @summary Skip Campaign Steps At Accounts
- */
-export const useSkipCampaignStepsAtAccounts = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof skipCampaignStepsAtAccounts>>, TError,{data: SkipAccountsBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof skipCampaignStepsAtAccounts>>,
-        TError,
-        {data: SkipAccountsBody},
-        TContext
-      > => {
-
-      const mutationOptions = getSkipCampaignStepsAtAccountsMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

@@ -1,4 +1,4 @@
-import { Ban, CalendarPlus, Download, Pause, SkipForward, UserRoundPlus, X } from "lucide-react";
+import { Ban, CalendarPlus, Download, Pause, UserRoundPlus, X } from "lucide-react";
 import { useState } from "react";
 
 import type { AccountOptions, ExportAccountsParams, TeamMember } from "@/shared/api/generated/model";
@@ -11,7 +11,6 @@ import { useMe } from "@/shared/session/me";
 import { EventPicker } from "./EventPicker";
 import { PauseCampaignDialog } from "@/features/outreach/PauseDialogs";
 import { canMarkNotAFit, NotAFitDialog } from "./NotAFitDialog";
-import { SkipStepsDialog } from "./SkipStepsDialog";
 import { downloadAccountsCsv } from "./exportAccounts";
 import type { useAccountSelection } from "./useAccountSelection";
 import { useRefreshAccounts } from "./useRefreshAccounts";
@@ -41,7 +40,7 @@ export function AccountBulkBar({ selection, options, team, canAssign, origin, ex
   const [busy, setBusy] = useState<Busy>(null);
   const [picking, setPicking] = useState<"ae" | "sdr" | "event" | null>(null);
   const [notAFit, setNotAFit] = useState<string[] | null>(null);
-  const [campaigns, setCampaigns] = useState<{ kind: "pause" | "skip"; ids: string[] } | null>(null);
+  const [campaigns, setCampaigns] = useState<{ kind: "pause"; ids: string[] } | null>(null);
   const { data: me } = useMe();
   if (selection.count === 0) return null;
 
@@ -130,7 +129,7 @@ export function AccountBulkBar({ selection, options, team, canAssign, origin, ex
       <Button size="sm" loading={busy === "export"} onClick={() => void exportRows()}>
         <Download /> Export
       </Button>
-      {(["pause", "skip"] as const).map((kind) => (
+      {(["pause"] as const).map((kind) => (
         <Button
           key={kind}
           size="sm"
@@ -138,7 +137,7 @@ export function AccountBulkBar({ selection, options, team, canAssign, origin, ex
           title={selection.isAll && selection.count > 200 ? "Pick up to 200 accounts" : undefined}
           onClick={() => void run(null, async () => setCampaigns({ kind, ids: (await selection.resolve()).map((row) => row.id).slice(0, 200) }))}
         >
-          {kind === "pause" ? <Pause /> : <SkipForward />} {kind === "pause" ? "Pause campaigns" : "Skip step"}
+          <Pause /> Pause campaigns
         </Button>
       ))}
       {campaigns?.kind === "pause" ? (
@@ -147,16 +146,6 @@ export function AccountBulkBar({ selection, options, team, canAssign, origin, ex
           onClose={() => setCampaigns(null)}
           onDone={() => {
             setCampaigns(null);
-            selection.clear();
-            refresh();
-          }}
-        />
-      ) : null}
-      {campaigns?.kind === "skip" ? (
-        <SkipStepsDialog
-          accountIds={campaigns.ids}
-          onClose={() => setCampaigns(null)}
-          onDone={() => {
             selection.clear();
             refresh();
           }}

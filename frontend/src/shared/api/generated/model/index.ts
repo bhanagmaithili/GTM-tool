@@ -2702,7 +2702,6 @@ export * from './simulationRow';
 export * from './simulationStatus';
 export * from './simulationStatusCompletedAt';
 export * from './simulationStatusStatus';
-export * from './skipAccountsBody';
 export * from './skipped';
 export * from './skippedAccount';
 export * from './slotChange';

@@ -6,7 +6,7 @@ import uuid
 from fastapi import APIRouter
 
 from gtm.modules.outreach import account_campaigns, pauses
-from gtm.modules.outreach.account_campaigns import AccountsCampaignsResult, PauseAccountsBody, SkipAccountsBody, StopPreview
+from gtm.modules.outreach.account_campaigns import AccountsCampaignsResult, PauseAccountsBody, StopPreview
 from gtm.modules.outreach.schemas import KeepPausedBody, PauseAllResult, PauseBody, PauseView, ResumeBody
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
@@ -30,12 +30,6 @@ async def pause_all_campaigns(company_id: uuid.UUID, body: PauseBody, session: D
 async def pause_campaigns_at_accounts(body: PauseAccountsBody, session: DbSession, actor: CurrentActor) -> AccountsCampaignsResult:
     """The Accounts list's bulk Pause: every running campaign at the picked accounts, with one reason."""
     return await account_campaigns.pause_accounts(session, actor, body, utc_now_naive())
-
-
-@router.post("/accounts/skip-step", response_model=AccountsCampaignsResult)
-async def skip_campaign_steps_at_accounts(body: SkipAccountsBody, session: DbSession, actor: CurrentActor) -> AccountsCampaignsResult:
-    """The Accounts list's bulk Skip: each running campaign's current step, the one-step skip."""
-    return await account_campaigns.skip_accounts(session, actor, body)
 
 
 @router.get("/accounts/{company_id}/stop-all", response_model=StopPreview)
