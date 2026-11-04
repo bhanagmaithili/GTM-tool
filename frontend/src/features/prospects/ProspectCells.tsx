@@ -34,10 +34,14 @@ interface OwnerCellProps {
   canAssign: boolean;
   /** In a list row, an empty slot stays blank until the row is hovered. */
   compact?: boolean;
+  /** At an account: its owners are the prospect's (Rakesh, 4 Nov), so they're shown, and changed on the account. */
+  fromAccount?: boolean;
 }
 
+export const OWNERS_FROM_ACCOUNT = "Owners come from the account; change them there.";
+
 /** A prospect's AE or SDR, reassigned from a picker right in the cell. */
-export function ProspectOwnerCell({ prospectId, role, person, team, canAssign, compact = false }: OwnerCellProps) {
+export function ProspectOwnerCell({ prospectId, role, person, team, canAssign, compact = false, fromAccount = false }: OwnerCellProps) {
   const refresh = useRefreshProspects();
   const [open, setOpen] = useState(false);
   const assign = useMutation({
@@ -48,6 +52,12 @@ export function ProspectOwnerCell({ prospectId, role, person, team, canAssign, c
     },
     onError: (error) => toast.error(isApiError(error) ? error.message : "Couldn't change the owner"),
   });
+  if (fromAccount)
+    return (
+      <Tooltip content={OWNERS_FROM_ACCOUNT}>
+        <span className="inline-flex min-w-0">{compact && !person ? <Dash /> : <Person name={person?.name} />}</span>
+      </Tooltip>
+    );
   if (!canAssign) return compact && !person ? <Dash /> : <Person name={person?.name} />;
   return (
     <Popover open={open} onOpenChange={setOpen}>

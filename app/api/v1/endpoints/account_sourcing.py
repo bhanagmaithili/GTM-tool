@@ -72,7 +72,7 @@ from app.services.contact_access import (
     get_visible_contact_ids,
 )
 from app.services.icp_scorer import score_company
-from app.services.sdr_reassignment import sync_company_sdr_assignment_to_contacts
+from app.services.sdr_reassignment import sync_company_sdr_assignment_to_contacts, take_account_slots
 from app.models.recotap import RECOTAP_ENGAGEMENT_LEVELS, RECOTAP_JOURNEY_STAGES, RecotapAccount
 from app.services.recotap import (
     effective_journey_stage_sql as recotap_effective_stage_sql,
@@ -1427,6 +1427,8 @@ async def _process_uploaded_rows(
                     # An unmapped existing row gets linked to the sheet's account.
                     if existing_contact.company_id is None:
                         existing_contact.company_id = company.id
+                        # It takes the account's owners: they're always its prospects' (Rakesh, 4 Nov).
+                        take_account_slots(existing_contact, company)
                     for key, value in contact_fields.items():
                         if value and not getattr(existing_contact, key, None):
                             setattr(existing_contact, key, value)

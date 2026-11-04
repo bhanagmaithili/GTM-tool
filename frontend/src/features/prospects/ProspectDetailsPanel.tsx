@@ -78,12 +78,12 @@ export function ProspectDetailsPanel({ prospect: p, options, team, canEdit, canA
       <Section title="Owners">
         <Row label="SDR">
           <div className="py-0.5">
-            <ProspectOwnerCell prospectId={p.id} role="sdr" person={p.sdr} team={team} canAssign={canAssign} />
+            <ProspectOwnerCell prospectId={p.id} role="sdr" person={p.sdr} team={team} canAssign={canAssign} fromAccount={Boolean(p.account)} />
           </div>
         </Row>
         <Row label="AE">
           <div className="py-0.5">
-            <ProspectOwnerCell prospectId={p.id} role="ae" person={p.owner} team={team} canAssign={canAssign} />
+            <ProspectOwnerCell prospectId={p.id} role="ae" person={p.owner} team={team} canAssign={canAssign} fromAccount={Boolean(p.account)} />
           </div>
         </Row>
       </Section>

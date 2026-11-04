@@ -27,7 +27,7 @@ _ACCOUNT_SDR = text("UPDATE companies SET sdr_id = :who, sdr_name = :name, sdr_e
 # Who follows: every sales prospect not already theirs, as (id, their owner until now, whether that owner is still active).
 _FOLLOWERS = (
     "SELECT p.id, p.{slot}, coalesce(u.is_active, false) FROM contacts p JOIN companies c ON c.id = p.company_id LEFT JOIN users u ON u.id = p.{slot} "
-    "WHERE c.id = :company AND " + _SALES_PEOPLE + " AND p.{slot} IS DISTINCT FROM :who FOR UPDATE OF p"
+    "WHERE c.id = :company AND " + _SALES_PEOPLE + " AND p.{slot} IS DISTINCT FROM :who AND (CAST(:only AS uuid[]) IS NULL OR p.id = ANY(CAST(:only AS uuid[]))) FOR UPDATE OF p"
 )
 _MOVE_AE = text("UPDATE contacts SET assigned_to_id = :who, assigned_rep_email = :email, updated_at = :now WHERE id = ANY(:ids)")
 # A new SDR sees the prospect untouched: the same columns reset_contact_outreach_progress clears, with Instantly's lifetime counts kept as a baseline.
@@ -43,7 +43,7 @@ _MARKETING_FOLLOW = text(
     "UPDATE contacts p SET assigned_to_id = coalesce(c.marketing_ae_id, p.assigned_to_id), assigned_rep_email = CASE WHEN c.marketing_ae_id IS NULL THEN p.assigned_rep_email ELSE c.marketing_ae_email END, "
     "sdr_id = coalesce(c.marketing_sdr_id, p.sdr_id), sdr_name = CASE WHEN c.marketing_sdr_id IS NULL THEN p.sdr_name ELSE c.marketing_sdr_name END, updated_at = :now FROM companies c "
     "WHERE p.company_id = c.id AND c.id = :company AND c.lead_origin IS DISTINCT FROM 'marketing' AND p.lead_origin = 'marketing' "
-    "AND (c.marketing_ae_id IS NOT NULL OR c.marketing_sdr_id IS NOT NULL) "
+    "AND (c.marketing_ae_id IS NOT NULL OR c.marketing_sdr_id IS NOT NULL) AND (CAST(:only AS uuid[]) IS NULL OR p.id = ANY(CAST(:only AS uuid[]))) "
     "AND (p.assigned_to_id IS DISTINCT FROM coalesce(c.marketing_ae_id, p.assigned_to_id) OR p.sdr_id IS DISTINCT FROM coalesce(c.marketing_sdr_id, p.sdr_id))"
 )
 
@@ -67,14 +67,14 @@ async def active_person(session: AsyncSession, user_id: uuid.UUID | None, *, sdr
     return person
 
 
-async def hand_over(session: AsyncSession, account: AccountRecord, now: datetime, *, ae: UserRecord | None = None, sdr: UserRecord | None = None) -> HandedOver:
-    """Gives the account to ``ae`` and/or ``sdr`` (None leaves that slot as it is)."""
+async def hand_over(session: AsyncSession, account: AccountRecord, now: datetime, *, ae: UserRecord | None = None, sdr: UserRecord | None = None, only: list[uuid.UUID] | None = None) -> HandedOver:
+    """Gives the account to ``ae`` and/or ``sdr`` (None leaves that slot as it is). ``only``: just these prospects follow (ones just linked)."""
     done = HandedOver()
     for person, is_sdr in ((ae, False), (sdr, True)):
         if person is None:
             continue
         was = account.sdr_id if is_sdr else account.assigned_to_id
-        values = {"company": account.id, "who": person.id, "name": person.name, "email": person.email, "now": now}
+        values = {"company": account.id, "who": person.id, "name": person.name, "email": person.email, "now": now, "only": only}
         await session.execute(_ACCOUNT_SDR if is_sdr else _ACCOUNT_AE, values)
         slot = "sdr_id" if is_sdr else "assigned_to_id"
         followers = (await session.execute(text(_FOLLOWERS.format(slot=slot)), values)).all()
@@ -94,12 +94,13 @@ async def hand_over(session: AsyncSession, account: AccountRecord, now: datetime
     return done
 
 
-async def align_prospects(session: AsyncSession, company_id: uuid.UUID, now: datetime) -> HandedOver:
-    """After something wrote the account's AE or SDR itself: its prospects take them too. A slot the account has empty is left."""
+async def align_prospects(session: AsyncSession, company_id: uuid.UUID, now: datetime, *, only: list[uuid.UUID] | None = None) -> HandedOver:
+    """After something wrote the account's AE or SDR itself, or linked prospects to it: its prospects (``only`` these, when given)
+    take them. A slot the account has empty is left."""
     account = await session.get(AccountRecord, company_id, populate_existing=True)
     if account is None:
         return HandedOver()
     people = {person.id: person for person in (await session.scalars(select(UserRecord).where(UserRecord.id.in_([who for who in (account.assigned_to_id, account.sdr_id) if who])))).all()}
     # A shared account's marketing prospects take its marketing owners, the same rule (spec: the marketing mirror).
-    await session.execute(_MARKETING_FOLLOW, {"company": company_id, "now": now})
-    return await hand_over(session, account, now, ae=people.get(account.assigned_to_id), sdr=people.get(account.sdr_id))
+    await session.execute(_MARKETING_FOLLOW, {"company": company_id, "now": now, "only": only})
+    return await hand_over(session, account, now, ae=people.get(account.assigned_to_id), sdr=people.get(account.sdr_id), only=only)

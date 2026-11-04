@@ -201,6 +201,9 @@ async def merge_companies(session: AsyncSession, winner: Company, loser: Company
     # Must run before the re-point: see _fold_shared_milestones.
     moved["milestones_deduplicated"] = await _fold_shared_milestones(session, winner, loser, now)
 
+    from app.models.contact import Contact as _Contact
+
+    joining = list((await session.execute(select(_Contact.id).where(_Contact.company_id == loser.id))).scalars().all())
     for table in _COMPANY_ID_TABLES:
         result = await session.execute(
             sa_update(_TABLE_MODELS[table])
@@ -244,7 +247,7 @@ async def merge_companies(session: AsyncSession, winner: Company, loser: Company
     # The loser's prospects are the winner's now, so they take its owners (Rakesh, 4 Nov).
     from app.services.sdr_reassignment import prospects_take_account_owners
 
-    await prospects_take_account_owners(session, winner.id)
+    await prospects_take_account_owners(session, winner.id, joining)
     return moved
 
 

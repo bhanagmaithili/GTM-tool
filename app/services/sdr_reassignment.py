@@ -259,12 +259,42 @@ async def deal_owner_to_account(session: AsyncSession, deal, *, is_sdr: bool) ->
         await sync_company_ae_assignment_to_contacts(session, company, previous)
 
 
-async def prospects_take_account_owners(session: AsyncSession, company_id: UUID | None) -> None:
+async def prospects_take_account_owners(session: AsyncSession, company_id: UUID | None, contact_ids) -> None:
     """Prospects just linked to (or moved onto) an account take its owners: the account's owners are always theirs
-    (Rakesh, 4 Nov). A slot the account has empty is left. Flushes first, so the links are in place. Caller commits."""
-    if company_id is None:
+    (Rakesh, 4 Nov). Only those prospects: the rest of the account is the repair tool's. A slot the account has empty is
+    left. Flushes first, so the links are in place. Caller commits."""
+    ids = [contact_id for contact_id in contact_ids if contact_id]
+    if company_id is None or not ids:
         return
     from gtm.modules.accounts import handover
 
     await session.flush()
-    await handover.align_prospects(session, company_id, datetime.utcnow())
+    await handover.align_prospects(session, company_id, datetime.utcnow(), only=ids)
+
+
+OWNERS_FROM_ACCOUNT = "Owners come from the account; change them there."
+
+
+async def owner_set_by_account(session: AsyncSession, contact, *, is_sdr: bool) -> UUID | None:
+    """The owner the account gives this prospect in that slot, or None when the account leaves it empty (and the prospect's
+    own may be set). A shared account's marketing prospects go by its marketing owners."""
+    if not contact.company_id:
+        return None
+    company = await session.get(Company, contact.company_id)
+    if company is None:
+        return None
+    if contact.lead_origin == "marketing" and company.lead_origin != "marketing":
+        return company.marketing_sdr_id if is_sdr else company.marketing_ae_id
+    return company.sdr_id if is_sdr else company.assigned_to_id
+
+
+def take_account_slots(contact: Contact, company: Company) -> None:
+    """In memory, for a prospect being linked: the account's owners become theirs (its marketing ones for a shared account's
+    marketing prospect). A slot the account has empty leaves theirs."""
+    marketing = contact.lead_origin == "marketing" and company.lead_origin != "marketing"
+    ae, ae_email = (company.marketing_ae_id, company.marketing_ae_email) if marketing else (company.assigned_to_id, company.assigned_rep_email)
+    sdr, sdr_name = (company.marketing_sdr_id, company.marketing_sdr_name) if marketing else (company.sdr_id, company.sdr_name)
+    if ae and contact.assigned_to_id != ae:
+        contact.assigned_to_id, contact.assigned_rep_email = ae, ae_email
+    if sdr and contact.sdr_id != sdr:
+        contact.sdr_id, contact.sdr_name = sdr, sdr_name

@@ -36,6 +36,7 @@ async def backfill_orphans_for_company(
 
     domain: Optional[str] = (company.domain or "").strip().lower() or None
     shadow_companies_absorbed = 0
+    absorbed_contacts: list[UUID] = []
 
     if domain and not domain.endswith(".unknown"):
         shadow_stmt = unscoped_for_background_job(Company, "company auto mapping system work").where(
@@ -60,6 +61,7 @@ async def backfill_orphans_for_company(
             shadow_domain = (shadow.domain or "").strip().lower()
             if shadow_domain and not shadow_domain.endswith(".unknown") and shadow_domain != domain:
                 continue
+            absorbed_contacts += list((await session.execute(select(Contact.id).where(Contact.company_id == shadow.id))).scalars().all())
             await session.execute(
                 update(Contact)
                 .where(Contact.company_id == shadow.id)
@@ -80,8 +82,8 @@ async def backfill_orphans_for_company(
             shadow_companies_absorbed += 1
 
     if not domain or domain.endswith(".unknown"):
-        if shadow_companies_absorbed:
-            await prospects_take_account_owners(session, company.id)
+        if absorbed_contacts:
+            await prospects_take_account_owners(session, company.id, absorbed_contacts)
         await session.flush()
         return {"contacts_linked": 0, "deals_linked": 0, "shadow_companies_absorbed": shadow_companies_absorbed}
 
@@ -93,8 +95,8 @@ async def backfill_orphans_for_company(
     from app.services.account_sourcing import _NON_COMPANY_DOMAINS
 
     if domain in _NON_COMPANY_DOMAINS:
-        if shadow_companies_absorbed:
-            await prospects_take_account_owners(session, company.id)
+        if absorbed_contacts:
+            await prospects_take_account_owners(session, company.id, absorbed_contacts)
         await session.flush()
         return {
             "contacts_linked": 0,
@@ -143,8 +145,7 @@ async def backfill_orphans_for_company(
             )
             deals_linked = int(result.rowcount or 0)
 
-    if contact_ids or shadow_companies_absorbed:
-        await prospects_take_account_owners(session, company.id)
+    await prospects_take_account_owners(session, company.id, [*absorbed_contacts, *contact_ids])
     await session.flush()
     return {
         "contacts_linked": len(contact_ids),

@@ -10,6 +10,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.accounts import handover
 from gtm.modules.dealcycle import contract, singles, store, tell
 from gtm.modules.dealcycle.models import DealDraftRecord, DealStateRecord, MeetingStateRecord
 from gtm.modules.dealcycle.vocabulary import BELL_NUDGE, BRIEF_REFRESH, OPEN_DRAFTS, SENT, UNLISTED_PROMPTS
@@ -65,6 +66,8 @@ async def _add_contact(session: AsyncSession, deal: DealRecord, person: dict[str
         found = ProspectRecord(id=uuid.uuid4(), company_id=deal.company_id, first_name=first, last_name=last, title=person.get("title"), email=email, source=SOURCE, created_at=now, updated_at=now)
         session.add(found)
         await session.flush()
+        # The account's owners are always its prospects' (Rakesh, 4 Nov).
+        await handover.align_prospects(session, deal.company_id, now, only=[found.id])
     if not await add_stakeholder(session, deal.id, found.id, account=account, now=now):
         return None
     return found.id

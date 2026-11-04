@@ -25,7 +25,8 @@ from app.repositories.company import CompanyRepository
 from app.repositories.contact import ContactRepository
 from app.services.json_merge_patch import merge_patch
 from app.services.persona_classifier import classify_persona
-from app.services.sdr_reassignment import reset_contact_outreach_progress
+from app.core.exceptions import ValidationError
+from app.services.sdr_reassignment import OWNERS_FROM_ACCOUNT, owner_set_by_account, prospects_take_account_owners, reset_contact_outreach_progress
 
 
 async def _contact_company(session: AsyncSession, user, contact: Contact) -> Company | None:
@@ -72,6 +73,15 @@ async def apply_contact_update(
 
     if update_data.get("call_disposition") == WRONG_NUMBER:
         update_data.pop("account_status", None)
+    # The account's owners are always its prospects' (Rakesh, 4 Nov): one the account sets is changed on the account. A
+    # prospect moved to another account takes that account's owners instead.
+    previous_company_id = contact.company_id
+    if "company_id" not in update_data or update_data["company_id"] == contact.company_id:
+        for key, is_sdr in (("assigned_to_id", False), ("sdr_id", True)):
+            if key in update_data and update_data[key] != getattr(contact, key):
+                governing = await owner_set_by_account(session, contact, is_sdr=is_sdr)
+                if governing is not None and governing != update_data[key]:
+                    raise ValidationError(OWNERS_FROM_ACCOUNT)
     previous_call_disposition = contact.call_disposition
     previous_sdr_id = contact.sdr_id
     previous_ae_id = contact.assigned_to_id
@@ -146,6 +156,8 @@ async def apply_contact_update(
             new_owner_id=new_owner_id,
         )
     session.add(contact)
+    if contact.company_id and contact.company_id != previous_company_id:
+        await prospects_take_account_owners(session, contact.company_id, [contact.id])
     await session.commit()
     await session.refresh(contact)
 
