@@ -27,8 +27,6 @@ export interface EmailMessage {
   /** The RFC Message-ID, for threading a reply. */
   message_id: EmailMessageMessageId;
   preview: EmailMessagePreview;
-  /** From a private mailbox and not the viewer's: only when it was and who's on the CRM's side of it. */
-  private?: boolean;
   subject: EmailMessageSubject;
   to_addrs: EmailMessageToAddrs;
 }

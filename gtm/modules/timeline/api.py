@@ -53,13 +53,13 @@ _activities = table(
     column("content", Text), column("ai_summary", Text), column("created_at"), column("created_by_id", UUID),
     column("contact_id", UUID), column("deal_id", UUID), column("call_duration"), column("call_outcome", String),
     column("recording_url", Text), column("email_subject", String), column("email_from", String),
-    column("email_to", Text), column("email_cc", Text),
+    column("email_to", Text), column("email_cc", Text), column("email_bcc", Text),
     column("metadata", JSONB), column("external_source_id", String),
 )  # fmt: skip
 _meetings = table(
     "meetings", column("id", UUID), column("title", String), column("company_id", UUID),
     column("scheduled_at"), column("created_at"), column("status", String), column("meeting_type", String),
-    column("ai_summary", Text), column("owner_user_id", UUID), column("deal_id", UUID), column("attendees", JSONB),
+    column("ai_summary", Text), column("owner_user_id", UUID), column("synced_by_user_id", UUID), column("deal_id", UUID), column("attendees", JSONB),
     column("external_source", String), column("is_internal"), column("manually_linked", Boolean),
 )  # fmt: skip
 _contacts = table("contacts", column("id", UUID), column("company_id", UUID), column("first_name"), column("last_name"), column("email"))
@@ -193,22 +193,13 @@ def _account_log(cache: Any) -> list[tuple[datetime, str, TimelineEvent]]:
     return events
 
 
-def _stub(row: Any, prospect_name: str) -> TimelineEvent:
-    """A private mailbox's email: when, and the CRM people and records it's mapped to. Never what it says."""
-    return TimelineEvent(
-        id=f"activity:{row.id}", kind="email", occurred_at=row.created_at, title=privacy.STUB, body=None,
-        actor=PersonRef(id=row.actor_id, name=row.actor_name) if row.actor_id else None,
-        prospect=RecordRef(id=row.contact_id, name=prospect_name) if row.contact_id and prospect_name else None,
-        deal=RecordRef(id=row.deal_id, name=row.deal_name) if row.deal_id and row.deal_name else None,
-        details={"source": row.source, "medium": row.medium, "private": True},
-    )
-
-
 async def _page(session, acts: Select, meets: Select | None, cursor: str | None, limit: int, extra=(), kinds: list[Kind] | None = None,
                 account: Account | None = None, *, viewer: uuid.UUID | None = None) -> TimelinePage:  # fmt: skip
-    """Merge activities (and meetings, and any extra events) newest first, cursor-paged on (time, id). Mail a private mailbox
-    logged shows the ``viewer`` only as a stub, unless it's theirs (gtm.modules.mailboxes.privacy)."""
-    private = await privacy.private_users(session)
+    """Merge activities (and meetings, and any extra events) newest first, cursor-paged on (time, id). Only the emails and
+    meetings the ``viewer`` is on are in it (gtm.modules.mailboxes.privacy)."""
+    seen_by = await privacy.viewer(session, viewer)
+    acts = acts.where(privacy.emails_seen(_activities, seen_by))
+    meets = meets.where(privacy.meetings_seen(_meetings, seen_by)) if meets is not None else None
     before = _decode(cursor) if cursor else None
     if kinds:
         acts = _only(acts, kinds)
@@ -226,9 +217,6 @@ async def _page(session, acts: Select, meets: Select | None, cursor: str | None,
     events: list[tuple[datetime, str, TimelineEvent]] = []
     for row in (await account_check.first_kept(session, acts, limit + 1, _keeps(account)) if account is not None else (await session.execute(acts.limit(limit + 1))).all()):
         prospect_name = " ".join(p for p in (row.first_name, row.last_name) if p)
-        if row.type == "email" and privacy.stubbed(row.metadata, private, viewer):
-            events.append((row.created_at, str(row.id), _stub(row, prospect_name)))
-            continue
         events.append((row.created_at, str(row.id), TimelineEvent(
             id=f"activity:{row.id}",
             kind=row.type or "activity",

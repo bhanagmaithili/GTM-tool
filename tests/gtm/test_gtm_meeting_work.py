@@ -78,7 +78,7 @@ async def test_a_slot_held_on_the_calendar_isnt_asked_about_and_stays_on_the_cal
 
 async def test_with_no_account_or_deal_it_waits_in_the_queue_until_someone_links_it(api, db_session):
     rep = await make_user(db_session, role="ae")
-    account = await make_account(db_session, name="Linked Co")
+    account = await make_account(db_session, name="Linked Co", domain="prospect.example")  # Ana's company
     tomorrow = utc_now_naive() + timedelta(days=1)
     await _meeting(db_session, "Linked demo", tomorrow, company_id=account)
     stray = await _meeting(db_session, "Stray call", tomorrow, owner_user_id=rep)
@@ -101,12 +101,12 @@ async def test_with_no_account_or_deal_it_waits_in_the_queue_until_someone_links
 
 async def test_a_deal_alone_is_a_link_and_something_added_by_hand_stays(api, db_session):
     rep = await make_user(db_session, role="ae")
-    account = await make_account(db_session, name="Deal Co")
+    account = await make_account(db_session, name="Deal Co", domain="prospect.example")  # Ana's company
     deal = await make_deal(db_session, account, name="Deal Co - Beacon", stage="demo_done")
     gone = await make_deal(db_session, account, name="Deal Co - deleted", stage="demo_done", deleted_at=utc_now_naive())
     tomorrow = utc_now_naive() + timedelta(days=1)
     await _meeting(db_session, "On a deal", tomorrow, deal_id=deal)
-    await _meeting(db_session, "Added by hand", tomorrow, external_source=None, attendees=None)
+    await _meeting(db_session, "Added by hand", tomorrow, external_source=None, attendees=None, owner_user_id=rep)
     await _meeting(db_session, "On a deleted deal", tomorrow, deal_id=gone)
 
     assert await _titles(api, rep) == ["Added by hand", "On a deal"]
@@ -116,8 +116,8 @@ async def test_a_deal_alone_is_a_link_and_something_added_by_hand_stays(api, db_
 async def test_three_outside_companies_read_as_an_event_in_the_queue(api, db_session):
     rep = await make_user(db_session, role="ae")
     tomorrow = utc_now_naive() + timedelta(days=1)
-    await _meeting(db_session, "Board dinner", tomorrow, attendees=people("a@one.example", "b@two.example", "c@three.example", "me@beacon.li"))
-    await _meeting(db_session, "Two companies", tomorrow, attendees=people("a@one.example", "b@two.example"))
+    await _meeting(db_session, "Board dinner", tomorrow, owner_user_id=rep, attendees=people("a@one.example", "b@two.example", "c@three.example", "me@beacon.li"))
+    await _meeting(db_session, "Two companies", tomorrow, owner_user_id=rep, attendees=people("a@one.example", "b@two.example"))
 
     items = (await _list(api, rep, hidden="needs_account"))["items"]
 
@@ -128,7 +128,7 @@ async def test_nobody_outside_beacon_is_internal_whatever_the_flag_says(api, db_
     rep = await make_user(db_session, role="ae")
     account = await make_account(db_session, name="Linked Co")
     tomorrow = utc_now_naive() + timedelta(days=1)
-    at = {"company_id": account}
+    at = {"company_id": account, "owner_user_id": rep}  # the rep's own calendar, so they're on every one
     await _meeting(db_session, "One to one", tomorrow, attendees=people("a@beacon.li", "b@beaconli.co"), **at)
     await _meeting(db_session, "With a room", tomorrow, attendees=people("a@beacon.li", "c_room@resource.calendar.google.com"), **at)
     await _meeting(db_session, "Prospect in a room", tomorrow, attendees=people("a@beacon.li", "ana@prospect.example", "c_room@resource.calendar.google.com"), **at)
@@ -148,7 +148,7 @@ async def test_a_workspace_internal_domain_counts_as_ours(api, db_session):
     account = await make_account(db_session, name="Linked Co")
     tomorrow = utc_now_naive() + timedelta(days=1)
     await db_session.execute(text("INSERT INTO workspace_settings (id, internal_domains) VALUES (1, CAST(:domains AS jsonb)) ON CONFLICT (id) DO UPDATE SET internal_domains = EXCLUDED.internal_domains"), {"domains": json.dumps(["www.sister.example"])})
-    await _meeting(db_session, "With the sister company", tomorrow, attendees=people("a@sister.example", "b@beacon.li"), company_id=account)
+    await _meeting(db_session, "With the sister company", tomorrow, attendees=people("a@sister.example", "b@beacon.li"), company_id=account, owner_user_id=rep)
 
     assert await _titles(api, rep) == []
     assert await _titles(api, rep, hidden="only") == ["With the sister company"]
@@ -157,7 +157,7 @@ async def test_a_workspace_internal_domain_counts_as_ours(api, db_session):
 async def test_one_marked_internal_stays_on_the_internal_list(api, db_session):
     rep = await make_user(db_session, role="ae")
     tomorrow = utc_now_naive() + timedelta(days=1)
-    await _meeting(db_session, "All hands", tomorrow, is_internal=True, attendees=people("a@beacon.li"))
+    await _meeting(db_session, "All hands", tomorrow, is_internal=True, attendees=people("a@beacon.li"), owner_user_id=rep)
 
     assert await _titles(api, rep, internal="only") == ["All hands"]
     assert await _titles(api, rep, hidden="needs_account") == []

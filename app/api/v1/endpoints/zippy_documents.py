@@ -23,6 +23,7 @@ from app.models.activity import Activity
 from app.models.company import Company
 from app.models.deal import Deal
 from app.models.meeting import Meeting
+from app.services.task_signals import ACTIVITIES
 from app.services.zippy_docs import generic, mom, nda, poc_kickoff, poc_ppt, proposal, roi
 from app.services.zippy_docs.storage import persist_generated_document
 from gtm.modules.assistant.service import limits
@@ -81,8 +82,13 @@ def _notes(meeting: Optional[Meeting]) -> str:
     return "\n\n".join(part for part in [meeting.raw_notes, meeting.ai_summary, meeting.next_steps] if part) if meeting else ""
 
 
-async def _mom(session, body: DocumentRequest) -> mom.MOMInput:
+async def _mom(session, body: DocumentRequest, user: Any = None) -> mom.MOMInput:
     meeting = await session.get(Meeting, body.meeting_id) if body.meeting_id else None
+    # Only the people in a meeting see it, unless it's clearly an account's (gtm.modules.mailboxes.privacy).
+    if meeting is not None and user is not None and not privacy.sees_meeting(
+        await privacy.viewer(session, user.id), meeting, await privacy.mapped_meetings(session, [meeting.id])
+    ):
+        meeting = None
     if meeting is None:
         raise HTTPException(status_code=404, detail="That meeting doesn't exist.")
     company = await session.get(Company, meeting.company_id) if meeting.company_id else None
@@ -105,28 +111,37 @@ class DealContext(NamedTuple):
     meeting: Optional[Meeting]
 
 
-async def deal_context(session, body: DocumentRequest) -> DealContext:
-    """What a template is filled from: the account, the deal's latest emails, and its latest meeting with a transcript or notes."""
+async def deal_context(session, body: DocumentRequest, user: Any = None) -> DealContext:
+    """What a template is filled from: the account, the deal's latest emails, and its latest meeting with a transcript or notes,
+    the mapped ones plus, for the person asking, the ones they're on."""
     deal = await session.get(Deal, body.deal_id) if body.deal_id else None
     if deal is None:
         raise HTTPException(status_code=422, detail=f"A {TEMPLATES[body.kind]} is filled from a deal: create it from the deal's page.")
     company = await session.get(Company, deal.company_id) if deal.company_id else None
-    # Private mailboxes' mail never reaches the AI (gtm.modules.mailboxes.privacy).
-    kept = await privacy.content_kept(session, Activity.event_metadata, None)
+    # Unmapped emails and meetings only reach the person asking if they're on them; without one, only mapped ones
+    # (gtm.modules.mailboxes.privacy).
+    viewer = (
+        await privacy.viewer(session, user.id) if user is not None else await privacy.for_record(session, deal.assigned_to_id, deal.sdr_id)
+    )
     emails = (await session.scalars(
-        select(Activity).where(Activity.deal_id == deal.id, Activity.type == "email", kept).order_by(Activity.created_at.desc()).limit(12)
+        select(Activity).where(Activity.deal_id == deal.id, Activity.type == "email", privacy.emails_seen(ACTIVITIES, viewer))
+        .order_by(Activity.created_at.desc()).limit(12)
     )).all()  # fmt: skip
     thread = "\n\n---\n\n".join(f"Subject: {a.email_subject or ''}\nFrom: {a.email_from or ''}\n\n{a.content or ''}".strip() for a in emails)
     meeting = await session.get(Meeting, body.meeting_id) if body.meeting_id else None
+    if meeting is not None and not privacy.sees_meeting(viewer, meeting, await privacy.mapped_meetings(session, [meeting.id])):
+        meeting = None
     if meeting is None:
-        recent = (await session.scalars(select(Meeting).where(Meeting.deal_id == deal.id).order_by(Meeting.scheduled_at.desc().nulls_last()).limit(6))).all()
+        recent = (await session.scalars(
+            select(Meeting).where(Meeting.deal_id == deal.id, privacy.meetings_seen(Meeting, viewer)).order_by(Meeting.scheduled_at.desc().nulls_last()).limit(6)
+        )).all()  # fmt: skip
         meeting = next((m for m in recent if _transcript(m) or _notes(m)), None)
     return DealContext(body.client_name or (company.name if company else deal.name), (company.domain if company else None) or "", thread[:MAX_EMAILS], meeting)
 
 
 async def template(session, body: DocumentRequest, user: Any) -> Any:
     """Fill one of Beacon's templates from the deal, as the person who asked."""
-    deal = await deal_context(session, body)
+    deal = await deal_context(session, body, user)
     met, user_id = deal.meeting, str(user.id)
     date = met.scheduled_at.date().isoformat() if met and met.scheduled_at else None
     if body.kind == "proposal":
@@ -177,7 +192,7 @@ async def create_document(body: DocumentRequest, session: DBSession, current_use
                 raise HTTPException(status_code=422, detail="A document needs a title and its text.")
             doc = await generic.generate(generic.GenericDocInput(title=body.title, markdown=body.markdown, client_name=body.client_name), user_id=user_id)
         elif body.kind == "mom":
-            doc = await mom.generate(await _mom(session, body), user_id=user_id)
+            doc = await mom.generate(await _mom(session, body, current_user), user_id=user_id)
         elif body.kind in TEMPLATES:
             doc = await template(session, body, current_user)
         else:

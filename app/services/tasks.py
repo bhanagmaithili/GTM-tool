@@ -27,6 +27,7 @@ from app.services.deal_stage_history import record_stage_transition
 from app.services.deal_stages import get_stage_label_map, resolve_valid_deal_stage, stage_display_label
 from app.services.critical_task_rules import CriticalFinding, evaluate_critical_rules
 from app.services.deal_activity import deal_activity_condition, engagement_only
+from app.services.timeline import visible_activities
 from app.services.deal_activity_interpreter import DealActivityInterpretation, interpret_deal_activity
 from app.services.deal_stage_playbook import stage_allows_stage_move, stage_allows_system_key
 from app.services.deal_health import compute_health
@@ -57,6 +58,8 @@ from app.services.task_signals import (  # noqa: F401
     _normalize,
     _recent_buyer_thread_texts,
     hide_private_content,
+    mapped_email_ids,
+    sees_activity,
     _stage_reached,
     _text_contains_any,
 )
@@ -2481,12 +2484,13 @@ async def _refresh_deal_tasks(session: AsyncSession, entity_id: UUID) -> None:
     ).scalars().all()
     deal.stakeholder_count = len({contact.id for contact in linked_contacts if contact.id})
     deal.last_activity_at = max((activity.created_at for activity in activity_rows), default=deal.last_activity_at)
-    # Private mailboxes' mail never reaches the AI or a task's text (gtm.modules.mailboxes.privacy); it still counts
-    # for engagement (last touch, health, follow-up timing) through activity_rows.
-    private_mailboxes = await privacy.private_users(session)
-    content_rows = hide_private_content(activity_rows, private_mailboxes)
+    # Shared output: the AI and a task's text get only clearly mapped emails (gtm.modules.mailboxes.privacy); every row
+    # still counts for engagement (last touch, health, follow-up timing) through activity_rows.
+    owner = await privacy.for_record(session, deal.assigned_to_id, deal.sdr_id)
+    mapped = await mapped_email_ids(session, activity_rows)
+    content_rows = hide_private_content(activity_rows, owner, mapped=mapped)
     ai_interpretation = await interpret_deal_activity(
-        deal, [a for a in activity_rows if not privacy.stubbed(a.event_metadata, private_mailboxes, None)], linked_contacts
+        deal, [a for a in activity_rows if sees_activity(owner, a, mapped)], linked_contacts
     )
 
     created_keys: set[str] = set()
@@ -2505,6 +2509,9 @@ async def _refresh_deal_tasks(session: AsyncSession, entity_id: UUID) -> None:
     latest_missed_call = next((activity for activity in activity_rows if activity.source == "aircall" and activity.call_outcome == "missed"), None)
     latest_voicemail = next((activity for activity in activity_rows if activity.source == "aircall" and activity.call_outcome == "voicemail"), None)
     latest_tldv_meeting = next((activity for activity in activity_rows if activity.source == "tldv" and activity.type in ["meeting", "transcript"]), None)
+    # Shared output: the meeting recap task is drafted only from a clearly mapped meeting (gtm.modules.mailboxes.privacy).
+    if latest_tldv_meeting is not None and not await visible_activities(session, [latest_tldv_meeting], owner):
+        latest_tldv_meeting = None
     latest_answered_call_has_intelligence = bool(
         latest_answered_call
         and any(
@@ -3075,8 +3082,11 @@ async def _refresh_sales_ai_tasks_for_deal(session: AsyncSession, deal: Deal) ->
         )
     ).scalars().all()
 
-    # Private mailboxes' mail never reaches a task's text (gtm.modules.mailboxes.privacy); its timing still counts.
-    activities = hide_private_content(activities, await privacy.private_users(session))
+    # Shared output: only clearly mapped emails reach a task's text (gtm.modules.mailboxes.privacy); every row's timing
+    # still counts.
+    activities = hide_private_content(
+        activities, await privacy.for_record(session, deal.assigned_to_id, deal.sdr_id), mapped=await mapped_email_ids(session, activities)
+    )
     findings: list[CriticalFinding] = evaluate_critical_rules(deal, activities, contacts)
     for finding in findings:
         system_key = f"t_critical:{finding.rule_id}"

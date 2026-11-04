@@ -24,10 +24,21 @@ from app.services.deal_stages import get_configured_deal_stages
 from app.services.internal_domains import get_internal_domains, is_internal_only
 from app.services.meeting_automation import _collect_recipient_ids
 from app.services.permissions import require_workspace_permission
+from gtm.modules.mailboxes import privacy
 from gtm.modules.meetings import deal_date
 from app.schemas.common import PaginatedResponse
 
 router = APIRouter(prefix="/meetings", tags=["meetings"])
+
+
+async def _meeting_seen_or_404(session, meeting_id: UUID, user) -> Meeting:
+    """The meeting, if it's clearly an account's or this person is in it; 404 otherwise, admins included."""
+    meeting = await MeetingRepository(session).get_or_raise(meeting_id)
+    # Only the people in a meeting see it, unless it's clearly an account's (gtm.modules.mailboxes.privacy).
+    mapped = await privacy.mapped_meetings(session, [meeting.id])
+    if not privacy.sees_meeting(await privacy.viewer(session, user.id), meeting, mapped):
+        raise HTTPException(status_code=404, detail="Meeting not found")
+    return meeting
 
 
 class MeetingPrepMonitor(BaseModel):
@@ -125,6 +136,10 @@ async def list_meetings(
         )
         stmt = stmt.where(own_clause)
         count_stmt = count_stmt.where(own_clause)
+    # Only the people in a meeting see it unless it's clearly an account's, admins included (gtm.modules.mailboxes.privacy).
+    seen_clause = privacy.meetings_seen(Meeting, await privacy.viewer(session, current_user.id))
+    stmt = stmt.where(seen_clause)
+    count_stmt = count_stmt.where(seen_clause)
 
     if company_id:
         stmt = stmt.where(Meeting.company_id == company_id)
@@ -319,7 +334,14 @@ async def get_meeting_prep_monitor(
         if not await _collect_recipient_ids(session, meeting):
             no_recipient_count += 1
 
-    unlinked = [meeting for meeting in meetings if not meeting.company_id or not meeting.deal_id]
+    # The counts use every meeting; the list shows the mapped ones and those this person is in (gtm.modules.mailboxes.privacy).
+    viewer = await privacy.viewer(session, current_user.id)
+    mapped = await privacy.mapped_meetings(session, [meeting.id for meeting in meetings])
+    unlinked = [
+        meeting
+        for meeting in meetings
+        if (not meeting.company_id or not meeting.deal_id) and privacy.sees_meeting(viewer, meeting, mapped)
+    ]
     return MeetingPrepMonitor(
         window_hours=window_hours,
         upcoming_count=len(meetings),
@@ -449,7 +471,7 @@ async def relink_unlinked(
 
 @router.get("/{meeting_id}", response_model=MeetingRead)
 async def get_meeting(meeting_id: UUID, session: DBSession, current_user: CurrentUser):
-    meeting = await MeetingRepository(session).get_or_raise(meeting_id)
+    meeting = await _meeting_seen_or_404(session, meeting_id, current_user)
     return await _with_call_level_suggestion(session, meeting)
 
 
@@ -517,7 +539,7 @@ async def set_meeting_call_level(
     classifier: it is stamped `manual` and no later attendee sync will move it.
     Send `{"level": null}` to drop back to the automatic suggestion.
     """
-    meeting = await MeetingRepository(session).get_or_raise(meeting_id)
+    meeting = await _meeting_seen_or_404(session, meeting_id, current_user)
 
     if payload.level is None:
         meeting.call_level_source = None
@@ -561,7 +583,7 @@ async def get_meeting_recording_url(
     tldv at click-time and returns the fresh URL. The frontend opens the URL
     in a new tab/window; the signed token never round-trips through the UI.
     """
-    meeting = await MeetingRepository(session).get_or_raise(meeting_id)
+    meeting = await _meeting_seen_or_404(session, meeting_id, current_user)
     if (meeting.external_source or "").lower() != "tldv" or not meeting.external_source_id:
         raise HTTPException(status_code=404, detail="Meeting has no tldv recording")
 
@@ -592,7 +614,7 @@ async def get_meeting_recording_url(
 @router.put("/{meeting_id}", response_model=MeetingRead)
 async def update_meeting(meeting_id: UUID, payload: MeetingUpdate, session: DBSession, current_user: CurrentUser):
     repo = MeetingRepository(session)
-    meeting = await repo.get_or_raise(meeting_id)
+    meeting = await _meeting_seen_or_404(session, meeting_id, current_user)
     update_data = payload.model_dump(exclude_unset=True)
     # If a user edits company_id or deal_id, lock the link so future calendar
     # syncs cannot silently overwrite it. Explicitly passing manually_linked
@@ -620,7 +642,7 @@ async def update_meeting(meeting_id: UUID, payload: MeetingUpdate, session: DBSe
 @router.delete("/{meeting_id}", status_code=204)
 async def delete_meeting(meeting_id: UUID, session: DBSession, current_user: CurrentUser):
     repo = MeetingRepository(session)
-    meeting = await repo.get_or_raise(meeting_id)
+    meeting = await _meeting_seen_or_404(session, meeting_id, current_user)
     await repo.delete(meeting)
 
 
@@ -630,7 +652,7 @@ async def generate_pre_brief(meeting_id: UUID, session: DBSession, current_user:
     await require_workspace_permission(session, current_user, "run_pre_meeting_intel")
 
     repo = MeetingRepository(session)
-    meeting = await repo.get_or_raise(meeting_id)
+    meeting = await _meeting_seen_or_404(session, meeting_id, current_user)
 
     from app.services.pre_meeting import generate_account_brief
     brief_text = ""
@@ -675,6 +697,7 @@ async def run_meeting_intelligence(meeting_id: UUID, session: DBSession, current
     import logging
     logger = logging.getLogger(__name__)
     from app.services.pre_meeting_intelligence import run_pre_meeting_intelligence
+    await _meeting_seen_or_404(session, meeting_id, current_user)
     try:
         result = await run_pre_meeting_intelligence(meeting_id, session)
         if "error" in result:
@@ -698,6 +721,7 @@ async def generate_demo_strategy(meeting_id: UUID, session: DBSession, current_u
     import logging
     logger = logging.getLogger(__name__)
     from app.services.pre_meeting_intelligence import generate_meeting_demo_strategy
+    await _meeting_seen_or_404(session, meeting_id, current_user)
     try:
         result = await generate_meeting_demo_strategy(meeting_id, session)
         if "error" in result:
@@ -722,6 +746,7 @@ async def research_more(meeting_id: UUID, session: DBSession, current_user: Curr
     import logging
     logger = logging.getLogger(__name__)
     from app.services.pre_meeting_intelligence import run_research_more
+    await _meeting_seen_or_404(session, meeting_id, current_user)
     try:
         result = await run_research_more(meeting_id, session)
         if "error" in result:
@@ -745,6 +770,8 @@ async def get_research_gaps(meeting_id: UUID, session: DBSession, current_user: 
     from datetime import datetime
 
     meeting = await session.get(Meeting, meeting_id)
+    if meeting is not None:
+        await _meeting_seen_or_404(session, meeting_id, current_user)
     if not meeting or not meeting.company_id:
         return {"gaps": [], "count": 0}
 
@@ -830,7 +857,7 @@ async def get_research_gaps(meeting_id: UUID, session: DBSession, current_user: 
 async def generate_post_score(meeting_id: UUID, payload: dict, session: DBSession, current_user: CurrentUser):
     """Score a meeting from raw notes and generate MoM draft."""
     repo = MeetingRepository(session)
-    meeting = await repo.get_or_raise(meeting_id)
+    meeting = await _meeting_seen_or_404(session, meeting_id, current_user)
 
     raw_notes = payload.get("raw_notes") or meeting.raw_notes or ""
     if not raw_notes:

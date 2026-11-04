@@ -75,11 +75,12 @@ async def _thread_of(session: AsyncSession, deal_id: uuid.UUID, sender_id: uuid.
     return meta.get("gmail_thread_id"), latest_meta.get("rfc_message_id") or latest_meta.get("message_id") or (latest.email_message_id if latest is not None else None)
 
 
-async def _subject_of_thread(session: AsyncSession, deal_id: uuid.UUID) -> str | None:
-    """An answer the agent gave no subject: the thread's own, as Gmail needs it to stay in the thread."""
-    # Never a private mailbox's subject (gtm.modules.mailboxes.privacy).
-    last = await session.scalar(select(a.c.email_subject).where(a.c.deal_id == deal_id, a.c.type == "email", a.c.email_subject.is_not(None), a.c.email_subject != "",
-                                                              await privacy.content_kept(session, a.c.metadata)).order_by(a.c.created_at.desc()).limit(1))  # fmt: skip
+async def _subject_of_thread(session: AsyncSession, deal: DealRecord) -> str | None:
+    """An answer the agent gave no subject: the thread's own, as Gmail needs it to stay in the thread. Only from mail clearly mapped to the account
+    (gtm.modules.mailboxes.privacy)."""
+    seen_by = await privacy.for_record(session, deal.assigned_to_id, deal.sdr_id)
+    last = await session.scalar(select(a.c.email_subject).where(a.c.deal_id == deal.id, a.c.type == "email", a.c.email_subject.is_not(None), a.c.email_subject != "",
+                                                              privacy.emails_seen(a, seen_by)).order_by(a.c.created_at.desc()).limit(1))  # fmt: skip
     return f"Re: {_REPLY_PREFIX.sub('', last)}" if last else None
 
 
@@ -116,7 +117,7 @@ async def save_draft(session: AsyncSession, run: StudioRunRecord | None, deal: D
     items, proof = await library.known_links(session)
     subject, body = _text(item.get("subject")), _text(item.get("body"))
     if subject is None and channel == EMAIL:
-        subject = await _subject_of_thread(session, deal.id)
+        subject = await _subject_of_thread(session, deal)
     if body and channel == EMAIL:
         to_people = _emails(item.get("to"))
         names = await reading.first_names(session, set(to_people[:1]))

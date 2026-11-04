@@ -23,8 +23,14 @@ def day(number: int) -> datetime:
     return START + timedelta(days=number)
 
 
+async def address_of(session, contact: uuid.UUID) -> str:
+    return await session.scalar(text("SELECT email FROM contacts WHERE id = :id"), {"id": contact})
+
+
 async def email(session, contact: uuid.UUID, at: datetime, *, subject: str = "Hello", **meta: Any) -> uuid.UUID:
-    return await add_activity(session, type="email", contact_id=contact, source=meta.pop("source", "instantly"), email_subject=subject, created_at=at, metadata=meta or {"event_type": "email_sent"})
+    """A campaign email or event to the prospect, logged as Instantly logs it: to their address."""
+    to = await address_of(session, contact)
+    return await add_activity(session, type="email", contact_id=contact, source=meta.pop("source", "instantly"), email_to=to, email_subject=subject, created_at=at, metadata=meta or {"event_type": "email_sent"})
 
 
 async def timeline(api, db_session, **params: Any) -> dict:
@@ -71,8 +77,8 @@ async def test_the_summary_line_counts_people_not_touches(api, db_session):
 async def test_instantlys_double_log_opens_and_clicks_arent_extra_touches_and_a_bounce_is_red(api, db_session):
     account = await make_account(db_session)
     contact = await make_prospect(db_session, account)
-    await add_activity(db_session, type="email", contact_id=contact, source="instantly", external_source="instantly_history", email_subject="See what's changing", created_at=day(0), metadata={"event": "sent"})
-    await add_activity(db_session, type="email", contact_id=contact, source="instantly", external_source="instantly", email_subject="(no subject)", created_at=day(0) + timedelta(seconds=2), metadata={"event_type": "email_sent"})
+    await add_activity(db_session, type="email", contact_id=contact, source="instantly", external_source="instantly_history", email_to=await address_of(db_session, contact), email_subject="See what's changing", created_at=day(0), metadata={"event": "sent"})
+    await add_activity(db_session, type="email", contact_id=contact, source="instantly", external_source="instantly", email_to=await address_of(db_session, contact), email_subject="(no subject)", created_at=day(0) + timedelta(seconds=2), metadata={"event_type": "email_sent"})
     await email(db_session, contact, day(0) + timedelta(hours=1), event_type="email_opened")
     await email(db_session, contact, day(0) + timedelta(hours=1), event_type="link_clicked")
     await email(db_session, contact, day(2), subject="Second")
@@ -89,7 +95,7 @@ async def test_synced_mail_reads_by_who_sent_it(api, db_session):
     rep = await make_user(db_session, role="ae", name="Alex Rep")
     account = await make_account(db_session)
     contact = await make_prospect(db_session, account, email="dana@acme.example")
-    await add_activity(db_session, type="email", contact_id=contact, source="personal_email_sync", email_from="Alex <alex@beacon.li>", created_by_id=rep, created_at=day(0), email_subject="Hi", metadata={})
+    await add_activity(db_session, type="email", contact_id=contact, source="personal_email_sync", email_from="Alex <alex@beacon.li>", email_to="dana@acme.example", created_by_id=rep, created_at=day(0), email_subject="Hi", metadata={})
     await add_activity(db_session, type="email", contact_id=contact, source="personal_email_sync", email_from="Dana <dana@acme.example>", created_at=day(1), email_subject="Re: Hi", metadata={})
     await add_activity(db_session, type="email", contact_id=contact, source="personal_email_sync", email_from="other@elsewhere.example", created_at=day(2), email_subject="FYI", metadata={})
 

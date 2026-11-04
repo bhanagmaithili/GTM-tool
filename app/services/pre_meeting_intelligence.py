@@ -430,8 +430,11 @@ async def _collect_crm_signals(
     """
     from sqlmodel import select as sm_select
     from app.models.activity import Activity
+    from app.models.company import Company
     from app.models.deal import Deal
     from app.models.meeting import Meeting
+    from app.services.task_signals import ACTIVITIES
+    from app.services.timeline import visible_activities
 
     crm_signals: dict[str, Any] = {
         "prior_meetings": [],
@@ -443,6 +446,15 @@ async def _collect_crm_signals(
     }
 
     try:
+        # Shared output: built only from clearly mapped emails and meetings (for_record of the deal's, else the account's,
+        # owner; gtm.modules.mailboxes.privacy).
+        owner_deal = await session.get(Deal, deal_id) if deal_id else None
+        owner_company = await session.get(Company, company_id) if company_id and owner_deal is None else None
+        record = owner_deal or owner_company
+        owner = (
+            await privacy.for_record(session, record.assigned_to_id, record.sdr_id) if record is not None else privacy.NOBODY
+        )
+
         # ── Prior TLDV meetings (same deal or company) ────────────────────────
         prior_meeting_filter = []
         if deal_id:
@@ -457,6 +469,7 @@ async def _collect_crm_signals(
                     or_(*prior_meeting_filter),
                     Meeting.id != meeting_id,
                     Meeting.status.in_(["completed", "scheduled"]),
+                    privacy.meetings_seen(Meeting, owner),
                 ).order_by(Meeting.scheduled_at.desc()).limit(5)
             )
             prior_meetings = prior_meetings_result.scalars().all()
@@ -484,7 +497,7 @@ async def _collect_crm_signals(
                         ).order_by(Activity.created_at.desc()).limit(1)
                     )
                     transcript_act = transcript_result.scalar_one_or_none()
-                    if transcript_act:
+                    if transcript_act and await visible_activities(session, [transcript_act], owner):
                         entry["transcript_summary"] = transcript_act.ai_summary
                         entry["transcript_content"] = (transcript_act.content or "")[:800]
 
@@ -496,8 +509,7 @@ async def _collect_crm_signals(
                 sm_select(Activity).where(
                     Activity.deal_id == deal_id,
                     Activity.type == "email",
-                    # Private mailboxes' mail never reaches the AI (gtm.modules.mailboxes.privacy).
-                    await privacy.content_kept(session, Activity.event_metadata, None),
+                    privacy.emails_seen(ACTIVITIES, owner),
                 ).order_by(Activity.created_at.desc()).limit(12)
             )
             email_acts = email_result.scalars().all()
@@ -538,6 +550,7 @@ async def _collect_crm_signals(
                 sm_select(Activity).where(
                     Activity.source == "instantly",
                     *outreach_filter,
+                    privacy.emails_seen(ACTIVITIES, owner),
                 ).order_by(Activity.created_at.desc()).limit(8)
             )
             outreach_acts = outreach_result.scalars().all()

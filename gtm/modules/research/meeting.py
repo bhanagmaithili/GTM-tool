@@ -22,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.deals import meddpicc
 from gtm.modules.deals.models import DealRecord
+from gtm.modules.mailboxes import privacy
 from gtm.modules.meetings import recordings
 from gtm.modules.meetings import repo as meetings_repo
 from gtm.modules.prospects.models import ProspectRecord
@@ -44,7 +45,7 @@ ATTENDEES = 6
 _meetings = table("meetings", column("id", UUID), column("title", String), column("company_id", UUID), column("deal_id", UUID), column("scheduled_at"),
                   column("status", String), column("meeting_type", String), column("attendees", JSON), column("call_level", String),
                   column("ai_summary", Text), column("raw_notes", Text), column("next_steps", Text), column("is_internal"),
-                  column("external_source", String), column("manually_linked", Boolean))  # fmt: skip
+                  column("external_source", String), column("manually_linked", Boolean), column("owner_user_id", UUID), column("synced_by_user_id", UUID))  # fmt: skip
 MEDDPICC = Literal["metrics", "economic_buyer", "decision_criteria", "decision_process", "paper_process", "identify_pain", "champion", "competition"]
 
 
@@ -176,7 +177,9 @@ async def _facts(session: AsyncSession, meeting: Any, actor: Actor, registry: Re
     if meeting.company_id or meeting.deal_id:
         m = _meetings
         scope = (m.c.deal_id == meeting.deal_id) if meeting.deal_id else (m.c.company_id == meeting.company_id)
-        query = select(m).where(scope, m.c.id != meeting.id, m.c.scheduled_at < meeting.scheduled_at, m.c.is_internal.is_not(True)).order_by(m.c.scheduled_at.desc())
+        # Earlier meetings clearly mapped to the account, or that the person preparing was in (gtm.modules.mailboxes.privacy).
+        query = select(m).where(scope, m.c.id != meeting.id, m.c.scheduled_at < meeting.scheduled_at, m.c.is_internal.is_not(True),
+                                privacy.meetings_seen(m, await privacy.viewer(session, actor.user_id))).order_by(m.c.scheduled_at.desc())
         # A call linked to the wrong record stays in the data and stays out of the brief (``gtm.platform.account_check``).
         belongs = (await account_check.load(session, [meeting.deal_id]))[meeting.deal_id] if meeting.deal_id else await account_check.load_company(session, meeting.company_id)
         found = await account_check.first_kept(session, query, 8, lambda r: belongs.meeting_belongs(r.attendees, r.manually_linked))

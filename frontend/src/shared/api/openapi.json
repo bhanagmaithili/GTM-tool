@@ -14513,12 +14513,6 @@
             ],
             "title": "Preview"
           },
-          "private": {
-            "default": false,
-            "description": "From a private mailbox and not the viewer's: only when it was and who's on the CRM's side of it.",
-            "title": "Private",
-            "type": "boolean"
-          },
           "subject": {
             "anyOf": [
               {

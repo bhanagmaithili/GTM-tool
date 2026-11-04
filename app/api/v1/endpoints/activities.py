@@ -31,7 +31,8 @@ from app.services.tasks import (
     should_queue_deal_task_refresh,
 )
 from app.services.contact_access import get_actionable_contact, get_call_loggable_contact, get_visible_contact
-from app.services.timeline import stub_activity_read
+from app.services.task_signals import ACTIVITIES
+from app.services.timeline import visible_activities
 from gtm.modules.mailboxes import privacy
 
 router = APIRouter(prefix="/activities", tags=["activities"])
@@ -174,6 +175,9 @@ async def list_activities(
         except ValueError:
             # Bad input — ignore the filter rather than 500-ing the dashboard.
             logger.warning("activities.list: invalid since=%r — ignoring", since)
+    # Only the people on an email or in a meeting see it (gtm.modules.mailboxes.privacy).
+    viewer = await privacy.viewer(session, current_user.id)
+    filters.append(privacy.emails_seen(ACTIVITIES, viewer))
     items, total = await repo.list_paginated(
         *filters,
         skip=pagination.skip,
@@ -193,10 +197,8 @@ async def list_activities(
         ).all()
         names = {uid: nm for uid, nm in name_rows}
     reads = []
-    # Others' private mailboxes' mail shows only as a stub (gtm.modules.mailboxes.privacy).
-    private_mailboxes = await privacy.private_users(session)
-    for it in items:
-        read = stub_activity_read(ActivityRead.model_validate(it, from_attributes=True), private_mailboxes, current_user.id)
+    for it in await visible_activities(session, items, viewer):
+        read = ActivityRead.model_validate(it, from_attributes=True)
         nm = names.get(getattr(it, "created_by_id", None))
         if nm:
             read.user_name = nm
@@ -351,9 +353,12 @@ async def get_activity(activity_id: UUID, session: DBSession, _user: CurrentUser
         await get_visible_contact(session, _user, activity.contact_id)
     if activity.deal_id:
         await _ensure_visible_deal(session, _user, activity.deal_id)
-    # Others' private mailboxes' mail shows only as a stub (gtm.modules.mailboxes.privacy).
-    read = ActivityRead.model_validate(activity, from_attributes=True)
-    return stub_activity_read(read, await privacy.private_users(session), _user.id)
+    # Only the people on an email or in a meeting see it (gtm.modules.mailboxes.privacy).
+    if not await visible_activities(session, [activity], await privacy.viewer(session, _user.id)):
+        from app.core.exceptions import NotFoundError
+
+        raise NotFoundError("Activity not found")
+    return activity
 
 
 @router.put("/{activity_id}", response_model=ActivityRead)

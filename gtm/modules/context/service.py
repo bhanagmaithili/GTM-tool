@@ -43,10 +43,10 @@ _TOUCH_TYPES = ("email", "call", "linkedin", "whatsapp", "sms")
 
 _activities = table(
     "activities", column("id", UUID(as_uuid=True)), column("type", String), column("medium", String), column("source", String), column("content", Text), column("ai_summary", Text), column("created_at"), column("created_by_id", UUID(as_uuid=True)),
-    column("contact_id", UUID(as_uuid=True)), column("deal_id", UUID(as_uuid=True)), column("call_outcome", String), column("email_subject", String), column("email_from", String), column("email_to", Text), column("email_cc", Text), column("metadata", JSONB),
+    column("contact_id", UUID(as_uuid=True)), column("deal_id", UUID(as_uuid=True)), column("call_outcome", String), column("email_subject", String), column("email_from", String), column("email_to", Text), column("email_cc", Text), column("email_bcc", Text), column("metadata", JSONB),
 )  # fmt: skip
 _recordings = table("call_recordings", column("contact_id", UUID(as_uuid=True)), column("ai_disposition", String), column("ai_summary", Text), column("created_at"), column("deleted_at"))
-_meetings = table("meetings", column("title", String), column("company_id", UUID(as_uuid=True)), column("scheduled_at"), column("status", String), column("ai_summary", Text), column("is_internal"), column("attendees", JSONB), column("manually_linked", Boolean))
+_meetings = table("meetings", column("title", String), column("deal_id", UUID(as_uuid=True)), column("owner_user_id", UUID(as_uuid=True)), column("synced_by_user_id", UUID(as_uuid=True)), column("company_id", UUID(as_uuid=True)), column("scheduled_at"), column("status", String), column("ai_summary", Text), column("is_internal"), column("attendees", JSONB), column("manually_linked", Boolean))
 AUTOMATIC_MAIL = frozenset({"gmail_sync", "personal_email_sync"})  # mail a sync filed, which can be filed on the wrong deal
 _runs = table("sequence_step_runs", column("activity_id", UUID(as_uuid=True)), column("step_number"))
 
@@ -109,7 +109,7 @@ async def _events(session: AsyncSession, company_id: uuid.UUID) -> list[dict[str
     return [{"name": event.name, "date": _iso(event.date_start), "location": event.location, "role": item.role, "edition_year": item.edition_year, "source_url": item.source_url} for item, event in rows.all()]
 
 
-async def _activity_parts(session: AsyncSession, contact_ids: list[uuid.UUID], deal_ids: list[uuid.UUID], contact_emails: set[str]) -> dict[str, list[dict[str, Any]]]:
+async def _activity_parts(session: AsyncSession, contact_ids: list[uuid.UUID], deal_ids: list[uuid.UUID], contact_emails: set[str], seen_by: privacy.Viewer) -> dict[str, list[dict[str, Any]]]:
     empty: dict[str, list[dict[str, Any]]] = {"touches": [], "replies": [], "calls": []}
     who = [*([_activities.c.contact_id.in_(contact_ids)] if contact_ids else []), *([_activities.c.deal_id.in_(deal_ids)] if deal_ids else [])]
     if not who:
@@ -124,8 +124,8 @@ async def _activity_parts(session: AsyncSession, contact_ids: list[uuid.UUID], d
 
     query = (
         select(_activities, _runs.c.step_number).outerjoin(_runs, _runs.c.activity_id == _activities.c.id).where(or_(*who), or_(_activities.c.type.in_(_TOUCH_TYPES), channel.in_(_TOUCH_TYPES)))
-        # A private mailbox's mail never reaches the AI (gtm.modules.mailboxes.privacy).
-        .where(await privacy.content_kept(session, _activities.c.metadata))
+        # Only mail clearly mapped to the account reaches the AI (gtm.modules.mailboxes.privacy).
+        .where(privacy.emails_seen(_activities, seen_by))
         .order_by(_activities.c.created_at.desc())
     )  # fmt: skip
     rows = await account_check.first_kept(session, query, MAX_TOUCHES, ours)
@@ -160,9 +160,10 @@ async def _drafts(session: AsyncSession, contact_ids: list[uuid.UUID]) -> list[d
     return [{"channel": row.channel, "step_index": row.step_index, "status": row.status, "generated_body": row.generated_body, "final_body": row.body, "edited": row.edited, "approved_at": _iso(row.approved_at), "sent_at": _iso(row.sent_at)} for row in rows]
 
 
-async def _meetings_of(session: AsyncSession, company_id: uuid.UUID) -> list[dict[str, Any]]:
+async def _meetings_of(session: AsyncSession, company_id: uuid.UUID, seen_by: privacy.Viewer) -> list[dict[str, Any]]:
     account = await account_check.load_company(session, company_id)
-    query = select(_meetings).where(_meetings.c.company_id == company_id, _meetings.c.is_internal.is_not(True), func.coalesce(_meetings.c.status, "scheduled") != "cancelled").order_by(_meetings.c.scheduled_at.desc().nulls_last())
+    query = select(_meetings).where(_meetings.c.company_id == company_id, _meetings.c.is_internal.is_not(True), func.coalesce(_meetings.c.status, "scheduled") != "cancelled",
+                                    privacy.meetings_seen(_meetings, seen_by)).order_by(_meetings.c.scheduled_at.desc().nulls_last())
     rows = await account_check.first_kept(session, query, MAX_MEETINGS, lambda r: account.meeting_belongs(r.attendees, r.manually_linked))  # a call linked to the wrong account stays in the data
     return [{"date": _iso(row.scheduled_at), "title": row.title, "summary": row.ai_summary} for row in rows]
 
@@ -181,7 +182,10 @@ async def _build(session: AsyncSession, company: AccountRecord | None, contact: 
     contact_ids = [contact.id] if contact is not None else [person.id for person in people]
     deal_ids = [] if contact is not None else deals
     emails = {person.email.strip().lower() for person in ([contact] if contact is not None else people) if person.email}
-    parts = await _activity_parts(session, contact_ids, deal_ids, emails)
+    # Shared with the team: only clearly mapped mail and meetings reach what the agents write (gtm.modules.mailboxes.privacy).
+    owner = deal or contact or company
+    seen_by = await privacy.for_record(session, getattr(owner, "assigned_to_id", None), getattr(owner, "sdr_id", None)) if owner is not None else privacy.NOBODY
+    parts = await _activity_parts(session, contact_ids, deal_ids, emails, seen_by)
     notes = await stage_notes.for_agents(session, {company.id}) if company is not None else {}
     return {
         "account": await _account(session, company) if company is not None else None,
@@ -196,7 +200,7 @@ async def _build(session: AsyncSession, company: AccountRecord | None, contact: 
         "calls": parts["calls"],
         "engagement": [],
         "stage_notes": notes.get(company.id, []) if company is not None else [],
-        "meetings": await _meetings_of(session, company.id) if company is not None else [],
+        "meetings": await _meetings_of(session, company.id, seen_by) if company is not None else [],
     }
 
 

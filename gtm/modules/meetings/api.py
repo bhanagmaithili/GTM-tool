@@ -13,6 +13,7 @@ from fastapi import APIRouter, BackgroundTasks, Query
 from sqlalchemy import Text, and_, cast, func, or_, select
 
 from gtm.modules.context import service as context_service
+from gtm.modules.mailboxes import privacy
 from gtm.modules.meetings import attendance, notetaker, recordings, repo, vocabulary, work
 from gtm.modules.meetings.levels import suggest_level
 from gtm.modules.meetings.repo import companies, meetings
@@ -25,7 +26,7 @@ from gtm.modules.research import meeting as meeting_prep
 from gtm.modules.research import views as research_views
 from gtm.modules.research.schemas import MeetingPrepView, PrepContext, PrepNotesIn, ResearchRun
 from gtm.platform import workspace
-from gtm.platform.auth import CurrentActor
+from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.db import BackgroundSessions, DbSession
 from gtm.platform.errors import BadRequest, NotFound
 from gtm.platform.picklists import options
@@ -69,7 +70,8 @@ async def list_meetings(
     now = utc_now_naive()
     m = meetings
     # Each workspace lists its own meetings (46.8).
-    scoped = [workspace.mine(m.c.workspace), *([repo.mine(actor.user_id)] if scope == "mine" else [])]
+    # Only the meetings you're in, whoever you are (gtm.modules.mailboxes.privacy).
+    scoped = [workspace.mine(m.c.workspace), privacy.meetings_seen(m, await privacy.viewer(session, actor.user_id)), *([repo.mine(actor.user_id)] if scope == "mine" else [])]
     if internal == "exclude":
         scoped.append(m.c.is_internal.is_not(True))
     elif internal == "only":
@@ -135,7 +137,8 @@ async def list_meetings(
 @router.get("/{meeting_id}", response_model=MeetingDetail)
 async def get_meeting(meeting_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> MeetingDetail:
     """Everything the meeting page shows: who's in the room, the prep, the outcome and the earlier meetings."""
-    row = (await session.execute(repo.base_query().where(meetings.c.id == meeting_id))).first()
+    seen_by = await privacy.viewer(session, actor.user_id)
+    row = (await session.execute(repo.base_query().where(meetings.c.id == meeting_id, privacy.meetings_seen(meetings, seen_by)))).first()
     if row is None:
         raise NotFound("That meeting doesn't exist, or it was deleted.")
     internal = await repo.internal_domains(session)
@@ -156,7 +159,7 @@ async def get_meeting(meeting_id: uuid.UUID, session: DbSession, actor: CurrentA
     anchor = meetings.c.company_id == row.company_id if row.company_id else meetings.c.deal_id == row.deal_id if row.deal_id else None
     earlier = []
     if anchor is not None:
-        query = select(meetings).where(anchor, meetings.c.id != row.id).order_by(meetings.c.scheduled_at.desc().nulls_last()).limit(PREVIOUS * 2)
+        query = select(meetings).where(anchor, meetings.c.id != row.id, privacy.meetings_seen(meetings, seen_by)).order_by(meetings.c.scheduled_at.desc().nulls_last()).limit(PREVIOUS * 2)
         earlier = (await session.execute(query)).all()
         paired = recordings.pair(earlier, internal)
         earlier = [p for p in earlier if not (recordings.is_recording(p) and p.id in paired) and (twin is None or p.id != twin.id)][:PREVIOUS]
@@ -205,15 +208,16 @@ async def _client_check(session: DbSession, row: Any, twin: Any, internal: set[s
     return verdict.why if verdict.joined != attendance.YES else None
 
 
-async def _meeting_exists(session: DbSession, meeting_id: uuid.UUID) -> None:
-    if not await session.scalar(select(meetings.c.id).where(meetings.c.id == meeting_id)):
+async def _meeting_exists(session: DbSession, meeting_id: uuid.UUID, actor: Actor) -> None:
+    """It's there and you're in it: someone else's meeting reads as not there (gtm.modules.mailboxes.privacy)."""
+    if not await session.scalar(select(meetings.c.id).where(meetings.c.id == meeting_id, privacy.meetings_seen(meetings, await privacy.viewer(session, actor.user_id)))):
         raise NotFound("This meeting doesn't exist.")
 
 
 @router.post("/{meeting_id}/ignore", response_model=MeetingHidden)
 async def ignore_meeting(meeting_id: uuid.UUID, body: IgnoreMeetingIn, session: DbSession, actor: CurrentActor) -> MeetingHidden:
     """It stops asking anything of anyone, for everyone, and stays in the account's history. Later meetings of a series come back when the time's up."""
-    await _meeting_exists(session, meeting_id)
+    await _meeting_exists(session, meeting_id, actor)
     await work.ignore(session, meeting_id, actor.user_id, body.span, utc_now_naive())
     await session.commit()
     reason = (await work.reasons(session, [meeting_id]))[meeting_id]
@@ -223,7 +227,7 @@ async def ignore_meeting(meeting_id: uuid.UUID, body: IgnoreMeetingIn, session: 
 @router.delete("/{meeting_id}/ignore", status_code=204)
 async def stop_ignoring_meeting(meeting_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> None:
     """Back on everyone's lists. A customer's call stays off them, as nobody chose that."""
-    await _meeting_exists(session, meeting_id)
+    await _meeting_exists(session, meeting_id, actor)
     await work.stop_ignoring(session, meeting_id, actor.user_id, utc_now_naive())
     await session.commit()
 
@@ -231,7 +235,7 @@ async def stop_ignoring_meeting(meeting_id: uuid.UUID, session: DbSession, actor
 @router.get("/{meeting_id}/agent-research", response_model=AgentResearch)
 async def get_meeting_agent_research(meeting_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> AgentResearch:
     """What the Sourcing Qualifier and the Intent agent found about the meeting's account, as the Deal Assistant is told it. No AI runs here."""
-    row = (await session.execute(select(meetings.c.company_id, meetings.c.deal_id).where(meetings.c.id == meeting_id))).first()
+    row = (await session.execute(select(meetings.c.company_id, meetings.c.deal_id).where(meetings.c.id == meeting_id, privacy.meetings_seen(meetings, await privacy.viewer(session, _actor.user_id))))).first()
     if row is None:
         raise NotFound("This meeting doesn't exist.")
     found = await context_service.research_of(session, row.company_id, row.deal_id, utc_now_naive()) if row.company_id else None
@@ -243,10 +247,10 @@ async def get_meeting_agent_research(meeting_id: uuid.UUID, session: DbSession, 
 
 
 @router.get("/{meeting_id}/prep", response_model=MeetingPrepView)
-async def get_meeting_prep(meeting_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> MeetingPrepView:
+async def get_meeting_prep(meeting_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> MeetingPrepView:
     """The researched prep: why they came, the goal and risk, who's in the room, their situation, pains to test, the agenda,
     discovery mapped to MEDDPICC, the talk track and demo, objections, competition, proof and success; every fact sourced."""
-    await _meeting_exists(session, meeting_id)
+    await _meeting_exists(session, meeting_id, actor)
     return await research_views.meeting(session, meeting_id)
 
 
@@ -254,6 +258,7 @@ async def get_meeting_prep(meeting_id: uuid.UUID, session: DbSession, _actor: Cu
 async def get_meeting_prep_context(meeting_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> PrepContext:
     """What our prep would read about this meeting (who's coming and our history with each, the deal, earlier meetings, the
     account's research, Beacon's knowledge), written as a prompt to take to your own AI. No AI runs here; copying it costs nothing."""
+    await _meeting_exists(session, meeting_id, actor)
     text = await meeting_prep.copy_context(session, meeting_id, actor)
     if text is None:
         raise NotFound("This meeting doesn't exist.")
@@ -264,15 +269,15 @@ async def get_meeting_prep_context(meeting_id: uuid.UUID, session: DbSession, ac
 async def save_meeting_prep_notes(meeting_id: uuid.UUID, body: PrepNotesIn, session: DbSession, actor: CurrentActor) -> MeetingPrepView:
     """Keep your own prep notes for this meeting, pasted from wherever you gathered them. Saving again replaces them; the team
     sees who added them and when."""
-    await _meeting_exists(session, meeting_id)
+    await _meeting_exists(session, meeting_id, actor)
     await prep_notes.save(session, "meeting", actor, body.text, meeting_id=meeting_id)
     return await research_views.meeting(session, meeting_id)
 
 
 @router.delete("/{meeting_id}/prep/notes", response_model=MeetingPrepView)
-async def remove_meeting_prep_notes(meeting_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> MeetingPrepView:
+async def remove_meeting_prep_notes(meeting_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> MeetingPrepView:
     """Take the pasted prep notes off this meeting (they stay on record, hidden)."""
-    await _meeting_exists(session, meeting_id)
+    await _meeting_exists(session, meeting_id, actor)
     await prep_notes.remove(session, "meeting", meeting_id=meeting_id)
     return await research_views.meeting(session, meeting_id)
 
@@ -282,7 +287,7 @@ async def start_meeting_prep(
     meeting_id: uuid.UUID, session: DbSession, actor: CurrentActor, background: BackgroundTasks, sessions: BackgroundSessions
 ) -> ResearchRun:
     """Prepare the meeting (a minute or three: it researches every attendee). A run under way comes back instead of a new one."""
-    await _meeting_exists(session, meeting_id)
+    await _meeting_exists(session, meeting_id, actor)
     await budget.check(session, actor)
     brief, new = await runs.start(session, "meeting", actor.user_id, meeting_id=meeting_id)
     if new:

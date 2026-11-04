@@ -88,9 +88,10 @@ async def test_an_invite_nobody_linked_is_found_by_the_companys_domain_or_title(
     rep = await make_user(db_session, email="rep@beacon.test")
     await make_account(db_session, name="Zellis", domain="zellis.com")
     now = utc_now_naive()
-    await _meeting(db_session, "Catch up", now - timedelta(days=1), attendees=[{"email": "mark@zellis.com"}, {"email": "me@beacon.li"}])
-    await _meeting(db_session, "Zellis workshop", now - timedelta(days=2), attendees=[{"email": "someone@other.example"}])
-    await _meeting(db_session, "Something else", now - timedelta(days=3), attendees=[{"email": "someone@other.example"}])
+    # Nobody linked these, so they're the rep's own calendar's: the rep is on each.
+    await _meeting(db_session, "Catch up", now - timedelta(days=1), attendees=[{"email": "mark@zellis.com"}, {"email": "rep@beacon.test"}])
+    await _meeting(db_session, "Zellis workshop", now - timedelta(days=2), attendees=[{"email": "someone@other.example"}, {"email": "rep@beacon.test"}])
+    await _meeting(db_session, "Something else", now - timedelta(days=3), attendees=[{"email": "someone@other.example"}, {"email": "rep@beacon.test"}])
 
     assert _titles(await _use(_ctx(db_session, rep), "find_meetings", company="Zellis")) == ["Catch up", "Zellis workshop"]
 
@@ -129,7 +130,7 @@ async def test_earlier_meetings_are_only_the_earlier_ones(db_session):
 async def test_with_the_transcript_asked_for_it_is_not_pushed_out_by_the_highlights(db_session):
     rep = await make_user(db_session, email="rep@beacon.test")
     data = {"tldv": {"highlights": {"data": [{"text": "x" * 600}] * 25}, "action_items": ["Send it"], "transcript": {"data": [{"speaker": "Mark", "text": "We  want   payroll."}]}}}
-    meeting = await _meeting(db_session, "Recorded", utc_now_naive() - timedelta(days=1), external_source="tldv", research_data=data)
+    meeting = await _meeting(db_session, "Recorded", utc_now_naive() - timedelta(days=1), external_source="tldv", research_data=data, attendees=[{"email": "mark@zellis.com"}, {"email": "rep@beacon.test"}])
 
     read = await _use(_ctx(db_session, rep), "get_meeting", meeting_id=str(meeting), include_transcript=True)
 
@@ -215,7 +216,7 @@ async def test_a_recording_the_name_cannot_reach_still_counts_for_the_calendar_m
     rep = await make_user(db_session, email="rep@beacon.test")
     zellis = await make_account(db_session, name="Zellis", domain="zellis.com")
     at = utc_now_naive() - timedelta(days=1)
-    people = [{"email": "mark@zellis.co.uk"}]
+    people = [{"email": "mark@zellis.co.uk"}, {"email": "rep@beacon.test"}]
     await _meeting(db_session, "Quarterly demo", at, company_id=zellis, attendees=people)
     await _meeting(db_session, "Untitled recording", at + timedelta(minutes=2), external_source="tldv", attendees=people, research_data={"tldv": {"transcript": {"data": [{"speaker": "Mark", "text": "Hello"}]}, "notes": {"markdownContent": "Payroll first."}}})
 
@@ -254,7 +255,7 @@ async def test_reading_a_meeting_brings_notes_whole_with_commitments(db_session)
 async def test_reading_a_recording_gives_its_transcript_only_when_asked(db_session):
     rep = await make_user(db_session, email="rep@beacon.test")
     data = {"tldv": {"transcript": {"data": [{"speaker": "Mark", "text": "We want payroll first.", "startTime": 0, "endTime": 5}]}}}
-    meeting = await _meeting(db_session, "Recorded", utc_now_naive() - timedelta(days=1), external_source="tldv", research_data=data)
+    meeting = await _meeting(db_session, "Recorded", utc_now_naive() - timedelta(days=1), external_source="tldv", research_data=data, attendees=[{"email": "mark@zellis.com"}, {"email": "rep@beacon.test"}])
     ctx = _ctx(db_session, rep)
 
     assert (await _use(ctx, "get_meeting", meeting_id=str(meeting)))["transcript"] == "available"

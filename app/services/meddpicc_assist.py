@@ -15,6 +15,8 @@ from app.models.company import Company
 from app.models.contact import Contact
 from app.models.deal import Deal, DealContact, MEDDPICC_FIELDS
 from app.models.meeting import Meeting
+from app.services.task_signals import ACTIVITIES
+from app.services.timeline import visible_activities
 from gtm.modules.mailboxes import privacy
 
 MEDDPICC_CONFIDENCE = {"low", "medium", "high"}
@@ -325,6 +327,8 @@ async def generate_meddpicc_assist(session: AsyncSession, deal: Deal) -> dict[st
         for dc, contact in contact_rows
     ]
 
+    # Shared output: built only from clearly mapped emails and meetings (for_record) (gtm.modules.mailboxes.privacy).
+    owner = await privacy.for_record(session, deal.assigned_to_id, deal.sdr_id)
     activity_filters = [Activity.deal_id == deal.id]
     if deal.company_id:
         tldv_ext_ids = (
@@ -332,6 +336,7 @@ async def generate_meddpicc_assist(session: AsyncSession, deal: Deal) -> dict[st
             .where(
                 Meeting.company_id == deal.company_id,
                 Meeting.external_source_id.is_not(None),
+                privacy.meetings_seen(Meeting, owner),
             )
         )
         tldv_transcript_ids = (
@@ -339,6 +344,7 @@ async def generate_meddpicc_assist(session: AsyncSession, deal: Deal) -> dict[st
             .where(
                 Meeting.company_id == deal.company_id,
                 Meeting.external_source_id.is_not(None),
+                privacy.meetings_seen(Meeting, owner),
             )
         )
         activity_filters.append(Activity.external_source_id.in_(tldv_ext_ids))
@@ -347,12 +353,12 @@ async def generate_meddpicc_assist(session: AsyncSession, deal: Deal) -> dict[st
     activity_rows = (
         await session.execute(
             select(Activity)
-            # Private mailboxes' mail never reaches the AI (gtm.modules.mailboxes.privacy).
-            .where(or_(*activity_filters), await privacy.content_kept(session, Activity.event_metadata, None))
+            .where(or_(*activity_filters), privacy.emails_seen(ACTIVITIES, owner))
             .order_by(Activity.created_at.desc())
             .limit(18)
         )
     ).scalars().all()
+    activity_rows = await visible_activities(session, activity_rows, owner)
     activity_signals = [_activity_signal(activity) for activity in activity_rows]
     activity_signals = [signal for signal in activity_signals if signal]
 

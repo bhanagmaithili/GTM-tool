@@ -237,6 +237,7 @@ from zoneinfo import ZoneInfo  # noqa: E402
 
 from gtm.platform.domains import is_test_prospect  # noqa: E402
 from gtm.modules.mailboxes import privacy  # noqa: E402
+from app.services.task_signals import mapped_email_ids, sees_activity  # noqa: E402
 from app.services.metric_definitions import (  # noqa: E402
     EmailSendCounter,
     INSTANTLY_DOMAINS,  # noqa: F401 - re-exported for callers of this module
@@ -1164,6 +1165,8 @@ async def sales_activity_drilldown(
     # Geography, like the dashboard's, is the record's region (a live deal
     # there, or a contact at a company there), whoever owns it.
     rows: list[SalesActivityDrilldownRow] = []
+    # Without a signed-in user (direct calls) nobody's email or meeting is listed.
+    viewer = await privacy.viewer(session, getattr(_user, "id", None))
     activity_has_more = False
     if metric in EMAIL_SEND_METRICS or metric in {"email_replies", "linkedin_reachouts", "total"} | _CALL_METRICS:
         if metric in EMAIL_SEND_METRICS or metric == "email_replies":
@@ -1228,6 +1231,9 @@ async def sales_activity_drilldown(
             advanced_stage_ids=advanced_stage_ids,
         )
         units.sort(key=lambda unit: unit.first.created_at or datetime.min, reverse=True)
+        # Unmapped emails show only to the people on them: counted above, left out of the list (gtm.modules.mailboxes.privacy).
+        mapped = await mapped_email_ids(session, [unit.last for unit in units])
+        units = [unit for unit in units if sees_activity(viewer, unit.last, mapped)]
         activity_has_more = len(units) > offset + limit
         page = units[offset:offset + limit]
         # Bodies and full payloads only for the rows on this page.
@@ -1247,13 +1253,10 @@ async def sales_activity_drilldown(
                 row.id: row.name
                 for row in (await session.execute(select(Company.id, Company.name).where(Company.id.in_(page_company_ids)))).all()
             }
-        # Others' private mailboxes' mail is counted but shown only as a stub (gtm.modules.mailboxes.privacy).
-        private_mailboxes = await privacy.private_users(session)
         for unit in page:
             activity = shown.get(unit.last.id)
             if activity is None:
                 continue
-            content_hidden = privacy.stubbed(activity.event_metadata, private_mailboxes, getattr(_user, "id", None))
             deal = deal_info.get(activity.deal_id)
             contact = contact_info.get(activity.contact_id)
             medium = str(activity.medium or "").strip().lower()
@@ -1282,11 +1285,11 @@ async def sales_activity_drilldown(
                     rep_name=_label_for_rep(unit.rep_id, users)[2],
                     source=activity.source,
                     source_label=_source_label(activity.source),
-                    subject=privacy.STUB if content_hidden else activity.email_subject,
+                    subject=activity.email_subject,
                     direction=direction,
                     from_email=_reported_email_from(activity) or None,
                     to_email=activity.email_to,
-                    email_body=None if content_hidden else activity.content,
+                    email_body=activity.content,
                     call_outcome=activity.call_outcome,
                     call_duration=activity.call_duration,
                     connected=unit.connected if is_call else None,
@@ -1385,6 +1388,9 @@ async def sales_activity_drilldown(
                 if rep_id and row_rep_id != rep_id:
                     continue
                 _meeting_entries.append((meeting, row_rep_id))
+        # Unmapped meetings show only to the people in them: counted, left out of the list (gtm.modules.mailboxes.privacy).
+        mapped_meetings = await privacy.mapped_meetings(session, {entry[0].id for entry in _meeting_entries})
+        _meeting_entries = [entry for entry in _meeting_entries if privacy.sees_meeting(viewer, entry[0], mapped_meetings)]
         _meeting_entries.sort(
             key=lambda entry: _meeting_reporting_timestamp(entry[0], window_end=window_end),
             reverse=True,
