@@ -21,6 +21,7 @@ import { ShortcutsDialog } from "./header/ShortcutsDialog";
 import { NowCard } from "./now/NowCard";
 import { nowHoldsInk, nowState, shownByNow } from "./now/nowState";
 import { buildQueue, dialList } from "./queue/buildQueue";
+import type { DayFilter } from "./queue/dayFilter";
 import { groupQueue } from "./queue/group";
 import { Queue } from "./queue/Queue";
 import { PlanRail } from "./rail/PlanRail";
@@ -68,7 +69,7 @@ export function MyDayPage() {
   const [stepping, setStepping] = useState<TaskItem[] | null>(null);
   const [shortcuts, setShortcuts] = useState(false);
   const [moved, setMoved] = useState(false);
-  const [asked, setAsked] = useState<{ tab: "do" | "approve"; at: number } | null>(null);
+  const [asked, setAsked] = useState<{ filter: DayFilter; at: number } | null>(null);
   const phone = useIsPhone();
   const { ctx, work, actions, windows, following, dial } = useDayActions({
     now,
@@ -134,7 +135,7 @@ export function MyDayPage() {
           tasksHref={tasksHref}
           canAct={canAct}
           alert={<HeaderAlert meId={me?.id} />}
-          onShowTab={(tab) => setAsked({ tab, at: Date.now() })}
+          onFilter={(filter) => setAsked({ filter, at: Date.now() })}
           onNewTask={() => setNewTask(true)}
           onSteps={() => setStepping(steps)}
           onDial={startCalling}
@@ -191,6 +192,7 @@ export function MyDayPage() {
                 nowHoldsInk={phone || nowHoldsInk(state)}
                 upNext={!phone && state.kind === "next" ? state.entry : null}
                 asked={asked}
+                everything={items}
                 moved={moved && !phone}
                 onMoved={() => setMoved(true)}
                 onHelp={() => setShortcuts(true)}

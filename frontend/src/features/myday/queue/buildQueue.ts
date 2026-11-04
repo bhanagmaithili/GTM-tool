@@ -202,7 +202,7 @@ export function buildQueue(input: QueueInput, persona: DayPersona, now: Date): Q
   return rank([...shown, ...bells(input, shown, hides, now)]);
 }
 
-const DUE_KINDS = new Set<QueueKind>(["callback", "step", "commitment", "task"]);
+export const DUE_KINDS = new Set<QueueKind>(["callback", "step", "commitment", "task"]);
 
 /** The queue's side of the sidebar badge: what's due by tonight, each grouped row's members counted one by one. */
 export function dueCount(items: QueueItem[], now: Date): number {

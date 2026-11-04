@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { snoozeTo } from "@/features/tasks/taskDue";
@@ -6,6 +7,7 @@ import { usePreference } from "@/shared/session/preferences";
 import { Button, Segmented } from "@/shared/ui";
 import { anchors } from "./anchors";
 import { dialOf } from "./buildQueue";
+import { FILTER_LABEL, matches, type DayFilter } from "./dayFilter";
 import { groupQueue, isCallGroup, tasksOf, type QueueEntry } from "./group";
 import { partsFor } from "./kinds";
 import type { RowContext } from "./kinds/shared";
@@ -33,18 +35,23 @@ interface Props {
   nowHoldsInk: boolean;
   /** The row in the Now card while it holds that ink: the keys act on it until someone moves through the list. */
   upNext?: QueueEntry | null;
-  /** Set to send the queue to a tab from outside, the header's counts for one. */
-  asked?: { tab: Tab; at: number } | null;
+  /** The header's counts: filter the queue to exactly what was clicked, and bring it into view. */
+  asked?: { filter: DayFilter; at: number } | null;
+  /** Everything, the row in the Now card too, so a filter shows every item its count counts. */
+  everything?: QueueItem[];
   onHelp: () => void;
   onMoved: () => void;
   moved: boolean;
 }
 
 /** One ranked list of what needs this person: approve, decide or do. */
-export function Queue({ items, ctx, tasksHref, nowHoldsInk, upNext, asked, onHelp, onMoved, moved }: Props) {
+export function Queue({ items, ctx, tasksHref, nowHoldsInk, upNext, asked, everything, onHelp, onMoved, moved }: Props) {
   const [stored, setStored] = usePreference<Tab>("myday.queue_tab", "all");
   const [all, setAll] = useState(false);
   const [focusId, setFocusId] = useState<string | null>(null);
+  const [filter, setFilter] = useState<DayFilter | null>(null);
+  const section = useRef<HTMLElement>(null);
+  const filtered = useMemo(() => (filter ? groupQueue((everything ?? items).filter((item) => matches(filter, item, ctx.now))) : null), [filter, everything, items, ctx.now]);
   const entries = useMemo(() => groupQueue(items), [items]);
   const counts = useMemo(() => {
     const out: Record<Tab, number> = { all: entries.length, approve: 0, decide: 0, do: 0 };
@@ -53,7 +60,7 @@ export function Queue({ items, ctx, tasksHref, nowHoldsInk, upNext, asked, onHel
   }, [entries]);
   const shownTabs = TABS.filter((tab) => tab.value === "all" || counts[tab.value] > 0);
   const tab: Tab = counts[stored] ? stored : "all";
-  const visible = tab === "all" ? entries : entries.filter((entry) => entry.verb === tab);
+  const visible = filtered ?? (tab === "all" ? entries : entries.filter((entry) => entry.verb === tab));
   const shown = all ? visible : visible.slice(0, SHOWN);
   const more = visible.length - shown.length;
   const rows = useLeavingRows(shown, entries);
@@ -64,9 +71,16 @@ export function Queue({ items, ctx, tasksHref, nowHoldsInk, upNext, asked, onHel
   const selected = showFocus ? focus : (upNext?.id ?? null);
 
   useEffect(() => {
-    if (asked) setStored(asked.tab);
+    if (!asked) return;
+    setFilter(asked.filter);
+    setAll(true);
+    section.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
     // Only when the header asks again.
   }, [asked?.at]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pickTab = (next: Tab) => {
+    setFilter(null);
+    setStored(next);
+  };
 
   const entryOf = (id: string) => (id === upNext?.id ? upNext : entries.find((one) => one.id === id));
   const itemOf = (id: string) => {
@@ -84,7 +98,7 @@ export function Queue({ items, ctx, tasksHref, nowHoldsInk, upNext, asked, onHel
       },
       onTab: (index) => {
         const next = shownTabs[index];
-        if (next) setStored(next.value);
+        if (next) pickTab(next.value);
       },
       onHelp,
       onCall: (id) => {
@@ -122,12 +136,16 @@ export function Queue({ items, ctx, tasksHref, nowHoldsInk, upNext, asked, onHel
   const intentIndex = { at: 0 };
   const label = ctx.canAct ? "Your queue" : "Their queue";
   return (
-    <section aria-label={label} data-tour="myday-queue" className="flex min-w-0 flex-col gap-3">
+    <section ref={section} aria-label={label} data-tour="myday-queue" className="flex min-w-0 scroll-mt-4 flex-col gap-3">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <h2 className="shrink-0 text-xs font-medium tracking-wide whitespace-nowrap text-fg-subtle uppercase">{label}</h2>
-        {entries.length ? (
+        {filter ? (
+          <Button variant="secondary" size="sm" onClick={() => setFilter(null)} aria-label={`Showing only ${FILTER_LABEL[filter]}. Show everything`}>
+            Only {FILTER_LABEL[filter]} <X aria-hidden />
+          </Button>
+        ) : entries.length ? (
           <div className="max-w-full min-w-0 overflow-x-auto [scrollbar-width:none]" data-tour="myday-queue-tabs">
-            <Segmented label="Show" options={shownTabs.map((one) => ({ value: one.value, label: `${one.label} ${counts[one.value]}` }))} value={tab} onChange={setStored} />
+            <Segmented label="Show" options={shownTabs.map((one) => ({ value: one.value, label: `${one.label} ${counts[one.value]}` }))} value={tab} onChange={pickTab} />
           </div>
         ) : null}
       </div>
@@ -145,7 +163,7 @@ export function Queue({ items, ctx, tasksHref, nowHoldsInk, upNext, asked, onHel
         </ul>
       ) : (
         <p className="text-sm text-fg-muted">
-          Nothing's waiting on you.{" "}
+          {filter ? `Nothing ${FILTER_LABEL[filter]} here. ` : "Nothing's waiting on you. "}
           <Link to={tasksHref} className="text-accent hover:underline">
             All tasks
           </Link>
