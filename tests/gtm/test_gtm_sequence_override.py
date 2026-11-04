@@ -7,6 +7,7 @@ from datetime import date, datetime, timedelta
 import pytest
 from sqlalchemy import select, text
 
+from gtm.modules.outreach import fit_hold
 from gtm.modules.sequences import enroll as enroll_module, manage, rules, service
 from gtm.modules.sequences.models import EnrollmentRecord
 from gtm.platform.auth import Actor
@@ -280,7 +281,9 @@ async def test_an_override_for_something_else_doesnt_survive_the_account_being_s
     await db_session.commit()
     db_session.expire_all()
     enrollment = await db_session.scalar(select(EnrollmentRecord).where(EnrollmentRecord.contact_id == person))
-    assert await rules.stop_now(db_session, enrollment, {}) == "account_disabled"
+    # Not a fit doesn't end the campaign (Rakesh, 4 Nov), but its steps are held: the cool-down override doesn't let them through.
+    assert await rules.stop_now(db_session, enrollment, {}) is None
+    assert (await fit_hold.note_of(db_session, enrollment.id) or "").endswith(fit_hold.NOTE_END)
 
 
 async def test_viewing_as_someone_offers_no_override(api, db_session):

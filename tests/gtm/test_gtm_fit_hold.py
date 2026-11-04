@@ -140,6 +140,27 @@ async def test_skip_closes_the_held_step(db_session, gmail):
     assert draft.status == "skipped" and gmail.sent == []
 
 
+async def test_skip_on_a_held_step_leaves_the_campaign_running_and_the_next_step_is_held_too(db_session, gmail):
+    """Rakesh, 4 Nov: "Don't end a campaign automatically yourself, let the rep end the campaign themselves." """
+    from gtm.modules.outreach import step_actions
+    from tests.gtm.test_gtm_outreach_sending import new_step
+
+    rep, contact, enrollment = await scene(db_session, [new_step(), new_step(1)])
+    draft = await approved(db_session, rep, contact, moment())
+    account = await _not_a_fit(db_session, rep, contact, moment())
+    await tick(db_session, gmail, moment())
+    await step_actions.skip(db_session, rep, draft.id, moment())
+    await db_session.refresh(enrollment)
+    assert enrollment.status == "active" and enrollment.stop_reason is None
+    following = await written(db_session, contact, "Hello again Dana", "One more thing")
+    assert following.id != draft.id and following.step_index == draft.step_index + 1
+    card = await actions.approve(db_session, rep, following.id, moment(days=1))
+    assert (card.status, card.reason_code) == ("held", fit_hold.CODE) and account.name in card.delivery_reason
+    assert (await tick(db_session, gmail, moment(days=1)))["sent"] == 0 and gmail.sent == []
+    shown = await page.build(db_session, rep, None, "UTC", moment(days=1))
+    assert [card.id for card in shown.needs_you] == [following.id]
+
+
 # LinkedIn
 
 
