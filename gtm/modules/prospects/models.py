@@ -79,6 +79,9 @@ class ProspectRecord(Base):
     evidence_url: Mapped[str | None] = mapped_column(Text)
     do_not_contact: Mapped[bool] = mapped_column(Boolean, default=False)
     do_not_contact_reason: Mapped[str | None] = mapped_column(Text)
+    # A LinkedIn message they sent reads as an opt-out (spec 48.3): for a rep to confirm or dismiss, never do not contact by itself.
+    optout_review_at: Mapped[datetime | None] = mapped_column(DateTime)
+    optout_review_text: Mapped[str | None] = mapped_column(Text)
     do_not_contact_at: Mapped[datetime | None] = mapped_column(DateTime)
     prospect_suppressed_until: Mapped[date | None] = mapped_column(Date)
 

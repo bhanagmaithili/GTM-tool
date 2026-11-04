@@ -7,6 +7,7 @@ import { useGetMyMailboxes } from "@/shared/api/generated/mailboxes/mailboxes";
 import { listPushDevices } from "@/shared/lib/push";
 import { Skeleton } from "@/shared/ui";
 import { NeverLogCard } from "@/features/settings/mailboxes/NeverLogCard";
+import { LinkedInHistoryCard } from "@/features/settings/watchtower/LinkedInHistoryCard";
 import type { SectionProps } from "../sectionProps";
 import { SettingsCard } from "../ui/SettingsCard";
 import { PHONES_KEY, connectors, nextStep, type ConnectorKey } from "./connections";
@@ -31,7 +32,7 @@ function summary(ready: number, total: number, next: string | undefined): string
 }
 
 /** Everything the CRM is connected to for you, each with its state and the one thing that fixes it. */
-export function ConnectionsSection(_props: SectionProps) {
+export function ConnectionsSection({ me }: SectionProps) {
   const gmail = useGmailSync();
   const mailboxes = useGetMyMailboxes();
   const phones = useQuery({ queryKey: PHONES_KEY, queryFn: listPushDevices, staleTime: 60_000 });
@@ -75,6 +76,7 @@ export function ConnectionsSection(_props: SectionProps) {
           ))}
         </ul>
       </SettingsCard>
+      <LinkedInHistoryCard mineOnly={me.id} />
       <NeverLogCard everyone={false} canEdit />
     </div>
   );

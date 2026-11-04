@@ -16,6 +16,7 @@ import { IntentCard } from "./IntentCard";
 import { MotionCard } from "./MotionCard";
 import { RatesCard } from "./RatesCard";
 import { ProspectingCard } from "./ProspectingCard";
+import { LinkedInHistoryCard } from "@/features/settings/watchtower/LinkedInHistoryCard";
 import { LinkedInSendCard } from "./LinkedInSendCard";
 import { SalesNavCard } from "./SalesNavCard";
 import { SlotsCard } from "./SlotsCard";
@@ -89,6 +90,7 @@ export function AgentsSection({ me }: SectionProps) {
       <IntentCard />
       <SalesNavCard />
       <LinkedInSendCard />
+      <LinkedInHistoryCard />
       {me.is_admin ? <WatchListCard /> : null}
       <CreditGuards />
       <WindowsCard view={view} onSaved={onSaved} />

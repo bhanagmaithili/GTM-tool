@@ -1,0 +1,121 @@
+{
+  "id": "rep-linkedin-history",
+  "title": "Your LinkedIn history in the CRM",
+  "personas": [
+    "ae",
+    "sdr"
+  ],
+  "feature": "watchtower",
+  "spec_sections": [
+    "48.3"
+  ],
+  "release": "v4.30-li-history",
+  "version": "v4.30-li-history",
+  "duration_min": 1,
+  "sandbox": "settings_rep_v1",
+  "routes": [
+    "/settings/email"
+  ],
+  "summary": "Bring your past LinkedIn conversations with people in the CRM onto their activity, and review anyone who said they weren't interested.",
+  "learned": [
+    "Asking for an import",
+    "What's kept and what's dropped",
+    "Reviewing a possible opt-out"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings/email",
+      "action": "next",
+      "text": "Settings \u2192 Connections has your LinkedIn history import, once your admin has switched it on.",
+      "after": {
+        "update_sandbox": {
+          "set": {
+            "/api/v2/linkedin-history": {
+              "enabled": true,
+              "can_manage": false,
+              "reps": [
+                {
+                  "user": {
+                    "id": "00000000-0000-4000-8000-0000000000c1",
+                    "name": "You"
+                  },
+                  "last": null,
+                  "test_items": 0
+                }
+              ],
+              "opt_outs": []
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "s2",
+      "target": "linkedin-history",
+      "action": "next",
+      "text": "Import history asks Watchtower to read your latest 100 conversations. It goes slowly, in your working hours, and only from your own LinkedIn.",
+      "after": {
+        "update_sandbox": {
+          "set": {
+            "/api/v2/linkedin-history": {
+              "enabled": true,
+              "can_manage": false,
+              "reps": [
+                {
+                  "user": {
+                    "id": "00000000-0000-4000-8000-0000000000c1",
+                    "name": "You"
+                  },
+                  "last": {
+                    "id": "00000000-0000-4000-8000-0000000000d1",
+                    "test": false,
+                    "status": "done",
+                    "requested_at": "2026-11-04T09:00:00Z",
+                    "requested_by": null,
+                    "batches_in": 10,
+                    "batches_total": 10,
+                    "conversations": 100,
+                    "matched": 20,
+                    "unmatched": 80,
+                    "imported": 41,
+                    "duplicates": 0,
+                    "flagged": 1,
+                    "stop_reason": null,
+                    "stop_detail": null,
+                    "last_at": "2026-11-04T11:00:00Z",
+                    "done_at": "2026-11-04T11:00:00Z"
+                  },
+                  "test_items": 0
+                }
+              ],
+              "opt_outs": [
+                {
+                  "prospect": {
+                    "id": "00000000-0000-4000-8000-0000000000e1",
+                    "name": "Dana Lee"
+                  },
+                  "account": "Kyriba",
+                  "text": "Not interested right now, thanks.",
+                  "flagged_at": "2026-11-04T11:00:00Z"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "s3",
+      "target": "linkedin-history-rep",
+      "action": "next",
+      "text": "Only conversations with people already in the CRM are kept, on their activity and their account's. The others are counted and dropped: nothing about them is stored. No tasks, drafts or campaign changes come of it."
+    },
+    {
+      "id": "s4",
+      "target": "linkedin-history-optouts",
+      "action": "next",
+      "text": "Someone who told you they weren't interested shows here. Nothing changes until you confirm: then they're do not contact and their campaigns end. Dismiss if they didn't mean it."
+    }
+  ]
+}

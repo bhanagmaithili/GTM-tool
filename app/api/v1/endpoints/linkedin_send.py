@@ -5,12 +5,16 @@ Each one takes Watchtower's own token, not a CRM session, and that token opens n
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, Query, status
+from fastapi import APIRouter, Depends, Header, Query, Request, status
+from fastapi.responses import JSONResponse
 
 from app.core.dependencies import DBSession, DirectUser
 from app.core.exceptions import UnauthorizedError
 from gtm.modules.linkedin_send import events, health, queue, tokens, verify, views
 from gtm.modules.linkedin_send.schemas import SendAck, SendConfig, SendEvents, SendEventsResult, SendHealth, SendQueue, SendToken
+from gtm.modules.linkedin_history import runs as history
+from gtm.modules.linkedin_history.schemas import HistoryBatch, HistoryBatchResult, HistoryConfig, HistoryError
+from gtm.modules.linkedin_history.vocabulary import MAX_BODY_BYTES
 from gtm.modules.linkedin_watch import engage, posts, testmode
 from gtm.modules.linkedin_watch.schemas import EngageAck, EngageAcked, EngageChecks, WatchedProfiles, WatchResults, WatchResultsTaken
 from gtm.modules.watchtower.matching import when
@@ -112,3 +116,38 @@ async def linkedin_health(body: SendHealth, session: DBSession, rep_id: RepId) -
     now = utc_now_naive()
     await health.report(session, rep_id, body.type, body.detail, when(body.at, now), now)
     await session.commit()
+
+
+# LinkedIn history import (spec 48.3, the contract Claude confirmed for Watchtower 0.3.7). Refusals carry a code Watchtower acts on.
+def _refused(refused: history.Refused) -> JSONResponse:
+    return JSONResponse(status_code=refused.status, content={"code": refused.code, "detail": refused.detail})
+
+
+@router.get("/linkedin/history-config", response_model=HistoryConfig)
+async def linkedin_history_config(session: DBSession, rep_id: RepId) -> HistoryConfig:
+    """Whether to import, and the open request's run. With no run, Watchtower never starts."""
+    return await history.config_for(session, rep_id)
+
+
+@router.post("/linkedin/history/request", response_model=HistoryConfig, responses={403: {"model": HistoryError}})
+async def linkedin_history_request(session: DBSession, rep_id: RepId):
+    """The popup's Import history now: the rep's own request, or the one already open."""
+    try:
+        await history.request(session, rep_id, rep_id, utc_now_naive())
+    except history.Refused as refused:
+        return _refused(refused)
+    return await history.config_for(session, rep_id)
+
+
+@router.post(
+    "/linkedin/history", response_model=HistoryBatchResult,
+    responses={code: {"model": HistoryError} for code in (403, 409, 413, 426)},
+)  # fmt: skip
+async def linkedin_history_batch(body: HistoryBatch, request: Request, session: DBSession, rep_id: RepId, x_beacon_client: str | None = Header(default=None)):
+    """One batch of up to 10 conversations. Only people already in the CRM are kept; the rest are counted and dropped."""
+    if int(request.headers.get("content-length") or 0) > MAX_BODY_BYTES:
+        return _refused(history.Refused(413, "too_large", "A batch can be at most 2 MB."))
+    try:
+        return await history.take_in(session, rep_id, body, x_beacon_client, utc_now_naive())
+    except history.Refused as refused:
+        return _refused(refused)
