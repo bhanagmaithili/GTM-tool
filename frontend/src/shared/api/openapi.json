@@ -5137,6 +5137,31 @@
         "title": "AssignAccounts",
         "type": "object"
       },
+      "AssignSdr": {
+        "properties": {
+          "ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Ids",
+            "type": "array"
+          },
+          "sdr_id": {
+            "format": "uuid",
+            "title": "Sdr Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ids",
+          "sdr_id"
+        ],
+        "title": "AssignSdr",
+        "type": "object"
+      },
       "AssignmentWindow": {
         "properties": {
           "closes_on": {
@@ -5882,6 +5907,16 @@
             ],
             "title": "Assigned At"
           },
+          "assigned_sdr": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "company_id": {
             "anyOf": [
               {
@@ -6039,6 +6074,16 @@
             "type": "string"
           },
           "suggested_ae": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "suggested_sdr": {
             "anyOf": [
               {
                 "$ref": "#/components/schemas/PersonRef"
@@ -28995,6 +29040,20 @@
         "title": "NotificationsOverview",
         "type": "object"
       },
+      "Nudged": {
+        "properties": {
+          "told": {
+            "description": "How many of the account's AE and SDR were told. 0 when they were told about it today already.",
+            "title": "Told",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "told"
+        ],
+        "title": "Nudged",
+        "type": "object"
+      },
       "Objection": {
         "properties": {
           "objection": {
@@ -48950,6 +49009,12 @@
             "title": "Offset",
             "type": "integer"
           },
+          "sent": {
+            "default": 0,
+            "description": "Signals assigned from the list in the last 7 days.",
+            "title": "Sent",
+            "type": "integer"
+          },
           "total": {
             "title": "Total",
             "type": "integer"
@@ -48971,6 +49036,28 @@
       },
       "TriageRow": {
         "properties": {
+          "account_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The CRM account it's on: with nobody on it while waiting, or its owners once assigned.",
+            "title": "Account Name"
+          },
+          "ae": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "company_id": {
             "anyOf": [
               {
@@ -49070,6 +49157,16 @@
             ],
             "title": "Person Url"
           },
+          "sdr": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "source": {
             "title": "Source",
             "type": "string"
@@ -49095,6 +49192,27 @@
               }
             ],
             "title": "Strength"
+          },
+          "suggested_ae": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Waiting rows only: the account's own AE, or who'd get it from the backlog."
+          },
+          "suggested_sdr": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "title": {
             "anyOf": [
@@ -74581,6 +74699,48 @@
         ]
       }
     },
+    "/api/v2/sourcing/backlog/assign-sdr": {
+      "post": {
+        "description": "Give these an SDR, before or after their AE. The account's SDR is written, with its prospects, and the SDR told within a minute of there being an account.",
+        "operationId": "assign_sourced_accounts_sdr",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignSdr"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Assign Sourced Accounts Sdr",
+        "tags": [
+          "sourcing"
+        ]
+      }
+    },
     "/api/v2/sourcing/backlog/dismiss": {
       "post": {
         "operationId": "dismiss_sourced_accounts",
@@ -78446,7 +78606,7 @@
     },
     "/api/v2/watchtower/triage": {
       "get": {
-        "description": "New account candidates from Signado, or Sales Navigator signals that match nothing.",
+        "description": "New account candidates from Signado, Sales Navigator signals that match nothing, or what was assigned from them this week.",
         "operationId": "list_signal_triage",
         "parameters": [
           {
@@ -78457,7 +78617,8 @@
               "default": "candidate",
               "enum": [
                 "candidate",
-                "unmatched"
+                "unmatched",
+                "sent"
               ],
               "title": "Which",
               "type": "string"
@@ -78517,7 +78678,7 @@
     },
     "/api/v2/watchtower/triage/{signal_id}/attach": {
       "post": {
-        "description": "Add as account's last step: moves a new account candidate onto its account. 404 \"Not in the CRM yet.\" until the company's been added.",
+        "description": "Moves a waiting signal onto its account: for Add as account (add), or Assign before (place) and after (assign) it writes the owners.\n404 \"Not in the CRM yet.\" until the company's been added.",
         "operationId": "attach_signal_triage",
         "parameters": [
           {
@@ -78527,6 +78688,21 @@
             "schema": {
               "format": "uuid",
               "title": "Signal Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "step",
+            "required": false,
+            "schema": {
+              "default": "add",
+              "enum": [
+                "add",
+                "place",
+                "assign"
+              ],
+              "title": "Step",
               "type": "string"
             }
           }
@@ -78590,6 +78766,50 @@
           }
         },
         "summary": "Dismiss Signal Triage",
+        "tags": [
+          "watchtower"
+        ]
+      }
+    },
+    "/api/v2/watchtower/triage/{signal_id}/nudge": {
+      "post": {
+        "description": "Tell the account's AE and SDR to look at this signal. Once a day each.",
+        "operationId": "nudge_signal_owners",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "signal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Signal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Nudged"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Nudge Signal Owners",
         "tags": [
           "watchtower"
         ]

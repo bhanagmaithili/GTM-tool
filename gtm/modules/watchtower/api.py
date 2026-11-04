@@ -6,7 +6,7 @@ import uuid
 from fastapi import APIRouter, status
 
 from gtm.modules.watchtower import config, queue, triage
-from gtm.modules.watchtower.schemas import Attached, Calibration, CalibrationUpload, FillResult, SalesNavOverview, SalesNavPersonChange, SalesNavSettings, TriagePage
+from gtm.modules.watchtower.schemas import Attached, Calibration, Nudged, CalibrationUpload, FillResult, SalesNavOverview, SalesNavPersonChange, SalesNavSettings, TriagePage
 from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Forbidden
@@ -74,16 +74,24 @@ async def fill_salesnav_queues(session: DbSession, actor: CurrentActor) -> FillR
 
 @router.get("/triage", response_model=TriagePage)
 async def list_signal_triage(session: DbSession, actor: CurrentActor, paging: Paging, which: triage.TriageList = "candidate") -> TriagePage:
-    """New account candidates from Signado, or Sales Navigator signals that match nothing."""
+    """New account candidates from Signado, Sales Navigator signals that match nothing, or what was assigned from them this week."""
     _require_review(actor)
-    return await triage.listed(session, which, paging.limit, paging.offset)
+    return await triage.listed(session, which, paging.limit, paging.offset, utc_now_naive())
 
 
 @router.post("/triage/{signal_id}/attach", response_model=Attached)
-async def attach_signal_triage(signal_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> Attached:
-    """Add as account's last step: moves a new account candidate onto its account. 404 "Not in the CRM yet." until the company's been added."""
+async def attach_signal_triage(signal_id: uuid.UUID, session: DbSession, actor: CurrentActor, step: triage.AttachStep = "add") -> Attached:
+    """Moves a waiting signal onto its account: for Add as account (add), or Assign before (place) and after (assign) it writes the owners.
+    404 "Not in the CRM yet." until the company's been added."""
     _require_review(actor)
-    return await triage.attach(session, signal_id)
+    return await triage.attach(session, signal_id, utc_now_naive(), step=step, by=actor.name)
+
+
+@router.post("/triage/{signal_id}/nudge", response_model=Nudged)
+async def nudge_signal_owners(signal_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> Nudged:
+    """Tell the account's AE and SDR to look at this signal. Once a day each."""
+    _require_review(actor)
+    return await triage.nudge(session, signal_id, actor.name, utc_now_naive())
 
 
 @router.post("/triage/{signal_id}/dismiss", status_code=status.HTTP_204_NO_CONTENT)

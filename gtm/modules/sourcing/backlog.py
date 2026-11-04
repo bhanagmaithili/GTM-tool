@@ -6,7 +6,6 @@ belong to the classic app, so the tick does those right after (``pending_assignm
 from __future__ import annotations
 
 import uuid
-from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from typing import Any
 
@@ -17,6 +16,7 @@ from gtm.modules.accounts import repo as accounts_repo
 from gtm.modules.accounts import service as accounts_service
 from gtm.modules.accounts import not_a_fit
 from gtm.modules.accounts.models import AccountRecord
+from gtm.modules.deals import owners as deal_owners
 from gtm.modules.intent import alerts as intent_alerts
 from gtm.modules.outreach import campaign as outreach_campaign
 from gtm.modules.partner_accounts import sourcing as partner_sourcing
@@ -25,7 +25,7 @@ from gtm.modules.plan.calendar import quarter_of
 from gtm.modules.prospect_runs import queueing as prospect_queueing
 from gtm.modules.prospect_runs import readiness as prospect_readiness
 from gtm.modules.prospects.models import ProspectRecord
-from gtm.modules.sourcing import past_context
+from gtm.modules.sourcing import owner_suggestions, past_context
 from gtm.modules.sourcing import settings as sourcing_settings
 from gtm.modules.sourcing.models import SourcingAccountRecord
 from gtm.modules.sourcing.queue_fields import latest_signals
@@ -55,32 +55,7 @@ def _listed(section: str, statuses: tuple[str, ...]) -> Any:
     return (_a.section == section, _a.is_test.is_(False), _a.status.in_(statuses), _a.company_id.is_(None) | _a.company_id.not_in(parked))
 
 
-@dataclass
-class _Suggester:
-    """Who a backlog account could go to: its company's AE if it has one, else whoever has the fewest. Each suggestion counts, so a list shares out evenly."""
-
-    people: dict[uuid.UUID, str]
-    load: dict[uuid.UUID, int]
-    owners: dict[uuid.UUID, uuid.UUID | None] = field(default_factory=dict)
-
-    def next_for(self, row: Any) -> PersonRef | None:
-        owner = self.owners.get(row.company_id) if row.company_id else None
-        chosen = owner if owner in self.people else (min(self.people, key=lambda person: (self.load.get(person, 0), self.people[person].lower())) if self.people else None)
-        if chosen is None:
-            return None
-        self.load[chosen] = self.load.get(chosen, 0) + 1
-        return PersonRef(id=chosen, name=self.people[chosen])
-
-
-async def _suggester(session: AsyncSession, rows: list[Any]) -> _Suggester:
-    people = dict((await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.role == "ae", UserRecord.is_active.is_(True)))).tuples().all())
-    load = dict((await session.execute(select(_a.assigned_ae_id, func.count()).where(_a.status == "assigned", _a.assigned_ae_id.is_not(None)).group_by(_a.assigned_ae_id))).tuples().all())
-    company_ids = {row.company_id for row in rows if row.company_id}
-    owners = dict((await session.execute(select(AccountRecord.id, AccountRecord.assigned_to_id).where(AccountRecord.id.in_(company_ids)))).tuples().all()) if company_ids else {}
-    return _Suggester(people, load, owners)
-
-
-def _row_view(row: SourcingAccountRecord, today: date, suggested: PersonRef | None, names: dict[uuid.UUID, str], states: dict[uuid.UUID, prospect_readiness.Readiness], companies: dict[uuid.UUID, Any], returning: set[uuid.UUID]) -> BacklogRow:
+def _row_view(row: SourcingAccountRecord, today: date, suggested: tuple[PersonRef | None, PersonRef | None], names: dict[uuid.UUID, str], states: dict[uuid.UUID, prospect_readiness.Readiness], companies: dict[uuid.UUID, Any], returning: set[uuid.UUID]) -> BacklogRow:
     research = row.research if isinstance(row.research, dict) else {}
     since = (row.backlog_at or row.created_at)
     state = states.get(row.company_id) if row.company_id else None
@@ -88,8 +63,9 @@ def _row_view(row: SourcingAccountRecord, today: date, suggested: PersonRef | No
     return BacklogRow(
         id=row.id, section=row.section, motion=row.motion, domain=row.domain, company_name=row.company_name, company_id=row.company_id, status=row.status, tier=row.tier,
         icp_fit=row.icp_fit, intent=row.intent, intent_trend=row.intent_trend, latest_signals=latest_signals(research)[:_SIGNALS_SHOWN],
-        days_in_backlog=(today - since.date()).days if since else None, suggested_ae=suggested,
+        days_in_backlog=(today - since.date()).days if since else None, suggested_ae=suggested[0], suggested_sdr=suggested[1],
         assigned_ae=PersonRef(id=row.assigned_ae_id, name=names.get(row.assigned_ae_id, "Someone")) if row.assigned_ae_id else None, assigned_at=row.assigned_at,
+        assigned_sdr=PersonRef(id=row.assigned_sdr_id, name=names.get(row.assigned_sdr_id, "Someone")) if row.assigned_sdr_id else None,
         snoozed_until=row.snoozed_until, dismissed_reason=row.dismissed_reason, high_intent=row.high_intent, returning=row.id in returning,
         contacts_ready=state.ready if state else 0, contacts_pending=state.pending if state else 0, contacts_thin=bool(company is not None and company.prospected_at and state and not state.complete),
         contacts_state=(company.prospect_state if company is not None else None) or "waiting",
@@ -109,13 +85,20 @@ async def list_backlog(session: AsyncSession, section: str, view: BacklogView, s
         "company": (func.lower(_a.company_name),),
     }
     rows = list((await session.scalars(select(_a).where(*conditions).order_by(*orders[sort], func.lower(_a.company_name), _a.id).limit(limit).offset(offset))).all())
-    ae_ids = {row.assigned_ae_id for row in rows if row.assigned_ae_id}
+    ae_ids = {who for row in rows for who in (row.assigned_ae_id, row.assigned_sdr_id) if who}
     names = dict((await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_(ae_ids)))).tuples().all()) if ae_ids else {}
-    suggester = await _suggester(session, rows) if view in ("unassigned", "snoozed") else None
+    suggester = await owner_suggestions.suggester(session, [row.company_id for row in rows]) if view in ("unassigned", "snoozed") else None
     states = await prospect_readiness.for_companies(session, [row.company_id for row in rows])
     companies = {company.id: company for company in (await session.scalars(select(AccountRecord).where(AccountRecord.id.in_(states.keys())))).all()} if states else {}
     returning = await past_context.with_history(session, [row.id for row in rows])
-    return [_row_view(row, today, suggester.next_for(row) if suggester else None, names, states, companies, returning) for row in rows], total
+    return [_row_view(row, today, _pair(suggester, row), names, states, companies, returning) for row in rows], total
+
+
+def _pair(suggester: owner_suggestions.Suggester | None, row: SourcingAccountRecord) -> tuple[PersonRef | None, PersonRef | None]:
+    if suggester is None:
+        return None, None
+    ae = suggester.next_for(row)
+    return ae, suggester.sdr_for(row.company_id, ae)
 
 
 def _evidence_url(payload: dict[str, Any]) -> str | None:
@@ -135,7 +118,7 @@ async def action_items(session: AsyncSession, section: str, today: date) -> list
     rows = list((await session.scalars(select(_a).where(*_needs_owner(section)).order_by(rank_expression().desc(), func.lower(_a.company_name)))).all())
     # Deals belong to sales; a hot one with no active owner would otherwise reach nobody.
     deals = await intent_alerts.unowned_deal_alerts(session, today) if section == "sales" else []
-    suggester = await _suggester(session, [*rows, *(deal for _, deal in deals)])
+    suggester = await owner_suggestions.suggester(session, [item.company_id for item in [*rows, *(deal for _, deal in deals)]])
     found = []
     for row in rows:
         payload = row.high_intent_payload if isinstance(row.high_intent_payload, dict) else {}
@@ -238,6 +221,22 @@ async def assign(session: AsyncSession, actor: Actor, allowed: set[str], ids: li
     return outcome
 
 
+async def assign_sdr(session: AsyncSession, allowed: set[str], ids: list[uuid.UUID], sdr_id: uuid.UUID, now: datetime) -> Outcome:
+    """Annie's Assign SDR, next to Assign AE. Unassigned or assigned alike: it changes only the SDR, never the AE or the status."""
+    sdr = await session.get(UserRecord, sdr_id)
+    if sdr is None or not sdr.is_active or sdr.role not in deal_owners.CAN_OWN:
+        raise Unprocessable("That person isn't an active teammate who can be an SDR.")
+    outcome = Outcome()
+    for row in await locked_rows(session, allowed, ids):
+        if row.section == "partner" or row.status == "dismissed":
+            outcome.skipped.append({"company": row.company_name, "reason": "Partner accounts have their own owners" if row.section == "partner" else "Dismissed"})
+            continue
+        row.assigned_sdr_id, row.sdr_synced_at, row.updated_at = sdr_id, None, now
+        outcome.changed += 1
+    await session.commit()
+    return outcome
+
+
 async def snooze(session: AsyncSession, allowed: set[str], ids: list[uuid.UUID], until: date, today: date, now: datetime) -> Outcome:
     if until <= today:
         raise Unprocessable("Snooze until a day in the future.")
@@ -282,4 +281,11 @@ async def pending_assignments(session: AsyncSession, limit: int = 50) -> list[So
     """
     return list((await session.scalars(
         select(_a).where(_a.status == "assigned", _a.section != "partner", _a.assign_synced_at.is_(None), _a.company_id.is_not(None), _a.assigned_ae_id.is_not(None)).order_by(_a.assigned_at).limit(limit).with_for_update(skip_locked=True)
+    )).all())  # fmt: skip
+
+
+async def pending_sdr_assignments(session: AsyncSession, limit: int = 50) -> list[SourcingAccountRecord]:
+    """Rows whose chosen SDR the account doesn't have yet. One with no account waits until assigning creates it."""
+    return list((await session.scalars(
+        select(_a).where(_a.assigned_sdr_id.is_not(None), _a.sdr_synced_at.is_(None), _a.section != "partner", _a.company_id.is_not(None)).order_by(_a.updated_at).limit(limit).with_for_update(skip_locked=True)
     )).all())  # fmt: skip

@@ -4,19 +4,37 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/shared/ui";
 import { SignalsTab } from "./SignalsTab";
 
-const api = vi.hoisted(() => ({ which: [] as string[], items: [] as unknown[], dismiss: vi.fn(async () => undefined), attach: vi.fn(), add: vi.fn(async () => ({})) }));
+const api = vi.hoisted(() => ({
+  which: [] as string[],
+  items: [] as unknown[],
+  dismiss: vi.fn(async () => undefined),
+  attach: vi.fn(),
+  add: vi.fn(async () => ({})),
+  assign: vi.fn(async () => ({})),
+  nudge: vi.fn(async () => ({ told: 2 })),
+}));
 
 vi.mock("@tanstack/react-query", async (load) => ({ ...(await load<object>()), useQueryClient: () => ({ invalidateQueries: vi.fn() }) }));
 vi.mock("@/shared/api/generated/watchtower/watchtower", () => ({
   useListSignalTriage: (params: { which: string }) => {
     api.which.push(params.which);
-    return { data: { items: api.items, total: api.items.length, candidates: 2, unmatched: 1 }, isLoading: false, error: null };
+    return { data: { items: api.items, total: api.items.length, candidates: 2, unmatched: 1, sent: 4 }, isLoading: false, error: null };
   },
   dismissSignalTriage: api.dismiss,
   attachSignalTriage: api.attach,
+  nudgeSignalOwners: api.nudge,
   getListSignalTriageQueryKey: () => ["triage"],
 }));
 vi.mock("@/shared/api/legacyAccounts", () => ({ addAccount: api.add }));
+vi.mock("@/shared/api/legacy", () => ({ assignAccount: api.assign }));
+vi.mock("@/shared/api/generated/team/team", () => ({
+  useListTeamMembers: () => ({
+    data: [
+      { id: "u-ae", name: "Pravalika", role: "ae" },
+      { id: "u-sdr", name: "Sandeep", role: "sdr" },
+    ],
+  }),
+}));
 vi.mock("@/shared/ui", async (load) => ({ ...(await load<object>()), toast: { success: vi.fn(), error: vi.fn() } }));
 
 const lead = { id: "s1", source: "signado", person: "Jane Doe", person_url: "https://linkedin.com/in/jane", title: "VP Services", company_name: "NewCo", domain: "newco.io", type: "comment", detail: "Great post", monitor: "Rocketlane", source_url: "javascript:alert(1)", created_at: "2026-10-29T10:00:00" };
@@ -36,6 +54,8 @@ describe("Signals tab", () => {
     api.dismiss.mockClear();
     api.attach.mockReset();
     api.add.mockClear();
+    api.assign.mockClear();
+    api.nudge.mockClear();
   });
 
   it("adds a candidate's company the usual way when it isn't in the CRM, then moves the signal onto it", async () => {
@@ -68,12 +88,40 @@ describe("Signals tab", () => {
     expect(screen.queryByRole("link", { name: "See it" })).toBeNull();
   });
 
-  it("counts both lists, opens on candidates and switches", () => {
+  it("counts the three lists, opens on candidates and switches", () => {
     show();
     expect(api.which[api.which.length - 1]).toBe("candidate");
     expect(screen.getByRole("radio", { name: "New account candidates (2)" })).toBeTruthy();
     fireEvent.click(screen.getByRole("radio", { name: "Unmatched (1)" }));
     expect(api.which[api.which.length - 1]).toBe("unmatched");
+    fireEvent.click(screen.getByRole("radio", { name: "Assigned (4)" }));
+    expect(api.which[api.which.length - 1]).toBe("sent");
+  });
+
+  it("puts the signal on its account, assigns the suggested AE and SDR, then sends it to them", async () => {
+    api.items = [{ ...lead, source: "salesnav", suggested_ae: { id: "u-ae", name: "Pravalika" }, suggested_sdr: { id: "u-sdr", name: "Sandeep" } }];
+    api.attach.mockResolvedValue({ account_id: "a1", account_name: "NewCo", moved: 1 });
+    show();
+    fireEvent.click(screen.getByRole("radio", { name: "Unmatched (1)" }));
+    expect(screen.getByText("AE: Pravalika")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Assign" }));
+    const buttons = screen.getAllByRole("button", { name: "Assign" });
+    fireEvent.click(buttons[buttons.length - 1]);
+    await waitFor(() => expect(api.attach).toHaveBeenCalledWith("s1", { step: "assign" }));
+    expect(api.attach).toHaveBeenNthCalledWith(1, "s1", { step: "place" });
+    expect(api.assign).toHaveBeenCalledWith("a1", "ae", "u-ae");
+    expect(api.assign).toHaveBeenCalledWith("a1", "sdr", "u-sdr");
+    expect(api.add).not.toHaveBeenCalled();
+  });
+
+  it("shows who an assigned signal went to and nudges them", async () => {
+    api.items = [{ ...lead, company_id: "a1", account_name: "NewCo", ae: { id: "u-ae", name: "Pravalika" }, sdr: { id: "u-sdr", name: "Sandeep" } }];
+    show();
+    fireEvent.click(screen.getByRole("radio", { name: "Assigned (4)" }));
+    expect(screen.getByText("SDR: Sandeep")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Dismiss" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Nudge" }));
+    await waitFor(() => expect(api.nudge).toHaveBeenCalledWith("s1"));
   });
 
   it("dismisses a row", async () => {

@@ -3,8 +3,8 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { resolveIntentAlert, snoozeIntentAlert } from "@/shared/api/generated/intent/intent";
-import { assignSourcedAccounts, dismissSourcedAccounts, snoozeSourcedAccounts } from "@/shared/api/generated/sourcing/sourcing";
-import type { ActionItem, ReviewResult } from "@/shared/api/generated/model";
+import { assignSourcedAccounts, assignSourcedAccountsSdr, dismissSourcedAccounts, snoozeSourcedAccounts } from "@/shared/api/generated/sourcing/sourcing";
+import type { ActionItem, PersonRef, ReviewResult } from "@/shared/api/generated/model";
 import { useListTeamMembers } from "@/shared/api/generated/team/team";
 import { isApiError } from "@/shared/api/http";
 import { updateDeal } from "@/shared/api/legacy";
@@ -70,6 +70,46 @@ export function AssignButton({ ids, dealId, label, variant, onDone }: { ids: str
   );
 }
 
+/** Annie's Assign SDR, next to Assign AE. It changes only the SDR: the account takes them within a minute of there being one, with its prospects. */
+export function AssignSdrButton({ ids, suggested, variant, tour, onDone }: { ids: string[]; suggested?: PersonRef | null; variant?: "primary"; tour?: string; onDone: () => void }) {
+  const { data: team } = useListTeamMembers({ query: { staleTime: FIVE_MINUTES } });
+  const refresh = useRefreshSourcing();
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const assign = async (sdrId: string | null) => {
+    setOpen(false);
+    if (!sdrId) return;
+    setBusy(true);
+    try {
+      const name = team?.find((member) => member.id === sdrId)?.name ?? "The SDR";
+      reportResult(await assignSourcedAccountsSdr({ ids, sdr_id: sdrId }), (count) => `${name} is the SDR on ${plural(count)}`);
+      onDone();
+      refresh();
+    } catch (error) {
+      reportError(error, "Couldn't assign the SDR");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button size="sm" variant={variant} disabled={busy} data-tour={tour}>
+          Assign SDR
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent side="top" className="w-60">
+        {suggested ? (
+          <Button size="sm" variant="secondary" className="mb-2 w-full" onClick={() => void assign(suggested.id)}>
+            Suggested: {suggested.name}
+          </Button>
+        ) : null}
+        <PersonPicker people={team} preferRole="sdr" allowUnassigned={false} onPick={(sdrId) => void assign(sdrId)} />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 function WaitingDialog({ message, onClose, onAnyway }: { message: string | null; onClose: () => void; onAnyway: () => void }) {
   return (
     <Dialog
@@ -94,11 +134,12 @@ function WaitingDialog({ message, onClose, onAnyway }: { message: string | null;
 export type SetAside = "snooze" | "dismiss";
 
 /** Assign, Snooze and Dismiss right on the row, as Account Research has its decisions. The checkboxes still do the same in bulk. */
-export function BacklogRowActions({ id, onSetAside, onDone }: { id: string; onSetAside: (kind: SetAside) => void; onDone: () => void }) {
+export function BacklogRowActions({ id, suggestedSdr, tour, onSetAside, onDone }: { id: string; suggestedSdr?: PersonRef | null; tour?: string; onSetAside: (kind: SetAside) => void; onDone: () => void }) {
   // The picker opens in a portal, but its clicks still bubble through React to the row.
   return (
     <span className="flex items-center gap-1" data-row-action onClick={(event) => event.stopPropagation()}>
       <AssignButton ids={[id]} label="Assign to AE" onDone={onDone} />
+      <AssignSdrButton ids={[id]} suggested={suggestedSdr} tour={tour} onDone={onDone} />
       <Button size="sm" variant="ghost" onClick={() => onSetAside("snooze")}>
         Snooze
       </Button>

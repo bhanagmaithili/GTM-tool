@@ -130,9 +130,9 @@ async def test_add_as_account_moves_the_candidate_onto_it_and_refuses_do_not_tar
     await signado_hook.receive(db_session, raw, {"x-signado-signature": signed(raw)}, NOW)
     first = (await signals(db_session))[0]
     with pytest.raises(NotFound, match=triage.NOT_IN_CRM):
-        await triage.attach(db_session, first.id)
+        await triage.attach(db_session, first.id, NOW)
     account = await make_account(db_session, name="NewCo", domain="newco.io")  # Added the usual way, from Account Sourcing.
-    moved = await triage.attach(db_session, first.id)
+    moved = await triage.attach(db_session, first.id, NOW)
     assert (moved.account_id, moved.moved) == (account, 2)
     assert {(row.triage, row.company_id) for row in await signals(db_session)} == {(None, account)}
 
@@ -141,7 +141,7 @@ async def test_add_as_account_moves_the_candidate_onto_it_and_refuses_do_not_tar
     blocked = next(row for row in await signals(db_session) if row.domain == "blocked.io")
     await make_account(db_session, name="Blocked", domain="blocked.io", disposition="do_not_target")
     with pytest.raises(Conflict, match="do not target"):
-        await triage.attach(db_session, blocked.id)
+        await triage.attach(db_session, blocked.id, NOW)
 
 
 async def test_a_mapping_fix_replays_what_was_kept_and_the_dry_run_changes_nothing(db_session, monkeypatch):

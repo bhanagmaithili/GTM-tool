@@ -10,7 +10,7 @@ import { useMe } from "@/shared/session/me";
 import { Badge, Button, DataTable, EmptyState, ErrorState, Pagination, SearchInput, Segmented, Select, Skeleton, Tag, Toolbar } from "@/shared/ui";
 import { canMarkNotAFit, NotAFitDialog } from "@/features/accounts/NotAFitDialog";
 import { AccountPanel } from "./AccountPanel";
-import { ActionItemsCard, AssignButton, BacklogRowActions, SetAsideDialog, type SetAside } from "./BacklogActions";
+import { ActionItemsCard, AssignButton, AssignSdrButton, BacklogRowActions, SetAsideDialog, type SetAside } from "./BacklogActions";
 import { ContactsCell, ThinAccountsCard } from "./BacklogContacts";
 import { LinkedText } from "./LinkedText";
 import { tierColor } from "./runLabels";
@@ -62,6 +62,11 @@ const COLUMNS: ColumnDef<BacklogRow, unknown>[] = [
     cell: ({ row }) => row.original.assigned_ae?.name ?? (row.original.suggested_ae ? <span className="text-fg-muted">Suggested: {row.original.suggested_ae.name}</span> : NONE),
   },
   {
+    id: "sdr",
+    header: "SDR",
+    cell: ({ row }) => row.original.assigned_sdr?.name ?? (row.original.suggested_sdr ? <span className="text-fg-muted">Suggested: {row.original.suggested_sdr.name}</span> : NONE),
+  },
+  {
     id: "note",
     header: "Note",
     cell: ({ row }) =>
@@ -100,7 +105,9 @@ export function BacklogTab({ section }: { section: ListSourcingBacklogSection })
         id: "actions",
         header: "Actions",
         meta: { stickyEnd: true },
-        cell: ({ row: { original: row } }) => <BacklogRowActions id={row.id} onDone={() => unselect(row.id)} onSetAside={(kind) => setAside({ ids: [row.id], kind, name: row.company_name })} />,
+        cell: ({ row: { original: row, index } }) => (
+          <BacklogRowActions id={row.id} suggestedSdr={row.suggested_sdr} tour={`backlog-assign-sdr-${index}`} onDone={() => unselect(row.id)} onSetAside={(kind) => setAside({ ids: [row.id], kind, name: row.company_name })} />
+        ),
       },
     ];
   }, [view, workable]);
@@ -161,6 +168,7 @@ export function BacklogTab({ section }: { section: ListSourcingBacklogSection })
         <div role="toolbar" aria-label="Bulk actions" className="fixed bottom-5 left-1/2 z-[250] flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-1 overflow-x-auto rounded-xl border border-line bg-surface-floating p-1.5 pl-3 text-sm shadow-modal">
           <span className="mr-1.5 font-medium whitespace-nowrap tabular-nums">{ids.length} selected</span>
           <AssignButton ids={ids} label="Assign to AE" variant="primary" onDone={clear} />
+          <AssignSdrButton ids={ids} onDone={clear} />
           <Button size="sm" onClick={() => setAside({ ids, kind: "snooze" })}>
             Snooze
           </Button>

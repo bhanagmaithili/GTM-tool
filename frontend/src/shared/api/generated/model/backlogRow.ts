@@ -6,6 +6,7 @@
  */
 import type { BacklogRowAssignedAe } from './backlogRowAssignedAe';
 import type { BacklogRowAssignedAt } from './backlogRowAssignedAt';
+import type { BacklogRowAssignedSdr } from './backlogRowAssignedSdr';
 import type { BacklogRowCompanyId } from './backlogRowCompanyId';
 import type { BacklogRowContactsState } from './backlogRowContactsState';
 import type { BacklogRowDaysInBacklog } from './backlogRowDaysInBacklog';
@@ -17,11 +18,13 @@ import type { BacklogRowMotion } from './backlogRowMotion';
 import type { BacklogRowSection } from './backlogRowSection';
 import type { BacklogRowSnoozedUntil } from './backlogRowSnoozedUntil';
 import type { BacklogRowSuggestedAe } from './backlogRowSuggestedAe';
+import type { BacklogRowSuggestedSdr } from './backlogRowSuggestedSdr';
 import type { BacklogRowTier } from './backlogRowTier';
 
 export interface BacklogRow {
   assigned_ae: BacklogRowAssignedAe;
   assigned_at: BacklogRowAssignedAt;
+  assigned_sdr?: BacklogRowAssignedSdr;
   company_id: BacklogRowCompanyId;
   company_name: string;
   contacts_pending?: number;
@@ -43,5 +46,6 @@ export interface BacklogRow {
   snoozed_until: BacklogRowSnoozedUntil;
   status: string;
   suggested_ae: BacklogRowSuggestedAe;
+  suggested_sdr?: BacklogRowSuggestedSdr;
   tier: BacklogRowTier;
 }

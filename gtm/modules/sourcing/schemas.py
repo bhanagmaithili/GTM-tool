@@ -238,6 +238,8 @@ class BacklogRow(BaseModel):
     suggested_ae: PersonRef | None
     assigned_ae: PersonRef | None
     assigned_at: UtcDatetime | None
+    suggested_sdr: PersonRef | None = None
+    assigned_sdr: PersonRef | None = None
     snoozed_until: date | None
     dismissed_reason: str | None
     high_intent: bool
@@ -312,6 +314,10 @@ class SourcingBadges(BaseModel):
 class AssignAccounts(AccountIds):
     ae_id: uuid.UUID
     assign_anyway: bool = Field(False, description="Assign even with prospects still waiting for review; the AE decides them.")
+
+
+class AssignSdr(AccountIds):
+    sdr_id: uuid.UUID
 
 
 class SnoozeAccounts(AccountIds):

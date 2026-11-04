@@ -24,12 +24,14 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AttachSignalTriageParams,
   Attached,
   Calibration,
   CalibrationUpload,
   FillResult,
   HTTPValidationError,
   ListSignalTriageParams,
+  Nudged,
   SalesNavOverview,
   SalesNavPersonChange,
   SalesNavSettings,
@@ -532,7 +534,7 @@ export const useSaveSalesnavSettings = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * New account candidates from Signado, or Sales Navigator signals that match nothing.
+ * New account candidates from Signado, Sales Navigator signals that match nothing, or what was assigned from them this week.
  * @summary List Signal Triage
  */
 export const getListSignalTriageUrl = (params?: ListSignalTriageParams,) => {
@@ -640,20 +642,30 @@ export function useListSignalTriage<TData = Awaited<ReturnType<typeof listSignal
 
 
 /**
- * Add as account's last step: moves a new account candidate onto its account. 404 "Not in the CRM yet." until the company's been added.
+ * Moves a waiting signal onto its account: for Add as account (add), or Assign before (place) and after (assign) it writes the owners.
+404 "Not in the CRM yet." until the company's been added.
  * @summary Attach Signal Triage
  */
-export const getAttachSignalTriageUrl = (signalId: string,) => {
+export const getAttachSignalTriageUrl = (signalId: string,
+    params?: AttachSignalTriageParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
 
-  
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/v2/watchtower/triage/${signalId}/attach`
+  return stringifiedParams.length > 0 ? `/api/v2/watchtower/triage/${signalId}/attach?${stringifiedParams}` : `/api/v2/watchtower/triage/${signalId}/attach`
 }
 
-export const attachSignalTriage = async (signalId: string, options?: RequestInit): Promise<Attached> => {
+export const attachSignalTriage = async (signalId: string,
+    params?: AttachSignalTriageParams, options?: RequestInit): Promise<Attached> => {
   
-  return apiFetch<Attached>(getAttachSignalTriageUrl(signalId),
+  return apiFetch<Attached>(getAttachSignalTriageUrl(signalId,params),
   {      
     ...options,
     method: 'POST'
@@ -666,8 +678,8 @@ export const attachSignalTriage = async (signalId: string, options?: RequestInit
 
 
 export const getAttachSignalTriageMutationOptions = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof attachSignalTriage>>, TError,{signalId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof attachSignalTriage>>, TError,{signalId: string}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof attachSignalTriage>>, TError,{signalId: string;params?: AttachSignalTriageParams}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof attachSignalTriage>>, TError,{signalId: string;params?: AttachSignalTriageParams}, TContext> => {
 
 const mutationKey = ['attachSignalTriage'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -679,10 +691,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof attachSignalTriage>>, {signalId: string}> = (props) => {
-          const {signalId} = props ?? {};
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof attachSignalTriage>>, {signalId: string;params?: AttachSignalTriageParams}> = (props) => {
+          const {signalId,params} = props ?? {};
 
-          return  attachSignalTriage(signalId,requestOptions)
+          return  attachSignalTriage(signalId,params,requestOptions)
         }
 
         
@@ -698,11 +710,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * @summary Attach Signal Triage
  */
 export const useAttachSignalTriage = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof attachSignalTriage>>, TError,{signalId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof attachSignalTriage>>, TError,{signalId: string;params?: AttachSignalTriageParams}, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof attachSignalTriage>>,
         TError,
-        {signalId: string},
+        {signalId: string;params?: AttachSignalTriageParams},
         TContext
       > => {
 
@@ -777,6 +789,77 @@ export const useDismissSignalTriage = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getDismissSignalTriageMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Tell the account's AE and SDR to look at this signal. Once a day each.
+ * @summary Nudge Signal Owners
+ */
+export const getNudgeSignalOwnersUrl = (signalId: string,) => {
+
+
+  
+
+  return `/api/v2/watchtower/triage/${signalId}/nudge`
+}
+
+export const nudgeSignalOwners = async (signalId: string, options?: RequestInit): Promise<Nudged> => {
+  
+  return apiFetch<Nudged>(getNudgeSignalOwnersUrl(signalId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getNudgeSignalOwnersMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof nudgeSignalOwners>>, TError,{signalId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof nudgeSignalOwners>>, TError,{signalId: string}, TContext> => {
+
+const mutationKey = ['nudgeSignalOwners'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof nudgeSignalOwners>>, {signalId: string}> = (props) => {
+          const {signalId} = props ?? {};
+
+          return  nudgeSignalOwners(signalId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type NudgeSignalOwnersMutationResult = NonNullable<Awaited<ReturnType<typeof nudgeSignalOwners>>>
+    
+    export type NudgeSignalOwnersMutationError = HTTPValidationError
+
+    /**
+ * @summary Nudge Signal Owners
+ */
+export const useNudgeSignalOwners = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof nudgeSignalOwners>>, TError,{signalId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof nudgeSignalOwners>>,
+        TError,
+        {signalId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getNudgeSignalOwnersMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

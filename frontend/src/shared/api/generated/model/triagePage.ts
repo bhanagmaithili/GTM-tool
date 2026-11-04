@@ -11,6 +11,8 @@ export interface TriagePage {
   items: TriageRow[];
   limit: number;
   offset: number;
+  /** Signals assigned from the list in the last 7 days. */
+  sent?: number;
   total: number;
   unmatched?: number;
 }

@@ -1,0 +1,38 @@
+{
+  "id": "annie-backlog-assign-sdr",
+  "title": "Assign an SDR in the Account Backlog",
+  "personas": [
+    "annie",
+    "admin"
+  ],
+  "feature": "account_backlog",
+  "spec_sections": [
+    "6"
+  ],
+  "release": "v4.33-signals",
+  "version": "v4.33-signals",
+  "duration_min": 1,
+  "sandbox": "backlog_v1",
+  "routes": [
+    "/sales-sourcing"
+  ],
+  "summary": "Assign SDR sits next to Assign to AE, with a suggested SDR.",
+  "learned": [
+    "Where the suggested SDR shows",
+    "Assigning the SDR, before or after the AE"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sales-sourcing?tab=backlog",
+      "target": "backlog-assign-sdr-0",
+      "text": "Assign SDR is next to Assign to AE. Its list starts with the suggested SDR: the account's own, else the SDR its AE works with most, else whoever has the fewest accounts.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "It changes only the SDR, never the AE or where the account is in the backlog. The account takes them within a minute of there being an account, its prospects follow, and they get a bell. Tick several accounts to assign one SDR to all of them.",
+      "action": "next"
+    }
+  ]
+}

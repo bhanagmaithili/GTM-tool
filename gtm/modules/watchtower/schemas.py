@@ -156,6 +156,11 @@ class TriageRow(BaseModel):
     date: str | None = None
     strength: str | None = None
     created_at: UtcDatetime
+    account_name: str | None = Field(None, description="The CRM account it's on: with nobody on it while waiting, or its owners once assigned.")
+    ae: PersonRef | None = None
+    sdr: PersonRef | None = None
+    suggested_ae: PersonRef | None = Field(None, description="Waiting rows only: the account's own AE, or who'd get it from the backlog.")
+    suggested_sdr: PersonRef | None = None
 
 
 class TriagePage(BaseModel):
@@ -165,6 +170,11 @@ class TriagePage(BaseModel):
     offset: int
     candidates: int = 0
     unmatched: int = 0
+    sent: int = Field(0, description="Signals assigned from the list in the last 7 days.")
+
+
+class Nudged(BaseModel):
+    told: int = Field(description="How many of the account's AE and SDR were told. 0 when they were told about it today already.")
 
 
 class Attached(BaseModel):

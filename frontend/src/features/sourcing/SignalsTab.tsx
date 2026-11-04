@@ -8,18 +8,20 @@ import { isApiError } from "@/shared/api/http";
 import { formatRelative } from "@/shared/lib/format";
 import { Button, DataTable, EmptyState, Pagination, Segmented, Tag, Toolbar, toast } from "@/shared/ui";
 import { addAsAccount } from "./addAsAccount";
+import { AssignSignal, NudgeOwners } from "./SignalAssign";
 
 const PAGE = 50;
 const EMPTY: Record<ListSignalTriageWhich, { title: string; description: string }> = {
   candidate: { title: "No new account candidates", description: "People Signado hears from, at companies nobody's watching yet, show up here. They never go to research by themselves." },
   unmatched: { title: "Nothing unmatched", description: "Sales Navigator alerts that match no contact or watched company wait here for 30 days." },
+  sent: { title: "Nothing assigned this week", description: "Signals you assign show here for 7 days, with who has them, so you can nudge them." },
 };
 
 function webUrl(value: string | null | undefined): string | null {
   return value && /^https?:\/\//i.test(value) ? value : null;
 }
 
-/** What Signado and Sales Navigator saw that isn't tied to a watched company yet: Annie's to look through. */
+/** What Signado and Sales Navigator saw that isn't tied to a watched company yet, for Annie to assign, and what she assigned this week, to nudge. */
 export function SignalsTab() {
   const queryClient = useQueryClient();
   const [which, setWhich] = useState<ListSignalTriageWhich>("candidate");
@@ -34,6 +36,7 @@ export function SignalsTab() {
       toast.error(isApiError(error) ? error.message : "Couldn't dismiss that");
     }
   };
+  const refresh = () => queryClient.invalidateQueries({ queryKey: getListSignalTriageQueryKey() });
   const add = async (row: TriageRow) => {
     setAdding(row.id);
     try {
@@ -69,10 +72,24 @@ export function SignalsTab() {
       header: "Company",
       cell: ({ row: { original: row } }) => (
         <span className="flex max-w-48 flex-col">
-          <span className="truncate">{row.company_name ?? "Not named"}</span>
+          <span className="truncate">{row.account_name ?? row.company_name ?? "Not named"}</span>
           {row.domain ? <span className="truncate text-xs text-fg-muted">{row.domain}</span> : null}
+          {which !== "sent" && row.company_id ? <span className="text-xs text-fg-muted">No owner</span> : null}
         </span>
       ),
+    },
+    {
+      id: "owners",
+      header: which === "sent" ? "Assigned to" : "Suggested",
+      cell: ({ row: { original: row } }) => {
+        const [ae, sdr] = which === "sent" ? [row.ae, row.sdr] : [row.suggested_ae, row.suggested_sdr];
+        return (
+          <span className="flex flex-col text-xs whitespace-nowrap">
+            <span>AE: {ae?.name ?? "None"}</span>
+            <span className="text-fg-muted">SDR: {sdr?.name ?? "None"}</span>
+          </span>
+        );
+      },
     },
     {
       id: "what",
@@ -96,14 +113,21 @@ export function SignalsTab() {
       header: "",
       cell: ({ row }) => (
         <span className="flex items-center justify-end gap-1">
+          {which === "sent" ? (
+            <NudgeOwners row={row.original} tour={`signals-nudge-${row.index}`} />
+          ) : (
+            <AssignSignal key={`${which}-${row.original.id}`} row={row.original} tour={`signals-assign-${row.index}`} onDone={refresh} />
+          )}
           {which === "candidate" ? (
             <Button size="sm" variant="secondary" loading={adding === row.original.id} disabled={adding !== null} onClick={() => void add(row.original)} data-tour={`signals-add-${row.index}`}>
               Add as account
             </Button>
           ) : null}
-          <Button size="sm" variant="ghost" onClick={() => void dismiss(row.original.id)}>
-            Dismiss
-          </Button>
+          {which !== "sent" ? (
+            <Button size="sm" variant="ghost" onClick={() => void dismiss(row.original.id)}>
+              Dismiss
+            </Button>
+          ) : null}
         </span>
       ),
     },
@@ -122,6 +146,7 @@ export function SignalsTab() {
           options={[
             { value: "candidate", label: counted ? `New account candidates (${counted.candidates})` : "New account candidates" },
             { value: "unmatched", label: counted ? `Unmatched (${counted.unmatched})` : "Unmatched" },
+            { value: "sent", label: counted ? `Assigned (${counted.sent ?? 0})` : "Assigned" },
           ]}
         />
       </Toolbar>

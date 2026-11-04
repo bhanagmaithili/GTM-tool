@@ -32,6 +32,7 @@ async def _tick() -> dict:
     async with task_session() as session:
         result = await tick(session)
         result["assignments_synced"] = await sync_assignments(session)
+        result["sdr_assignments_synced"] = await sync_sdr_assignments(session)
         result["pre_event_alerts"] = await send_pre_event_alerts(session)
         return result
 
@@ -75,6 +76,37 @@ async def sync_assignments(session) -> int:
         await outreach_campaign.on_assigned(session, row, utc_now_naive())
         # An account found from LinkedIn posts: the post that found it is the owner's first thing to engage on (spec 47.4).
         await signals_run.first_items(session, row, utc_now_naive())
+        done += 1
+    await session.commit()
+    return done
+
+
+async def sync_sdr_assignments(session) -> int:
+    """Write the SDR Annie chose in the Account Backlog onto its account, with the same cascade to its prospects as any SDR change, and tell them."""
+    from app.models.company import Company
+    from app.models.user import User
+    from app.services.notifications import create_notification
+    from app.services.sdr_reassignment import sync_company_sdr_assignment_to_contacts
+    from gtm.modules.sourcing.backlog import pending_sdr_assignments
+    from gtm.platform.types import utc_now_naive
+
+    done = 0
+    for row in await pending_sdr_assignments(session):
+        company = await session.get(Company, row.company_id)
+        sdr = await session.get(User, row.assigned_sdr_id)
+        if company is None or sdr is None:
+            logger.warning("sourcing: SDR assignment %s has no company or SDR", row.id)
+            continue
+        previous = company.sdr_id
+        if previous != sdr.id:
+            company.sdr_id, company.sdr_name, company.sdr_email, company.sdr_assigned_at, company.updated_at = sdr.id, sdr.name, sdr.email, utc_now_naive(), utc_now_naive()
+            session.add(company)
+            await sync_company_sdr_assignment_to_contacts(session, company, previous)
+            await create_notification(
+                session, user_id=sdr.id, type="sourcing_assigned", title=f"New account: {row.company_name}", body="You're its SDR, from the Account Backlog.",
+                action_payload={"company_id": str(company.id), "url": f"/accounts/{company.id}"}, dedup_key=f"sourcing:sdr:{row.id}:{sdr.id}", commit=False,
+            )
+        row.sdr_synced_at = utc_now_naive()
         done += 1
     await session.commit()
     return done
