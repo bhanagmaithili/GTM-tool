@@ -85,7 +85,8 @@ def queue(
     url = (details.get("tokens") or {}).get("url") or None
     queued = 0
     followup_due = now + timedelta(hours=rule.followup_hours) if rule.followup_hours and not test and details.get("alert_id") else None
-    space = details["chat_space_id"] if "chat_space_id" in details else rule.chat_space_id
+    # Only a rule that posts to chat does: Partnerships' space takes the place of its space, never adds one to an email-only rule.
+    space = (details["chat_space_id"] if "chat_space_id" in details else rule.chat_space_id) if rule.chat_space_id and rule.chat_template.strip() else None
     if space:
         tokens = _tokens_for(details, chat=True, tags=tags, settings=settings, test=test)
         body = render.fill(rule.chat_template, tokens)
