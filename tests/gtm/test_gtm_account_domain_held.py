@@ -1,8 +1,7 @@
-"""Creating an account whose domain a deleted account still holds is skipped (production, 4 Nov: the sourcing tick died on appzen.com)."""
+"""A deleted account's domain gets a new account beside it, and the deleted one stays deleted (production, 4 Nov: the sourcing tick died on appzen.com; migration 275)."""
 from __future__ import annotations
 
 import json
-import logging
 import uuid
 from datetime import datetime, timedelta
 
@@ -41,7 +40,7 @@ async def set_slot(session) -> None:
     await session.flush()
 
 
-async def test_a_deleted_accounts_domain_is_skipped_and_the_tick_goes_on_with_the_rest(db_session, caplog):
+async def test_a_deleted_accounts_domain_gets_a_new_account_and_the_deleted_one_stays_deleted(db_session):
     deleted = await make_account(db_session, name="AppZen", domain="appzen.example", deleted_at=NOW - timedelta(days=30))
     actor = await system(db_session)
     await set_slot(db_session)
@@ -49,14 +48,21 @@ async def test_a_deleted_accounts_domain_is_skipped_and_the_tick_goes_on_with_th
     db_session.add_all([gone, fresh])
     await db_session.flush()
 
-    with caplog.at_level(logging.INFO, logger="gtm.modules.accounts.held_domains"):
-        queued = await planning.plan_backlogged(db_session, NOW, allowed=True)
+    queued = await planning.plan_backlogged(db_session, NOW, allowed=True)
 
-    assert gone.company_id is None and gone.prospect_requested_at == NOW  # not tried again next tick
+    assert gone.company_id is not None and gone.company_id != deleted
     assert (await db_session.get(AccountRecord, deleted, populate_existing=True)).deleted_at is not None
-    assert fresh.company_id is not None and queued == 1
-    assert "skipped: appzen.example was deleted" in caplog.text
-    assert await db_session.scalar(select(func.count()).select_from(AccountRecord).where(func.lower(AccountRecord.domain) == "appzen.example")) == 1
+    assert fresh.company_id is not None and queued == 2
+    assert await db_session.scalar(select(func.count()).select_from(AccountRecord).where(func.lower(AccountRecord.domain) == "appzen.example")) == 2
+
+
+async def test_two_live_accounts_still_cant_share_a_domain(db_session):
+    once = await make_account(db_session, name="Once", domain="once.example")
+    await db_session.commit()
+    batch = (await db_session.get(AccountRecord, once)).sourcing_batch_id
+    clash = AccountRecord(id=uuid.uuid4(), name="Twice", domain="ONCE.example", sourcing_batch_id=batch, events=[], use_case=[], created_at=NOW, updated_at=NOW)
+
+    assert await held_domains.inserted(db_session, clash) is False
 
 
 async def test_a_live_accounts_domain_is_reused(db_session):

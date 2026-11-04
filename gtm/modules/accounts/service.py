@@ -302,9 +302,8 @@ async def create_accounts(
     unique: dict[str, NewAccount] = {}
     for a in new_accounts:
         unique.setdefault(a.domain.strip().lower(), a)
-    # A domain a deleted account holds is skipped: that deletion was someone's decision (accounts/held_domains.py).
-    held = await held_domains.deleted_holding(session, [domain for domain in unique if domain and domain not in existing])
-    fresh = [a for domain, a in unique.items() if domain and domain not in existing and domain not in held]
+    # A deleted account's domain gets a new account beside it; the deleted one stays deleted (accounts/held_domains.py).
+    fresh = [a for domain, a in unique.items() if domain and domain not in existing]
     if not fresh:
         return []
     await bind_actor(session, actor.user_id)
