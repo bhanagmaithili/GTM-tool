@@ -5,6 +5,7 @@ import type { DraftCard } from "@/shared/api/generated/model";
 import { cn } from "@/shared/lib/cn";
 import { formatDateTime, formatRelative } from "@/shared/lib/format";
 import { useNow } from "@/shared/lib/useNow";
+import { theirClock } from "@/shared/lib/zones";
 import { Badge, Tag, Tooltip } from "@/shared/ui";
 import { DraftPanel } from "./DraftPanel";
 import { clockTime, goesOut } from "./goesOut";
@@ -17,7 +18,7 @@ function whenText(card: DraftCard, now: Date): string | null {
   if (card.delivery_state === "needs_you") return "Needs you";
   if (card.delivery_state === "retrying" && card.next_attempt_at) return `Retrying at ${clockTime(card.next_attempt_at, now)}`;
   if (card.capacity_wait && !card.scheduled_for) return "Waiting for its inbox";
-  if (card.watchtower === "Waiting") return null;
+  if (card.watchtower === "Waiting") return card.watchtower_planned_at ? `Watchtower sends it about ${clockTime(card.watchtower_planned_at, now)} (your time)` : null;
   if (card.status === "approved" || card.status === "scheduled") return card.scheduled_for && (card.status === "scheduled" || card.capacity_wait) ? goesOut(card.scheduled_for, now) : "Approved";
   return card.due_at ? `Due ${formatDateTime(card.due_at)}` : null;
 }
@@ -86,6 +87,13 @@ export function DraftRow({ card, open, focused = false, selected, readOnly, onTo
               </Tooltip>
             ) : null}
             <span>{whenText(card, now)}</span>
+            {card.watchtower === "Waiting" && card.watchtower_planned_at && theirClock(card.contact.timezone, new Date(card.watchtower_planned_at), false)?.afterHours ? (
+              <Tooltip content={`That's ${theirClock(card.contact.timezone, new Date(card.watchtower_planned_at), false)?.time} for them, ${theirClock(card.contact.timezone)?.region}.`}>
+                <span>
+                  <Badge tone="warning">After their hours</Badge>
+                </span>
+              </Tooltip>
+            ) : null}
           </span>
         </button>
         <ChevronDown aria-hidden className={cn("size-4 shrink-0 text-fg-muted transition-transform", open && "rotate-180")} />

@@ -1,0 +1,119 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { DraftCard } from "@/shared/api/generated/model";
+import { TooltipProvider } from "@/shared/ui";
+import { DraftPanel } from "./DraftPanel";
+import { DraftRow } from "./DraftRow";
+
+const api = vi.hoisted(() => ({ open: vi.fn(), edit: vi.fn(), byHand: vi.fn(), unapprove: vi.fn(), regenerate: vi.fn(), tone: vi.fn() }));
+
+vi.mock("@/shared/api/generated/linkedin-send/linkedin-send", () => ({ useGetMyLinkedinSend: () => ({ data: undefined, isFetching: false, refetch: vi.fn() }) }));
+vi.mock("@/shared/api/generated/outreach/outreach", () => ({
+  approveOutreachDraft: vi.fn(), discardOutreachDraft: vi.fn(), editOutreachDraft: api.edit, markOutreachDraftSent: vi.fn(), openOutreachDraft: api.open, readOutreachDraftTone: api.tone, regenerateOutreachDraft: api.regenerate, sendOutreachDraftManually: vi.fn(), sendOutreachLinkedinByHand: api.byHand, skipOutreachDraft: vi.fn(), unapproveOutreachDraft: api.unapprove,
+})); // prettier-ignore
+vi.mock("./PauseCampaignButton", () => ({ PauseCampaignButton: () => null }));
+
+const card = (fields: Partial<DraftCard> = {}): DraftCard => ({
+  id: "d1", enrollment_id: "e1", channel: "linkedin_connect", channel_label: "LinkedIn connection", step_index: 1, step_total: 5, goal: null, sequence_name: "Beacon 19-day", status: "draft", thread: "new", subject: null, body: "Hi Dana, let's connect.", ps_line: null, edited: false, updated_with_signal: false, drafting: false, error: null, opened: true,
+  due_at: "2026-11-03T15:00:00Z", approved_at: null, scheduled_for: null, sent_at: null, hold_reason: null, task_id: null, contact: { id: "c1", name: "Dana Lee", title: "VP", email: "dana@acme.com", email_sendable: true, phone: null, linkedin_url: "https://www.linkedin.com/in/dana", timezone: "America/New_York", buying_role: null, why_this_person: null, email_check: null },
+  account: { id: "a1", name: "Acme", domain: "acme.com" }, ...fields,
+}) as DraftCard; // prettier-ignore
+
+const waiting = (fields: Partial<DraftCard> = {}) => card({ status: "approved", watchtower: "Waiting", delivery_state: "queued", approved_at: "2026-11-03T15:00:00Z", ...fields });
+
+function show(found: DraftCard, onChanged = vi.fn()) {
+  api.open.mockResolvedValue({ card: found, signals: [], touches: [], inputs: null });
+  render(
+    <MemoryRouter>
+      <TooltipProvider>
+        <DraftPanel card={found} readOnly={false} onDone={vi.fn()} onChanged={onChanged} onCall={vi.fn()} watchtowerOn />
+      </TooltipProvider>
+    </MemoryRouter>,
+  );
+  return onChanged;
+}
+
+describe("LinkedIn cards on Review & send", () => {
+  const tab = { opener: {} as unknown, location: { href: "" }, close: vi.fn() };
+  const copy = vi.fn();
+  beforeEach(() => {
+    vi.clearAllMocks();
+    tab.location.href = "";
+    vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: copy }, configurable: true });
+    copy.mockResolvedValue(undefined);
+    api.byHand.mockResolvedValue(undefined);
+    api.edit.mockResolvedValue(undefined);
+    api.unapprove.mockResolvedValue(undefined);
+    api.regenerate.mockResolvedValue(undefined);
+  });
+
+  it("Send manually copies what's in the box and opens their LinkedIn, saving what's typed first", async () => {
+    const changed = show(card());
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Edited note" } });
+    fireEvent.click(screen.getByRole("button", { name: /Send manually/ }));
+    expect(copy).toHaveBeenCalledWith("Edited note");
+    await waitFor(() => expect(api.byHand).toHaveBeenCalledWith("d1"));
+    expect(api.edit).toHaveBeenCalledWith("d1", { subject: "", body: "Edited note" });
+    expect(tab.location.href).toBe("https://www.linkedin.com/in/dana");
+    expect(changed).toHaveBeenCalled();
+  });
+
+  it("closes the tab and says why when it can't be sent by hand", async () => {
+    api.byHand.mockRejectedValue(new Error("nope"));
+    show(card());
+    fireEvent.click(screen.getByRole("button", { name: /Send manually/ }));
+    await waitFor(() => expect(tab.close).toHaveBeenCalled());
+    expect(tab.location.href).toBe("");
+  });
+
+  it("is greyed out with no LinkedIn profile on file", () => {
+    show(card({ contact: { ...card().contact, linkedin_url: null } }));
+    expect(screen.getByRole("button", { name: /Send manually/ })).toBeDisabled();
+  });
+
+  it("offers Send manually and Regenerate on one waiting for Watchtower, taking it back first to rewrite", async () => {
+    show(waiting());
+    fireEvent.click(screen.getByRole("button", { name: /Send manually/ }));
+    expect(copy).toHaveBeenCalledWith("Hi Dana, let's connect.");
+    await waitFor(() => expect(api.byHand).toHaveBeenCalledWith("d1"));
+    fireEvent.click(screen.getByRole("button", { name: /Regenerate/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Rewrite it" }));
+    await waitFor(() => expect(api.regenerate).toHaveBeenCalled());
+    expect(api.unapprove.mock.invocationCallOrder[0]).toBeLessThan(api.regenerate.mock.invocationCallOrder[0]);
+  });
+
+  it("Clear empties the message box and saves it, so a request can go with no note", async () => {
+    show(card());
+    fireEvent.click(screen.getByRole("button", { name: /Clear/ }));
+    expect(screen.getByRole("textbox")).toHaveValue("");
+    await waitFor(() => expect(api.edit).toHaveBeenCalledWith("d1", { subject: "", body: "" }));
+    expect(screen.queryByRole("button", { name: /Clear/ })).toBeNull();
+  });
+});
+
+describe("a row waiting for Watchtower", () => {
+  const row = (found: DraftCard) =>
+    render(
+      <MemoryRouter>
+        <TooltipProvider>
+          <ul>
+            <DraftRow card={found} open={false} selected={false} readOnly={false} onToggle={vi.fn()} onTick={vi.fn()} onDone={vi.fn()} onChanged={vi.fn()} onCall={vi.fn()} />
+          </ul>
+        </TooltipProvider>
+      </MemoryRouter>,
+    );
+
+  it("shows when Watchtower plans to send it", () => {
+    row(waiting({ watchtower_planned_at: "2026-11-03T15:00:00Z" }));
+    expect(screen.getByText(/Watchtower sends it about/)).toBeInTheDocument();
+    expect(screen.queryByText("After their hours")).toBeNull(); // 10:00 in New York.
+  });
+
+  it("flags a planned time after their working hours", () => {
+    row(waiting({ watchtower_planned_at: "2026-11-04T01:00:00Z" })); // 20:00 in New York.
+    expect(screen.getByText("After their hours")).toBeInTheDocument();
+  });
+});

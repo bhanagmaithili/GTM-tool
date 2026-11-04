@@ -1362,6 +1362,77 @@ export const useRetryOutreachDraft = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * Send manually: the rep sends this LinkedIn step from their own LinkedIn, so Watchtower doesn't. Mark sent finishes it.
+ * @summary Send Outreach Linkedin By Hand
+ */
+export const getSendOutreachLinkedinByHandUrl = (draftId: string,) => {
+
+
+  
+
+  return `/api/v2/outreach/drafts/${draftId}/send-linkedin-by-hand`
+}
+
+export const sendOutreachLinkedinByHand = async (draftId: string, options?: RequestInit): Promise<void> => {
+  
+  return apiFetch<void>(getSendOutreachLinkedinByHandUrl(draftId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getSendOutreachLinkedinByHandMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendOutreachLinkedinByHand>>, TError,{draftId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof sendOutreachLinkedinByHand>>, TError,{draftId: string}, TContext> => {
+
+const mutationKey = ['sendOutreachLinkedinByHand'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof sendOutreachLinkedinByHand>>, {draftId: string}> = (props) => {
+          const {draftId} = props ?? {};
+
+          return  sendOutreachLinkedinByHand(draftId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SendOutreachLinkedinByHandMutationResult = NonNullable<Awaited<ReturnType<typeof sendOutreachLinkedinByHand>>>
+    
+    export type SendOutreachLinkedinByHandMutationError = HTTPValidationError
+
+    /**
+ * @summary Send Outreach Linkedin By Hand
+ */
+export const useSendOutreachLinkedinByHand = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendOutreachLinkedinByHand>>, TError,{draftId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof sendOutreachLinkedinByHand>>,
+        TError,
+        {draftId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getSendOutreachLinkedinByHandMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * Open Gmail with it filled in, when the inboxes are full today. The copy that leaves the inbox is linked back to it.
  * @summary Send Outreach Draft Manually
  */

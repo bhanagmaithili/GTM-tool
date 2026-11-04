@@ -840,6 +840,7 @@ export * from './draftCardTaskId';
 export * from './draftCardThread';
 export * from './draftCardWatchtower';
 export * from './draftCardWatchtowerDetail';
+export * from './draftCardWatchtowerPlannedAt';
 export * from './draftContact';
 export * from './draftContactBuyingRole';
 export * from './draftContactEmail';

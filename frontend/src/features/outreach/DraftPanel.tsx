@@ -1,4 +1,4 @@
-import { Copy, ExternalLink, Phone, SkipForward, Trash2 } from "lucide-react";
+import { Copy, ExternalLink, Phone, SkipForward, Trash2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import type { DraftCard, DraftDetail } from "@/shared/api/generated/model";
@@ -23,6 +23,7 @@ import { Context, Regenerate } from "./DraftContext";
 import { FromPicker } from "./FromPicker";
 import { MeetingNote } from "./MeetingNote";
 import { PauseCampaignButton } from "./PauseCampaignButton";
+import { SendLinkedInByHand } from "./SendLinkedInByHand";
 import { SendManually } from "./SendManually";
 import { useDraftTone } from "./useDraftTone";
 import { goesOut } from "./goesOut";
@@ -154,13 +155,24 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
             ) : card.channel === "email" || card.channel === "reply_email" ? (
               <p className="text-xs text-fg-muted">Replies in the same thread.</p>
             ) : null}
-            <Field label={card.channel === "linkedin_connect" ? `Connection note (${body.length}/${CONNECT_LIMIT})` : "Message"} hint={card.body === null && !card.drafting && editable ? "No draft yet. Studio writes it the night before it's due, or you can write your own." : undefined}>
-              {isLinkedIn(card.channel) ? (
-                <Textarea data-tour="draft-body" rows={messageRows(body, 8)} value={body} readOnly={!editable} onChange={(event) => setBody(event.target.value)} onBlur={() => void act(save, "Your changes didn't save")} />
-              ) : (
-                <MessageEditor data-tour="draft-body" aria-label="Message" value={body} readOnly={!editable} onChange={setBody} onBlur={() => void act(save, "Your changes didn't save")} />
-              )}
-            </Field>
+            <div className="relative">
+              <Field label={card.channel === "linkedin_connect" ? `Connection note (${body.length}/${CONNECT_LIMIT})` : "Message"} hint={card.body === null && !card.drafting && editable ? "No draft yet. Studio writes it the night before it's due, or you can write your own." : undefined}>
+                {isLinkedIn(card.channel) ? (
+                  <Textarea data-tour="draft-body" rows={messageRows(body, 8)} value={body} readOnly={!editable} className={editable && body ? "pb-9" : undefined} onChange={(event) => setBody(event.target.value)} onBlur={() => void act(save, "Your changes didn't save")} />
+                ) : (
+                  <MessageEditor data-tour="draft-body" aria-label="Message" value={body} readOnly={!editable} onChange={setBody} onBlur={() => void act(save, "Your changes didn't save")} />
+                )}
+              </Field>
+              {editable && body && isLinkedIn(card.channel) ? (
+                // Inside the box, at its foot. A connection request can go with no note at all.
+                <Button size="sm" variant="ghost" className="absolute right-1 bottom-1" disabled={busy} onClick={() => {
+                  setBody("");
+                  void act(() => editOutreachDraft(card.id, { subject, body: "" }), "Your changes didn't save");
+                }}>
+                  <X aria-hidden className="size-3.5" /> Clear
+                </Button>
+              ) : null}
+            </div>
             <SignedWith signature={card.sending_from?.signature} />
             {editable && !dirty ? (
               <MessageCheckBox
@@ -200,6 +212,7 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
                   </Button>
                 ) : null}
                 <Regenerate busy={busy} onGo={(instruction) => void act(() => regenerateOutreachDraft(card.id, { instruction: instruction || null }), "It couldn't be rewritten")} />
+                {isLinkedIn(card.channel) ? <SendLinkedInByHand card={card} words={body} before={save} onSent={onChanged} /> : null}
               </>
             ) : null}
             {(card.status === "approved" || card.status === "scheduled") && (card.delivery_state === "queued" || card.delivery_state === "retrying") && (card.watchtower === "Waiting" || !isLinkedIn(card.channel)) && card.send_via !== "personal" ? (
@@ -210,7 +223,15 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
             {(card.status === "approved" || card.status === "scheduled") && card.delivery_state !== "needs_you" ? (
               <>
                 {card.watchtower === "Waiting" ? (
-                  <span className="text-xs text-fg-muted">{card.send_note ?? "Waiting for Watchtower to send it from your LinkedIn."}</span>
+                  <>
+                    <span className="text-xs text-fg-muted">{card.send_note ?? "Waiting for Watchtower to send it from your LinkedIn."}</span>
+                    <SendLinkedInByHand card={card} words={card.body ?? ""} onSent={onChanged} />
+                    {/* Back from Watchtower to a draft, then rewritten: it's approved again once it reads right. */}
+                    <Regenerate busy={busy} onGo={(instruction) => void act(async () => {
+                      await unapproveOutreachDraft(card.id);
+                      await regenerateOutreachDraft(card.id, { instruction: instruction || null });
+                    }, "It couldn't be rewritten")} />
+                  </>
                 ) : isLinkedIn(card.channel) ? (
                   <>
                     <Button size="sm" onClick={() => void copyAndOpen()}>
