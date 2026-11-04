@@ -275,6 +275,9 @@ async def mark_connect_sent(session: AsyncSession, actor: Actor, draft_id: uuid.
     draft, enrollment = await _draft(session, actor, draft_id)
     if draft.channel != "linkedin_connect":
         raise Unprocessable("Only a connection request can be marked sent here.")
+    if await verify.is_on(session):  # Rakesh: the checked Mark sent only checks, never sends; it replaces this one.
+        await mark_sent(session, actor, draft_id, now)
+        return
     if draft.status not in ("draft", "held"):
         raise Unprocessable("It's already gone, or been approved.")
     if not await linkedin_settings.sending_on(session, enrollment.sender_id if enrollment is not None else None):

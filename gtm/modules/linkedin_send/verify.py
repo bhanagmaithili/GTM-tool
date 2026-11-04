@@ -15,17 +15,17 @@ with them has a message from the rep since the step came due. A check never send
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
-from sqlalchemy import DateTime, ForeignKey, String, Text, func, select
+from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, func, select
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
 from gtm.modules.dealcycle import tell
-from gtm.modules.linkedin_send import queue, settings as send_settings
+from gtm.modules.linkedin_send import queue, settings as send_settings, versions
 from gtm.modules.linkedin_send.models import LinkedInSendRepRecord
 from gtm.modules.linkedin_send.vocabulary import UNSENT_AFTER_WORKING_DAYS
 from gtm.modules.outreach import delivery, linkedin_touch
@@ -47,6 +47,11 @@ CONFIRMED_TEXT = "Sent on LinkedIn outside the CRM, confirmed by Watchtower"
 NOT_FOUND_BELL = "linkedin_not_found"
 VERIFIED_VIA = "verified"  # activity metadata "marked"; the link source stays "watchtower" (varchar(12))
 COUNT_WINDOW = timedelta(days=7)
+# Claude, 4 Nov 2026 (the verify contract): Watchtower 0.3.6 reads verify items, at most 10 a poll; unacked ones come back.
+MIN_VERSION = "0.3.6"
+PER_POLL = 10
+CANT_CHECK = ("profile_not_found", "linkedin_blocked", "not_logged_in", "thread_not_found", "rate_limited", "page_changed")
+RETRY_LATER = ("rate_limited", "page_changed")  # stays checking, served again, never counted against the rep
 
 
 class VerifyCheckRecord(Base):
@@ -63,6 +68,9 @@ class VerifyCheckRecord(Base):
     status: Mapped[str] = mapped_column(String(16), default=CHECKING)
     detail: Mapped[str | None] = mapped_column(Text)
     seen_at: Mapped[datetime | None] = mapped_column(DateTime)
+    checked_at: Mapped[datetime | None] = mapped_column(DateTime)
+    watchtower_version: Mapped[str | None] = mapped_column(String(32))
+    retries: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime)
 
@@ -72,7 +80,7 @@ class VerifyItem(BaseModel):
     kind: Literal["verify"] = "verify"
     action: Action
     profile_url: str
-    contact_name: str | None
+    contact_name: str = Field(description="Watchtower finds the thread by name.")
     since_at: UtcDatetime
     created_at: UtcDatetime
 
@@ -84,8 +92,10 @@ class VerifyChecks(BaseModel):
 class VerifyResult(BaseModel):
     id: uuid.UUID
     result: Result
-    seen_at: datetime | None = None
-    detail: str | None = Field(None, max_length=200, description="Why it couldn't check: profile_not_found, linkedin_blocked, not_logged_in, ...")
+    seen_at: datetime | None = Field(None, description="When the invitation or message Watchtower found was sent.")
+    checked_at: datetime | None = Field(None, description="When Watchtower looked (UTC).")
+    watchtower_version: str | None = Field(None, max_length=32)
+    detail: str | None = Field(None, max_length=200, description="cant_check: profile_not_found, linkedin_blocked, not_logged_in, thread_not_found, rate_limited or page_changed (the last two: try again later).")
 
 
 class VerifyAck(BaseModel):
@@ -123,19 +133,28 @@ async def request(session: AsyncSession, draft: OutreachDraftRecord, rep_id: uui
     return check
 
 
-async def checks_for(session: AsyncSession, rep_id: uuid.UUID) -> VerifyChecks:
+async def checks_for(session: AsyncSession, rep_id: uuid.UUID, client: str | None = None) -> VerifyChecks:
+    """Up to 10 open checks, oldest first, for a Watchtower that reads them (0.3.6 on)."""
+    if not versions.may_send(client, MIN_VERSION):
+        return VerifyChecks(items=[])
     rows = (await session.execute(
         select(VerifyCheckRecord, ProspectRecord.first_name, ProspectRecord.last_name).join(OutreachDraftRecord, OutreachDraftRecord.id == VerifyCheckRecord.draft_id)
         .join(ProspectRecord, ProspectRecord.id == OutreachDraftRecord.contact_id, isouter=True)
-        .where(VerifyCheckRecord.rep_user_id == rep_id, VerifyCheckRecord.status == CHECKING).order_by(VerifyCheckRecord.created_at).limit(50)
+        .where(VerifyCheckRecord.rep_user_id == rep_id, VerifyCheckRecord.status == CHECKING).order_by(VerifyCheckRecord.created_at).limit(PER_POLL)
     )).all()  # fmt: skip
-    return VerifyChecks(items=[VerifyItem(id=row.id, action=row.action, profile_url=row.profile_url, contact_name=f"{first or ''} {last or ''}".strip() or None, since_at=row.since_at, created_at=row.created_at) for row, first, last in rows])  # type: ignore[arg-type]
+    return VerifyChecks(items=[VerifyItem(id=row.id, action=row.action, profile_url=row.profile_url, contact_name=f"{first or ''} {last or ''}".strip(), since_at=row.since_at, created_at=row.created_at) for row, first, last in rows])  # type: ignore[arg-type]
 
 
 async def _back(session: AsyncSession, check: VerifyCheckRecord, draft: OutreachDraftRecord, status: str, note: str, now: datetime) -> None:
     check.status, check.resolved_at = status, now
     draft.status = check.prev_status
     await queue.back_to_rep(session, draft, note, now)
+
+
+def _naive(at: datetime | None) -> datetime | None:
+    if at is None:
+        return None
+    return at.astimezone(timezone.utc).replace(tzinfo=None) if at.tzinfo else at
 
 
 async def acknowledge(session: AsyncSession, rep_id: uuid.UUID, body: VerifyAck, now: datetime) -> int:
@@ -150,8 +169,14 @@ async def acknowledge(session: AsyncSession, rep_id: uuid.UUID, body: VerifyAck,
             check.status, check.resolved_at = "gone", now
             continue
         check.detail = result.detail
+        check.checked_at = _naive(result.checked_at) or now
+        check.watchtower_version = result.watchtower_version
+        if result.result == "cant_check" and result.detail in RETRY_LATER:
+            check.retries += 1  # Still checking: served again next poll, and not counted.
+            taken += 1
+            continue
         if result.result == "confirmed":
-            seen = (result.seen_at.replace(tzinfo=None) if result.seen_at else None) or now
+            seen = _naive(result.seen_at) or now
             check.status, check.seen_at, check.resolved_at = "confirmed", seen, now
             await linkedin_touch.record_sent(session, draft, rep_id, seen, via="watchtower", content=check.note or CONFIRMED_TEXT, extra={"marked": VERIFIED_VIA})
             delivery.mark(draft, delivery.DONE_BY_HAND, None, None, now)

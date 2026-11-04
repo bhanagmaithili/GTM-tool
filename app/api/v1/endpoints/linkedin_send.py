@@ -90,9 +90,9 @@ async def linkedin_engage_checks_ack(body: EngageAck, session: DBSession, rep_id
 
 
 @router.get("/linkedin/verify-checks", response_model=verify.VerifyChecks)
-async def linkedin_verify_checks(session: DBSession, rep_id: RepId) -> verify.VerifyChecks:
-    """This rep's Mark sent steps for Watchtower to look for on LinkedIn. A verify item never sends anything."""
-    return await verify.checks_for(session, rep_id)
+async def linkedin_verify_checks(session: DBSession, rep_id: RepId, x_beacon_client: str | None = Header(default=None)) -> verify.VerifyChecks:
+    """This rep's Mark sent steps for Watchtower to look for on LinkedIn, 10 at most. A verify item never sends anything."""
+    return await verify.checks_for(session, rep_id, x_beacon_client)
 
 
 @router.post("/linkedin/verify-checks/ack", response_model=verify.VerifyAcked)

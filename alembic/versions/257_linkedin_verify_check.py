@@ -31,6 +31,9 @@ def upgrade() -> None:
         sa.Column("status", sa.String(16), nullable=False, server_default="checking"),
         sa.Column("detail", sa.Text()),
         sa.Column("seen_at", sa.DateTime()),
+        sa.Column("checked_at", sa.DateTime()),
+        sa.Column("watchtower_version", sa.String(32)),
+        sa.Column("retries", sa.Integer(), nullable=False, server_default="0"),
         sa.Column("created_at", sa.DateTime(), nullable=False, server_default=sa.func.now()),
         sa.Column("resolved_at", sa.DateTime()),
     )

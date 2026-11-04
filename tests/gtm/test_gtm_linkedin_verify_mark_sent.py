@@ -16,6 +16,9 @@ from tests.gtm.test_gtm_linkedin_send import WORKING, _approved, _campaign_step,
 from tests.gtm.test_gtm_outreach import email_step, rep_actor
 
 
+CLIENT = "watchtower/0.3.6"
+
+
 async def _on(session) -> None:
     row = await send_settings.row_of(session)
     row.settings = {**(row.settings or {}), "verify_mark_sent": True}
@@ -45,7 +48,7 @@ async def test_mark_sent_puts_the_card_in_checking_and_asks_watchtower(db_sessio
     await actions.mark_sent(db_session, rep, draft.id, WORKING, note="Sent on 28 Oct")
     fresh = await _fresh(db_session, draft.id)
     assert fresh.status == verify.CHECKING and fresh.send_note == verify.CHECKING_NOTE
-    [item] = (await verify.checks_for(db_session, rep.user_id)).items
+    [item] = (await verify.checks_for(db_session, rep.user_id, CLIENT)).items
     assert item.action == "connect" and item.profile_url.startswith("https://linkedin.com/in/dana-")
     assert await _logged(db_session, draft.contact_id) == []  # Nothing's logged until Watchtower finds it.
     assert await _item(db_session, draft.id) is None  # A check never sends anything.
@@ -167,3 +170,40 @@ async def test_off_mark_sent_is_as_it_was(db_session):
     await actions.mark_sent(db_session, rep, approved.id, WORKING)
     assert (await _fresh(db_session, approved.id)).status == "sent"
     assert (await db_session.scalars(select(verify.VerifyCheckRecord))).first() is None
+
+
+@pytest.mark.parametrize("code", verify.RETRY_LATER)
+async def test_rate_limited_or_page_changed_tries_again_and_doesnt_count(db_session, code):
+    await _on(db_session)
+    rep = await rep_actor(db_session)
+    draft = await _campaign_step(db_session, rep)
+    await actions.mark_sent(db_session, rep, draft.id, WORKING)
+    check = await _check(db_session, draft.id)
+    await _ack(db_session, rep, check, "cant_check", detail=code, checked_at=WORKING, watchtower_version="0.3.6")
+    assert (await _fresh(db_session, draft.id)).status == verify.CHECKING
+    again = await db_session.get(verify.VerifyCheckRecord, check.id, populate_existing=True)
+    assert again.retries == 1 and again.checked_at == WORKING and again.watchtower_version == "0.3.6"
+    assert [item.id for item in (await verify.checks_for(db_session, rep.user_id, CLIENT)).items] == [check.id]  # Served again.
+    overview = await views.overview(db_session, can_edit=True, now=WORKING)
+    assert next(person for person in overview.people if person.user.id == rep.user_id).marked_not_found_week == 0
+
+
+async def test_ten_a_poll_and_only_for_watchtower_036_on(db_session):
+    await _on(db_session)
+    rep = await rep_actor(db_session)
+    for n in range(12):
+        draft = await _campaign_step(db_session, rep, f"P{n}")
+        await actions.mark_sent(db_session, rep, draft.id, WORKING)
+    items = (await verify.checks_for(db_session, rep.user_id, CLIENT)).items
+    assert len(items) == verify.PER_POLL and all(item.contact_name for item in items)
+    assert (await verify.checks_for(db_session, rep.user_id, "watchtower/0.3.5")).items == []
+    assert (await verify.checks_for(db_session, rep.user_id, None)).items == []
+
+
+async def test_with_the_check_on_the_interim_connect_mark_sent_only_checks(db_session):
+    await _on(db_session)
+    rep = await rep_actor(db_session)
+    draft = await _campaign_step(db_session, rep)
+    await actions.mark_connect_sent(db_session, rep, draft.id, WORKING)
+    assert (await _fresh(db_session, draft.id)).status == verify.CHECKING
+    assert await _item(db_session, draft.id) is None  # Nothing queued to send.
