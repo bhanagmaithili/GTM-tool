@@ -1,0 +1,39 @@
+{
+  "id": "rep-campaign-people-filters",
+  "title": "Whose people in a campaign",
+  "personas": [
+    "ae",
+    "sdr",
+    "admin",
+    "annie"
+  ],
+  "feature": "sequences",
+  "spec_sections": [
+    "P0 4 Nov"
+  ],
+  "release": "v4.35-p0-calls",
+  "version": "v4.35-p0-calls",
+  "duration_min": 1,
+  "sandbox": "review_send_v1",
+  "routes": [
+    "/sequences"
+  ],
+  "summary": "Inside a campaign like Beacon 19-day, People shows All or Mine, and filters by AE, SDR or rep.",
+  "learned": [
+    "All and Mine",
+    "AE, SDR and rep filters"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sequences",
+      "text": "Open a campaign, such as Beacon 19-day, and go to People.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "All or Mine: Mine is everyone you're the AE, SDR or sender of. AE, SDR and Rep narrow it to those people, and the counts by state follow.",
+      "action": "next"
+    }
+  ]
+}
