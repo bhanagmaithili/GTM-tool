@@ -51,6 +51,7 @@ import type {
   RecordMeetings,
   RepNotAFitIn,
   RepNotAFitItem,
+  RepNotAFitManyIn,
   RepNotAFitPreview,
   ReviewLaterIn,
   ReviewLaterView,
@@ -541,6 +542,78 @@ export function useListRepNotAFit<TData = Awaited<ReturnType<typeof listRepNotAF
 
 
 /**
+ * The Accounts list's "Mark not fit" for the picked accounts, each with the same rules as one: their own AE or SDR or a reviewer, never one with a live deal.
+ * @summary Mark Accounts Not A Fit By Rep
+ */
+export const getMarkAccountsNotAFitByRepUrl = () => {
+
+
+  
+
+  return `/api/v2/accounts/rep-not-a-fit`
+}
+
+export const markAccountsNotAFitByRep = async (repNotAFitManyIn: RepNotAFitManyIn, options?: RequestInit): Promise<NotAFitResult> => {
+  
+  return apiFetch<NotAFitResult>(getMarkAccountsNotAFitByRepUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      repNotAFitManyIn,)
+  }
+);}
+
+
+
+
+export const getMarkAccountsNotAFitByRepMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markAccountsNotAFitByRep>>, TError,{data: RepNotAFitManyIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof markAccountsNotAFitByRep>>, TError,{data: RepNotAFitManyIn}, TContext> => {
+
+const mutationKey = ['markAccountsNotAFitByRep'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markAccountsNotAFitByRep>>, {data: RepNotAFitManyIn}> = (props) => {
+          const {data} = props ?? {};
+
+          return  markAccountsNotAFitByRep(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MarkAccountsNotAFitByRepMutationResult = NonNullable<Awaited<ReturnType<typeof markAccountsNotAFitByRep>>>
+    export type MarkAccountsNotAFitByRepMutationBody = RepNotAFitManyIn
+    export type MarkAccountsNotAFitByRepMutationError = HTTPValidationError
+
+    /**
+ * @summary Mark Accounts Not A Fit By Rep
+ */
+export const useMarkAccountsNotAFitByRep = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markAccountsNotAFitByRep>>, TError,{data: RepNotAFitManyIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof markAccountsNotAFitByRep>>,
+        TError,
+        {data: RepNotAFitManyIn},
+        TContext
+      > => {
+
+      const mutationOptions = getMarkAccountsNotAFitByRepMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary Drop Rep Not A Fit
  */
 export const getDropRepNotAFitUrl = (rowId: string,) => {

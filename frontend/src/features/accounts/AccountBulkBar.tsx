@@ -11,6 +11,7 @@ import { useMe } from "@/shared/session/me";
 import { EventPicker } from "./EventPicker";
 import { PauseCampaignDialog } from "@/features/outreach/PauseDialogs";
 import { canMarkNotAFit, NotAFitDialog } from "./NotAFitDialog";
+import { RepNotAFitDialog } from "./RepNotAFitDialog";
 import { downloadAccountsCsv } from "./exportAccounts";
 import type { useAccountSelection } from "./useAccountSelection";
 import { useRefreshAccounts } from "./useRefreshAccounts";
@@ -40,6 +41,7 @@ export function AccountBulkBar({ selection, options, team, canAssign, origin, ex
   const [busy, setBusy] = useState<Busy>(null);
   const [picking, setPicking] = useState<"ae" | "sdr" | "event" | null>(null);
   const [notAFit, setNotAFit] = useState<string[] | null>(null);
+  const [repNotAFit, setRepNotAFit] = useState<string[] | null>(null);
   const [campaigns, setCampaigns] = useState<{ kind: "pause"; ids: string[] } | null>(null);
   const { data: me } = useMe();
   if (selection.count === 0) return null;
@@ -146,6 +148,21 @@ export function AccountBulkBar({ selection, options, team, canAssign, origin, ex
           onClose={() => setCampaigns(null)}
           onDone={() => {
             setCampaigns(null);
+            selection.clear();
+            refresh();
+          }}
+        />
+      ) : null}
+      {me && !me.impersonated_by && !canMarkNotAFit(me) ? (
+        <Button size="sm" onClick={() => void run(null, async () => setRepNotAFit((await selection.resolve()).map((row) => row.id).slice(0, 200)))}>
+          <Ban /> Mark not fit
+        </Button>
+      ) : null}
+      {repNotAFit ? (
+        <RepNotAFitDialog
+          accounts={repNotAFit}
+          onClose={() => setRepNotAFit(null)}
+          onDone={() => {
             selection.clear();
             refresh();
           }}

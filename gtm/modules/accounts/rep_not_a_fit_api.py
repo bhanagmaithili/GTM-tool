@@ -6,7 +6,8 @@ import uuid
 from fastapi import APIRouter
 
 from gtm.modules.accounts import rep_not_a_fit
-from gtm.modules.accounts.rep_not_a_fit import Marked, Reassigned, ReassignIn, RepNotAFitIn, RepNotAFitItem, RepNotAFitPreview
+from gtm.modules.accounts.not_a_fit import NotAFitResult
+from gtm.modules.accounts.rep_not_a_fit import Marked, Reassigned, ReassignIn, RepNotAFitIn, RepNotAFitItem, RepNotAFitManyIn, RepNotAFitPreview
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.types import utc_now_naive
@@ -18,6 +19,12 @@ router = APIRouter(prefix="/accounts", tags=["accounts"])
 async def mark_account_not_a_fit_by_rep(account_id: uuid.UUID, body: RepNotAFitIn, session: DbSession, actor: CurrentActor) -> Marked:
     """The account's AE or SDR says the whole account isn't a fit: its people are rejected and their steps held, no campaign ends, and it waits for Annie."""
     return await rep_not_a_fit.mark(session, actor, account_id, body, utc_now_naive())
+
+
+@router.post("/rep-not-a-fit", response_model=NotAFitResult)
+async def mark_accounts_not_a_fit_by_rep(body: RepNotAFitManyIn, session: DbSession, actor: CurrentActor) -> NotAFitResult:
+    """The Accounts list's "Mark not fit" for the picked accounts, each with the same rules as one: their own AE or SDR or a reviewer, never one with a live deal."""
+    return await rep_not_a_fit.mark_many(session, actor, body, utc_now_naive())
 
 
 @router.get("/{account_id}/rep-not-a-fit", response_model=RepNotAFitPreview)

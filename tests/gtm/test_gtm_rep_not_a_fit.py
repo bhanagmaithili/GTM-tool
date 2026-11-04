@@ -125,3 +125,16 @@ async def test_the_routes(db_session, api):
     assert preview.status_code == 200 and preview.json() == {"people": 0, "in_instantly": 0}, preview.text
     rows = (await db_session.execute(select(rep_not_a_fit.RepNotAFitRecord))).scalars().all()
     assert len(rows) == 1 and reviewer.user_id
+
+
+async def test_mark_not_fit_for_several_accounts_names_the_ones_it_leaves(db_session):
+    rep, company, _, _ = await _scene(db_session)
+    second = await company_for(db_session, rep, "Bolt")
+    dealt = await company_for(db_session, rep, "Cove")
+    elsewhere = await company_for(db_session, await rep_actor(db_session), "Dune")
+    await make_deal(db_session, dealt, stage="demo_done")
+    await db_session.commit()
+    result = await rep_not_a_fit.mark_many(db_session, rep, rep_not_a_fit.RepNotAFitManyIn(ids=[company, second, dealt, elsewhere], reason=WHY), now())
+    assert result.changed == 2 and result.prospects_rejected == 2
+    assert sorted(item.company for item in result.skipped) == ["Cove", "Dune"]
+    assert len((await db_session.execute(select(rep_not_a_fit.RepNotAFitRecord))).scalars().all()) == 2

@@ -93,6 +93,26 @@ def may_mark(actor: Actor, account: AccountRecord) -> bool:
     return not actor.impersonated_by and (reviews_sales(actor) or actor.user_id in (account.assigned_to_id, account.sdr_id))
 
 
+class RepNotAFitManyIn(RepNotAFitIn):
+    ids: list[uuid.UUID] = Field(min_length=1, max_length=200)
+
+
+async def mark_many(session, actor: Actor, body: RepNotAFitManyIn, now: datetime) -> not_a_fit.NotAFitResult:
+    """The Accounts list's "Mark not fit": each account as if marked on its own. One that can't be is named, with why."""
+    result = not_a_fit.NotAFitResult(changed=0, prospects_rejected=0)
+    for company_id in dict.fromkeys(body.ids):
+        name = await session.scalar(select(AccountRecord.name).where(AccountRecord.id == company_id)) or "An account"
+        try:
+            marked = await mark(session, actor, company_id, RepNotAFitIn(reason=body.reason), now)
+        except (Conflict, Forbidden, NotFound, Unprocessable) as refused:
+            await session.rollback()
+            result.skipped.append(not_a_fit.Skipped(company=name, reason=refused.detail or str(refused)))
+            continue
+        result.changed += 1
+        result.prospects_rejected += marked.prospects_rejected
+    return result
+
+
 async def mark(session, actor: Actor, company_id: uuid.UUID, body: RepNotAFitIn, now: datetime) -> Marked:
     account = await session.get(AccountRecord, company_id, with_for_update=True)
     if account is None or account.deleted_at is not None:

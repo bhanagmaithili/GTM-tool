@@ -2397,6 +2397,7 @@ export * from './repNotAFitItemSuggestedAe';
 export * from './repNotAFitItemSuggestedSdr';
 export * from './repNotAFitItemWasAe';
 export * from './repNotAFitItemWasSdr';
+export * from './repNotAFitManyIn';
 export * from './repNotAFitPreview';
 export * from './repSheets';
 export * from './repSheetsHeyreachSenderId';

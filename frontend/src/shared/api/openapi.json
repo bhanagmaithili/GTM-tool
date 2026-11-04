@@ -38735,6 +38735,32 @@
         "title": "RepNotAFitItem",
         "type": "object"
       },
+      "RepNotAFitManyIn": {
+        "properties": {
+          "ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Ids",
+            "type": "array"
+          },
+          "reason": {
+            "maxLength": 500,
+            "minLength": 5,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "ids"
+        ],
+        "title": "RepNotAFitManyIn",
+        "type": "object"
+      },
       "RepNotAFitPreview": {
         "description": "What marking the whole account would touch, for the rep's confirmation.",
         "properties": {
@@ -52874,6 +52900,46 @@
           }
         },
         "summary": "List Rep Not A Fit",
+        "tags": [
+          "accounts"
+        ]
+      },
+      "post": {
+        "description": "The Accounts list's \"Mark not fit\" for the picked accounts, each with the same rules as one: their own AE or SDR or a reviewer, never one with a live deal.",
+        "operationId": "mark_accounts_not_a_fit_by_rep",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RepNotAFitManyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotAFitResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mark Accounts Not A Fit By Rep",
         "tags": [
           "accounts"
         ]

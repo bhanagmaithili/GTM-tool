@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
-import { markAccountNotAFitByRep, previewAccountNotAFitByRep } from "@/shared/api/generated/accounts/accounts";
+import { markAccountNotAFitByRep, markAccountsNotAFitByRep, previewAccountNotAFitByRep } from "@/shared/api/generated/accounts/accounts";
 import type { RepNotAFitPreview } from "@/shared/api/generated/model";
 import { reviewProspect } from "@/shared/api/generated/prospects/prospects";
 import { isApiError } from "@/shared/api/http";
@@ -16,6 +16,8 @@ interface Props {
   account?: { id: string; name?: string | null } | null;
   /** The person marked, when it started from a person. Without one it's the whole account. */
   person?: { id: string; name: string } | null;
+  /** Several accounts picked on the Accounts list: each whole account, with one reason. */
+  accounts?: string[];
   onClose: () => void;
   onDone?: () => void;
 }
@@ -26,7 +28,7 @@ const plural = (count: number, one: string) => `${count} ${one}${count === 1 ? "
  * A rep saying Not a fit: this person, or the whole account, and why. Nothing ends a campaign (Rakesh's rule): steps are
  * held, and stopping campaigns is Pause, which Annie reviews. My Day's Review & send cards use this too.
  */
-export function RepNotAFitDialog({ account, person, onClose, onDone }: Props) {
+export function RepNotAFitDialog({ account, person, accounts, onClose, onDone }: Props) {
   const queryClient = useQueryClient();
   const [scope, setScope] = useState<Scope>(person ? "person" : "account");
   const [reason, setReason] = useState("");
@@ -51,7 +53,14 @@ export function RepNotAFitDialog({ account, person, onClose, onDone }: Props) {
   const submit = async () => {
     setBusy(true);
     try {
-      if (whole && account) {
+      if (accounts?.length) {
+        const result = await markAccountsNotAFitByRep({ ids: accounts, reason: reason.trim() });
+        toast.success(`${plural(result.changed, "account")} marked Not a fit: ${plural(result.prospects_rejected, "prospect")} rejected, their steps held. Annie decides what happens next.`, {
+          description: result.skipped?.length ? result.skipped.map((item) => `${item.company}: ${item.reason}`).join(" ") : undefined,
+        });
+        // Their people come out of Instantly too; an account that wasn't marked refuses, and that's fine.
+        await Promise.allSettled(accounts.map((id) => removeNotAFitFromInstantly(id)));
+      } else if (whole && account) {
         const marked = await markAccountNotAFitByRep(account.id, { reason: reason.trim() });
         toast.success(`${accountName} marked Not a fit: ${plural(marked.prospects_rejected, "prospect")} rejected, their steps held. Annie decides what happens next.`);
         if (touches?.in_instantly) {
@@ -74,8 +83,11 @@ export function RepNotAFitDialog({ account, person, onClose, onDone }: Props) {
     }
   };
 
+  const many = accounts?.length ?? 0;
   const who = touches ? `${touches.people} ${touches.people === 1 ? "person" : "people"}` : "Everyone";
-  const what = whole
+  const what = many
+    ? `Everyone at ${plural(many, "account")} is rejected with this reason, and their campaign steps are held: nothing more goes to them. Campaigns are not ended; to stop them, use Pause. Their people come out of Instantly too. Annie then reassigns each account or drops it. One with a live deal, or not yours, is left and named.`
+    : whole
     ? `${who} at ${accountName} ${touches?.people === 1 ? "is" : "are"} rejected with this reason, and their campaign steps are held: nothing more goes to them. Campaigns are not ended; to stop them, use Pause. Annie then reassigns the account or drops it.`
     : `${person?.name ?? "They"} ${person ? "is" : "are"} rejected with this reason, and their campaign steps are held: nothing more goes to them. Their campaign is not ended; to stop it, use Pause.`;
 
@@ -91,7 +103,7 @@ export function RepNotAFitDialog({ account, person, onClose, onDone }: Props) {
             Cancel
           </Button>
           <Button variant="primary" loading={busy} disabled={!ready} onClick={() => void submit()}>
-            {whole ? "Mark the account Not a fit" : "Mark them Not a fit"}
+            {many ? `Mark ${plural(many, "account")} Not a fit` : whole ? "Mark the account Not a fit" : "Mark them Not a fit"}
           </Button>
         </>
       }
