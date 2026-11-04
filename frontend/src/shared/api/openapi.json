@@ -2608,30 +2608,6 @@
         "title": "AccountsAnswer",
         "type": "object"
       },
-      "AccountsCampaignsResult": {
-        "description": "What a bulk action did across the picked accounts. ``skipped`` are the ones the rep may not change, or a step already sending.",
-        "properties": {
-          "accounts": {
-            "title": "Accounts",
-            "type": "integer"
-          },
-          "done": {
-            "title": "Done",
-            "type": "integer"
-          },
-          "skipped": {
-            "title": "Skipped",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "done",
-          "skipped",
-          "accounts"
-        ],
-        "title": "AccountsCampaignsResult",
-        "type": "object"
-      },
       "ActionDecision": {
         "properties": {
           "error": {
@@ -9867,6 +9843,19 @@
               }
             ],
             "title": "Account"
+          },
+          "account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The deal's account, for Mark not fit.",
+            "title": "Account Id"
           },
           "acknowledge_only": {
             "default": false,
@@ -31243,64 +31232,6 @@
         "title": "PastedNotes",
         "type": "object"
       },
-      "PauseAccountsBody": {
-        "description": "Pause every running campaign at several accounts at once, with one reason and comment.",
-        "properties": {
-          "comment": {
-            "description": "What exactly happened. It goes on the timeline and to the agents.",
-            "maxLength": 2000,
-            "minLength": 15,
-            "title": "Comment",
-            "type": "string"
-          },
-          "ids": {
-            "items": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "maxItems": 200,
-            "minItems": 1,
-            "title": "Ids",
-            "type": "array"
-          },
-          "reason": {
-            "enum": [
-              "replied_handling_personally",
-              "replied_not_now",
-              "replied_not_interested",
-              "meeting_booked",
-              "in_active_conversation_elsewhere",
-              "wrong_person",
-              "referred_to_someone_else",
-              "contact_left_company",
-              "account_on_hold",
-              "do_not_contact",
-              "other"
-            ],
-            "title": "Reason",
-            "type": "string"
-          },
-          "resume_on": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Resume On"
-          }
-        },
-        "required": [
-          "reason",
-          "comment",
-          "ids"
-        ],
-        "title": "PauseAccountsBody",
-        "type": "object"
-      },
       "PauseAllResult": {
         "properties": {
           "paused": {
@@ -31363,6 +31294,251 @@
           "comment"
         ],
         "title": "PauseBody",
+        "type": "object"
+      },
+      "PauseReviewBody": {
+        "description": "One or several accounts, or one person's campaigns.",
+        "properties": {
+          "comment": {
+            "description": "What exactly happened. It goes on the timeline and to the agents.",
+            "maxLength": 2000,
+            "minLength": 15,
+            "title": "Comment",
+            "type": "string"
+          },
+          "company_ids": {
+            "description": "For the whole account: every open campaign there.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Company Ids",
+            "type": "array"
+          },
+          "enrollment_ids": {
+            "description": "For this prospect: their campaign.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Enrollment Ids",
+            "type": "array"
+          },
+          "reason": {
+            "enum": [
+              "replied_handling_personally",
+              "replied_not_now",
+              "replied_not_interested",
+              "meeting_booked",
+              "in_active_conversation_elsewhere",
+              "wrong_person",
+              "referred_to_someone_else",
+              "contact_left_company",
+              "account_on_hold",
+              "do_not_contact",
+              "other"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "resume_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resume On"
+          },
+          "scope": {
+            "default": "person",
+            "enum": [
+              "person",
+              "account"
+            ],
+            "title": "Scope",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "comment"
+        ],
+        "title": "PauseReviewBody",
+        "type": "object"
+      },
+      "PauseReviewResult": {
+        "properties": {
+          "accounts": {
+            "title": "Accounts",
+            "type": "integer"
+          },
+          "batch_id": {
+            "format": "uuid",
+            "title": "Batch Id",
+            "type": "string"
+          },
+          "paused": {
+            "title": "Paused",
+            "type": "integer"
+          },
+          "review_status": {
+            "description": "pending, or approved when an admin or the Head of Sales paused it themselves.",
+            "title": "Review Status",
+            "type": "string"
+          },
+          "skipped": {
+            "items": {
+              "$ref": "#/components/schemas/PauseSkipped"
+            },
+            "title": "Skipped",
+            "type": "array"
+          }
+        },
+        "required": [
+          "batch_id",
+          "review_status",
+          "paused",
+          "accounts",
+          "skipped"
+        ],
+        "title": "PauseReviewResult",
+        "type": "object"
+      },
+      "PauseSkipped": {
+        "properties": {
+          "company_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Id"
+          },
+          "enrollment_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enrollment Id"
+          },
+          "why": {
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "why"
+        ],
+        "title": "PauseSkipped",
+        "type": "object"
+      },
+      "PauseToReview": {
+        "description": "One rep's pause, everyone it paused at once.",
+        "properties": {
+          "accounts": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Accounts",
+            "type": "array"
+          },
+          "batch_id": {
+            "format": "uuid",
+            "title": "Batch Id",
+            "type": "string"
+          },
+          "comment": {
+            "title": "Comment",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/PausedPerson"
+            },
+            "title": "People",
+            "type": "array"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "reason_label": {
+            "title": "Reason Label",
+            "type": "string"
+          },
+          "rep_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rep Id"
+          },
+          "rep_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rep Name"
+          },
+          "resume_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resume On"
+          },
+          "scope": {
+            "title": "Scope",
+            "type": "string"
+          }
+        },
+        "required": [
+          "batch_id",
+          "scope",
+          "rep_id",
+          "rep_name",
+          "reason",
+          "reason_label",
+          "comment",
+          "resume_on",
+          "created_at",
+          "accounts",
+          "people"
+        ],
+        "title": "PauseToReview",
         "type": "object"
       },
       "PauseView": {
@@ -31471,6 +31647,29 @@
               }
             ],
             "title": "Resumed At"
+          },
+          "review_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Note"
+          },
+          "review_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "pending, approved, sent_back or withdrawn: Annie's review of a rep's pause.",
+            "title": "Review Status"
           }
         },
         "required": [
@@ -31490,6 +31689,43 @@
           "resume_comment"
         ],
         "title": "PauseView",
+        "type": "object"
+      },
+      "PausedPerson": {
+        "properties": {
+          "campaign": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign"
+          },
+          "contact_id": {
+            "format": "uuid",
+            "title": "Contact Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "pause_id": {
+            "format": "uuid",
+            "title": "Pause Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pause_id",
+          "contact_id",
+          "name",
+          "campaign"
+        ],
+        "title": "PausedPerson",
         "type": "object"
       },
       "PendingDeal": {
@@ -40246,6 +40482,25 @@
           "update_answer"
         ],
         "title": "ReviewDeal",
+        "type": "object"
+      },
+      "ReviewDecision": {
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Sent to the rep with a send-back.",
+            "title": "Note"
+          }
+        },
+        "title": "ReviewDecision",
         "type": "object"
       },
       "ReviewItem": {
@@ -67374,48 +67629,6 @@
         ]
       }
     },
-    "/api/v2/outreach/accounts/pause-all": {
-      "post": {
-        "description": "The Accounts list's bulk Pause: every running campaign at the picked accounts, with one reason.",
-        "operationId": "pause_campaigns_at_accounts",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PauseAccountsBody"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AccountsCampaignsResult"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Pause Campaigns At Accounts",
-        "tags": [
-          "outreach"
-        ]
-      }
-    },
     "/api/v2/outreach/accounts/{company_id}/pause-all": {
       "post": {
         "operationId": "pause_all_campaigns",
@@ -69010,6 +69223,165 @@
           }
         },
         "summary": "Read Message Tone",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/pause-reviews": {
+      "get": {
+        "description": "Pauses to review, for admins and the Head of Sales.",
+        "operationId": "list_pauses_to_review",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PauseToReview"
+                  },
+                  "title": "Response List Pauses To Review",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Pauses To Review",
+        "tags": [
+          "outreach"
+        ]
+      },
+      "post": {
+        "description": "A rep's Pause: this prospect, or every running campaign at one or several accounts. It's paused now, and waits for Annie's review.",
+        "operationId": "pause_for_review",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PauseReviewBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PauseReviewResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pause For Review",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/pause-reviews/{batch_id}/approve": {
+      "post": {
+        "operationId": "approve_pause",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Batch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve Pause",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/pause-reviews/{batch_id}/send-back": {
+      "post": {
+        "description": "The campaign carries on, and the rep gets a bell.",
+        "operationId": "send_pause_back",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Batch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send Pause Back",
         "tags": [
           "outreach"
         ]
@@ -75332,6 +75704,7 @@
     },
     "/api/v2/sequences/{sequence_id}/people": {
       "get": {
+        "description": "Everyone in the campaign, and how many at each state, for the people picked: all, mine, or by AE, SDR or rep.",
         "operationId": "list_sequence_people",
         "parameters": [
           {
@@ -75375,6 +75748,80 @@
                 }
               ],
               "title": "Q"
+            }
+          },
+          {
+            "description": "Only people I'm the AE, SDR or sender of.",
+            "in": "query",
+            "name": "mine",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Only people I'm the AE, SDR or sender of.",
+              "title": "Mine",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ae",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ae"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sdr",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sdr"
+            }
+          },
+          {
+            "description": "The rep sending.",
+            "in": "query",
+            "name": "rep",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The rep sending.",
+              "title": "Rep"
             }
           }
         ],

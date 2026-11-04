@@ -53,10 +53,20 @@ async def _side_effects(session: AsyncSession, contact: ProspectRecord, reason: 
             await queueing.queue_run(session, slot, contact.company_id, "replace", now, section=section, contact_id=contact.id)
 
 
-async def pause_enrollment(session: AsyncSession, actor: Actor, enrollment: EnrollmentRecord, body: PauseBody, now: datetime) -> CampaignPauseRecord:
+def review_of(actor: Actor) -> str:
+    """A rep's own Pause goes to Annie's review. An admin's or the Head of Sales' is approved by themselves (4 Nov 2026)."""
+    return "approved" if actor.is_admin else "pending"
+
+
+async def pause_enrollment(session: AsyncSession, actor: Actor, enrollment: EnrollmentRecord, body: PauseBody, now: datetime, *, review: bool = False, scope: str = "person", batch_id: uuid.UUID | None = None) -> CampaignPauseRecord:
+    """With ``review``, it's a person's own Pause click, and waits for Annie's review while it stays paused."""
     contact = await session.get(ProspectRecord, enrollment.contact_id)
     comment = body.comment.strip()
-    row = _p(id=uuid.uuid4(), enrollment_id=enrollment.id, contact_id=enrollment.contact_id, account_company_id=contact.company_id if contact else None, deal_id=await _deal_of(session, contact.company_id if contact else None), rep_user_id=actor.user_id, reason=body.reason, comment=comment, resume_on=body.resume_on, created_at=now)
+    row = _p(id=uuid.uuid4(), enrollment_id=enrollment.id, contact_id=enrollment.contact_id, account_company_id=contact.company_id if contact else None, deal_id=await _deal_of(session, contact.company_id if contact else None), rep_user_id=actor.user_id, reason=body.reason, comment=comment, resume_on=body.resume_on, created_at=now, scope=scope, batch_id=batch_id)
+    if review:
+        row.review_status = review_of(actor)
+        if row.review_status == "approved":
+            row.reviewed_by, row.reviewed_at, row.review_note = actor.user_id, now, "Approved by themselves."
     session.add(row)
     await engine.pause(session, enrollment, until=None, reason=f"{PAUSE_REASONS[body.reason]}: {comment}"[:500])
     # A send a worker has already taken can't be called back, as with cancelling an approved draft. An answer to their reply isn't a campaign step, and stays the rep's to send.
@@ -84,7 +94,7 @@ async def pause_one(session: AsyncSession, actor: Actor, enrollment_id: uuid.UUI
     enrollment = await enrollment_for(session, actor, enrollment_id)
     if enrollment.status != "active" or not await _reviewed(session, enrollment):
         raise Unprocessable("Only a running campaign can be paused.")
-    row = await pause_enrollment(session, actor, enrollment, body, now)
+    row = await pause_enrollment(session, actor, enrollment, body, now, review=True, batch_id=uuid.uuid4())
     await session.commit()
     return (await _views(session, [row]))[0]
 
@@ -98,8 +108,9 @@ async def pause_account(session: AsyncSession, actor: Actor, company_id: uuid.UU
     return result
 
 
-async def pause_at(session: AsyncSession, actor: Actor, company_id: uuid.UUID, body: PauseBody, now: datetime) -> PauseAllResult:
-    """pause_account without the commit, for pausing several accounts in one go."""
+async def pause_at(session: AsyncSession, actor: Actor, company_id: uuid.UUID, body: PauseBody, now: datetime, *, batch_id: uuid.UUID | None = None) -> PauseAllResult:
+    """pause_account without the commit, for pausing several accounts in one go. One Pause, one item for Annie to review."""
+    batch_id = batch_id or uuid.uuid4()
     enrollments = (await session.scalars(
         select(_e).join(ProspectRecord, ProspectRecord.id == _e.contact_id).join(SequenceRecord, SequenceRecord.id == _e.sequence_id).where(ProspectRecord.company_id == company_id, _e.status == "active", SequenceRecord.reviewed.is_(True))
     )).all()  # fmt: skip
@@ -110,7 +121,7 @@ async def pause_at(session: AsyncSession, actor: Actor, company_id: uuid.UUID, b
         except Forbidden:
             skipped += 1
             continue
-        await pause_enrollment(session, actor, enrollment, body, now)
+        await pause_enrollment(session, actor, enrollment, body, now, review=True, scope="account", batch_id=batch_id)
         paused += 1
     return PauseAllResult(paused=paused, skipped=skipped)
 
@@ -138,6 +149,8 @@ async def resume(session: AsyncSession, actor: Actor, pause_id: uuid.UUID, body:
     comment = body.comment.strip()
     await engine.resume(session, enrollment, await engine.settings(session))
     row.resumed_at, row.resumed_by, row.resume_comment = now, actor.user_id, comment
+    if row.review_status == "pending":
+        row.review_status = "withdrawn"  # The rep took it back before Annie looked.
     # If something's come up meanwhile that stops them, like an opt-out, the campaign's ended rather than resumed.
     if enrollment.status == "active":
         await write_again(session, enrollment.id, now)
@@ -170,6 +183,7 @@ async def _views(session: AsyncSession, rows: list[CampaignPauseRecord]) -> list
     return [PauseView(
         id=row.id, enrollment_id=row.enrollment_id, contact_id=row.contact_id, contact_name=contacts[row.contact_id].name if row.contact_id in contacts else "", company_id=row.account_company_id, company_name=companies.get(row.account_company_id), rep_name=people.get(row.rep_user_id),
         reason=row.reason, reason_label=PAUSE_REASONS.get(row.reason, row.reason), comment=row.comment, resume_on=row.resume_on, created_at=row.created_at, resumed_at=row.resumed_at, resume_comment=row.resume_comment,
+        review_status=row.review_status, review_note=row.review_note,
     ) for row in rows]  # fmt: skip
 
 

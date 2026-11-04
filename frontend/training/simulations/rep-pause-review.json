@@ -1,0 +1,58 @@
+{
+  "id": "rep-pause-review",
+  "title": "Pause, Pause account and Mark not fit",
+  "personas": [
+    "ae",
+    "sdr"
+  ],
+  "feature": "review_send",
+  "spec_sections": [
+    "P0 4 Nov"
+  ],
+  "release": "v4.35-p0-calls",
+  "version": "v4.35-p0-calls",
+  "duration_min": 2,
+  "sandbox": "review_send_v1",
+  "routes": [
+    "/review-send"
+  ],
+  "summary": "Review & send cards have no Skip or Discard now. Pause a prospect or the whole account with a reason, or mark them not a fit. Annie reviews each pause.",
+  "learned": [
+    "Pause campaign and Pause account",
+    "Why Annie reviews a pause",
+    "Mark not fit",
+    "Clear and Regenerate instead of Discard"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/review-send",
+      "target": "draft-row-0",
+      "text": "Open a card.",
+      "action": "click"
+    },
+    {
+      "id": "s2",
+      "target": "pause-account",
+      "text": "Skip and Discard are gone. Pause account, on the left, pauses every campaign at the account. Pause campaign pauses only this prospect. Both open the same pop-up: this prospect or the whole account, and a reason.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "text": "It pauses straight away, so nothing goes meanwhile, and goes to Annie to review. If she approves, it stays paused. If she sends it back, the campaign carries on, the step returns here, and you get a bell.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "target": "draft-not-fit",
+      "text": "Mark not fit is for someone, or a whole account, that isn't a fit, with your reason. It goes to Annie too. Nothing ends the campaign by itself: to stop it, use Pause.",
+      "action": "next"
+    },
+    {
+      "id": "s5",
+      "target": "draft-body",
+      "text": "To change the words, use Clear inside the message box, or Regenerate.",
+      "action": "next"
+    }
+  ]
+}

@@ -1,0 +1,59 @@
+"""Annie's review of a rep's pause (4 Nov 2026)."""
+from __future__ import annotations
+
+import uuid
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+from gtm.modules.outreach.schemas import PauseBody
+from gtm.platform.types import UtcDatetime
+
+
+class PauseReviewBody(PauseBody):
+    """One or several accounts, or one person's campaigns."""
+
+    scope: Literal["person", "account"] = "person"
+    company_ids: list[uuid.UUID] = Field(default_factory=list, max_length=50, description="For the whole account: every open campaign there.")
+    enrollment_ids: list[uuid.UUID] = Field(default_factory=list, max_length=50, description="For this prospect: their campaign.")
+
+
+class PauseSkipped(BaseModel):
+    company_id: uuid.UUID | None = None
+    enrollment_id: uuid.UUID | None = None
+    why: str
+
+
+class PauseReviewResult(BaseModel):
+    batch_id: uuid.UUID
+    review_status: str = Field(description="pending, or approved when an admin or the Head of Sales paused it themselves.")
+    paused: int
+    accounts: int
+    skipped: list[PauseSkipped]
+
+
+class PausedPerson(BaseModel):
+    pause_id: uuid.UUID
+    contact_id: uuid.UUID
+    name: str
+    campaign: str | None
+
+
+class PauseToReview(BaseModel):
+    """One rep's pause, everyone it paused at once."""
+
+    batch_id: uuid.UUID
+    scope: str
+    rep_id: uuid.UUID | None
+    rep_name: str | None
+    reason: str
+    reason_label: str
+    comment: str
+    resume_on: str | None
+    created_at: UtcDatetime
+    accounts: list[str]
+    people: list[PausedPerson]
+
+
+class ReviewDecision(BaseModel):
+    note: str | None = Field(None, max_length=2000, description="Sent to the rep with a send-back.")

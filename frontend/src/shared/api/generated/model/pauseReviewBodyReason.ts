@@ -5,11 +5,11 @@
  * OpenAPI spec version: 2
  */
 
-export type PauseAccountsBodyReason = typeof PauseAccountsBodyReason[keyof typeof PauseAccountsBodyReason];
+export type PauseReviewBodyReason = typeof PauseReviewBodyReason[keyof typeof PauseReviewBodyReason];
 
 
 // eslint-disable-next-line @typescript-eslint/no-redeclare
-export const PauseAccountsBodyReason = {
+export const PauseReviewBodyReason = {
   replied_handling_personally: 'replied_handling_personally',
   replied_not_now: 'replied_not_now',
   replied_not_interested: 'replied_not_interested',

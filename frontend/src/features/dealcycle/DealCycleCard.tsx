@@ -1,12 +1,13 @@
-import { AlertTriangle, CalendarPlus, ExternalLink, FileText, Mail, Sheet } from "lucide-react";
+import { AlertTriangle, Ban, CalendarPlus, ExternalLink, FileText, Mail, Sheet, X } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import {
-  acknowledgeDealDraft, approveDealDocument, approveDealDocumentPricing, approveDealDraft, approveDealDraftPricing, editDealDraft, regenerateDealDocument, regenerateDealDraft, reopenDealDraft, skipDealDocument, skipDealDraft,
+  acknowledgeDealDraft, approveDealDocument, approveDealDocumentPricing, approveDealDraft, approveDealDraftPricing, editDealDraft, regenerateDealDocument, regenerateDealDraft, reopenDealDraft,
 } from "@/shared/api/generated/deal-cycle/deal-cycle"; // prettier-ignore
 import type { CycleCard } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
+import { RepNotAFitDialog } from "@/features/accounts/RepNotAFitDialog";
 import { MessageCheckBox } from "@/features/reach/MessageCheckBox";
 import { ClearedByEmail } from "./EmailProof";
 import { useToneGate } from "@/features/reach/useToneGate";
@@ -70,6 +71,7 @@ export function DealCycleCard({ card, tour, onChanged, onNext }: { card: CycleCa
   const [subject, setSubject] = useState(card.subject ?? "");
   const [body, setBody] = useState(card.body ?? "");
   const [busy, setBusy] = useState(false);
+  const [notFit, setNotFit] = useState(false);
   const isDoc = card.type === "doc" || card.type === "roi_model";
   const Icon = ICON[card.type as keyof typeof ICON] ?? Mail;
   // ``next``: it finished the card, so go on to the next one (53.5). A failed one stays put.
@@ -143,9 +145,16 @@ export function DealCycleCard({ card, tour, onChanged, onNext }: { card: CycleCa
           <Field label="Subject">
             <Input value={subject} onChange={(event) => setSubject(event.target.value)} />
           </Field>
-          <Field label="Message">
-            <MessageEditor aria-label="Message" value={body} onChange={setBody} />
-          </Field>
+          <div className="relative">
+            <Field label="Message">
+              <MessageEditor aria-label="Message" value={body} onChange={setBody} />
+            </Field>
+            {body ? (
+              <Button size="sm" variant="ghost" className="absolute right-1 bottom-1" onClick={() => setBody("")}>
+                <X aria-hidden className="size-3.5" /> Clear
+              </Button>
+            ) : null}
+          </div>
         </div>
       ) : (
         <div className="flex flex-col gap-1">
@@ -193,9 +202,12 @@ export function DealCycleCard({ card, tour, onChanged, onNext }: { card: CycleCa
             </>
           ) : (
             <>
-              <Button size="sm" variant="ghost" disabled={busy} data-tour="cycle-skip" onClick={() => void act(() => (isDoc ? skipDealDocument(card.id) : skipDealDraft(card.id)), "Skipped", true)}>
-                Skip
-              </Button>
+              {/* Rakesh, 4 Nov: no Skip on a card. Clear and Regenerate change the words; Mark not fit goes to Annie. */}
+              {card.account_id ? (
+                <Button size="sm" variant="ghost" disabled={busy} data-tour="cycle-not-fit" onClick={() => setNotFit(true)}>
+                  <Ban aria-hidden className="size-3.5" /> Mark not fit
+                </Button>
+              ) : null}
               <Button size="sm" variant="ghost" disabled={busy || card.rewriting} onClick={() => void act(() => (isDoc ? regenerateDealDocument(card.id, {}) : regenerateDealDraft(card.id, {})), "Being rewritten")}>
                 Regenerate
               </Button>
@@ -225,6 +237,7 @@ export function DealCycleCard({ card, tour, onChanged, onNext }: { card: CycleCa
       ) : null}
       {!card.acknowledge_only && card.acknowledged_by ? <p className="text-xs text-fg-muted">{card.acknowledged_by.split(" ")[0]} saw this</p> : null}
       {watchtower.notice}
+      {notFit && card.account_id ? <RepNotAFitDialog account={{ id: card.account_id, name: card.account }} onClose={() => setNotFit(false)} onDone={() => { setNotFit(false); onChanged(); }} /> : null}
     </article>
   );
 }

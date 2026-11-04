@@ -57,6 +57,7 @@ KINDS: dict[str, Kind] = {
     "meddpicc_request_answered": Kind("Move answered", "updates"),
     "feedback_received": Kind("Feedback", "action"),  # gtm/modules/feedback/tell.py
     "feedback_needs_you": Kind("Feedback to approve", "action", "urgent"),
+    "pause_sent_back": Kind("Pause sent back", "action"),  # gtm/modules/outreach/pause_review.py
     # News.
     "plan_milestone": Kind("Milestone", "updates", "fyi"),  # an alert rule
     "records_added": Kind("Records added", "updates", "fyi"),  # app/services/notifications.py, on an add or import

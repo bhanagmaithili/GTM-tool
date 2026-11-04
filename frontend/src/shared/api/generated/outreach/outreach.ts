@@ -24,7 +24,6 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
-  AccountsCampaignsResult,
   AliasAdd,
   AliasOptions,
   BulkApprove,
@@ -53,14 +52,17 @@ import type {
   MessageToCheck,
   OutreachSettings,
   OutreachSettingsView,
-  PauseAccountsBody,
   PauseAllResult,
   PauseBody,
+  PauseReviewBody,
+  PauseReviewResult,
+  PauseToReview,
   PauseView,
   RegenerateDraft,
   ReplyChoice,
   ResumeBody,
   ReviewCount,
+  ReviewDecision,
   ReviewPage,
   SendNowResult,
   StartCampaign,
@@ -81,78 +83,6 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
 /**
- * The Accounts list's bulk Pause: every running campaign at the picked accounts, with one reason.
- * @summary Pause Campaigns At Accounts
- */
-export const getPauseCampaignsAtAccountsUrl = () => {
-
-
-  
-
-  return `/api/v2/outreach/accounts/pause-all`
-}
-
-export const pauseCampaignsAtAccounts = async (pauseAccountsBody: PauseAccountsBody, options?: RequestInit): Promise<AccountsCampaignsResult> => {
-  
-  return apiFetch<AccountsCampaignsResult>(getPauseCampaignsAtAccountsUrl(),
-  {      
-    ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(
-      pauseAccountsBody,)
-  }
-);}
-
-
-
-
-export const getPauseCampaignsAtAccountsMutationOptions = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof pauseCampaignsAtAccounts>>, TError,{data: PauseAccountsBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof pauseCampaignsAtAccounts>>, TError,{data: PauseAccountsBody}, TContext> => {
-
-const mutationKey = ['pauseCampaignsAtAccounts'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-      
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof pauseCampaignsAtAccounts>>, {data: PauseAccountsBody}> = (props) => {
-          const {data} = props ?? {};
-
-          return  pauseCampaignsAtAccounts(data,requestOptions)
-        }
-
-        
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type PauseCampaignsAtAccountsMutationResult = NonNullable<Awaited<ReturnType<typeof pauseCampaignsAtAccounts>>>
-    export type PauseCampaignsAtAccountsMutationBody = PauseAccountsBody
-    export type PauseCampaignsAtAccountsMutationError = HTTPValidationError
-
-    /**
- * @summary Pause Campaigns At Accounts
- */
-export const usePauseCampaignsAtAccounts = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof pauseCampaignsAtAccounts>>, TError,{data: PauseAccountsBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof pauseCampaignsAtAccounts>>,
-        TError,
-        {data: PauseAccountsBody},
-        TContext
-      > => {
-
-      const mutationOptions = getPauseCampaignsAtAccountsMutationOptions(options);
-
-      return useMutation(mutationOptions, queryClient);
-    }
-    /**
  * @summary Pause All Campaigns
  */
 export const getPauseAllCampaignsUrl = (companyId: string,) => {
@@ -2836,6 +2766,324 @@ export const useReadMessageTone = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getReadMessageToneMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Pauses to review, for admins and the Head of Sales.
+ * @summary List Pauses To Review
+ */
+export const getListPausesToReviewUrl = () => {
+
+
+  
+
+  return `/api/v2/outreach/pause-reviews`
+}
+
+export const listPausesToReview = async ( options?: RequestInit): Promise<PauseToReview[]> => {
+  
+  return apiFetch<PauseToReview[]>(getListPausesToReviewUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getListPausesToReviewQueryKey = () => {
+    return [
+    `/api/v2/outreach/pause-reviews`
+    ] as const;
+    }
+
+    
+export const getListPausesToReviewQueryOptions = <TData = Awaited<ReturnType<typeof listPausesToReview>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPausesToReview>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPausesToReviewQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPausesToReview>>> = ({ signal }) => listPausesToReview({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPausesToReview>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListPausesToReviewQueryResult = NonNullable<Awaited<ReturnType<typeof listPausesToReview>>>
+export type ListPausesToReviewQueryError = unknown
+
+
+export function useListPausesToReview<TData = Awaited<ReturnType<typeof listPausesToReview>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPausesToReview>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPausesToReview>>,
+          TError,
+          Awaited<ReturnType<typeof listPausesToReview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListPausesToReview<TData = Awaited<ReturnType<typeof listPausesToReview>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPausesToReview>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPausesToReview>>,
+          TError,
+          Awaited<ReturnType<typeof listPausesToReview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListPausesToReview<TData = Awaited<ReturnType<typeof listPausesToReview>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPausesToReview>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Pauses To Review
+ */
+
+export function useListPausesToReview<TData = Awaited<ReturnType<typeof listPausesToReview>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPausesToReview>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListPausesToReviewQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * A rep's Pause: this prospect, or every running campaign at one or several accounts. It's paused now, and waits for Annie's review.
+ * @summary Pause For Review
+ */
+export const getPauseForReviewUrl = () => {
+
+
+  
+
+  return `/api/v2/outreach/pause-reviews`
+}
+
+export const pauseForReview = async (pauseReviewBody: PauseReviewBody, options?: RequestInit): Promise<PauseReviewResult> => {
+  
+  return apiFetch<PauseReviewResult>(getPauseForReviewUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      pauseReviewBody,)
+  }
+);}
+
+
+
+
+export const getPauseForReviewMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof pauseForReview>>, TError,{data: PauseReviewBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof pauseForReview>>, TError,{data: PauseReviewBody}, TContext> => {
+
+const mutationKey = ['pauseForReview'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof pauseForReview>>, {data: PauseReviewBody}> = (props) => {
+          const {data} = props ?? {};
+
+          return  pauseForReview(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PauseForReviewMutationResult = NonNullable<Awaited<ReturnType<typeof pauseForReview>>>
+    export type PauseForReviewMutationBody = PauseReviewBody
+    export type PauseForReviewMutationError = HTTPValidationError
+
+    /**
+ * @summary Pause For Review
+ */
+export const usePauseForReview = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof pauseForReview>>, TError,{data: PauseReviewBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof pauseForReview>>,
+        TError,
+        {data: PauseReviewBody},
+        TContext
+      > => {
+
+      const mutationOptions = getPauseForReviewMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Approve Pause
+ */
+export const getApprovePauseUrl = (batchId: string,) => {
+
+
+  
+
+  return `/api/v2/outreach/pause-reviews/${batchId}/approve`
+}
+
+export const approvePause = async (batchId: string,
+    reviewDecision: ReviewDecision, options?: RequestInit): Promise<void> => {
+  
+  return apiFetch<void>(getApprovePauseUrl(batchId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      reviewDecision,)
+  }
+);}
+
+
+
+
+export const getApprovePauseMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approvePause>>, TError,{batchId: string;data: ReviewDecision}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof approvePause>>, TError,{batchId: string;data: ReviewDecision}, TContext> => {
+
+const mutationKey = ['approvePause'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof approvePause>>, {batchId: string;data: ReviewDecision}> = (props) => {
+          const {batchId,data} = props ?? {};
+
+          return  approvePause(batchId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApprovePauseMutationResult = NonNullable<Awaited<ReturnType<typeof approvePause>>>
+    export type ApprovePauseMutationBody = ReviewDecision
+    export type ApprovePauseMutationError = HTTPValidationError
+
+    /**
+ * @summary Approve Pause
+ */
+export const useApprovePause = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approvePause>>, TError,{batchId: string;data: ReviewDecision}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof approvePause>>,
+        TError,
+        {batchId: string;data: ReviewDecision},
+        TContext
+      > => {
+
+      const mutationOptions = getApprovePauseMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * The campaign carries on, and the rep gets a bell.
+ * @summary Send Pause Back
+ */
+export const getSendPauseBackUrl = (batchId: string,) => {
+
+
+  
+
+  return `/api/v2/outreach/pause-reviews/${batchId}/send-back`
+}
+
+export const sendPauseBack = async (batchId: string,
+    reviewDecision: ReviewDecision, options?: RequestInit): Promise<void> => {
+  
+  return apiFetch<void>(getSendPauseBackUrl(batchId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      reviewDecision,)
+  }
+);}
+
+
+
+
+export const getSendPauseBackMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendPauseBack>>, TError,{batchId: string;data: ReviewDecision}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof sendPauseBack>>, TError,{batchId: string;data: ReviewDecision}, TContext> => {
+
+const mutationKey = ['sendPauseBack'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof sendPauseBack>>, {batchId: string;data: ReviewDecision}> = (props) => {
+          const {batchId,data} = props ?? {};
+
+          return  sendPauseBack(batchId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SendPauseBackMutationResult = NonNullable<Awaited<ReturnType<typeof sendPauseBack>>>
+    export type SendPauseBackMutationBody = ReviewDecision
+    export type SendPauseBackMutationError = HTTPValidationError
+
+    /**
+ * @summary Send Pause Back
+ */
+export const useSendPauseBack = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendPauseBack>>, TError,{batchId: string;data: ReviewDecision}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof sendPauseBack>>,
+        TError,
+        {batchId: string;data: ReviewDecision},
+        TContext
+      > => {
+
+      const mutationOptions = getSendPauseBackMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

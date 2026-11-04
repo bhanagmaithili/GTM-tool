@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import { useListRepNotAFit } from "@/shared/api/generated/accounts/accounts";
+import { useListPausesToReview } from "@/shared/api/generated/outreach/outreach";
 import { useListOlderAccounts } from "@/shared/api/generated/migration/migration";
 import { exportSourcingQueue, getExportSourcingQueueXlsxUrl, getGetSourcingOverviewQueryKey, getListSourcingRunsQueryKey, startSourcingRun, useGetSourcingOverview } from "@/shared/api/generated/sourcing/sourcing";
 import type { GetSourcingOverviewSection, MotionOverview } from "@/shared/api/generated/model";
@@ -14,6 +15,7 @@ import { useCan, useMe } from "@/shared/session/me";
 import { Badge, Button, Dialog, EmptyState, ErrorState, IconMark, Menu, MenuContent, MenuItem, MenuTrigger, Page, PageHeader, Segmented, Skeleton, Tabs, TabsList, TabsTrigger, Tag, toast } from "@/shared/ui";
 import { BacklogTab } from "./BacklogTab";
 import { OlderAccounts } from "./OlderAccounts";
+import { PausesToReview } from "./PausesToReview";
 import { RepNotAFit } from "./RepNotAFit";
 import { RUN_STATUS_LABEL, runSummary, runTone } from "./runLabels";
 import { queueFiltersFrom } from "./queueFilters";
@@ -25,6 +27,7 @@ import { TestRunDialog } from "./TestRunDialog";
 const CAPABILITY: Record<GetSourcingOverviewSection, string> = { sales: "review_sales_sourcing", partner: "review_partner_sourcing" };
 const OLDER_VIEW = "older";
 const REP_NOT_A_FIT_VIEW = "rep_not_a_fit";
+const PAUSES_VIEW = "pauses";
 
 /** The motion's run going now, or how its last one ended. */
 function RunLine({ motion }: { motion: MotionOverview }) {
@@ -47,13 +50,16 @@ function RunLine({ motion }: { motion: MotionOverview }) {
 
 /** Sales or Partnership Account Sourcing: a research queue per motion, filled from Agent Studio. */
 export default function SourcingPage({ section }: { section: GetSourcingOverviewSection }) {
-  const { isLoading: meLoading } = useMe();
+  const { data: me, isLoading: meLoading } = useMe();
   const allowed = useCan(CAPABILITY[section]);
   const [params, setParams] = useSearchParams();
   const queryClient = useQueryClient();
   const overview = useGetSourcingOverview({ section }, { query: { enabled: allowed, refetchInterval: 30_000 } });
   const older = useListOlderAccounts({ query: { enabled: allowed && section === "sales", refetchInterval: 60_000 } });
   const repNotAFit = useListRepNotAFit({ query: { enabled: allowed && section === "sales", refetchInterval: 60_000 } });
+  // Reviewing pauses is for admins and the Head of Sales, by role.
+  const reviewsPauses = Boolean(me?.is_admin && !me.impersonated_by) && section === "sales";
+  const pausesToReview = useListPausesToReview({ query: { enabled: allowed && reviewsPauses, refetchInterval: 60_000 } });
   const [testing, setTesting] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -117,6 +123,7 @@ export default function SourcingPage({ section }: { section: GetSourcingOverview
   // Accounts assigned long ago that wait for Annie and the reps (spec 31.18). Sales only, as the migration is.
   const olderView = section === "sales" && params.get("motion") === OLDER_VIEW;
   const repNotAFitView = section === "sales" && params.get("motion") === REP_NOT_A_FIT_VIEW;
+  const pausesView = reviewsPauses && params.get("motion") === PAUSES_VIEW;
   const olderWaiting = older.data?.items.length ?? 0;
 
   return (
@@ -141,7 +148,7 @@ export default function SourcingPage({ section }: { section: GetSourcingOverview
                 ...(section === "sales" ? [{ value: "signals" as const, label: "Signals" }] : []),
               ]}
             />
-            {tab === "research" && !olderView && !repNotAFitView ? (
+            {tab === "research" && !olderView && !repNotAFitView && !pausesView ? (
               <>
                 <Button size="sm" variant="ghost" onClick={() => setLogOpen(true)}>
                   <History aria-hidden className="size-3.5" /> Run log
@@ -181,7 +188,7 @@ export default function SourcingPage({ section }: { section: GetSourcingOverview
         <>
           <div className="border-b border-line px-4 pt-1 md:px-6">
             <Tabs
-              value={olderView ? OLDER_VIEW : repNotAFitView ? REP_NOT_A_FIT_VIEW : current.motion}
+              value={olderView ? OLDER_VIEW : repNotAFitView ? REP_NOT_A_FIT_VIEW : pausesView ? PAUSES_VIEW : current.motion}
               onValueChange={(motion) =>
                 setParams((before) => {
                   const next = new URLSearchParams(before);
@@ -209,6 +216,12 @@ export default function SourcingPage({ section }: { section: GetSourcingOverview
                     {repNotAFit.data?.length ? <Tag className="tabular-nums">{repNotAFit.data.length}</Tag> : null}
                   </TabsTrigger>
                 ) : null}
+                {reviewsPauses ? (
+                  <TabsTrigger value={PAUSES_VIEW}>
+                    Pauses to review
+                    {pausesToReview.data?.length ? <Tag className="tabular-nums">{pausesToReview.data.length}</Tag> : null}
+                  </TabsTrigger>
+                ) : null}
               </TabsList>
             </Tabs>
           </div>
@@ -216,6 +229,8 @@ export default function SourcingPage({ section }: { section: GetSourcingOverview
             <OlderAccounts />
           ) : repNotAFitView ? (
             <RepNotAFit />
+          ) : pausesView ? (
+            <PausesToReview />
           ) : (
             <>
               <div className="border-b border-line px-4 py-2 md:px-6">

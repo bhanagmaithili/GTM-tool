@@ -7,9 +7,9 @@ import { PauseCampaignButton } from "./PauseCampaignButton";
 import { PauseCampaignDialog, ResumeCampaignDialog } from "./PauseDialogs";
 import { PausedCampaigns } from "./PausedCampaigns";
 
-const api = vi.hoisted(() => ({ pause: vi.fn(), pauseAll: vi.fn(), resume: vi.fn() }));
+const api = vi.hoisted(() => ({ pause: vi.fn(), resume: vi.fn() }));
 
-vi.mock("@/shared/api/generated/outreach/outreach", () => ({ pauseCampaign: api.pause, pauseAllCampaigns: api.pauseAll, resumeCampaign: api.resume }));
+vi.mock("@/shared/api/generated/outreach/outreach", () => ({ pauseForReview: api.pause, resumeCampaign: api.resume }));
 vi.mock("@/features/prospects/AddProspectDialog", () => ({ AddProspectDialog: ({ account }: { account?: { name: string } }) => <div>New contact at {account?.name}</div> }));
 
 const WHY = "They replied and want to talk next week.";
@@ -17,8 +17,7 @@ const WHY = "They replied and want to talk next week.";
 describe("Pausing a campaign", () => {
   beforeEach(() => {
     for (const mock of Object.values(api)) mock.mockReset();
-    api.pause.mockResolvedValue({});
-    api.pauseAll.mockResolvedValue({ paused: 2, skipped: 0 });
+    api.pause.mockResolvedValue({ batch_id: "b1", review_status: "pending", paused: 1, accounts: 0, skipped: [] });
     api.resume.mockResolvedValue({});
   });
 
@@ -36,7 +35,7 @@ describe("Pausing a campaign", () => {
     fireEvent.change(screen.getByLabelText("What happened"), { target: { value: WHY } });
     fireEvent.change(screen.getByLabelText("Resume on (optional)"), { target: { value: "2026-12-01" } });
     fireEvent.click(go);
-    await waitFor(() => expect(api.pause).toHaveBeenCalledWith("e1", { reason: "replied_not_now", comment: WHY, resume_on: "2026-12-01" }));
+    await waitFor(() => expect(api.pause).toHaveBeenCalledWith({ reason: "replied_not_now", comment: WHY, resume_on: "2026-12-01", scope: "person", enrollment_ids: ["e1"] }));
     await waitFor(() => expect(done).toHaveBeenCalledWith("replied_not_now"));
   });
 
@@ -46,7 +45,25 @@ describe("Pausing a campaign", () => {
     fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "account_on_hold" } });
     fireEvent.change(screen.getByLabelText("What happened"), { target: { value: WHY } });
     fireEvent.click(screen.getByRole("button", { name: "Pause all" }));
-    await waitFor(() => expect(api.pauseAll).toHaveBeenCalledWith("c1", { reason: "account_on_hold", comment: WHY }));
+    await waitFor(() => expect(api.pause).toHaveBeenCalledWith({ reason: "account_on_hold", comment: WHY, scope: "account", company_ids: ["c1"] }));
+  });
+
+  it("from a card, pauses this prospect or, if chosen, the whole account, and goes to review", async () => {
+    render(<PauseCampaignDialog target={{ enrollmentId: "e1", name: "Dana", account: { id: "a1", name: "Acme" } }} onClose={vi.fn()} onDone={vi.fn()} />);
+    expect((screen.getByLabelText("Pause for") as HTMLSelectElement).value).toBe("person");
+    fireEvent.change(screen.getByLabelText("Pause for"), { target: { value: "account" } });
+    expect(screen.getByText("Pause all campaigns at Acme?")).toBeTruthy();
+    expect(screen.getByText(/Annie reviews every pause/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "account_on_hold" } });
+    fireEvent.change(screen.getByLabelText("What happened"), { target: { value: WHY } });
+    fireEvent.click(screen.getByRole("button", { name: "Pause all" }));
+    await waitFor(() => expect(api.pause).toHaveBeenCalledWith({ reason: "account_on_hold", comment: WHY, scope: "account", company_ids: ["a1"] }));
+  });
+
+  it("Pause account starts on the whole account", () => {
+    render(<PauseCampaignButton enrollmentId="e1" name="Dana" account={{ id: "a1", name: "Acme" }} scope="account" onChanged={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: /Pause account/ }));
+    expect((screen.getByLabelText("Pause for") as HTMLSelectElement).value).toBe("account");
   });
 
   it("opens the new-contact form on the same account when someone was referred", async () => {

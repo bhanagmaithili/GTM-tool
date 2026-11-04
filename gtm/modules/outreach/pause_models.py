@@ -28,3 +28,10 @@ class CampaignPauseRecord(Base):
     resumed_at: Mapped[datetime | None] = mapped_column(DateTime)
     resumed_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     resume_comment: Mapped[str | None] = mapped_column(Text)
+    # Annie's review of a rep's pause (4 Nov 2026). None: an automatic pause, or one from before review.
+    scope: Mapped[str] = mapped_column(String(10), default="person")
+    batch_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    review_status: Mapped[str | None] = mapped_column(String(12))
+    reviewed_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime)
+    review_note: Mapped[str | None] = mapped_column(Text)

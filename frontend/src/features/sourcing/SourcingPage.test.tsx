@@ -14,6 +14,8 @@ vi.mock("@/shared/api/generated/migration/migration", () => ({ useListOlderAccou
 vi.mock("./OlderAccounts", () => ({ OlderAccounts: () => <div>Older list</div> }));
 vi.mock("@/shared/api/generated/accounts/accounts", () => ({ useListRepNotAFit: () => ({ data: [] }) }));
 vi.mock("./RepNotAFit", () => ({ RepNotAFit: () => <div>Rep not a fit list</div> }));
+vi.mock("@/shared/api/generated/outreach/outreach", () => ({ useListPausesToReview: () => ({ data: [] }) }));
+vi.mock("./PausesToReview", () => ({ PausesToReview: () => <div>Pauses list</div> }));
 vi.mock("./ResearchQueue", () => ({ ResearchQueue: ({ motion }: { motion: string }) => <div>Queue for {motion}</div> }));
 vi.mock("./RunLog", () => ({ RunLog: () => null }));
 vi.mock("./SignalsTab", () => ({ SignalsTab: () => <div>Signals list</div> }));

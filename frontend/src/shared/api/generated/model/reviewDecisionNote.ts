@@ -5,4 +5,7 @@
  * OpenAPI spec version: 2
  */
 
-export type PauseAccountsBodyResumeOn = string | null;
+/**
+ * Sent to the rep with a send-back.
+ */
+export type ReviewDecisionNote = string | null;

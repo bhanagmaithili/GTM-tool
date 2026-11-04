@@ -10,6 +10,8 @@ import type { PauseViewRepName } from './pauseViewRepName';
 import type { PauseViewResumeComment } from './pauseViewResumeComment';
 import type { PauseViewResumeOn } from './pauseViewResumeOn';
 import type { PauseViewResumedAt } from './pauseViewResumedAt';
+import type { PauseViewReviewNote } from './pauseViewReviewNote';
+import type { PauseViewReviewStatus } from './pauseViewReviewStatus';
 
 export interface PauseView {
   comment: string;
@@ -26,4 +28,7 @@ export interface PauseView {
   resume_comment: PauseViewResumeComment;
   resume_on: PauseViewResumeOn;
   resumed_at: PauseViewResumedAt;
+  review_note?: PauseViewReviewNote;
+  /** pending, approved, sent_back or withdrawn: Annie's review of a rep's pause. */
+  review_status?: PauseViewReviewStatus;
 }

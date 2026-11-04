@@ -20,6 +20,7 @@ export function partsFor(item: QueueItem, ctx: RowContext): RowParts {
     case "backlog":
     case "agency":
     case "older":
+    case "pauses_review":
     case "prospects_review":
     case "to_fix":
       return approveParts(item);

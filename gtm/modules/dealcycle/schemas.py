@@ -38,6 +38,7 @@ class CycleCard(BaseModel):
     stage: str
     stage_label: str
     account: str | None
+    account_id: uuid.UUID | None = Field(None, description="The deal's account, for Mark not fit.")
     why: str | None
     prompt_key: str
     prompt_title: str

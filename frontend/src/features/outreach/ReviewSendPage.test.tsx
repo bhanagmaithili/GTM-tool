@@ -140,14 +140,14 @@ describe("Review & send", () => {
     await waitFor(() => expect(api.regenerate).toHaveBeenCalledWith("d1", { instruction: "shorter" }));
   });
 
-  it("skips and discards", async () => {
+  it("has no Skip or Discard: Pause campaign, Pause account and Mark not fit instead (4 Nov 2026)", () => {
     show();
     openCard();
-    fireEvent.click(screen.getByRole("button", { name: /Skip step/ }));
-    await waitFor(() => expect(api.skip).toHaveBeenCalledWith("d1"));
-    openCard();
-    fireEvent.click(screen.getByRole("button", { name: /Discard/ }));
-    await waitFor(() => expect(api.discard).toHaveBeenCalledWith("d1"));
+    expect(screen.queryByRole("button", { name: /Skip/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Discard/ })).toBeNull();
+    expect(screen.getByRole("button", { name: /Pause campaign/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Pause account/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Mark not fit/ })).toBeTruthy();
   });
 
   it("only lets opened cards be ticked, and approves them together", async () => {
@@ -222,12 +222,14 @@ describe("Review & send", () => {
     open.mockRestore();
   });
 
-  it("shows why a step is held, and lets it be skipped", () => {
+  it("shows why a step is held, and offers only Pause", () => {
     api.data = page({ due_today: [card({ status: "held", hold_reason: "Their email bounced. Prospecting is looking for a new one." })] });
     show();
     openCard();
     expect(screen.getByText(/Their email bounced/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Skip step/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Skip/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Mark not fit/ })).toBeNull();
+    expect(screen.getByRole("button", { name: /Pause campaign/ })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Approve/ })).toBeNull();
   });
 

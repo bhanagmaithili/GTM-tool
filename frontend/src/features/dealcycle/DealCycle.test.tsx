@@ -34,7 +34,7 @@ const show = (node: React.ReactNode) =>
   );
 
 const card = (fields: Partial<CycleCard> = {}): CycleCard => ({
-  id: "c1", type: "email", deal_id: "d1", deal_name: "Acme - Beacon", stage: "demo_done", stage_label: "Demo done", account: "Acme", why: "After meeting: what's next", prompt_key: "deal.mom", prompt_title: "Follow-up or minutes", prompt_version: 3, status: "draft",
+  id: "c1", type: "email", deal_id: "d1", deal_name: "Acme - Beacon", stage: "demo_done", stage_label: "Demo done", account: "Acme", account_id: "a1", why: "After meeting: what's next", prompt_key: "deal.mom", prompt_title: "Follow-up or minutes", prompt_version: 3, status: "draft",
   sender: { id: "u1", name: "Ada" }, to: ["dana@acme.example"], cc: [], subject: "Today", body: "Thanks Dana.", edited: false, attachments: [{ name: "Deck", url: "https://x.example/deck", reason: "They asked" }], ae_checklist: ["Check the date"], flags: ["A link was replaced"], invite: null, url: null, error: null, rewriting: false,
   pricing_required: false, pricing_approved: false, can_approve_pricing: false, can_act: true, created_at: "2026-11-03T16:00:00Z", ...fields,
 }); // prettier-ignore
@@ -97,18 +97,18 @@ describe("a card on the Deal cycle tab", () => {
     expect(screen.queryByText(/\*\*/)).not.toBeInTheDocument();
   });
 
-  it("approves, edits and skips", async () => {
+  it("approves and edits, with Clear in the box and no Skip", async () => {
     const changed = vi.fn();
     show(<DealCycleCard card={card()} onChanged={changed} />);
     fireEvent.click(screen.getByRole("button", { name: "Approve and send" }));
     await waitFor(() => expect(api.approve).toHaveBeenCalledWith("c1"));
     await waitFor(() => expect(changed).toHaveBeenCalled());
+    expect(screen.queryByRole("button", { name: "Skip" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.click(screen.getByRole("button", { name: /Clear/ }));
     fireEvent.change(screen.getByLabelText("Message"), { target: { value: "New words" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(api.edit).toHaveBeenCalledWith("c1", { subject: "Today", body: "New words" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Skip" }));
-    await waitFor(() => expect(api.skip).toHaveBeenCalledWith("c1"));
   });
 
   it("can't be sent while pricing is waiting, and an approver can clear it", async () => {

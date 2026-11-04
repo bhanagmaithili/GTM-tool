@@ -4,7 +4,7 @@ import { ZippyMark } from "@/features/zippy/ZippyMark";
 import { PrimaryLink, type RowParts } from "./shared";
 import type { ItemOf } from "../types";
 
-type Approval = ItemOf<"deal_drafts" | "campaign_steps" | "pricing" | "research" | "partner_research" | "backlog" | "agency" | "older" | "prospects_review" | "to_fix">;
+type Approval = ItemOf<"deal_drafts" | "campaign_steps" | "pricing" | "research" | "partner_research" | "backlog" | "agency" | "older" | "pauses_review" | "prospects_review" | "to_fix">;
 
 const mark = <ZippyMark className="size-4" />;
 const clipboard = <ClipboardCheck />;
@@ -62,6 +62,10 @@ export function approveParts(item: Approval): RowParts {
   if (kind === "to_fix") {
     const { title, subtitle, to, action } = item.source;
     return { kind, mark: clipboard, title, subtitle, primary: review(to, undefined, action), label: title };
+  }
+  if (kind === "pauses_review") {
+    const words = `${item.source.count} ${item.source.count === 1 ? "pause" : "pauses"} to review`;
+    return { kind, mark: clipboard, title: `Pauses · ${item.source.count} to review`, subtitle: "Reps paused these campaigns. Approve keeps them paused; Send back carries them on.", primary: review("/sales-sourcing?motion=pauses"), label: words };
   }
   return { kind, mark: clipboard, title: `Older accounts · ${item.source.count} to review`, primary: review("/sales-sourcing?motion=older"), label: `${item.source.count} older accounts to review` };
 }

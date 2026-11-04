@@ -217,6 +217,8 @@ class PauseView(BaseModel):
     created_at: UtcDatetime
     resumed_at: UtcDatetime | None
     resume_comment: str | None
+    review_status: str | None = Field(None, description="pending, approved, sent_back or withdrawn: Annie's review of a rep's pause.")
+    review_note: str | None = None
 
 
 class PauseAllResult(BaseModel):

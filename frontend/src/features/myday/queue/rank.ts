@@ -25,6 +25,7 @@ const BY_KIND: Record<QueueKind, Bucket> = {
   agency: 4,
   partner_research: 4,
   older: 4,
+  pauses_review: 4,
   prospects_review: 4,
   to_fix: 5,
   deal_move: 5,

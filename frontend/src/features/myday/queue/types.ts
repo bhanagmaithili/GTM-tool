@@ -70,6 +70,7 @@ interface Sources {
   backlog: { unassigned: number; thin: number };
   agency: { count: number; withComments: number };
   older: { count: number };
+  pauses_review: { count: number };
   prospects_review: { count: number; mine: boolean };
   to_fix: ToFix;
   missing_notes: MyMissingNotes;
@@ -124,5 +125,7 @@ export interface ReviewerCounts {
   /** How many of those have a comment waiting. */
   agencyComments?: number;
   older?: number;
+  /** Reps' pauses waiting for review: admins and the Head of Sales (4 Nov 2026). */
+  pauses?: number;
   toFix?: ToFix[];
 }

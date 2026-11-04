@@ -5,6 +5,7 @@
  * OpenAPI spec version: 2
  */
 import type { CycleCardAccount } from './cycleCardAccount';
+import type { CycleCardAccountId } from './cycleCardAccountId';
 import type { CycleCardAcknowledgedAt } from './cycleCardAcknowledgedAt';
 import type { CycleCardAcknowledgedBy } from './cycleCardAcknowledgedBy';
 import type { CycleAttachment } from './cycleAttachment';
@@ -27,6 +28,8 @@ import type { CycleCardWhy } from './cycleCardWhy';
  */
 export interface CycleCard {
   account: CycleCardAccount;
+  /** The deal's account, for Mark not fit. */
+  account_id?: CycleCardAccountId;
   /** Spec 52: your SDR sends this and you're copied. Read it, then Acknowledged. */
   acknowledge_only?: boolean;
   acknowledged_at?: CycleCardAcknowledgedAt;

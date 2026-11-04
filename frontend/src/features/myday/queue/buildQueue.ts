@@ -30,6 +30,7 @@ const VERBS: Record<QueueKind, QueueVerb> = {
   backlog: "approve",
   agency: "approve",
   older: "approve",
+  pauses_review: "approve",
   prospects_review: "approve",
   to_fix: "do",
   missing_notes: "decide",
@@ -84,6 +85,7 @@ function approvals({ review, reviewer, prospectsToReview }: QueueInput, now: Dat
   if (reviewer?.backlog?.unassigned) out.push(make("backlog", "sales", reviewer.backlog, now));
   if (reviewer?.agency) out.push(make("agency", "sales", { count: reviewer.agency, withComments: reviewer.agencyComments ?? 0 }, now));
   if (reviewer?.older) out.push(make("older", "sales", { count: reviewer.older }, now));
+  if (reviewer?.pauses) out.push(make("pauses_review", "sales", { count: reviewer.pauses }, now));
   if (prospectsToReview?.count) out.push(make("prospects_review", prospectsToReview.mine ? "mine" : "team", prospectsToReview, now));
   for (const fix of reviewer?.toFix ?? []) out.push(make("to_fix", fix.key, fix, now));
   return out;

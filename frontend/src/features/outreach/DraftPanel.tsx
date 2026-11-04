@@ -1,9 +1,9 @@
-import { Copy, ExternalLink, Phone, SkipForward, Trash2, X } from "lucide-react";
+import { Ban, Copy, ExternalLink, Phone, X } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import type { DraftCard, DraftDetail } from "@/shared/api/generated/model";
 import {
-  approveOutreachDraft, discardOutreachDraft, editOutreachDraft, markOutreachDraftSent, openOutreachDraft, readOutreachDraftTone, regenerateOutreachDraft, skipOutreachDraft, unapproveOutreachDraft,
+  approveOutreachDraft, editOutreachDraft, markOutreachDraftSent, openOutreachDraft, readOutreachDraftTone, regenerateOutreachDraft, unapproveOutreachDraft,
 } from "@/shared/api/generated/outreach/outreach"; // prettier-ignore
 import { isApiError } from "@/shared/api/http";
 import { Button, Field, Input, Kbd, MessageEditor, Textarea, toast } from "@/shared/ui";
@@ -13,6 +13,7 @@ import { SendingFrom, SignedWith } from "@/features/reach/SendingFrom";
 import { cn } from "@/shared/lib/cn";
 import { useToneGate } from "@/features/reach/useToneGate";
 import { useWatchtowerGate } from "@/features/reach/WatchtowerUpdate";
+import { RepNotAFitDialog } from "@/features/accounts/RepNotAFitDialog";
 import { deliveryLine } from "@/features/delivery/deliveryWords";
 import { NeedsYouActions } from "@/features/delivery/NeedsYouActions";
 import { MarkConnectSent } from "./MarkConnectSent";
@@ -47,6 +48,7 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
   const [subject, setSubject] = useState(card.subject ?? "");
   const [body, setBody] = useState(card.body ?? "");
   const [busy, setBusy] = useState(false);
+  const [notFit, setNotFit] = useState(false);
   const editable = !readOnly && card.status === "draft" && card.channel !== "call_task" && !card.drafting;
   const dirty = subject !== (card.subject ?? "") || body !== (card.body ?? "");
   // What's typed but not saved yet is checked when it's saved, and again by the server at Approve.
@@ -198,8 +200,9 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
         ) : null}
         {readOnly ? null : (
           <div className="flex flex-wrap items-center gap-1.5">
+            {card.status !== "sent" && card.account ? <PauseCampaignButton enrollmentId={card.enrollment_id} name={card.contact.name} account={{ id: card.account.id, name: card.account.name }} scope="account" disabled={busy} onChanged={onDone} /> : null}
             {card.delivery_state === "needs_you" ? (
-              <NeedsYouActions step={{ id: card.id, channel: card.channel, name: card.contact.name ?? "them", email: card.contact.email, linkedin_url: card.contact.linkedin_url, subject: card.subject, body: card.body, reason_code: card.reason_code }} onDone={onDone} />
+              <NeedsYouActions step={{ id: card.id, channel: card.channel, name: card.contact.name ?? "them", email: card.contact.email, linkedin_url: card.contact.linkedin_url, subject: card.subject, body: card.body, reason_code: card.reason_code }} onDone={onDone} skip={false} />
             ) : null}
             {editable ? (
               <>
@@ -266,17 +269,13 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
               </>
             ) : null}
             {card.status !== "sent" ? <PauseCampaignButton enrollmentId={card.enrollment_id} name={card.contact.name} account={card.account ? { id: card.account.id, name: card.account.name } : undefined} disabled={busy} onChanged={onDone} /> : null}
-            {card.status === "draft" || card.status === "held" ? (
+            {/* Rakesh, 4 Nov: no Skip or Discard on a card. Clear and Regenerate change the words; Pause and Mark not fit go to Annie. */}
+            {card.status === "draft" ? (
               <>
-                <Button data-tour="draft-skip" size="sm" variant="ghost" disabled={busy} onClick={() => void act(() => skipOutreachDraft(card.id), "It wasn't skipped", onDone)}>
-                  <SkipForward aria-hidden className="size-3.5" /> Skip step
-                </Button>
                 {isLinkedIn(card.channel) && verifyMarkSent ? <MarkSentChecked draftId={card.id} disabled={busy} onDone={onDone} /> : card.channel === "linkedin_connect" && watchtowerOn ? <MarkConnectSent draftId={card.id} disabled={busy} onDone={onDone} /> : null}
-                {card.channel !== "call_task" ? (
-                  <Button size="sm" variant="ghost" disabled={busy} onClick={() => void act(() => discardOutreachDraft(card.id), "It wasn't discarded")}>
-                    <Trash2 aria-hidden className="size-3.5" /> Discard
-                  </Button>
-                ) : null}
+                <Button size="sm" variant="ghost" disabled={busy} data-tour="draft-not-fit" onClick={() => setNotFit(true)}>
+                  <Ban aria-hidden className="size-3.5" /> Mark not fit
+                </Button>
               </>
             ) : null}
           </div>
@@ -284,6 +283,7 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
       </div>
       {watchtower.notice}
       {sendNow.notice}
+      {notFit ? <RepNotAFitDialog person={{ id: card.contact.id, name: card.contact.name }} account={card.account ? { id: card.account.id, name: card.account.name } : null} onClose={() => setNotFit(false)} onDone={() => { setNotFit(false); onDone(); }} /> : null}
     </div>
   );
 }

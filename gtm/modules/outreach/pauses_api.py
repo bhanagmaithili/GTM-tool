@@ -5,8 +5,8 @@ import uuid
 
 from fastapi import APIRouter
 
-from gtm.modules.outreach import account_campaigns, pauses
-from gtm.modules.outreach.account_campaigns import AccountsCampaignsResult, PauseAccountsBody
+from gtm.modules.outreach import pause_review, pauses
+from gtm.modules.outreach.pause_review_schemas import PauseReviewBody, PauseReviewResult, PauseToReview, ReviewDecision
 from gtm.modules.outreach.schemas import KeepPausedBody, PauseAllResult, PauseBody, PauseView, ResumeBody
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
@@ -26,12 +26,6 @@ async def pause_all_campaigns(company_id: uuid.UUID, body: PauseBody, session: D
     return await pauses.pause_account(session, actor, company_id, body, utc_now_naive())
 
 
-@router.post("/accounts/pause-all", response_model=AccountsCampaignsResult)
-async def pause_campaigns_at_accounts(body: PauseAccountsBody, session: DbSession, actor: CurrentActor) -> AccountsCampaignsResult:
-    """The Accounts list's bulk Pause: every running campaign at the picked accounts, with one reason."""
-    return await account_campaigns.pause_accounts(session, actor, body, utc_now_naive())
-
-
 @router.post("/pauses/{pause_id}/resume", response_model=PauseView)
 async def resume_campaign(pause_id: uuid.UUID, body: ResumeBody, session: DbSession, actor: CurrentActor) -> PauseView:
     return await pauses.resume(session, actor, pause_id, body, utc_now_naive())
@@ -47,3 +41,26 @@ async def list_campaign_pauses(session: DbSession, _actor: CurrentActor, contact
     if not contact_id and not company_id:
         raise Unprocessable("Say which contact or account.")
     return await pauses.list_for(session, contact_id=contact_id, company_id=company_id)
+
+
+@router.post("/pause-reviews", response_model=PauseReviewResult, status_code=201)
+async def pause_for_review(body: PauseReviewBody, session: DbSession, actor: CurrentActor) -> PauseReviewResult:
+    """A rep's Pause: this prospect, or every running campaign at one or several accounts. It's paused now, and waits for Annie's review."""
+    return await pause_review.pause(session, actor, body, utc_now_naive())
+
+
+@router.get("/pause-reviews", response_model=list[PauseToReview])
+async def list_pauses_to_review(session: DbSession, actor: CurrentActor) -> list[PauseToReview]:
+    """Pauses to review, for admins and the Head of Sales."""
+    return await pause_review.to_review(session, actor)
+
+
+@router.post("/pause-reviews/{batch_id}/approve", status_code=204)
+async def approve_pause(batch_id: uuid.UUID, body: ReviewDecision, session: DbSession, actor: CurrentActor) -> None:
+    await pause_review.approve(session, actor, batch_id, body.note, utc_now_naive())
+
+
+@router.post("/pause-reviews/{batch_id}/send-back", status_code=204)
+async def send_pause_back(batch_id: uuid.UUID, body: ReviewDecision, session: DbSession, actor: CurrentActor) -> None:
+    """The campaign carries on, and the rep gets a bell."""
+    await pause_review.send_back(session, actor, batch_id, body.note, utc_now_naive())

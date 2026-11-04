@@ -1,0 +1,43 @@
+{
+  "id": "admin-pauses-to-review",
+  "title": "Pauses to review",
+  "personas": [
+    "admin",
+    "annie"
+  ],
+  "feature": "sourcing",
+  "spec_sections": [
+    "P0 4 Nov"
+  ],
+  "release": "v4.35-p0-calls",
+  "version": "v4.35-p0-calls",
+  "duration_min": 1,
+  "sandbox": "sourcing_review_v1",
+  "routes": [
+    "/sales-sourcing"
+  ],
+  "summary": "Every Pause a rep presses comes to you to approve or send back.",
+  "learned": [
+    "Where the queue is",
+    "Approve and Send back",
+    "What the rep sees"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sales-sourcing",
+      "text": "Next to \"Marked not a fit by reps\", Pauses to review lists every Pause a rep pressed: who, this prospect or the whole account, the reason, and everyone it paused. My day shows a row when any are waiting.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "They're already paused, so nothing goes while you look. Approve keeps them paused. Send back carries the campaign on from where it stopped, and the rep gets a bell, with your note if you add one.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "text": "Your own pauses, and other admins', are approved by whoever pressed them, so they don't come here.",
+      "action": "next"
+    }
+  ]
+}
