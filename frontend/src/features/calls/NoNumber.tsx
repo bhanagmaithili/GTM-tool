@@ -121,7 +121,7 @@ export function NoNumber({ people, onFound }: { people: NoNumberPerson[]; onFoun
     }
   };
   return (
-    <div role="status" aria-label="Skipped: no phone number" className="flex flex-col gap-2 rounded-md border border-line px-3 py-2 text-sm">
+    <div role="status" aria-label="Skipped: no phone number" data-tour="calls-no-number" className="flex flex-col gap-2 rounded-md border border-line px-3 py-2 text-sm">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         <PhoneOff aria-hidden className="size-4 shrink-0 text-fg-muted" />
         <span className="text-fg">

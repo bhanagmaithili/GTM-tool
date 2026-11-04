@@ -120,7 +120,7 @@ export function DayHeader({ title, date, counts, primary, dialCount, stepCount, 
           </Menu>
         </div>
       </div>
-      <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-fg-subtle">
+      <p data-tour="myday-counts" className="flex flex-wrap items-center gap-x-1.5 text-xs text-fg-subtle">
         <Count danger={counts.overdue > 0} onClick={() => onFilter("overdue")}>
           {counts.overdue} overdue
         </Count>
