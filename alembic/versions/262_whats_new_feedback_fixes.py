@@ -1,4 +1,4 @@
-"""What's new for the quick feedback fixes (spec 53.3, 53.4, 53.7): whole emails, My day's own work, training at your pace.
+"""What's new for the quick feedback fixes (spec 53.3, 53.4, 53.7) and the meeting note on campaign cards.
 
 Revision ID: 262
 Revises: 252
@@ -20,15 +20,19 @@ depends_on = None
 
 VERSION = "v4.28-feedback"
 _EMAILS = "A deal's Emails tab now shows each email whole, the same as Activity, with the earlier messages it quotes one click away under Show earlier messages."
+_MEETING = (
+    "In Review & send, a campaign card now notes when someone else at the account has a meeting booked (or missed one this week), "
+    "with Pause campaign beside it if you'd rather wait. Nothing pauses by itself."
+)
 _TRAINING = "Training's Show me now waits for you: each step stays until you press Next, and Back goes back. Switch on Autoplay on the step card to have it run by itself as before."
 _NOTES = {
     "sdr": (
-        f"{_EMAILS} My day lists only work on accounts you're the SDR or AE of (and prospects that are yours alone). Once a meeting with an account "
+        f"{_EMAILS} {_MEETING} My day lists only work on accounts you're the SDR or AE of (and prospects that are yours alone). Once a meeting with an account "
         f"has been held, or its deal is at Demo done or later, its follow-ups and campaign steps leave your My day; a booked meeting, a no-show or "
         f"a cancelled one leaves them there so you can book again. Campaigns themselves don't change. {_TRAINING}"
     ),
     "ae": (
-        f"{_EMAILS} My day lists only work on accounts you're the AE or SDR of. Your deal work stays as it was, and when an account moves to you, "
+        f"{_EMAILS} {_MEETING} My day lists only work on accounts you're the AE or SDR of. Your deal work stays as it was, and when an account moves to you, "
         f"the open tasks the last owner had on it come with it. {_TRAINING}"
     ),
     "admin": (

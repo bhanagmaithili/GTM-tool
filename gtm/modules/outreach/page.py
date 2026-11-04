@@ -12,7 +12,7 @@ from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.context import service as context_service
 from gtm.modules.linkedin_send import settings as linkedin_settings, views as linkedin_views
 from gtm.modules.linkedin_send import verify as linkedin_verify
-from gtm.modules.outreach import campaign, capacity, delivery, draft_check, own_mailbox, pauses, replies
+from gtm.modules.outreach import campaign, capacity, delivery, draft_check, meeting_note, own_mailbox, pauses, replies
 from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord
 from gtm.modules.outreach.schemas import DraftAccount, DraftCard, DraftContact, DraftDetail, MessageCheck, ReviewPage, SendingFrom
 from gtm.modules.outreach.vocabulary import CHANNEL_LABELS, EMAIL_CHANNELS, OPEN_DRAFT, REPLY_CHANNELS, REPLY_KEY, SHOWN_UPCOMING, WRITTEN_CHANNELS
@@ -62,7 +62,7 @@ def _reads(draft: OutreachDraftRecord, contact: ProspectRecord, enrollment: Enro
     return shown, draft_check.read_out(checked, draft.body, edited=draft.edited, tone=draft_check.kept_tone(draft, shown))
 
 
-def _card(row: Any, totals: dict[uuid.UUID, int], sends: dict[uuid.UUID, linkedin_views.Sending] | None = None, checks: dict[uuid.UUID, EmailCheck] | None = None, going: tuple[dict[uuid.UUID, own_mailbox.Route], dict[uuid.UUID, str]] = ({}, {})) -> DraftCard:
+def _card(row: Any, totals: dict[uuid.UUID, int], sends: dict[uuid.UUID, linkedin_views.Sending] | None = None, checks: dict[uuid.UUID, EmailCheck] | None = None, going: tuple[dict[uuid.UUID, own_mailbox.Route], dict[uuid.UUID, str]] = ({}, {}), notes: dict[uuid.UUID, meeting_note.MeetingNote] | None = None) -> DraftCard:
     draft, enrollment, contact, account, run, step, sequence, inbox_email = row
     sending = (sends or {}).get(draft.id, linkedin_views.Sending())
     state = delivery.of_draft(draft, sending if sending.status else None)
@@ -81,7 +81,7 @@ def _card(row: Any, totals: dict[uuid.UUID, int], sends: dict[uuid.UUID, linkedi
         ),
         account=DraftAccount(id=account.id, name=account.name, domain=account.domain) if account is not None else None,
         sending_from=SendingFrom(kind=route.kind, email=route.email, note=route.note, signature=route.signature, inbox_id=route.inbox_id) if route is not None else None, message_check=reads,
-        from_choices=list(route.choices) if route is not None else [],
+        from_choices=list(route.choices) if route is not None else [], meeting_note=(notes or {}).get(contact.id),
     )  # fmt: skip
 
 
@@ -97,7 +97,8 @@ async def card_of(session: AsyncSession, draft_id: uuid.UUID) -> DraftCard:
     if row is None:
         raise NotFound("That draft isn't there any more.")
     now = utc_now_naive()
-    return _card(row, await _totals(session, [row]), await linkedin_views.statuses_for(session, [draft_id]), await _email_checks(session, [row], row[1].sender_id, now), await _how_it_goes(session, [row], now))
+    notes = await meeting_note.for_cards(session, [(row[2], row[3])], now)
+    return _card(row, await _totals(session, [row]), await linkedin_views.statuses_for(session, [draft_id]), await _email_checks(session, [row], row[1].sender_id, now), await _how_it_goes(session, [row], now), notes)
 
 
 async def detail_of(session: AsyncSession, draft_id: uuid.UUID, now: datetime) -> DraftDetail:
@@ -132,9 +133,10 @@ async def build(session: AsyncSession, actor: Actor, rep_id: uuid.UUID | None, t
     sends = await linkedin_views.statuses_for(session, [row[0].id for row in [*rows, *sent]])
     checks = await _email_checks(session, rows, rep, now)
     going = await _how_it_goes(session, [*rows, *sent], now)
+    notes = await meeting_note.for_cards(session, [(row[2], row[3]) for row in rows], now)
     groups: dict[str, list[DraftCard]] = {"replies": [], "due_today": [], "overdue": [], "approved": [], "upcoming": [], "watchtower": [], "needs_you": []}
     for row in rows:
-        card = _card(row, totals, sends, checks, going)
+        card = _card(row, totals, sends, checks, going, notes)
         due = row[4].due_at if row[4] is not None else row[0].created_at
         if card.delivery_state == delivery.NEEDS_YOU:
             groups["needs_you"].append(card)
