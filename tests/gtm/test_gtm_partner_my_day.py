@@ -156,3 +156,35 @@ async def test_partner_my_day_ships_with_whats_new_a_simulation_and_partner_lead
     assert space is not None and space.webhook_sealed is None
     assert not (await db_session.scalars(select(StudioRunRecord).where(StudioRunRecord.job_slot.like("partner.%")))).all()
 
+
+
+async def test_a_partner_deals_email_only_reminder_never_posts_an_empty_message_to_partner_leads(db_session, monkeypatch):
+    """Production, 4 Nov: "Deal cycle reminder" has no chat, so Partner Leads got its empty body and Google Chat answered 400."""
+    from unittest.mock import AsyncMock
+
+    from app.config import settings as app_settings
+    from app.tasks.notifications import deliver_pending
+    from gtm.integrations import google_chat
+    from gtm.platform.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "environment", "production")
+    monkeypatch.setattr(app_settings, "ENVIRONMENT", "production")
+    posted = AsyncMock()
+    monkeypatch.setattr(google_chat, "post", posted)
+    shahruk, _ = await _partner_team(db_session)
+    company = await make_account(db_session, name="Mako", domain="mako-c.example")
+    deal = await db_session.get(DealRecord, await make_deal(db_session, company, name="Mako - Partnership", stage="p_identified", workspace="partner", assigned_to_id=shahruk), execution_options=workspace.ALL_WORKSPACES)
+    leads = await db_session.scalar(select(ChatSpaceRecord).where(ChatSpaceRecord.key == "partner_leads"))
+    leads.webhook_sealed = seal(WEBHOOK)
+    await db_session.flush()
+
+    await tell.nudge(db_session, shahruk, "deal_nudge", "Follow up with Omar", "He asked for the partner deck.", deal, NOW, dedupe="n1")
+    await tell.highlights(db_session, deal, "Partner fit call", "Omar wants the SAP practice pilot.", NOW, dedupe="h1")
+    sends = (await db_session.scalars(select(NotificationSendRecord).where(NotificationSendRecord.channel == "chat"))).all()
+    assert [row.rule_name for row in sends] == ["Meeting highlights"]
+    assert (await db_session.scalars(select(NotificationSendRecord.rule_name).where(NotificationSendRecord.channel == "email"))).all().count("Deal cycle reminder") == 1
+
+    await deliver_pending(db_session)
+    chat = [call.args for call in posted.await_args_list]
+    assert len(chat) == 1 and chat[0][0] == WEBHOOK
+    assert chat[0][1].startswith("Omar wants the SAP practice pilot.\n\nFull brief: ") and chat[0][1].strip()
