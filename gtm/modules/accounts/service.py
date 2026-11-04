@@ -13,7 +13,7 @@ from gtm.modules.accounts import repo, summary
 from gtm.modules.accounts.agents import sourcing_facts, sourcing_marks
 from gtm.modules.accounts.icp import Firmographics, score
 from gtm.modules.accounts.marketing import is_shared, may_edit
-from gtm.modules.accounts import icp_verdict
+from gtm.modules.accounts import held_domains, icp_verdict
 from gtm.modules.accounts.models import AccountRecord, AccountStatusChange, SourcingBatch
 from gtm.modules.accounts.repo import AccountFilters, ListRow
 from gtm.modules.accounts.schemas import (
@@ -299,44 +299,35 @@ async def create_accounts(
 ) -> list[uuid.UUID]:
     """Create accounts in one sourcing batch, skipping domains that already exist. Unless they come with a verdict (Sales Sourcing), they need one first (spec 51)."""
     existing = await repo.find_by_domains(session, [a.domain for a in new_accounts])
-    fresh = [a for a in new_accounts if a.domain.lower() not in existing]
+    unique: dict[str, NewAccount] = {}
+    for a in new_accounts:
+        unique.setdefault(a.domain.strip().lower(), a)
+    fresh = [a for domain, a in unique.items() if domain and domain not in existing]
     if not fresh:
         return []
     await bind_actor(session, actor.user_id)
     now = utc_now_naive()
     batch = SourcingBatch(
-        filename=batch_label,
-        status="completed",
-        total_rows=len(fresh),
-        processed_rows=len(fresh),
-        created_companies=len(fresh),
-        meta={"source": "prospecting"},
-        created_by_id=actor.user_id,
-        created_by_name=actor.name,
-        created_by_email=actor.email,
-        created_at=now,
-        updated_at=now,
-    )
+        filename=batch_label, status="completed", total_rows=len(fresh), processed_rows=len(fresh), created_companies=len(fresh), meta={"source": "prospecting"},
+        created_by_id=actor.user_id, created_by_name=actor.name, created_by_email=actor.email, created_at=now, updated_at=now,
+    )  # fmt: skip
     session.add(batch)
     await session.flush()
+    # A deleted account still holds its domain (accounts/held_domains.py): that one comes back rather than a second row.
+    held = await held_domains.deleted_holding(session, [a.domain for a in fresh])
     created: list[uuid.UUID] = []
     for new in fresh:
+        domain = new.domain.strip().lower()
+        if domain in held:
+            held_domains.take_back(held[domain], new.source, new.facts, now, qualified=qualified)
+            created.append(held[domain].id)
+            continue
         account = AccountRecord(
-            id=uuid.uuid4(),
-            name=new.name,
-            domain=new.domain.lower(),
-            sourcing_batch_id=batch.id,
-            created_by_id=actor.user_id,
-            created_by_name=actor.name,
-            enrichment_sources={new.source: new.facts},
-            events=[],
-            use_case=[],
-            created_at=now,
-            updated_at=now,
-            icp_check=None if qualified else icp_verdict.NEEDED,
-        )
-        session.add(account)
-        created.append(account.id)
+            id=uuid.uuid4(), name=new.name, domain=domain, sourcing_batch_id=batch.id, created_by_id=actor.user_id, created_by_name=actor.name,
+            enrichment_sources={new.source: new.facts}, events=[], use_case=[], created_at=now, updated_at=now, icp_check=None if qualified else icp_verdict.NEEDED,
+        )  # fmt: skip
+        if await held_domains.inserted(session, account):
+            created.append(account.id)
     await session.commit()
     return created
 

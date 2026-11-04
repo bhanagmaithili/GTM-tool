@@ -56,7 +56,7 @@ async def _ensure_companies(session: AsyncSession, rows: list[SourcingAccountRec
 async def apply_companies(session: AsyncSession, actor: Actor, rows: list[SourcingAccountRecord]) -> None:
     companies = await backlog.ensure_companies(session, actor, rows, hidden=True)
     for row in rows:
-        row.company_id = row.company_id or companies.get(row.domain)
+        row.company_id = row.company_id or companies.get(row.domain.lower())
 
 
 async def _backfill_rows(session: AsyncSession, sections: set[str]) -> list[SourcingAccountRecord]:

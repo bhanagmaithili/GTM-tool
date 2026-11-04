@@ -190,7 +190,7 @@ async def ensure_companies(session: AsyncSession, actor: Actor, rows: list[Sourc
     """
     domains = [row.domain for row in rows if not row.company_id]
     found = await accounts_repo.find_by_domains(session, domains)
-    missing = {row.domain: row for row in rows if not row.company_id and row.domain not in found}
+    missing = {row.domain.lower(): row for row in rows if not row.company_id and row.domain.lower() not in found}
     if missing:
         await accounts_service.create_accounts(
             session, actor, [accounts_service.NewAccount(row.company_name, domain, "studio_research", {**(row.research or {}), **({"hidden_until_assigned": True} if hidden else {})}) for domain, row in missing.items()], batch_label="Account Sourcing",
@@ -225,7 +225,7 @@ async def assign(session: AsyncSession, actor: Actor, allowed: set[str], ids: li
         if row.status not in (*UNASSIGNED_STATUSES, "snoozed"):
             outcome.skipped.append({"company": row.company_name, "reason": f"Already {row.status.replace('_', ' ')}"})
             continue
-        row.company_id = row.company_id or companies.get(row.domain)
+        row.company_id = row.company_id or companies.get(row.domain.lower())
         row.status, row.assigned_ae_id, row.assigned_at, row.assign_synced_at, row.snoozed_until, row.updated_at = "assigned", ae_id, now, None, None, now
         if row.section == "partner" and row.company_id:
             # Partnerships' own owner, never the sales AE or sales outreach (spec 46.4). Nothing is left for the sales sync.
