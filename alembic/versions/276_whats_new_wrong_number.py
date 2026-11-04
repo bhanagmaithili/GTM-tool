@@ -1,7 +1,7 @@
 """What's new: a wrong number marks the phone, not the person (AEs and SDRs; Jacob's feedback, "Fix on priority", 4 Nov).
 
-Revision ID: 275
-Revises: 273
+Revision ID: 276
+Revises: 275
 Create Date: 2026-11-04
 
 No schema change: a What's new row only. The rule is prospects/vocabulary.py (WRONG_NUMBER, closed in Settings) and the
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "275"
-down_revision = "273"
+revision = "276"
+down_revision = "275"
 branch_labels = None
 depends_on = None
 
