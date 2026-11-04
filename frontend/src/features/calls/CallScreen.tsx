@@ -37,8 +37,8 @@ export interface CallTarget {
 interface Props {
   target: CallTarget | null;
   onClose: () => void;
-  /** Power dialling: the next prospect with a phone in the rep's list. */
-  next?: { id: string; name: string } | null;
+  /** Power dialling: the next prospect with a phone in the rep's list; on Review & send, the next card of any type (53.5). */
+  next?: { id: string; name: string; label?: string } | null;
   onAdvance?: (prospectId: string) => void;
 }
 
@@ -163,7 +163,7 @@ function CallSession({ target, onClose, next, onAdvance }: Props & { target: Cal
       description={p ? <CalleeLine prospect={p} options={prospectOptions} now={now} /> : undefined}
       footer={
         <>
-          {next && onAdvance ? (
+          {next?.name && onAdvance ? (
             <Button variant="ghost" disabled={recorder.busy} onClick={() => onAdvance(next.id)} className="mr-auto">
               <SkipForward /> Skip to {next.name}
             </Button>
@@ -172,8 +172,8 @@ function CallSession({ target, onClose, next, onAdvance }: Props & { target: Cal
             Save call
           </Button>
           {next && onAdvance ? (
-            <Button variant="primary" disabled={!draft.disposition} loading={saving} onClick={() => void submit(true)}>
-              Save &amp; call {next.name.split(" ")[0]} <ArrowRight /> <Kbd className="max-sm:hidden">⌘↵</Kbd>
+            <Button variant="primary" data-tour="call-save-next" disabled={!draft.disposition} loading={saving} onClick={() => void submit(true)}>
+              {next.label ?? <>Save &amp; call {next.name.split(" ")[0]}</>} <ArrowRight /> <Kbd className="max-sm:hidden">⌘↵</Kbd>
             </Button>
           ) : null}
         </>

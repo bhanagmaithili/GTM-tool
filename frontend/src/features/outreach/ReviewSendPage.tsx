@@ -19,6 +19,7 @@ import { CampaignStarts, FinishedCampaigns } from "./CampaignStarts";
 import { DraftRow } from "./DraftRow";
 import { PausedCampaigns } from "./PausedCampaigns";
 import { ReplyDecisions } from "./ReplyDecisions";
+import { leftIn, nextAfter, workOrder } from "./reviewOrder";
 
 const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -64,7 +65,7 @@ export default function ReviewSendPage() {
     void queryClient.invalidateQueries({ queryKey: getGetReviewCountQueryKey({ tz: TZ }) });
   }, [queryClient, repId]);
 
-  const workable = useMemo(() => [...(data?.replies ?? []), ...(data?.overdue ?? []), ...(data?.due_today ?? [])], [data]);
+  const workable = useMemo(() => workOrder(data), [data]);
   const cards = useMemo(() => new Map(workable.map((card) => [card.id, card])), [workable]);
   // A card that's been dealt with leaves the page, and its tick goes with it.
   useEffect(() => {
@@ -74,15 +75,40 @@ export default function ReviewSendPage() {
     });
   }, [cards]);
 
+  // Done here this visit: skipped as the next one while the page catches up, and counted at the end of the list.
+  const [done, setDone] = useState<ReadonlySet<string>>(new Set());
+  const [through, setThrough] = useState(false);
+  // The card whose call is open, so Save & next knows where it is in the list.
+  const [calling, setCalling] = useState<string | null>(null);
   const next = useCallback(
     (after: string) => {
-      const index = workable.findIndex((card) => card.id === after);
-      const following = workable.slice(index + 1).find((card) => card.channel !== "call_task");
+      const handled = new Set(done).add(after);
+      setDone(handled);
+      const following = nextAfter(workable, after, handled);
       setOpen(following?.id ?? null);
+      setThrough(!following);
       refresh();
+      return following;
     },
-    [refresh, workable],
+    [done, refresh, workable],
   );
+  const call = (card: DraftCard, dial: boolean) => {
+    setCalling(card.id);
+    setOpen(card.id);
+    work.setCall({ prospectId: card.contact.id, phone: card.contact.phone, cadenceTaskId: card.task_id ?? undefined, dialOnOpen: dial });
+  };
+  // Rakesh, 4 Nov (53.5 A): a call that's next opens ready, and dials only on Call.
+  const afterCall = calling ? nextAfter(workable, calling, done) : null;
+  const advanceFromCall = () => {
+    if (!calling) return;
+    const following = next(calling);
+    if (following?.channel === "call_task") call(following, false);
+    else {
+      setCalling(null);
+      work.setCall(null);
+    }
+  };
+  const left = leftIn(workable, done);
 
   const tick = (card: DraftCard, on: boolean) => {
     setSelected((current) => {
@@ -128,13 +154,16 @@ export default function ReviewSendPage() {
       focused={linked === card.id}
       selected={selected.has(card.id)}
       readOnly={readOnly}
-      onToggle={() => setOpen((current) => (current === card.id ? null : card.id))}
+      onToggle={() => {
+        setThrough(false);
+        setOpen((current) => (current === card.id ? null : card.id));
+      }}
       onTick={(on) => tick(card, on)}
       onDone={() => next(card.id)}
       onChanged={refresh}
       watchtowerOn={data?.watchtower_on}
       verifyMarkSent={data?.verify_mark_sent}
-      onCall={() => work.setCall({ prospectId: card.contact.id, phone: card.contact.phone, cadenceTaskId: card.task_id ?? undefined, dialOnOpen: true })}
+      onCall={() => call(card, true)}
     />
   );
 
@@ -166,7 +195,7 @@ export default function ReviewSendPage() {
         <span data-tour="review-tabs">
           <Segmented label="Which drafts" value={tab} onChange={setTab} options={[{ value: "prospecting", label: "Prospecting" }, { value: "cycle", label: cycleLabel(cycleCount.data?.count ?? 0, cycleCount.data?.to_acknowledge ?? 0) }]} />
         </span>
-        {tab === "cycle" ? <DealCycleTab repId={repId} /> : null}
+        {tab === "cycle" ? <DealCycleTab repId={repId} onOpenProspecting={() => setTab("prospecting")} /> : null}
         {tab === "cycle" ? null : query.isLoading ? <Skeleton className="h-64" /> : null}
         {tab === "cycle" ? null : query.error ? <ErrorState title="Review & send didn't load" action={<Button onClick={() => void query.refetch()}>Try again</Button>} /> : null}
         {tab === "cycle" ? null : nothing ? <EmptyState title="Nothing waiting" description="Campaign steps land here as they come due, and a task appears here when an account's assigned to you." /> : null}
@@ -184,6 +213,19 @@ export default function ReviewSendPage() {
             <CampaignStarts starts={data.starts} onChanged={refresh} />
             <PausedCampaigns paused={data.paused} onChanged={refresh} />
             {data.waiting_for_room ? <p className="text-xs text-fg-muted">{formatNumber(data.waiting_for_room)} waiting for room in your day. They start on their own as your inboxes free up.</p> : null}
+            {through && done.size ? (
+              <p role="status" className="rounded-md border border-line bg-surface-overlay px-3 py-2 text-sm text-fg">
+                You&apos;re through this list: {formatNumber(done.size)} done, {formatNumber(left)} left.
+                {cycleCount.data?.count ? (
+                  <>
+                    {" "}
+                    <button type="button" className="text-accent hover:underline" onClick={() => setTab("cycle")}>
+                      Open the Deal cycle tab ({formatNumber(cycleCount.data.count)})
+                    </button>
+                  </>
+                ) : null}
+              </p>
+            ) : null}
             <Section title="Needs you" count={data.needs_you?.length ?? 0} hint="These can't go without you.">
               {data.needs_you?.map((card) => row(card))}
             </Section>
@@ -233,9 +275,14 @@ export default function ReviewSendPage() {
           ...work,
           setCall: (target) => {
             work.setCall(target);
-            if (!target) refresh();
+            if (!target) {
+              setCalling(null);
+              refresh();
+            }
           },
         }}
+        next={calling ? (afterCall ? { id: afterCall.id, name: afterCall.contact.name, label: afterCall.channel === "call_task" ? `Save & call ${afterCall.contact.name.split(" ")[0]}` : "Save & next" } : { id: "", name: "", label: "Save & next" }) : null}
+        onAdvance={advanceFromCall}
       />
       {watchtower.notice}
     </Page>

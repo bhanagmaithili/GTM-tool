@@ -64,20 +64,22 @@ function Attachments({ card }: { card: CycleCard }) {
 }
 
 /** One thing on the Deal cycle tab, with the deal, why it exists, the draft and what goes with it (spec 33.7). */
-export function DealCycleCard({ card, tour, onChanged }: { card: CycleCard; tour?: string; onChanged: () => void }) {
+export function DealCycleCard({ card, tour, onChanged, onNext }: { card: CycleCard; tour?: string; onChanged: () => void; onNext?: () => void }) {
   const [editing, setEditing] = useState(false);
   const [subject, setSubject] = useState(card.subject ?? "");
   const [body, setBody] = useState(card.body ?? "");
   const [busy, setBusy] = useState(false);
   const isDoc = card.type === "doc" || card.type === "roi_model";
   const Icon = ICON[card.type as keyof typeof ICON] ?? Mail;
-  const act = async (work: () => Promise<unknown>, done: string) => {
+  // ``next``: it finished the card, so go on to the next one (53.5). A failed one stays put.
+  const act = async (work: () => Promise<unknown>, done: string, next = false) => {
     setBusy(true);
     try {
       await work();
       toast.success(done);
       setEditing(false);
       onChanged();
+      if (next) onNext?.();
     } catch (error) {
       toast.error(isApiError(error) ? error.message : "That didn't work");
     } finally {
@@ -92,12 +94,12 @@ export function DealCycleCard({ card, tour, onChanged }: { card: CycleCard; tour
       const read = await tone.pass(card.body ?? "");
       if (!read.go) return;
     }
-    await act(() => (isDoc ? approveDealDocument(card.id) : approveDealDraft(card.id)), isDoc ? "Approved" : "Approved. It goes within a minute.");
+    await act(() => (isDoc ? approveDealDocument(card.id) : approveDealDraft(card.id)), isDoc ? "Approved" : "Approved. It goes within a minute.", true);
   };
   const waitingOnPricing = card.pricing_required && !card.pricing_approved;
   const finished = FINISHED.has(card.status);
   return (
-    <article aria-label={`${KIND[card.type as keyof typeof KIND] ?? "Draft"} for ${card.deal_name}`} className="flex flex-col gap-3 rounded-lg border border-line p-3 text-sm md:p-4" data-tour={tour}>
+    <article aria-label={`${KIND[card.type as keyof typeof KIND] ?? "Draft"} for ${card.deal_name}`} id={`cycle-${card.id}`} tabIndex={-1} className="flex scroll-mt-4 flex-col gap-3 rounded-lg border border-line p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-accent md:p-4" data-tour={tour}>
       <header className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 flex-1 basis-56">
           <p className="flex flex-wrap items-center gap-1.5 font-medium text-fg">
@@ -189,7 +191,7 @@ export function DealCycleCard({ card, tour, onChanged }: { card: CycleCard; tour
             </>
           ) : (
             <>
-              <Button size="sm" variant="ghost" disabled={busy} data-tour="cycle-skip" onClick={() => void act(() => (isDoc ? skipDealDocument(card.id) : skipDealDraft(card.id)), "Skipped")}>
+              <Button size="sm" variant="ghost" disabled={busy} data-tour="cycle-skip" onClick={() => void act(() => (isDoc ? skipDealDocument(card.id) : skipDealDraft(card.id)), "Skipped", true)}>
                 Skip
               </Button>
               <Button size="sm" variant="ghost" disabled={busy || card.rewriting} onClick={() => void act(() => (isDoc ? regenerateDealDocument(card.id, {}) : regenerateDealDraft(card.id, {})), "Being rewritten")}>
@@ -213,7 +215,7 @@ export function DealCycleCard({ card, tour, onChanged }: { card: CycleCard; tour
           {card.acknowledged_at ? (
             <span className="text-xs text-fg-muted">Acknowledged</span>
           ) : (
-            <Button size="sm" variant="primary" disabled={busy} onClick={() => void act(() => acknowledgeDealDraft(card.id), "Acknowledged")}>
+            <Button size="sm" variant="primary" disabled={busy} onClick={() => void act(() => acknowledgeDealDraft(card.id), "Acknowledged", true)}>
               Acknowledged
             </Button>
           )}
