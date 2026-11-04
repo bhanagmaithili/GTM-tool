@@ -2,16 +2,17 @@
 from __future__ import annotations
 
 import uuid
+from datetime import timedelta
 
 from fastapi import APIRouter, status
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.intent import alerts, schedule
 from gtm.modules.intent.models import IntentWatchRecord
 from gtm.modules.intent.schemas import AlertView, CheckNow, CheckStarted, IntentOverview, IntentSettings, IntentSettingsChange, ResolveAlert, SnoozeAlert
-from gtm.modules.intent.vocabulary import JUNK_TAG, is_watching
+from gtm.modules.intent.vocabulary import JUNK_TAG, TRIGGER_FRESH_DAYS, is_watching
 from gtm.modules.sourcing.settings import load as load_settings
 from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.config import get_settings
@@ -73,10 +74,16 @@ def _require_set_up(actor: Actor) -> None:
 async def _overview(session: DbSession, actor: Actor) -> IntentOverview:
     settings = schedule.settings_of(await load_settings(session))
     segments = dict((await session.execute(select(IntentWatchRecord.segment, func.count()).group_by(IntentWatchRecord.segment))).tuples().all())
-    triggered = await session.scalar(select(func.count()).select_from(IntentWatchRecord).where(IntentWatchRecord.trigger_reason.is_not(None))) or 0
+    w = IntentWatchRecord
+    now = utc_now_naive()
+    fresh = (w.trigger_reason.is_not(None), or_(w.triggered_at.is_(None), w.triggered_at >= now - timedelta(days=TRIGGER_FRESH_DAYS)))
+    by_reason = dict((await session.execute(select(w.trigger_reason, func.count()).where(*fresh).group_by(w.trigger_reason))).tuples().all())
+    stale = await session.scalar(select(func.count()).select_from(w).where(w.trigger_reason.is_not(None), w.triggered_at < now - timedelta(days=TRIGGER_FRESH_DAYS))) or 0
+    failing = await session.scalar(select(func.count()).select_from(w).where(w.failed_checks > 0, or_(w.last_checked_at.is_(None), w.last_failed_at > w.last_checked_at))) or 0
     app_settings = get_settings()
     return IntentOverview(
-        can_edit=actor.can("manage_sourcing"), schedule_allowed=app_settings.is_production or app_settings.sourcing_enable_nonprod_schedule, settings=IntentSettings(**settings), segments=segments, triggered=triggered, last_planned_on=settings.get("last_planned_on"),
+        can_edit=actor.can("manage_sourcing"), schedule_allowed=app_settings.is_production or app_settings.sourcing_enable_nonprod_schedule, settings=IntentSettings(**settings), segments=segments, triggered=sum(by_reason.values()), triggered_by=by_reason, stale_flags=stale, check_failing=failing,
+        last_planned_on=settings.get("last_planned_on"),
     )  # fmt: skip
 
 

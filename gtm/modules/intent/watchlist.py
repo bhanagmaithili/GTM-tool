@@ -164,7 +164,8 @@ async def reconcile(session: AsyncSession, now: datetime) -> dict[str, int]:
         # Moving into active work or a win means someone's on it: the alert has done its job (spec 7.2).
         if moved_stage and row.deal_id and candidate.segment in ("active", "client") and row.segment != candidate.segment:
             await _clear_high_intent(session, row.deal_id, now, "Deal moved on")
-        if moved_stage and candidate.segment in CHECKED_SEGMENTS and not row.trigger_reason:
+        # Dropping to no deal (a deal closed or deleted, a backlog row assigned) isn't news: the account waits for its turn.
+        if moved_stage and candidate.segment in CHECKED_SEGMENTS and candidate.stage != NO_DEAL and not row.trigger_reason:
             row.trigger_reason, row.triggered_at = candidate.reason, now
         row.segment, row.stage, row.deal_id, row.sourcing_account_id, row.company_id, row.company_name, row.updated_at = (
             candidate.segment, candidate.stage, candidate.deal_id, candidate.sourcing_account_id, candidate.company_id, candidate.company_name, now,

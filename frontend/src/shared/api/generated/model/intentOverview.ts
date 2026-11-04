@@ -7,15 +7,22 @@
 import type { IntentOverviewLastPlannedOn } from './intentOverviewLastPlannedOn';
 import type { IntentOverviewSegments } from './intentOverviewSegments';
 import type { IntentSettings } from './intentSettings';
+import type { IntentOverviewTriggeredBy } from './intentOverviewTriggeredBy';
 
 export interface IntentOverview {
   can_edit: boolean;
+  /** Accounts whose last check came back without a result. */
+  check_failing?: number;
   last_planned_on: IntentOverviewLastPlannedOn;
   /** Nightly runs can fire here: production, or a non-production environment that opted in. */
   schedule_allowed: boolean;
   /** Accounts on the watchlist, per segment. */
   segments: IntentOverviewSegments;
   settings: IntentSettings;
-  /** Accounts waiting for a check tonight because something happened. */
+  /** Flags older than a week: still on the account until a check clears them, not counted for the queue. */
+  stale_flags?: number;
+  /** Accounts waiting for a check because something happened in the last 7 days. Older flags have stopped counting. */
   triggered: number;
+  /** The same, by what happened: recotap, crm_engagement, approved, entered_stage and so on. */
+  triggered_by?: IntentOverviewTriggeredBy;
 }

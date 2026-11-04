@@ -21,6 +21,7 @@ from gtm.modules.sourcing import backlog, runs
 from gtm.modules.sourcing import settings as sourcing_settings
 from gtm.modules.sourcing.models import SourcingAccountRecord, StudioRunRecord
 from gtm.platform.identity import UserPermissionRecord
+from gtm.platform.types import utc_now_naive
 from tests.gtm.factories import add_activity, bearer, link_stakeholder, make_account, make_deal, make_prospect, make_user, token_for
 from tests.gtm.sourcing_helpers import FakeStudio
 
@@ -316,6 +317,62 @@ async def test_the_sweep_notices_engagement_after_its_first_look(db_session):
     row.trigger_reason = None
     await db_session.flush()
     assert await sweep.run(db_session, later + timedelta(days=1)) == 0
+
+
+def test_a_trigger_older_than_a_week_stops_moving_the_account_up():
+    settings = {"active_weekdays": [], "min_gap_active": 3, "min_gap_other": 7, "hot_every_days": 7, "warm_every_days": 30, "longtail_every_days": 90, "client_every_days": 90}
+    fresh = IntentWatchRecord(domain="a.com", segment="warm", trigger_reason="recotap", triggered_at=NOW - timedelta(days=6), last_checked_at=NOW - timedelta(days=1))
+    stale = IntentWatchRecord(domain="b.com", segment="warm", trigger_reason="recotap", triggered_at=NOW - timedelta(days=8), last_checked_at=NOW - timedelta(days=1))
+    assert schedule.is_due(fresh, settings, NOW, 2) is True
+    assert schedule.is_due(stale, settings, NOW, 2) is False  # waits for its 30 days
+    assert schedule.order_key(fresh, NOW) < schedule.order_key(stale, NOW)
+
+
+async def test_a_week_old_flag_stays_on_the_row_but_the_card_and_queue_dont_count_it(api, db_session):
+    await deal_on(db_session, "old.com", "cold")
+    await deal_on(db_session, "new.com", "cold")
+    await deal_on(db_session, "broken.com", "cold")
+    await watchlist.reconcile(db_session, NOW)
+    rows = await watched(db_session)
+    real_now = utc_now_naive()  # the card reads the clock
+    rows["old.com"].trigger_reason, rows["old.com"].triggered_at = "recotap", real_now - timedelta(days=8)
+    rows["new.com"].trigger_reason, rows["new.com"].triggered_at = "recotap", real_now - timedelta(days=1)
+    rows["broken.com"].failed_checks, rows["broken.com"].last_failed_at = 2, real_now - timedelta(days=1)
+    await db_session.flush()
+
+    await watchlist.reconcile(db_session, real_now)
+
+    rows = await watched(db_session)
+    assert (rows["old.com"].trigger_reason, rows["new.com"].trigger_reason) == ("recotap", "recotap")  # nothing rewritten
+    admin = await make_user(db_session, role="admin")
+    await db_session.commit()
+    view = (await api.get("/api/v2/intent/settings", headers=bearer(token_for(admin, role="admin")))).json()
+    assert (view["triggered"], view["triggered_by"], view["stale_flags"], view["check_failing"]) == (1, {"recotap": 1}, 1, 1)
+
+
+async def test_a_check_that_comes_back_without_a_result_counts_as_failing_and_a_good_one_clears_it(db_session, studio):
+    await deal_on(db_session, "acme.com", "cold")
+    await watchlist.reconcile(db_session, NOW)
+
+    await run_with(db_session, studio, results=[{"domain": "acme.com", "status": "error"}])
+    await schedule.release_finished(db_session, NOW + timedelta(minutes=6))
+
+    row = (await watched(db_session))["acme.com"]
+    assert (row.failed_checks, row.queued_run_id) == (1, None)
+    await run_with(db_session, studio, updated(domain="acme.com"))
+    assert (await watched(db_session))["acme.com"].failed_checks == 0
+
+
+async def test_the_sweep_never_flags_a_client(db_session):
+    company = await make_account(db_session, name="Won", domain="won.com")
+    await make_deal(db_session, company, stage="closed_won", stage_entered_at=NOW - timedelta(days=30))
+    person = await make_prospect(db_session, company, email_click_count=1)
+    await watchlist.reconcile(db_session, NOW)
+    await sweep.run(db_session, NOW)
+    await db_session.execute(update(ProspectRecord).where(ProspectRecord.id == person).values(email_click_count=4))
+
+    assert await sweep.run(db_session, NOW + timedelta(days=1)) == 0  # clients aren't swept
+    assert (await watched(db_session))["won.com"].trigger_reason is None  # spec 15.1: only a champion moving
 
 
 async def test_the_payload_follows_the_contract(db_session, studio):

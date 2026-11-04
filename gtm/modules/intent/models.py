@@ -35,6 +35,9 @@ class IntentWatchRecord(Base):
     triggered_at: Mapped[datetime | None] = mapped_column(DateTime)
     last_checked_at: Mapped[datetime | None] = mapped_column(DateTime)
     last_score: Mapped[int | None] = mapped_column(Integer)
+    # Checks queued for it that came back without a result. A good one sets it back to 0 (the card's "check failing").
+    failed_checks: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    last_failed_at: Mapped[datetime | None] = mapped_column(DateTime)
     queued_run_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("studio_run_log.id", ondelete="SET NULL"))
     sweep_state: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
     last_swept_at: Mapped[datetime | None] = mapped_column(DateTime)

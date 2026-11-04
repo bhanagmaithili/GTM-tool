@@ -17,6 +17,14 @@ CHECKED_SEGMENTS = frozenset({"active", "hot", "warm"})
 SCHEDULED_SEGMENTS = frozenset(SEGMENT_ORDER)
 SWEPT_SEGMENTS = frozenset({"active", "hot", "warm", "longtail"})
 
+# A trigger nobody's checked in this long stops moving the account up: it waits for its turn, its signals still go to the check (4 Nov).
+# Read time only: the flag stays on the row until a check clears it, so nothing is rewritten.
+TRIGGER_FRESH_DAYS = 7
+# Whether a new email click or a Recotap visit moves an account up the queue. Rakesh, 4 Nov: "Yes, keep them". False would store
+# them as signals for its next check without flagging it (they made 538 of the 628 flags on 3 and 4 Nov; the 7-day expiry handles that).
+MINOR_EVENTS_FLAG = True
+MINOR_EVENTS = frozenset({"email_click", "visit"})
+
 HOT_WHEN_REVISIT_WITHIN_DAYS = 30
 RECENT_CLOSED_LOST_DAYS = 365
 # A company new to the watchlist counts as newly entering only if it really moved lately: the first run isn't hundreds of triggers.

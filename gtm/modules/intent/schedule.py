@@ -12,11 +12,11 @@ from datetime import datetime, time, timedelta, timezone
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from sqlalchemy import select, update
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.intent.models import IntentWatchRecord
-from gtm.modules.intent.vocabulary import DEFAULT_INTENT, SCHEDULED_SEGMENTS, SEGMENT_ORDER, SLOT
+from gtm.modules.intent.vocabulary import DEFAULT_INTENT, SCHEDULED_SEGMENTS, SEGMENT_ORDER, SLOT, TRIGGER_FRESH_DAYS
 from gtm.modules.sourcing.models import SourcingSettingsRecord, StudioJobSlotRecord, StudioRunRecord
 from gtm.modules.sourcing.names import root_domain
 from gtm.modules.sourcing.settings import load as load_settings
@@ -48,9 +48,14 @@ async def save_settings(session: AsyncSession, actor_id: uuid.UUID, changes: dic
     await session.commit()
 
 
+def triggered(row: IntentWatchRecord, now: datetime) -> bool:
+    """Something happened, and not so long ago that it's stale: one never checked (its check keeps failing, or there's no room) stops counting after a week."""
+    return bool(row.trigger_reason) and (row.triggered_at is None or row.triggered_at >= now - timedelta(days=TRIGGER_FRESH_DAYS))
+
+
 def is_due(row: IntentWatchRecord, settings: dict[str, Any], now: datetime, local_weekday: int) -> bool:
     """A trigger ignores the gaps. Otherwise: active on its check days, then each segment every so many days, never sooner than the minimum gap."""
-    if row.trigger_reason:
+    if triggered(row, now):
         return True
     if row.segment not in SCHEDULED_SEGMENTS:
         return False
@@ -63,10 +68,10 @@ def is_due(row: IntentWatchRecord, settings: dict[str, Any], now: datetime, loca
     return now - row.last_checked_at >= timedelta(days=max(gap, every))
 
 
-def order_key(row: IntentWatchRecord) -> tuple[Any, ...]:
+def order_key(row: IntentWatchRecord, now: datetime) -> tuple[Any, ...]:
     """Active, then hot, warm, longtail and client, so a longtail or client check never takes an active or hot account's place.
     Within a segment, triggered first, then whoever has waited longest."""
-    return (SEGMENT_ORDER.index(row.segment), 0 if row.trigger_reason else 1, row.last_checked_at or datetime.min, row.domain)
+    return (SEGMENT_ORDER.index(row.segment), 0 if triggered(row, now) else 1, row.last_checked_at or datetime.min, row.domain)
 
 
 def queue_run(session: AsyncSession, slot: StudioJobSlotRecord, rows: list[IntentWatchRecord], mode: str, now: datetime, *, started_by: uuid.UUID | None = None) -> StudioRunRecord:
@@ -86,10 +91,10 @@ async def plan_tonight(session: AsyncSession, settings: dict[str, Any], now: dat
     if slot is None:
         return 0
     rows = list((await session.scalars(select(_w).where(_w.queued_run_id.is_(None)))).all())
-    due = sorted((row for row in rows if is_due(row, settings, now, local_weekday)), key=order_key)[: settings["nightly_cap"]]
+    due = sorted((row for row in rows if is_due(row, settings, now, local_weekday)), key=lambda row: order_key(row, now))[: settings["nightly_cap"]]
     size = max(1, int(settings["batch_items"]))
     queued = 0
-    for mode, chosen in (("event", [row for row in due if row.trigger_reason]), ("scan", [row for row in due if not row.trigger_reason])):
+    for mode, chosen in (("event", [row for row in due if triggered(row, now)]), ("scan", [row for row in due if not triggered(row, now)])):
         for start in range(0, len(chosen), size):
             batch = chosen[start : start + size]
             run = queue_run(session, slot, batch, mode, now)
@@ -122,11 +127,16 @@ async def plan_if_due(session: AsyncSession, now: datetime, *, allowed: bool, sw
     return await plan_tonight(session, settings, now, local.weekday())
 
 
-async def release_finished(session: AsyncSession) -> None:
-    """A run that's over no longer holds its accounts, however it ended."""
-    finished = select(StudioRunRecord.id).where(StudioRunRecord.job_slot == SLOT, StudioRunRecord.status.not_in(ACTIVE_RUN_STATES))
-    result = await session.execute(update(_w).where(_w.queued_run_id.in_(finished)).values(queued_run_id=None))
-    if result.rowcount:
+async def release_finished(session: AsyncSession, now: datetime) -> None:
+    """A run that's over no longer holds its accounts, however it ended. One it didn't check (an error, or the run failed) counts a failed check."""
+    held = (await session.execute(
+        select(_w, StudioRunRecord.queued_at).join(StudioRunRecord, StudioRunRecord.id == _w.queued_run_id).where(StudioRunRecord.job_slot == SLOT, StudioRunRecord.status.not_in(ACTIVE_RUN_STATES))
+    )).all()  # fmt: skip
+    for row, queued_at in held:
+        if row.last_checked_at is None or (queued_at is not None and row.last_checked_at < queued_at):
+            row.failed_checks, row.last_failed_at = (row.failed_checks or 0) + 1, now
+        row.queued_run_id = None
+    if held:
         await session.commit()
 
 

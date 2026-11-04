@@ -15,7 +15,7 @@ from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.intent.models import IntentSignalRecord, IntentWatchRecord
-from gtm.modules.intent.vocabulary import SWEPT_SEGMENTS
+from gtm.modules.intent.vocabulary import MINOR_EVENTS, MINOR_EVENTS_FLAG, SWEPT_SEGMENTS
 from gtm.modules.mailboxes import privacy
 
 _contacts = table("contacts", column("id", UUID), column("company_id", UUID), column("email_click_count"))
@@ -77,7 +77,9 @@ async def run(session: AsyncSession, now: datetime) -> int:
         if new:
             session.add_all(new)
             changed += 1
-            if not row.trigger_reason:
-                row.trigger_reason, row.triggered_at = new[0].source, now
+            # A click or a Recotap visit flags only while MINOR_EVENTS_FLAG says so. Clients aren't swept (spec 15.1).
+            flagging = [signal for signal in new if MINOR_EVENTS_FLAG or signal.type not in MINOR_EVENTS]
+            if flagging and not row.trigger_reason:
+                row.trigger_reason, row.triggered_at = flagging[0].source, now
     await session.commit()
     return changed

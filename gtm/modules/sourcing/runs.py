@@ -382,7 +382,7 @@ async def tick(session: AsyncSession, studio: Studio | None = None, now: datetim
     started = await _each(session, "queued", lambda run: _start(session, run, client, current), due_by=current)
     checked = await _each(session, "running", lambda run: _check_time(session, run, current), due_by=current)
     await _give_up_on_stale(session, current)
-    await intent_schedule.release_finished(session)
+    await intent_schedule.release_finished(session, utc_now_naive())
     await review.fail_stale_transcripts(session, current)
     await stage_notes.fail_stale_transcripts(session, current)
     woken = await backlog.wake_snoozed(session, current.date())
