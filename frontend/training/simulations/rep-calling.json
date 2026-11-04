@@ -45,7 +45,7 @@
     {
       "id": "s4",
       "target": "call-dial",
-      "text": "Dial uses your browser. On a phone, it rings your phone instead.",
+      "text": "Call uses the tool your calling rules pick for this number, Phone or Aircall, and says which.",
       "action": "next"
     },
     {

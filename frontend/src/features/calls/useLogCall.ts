@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import type { CallOptions, PicklistOption } from "@/shared/api/generated/model";
+import { callLogged } from "@/shared/api/generated/calling/calling";
 import { updateDeal } from "@/shared/api/legacy";
 import { createActivity, createReminder, saveProspectCall } from "@/shared/api/legacyCalls";
 import { labelOf } from "@/shared/lib/picklists";
@@ -27,6 +28,9 @@ export interface CallSubject {
   cadenceTaskId?: string;
   /** Prospect statuses as the workspace labels them, for the confirmation. */
   statusOptions?: PicklistOption[];
+  /** Which tool made the call (spec 54.4), and for Aircall the dial that Aircall's own report joins. */
+  tool?: "phone" | "aircall";
+  dialId?: string | null;
 }
 
 /**
@@ -88,11 +92,13 @@ export function useLogCall(options: CallOptions | undefined, recorder: Recorder,
           call_status: draft.outcome,
           followup_at: followUpAt,
           logged_at: now,
+          call_tool: subject.tool ?? "phone",
           ...(recordingId ? { recording_id: recordingId } : {}),
         },
       });
+      let entry: { id: string } | null;
       if (deal) {
-        await logged;
+        entry = await logged;
         const nextStep = draft.nextStep.trim();
         const patch = {
           ...(nextStep && nextStep !== (deal.nextStep ?? "") ? { next_step: nextStep } : {}),
@@ -101,8 +107,13 @@ export function useLogCall(options: CallOptions | undefined, recorder: Recorder,
         if (Object.keys(patch).length) await updateDeal(deal.id, patch);
       } else {
         // The prospect's call fields are saved; a missing timeline entry shouldn't undo that.
-        await logged.catch(() => toast.warning("The call is saved, but its timeline entry didn't save"));
+        entry = await logged.catch(() => {
+          toast.warning("The call is saved, but its timeline entry didn't save");
+          return null;
+        });
       }
+      // Aircall's report of this call lands on the same entry rather than a second one.
+      if (entry && subject.dialId) await callLogged(subject.dialId, { activity_id: entry.id }).catch(() => undefined);
     } catch (error) {
       setSaving(false);
       toast.error(error instanceof Error ? error.message : "The call didn't save");

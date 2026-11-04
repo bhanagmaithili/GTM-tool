@@ -136,6 +136,7 @@ def test_aircall_accepts_its_body_token_and_replies_without_lookup_results(clien
     monkeypatch.setattr(webhooks, "_find_best_deal_for_contact", AsyncMock(return_value=SimpleNamespace(id=uuid4())))
     monkeypatch.setattr(webhooks, "_get_activity_by_external_id", AsyncMock(return_value=None))
     monkeypatch.setattr(webhooks, "refresh_system_tasks_for_entity", AsyncMock())
+    monkeypatch.setattr(webhooks.calling_records, "for_webhook", AsyncMock(return_value=None))  # not a call the CRM started
 
     session = _FakeSession()
 

@@ -1,0 +1,77 @@
+{
+  "id": "rep-call-routing",
+  "title": "Phone or Aircall, by country",
+  "personas": [
+    "ae",
+    "sdr"
+  ],
+  "feature": "calling",
+  "spec_sections": [
+    "54"
+  ],
+  "release": "v4.29-calling",
+  "version": "v4.29-calling",
+  "duration_min": 1,
+  "sandbox": "calling_v1",
+  "routes": [
+    "/review-send"
+  ],
+  "summary": "The Call button picks Phone or Aircall from the number's country, says which, and lets you use the other one for a call.",
+  "learned": [
+    "Call \u00b7 Phone for the US and India, Call \u00b7 Aircall elsewhere",
+    "Choosing the other tool for one call",
+    "What happens when Aircall can't dial"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/review-send",
+      "target": "draft-row-0",
+      "action": "click",
+      "text": "Today's step for Dana is a call. Open it."
+    },
+    {
+      "id": "s2",
+      "target": "draft-call",
+      "action": "click",
+      "text": "Start the call from here.",
+      "after": {
+        "update_sandbox": {
+          "set": {
+            "/api/v2/calling/route": {
+              "tool": "phone",
+              "label": "Phone",
+              "country": "US",
+              "why": "The calling rules send US numbers to Phone.",
+              "fallback": null,
+              "can_choose": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "s3",
+      "target": "call-dial",
+      "action": "next",
+      "text": "Dana's number is in the US, so the button reads Call \u00b7 Phone and works as it always has: your phone rings, or this device dials."
+    },
+    {
+      "id": "s4",
+      "target": "call-dial",
+      "action": "next",
+      "text": "A number in Germany or the UK reads Call \u00b7 Aircall instead. Aircall rings your Aircall app first, then dials them from your own Aircall number."
+    },
+    {
+      "id": "s5",
+      "target": "call-tool-menu",
+      "action": "next",
+      "text": "This menu calls with the other tool for this one call, or keeps your own choice for every number in that country."
+    },
+    {
+      "id": "s6",
+      "action": "next",
+      "text": "If Aircall can't dial for you, the call goes by Phone and the screen says why. When we can't tell the country, you pick the tool. Aircall's recording lands on the same call log."
+    }
+  ]
+}

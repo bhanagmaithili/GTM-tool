@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { Activity, AlertTriangle, BarChart2, BellRing, BookOpen, Bot, BrainCircuit, Radar, Cable, Database, GraduationCap, CalendarDays, Clock, Inbox, Layers, PenLine, ListChecks, MessageSquare, Plug, Repeat, Route, ScrollText, Send, ShieldCheck, Target, Trash2, Users, BadgeCheck, Library, MessagesSquare } from "lucide-react";
+import { Activity, AlertTriangle, PhoneCall, BarChart2, BellRing, BookOpen, Bot, BrainCircuit, Radar, Cable, Database, GraduationCap, CalendarDays, Clock, Inbox, Layers, PenLine, ListChecks, MessageSquare, Plug, Repeat, Route, ScrollText, Send, ShieldCheck, Target, Trash2, Users, BadgeCheck, Library, MessagesSquare } from "lucide-react";
 
 export type SectionKey =
   | "email"
@@ -19,6 +19,7 @@ export type SectionKey =
   | "sales-library"
   | "beacon-facts"
   | "routing"
+  | "calling"
   | "agents"
   | "events"
   | "sequences"
@@ -178,16 +179,8 @@ export const SECTIONS: SectionInfo[] = [
     access: "read",
     capability: "manage_sourcing",
   },
-  {
-    key: "routing",
-    label: "Lead routing",
-    group: "Sales process",
-    icon: Route,
-    summary: "Who approves inbound leads, who gets each one, and how fast they must reach out.",
-    keywords: "round robin assignment assign approve approver annie sdr rotation territory us pickup sla working hours inbound leads",
-    access: "read",
-    capability: "manage_routing",
-  },
+  { key: "routing", label: "Lead routing", group: "Sales process", icon: Route, summary: "Who approves inbound leads, who gets each one, and how fast they must reach out.", keywords: "round robin assignment assign approve approver annie sdr rotation territory us pickup sla working hours inbound leads", access: "read", capability: "manage_routing" },
+  { key: "calling", label: "Calling", group: "Sales process", icon: PhoneCall, summary: "Which tool the Call button uses for each country, the Aircall connection, and each rep's Aircall user and number.", keywords: "call calling aircall phone dial dialer dialler country rules tool number rep mapping", access: "admin" },
   {
     key: "outreach",
     label: "Outreach",

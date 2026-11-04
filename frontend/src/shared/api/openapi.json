@@ -4265,6 +4265,193 @@
         "title": "AiSettingsWrite",
         "type": "object"
       },
+      "AircallCheck": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "numbers": {
+            "items": {
+              "$ref": "#/components/schemas/AircallNumber"
+            },
+            "title": "Numbers",
+            "type": "array"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "users": {
+            "items": {
+              "$ref": "#/components/schemas/AircallPerson"
+            },
+            "title": "Users",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ok",
+          "detail"
+        ],
+        "title": "AircallCheck",
+        "type": "object"
+      },
+      "AircallConnect": {
+        "description": "Entered once, sealed, never shown again.",
+        "properties": {
+          "api_id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Api Id",
+            "type": "string"
+          },
+          "api_token": {
+            "maxLength": 400,
+            "minLength": 1,
+            "title": "Api Token",
+            "type": "string"
+          },
+          "webhook_token": {
+            "anyOf": [
+              {
+                "maxLength": 400,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Webhook Token"
+          }
+        },
+        "required": [
+          "api_id",
+          "api_token"
+        ],
+        "title": "AircallConnect",
+        "type": "object"
+      },
+      "AircallNumber": {
+        "properties": {
+          "digits": {
+            "title": "Digits",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "digits"
+        ],
+        "title": "AircallNumber",
+        "type": "object"
+      },
+      "AircallPerson": {
+        "properties": {
+          "available": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Available"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email"
+        ],
+        "title": "AircallPerson",
+        "type": "object"
+      },
+      "AircallState": {
+        "properties": {
+          "connected": {
+            "title": "Connected",
+            "type": "boolean"
+          },
+          "connected_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connected At"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "settings",
+                  "environment"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where its credentials come from. The environment ones are a fallback for one release.",
+            "title": "Source"
+          }
+        },
+        "required": [
+          "connected",
+          "source"
+        ],
+        "title": "AircallState",
+        "type": "object"
+      },
       "AlertContact": {
         "properties": {
           "email": {
@@ -6968,6 +7155,20 @@
         "title": "CallLog",
         "type": "object"
       },
+      "CallLogged": {
+        "properties": {
+          "activity_id": {
+            "format": "uuid",
+            "title": "Activity Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "activity_id"
+        ],
+        "title": "CallLogged",
+        "type": "object"
+      },
       "CallObjection": {
         "properties": {
           "cites": {
@@ -7064,6 +7265,38 @@
           "whatsapp_outcomes"
         ],
         "title": "CallOptions",
+        "type": "object"
+      },
+      "CallPreference": {
+        "properties": {
+          "country": {
+            "maxLength": 2,
+            "minLength": 2,
+            "title": "Country",
+            "type": "string"
+          },
+          "tool": {
+            "anyOf": [
+              {
+                "enum": [
+                  "phone",
+                  "aircall"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None goes back to the rules.",
+            "title": "Tool"
+          }
+        },
+        "required": [
+          "country",
+          "tool"
+        ],
+        "title": "CallPreference",
         "type": "object"
       },
       "CallPrepBrief": {
@@ -7289,6 +7522,79 @@
           "name"
         ],
         "title": "CallRef",
+        "type": "object"
+      },
+      "CallRoute": {
+        "properties": {
+          "can_choose": {
+            "description": "The rep may pick another tool for this call.",
+            "title": "Can Choose",
+            "type": "boolean"
+          },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
+          },
+          "fallback": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when Aircall was picked but can't dial for this rep: the call goes by Phone and this says why.",
+            "title": "Fallback"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "tool": {
+            "anyOf": [
+              {
+                "enum": [
+                  "phone",
+                  "aircall"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None: we can't tell the country, so the rep picks.",
+            "title": "Tool"
+          },
+          "why": {
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tool",
+          "label",
+          "country",
+          "why",
+          "fallback",
+          "can_choose"
+        ],
+        "title": "CallRoute",
         "type": "object"
       },
       "CallRow": {
@@ -7519,6 +7825,286 @@
           "last_disposition"
         ],
         "title": "Callable",
+        "type": "object"
+      },
+      "CallingRep": {
+        "properties": {
+          "aircall_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aircall Number"
+          },
+          "aircall_number_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aircall Number Id"
+          },
+          "aircall_user_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aircall User Email"
+          },
+          "aircall_user_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aircall User Id"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "set_up": {
+            "description": "Has an Aircall user and a number to call from.",
+            "title": "Set Up",
+            "type": "boolean"
+          },
+          "user": {
+            "$ref": "#/components/schemas/PersonRef"
+          }
+        },
+        "required": [
+          "user",
+          "email",
+          "aircall_user_id",
+          "aircall_user_email",
+          "aircall_number_id",
+          "aircall_number",
+          "set_up"
+        ],
+        "title": "CallingRep",
+        "type": "object"
+      },
+      "CallingRepChange": {
+        "properties": {
+          "aircall_number": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aircall Number"
+          },
+          "aircall_number_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aircall Number Id"
+          },
+          "aircall_user_email": {
+            "anyOf": [
+              {
+                "maxLength": 320,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aircall User Email"
+          },
+          "aircall_user_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aircall User Id"
+          }
+        },
+        "title": "CallingRepChange",
+        "type": "object"
+      },
+      "CallingRule": {
+        "properties": {
+          "countries": {
+            "description": "Two-letter country codes, like US or GB.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 60,
+            "minItems": 1,
+            "title": "Countries",
+            "type": "array"
+          },
+          "tool": {
+            "enum": [
+              "phone",
+              "aircall"
+            ],
+            "title": "Tool",
+            "type": "string"
+          }
+        },
+        "required": [
+          "countries",
+          "tool"
+        ],
+        "title": "CallingRule",
+        "type": "object"
+      },
+      "CallingSettings": {
+        "properties": {
+          "aircall": {
+            "$ref": "#/components/schemas/AircallState"
+          },
+          "can_edit": {
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "default_tool": {
+            "enum": [
+              "phone",
+              "aircall"
+            ],
+            "title": "Default Tool",
+            "type": "string"
+          },
+          "override_allowed": {
+            "title": "Override Allowed",
+            "type": "boolean"
+          },
+          "reps": {
+            "items": {
+              "$ref": "#/components/schemas/CallingRep"
+            },
+            "title": "Reps",
+            "type": "array"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/CallingRule"
+            },
+            "title": "Rules",
+            "type": "array"
+          },
+          "tools": {
+            "items": {
+              "$ref": "#/components/schemas/ToolView"
+            },
+            "title": "Tools",
+            "type": "array"
+          }
+        },
+        "required": [
+          "can_edit",
+          "tools",
+          "rules",
+          "default_tool",
+          "override_allowed",
+          "aircall",
+          "reps"
+        ],
+        "title": "CallingSettings",
+        "type": "object"
+      },
+      "CallingSettingsChange": {
+        "properties": {
+          "default_tool": {
+            "anyOf": [
+              {
+                "enum": [
+                  "phone",
+                  "aircall"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Tool"
+          },
+          "override_allowed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Override Allowed"
+          },
+          "rules": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/CallingRule"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rules"
+          },
+          "tools_on": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "boolean"
+                },
+                "propertyNames": {
+                  "enum": [
+                    "phone",
+                    "aircall"
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tools On"
+          }
+        },
+        "title": "CallingSettingsChange",
         "type": "object"
       },
       "CampaignStart": {
@@ -12258,6 +12844,92 @@
           "at"
         ],
         "title": "DeliveryItem",
+        "type": "object"
+      },
+      "DialIn": {
+        "properties": {
+          "phone": {
+            "maxLength": 40,
+            "minLength": 3,
+            "title": "Phone",
+            "type": "string"
+          },
+          "prospect_id": {
+            "format": "uuid",
+            "title": "Prospect Id",
+            "type": "string"
+          },
+          "tool": {
+            "anyOf": [
+              {
+                "enum": [
+                  "phone",
+                  "aircall"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The rep's pick for this call, when they may choose.",
+            "title": "Tool"
+          }
+        },
+        "required": [
+          "prospect_id",
+          "phone"
+        ],
+        "title": "DialIn",
+        "type": "object"
+      },
+      "DialOut": {
+        "properties": {
+          "dial_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For an Aircall call: pass it when logging the outcome, so Aircall's report joins that one entry.",
+            "title": "Dial Id"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "started": {
+            "description": "Aircall is ringing the rep's Aircall app. For Phone, the browser opens the dialler.",
+            "title": "Started",
+            "type": "boolean"
+          },
+          "tool": {
+            "enum": [
+              "phone",
+              "aircall"
+            ],
+            "title": "Tool",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tool",
+          "started",
+          "message",
+          "dial_id"
+        ],
+        "title": "DialOut",
         "type": "object"
       },
       "DigestAccount": {
@@ -46909,6 +47581,52 @@
         "title": "ToneReadResult",
         "type": "object"
       },
+      "ToolView": {
+        "properties": {
+          "connected": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None for a tool with no connection, like Phone.",
+            "title": "Connected"
+          },
+          "key": {
+            "enum": [
+              "phone",
+              "aircall"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "launches": {
+            "description": "How it starts a call, in words.",
+            "title": "Launches",
+            "type": "string"
+          },
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "on",
+          "launches",
+          "connected"
+        ],
+        "title": "ToolView",
+        "type": "object"
+      },
       "TopDeal": {
         "properties": {
           "ae": {
@@ -53588,6 +54306,373 @@
         "summary": "Save Beacon Facts",
         "tags": [
           "sales-library"
+        ]
+      }
+    },
+    "/api/v2/calling/aircall": {
+      "delete": {
+        "operationId": "disconnect_aircall",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Disconnect Aircall",
+        "tags": [
+          "calling"
+        ]
+      },
+      "post": {
+        "description": "The credentials go in sealed and never come back out. The answer is the connection test.",
+        "operationId": "connect_aircall",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AircallConnect"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AircallCheck"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Connect Aircall",
+        "tags": [
+          "calling"
+        ]
+      }
+    },
+    "/api/v2/calling/aircall/check": {
+      "post": {
+        "description": "The test button: Aircall's users and numbers, for the rep mapping.",
+        "operationId": "check_aircall",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AircallCheck"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Check Aircall",
+        "tags": [
+          "calling"
+        ]
+      }
+    },
+    "/api/v2/calling/dial": {
+      "post": {
+        "operationId": "dial",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DialIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DialOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Dial",
+        "tags": [
+          "calling"
+        ]
+      }
+    },
+    "/api/v2/calling/dials/{dial_id}/logged": {
+      "post": {
+        "description": "The rep saved this Aircall call's outcome: Aircall's report of it joins that one entry.",
+        "operationId": "call_logged",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dial_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Dial Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CallLogged"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Call Logged",
+        "tags": [
+          "calling"
+        ]
+      }
+    },
+    "/api/v2/calling/me/preference": {
+      "put": {
+        "description": "The rep's own tool for a country, while reps may choose.",
+        "operationId": "set_call_preference",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CallPreference"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Call Preference",
+        "tags": [
+          "calling"
+        ]
+      }
+    },
+    "/api/v2/calling/reps/{user_id}": {
+      "put": {
+        "operationId": "map_calling_rep",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CallingRepChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallingSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Map Calling Rep",
+        "tags": [
+          "calling"
+        ]
+      }
+    },
+    "/api/v2/calling/route": {
+      "get": {
+        "description": "Which tool the Call button uses for this number, and why.",
+        "operationId": "call_route",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "prospect_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Prospect Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "phone",
+            "required": true,
+            "schema": {
+              "maxLength": 40,
+              "minLength": 3,
+              "title": "Phone",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallRoute"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Call Route",
+        "tags": [
+          "calling"
+        ]
+      }
+    },
+    "/api/v2/calling/settings": {
+      "get": {
+        "operationId": "get_calling_settings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallingSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Calling Settings",
+        "tags": [
+          "calling"
+        ]
+      },
+      "patch": {
+        "operationId": "change_calling_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CallingSettingsChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallingSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Calling Settings",
+        "tags": [
+          "calling"
         ]
       }
     },
