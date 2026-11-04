@@ -24,7 +24,8 @@ async def _backlog_row(session, company) -> SourcingAccountRecord:
     return await session.scalar(select(SourcingAccountRecord).where(SourcingAccountRecord.company_id == company).execution_options(populate_existing=True))
 
 
-async def test_approve_keeps_it_in_the_backlog_and_it_goes_to_the_picked_owners_when_prospecting_finishes(db_session, automatic):
+@pytest.mark.usefixtures("automatic")
+async def test_approve_keeps_it_in_the_backlog_and_it_goes_to_the_picked_owners_when_prospecting_finishes(db_session):
     admin = await _ready(db_session)
     company, sdr = await _older(db_session, "Older Co")
     person = await make_prospect(db_session, company, sdr_id=sdr)
