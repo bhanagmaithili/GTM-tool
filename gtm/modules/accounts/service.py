@@ -302,7 +302,9 @@ async def create_accounts(
     unique: dict[str, NewAccount] = {}
     for a in new_accounts:
         unique.setdefault(a.domain.strip().lower(), a)
-    fresh = [a for domain, a in unique.items() if domain and domain not in existing]
+    # A domain a deleted account holds is skipped: that deletion was someone's decision (accounts/held_domains.py).
+    held = await held_domains.deleted_holding(session, [domain for domain in unique if domain and domain not in existing])
+    fresh = [a for domain, a in unique.items() if domain and domain not in existing and domain not in held]
     if not fresh:
         return []
     await bind_actor(session, actor.user_id)
@@ -313,15 +315,9 @@ async def create_accounts(
     )  # fmt: skip
     session.add(batch)
     await session.flush()
-    # A deleted account still holds its domain (accounts/held_domains.py): that one comes back rather than a second row.
-    held = await held_domains.deleted_holding(session, [a.domain for a in fresh])
     created: list[uuid.UUID] = []
     for new in fresh:
         domain = new.domain.strip().lower()
-        if domain in held:
-            held_domains.take_back(held[domain], new.source, new.facts, now, qualified=qualified)
-            created.append(held[domain].id)
-            continue
         account = AccountRecord(
             id=uuid.uuid4(), name=new.name, domain=domain, sourcing_batch_id=batch.id, created_by_id=actor.user_id, created_by_name=actor.name,
             enrichment_sources={new.source: new.facts}, events=[], use_case=[], created_at=now, updated_at=now, icp_check=None if qualified else icp_verdict.NEEDED,

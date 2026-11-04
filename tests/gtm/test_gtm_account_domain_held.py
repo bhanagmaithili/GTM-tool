@@ -1,16 +1,19 @@
-"""Creating an account whose domain a deleted account still holds (production, 4 Nov: the sourcing tick died on appzen.com)."""
+"""Creating an account whose domain a deleted account still holds is skipped (production, 4 Nov: the sourcing tick died on appzen.com)."""
 from __future__ import annotations
 
 import json
+import logging
 import uuid
 from datetime import datetime, timedelta
 
 import pytest
+from sqlalchemy import func, select
 
 from gtm.modules.accounts import held_domains, service as accounts_service
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.prospect_runs import planning
-from gtm.modules.sourcing.models import SourcingAccountRecord
+from gtm.modules.prospect_runs.vocabulary import SLOT
+from gtm.modules.sourcing.models import SourcingAccountRecord, StudioJobSlotRecord
 from gtm.platform.auth import Actor
 from tests.gtm.factories import make_account, make_user
 
@@ -31,19 +34,41 @@ async def system(session) -> Actor:
     return Actor(user_id=user, email="annie@beacon.test", name="Annie", role="system")
 
 
-async def test_the_sourcing_tick_takes_back_a_deleted_account_instead_of_failing_on_its_domain(db_session):
+async def set_slot(session) -> None:
+    slot = await session.get(StudioJobSlotRecord, SLOT) or StudioJobSlotRecord(key=SLOT, kind="workflow", schedule="")
+    slot.enabled, slot.webhook_sealed = True, "sealed"
+    session.add(slot)
+    await session.flush()
+
+
+async def test_a_deleted_accounts_domain_is_skipped_and_the_tick_goes_on_with_the_rest(db_session, caplog):
     deleted = await make_account(db_session, name="AppZen", domain="appzen.example", deleted_at=NOW - timedelta(days=30))
     actor = await system(db_session)
-    row = backlog_row("appzen.example", actor.user_id)
+    await set_slot(db_session)
+    gone, fresh = backlog_row("appzen.example", actor.user_id), backlog_row("newco.example", actor.user_id)
+    db_session.add_all([gone, fresh])
+    await db_session.flush()
+
+    with caplog.at_level(logging.INFO, logger="gtm.modules.accounts.held_domains"):
+        queued = await planning.plan_backlogged(db_session, NOW, allowed=True)
+
+    assert gone.company_id is None and gone.prospect_requested_at == NOW  # not tried again next tick
+    assert (await db_session.get(AccountRecord, deleted, populate_existing=True)).deleted_at is not None
+    assert fresh.company_id is not None and queued == 1
+    assert "skipped: appzen.example was deleted" in caplog.text
+    assert await db_session.scalar(select(func.count()).select_from(AccountRecord).where(func.lower(AccountRecord.domain) == "appzen.example")) == 1
+
+
+async def test_a_live_accounts_domain_is_reused(db_session):
+    live = await make_account(db_session, name="Livco", domain="livco.example")
+    actor = await system(db_session)
+    row = backlog_row("LivCo.example", actor.user_id)
     db_session.add(row)
     await db_session.flush()
 
     await planning.apply_companies(db_session, actor, [row])
 
-    account = await db_session.get(AccountRecord, deleted, populate_existing=True)
-    assert row.company_id == deleted
-    assert account.deleted_at is None and account.icp_check is None
-    assert account.enrichment_sources["studio_research"]["hidden_until_assigned"] is True
+    assert row.company_id == live
 
 
 async def test_one_account_for_a_domain_written_twice_in_different_case(db_session):
