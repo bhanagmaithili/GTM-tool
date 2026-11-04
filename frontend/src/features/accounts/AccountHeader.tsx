@@ -1,4 +1,4 @@
-import { CalendarClock, Radar, ArrowLeft, ChevronRight, Combine, Copy, ExternalLink, Flag, Handshake, History, ListPlus, MoreHorizontal, OctagonX, Pause, Pencil, Trash2, Undo2, UserPlus } from "lucide-react";
+import { CalendarClock, Radar, ArrowLeft, ChevronRight, Combine, Copy, ExternalLink, Flag, Handshake, History, ListPlus, MoreHorizontal, Pause, Pencil, Trash2, Undo2, UserPlus } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -20,7 +20,6 @@ import { PauseCampaignDialog } from "@/features/outreach/PauseDialogs";
 import type { AccountDialog } from "./AccountDialogs";
 import { labelFor, statusColor } from "./labels";
 import { ReviewLaterDialog } from "./ReviewLaterDialog";
-import { StopForAccountDialog } from "./StopForAccountDialog";
 
 interface Props {
   account: AccountDetail;
@@ -38,7 +37,6 @@ interface Props {
 /** Who the account is, how well it fits, where it stands, and what you can do with it. */
 export function AccountHeader({ account, options, canEdit, canMerge, canDelete, backTo, onChangeStatus, onEditAll, onHistory, onDialog }: Props) {
   const [pausingAll, setPausingAll] = useState(false);
-  const [stoppingAll, setStoppingAll] = useState(false);
   const [settingAside, setSettingAside] = useState(false);
   const queryClient = useQueryClient();
   const later = useGetAccountReviewLater(account.id).data;
@@ -167,9 +165,6 @@ export function AccountHeader({ account, options, canEdit, canMerge, canDelete, 
                   <MenuItem onSelect={() => setPausingAll(true)}>
                     <Pause /> Pause all campaigns
                   </MenuItem>
-                  <MenuItem onSelect={() => setStoppingAll(true)}>
-                    <OctagonX /> Stop for this account
-                  </MenuItem>
                   <MenuItem onSelect={() => onDialog("more_contacts")}>
                     <UserPlus /> Retry prospecting (uses credits)
                   </MenuItem>
@@ -223,7 +218,6 @@ export function AccountHeader({ account, options, canEdit, canMerge, canDelete, 
       </div>
       {dealOpen ? <NewDealDialog open onOpenChange={setDealOpen} options={dealOptions} team={team} me={me} account={{ id: account.id, name: account.name }} /> : null}
       {settingAside ? <ReviewLaterDialog account={account} current={later?.on} onClose={() => setSettingAside(false)} /> : null}
-      {stoppingAll ? <StopForAccountDialog account={{ id: account.id, name: account.name }} onClose={() => setStoppingAll(false)} /> : null}
       {pausingAll ? <PauseCampaignDialog target={{ companyId: account.id, name: account.name }} onClose={() => setPausingAll(false)} onDone={() => setPausingAll(false)} /> : null}
     </header>
   );

@@ -6,7 +6,7 @@ import uuid
 from fastapi import APIRouter
 
 from gtm.modules.outreach import account_campaigns, pauses
-from gtm.modules.outreach.account_campaigns import AccountsCampaignsResult, PauseAccountsBody, StopPreview
+from gtm.modules.outreach.account_campaigns import AccountsCampaignsResult, PauseAccountsBody
 from gtm.modules.outreach.schemas import KeepPausedBody, PauseAllResult, PauseBody, PauseView, ResumeBody
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
@@ -30,18 +30,6 @@ async def pause_all_campaigns(company_id: uuid.UUID, body: PauseBody, session: D
 async def pause_campaigns_at_accounts(body: PauseAccountsBody, session: DbSession, actor: CurrentActor) -> AccountsCampaignsResult:
     """The Accounts list's bulk Pause: every running campaign at the picked accounts, with one reason."""
     return await account_campaigns.pause_accounts(session, actor, body, utc_now_naive())
-
-
-@router.get("/accounts/{company_id}/stop-all", response_model=StopPreview)
-async def preview_stop_for_account(company_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> StopPreview:
-    """Every open campaign at the account, and whether it's the rep's to stop: what the confirmation lists."""
-    return await account_campaigns.stop_preview(session, actor, company_id)
-
-
-@router.post("/accounts/{company_id}/stop-all", response_model=AccountsCampaignsResult)
-async def stop_for_account(company_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> AccountsCampaignsResult:
-    """The rep's own "Stop for this account": ends every open campaign there they may change. Nothing else ends campaigns for a whole account."""
-    return await account_campaigns.stop_account(session, actor, company_id, utc_now_naive())
 
 
 @router.post("/pauses/{pause_id}/resume", response_model=PauseView)

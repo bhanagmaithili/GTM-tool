@@ -241,6 +241,10 @@ async def merge_companies(session: AsyncSession, winner: Company, loser: Company
     loser.updated_at = now
     session.add(loser)
 
+    # The loser's prospects are the winner's now, so they take its owners (Rakesh, 4 Nov).
+    from app.services.sdr_reassignment import prospects_take_account_owners
+
+    await prospects_take_account_owners(session, winner.id)
     return moved
 
 

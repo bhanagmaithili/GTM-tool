@@ -158,10 +158,10 @@ _ACCOUNT_TAKES = text(
     "UPDATE companies SET assigned_to_id = :who, assigned_rep = :name, assigned_rep_name = :name, assigned_rep_email = :email, updated_at = :now "
     "WHERE id = :company AND deleted_at IS NULL AND (assigned_to_id IS NULL OR assigned_to_id NOT IN (SELECT id FROM users WHERE is_active))"
 )
-# The account's own prospects with no AE follow it, as an assignment's do. A shared account's marketing prospects follow its marketing owners instead.
+# The account's prospects follow it, as the account's owners are always theirs (Rakesh, 4 Nov). A shared account's marketing prospects follow its marketing owners instead.
 _PEOPLE_TAKE = text(
     "UPDATE contacts SET assigned_to_id = :who, assigned_rep_email = :email, updated_at = :now FROM companies c "
-    "WHERE contacts.company_id = c.id AND c.id = :company AND contacts.assigned_to_id IS NULL "
+    "WHERE contacts.company_id = c.id AND c.id = :company AND contacts.assigned_to_id IS DISTINCT FROM :who "
     "AND (c.lead_origin = 'marketing' OR contacts.lead_origin IS NULL OR contacts.lead_origin <> 'marketing')"
 )
 

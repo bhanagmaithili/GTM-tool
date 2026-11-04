@@ -1,10 +1,10 @@
-"""An account going to new owners: its AE or SDR, and the prospects that were following the last one.
+"""An account going to new owners: its AE or SDR, and every one of its prospects.
 
-The same rule the classic assignment uses (app/services/sdr_reassignment.py): a prospect moves when it had the last owner
-(or none, when ``take_empty``); one with a different owner is a deliberate split and is kept, and counted. A new SDR starts
-the prospect fresh, as there (the old SDR's touches stay on the timeline). Sequence steps and open tasks follow; deals don't
-(a deal's owners are the deal's own). A shared account's marketing prospects follow its marketing owners, so they stay.
-Someone who has left is never written. Caller commits.
+The account's owners are always its prospects' (Rakesh, 4 Nov), the same rule as the classic assignment
+(app/services/sdr_reassignment.py): every prospect follows, one with a different owner too. A new SDR starts the prospect
+fresh, as there (the old SDR's touches stay on the timeline). Sequence steps and open tasks follow; deals don't (a deal's
+owners are the deal's own). A shared account's marketing prospects follow its marketing owners, so they stay. Someone who
+has left is never written. Caller commits.
 """
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
@@ -24,10 +24,10 @@ from gtm.platform.identity import UserRecord
 _SALES_PEOPLE = "(c.lead_origin = 'marketing' OR p.lead_origin IS NULL OR p.lead_origin <> 'marketing')"
 _ACCOUNT_AE = text("UPDATE companies SET assigned_to_id = :who, assigned_rep = :name, assigned_rep_name = :name, assigned_rep_email = :email, updated_at = :now WHERE id = :company")
 _ACCOUNT_SDR = text("UPDATE companies SET sdr_id = :who, sdr_name = :name, sdr_email = :email, sdr_assigned_at = :now, updated_at = :now WHERE id = :company")
-# Who follows: the last owner's prospects, or ones with none, as (id, their owner until now).
+# Who follows: every sales prospect not already theirs, as (id, their owner until now, whether that owner is still active).
 _FOLLOWERS = (
-    "SELECT p.id, p.{slot} FROM contacts p JOIN companies c ON c.id = p.company_id WHERE c.id = :company AND "
-    + _SALES_PEOPLE + " AND (p.{slot} = :was OR (:empty AND p.{slot} IS NULL)) AND p.{slot} IS DISTINCT FROM :who FOR UPDATE OF p"
+    "SELECT p.id, p.{slot}, coalesce(u.is_active, false) FROM contacts p JOIN companies c ON c.id = p.company_id LEFT JOIN users u ON u.id = p.{slot} "
+    "WHERE c.id = :company AND " + _SALES_PEOPLE + " AND p.{slot} IS DISTINCT FROM :who FOR UPDATE OF p"
 )
 _MOVE_AE = text("UPDATE contacts SET assigned_to_id = :who, assigned_rep_email = :email, updated_at = :now WHERE id = ANY(:ids)")
 # A new SDR sees the prospect untouched: the same columns reset_contact_outreach_progress clears, with Instantly's lifetime counts kept as a baseline.
@@ -37,14 +37,22 @@ _MOVE_SDR = text(
     "email_open_count = 0, email_click_count = 0, email_last_opened_at = NULL, call_status = NULL, call_disposition = NULL, call_notes = NULL, call_last_at = NULL, next_followup_at = NULL, "
     "linkedin_status = NULL, linkedin_last_at = NULL, sequence_status = NULL, instantly_status = NULL WHERE p.id = ANY(:ids)"
 )
-_KEPT = (f"SELECT count(*) FROM contacts p JOIN companies c ON c.id = p.company_id WHERE c.id = :company AND {_SALES_PEOPLE} AND p.{{slot}} IS NOT NULL AND p.{{slot}} IS DISTINCT FROM :was AND p.{{slot}} IS DISTINCT FROM :who")
+
+
+_MARKETING_FOLLOW = text(
+    "UPDATE contacts p SET assigned_to_id = coalesce(c.marketing_ae_id, p.assigned_to_id), assigned_rep_email = CASE WHEN c.marketing_ae_id IS NULL THEN p.assigned_rep_email ELSE c.marketing_ae_email END, "
+    "sdr_id = coalesce(c.marketing_sdr_id, p.sdr_id), sdr_name = CASE WHEN c.marketing_sdr_id IS NULL THEN p.sdr_name ELSE c.marketing_sdr_name END, updated_at = :now FROM companies c "
+    "WHERE p.company_id = c.id AND c.id = :company AND c.lead_origin IS DISTINCT FROM 'marketing' AND p.lead_origin = 'marketing' "
+    "AND (c.marketing_ae_id IS NOT NULL OR c.marketing_sdr_id IS NOT NULL) "
+    "AND (p.assigned_to_id IS DISTINCT FROM coalesce(c.marketing_ae_id, p.assigned_to_id) OR p.sdr_id IS DISTINCT FROM coalesce(c.marketing_sdr_id, p.sdr_id))"
+)
 
 
 @dataclass
 class HandedOver:
     ae_moved: int = 0
     sdr_moved: int = 0
-    kept: int = 0  # prospects with a different owner of their own, left as they are
+    overrode: int = 0  # prospects that had a different, active owner of their own
 
 
 async def active_person(session: AsyncSession, user_id: uuid.UUID | None, *, sdr: bool) -> UserRecord | None:
@@ -59,24 +67,24 @@ async def active_person(session: AsyncSession, user_id: uuid.UUID | None, *, sdr
     return person
 
 
-async def hand_over(session: AsyncSession, account: AccountRecord, now: datetime, *, ae: UserRecord | None = None, sdr: UserRecord | None = None, take_empty: bool = True) -> HandedOver:
+async def hand_over(session: AsyncSession, account: AccountRecord, now: datetime, *, ae: UserRecord | None = None, sdr: UserRecord | None = None) -> HandedOver:
     """Gives the account to ``ae`` and/or ``sdr`` (None leaves that slot as it is)."""
     done = HandedOver()
     for person, is_sdr in ((ae, False), (sdr, True)):
         if person is None:
             continue
         was = account.sdr_id if is_sdr else account.assigned_to_id
-        values = {"company": account.id, "who": person.id, "name": person.name, "email": person.email, "now": now, "was": was, "empty": take_empty}
+        values = {"company": account.id, "who": person.id, "name": person.name, "email": person.email, "now": now}
         await session.execute(_ACCOUNT_SDR if is_sdr else _ACCOUNT_AE, values)
         slot = "sdr_id" if is_sdr else "assigned_to_id"
         followers = (await session.execute(text(_FOLLOWERS.format(slot=slot)), values)).all()
         moved = [row[0] for row in followers]
         if moved:
             await session.execute(_MOVE_SDR if is_sdr else _MOVE_AE, {**values, "ids": moved})
-        for contact_id, before in followers:
+        for contact_id, before, active in followers:
             await engine.follow_owner_change(session, contact_id, person.id, before)
+            done.overrode += bool(before and before != was and active)
         await task_handover.follow_account_owner(session, account.id, was, person.id, now)
-        done.kept += await session.scalar(text(_KEPT.format(slot=slot)), values) or 0
         if is_sdr:
             done.sdr_moved = len(moved)
         else:
@@ -84,3 +92,14 @@ async def hand_over(session: AsyncSession, account: AccountRecord, now: datetime
     await session.flush()
     session.expire(account)
     return done
+
+
+async def align_prospects(session: AsyncSession, company_id: uuid.UUID, now: datetime) -> HandedOver:
+    """After something wrote the account's AE or SDR itself: its prospects take them too. A slot the account has empty is left."""
+    account = await session.get(AccountRecord, company_id, populate_existing=True)
+    if account is None:
+        return HandedOver()
+    people = {person.id: person for person in (await session.scalars(select(UserRecord).where(UserRecord.id.in_([who for who in (account.assigned_to_id, account.sdr_id) if who])))).all()}
+    # A shared account's marketing prospects take its marketing owners, the same rule (spec: the marketing mirror).
+    await session.execute(_MARKETING_FOLLOW, {"company": company_id, "now": now})
+    return await hand_over(session, account, now, ae=people.get(account.assigned_to_id), sdr=people.get(account.sdr_id))

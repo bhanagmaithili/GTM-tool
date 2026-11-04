@@ -8,8 +8,7 @@ import { TooltipProvider } from "@/shared/ui";
 import { ProspectReviewActions } from "./ProspectReviewActions";
 
 vi.mock("@/shared/api/generated/prospects/prospects", () => ({ reviewProspect: vi.fn() }));
-vi.mock("@/shared/api/generated/accounts/accounts", () => ({ markAccountNotAFitByRep: vi.fn() }));
-vi.mock("@/shared/api/generated/outreach/outreach", () => ({ previewStopForAccount: vi.fn(), stopForAccount: vi.fn() }));
+vi.mock("@/shared/api/generated/accounts/accounts", () => ({ markAccountNotAFitByRep: vi.fn(), previewAccountNotAFitByRep: vi.fn() }));
 const me = vi.hoisted(() => ({ current: { id: "u-sdr", is_admin: false, capabilities: [] as string[], impersonated_by: null as string | null } }));
 vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: me.current }) }));
 
@@ -74,7 +73,7 @@ describe("ProspectReviewActions", () => {
     vi.mocked(reviewProspect).mockResolvedValue({ detail: "Rejected" } as never);
     renderInRow({ sdrId: "u-sdr", name: "Ana Stone", account: { id: "a-1", name: "Acme" } });
     fireEvent.click(screen.getByRole("button", { name: "Not a fit" }));
-    expect(screen.getByText(/Their campaign is not ended/)).toBeInTheDocument();
+    expect(screen.getByText(/Their campaign is not ended; to stop it, use Pause/)).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "The whole account" })).toBeInTheDocument();
     const mark = screen.getByRole("button", { name: "Mark them Not a fit" });
     expect(mark).toBeDisabled();

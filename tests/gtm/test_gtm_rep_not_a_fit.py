@@ -1,5 +1,5 @@
 """A rep marks a whole account Not a fit (P0, 4 Nov): people rejected, steps held, no campaign ended; it waits for Annie,
-who reassigns it (Not a fit undone, new owners told) or drops it. "Stop for this account" is the rep's own way to end its campaigns."""
+who reassigns it (Not a fit undone, new owners told) or drops it. Campaigns are stopped only through Pause."""
 from __future__ import annotations
 
 from sqlalchemy import select, text
@@ -7,7 +7,6 @@ from sqlalchemy import select, text
 from gtm.modules.accounts import not_a_fit, rep_not_a_fit
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.accounts.rep_not_a_fit import ReassignIn, RepNotAFitIn
-from gtm.modules.outreach import account_campaigns
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences.models import EnrollmentRecord
 from gtm.platform.auth import Actor
@@ -114,28 +113,6 @@ async def test_annie_drops_it_and_it_stays_not_a_fit_with_no_owners(db_session):
     assert {(await db_session.get(ProspectRecord, p, populate_existing=True)).assigned_to_id for p in people} == {None}
 
 
-async def test_stop_for_this_account_lists_then_ends_only_the_reps_own(db_session):
-    rep, company, people, enrollments = await _scene(db_session)
-    other = await rep_actor(db_session)
-    theirs = await sequence_with(db_session, other, [email_step()], name="Theirs")
-    outsider = await person(db_session, other, company, "Cal", assigned_to_id=other.user_id)
-    their_enrollment = (await enrolled(db_session, other, theirs, outsider)).id
-
-    # The other rep only sends to Cal here, so Cal's is theirs to stop; the account's AE may stop them all.
-    preview = await account_campaigns.stop_preview(db_session, other, company)
-    assert preview.company == "Acme" and sorted((line.person, line.yours) for line in preview.lines) == [("Ann Lee", False), ("Bea Lee", False), ("Cal Lee", True)]
-    stopped = await account_campaigns.stop_account(db_session, other, company, now())
-    assert (stopped.done, stopped.skipped) == (1, 2)
-    assert await _status(db_session, their_enrollment) == "stopped"
-    assert [await _status(db_session, e) for e in enrollments] == ["active", "active"]
-
-    assert all(line.yours for line in (await account_campaigns.stop_preview(db_session, rep, company)).lines)
-    stopped = await account_campaigns.stop_account(db_session, rep, company, now())
-    assert (stopped.done, stopped.skipped) == (2, 0)
-    assert [await _status(db_session, e) for e in enrollments] == ["stopped", "stopped"]
-    assert (await db_session.get(EnrollmentRecord, enrollments[0])).stop_reason == account_campaigns.STOP_REASON
-
-
 async def test_the_routes(db_session, api):
     rep, company, _, _ = await _scene(db_session)
     reviewer = await annie(db_session)
@@ -144,6 +121,7 @@ async def test_the_routes(db_session, api):
     marked = await api.post(f"/api/v2/accounts/{company}/rep-not-a-fit", json={"reason": WHY}, headers=headers)
     assert marked.status_code == 200 and marked.json()["prospects_rejected"] == 2, marked.text
     assert (await api.get("/api/v2/accounts/rep-not-a-fit", headers=headers)).status_code == 403
-    assert (await api.get(f"/api/v2/outreach/accounts/{company}/stop-all", headers=headers)).status_code == 200
+    preview = await api.get(f"/api/v2/accounts/{company}/rep-not-a-fit", headers=headers)
+    assert preview.status_code == 200 and preview.json() == {"people": 0, "in_instantly": 0}, preview.text
     rows = (await db_session.execute(select(rep_not_a_fit.RepNotAFitRecord))).scalars().all()
     assert len(rows) == 1 and reviewer.user_id

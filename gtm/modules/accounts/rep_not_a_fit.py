@@ -1,7 +1,7 @@
 """A rep marking a whole account Not a fit (P0, 4 Nov), and Annie deciding what happens to it.
 
 The rep's call parks the account as any Not a fit does (not_a_fit.mark): its people are rejected and their steps held at
-send time, and no campaign is ended (Rakesh's standing rule: only a rep's own "Stop for this account" ends them). The account
+send time, and no campaign is ended (Rakesh's standing rule: a rep stops campaigns only through Pause, which Annie reviews). The account
 then waits in Annie's "Marked not a fit by reps": Reassign undoes the Not a fit and gives it new owners, who are told; Drop
 keeps it Not a fit and clears its owners. An account with a live deal isn't marked: someone is working it.
 """

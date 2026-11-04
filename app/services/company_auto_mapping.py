@@ -25,6 +25,7 @@ from app.models.contact import Contact
 from app.models.deal import Deal, DealContact
 from app.models.meeting import Meeting
 from app.services.event_tags import merge_events
+from app.services.sdr_reassignment import prospects_take_account_owners
 
 
 async def backfill_orphans_for_company(
@@ -79,6 +80,8 @@ async def backfill_orphans_for_company(
             shadow_companies_absorbed += 1
 
     if not domain or domain.endswith(".unknown"):
+        if shadow_companies_absorbed:
+            await prospects_take_account_owners(session, company.id)
         await session.flush()
         return {"contacts_linked": 0, "deals_linked": 0, "shadow_companies_absorbed": shadow_companies_absorbed}
 
@@ -90,6 +93,8 @@ async def backfill_orphans_for_company(
     from app.services.account_sourcing import _NON_COMPANY_DOMAINS
 
     if domain in _NON_COMPANY_DOMAINS:
+        if shadow_companies_absorbed:
+            await prospects_take_account_owners(session, company.id)
         await session.flush()
         return {
             "contacts_linked": 0,
@@ -138,6 +143,8 @@ async def backfill_orphans_for_company(
             )
             deals_linked = int(result.rowcount or 0)
 
+    if contact_ids or shadow_companies_absorbed:
+        await prospects_take_account_owners(session, company.id)
     await session.flush()
     return {
         "contacts_linked": len(contact_ids),

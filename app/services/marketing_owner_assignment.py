@@ -36,9 +36,10 @@ def marketing_owner_label(company: Company, *, is_sdr: bool) -> Optional[str]:
 async def apply_marketing_owner(session, company: Company, user, *, is_sdr: bool, previous_id: Optional[UUID]):
     """Set/clear the marketing AE or SDR and cascade to marketing prospects.
 
-    Same rule as the sourcing cascade: a marketing prospect follows only when it
-    held the old owner or none; a prospect owned by a third rep keeps its owner.
-    Returns an object with `.moved` and `.kept_divergent` lists.
+    Same rule as the sourcing cascade: the account's owners are always its
+    prospects' (Rakesh, 4 Nov), so every marketing prospect follows. Clearing the
+    slot leaves them as they are. Returns an object with `.moved` and
+    `.kept_divergent` lists; nobody is kept any more, so the second is empty.
     """
     if is_sdr:
         company.marketing_sdr_id = user.id if user else None
@@ -60,8 +61,7 @@ async def apply_marketing_owner(session, company: Company, user, *, is_sdr: bool
     ).scalars().all()
     for contact in contacts:
         slot_id = contact.sdr_id if is_sdr else contact.assigned_to_id
-        if slot_id is not None and slot_id != previous_id:
-            kept.append(contact)
+        if user is None or slot_id == user.id:
             continue
         if is_sdr:
             contact.sdr_id = user.id if user else None

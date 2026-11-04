@@ -140,14 +140,12 @@ async def sync_company_sdr_assignment_to_contacts(
     company: Company,
     previous_sdr_id: UUID | None,
 ) -> CascadeResult:
-    """Cascade company SDR changes to contacts that followed the old account SDR.
+    """Cascade company SDR changes to every prospect of the account.
 
-    Contacts pointed at a DIFFERENT SDR (a deliberate per-contact split, e.g. a
-    timezone handoff) are left entirely alone — both their owner and their
-    progress. Because the watermark lives on the contact, skipping them here is
-    enough: their aggregates keep reading their own full history. The skipped
-    contacts come back in ``kept_divergent`` so every caller can SHOW the split
-    instead of silently leaving account and prospect ownership to drift.
+    The account's owners are always its prospects' (Rakesh, 4 Nov): the old
+    per-contact split (a timezone handoff) is retired, so a prospect with a
+    different SDR follows too. An account with no SDR leaves its prospects as
+    they are. ``kept_divergent`` stays in the result for callers, and is empty.
     """
     sdr_changed = company.sdr_id != previous_sdr_id
     if sdr_changed:
@@ -159,14 +157,12 @@ async def sync_company_sdr_assignment_to_contacts(
     moved: list[Contact] = []
     kept_divergent: list[Contact] = []
     for contact in contacts:
-        if contact.sdr_id not in (None, previous_sdr_id):
-            kept_divergent.append(contact)
+        if company.sdr_id is None or contact.sdr_id == company.sdr_id:
             continue
         previous_contact_sdr_id = contact.sdr_id
         contact.sdr_id = company.sdr_id
         contact.sdr_name = company.sdr_name
-        if sdr_changed:
-            reset_contact_outreach_progress(contact)
+        reset_contact_outreach_progress(contact)
         # Open sequence steps the outgoing SDR held move with the prospect.
         await follow_owner_change(
             session,
@@ -190,7 +186,7 @@ async def sync_company_ae_assignment_to_contacts(
     company: Company,
     previous_ae_id: UUID | None,
 ) -> CascadeResult:
-    """AE mirror of the SDR cascade, with the same skip-and-report semantics.
+    """AE mirror of the SDR cascade: every prospect follows the account's AE.
 
     Previously this logic was copy-pasted inline in both assignment endpoints
     (single + bulk), which is exactly how the two drifted. AE moves never reset
@@ -202,8 +198,7 @@ async def sync_company_ae_assignment_to_contacts(
     moved: list[Contact] = []
     kept_divergent: list[Contact] = []
     for contact in contacts:
-        if contact.assigned_to_id not in (None, previous_ae_id):
-            kept_divergent.append(contact)
+        if company.assigned_to_id is None or contact.assigned_to_id == company.assigned_to_id:
             continue
         previous_contact_ae_id = contact.assigned_to_id
         contact.assigned_to_id = company.assigned_to_id
@@ -262,3 +257,14 @@ async def deal_owner_to_account(session: AsyncSession, deal, *, is_sdr: bool) ->
         await sync_company_sdr_assignment_to_contacts(session, company, previous)
     else:
         await sync_company_ae_assignment_to_contacts(session, company, previous)
+
+
+async def prospects_take_account_owners(session: AsyncSession, company_id: UUID | None) -> None:
+    """Prospects just linked to (or moved onto) an account take its owners: the account's owners are always theirs
+    (Rakesh, 4 Nov). A slot the account has empty is left. Flushes first, so the links are in place. Caller commits."""
+    if company_id is None:
+        return
+    from gtm.modules.accounts import handover
+
+    await session.flush()
+    await handover.align_prospects(session, company_id, datetime.utcnow())

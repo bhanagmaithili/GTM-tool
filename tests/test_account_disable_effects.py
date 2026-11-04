@@ -1,7 +1,7 @@
 """Parking an account (not_a_fit / dnd) takes its prospects out of Instantly
 one lead at a time — it never pauses a campaign, which is shared across
 accounts. DND ends their sequences; Not a fit never does (Rakesh, 4 Nov): its
-steps are held at send time and only the rep's "Stop for this account" ends them.
+steps are held at send time, and a rep stops campaigns only through Pause.
 
 Pure-logic tests: the session and the Instantly/sequence helpers are stubbed.
 """
