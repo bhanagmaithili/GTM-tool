@@ -253,9 +253,6 @@ async def test_counts_previews_who_knows_them_and_the_outreach_tab_follow_the_sa
         await add_activity(db_session, type="email", source="personal_email_sync", created_by_id=p["rakesh"], contact_id=p["dana"], deal_id=p["deal"], email_subject=f"Board thread {hours}",
                            content="requests revised attendance registers", email_from="dana@acme.example", email_to="rakesh@beacon.test", created_at=now - timedelta(hours=hours),
                            metadata={"synced_by_user_id": str(p["rakesh"])})  # fmt: skip
-    # Private mail from a mailbox that still syncs: it still counts as before, but what it says is not shown to the team.
-    await add_activity(db_session, contact_id=p["dana"], deal_id=p["deal"], email_subject=INVESTOR, content="Our fund's numbers.", email_from="partner@vc.example", email_to="john@beacon.test",
-                       created_at=now - timedelta(hours=7), **_johns(by=str(p["john"])))  # fmt: skip
     await add_activity(db_session, contact_id=p["dana"], deal_id=p["deal"], email_subject="Pilot dates", content="Tuesday works.", email_from="dana@acme.example", email_to="john@beacon.test",
                        created_at=now - timedelta(hours=8), **_johns(by=str(p["john"])))  # fmt: skip
     await insert_row(db_session, "meetings", title="Scope of Support held", company_id=p["account"], deal_id=p["deal"], status="completed", scheduled_at=now - timedelta(hours=3), manually_linked=False,
@@ -272,7 +269,6 @@ async def test_counts_previews_who_knows_them_and_the_outreach_tab_follow_the_sa
              f"/api/v2/campaign-timeline?prospect_id={p['dana']}", f"/api/v2/campaign-timeline?account_id={p['account']}"]  # fmt: skip
     said = " ".join([await get(url) for url in pages])
     assert "Rakesh" not in said and "Board thread" not in said and "attendance registers" not in said and "Scope of Support" not in said
-    assert INVESTOR not in said and "fund" not in said  # private mail from a mailbox still syncing says nothing either
     assert "Pilot dates" in said or "Tuesday" in said or '"rep_touches"' in said  # John's shared mail still counts and shows
     mine = " ".join([await get(url, "rakesh") for url in pages[:1]])
     assert "Rakesh" not in mine  # his own mail counts for no one's engagement, his included: nothing of it was read

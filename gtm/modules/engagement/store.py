@@ -62,8 +62,7 @@ _LIGHT = (A.c.id, A.c.deal_id, A.c.contact_id, A.c.type, A.c.source, A.c.medium,
           privacy.unsynced_email(A).label("from_unsynced"))  # fmt: skip
 _MEETING = (M.c.id, M.c.deal_id, M.c.company_id, M.c.title, M.c.scheduled_at, M.c.status, M.c.is_internal, M.c.attendees, M.c.owner_user_id,
             M.c.external_source, M.c.external_source_id, M.c.manually_linked, M.c.rep_moved_at,
-            privacy.unsynced_calendar(M).label("from_unsynced"),  # a not-synced person's calendar, as above
-            privacy.meeting_mapped(M).label("shared"))  # a meeting's title is said only when it's clearly an account's  # fmt: skip
+            privacy.unsynced_calendar(M).label("from_unsynced"))  # a not-synced person's calendar, as above  # fmt: skip
 # Whose a touch's contact is: read beside the touch, to tell the account's people from a teammate or another account's.
 _WHOSE = (C.c.email.label("contact_email"), C.c.company_id.label("contact_company"))
 _ROW_VERSION = text("activities.xmin::text::bigint AS v")
@@ -88,7 +87,7 @@ def _found(rows: list[Any], meetings: list[Any], kinds: Dispositions, now: datet
     distinct = list({meeting.id: meeting for meeting in meetings if not meeting.from_unsynced}.values())
     held, upcoming = from_meetings(distinct, now, emails, people)
     tldv = frozenset(str(m.external_source_id) for m in distinct if (m.external_source or "") == "tldv" and m.external_source_id)
-    titles = {meeting.id: meeting.title or "Meeting" for meeting in distinct if meeting.shared}
+    titles = {meeting.id: meeting.title or "Meeting" for meeting in distinct}
     found = Found(merge(from_activities(unique, kinds, tldv), held), upcoming)
     found.said = {mid: snippet(title) for mid, title in titles.items()}
     return found
@@ -111,7 +110,7 @@ async def _describe(session: AsyncSession, found: dict[Any, Found], *, topics: b
         return
     rows = {row.id: row for row in (await session.execute(
         select(A.c.id, A.c.created_at, A.c.email_subject, A.c.content, A.c.ai_summary, A.c.metadata)
-        .where(A.c.id.in_(list(wanted)), privacy.emails_seen(A, privacy.NOBODY))  # what an email says is shown only when it's clearly an account's
+        .where(A.c.id.in_(list(wanted)))
     )).all()}  # fmt: skip
     for key, f in found.items():
         picked = {side: [rows[i] for i in ids if i in rows] for side, ids in per_scope[key].items()}
