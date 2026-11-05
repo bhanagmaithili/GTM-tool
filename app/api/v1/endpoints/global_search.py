@@ -70,6 +70,33 @@ def _fuzzy_match(value: ColumnElement, query: str) -> ColumnElement[bool]:
     return value.op("%", is_comparison=True)(query)
 
 
+MEETINGS_SHOWN = 4
+MEETING_PAGE = 40  # matches checked for privacy at a time
+MEETING_PAGES = 5  # so at most 200 matches are checked before it stops, however many the viewer may not see
+
+
+async def _meeting_rows(session, found, query: str, viewer) -> list:
+    """The best meetings the viewer may see. The words and who-owns-it conditions in ``found`` pick the candidates first, best
+    first, a page at a time; only then does the privacy check (gtm.modules.mailboxes.privacy: the contacts scan, run per row)
+    read the candidates, so it runs on tens of meetings rather than on every one the words match. A meeting shown has passed
+    the same check as before; the result is the first four the viewer may see, in the same order."""
+    order = (
+        func.greatest(func.similarity(Meeting.title, query), func.similarity(Company.name, query)).desc(),
+        Meeting.updated_at.desc(),
+        Meeting.id,
+    )
+    rows: list = []
+    for page in range(MEETING_PAGES):
+        ids = (await session.scalars(found.with_only_columns(Meeting.id).order_by(*order).limit(MEETING_PAGE).offset(page * MEETING_PAGE))).all()
+        if not ids:
+            break
+        seen = (await session.execute(found.where(Meeting.id.in_(ids), privacy.meetings_seen(Meeting, viewer)).order_by(*order).limit(MEETINGS_SHOWN - len(rows)))).all()
+        rows.extend(seen)
+        if len(rows) >= MEETINGS_SHOWN or len(ids) < MEETING_PAGE:
+            break
+    return rows
+
+
 @router.get("/global", response_model=GlobalSearchResponse)
 async def global_search(
     session: DBSession,
@@ -189,19 +216,7 @@ async def global_search(
                 Company.assigned_to_id == current_user.id,
             )
         )
-    # Only the people in a meeting see it unless it's clearly an account's, admins included (gtm.modules.mailboxes.privacy).
-    meeting_stmt = meeting_stmt.where(privacy.meetings_seen(Meeting, await privacy.viewer(session, current_user.id)))
-    meeting_rows = (
-        await session.execute(
-            meeting_stmt.order_by(
-                func.greatest(
-                    func.similarity(Meeting.title, query),
-                    func.similarity(Company.name, query),
-                ).desc(),
-                Meeting.updated_at.desc(),
-            ).limit(4)
-        )
-    ).all()
+    meeting_rows = await _meeting_rows(session, meeting_stmt, query, await privacy.viewer(session, current_user.id))
 
     task_rows = (
         await session.execute(
