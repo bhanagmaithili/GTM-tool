@@ -50,6 +50,24 @@ def _key_of(signal: IncomingSignal) -> str:
     return "derived:" + hashlib.sha256("|".join(str(part or "") for part in (signal.type, signal.person_url, signal.company, signal.post_url, signal.detail, signal.headline)).encode()).hexdigest()
 
 
+POST_URL_SOURCES = ("link", "id")
+
+
+def _source_of(signal: IncomingSignal) -> str | None:
+    return signal.post_url_source if signal.post_url_source in POST_URL_SOURCES and web_url(signal.post_url) else None
+
+
+async def _fill_post_url(session: AsyncSession, where: tuple[Any, ...], signal: IncomingSignal) -> None:
+    """The same alert read again, now with its post address: fill it in where the first read had none, never replace one that's there."""
+    url = web_url(signal.post_url)
+    if url is None:
+        return
+    row = await session.scalar(select(_s).where(*where, _s.source_url.is_(None)).limit(1).execution_options(populate_existing=True))
+    if row is not None:
+        row.source_url = url
+        row.extra = {**(row.extra or {}), **({"post_url_source": _source_of(signal)} if _source_of(signal) else {})}
+
+
 async def take_in(session: AsyncSession, user_id: uuid.UUID, body: SignalsBody, client: str | None, now: datetime) -> SignalsResult:
     """Identity comes from the caller's token, never from the body. Each signal is kept once per account, by its key, whoever
     captured it, and once per rep where there's no account yet. One someone can engage with is in both the AE's and the SDR's
@@ -92,6 +110,7 @@ async def take_in(session: AsyncSession, user_id: uuid.UUID, body: SignalsBody, 
         captured = when(signal.captured_at, now)
         # The SDR and the AE may both have read it: the account's timeline has it once (spec 48.6).
         if company_id is not None and await session.scalar(select(_s.id).where(_s.source == "salesnav", _s.signal_key == key, _s.company_id == company_id).limit(1)):
+            await _fill_post_url(session, (_s.source == "salesnav", _s.signal_key == key, _s.company_id == company_id), signal)
             result.duplicates += 1
             continue
         values: dict[str, Any] = {
@@ -99,9 +118,11 @@ async def take_in(session: AsyncSession, user_id: uuid.UUID, body: SignalsBody, 
             "type": signal_type, "detail": detail, "date": captured.date().isoformat(), "source_url": web_url(signal.post_url), "strength": strength, "is_trigger": reason is not None, "contact_id": hit.id if hit else None, "company_id": company_id, "ae_user_id": user_id,
             "signal_key": key, "person": clip(signal.person), "person_url": web_url(signal.person_url), "title": clip(signal.title), "headline": clip(signal.headline, 1000), "company_name": clip(signal.company), "company_url": web_url(signal.company_url),
             "salesnav_type": clip(signal.salesnav_type, 100), "kind": clip(signal.kind, 20), "time_text": clip(signal.time_text, 100), "captured_at": captured, "triage": triage, "created_at": now,
+            "extra": {"post_url_source": _source_of(signal)} if _source_of(signal) else None,
         }  # fmt: skip
         inserted = await session.execute(insert(_s).values(**values).on_conflict_do_nothing(index_elements=["ae_user_id", "signal_key"], index_where=_ONE_PER_AE))
         if not inserted.rowcount:
+            await _fill_post_url(session, (_s.source == "salesnav", _s.ae_user_id == user_id, _s.signal_key == key), signal)
             result.duplicates += 1
             continue
         result.stored += 1

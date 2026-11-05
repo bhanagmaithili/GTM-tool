@@ -51,6 +51,7 @@ class IncomingSignal(BaseModel):
     company: str | None = None
     company_url: str | None = None
     post_url: str | None = None
+    post_url_source: str | None = Field(None, description="Where post_url came from: 'link' (a /feed/update/ or /posts/ link on the alert) or 'id' (built from a post id). Empty when there's no post address.")
     detail: str | None = None
     time_text: str | None = None
     captured_at: str | None = None
