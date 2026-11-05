@@ -68,7 +68,9 @@ async def listing(session: AsyncSession, actor: Actor, today: date) -> OlderAcco
         .join(AccountRecord, AccountRecord.id == _p.company_id).where(_p.status.in_(eligibility.OLDER_WAITING), AccountRecord.deleted_at.is_(None), _p.company_id.not_in(eligibility.set_aside(today)))
     )).all()  # fmt: skip
     # Someone who has left is named so, so Annie sees the account needs someone new.
-    names = {row.id: row.name if row.is_active else f"{row.name} (left)" for row in (await session.execute(select(UserRecord.id, UserRecord.name, UserRecord.is_active))).all()}
+    users = (await session.execute(select(UserRecord.id, UserRecord.name, UserRecord.is_active, UserRecord.role))).all()
+    names = {row.id: row.name if row.is_active else f"{row.name} (left)" for row in users}
+    agency = {row.id for row in users if row.role == AGENCY_ROLE}
     deals: dict[uuid.UUID, list[OlderDeal]] = {}
     for row in (await session.execute(_DEALS, {"ids": [row[0].company_id for row in rows]})).all():
         deals.setdefault(row.company_id, []).append(OlderDeal(name=row.name, stage=row.stage))
@@ -82,10 +84,22 @@ async def listing(session: AsyncSession, actor: Actor, today: date) -> OlderAcco
             company_id=plan.company_id, company=name, domain=domain, ae=names.get(ae), sdr=names.get(sdr), recent_date=detail.get("recent_date"), status=plan.status, revisit_on=plan.revisit_on, mode=plan.mode,
             contacts=int(detail.get("contacts") or 0), missing_emails=int(detail.get("missing_emails") or 0), missing_phones=int(detail.get("missing_phones") or 0), missing_linkedin=int(detail.get("missing_linkedin") or 0),
             last_activity_at=last_touch, deals=deals.get(plan.company_id, []), intent_score=watch.last_score if watch else None, intent_checked_at=watch.last_checked_at if watch else None,
-            high_intent=root in alerts, intent_title=alerts.get(root), signals=signals.get(root, []), note=detail.get("note"),
+            high_intent=root in alerts, intent_title=alerts.get(root), signals=signals.get(root, []), note=agency_note(detail, ae in agency, sdr in agency),
         ))  # fmt: skip
     items.sort(key=lambda item: (item.status == eligibility.NOT_NOW and item.revisit_on is not None and item.revisit_on > today, not item.high_intent, -(item.intent_score if item.intent_score is not None else -1), item.company.lower()))
     return OlderAccounts(items=items)
+
+
+AGENCY_ROLE = "agency"
+
+
+def agency_note(detail: dict[str, Any], ae_is_agency: bool, sdr_is_agency: bool) -> str | None:
+    """An account sent here for being Agency's says which slot still needs a person, from its owners now, not what was stored
+    when it came (Verify, 5 Nov: HiBob's AE is Bhavya, only its SDR is Agency). Once neither is Agency, nothing's said."""
+    if not detail.get(eligibility.AGENCY_REVIEW):
+        return None
+    slots = "an AE and SDR" if ae_is_agency and sdr_is_agency else "an AE" if ae_is_agency else "an SDR" if sdr_is_agency else None
+    return f"Owned by Agency: assign {slots}" if slots else None
 
 
 def _reviewed(row: MigrationAccountPlanRecord, actor: Actor, now: datetime) -> None:
