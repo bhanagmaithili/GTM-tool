@@ -1,0 +1,138 @@
+{
+  "me": {
+    "role": "ae",
+    "is_admin": false,
+    "capabilities": [
+      "manage_own_pipeline"
+    ]
+  },
+  "reads": {
+    "/api/v2/timeline/reps/{user_id}": {
+      "items": [
+        {
+          "id": "activity:10000000-0000-4000-8000-000000000401",
+          "kind": "email",
+          "occurred_at": "2026-11-04T17:00:00Z",
+          "title": "Pilot dates",
+          "body": "Hi Priya, Tuesday or Thursday next week both work for the pilot kickoff.",
+          "actor": null,
+          "prospect": {
+            "id": "10000000-0000-4000-8000-000000000201",
+            "name": "Priya Raman"
+          },
+          "deal": {
+            "id": "10000000-0000-4000-8000-000000000301",
+            "name": "Larkspur Software - Beacon"
+          },
+          "account": {
+            "id": "10000000-0000-4000-8000-000000000101",
+            "name": "Larkspur Software"
+          },
+          "details": {
+            "email_from": "you@beacon.li",
+            "email_to": "priya@larkspur-software.example"
+          }
+        },
+        {
+          "id": "activity:10000000-0000-4000-8000-000000000402",
+          "kind": "call",
+          "occurred_at": "2026-11-04T16:00:00Z",
+          "title": "Call \u00b7 answered",
+          "body": null,
+          "actor": null,
+          "prospect": {
+            "id": "10000000-0000-4000-8000-000000000201",
+            "name": "Priya Raman"
+          },
+          "deal": {
+            "id": "10000000-0000-4000-8000-000000000301",
+            "name": "Larkspur Software - Beacon"
+          },
+          "account": {
+            "id": "10000000-0000-4000-8000-000000000101",
+            "name": "Larkspur Software"
+          },
+          "details": {
+            "call_duration": 540
+          }
+        },
+        {
+          "id": "activity:10000000-0000-4000-8000-000000000403",
+          "kind": "linkedin_message",
+          "occurred_at": "2026-11-04T15:00:00Z",
+          "title": "Linkedin message",
+          "body": null,
+          "actor": null,
+          "prospect": {
+            "id": "10000000-0000-4000-8000-000000000201",
+            "name": "Priya Raman"
+          },
+          "deal": null,
+          "account": {
+            "id": "10000000-0000-4000-8000-000000000101",
+            "name": "Larkspur Software"
+          },
+          "details": {}
+        },
+        {
+          "id": "activity:10000000-0000-4000-8000-000000000404",
+          "kind": "meeting",
+          "occurred_at": "2026-11-04T14:00:00Z",
+          "title": "Larkspur demo",
+          "body": null,
+          "actor": null,
+          "prospect": null,
+          "deal": {
+            "id": "10000000-0000-4000-8000-000000000301",
+            "name": "Larkspur Software - Beacon"
+          },
+          "account": {
+            "id": "10000000-0000-4000-8000-000000000101",
+            "name": "Larkspur Software"
+          },
+          "details": {}
+        },
+        {
+          "id": "activity:10000000-0000-4000-8000-000000000405",
+          "kind": "note",
+          "occurred_at": "2026-11-04T13:00:00Z",
+          "title": "Note",
+          "body": "Champion is Priya; procurement starts in January.",
+          "actor": null,
+          "prospect": {
+            "id": "10000000-0000-4000-8000-000000000201",
+            "name": "Priya Raman"
+          },
+          "deal": {
+            "id": "10000000-0000-4000-8000-000000000301",
+            "name": "Larkspur Software - Beacon"
+          },
+          "account": {
+            "id": "10000000-0000-4000-8000-000000000101",
+            "name": "Larkspur Software"
+          },
+          "details": {}
+        },
+        {
+          "id": "activity:10000000-0000-4000-8000-000000000406",
+          "kind": "stage_change",
+          "occurred_at": "2026-11-04T12:00:00Z",
+          "title": "Stage change",
+          "body": null,
+          "actor": null,
+          "prospect": null,
+          "deal": {
+            "id": "10000000-0000-4000-8000-000000000301",
+            "name": "Larkspur Software - Beacon"
+          },
+          "account": {
+            "id": "10000000-0000-4000-8000-000000000101",
+            "name": "Larkspur Software"
+          },
+          "details": {}
+        }
+      ],
+      "next_cursor": null
+    }
+  }
+}

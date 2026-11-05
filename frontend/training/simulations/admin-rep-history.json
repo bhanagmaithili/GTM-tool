@@ -1,0 +1,44 @@
+{
+  "id": "admin-rep-history",
+  "feature": "rep_history",
+  "spec_sections": [],
+  "release": "v4.40-history",
+  "version": "v4.40-history",
+  "duration_min": 1,
+  "title": "Any rep's activity history",
+  "personas": [
+    "admin",
+    "annie"
+  ],
+  "sandbox": "admin_rep_history_v1",
+  "routes": [
+    "/activity-history"
+  ],
+  "summary": "Pick any rep, current or former, then search, narrow and date their history. Private mail and meetings stay private.",
+  "learned": [
+    "Picking a rep",
+    "What stays private",
+    "Searching and filtering"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/activity-history",
+      "target": "rep-history-picker",
+      "text": "Pick any rep here, current or former. It starts on you.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "rep-history-feed",
+      "text": "Their emails, calls, LinkedIn touches, meetings, notes and stage moves, newest first, each linked to its account, prospect and deal. A rep's mail and calendar show only where they're clearly an account's or you were on them, so private ones aren't listed.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "target": "rep-history-search",
+      "text": "Search by a person, account, subject or words, and narrow to one account next to it. The dates start on Today; All time looks back through everything. The link keeps the rep and filters, so you can share it.",
+      "action": "next"
+    }
+  ]
+}

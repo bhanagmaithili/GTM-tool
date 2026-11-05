@@ -1,4 +1,4 @@
-import { BriefcaseBusiness, Building2, Calculator, CalendarDays, CalendarPlus, ChartColumnBig, CheckSquare, Database, Handshake, Inbox, KanbanSquare, ListChecks, Megaphone, Radar, Repeat, Sun, Target, UserPlus, Users, type LucideIcon, ClipboardCheck, CalendarCheck } from "lucide-react";
+import { BriefcaseBusiness, Building2, Calculator, CalendarDays, CalendarPlus, ChartColumnBig, CheckSquare, Database, Handshake, Inbox, KanbanSquare, ListChecks, Megaphone, Radar, Repeat, Sun, Target, UserPlus, Users, type LucideIcon, ClipboardCheck, CalendarCheck, History } from "lucide-react";
 
 import type { Workspace } from "@/shared/session/workspace";
 
@@ -81,6 +81,7 @@ export const NAV: NavGroup[] = [
       { label: "Day review", icon: CalendarCheck, to: "/day-review", capability: "view_day_review" },
       { label: "Analytics", icon: ChartColumnBig, to: "/sales-analytics" },
       { label: "Sales plan", icon: Target, to: "/plan" },
+      { label: "Activity history", icon: History, to: "/activity-history" },
     ],
   },
 ];
@@ -110,7 +111,13 @@ export const PARTNER_NAV: NavGroup[] = [
       { label: "Sequences", icon: Repeat, to: "/partners/sequences" },
     ],
   },
-  { label: "Insights", items: [{ label: "Day review", icon: CalendarCheck, to: "/partners/day-review", capability: "view_day_review" }] },
+  {
+    label: "Insights",
+    items: [
+      { label: "Day review", icon: CalendarCheck, to: "/partners/day-review", capability: "view_day_review" },
+      { label: "Activity history", icon: History, to: "/partners/activity-history" },
+    ],
+  },
 ];
 
 // Partner pages are only for the partnerships team (spec 46.1), so Sales never lists one.

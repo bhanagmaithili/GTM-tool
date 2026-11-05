@@ -1,0 +1,46 @@
+{
+  "id": "rep-history",
+  "feature": "rep_history",
+  "spec_sections": [],
+  "release": "v4.40-history",
+  "version": "v4.40-history",
+  "duration_min": 1,
+  "title": "Your activity history",
+  "personas": [
+    "ae",
+    "sdr",
+    "partner"
+  ],
+  "sandbox": "rep_history_v1",
+  "routes": [
+    "/activity-history",
+    "/partners/activity-history"
+  ],
+  "summary": "Everything you've done, in one place: search it, narrow it to an account or a type, and pick the dates.",
+  "learned": [
+    "Searching your history",
+    "Filtering by account and type",
+    "Picking the dates"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/activity-history",
+      "target": "rep-history-feed",
+      "text": "This is everything you've done, newest first: emails you sent or that came into your mailbox, calls, LinkedIn touches, meetings, notes and stage moves. Each one links to its account, prospect and deal.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "rep-history-search",
+      "text": "Search by a person's name or email, an account, a subject or any words. Typing a name answers \"did I send them a request?\" at a glance.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "target": "rep-history-filters",
+      "text": "Narrow it to one account, and pick the dates: Today is where it starts, then Last 3 days, 1 week or All time. The chips above the list pick types, like just LinkedIn or just Emails. It's also in My day's \u2022\u2022\u2022 menu.",
+      "action": "next"
+    }
+  ]
+}

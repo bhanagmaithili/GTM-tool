@@ -63,6 +63,7 @@ from gtm.modules.team.api import router as team_router
 from gtm.modules.training.api import router as training_router
 from gtm.modules.timeline.api import router as timeline_router
 from gtm.modules.timeline.campaign import router as campaign_timeline_router
+from gtm.modules.timeline.rep import router as rep_timeline_router
 from gtm.platform import errors, view_as, workspace
 from gtm.platform.errors import API_PREFIX
 
@@ -78,6 +79,7 @@ MODULE_ROUTERS: tuple[APIRouter, ...] = (
     meddpicc_router,
     timeline_router,
     campaign_timeline_router,
+    rep_timeline_router,
     calls_router,
     linkedin_history_router,
     calling_router,
