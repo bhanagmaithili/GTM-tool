@@ -176,11 +176,11 @@ describe("Review & send", () => {
     expect(api.setCall).toHaveBeenCalledWith({ prospectId: "c1", phone: "+15550100", cadenceTaskId: "t1", dialOnOpen: true });
   });
 
-  it("offers copy and mark sent for an approved LinkedIn step, and cancel for either", async () => {
+  it("offers Open link and Mark sent for an approved LinkedIn step, and cancel for either", async () => {
     api.data = page({ approved: [card({ channel: "linkedin_message", channel_label: "LinkedIn message", thread: null, status: "approved", ps_line: null })] });
     show();
     openCard();
-    expect(screen.getByRole("button", { name: /Copy and open/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Open link/ })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(api.unapprove).toHaveBeenCalledWith("d1"));
     fireEvent.click(screen.getByRole("button", { name: "Mark sent" }));

@@ -73,14 +73,13 @@ describe("a card when Watchtower is out of date", () => {
     expect(screen.queryByText(/counts against its reputation/)).toBeNull();
   });
 
-  it("stops Copy and open on a LinkedIn step, but still lets it be marked sent", async () => {
+  it("never stops Open link, which doesn't use Watchtower, and still lets it be marked sent", async () => {
     const opened = vi.spyOn(window, "open").mockReturnValue(null);
     show(card({ channel: "linkedin_connect", status: "approved" }));
-    fireEvent.click(await screen.findByRole("button", { name: /Copy and open/ }));
-    expect(await screen.findByRole("dialog", { name: /Update Watchtower/ })).toBeTruthy();
-    expect(opened).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole("button", { name: /Open link/ }));
+    expect(screen.queryByRole("dialog", { name: /Update Watchtower/ })).toBeNull();
+    expect(opened).toHaveBeenCalledWith("https://www.linkedin.com/in/dana", "_blank");
     opened.mockRestore();
-    fireEvent.click(screen.getByRole("button", { name: "Not now" }));
     fireEvent.click(screen.getByRole("button", { name: "Mark sent" }));
     expect(api.markSent).toHaveBeenCalledWith("d1", {});
   });

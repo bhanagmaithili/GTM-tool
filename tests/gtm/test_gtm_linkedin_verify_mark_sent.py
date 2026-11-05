@@ -89,26 +89,38 @@ async def test_not_found_brings_the_card_back_tells_the_rep_and_counts(db_sessio
     assert next(person for person in overview.people if person.user.id == rep.user_id).marked_not_found_week == 1  # For admins.
 
 
-async def test_cant_check_brings_it_back_with_the_reason(db_session):
+async def test_any_cant_check_keeps_checking_until_the_48_hours_are_up(db_session):
+    # Rakesh, 5 Nov: cant_check retries continue until the 48 hours are up; then it's done on the rep's word.
     await _on(db_session)
     rep = await rep_actor(db_session)
     draft = await _campaign_step(db_session, rep)
     await actions.mark_sent(db_session, rep, draft.id, WORKING)
-    await _ack(db_session, rep, await _check(db_session, draft.id), "cant_check", detail="not_logged_in")
-    fresh = await _fresh(db_session, draft.id)
-    assert fresh.status == "draft" and "not_logged_in" in (fresh.send_note or "")
-
-
-async def test_watchtower_offline_waits_then_comes_back_after_3_working_days(db_session):
-    await _on(db_session)
-    rep = await rep_actor(db_session)
-    draft = await _campaign_step(db_session, rep)
-    await actions.mark_sent(db_session, rep, draft.id, WORKING)
-    assert await verify.expire(db_session, WORKING + timedelta(days=1)) == 0
+    check = await _check(db_session, draft.id)
+    await _ack(db_session, rep, check, "cant_check", detail="not_logged_in")
     assert (await _fresh(db_session, draft.id)).status == verify.CHECKING
-    assert await verify.expire(db_session, WORKING + timedelta(days=7)) == 1
+    assert (await db_session.get(verify.VerifyCheckRecord, check.id, populate_existing=True)).retries == 1
+    assert await verify.expire(db_session, WORKING + timedelta(hours=48)) == 1
+    assert (await _fresh(db_session, draft.id)).status == "sent"
+
+
+async def test_no_answer_in_48_hours_is_done_on_the_reps_word_and_says_so(db_session):
+    await _on(db_session)
+    rep = await rep_actor(db_session)
+    draft = await _campaign_step(db_session, rep)
+    await actions.mark_sent(db_session, rep, draft.id, WORKING, note="Sent from my phone")
+    # 47 clock hours (a weekend counts): still checking.
+    assert await verify.expire(db_session, WORKING + timedelta(hours=47)) == 0
+    assert (await _fresh(db_session, draft.id)).status == verify.CHECKING
+    assert await verify.expire(db_session, WORKING + timedelta(hours=48)) == 1
     fresh = await _fresh(db_session, draft.id)
-    assert fresh.status == "draft" and fresh.send_note == verify.EXPIRED_NOTE  # Never confirmed by default.
+    run = await db_session.get(RunRecord, fresh.run_id, populate_existing=True)
+    assert fresh.status == "sent" and fresh.sent_at == WORKING and run.status == "done" and run.outcome == "sent"  # The campaign moves on.
+    check = await db_session.get(verify.VerifyCheckRecord, (await _check(db_session, draft.id)).id, populate_existing=True)
+    assert check.status == verify.UNCHECKED
+    [logged] = list((await db_session.execute(text("SELECT content FROM activities WHERE contact_id = :id AND type = 'linkedin'"), {"id": draft.contact_id})).scalars())
+    assert logged == "Marked sent by Ada Rep; not checked by Watchtower within 48 hours. Sent from my phone"
+    # Not twice.
+    assert await verify.expire(db_session, WORKING + timedelta(hours=72)) == 0
 
 
 async def test_an_approved_card_comes_back_to_approve_again_when_not_found(db_session):

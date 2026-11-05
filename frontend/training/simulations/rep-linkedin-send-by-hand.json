@@ -1,6 +1,6 @@
 {
   "id": "rep-linkedin-send-by-hand",
-  "title": "Send a LinkedIn step yourself",
+  "title": "Open link, then Mark sent",
   "personas": [
     "ae",
     "sdr"
@@ -9,19 +9,19 @@
   "spec_sections": [
     "P0 4 Nov"
   ],
-  "release": "v4.35-p0-calls",
-  "version": "v4.35-p0-calls",
+  "release": "v4.38-open-link",
+  "version": "v4.38-open-link",
   "duration_min": 2,
   "sandbox": "linkedin_verify_v1",
   "routes": [
     "/review-send"
   ],
-  "summary": "Send manually copies a LinkedIn message and opens their profile, so you send it from your own LinkedIn while Watchtower is paused.",
+  "summary": "Open link copies a LinkedIn message and opens their profile, and changes nothing about the card. Once it's gone, Mark sent finishes it.",
   "learned": [
-    "Send manually on a LinkedIn card",
-    "Mark sent afterwards",
-    "When Watchtower plans to send, and the after-hours flag",
-    "Regenerate and Clear on LinkedIn"
+    "Open link on a LinkedIn card",
+    "Mark sent, and Watchtower's check",
+    "After 48 hours with no check, it counts as sent",
+    "When Watchtower plans to send, and the after-hours flag"
   ],
   "steps": [
     {
@@ -33,19 +33,19 @@
     },
     {
       "id": "s2",
-      "target": "draft-send-linkedin-by-hand",
-      "text": "Send manually copies the message in the box and opens Dana's LinkedIn profile. Paste it there and send it. Watchtower leaves this one to you.",
+      "target": "draft-open-link",
+      "text": "Open link copies the message in the box and opens Dana's LinkedIn profile. Paste it there and send it. The card stays where it is.",
       "action": "next"
     },
     {
       "id": "s3",
-      "text": "The card moves to Approved. Once it's gone, press Mark sent, and the campaign moves on.",
+      "text": "Once it's gone, press Mark sent. Watchtower checks LinkedIn. If it doesn't answer within 48 hours, it counts as sent on your word and the campaign moves on. Only if Watchtower can't find it does the card come back to you.",
       "action": "next"
     },
     {
       "id": "s4",
       "target": "review-watchtower",
-      "text": "Cards waiting for Watchtower now say when it plans to send each one, in your time. \"After their hours\" means that time is outside the person's working day. Send manually is on these cards too.",
+      "text": "Cards waiting for Watchtower say when it plans to send each one, with the day. \"After their hours\" means that time is outside the person's working day. Open link and Mark sent are on these cards too.",
       "action": "next"
     },
     {

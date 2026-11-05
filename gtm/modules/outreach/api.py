@@ -107,12 +107,6 @@ async def mark_outreach_connect_sent(draft_id: uuid.UUID, session: DbSession, ac
     await actions.mark_connect_sent(session, actor, draft_id, utc_now_naive())
 
 
-@router.post("/drafts/{draft_id}/send-linkedin-by-hand", status_code=status.HTTP_204_NO_CONTENT)
-async def send_outreach_linkedin_by_hand(draft_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> None:
-    """Send manually: the rep sends this LinkedIn step from their own LinkedIn, so Watchtower doesn't. Mark sent finishes it."""
-    await actions.send_linkedin_by_hand(session, actor, draft_id, utc_now_naive())
-
-
 class MarkSent(BaseModel):
     note: str | None = Field(None, max_length=200, description="When or how it went, e.g. \"sent on 28 Oct\".")
 

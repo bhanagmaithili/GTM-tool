@@ -201,7 +201,7 @@ async def test_approving_a_linkedin_step_after_not_a_fit_puts_nothing_on_the_que
     with pytest.raises(Unprocessable):
         await actions.approve(db_session, rep, draft.id, WORKING)
     with pytest.raises(Unprocessable):
-        await actions.send_linkedin_by_hand(db_session, rep, draft.id, WORKING)
+        await actions.mark_sent(db_session, rep, draft.id, WORKING)  # Nor marked sent: nothing goes to them.
     assert await _item(db_session, draft.id) is None
 
 

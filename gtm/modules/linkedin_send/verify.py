@@ -9,8 +9,9 @@ with them has a message from the rep since the step came due. A check never send
 * confirmed: the touch is logged on the day Watchtower saw it, with the rep's note or "Sent on LinkedIn outside the CRM,
   confirmed by Watchtower" (never the drafted words, which may not be what went), and the campaign moves on.
 * not_found: the card is back on Review & send with why, the rep hears, and it's counted for admins.
-* cant_check: the card is back with Watchtower's reason. Nothing is ever confirmed by default.
-* Watchtower never looks: the card waits, then comes back after 3 working days.
+* cant_check: it stays checking and is asked again, until the 48 hours below are up.
+* No answer within 48 clock hours of Mark sent (Rakesh, 5 Nov 2026): it's done on the rep's word, logged as "Marked sent by <rep>;
+  not checked by Watchtower within 48 hours", and the campaign moves on. Only a not_found inside the 48 hours sends it back.
 """
 from __future__ import annotations
 
@@ -26,14 +27,13 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from gtm.modules.dealcycle import tell
 from gtm.modules.linkedin_send import queue, settings as send_settings, versions
-from gtm.modules.linkedin_send.models import LinkedInSendRepRecord
-from gtm.modules.linkedin_send.vocabulary import UNSENT_AFTER_WORKING_DAYS
 from gtm.modules.outreach import delivery, linkedin_touch
 from gtm.modules.outreach.models import OutreachDraftRecord
 from gtm.modules.outreach.vocabulary import LINKEDIN_CHANNELS
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.platform.db import Base
 from gtm.platform.errors import Unprocessable
+from gtm.platform.identity import UserRecord
 from gtm.platform.types import UtcDatetime
 
 CHECKING = "checking"
@@ -41,8 +41,9 @@ MARKABLE = ("draft", "held", "approved")
 Action = Literal["connect", "message"]
 Result = Literal["confirmed", "not_found", "cant_check"]
 CHECKING_NOTE = "Watchtower is checking LinkedIn. Open LinkedIn with Watchtower so it can check."
-NOT_FOUND_NOTE = "Watchtower didn't find it on LinkedIn. Send it, or skip it."
-EXPIRED_NOTE = "Watchtower didn't check this in 3 working days. Open LinkedIn with Watchtower and mark it sent again, or skip it."
+NOT_FOUND_NOTE = "Watchtower didn't find it on LinkedIn. Send it there and press Mark sent again, or pause the campaign."
+EXPIRE_AFTER = timedelta(hours=48)
+UNCHECKED = "unchecked"  # done on the rep's word: Watchtower didn't answer in time
 CONFIRMED_TEXT = "Sent on LinkedIn outside the CRM, confirmed by Watchtower"
 NOT_FOUND_BELL = "linkedin_not_found"
 VERIFIED_VIA = "verified"  # activity metadata "marked"; the link source stays "watchtower" (varchar(12))
@@ -51,7 +52,7 @@ COUNT_WINDOW = timedelta(days=7)
 MIN_VERSION = "0.3.6"
 PER_POLL = 10
 CANT_CHECK = ("profile_not_found", "linkedin_blocked", "not_logged_in", "thread_not_found", "rate_limited", "page_changed")
-RETRY_LATER = ("rate_limited", "page_changed")  # stays checking, served again, never counted against the rep
+RETRY_LATER = ("rate_limited", "page_changed")  # Watchtower's usual reasons; every cant_check now stays checking until the 48 hours are up
 
 
 class VerifyCheckRecord(Base):
@@ -171,8 +172,8 @@ async def acknowledge(session: AsyncSession, rep_id: uuid.UUID, body: VerifyAck,
         check.detail = result.detail
         check.checked_at = _naive(result.checked_at) or now
         check.watchtower_version = result.watchtower_version
-        if result.result == "cant_check" and result.detail in RETRY_LATER:
-            check.retries += 1  # Still checking: served again next poll, and not counted.
+        if result.result == "cant_check":
+            check.retries += 1  # Still checking: served again next poll, and not counted, until the 48 hours are up.
             taken += 1
             continue
         if result.result == "confirmed":
@@ -180,33 +181,33 @@ async def acknowledge(session: AsyncSession, rep_id: uuid.UUID, body: VerifyAck,
             check.status, check.seen_at, check.resolved_at = "confirmed", seen, now
             await linkedin_touch.record_sent(session, draft, rep_id, seen, via="watchtower", content=check.note or CONFIRMED_TEXT, extra={"marked": VERIFIED_VIA})
             delivery.mark(draft, delivery.DONE_BY_HAND, None, None, now)
-        elif result.result == "not_found":
+        else:
             await _back(session, check, draft, "not_found", NOT_FOUND_NOTE, now)
             await tell.bell(session, rep_id, NOT_FOUND_BELL, "Not found on LinkedIn", NOT_FOUND_NOTE, None, now, dedupe=f"{NOT_FOUND_BELL}:{check.id}")
-        else:
-            await _back(session, check, draft, "cant_check", f"Watchtower couldn't check it on LinkedIn ({result.detail or 'no reason given'}). Send it, or skip it.", now)
         taken += 1
     await session.commit()
     return taken
 
 
 async def expire(session: AsyncSession, now: datetime) -> int:
-    """Waiting 3 working days with no answer: back to the rep. It's never confirmed by default."""
+    """No answer within 48 clock hours of Mark sent: done on the rep's word, said so honestly, and the campaign moves on."""
     rows = (await session.execute(
-        select(VerifyCheckRecord, LinkedInSendRepRecord).outerjoin(LinkedInSendRepRecord, LinkedInSendRepRecord.user_id == VerifyCheckRecord.rep_user_id).where(VerifyCheckRecord.status == CHECKING)
+        select(VerifyCheckRecord, UserRecord.name).outerjoin(UserRecord, UserRecord.id == VerifyCheckRecord.rep_user_id)
+        .where(VerifyCheckRecord.status == CHECKING, VerifyCheckRecord.created_at <= now - EXPIRE_AFTER)
     )).all()  # fmt: skip
-    returned = 0
-    for check, rep in rows:
-        if send_settings.working_days_since(rep, check.created_at, now) < UNSENT_AFTER_WORKING_DAYS:
-            continue
+    done = 0
+    for check, rep_name in rows:
         draft = await session.get(OutreachDraftRecord, check.draft_id)
-        if draft is not None and draft.status == CHECKING:
-            await _back(session, check, draft, "expired", EXPIRED_NOTE, now)
-            returned += 1
-        else:
+        if draft is None or draft.status != CHECKING:
             check.status, check.resolved_at = "gone", now
+            continue
+        check.status, check.resolved_at = UNCHECKED, now
+        words = f"Marked sent by {rep_name or 'the rep'}; not checked by Watchtower within 48 hours" + (f". {check.note}" if check.note else "")
+        await linkedin_touch.record_sent(session, draft, check.rep_user_id, check.created_at, content=words, extra={"marked": UNCHECKED})
+        delivery.mark(draft, delivery.DONE_BY_HAND, None, None, now)
+        done += 1
     await session.flush()
-    return returned
+    return done
 
 
 async def not_found_counts(session: AsyncSession, now: datetime) -> dict[Any, int]:

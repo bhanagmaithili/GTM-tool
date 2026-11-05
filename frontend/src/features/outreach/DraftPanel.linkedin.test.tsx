@@ -8,11 +8,11 @@ import { DraftPanel } from "./DraftPanel";
 import { DraftRow } from "./DraftRow";
 import { plannedWhen } from "./goesOut";
 
-const api = vi.hoisted(() => ({ open: vi.fn(), edit: vi.fn(), byHand: vi.fn(), unapprove: vi.fn(), regenerate: vi.fn(), tone: vi.fn() }));
+const api = vi.hoisted(() => ({ open: vi.fn(), edit: vi.fn(), markSent: vi.fn(), unapprove: vi.fn(), regenerate: vi.fn(), tone: vi.fn() }));
 
 vi.mock("@/shared/api/generated/linkedin-send/linkedin-send", () => ({ useGetMyLinkedinSend: () => ({ data: undefined, isFetching: false, refetch: vi.fn() }) }));
 vi.mock("@/shared/api/generated/outreach/outreach", () => ({
-  approveOutreachDraft: vi.fn(), discardOutreachDraft: vi.fn(), editOutreachDraft: api.edit, markOutreachDraftSent: vi.fn(), openOutreachDraft: api.open, readOutreachDraftTone: api.tone, regenerateOutreachDraft: api.regenerate, sendOutreachDraftManually: vi.fn(), sendOutreachLinkedinByHand: api.byHand, skipOutreachDraft: vi.fn(), unapproveOutreachDraft: api.unapprove,
+  approveOutreachDraft: vi.fn(), discardOutreachDraft: vi.fn(), editOutreachDraft: api.edit, markOutreachDraftSent: api.markSent, openOutreachDraft: api.open, readOutreachDraftTone: api.tone, regenerateOutreachDraft: api.regenerate, sendOutreachDraftManually: vi.fn(), skipOutreachDraft: vi.fn(), unapproveOutreachDraft: api.unapprove,
 })); // prettier-ignore
 vi.mock("./PauseCampaignButton", () => ({ PauseCampaignButton: () => null }));
 
@@ -45,51 +45,45 @@ describe("LinkedIn cards on Review & send", () => {
     vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window);
     Object.defineProperty(navigator, "clipboard", { value: { writeText: copy }, configurable: true });
     copy.mockResolvedValue(undefined);
-    api.byHand.mockResolvedValue(undefined);
+    api.markSent.mockResolvedValue(undefined);
     api.edit.mockResolvedValue(undefined);
     api.unapprove.mockResolvedValue(undefined);
     api.regenerate.mockResolvedValue(undefined);
   });
 
-  it("Send manually copies what's in the box and opens their LinkedIn, saving what's typed first", async () => {
+  it("Open link copies what's in the box and opens their LinkedIn, saving what's typed first, and changes nothing else (5 Nov 2026)", async () => {
     const changed = show(card());
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "Edited note" } });
-    fireEvent.click(screen.getByRole("button", { name: /Send manually/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Open link/ }));
     expect(copy).toHaveBeenCalledWith("Edited note");
-    await waitFor(() => expect(api.byHand).toHaveBeenCalledWith("d1"));
-    expect(api.edit).toHaveBeenCalledWith("d1", { subject: "", body: "Edited note" });
-    expect(tab.location.href).toBe("https://www.linkedin.com/in/dana");
-    expect(changed).toHaveBeenCalled();
-  });
-
-  it("closes the tab and says why when it can't be sent by hand", async () => {
-    api.byHand.mockRejectedValue(new Error("nope"));
-    show(card());
-    fireEvent.click(screen.getByRole("button", { name: /Send manually/ }));
-    await waitFor(() => expect(tab.close).toHaveBeenCalled());
-    expect(tab.location.href).toBe("");
+    expect(window.open).toHaveBeenCalledWith("https://www.linkedin.com/in/dana", "_blank");
+    await waitFor(() => expect(api.edit).toHaveBeenCalledWith("d1", { subject: "", body: "Edited note" }));
+    // The card isn't approved, moved or marked: Mark sent finishes it.
+    expect(api.markSent).not.toHaveBeenCalled();
+    expect(changed).not.toHaveBeenCalled();
   });
 
   it("is greyed out with no LinkedIn profile on file", () => {
     show(card({ contact: { ...card().contact, linkedin_url: null } }));
-    expect(screen.getByRole("button", { name: /Send manually/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Open link/ })).toBeDisabled();
   });
 
-  it("offers Send manually and Regenerate on one waiting for Watchtower, taking it back first to rewrite", async () => {
+  it("offers Open link, Mark sent and Regenerate on one waiting for Watchtower, taking it back first to rewrite", async () => {
     show(waiting());
-    fireEvent.click(screen.getByRole("button", { name: /Send manually/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Open link/ }));
     expect(copy).toHaveBeenCalledWith("Hi Dana, let's connect.");
-    await waitFor(() => expect(api.byHand).toHaveBeenCalledWith("d1"));
+    fireEvent.click(screen.getByRole("button", { name: "Mark sent" }));
+    await waitFor(() => expect(api.markSent).toHaveBeenCalledWith("d1", {}));
     fireEvent.click(screen.getByRole("button", { name: /Regenerate/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Rewrite it" }));
     await waitFor(() => expect(api.regenerate).toHaveBeenCalled());
     expect(api.unapprove.mock.invocationCallOrder[0]).toBeLessThan(api.regenerate.mock.invocationCallOrder[0]);
   });
 
-  it("a step held for Not a fit offers no Approve, Send manually or Mark not fit (4 Nov 2026)", () => {
+  it("a step held for Not a fit offers no Approve, Open link or Mark not fit (4 Nov 2026)", () => {
     show(card({ reason_code: "not_a_fit", delivery_state: "needs_you", delivery_reason: "Not sent: Fitch is marked Not a fit. Pause the account, or end the campaign." }));
     expect(screen.queryByRole("button", { name: /Approve/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: /Send manually/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Open link/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /Mark not fit/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /Skip/ })).toBeNull();
   });

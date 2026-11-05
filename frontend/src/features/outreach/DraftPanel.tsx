@@ -1,4 +1,4 @@
-import { Ban, Copy, ExternalLink, Phone, X } from "lucide-react";
+import { Ban, Phone, X } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import type { DraftCard, DraftDetail } from "@/shared/api/generated/model";
@@ -24,7 +24,7 @@ import { Context, Regenerate } from "./DraftContext";
 import { FromPicker } from "./FromPicker";
 import { MeetingNote } from "./MeetingNote";
 import { PauseCampaignButton } from "./PauseCampaignButton";
-import { SendLinkedInByHand } from "./SendLinkedInByHand";
+import { OpenLink } from "./OpenLink";
 import { SendManually } from "./SendManually";
 import { useDraftTone } from "./useDraftTone";
 import { goesOut } from "./goesOut";
@@ -125,13 +125,6 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [approvable, busy, subject, body]);
 
-  const copyAndOpen = async () => {
-    if (!watchtower.pass()) return;
-    await navigator.clipboard?.writeText(card.body ?? "").catch(() => undefined);
-    if (card.contact.linkedin_url) window.open(card.contact.linkedin_url, "_blank", "noopener,noreferrer");
-    toast.success("Copied", { description: "Paste it into LinkedIn, then mark it sent here." });
-  };
-
   return (
     <div className="flex flex-col gap-4 border-t border-line-subtle bg-surface px-4 py-3 md:flex-row">
       <Context card={card} detail={detail} readOnly={readOnly} onChanged={onChanged} onSkipped={onDone} />
@@ -217,7 +210,7 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
                   </Button>
                 ) : null}
                 <Regenerate busy={busy} onGo={(instruction) => void act(() => regenerateOutreachDraft(card.id, { instruction: instruction || null }), "It couldn't be rewritten")} />
-                {isLinkedIn(card.channel) ? <SendLinkedInByHand card={card} words={body} before={save} onSent={onChanged} /> : null}
+                {isLinkedIn(card.channel) ? <OpenLink card={card} words={body} before={save} /> : null}
               </>
             ) : null}
             {(card.status === "approved" || card.status === "scheduled") && (card.delivery_state === "queued" || card.delivery_state === "retrying") && (card.watchtower === "Waiting" || !isLinkedIn(card.channel)) && card.send_via !== "personal" ? (
@@ -230,7 +223,14 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
                 {card.watchtower === "Waiting" ? (
                   <>
                     <span className="text-xs text-fg-muted">{card.send_note ?? "Waiting for Watchtower to send it from your LinkedIn."}</span>
-                    <SendLinkedInByHand card={card} words={card.body ?? ""} onSent={onChanged} />
+                    <OpenLink card={card} words={card.body ?? ""} />
+                    {verifyMarkSent ? (
+                      <MarkSentChecked draftId={card.id} disabled={busy} onDone={onDone} />
+                    ) : (
+                      <Button size="sm" variant="primary" disabled={busy} onClick={() => void act(() => markOutreachDraftSent(card.id, {}), "It wasn't marked sent", onDone)}>
+                        Mark sent
+                      </Button>
+                    )}
                     {/* Back from Watchtower to a draft, then rewritten: it's approved again once it reads right. */}
                     <Regenerate busy={busy} onGo={(instruction) => void act(async () => {
                       await unapproveOutreachDraft(card.id);
@@ -239,9 +239,7 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
                   </>
                 ) : isLinkedIn(card.channel) ? (
                   <>
-                    <Button size="sm" onClick={() => void copyAndOpen()}>
-                      <Copy aria-hidden className="size-3.5" /> Copy and open <ExternalLink aria-hidden className="size-3" />
-                    </Button>
+                    <OpenLink card={card} words={card.body ?? ""} />
                     {verifyMarkSent ? (
                       <MarkSentChecked draftId={card.id} disabled={busy} onDone={onDone} />
                     ) : (
