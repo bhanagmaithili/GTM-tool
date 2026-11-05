@@ -170,3 +170,29 @@ async def test_a_linkedin_step_on_a_deleted_account_isnt_served_to_watchtower(db
     assert await queue.next_items(db_session, rep.user_id, 10, WORKING) == []
     await fresh(db_session, draft)
     assert draft.status == "held" and draft.reason_text == fit_hold.GONE_NOTE
+
+
+# Saying so before anyone tries (5 Nov 2026)
+
+
+async def test_the_prospect_says_nobody_can_add_them_and_the_dialog_lists_them_before_a_sequence(api, db_session):
+    admin = await admin_headers(db_session)
+    account = await make_account(db_session, name="Acme")
+    cfo = await make_prospect(db_session, account, first_name="Chris", last_name="Murray", title="CFO")
+    vp = await make_prospect(db_session, account, title="VP Professional Services")
+    assert (await api.get(f"/api/v2/prospects/{cfo}", headers=admin)).json()["never_enrolled"] == rules.FINANCE
+    assert (await api.get(f"/api/v2/prospects/{vp}", headers=admin)).json()["never_enrolled"] is None
+    left = (await api.post("/api/v2/sequences/left-out", json={"prospect_ids": [str(cfo), str(vp)]}, headers=admin)).json()
+    assert left == [{"prospect_id": str(cfo), "name": "Chris Murray", "reason": rules.FINANCE}]
+
+
+async def test_a_skipped_step_doesnt_still_say_going_now(db_session, gmail):
+    from gtm.modules.outreach import delivery, deliveries
+
+    rep, contact, _ = await scene(db_session)
+    draft = await approved(db_session, rep, contact, moment())
+    delivery.mark(draft, delivery.QUEUED, "send_now", "Going now: Bhavya pressed Send now.", moment())
+    draft.status = "skipped"
+    await db_session.flush()
+    [step] = [s for s in (await deliveries.for_contact(db_session, contact)).steps if s.id == draft.id]
+    assert (step.state, step.reason) == (delivery.SKIPPED, None)

@@ -146,7 +146,7 @@ async def prospect(session: AsyncSession, actor: Actor, prospect_id: uuid.UUID) 
     current = next((e for e in rows if e.status in OPEN_ENROLLMENT), None)
     reason = rules.contact_stop(contact)
     blocked = {"do_not_contact": "Marked do not contact.", "unsubscribed": "Opted out of email.", "bounced": "Their email bounced.",
-               "meeting_booked": "A meeting is booked.", "not_interested": "Marked not interested.", "replied": "They replied."}.get(reason or "")  # fmt: skip
+               "meeting_booked": "A meeting is booked.", "not_interested": "Marked not interested.", "replied": "They replied."}.get(reason or "") or rules.never(contact, account)  # fmt: skip
     return ProspectSequences(
         current=await enrollment_view(session, current) if current else None,
         past=[await enrollment_view(session, e) for e in rows if e is not current][:10], blocked=blocked,

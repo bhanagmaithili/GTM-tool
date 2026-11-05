@@ -53,7 +53,9 @@ async def _latest_items(session: AsyncSession, draft_ids: list[uuid.UUID]) -> di
 def _reason(draft: OutreachDraftRecord, state: str) -> str | None:
     if state == delivery.BOUNCED:
         return "Bounced. Validate the email before trying again."
-    return fit_hold.current(draft.reason_text) or (draft.send_note if state in (delivery.QUEUED, delivery.RETRYING) else None) or (draft.error if state == delivery.NEEDS_YOU else None)
+    # Words are kept for the state they were written in: "Going now" is wrong once the step was skipped or sent (5 Nov 2026).
+    stored = fit_hold.current(draft.reason_text) if draft.delivery_state == state else None
+    return stored or (draft.send_note if state in (delivery.QUEUED, delivery.RETRYING) else None) or (draft.error if state == delivery.NEEDS_YOU else None)
 
 
 def _when(draft: OutreachDraftRecord, item: LinkedInSendItemRecord | None, state: str) -> datetime | None:

@@ -8,6 +8,7 @@ import { TooltipProvider } from "@/shared/ui";
 import { EnrollDialog } from "./EnrollDialog";
 
 const check = vi.fn();
+let leftOut: { prospect_id: string; name: string; reason: string }[] = [];
 const enroll = vi.fn();
 let variables: { sequenceId: string; data: { send_as: string; prospect_ids: string[] } } | undefined;
 let checks: { prospect_id: string; name: string; ok: boolean; reason: string | null; blockers?: string[]; also?: string[]; can_override?: boolean }[] = [];
@@ -16,6 +17,7 @@ const FINE = { prospect_id: "p2", name: "Riley Lund", ok: true, reason: null };
 
 vi.mock("@/shared/api/generated/sequences/sequences", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/shared/api/generated/sequences/sequences")>()),
+  enrollLeftOut: async () => leftOut,
   useListSequences: () => ({ data: [{ id: "s1", name: "Beacon 19-day", status: "active", version: 3, step_count: 12 }] }),
   useCheckEnrollment: () => ({
     mutate: (call: typeof variables) => {
@@ -59,6 +61,16 @@ describe("EnrollDialog", () => {
     enroll.mockClear();
     variables = undefined;
     checks = [OPEN_DEAL, FINE];
+    leftOut = [];
+  });
+
+  it("lists a finance title as left out before a sequence is picked", async () => {
+    leftOut = [{ prospect_id: "p1", name: "Chris Murray", reason: "Finance titles aren't targeted." }];
+    render(<EnrollDialog prospectIds={["p1", "p2"]} onClose={vi.fn()} />, { wrapper: wrap });
+
+    expect(await screen.findByText("Left out, whichever sequence you pick:")).toBeInTheDocument();
+    expect(screen.getByText("Chris Murray: Finance titles aren't targeted.")).toBeInTheDocument();
+    expect(check).not.toHaveBeenCalled();
   });
 
   it("adds everyone at an account: it says who can't join, and sends them as everyone", async () => {

@@ -14,7 +14,7 @@ from pydantic import BaseModel
 from gtm.modules.sequences import actions, drafts, enroll, manage, service, views
 from gtm.modules.sequences.preview import preview
 from gtm.modules.sequences.schemas import (
-    DraftEstimate, DraftRequest, DraftSave, EnrollCheck, EnrollCheckIn, EnrollIn, EnrollmentView, PeoplePage, Preview, PreviewIn,
+    DraftEstimate, DraftRequest, DraftSave, EnrollCheck, EnrollCheckIn, EnrollIn, EnrollmentView, LeftOut, LeftOutIn, PeoplePage, Preview, PreviewIn,
     ProspectSequences, Publish, Results, RunEdit, SendingSettings, SendingView, SequenceCreate, SequenceDetail, SequencePatch,
     SequenceSummary, Template,
 )  # fmt: skip
@@ -183,6 +183,12 @@ async def get_sequence_results(sequence_id: uuid.UUID, session: DbSession, actor
 async def preview_sequence(sequence_id: uuid.UUID, body: PreviewIn, session: DbSession, actor: CurrentActor) -> Preview:
     """How it plays out for one person (or an example), in their time zone."""
     return await preview(session, actor, sequence_id, body)
+
+
+@router.post("/left-out", response_model=list[LeftOut])
+async def enroll_left_out(body: LeftOutIn, session: DbSession, actor: CurrentActor) -> list[LeftOut]:
+    """Who nobody can add to any sequence, to list before one is picked."""
+    return await enroll.left_out(session, body.prospect_ids)
 
 
 @router.post("/{sequence_id}/enroll/check", response_model=list[EnrollCheck])

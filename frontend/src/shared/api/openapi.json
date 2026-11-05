@@ -24039,6 +24039,50 @@
         "title": "LeadMatch",
         "type": "object"
       },
+      "LeftOut": {
+        "description": "Someone nobody can add to any sequence, shown before a sequence is picked.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "prospect_id": {
+            "format": "uuid",
+            "title": "Prospect Id",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "prospect_id",
+          "name",
+          "reason"
+        ],
+        "title": "LeftOut",
+        "type": "object"
+      },
+      "LeftOutIn": {
+        "properties": {
+          "prospect_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Prospect Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "prospect_ids"
+        ],
+        "title": "LeftOutIn",
+        "type": "object"
+      },
       "LegacyDraft": {
         "properties": {
           "body": {
@@ -35713,6 +35757,18 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "never_enrolled": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why nobody can add them to a sequence, past any override: a finance title, or a deleted or merged account.",
+            "title": "Never Enrolled"
           },
           "next_followup_at": {
             "anyOf": [
@@ -75220,6 +75276,52 @@
           }
         },
         "summary": "Set Reply Tone",
+        "tags": [
+          "sequences"
+        ]
+      }
+    },
+    "/api/v2/sequences/left-out": {
+      "post": {
+        "description": "Who nobody can add to any sequence, to list before one is picked.",
+        "operationId": "enroll_left_out",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LeftOutIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LeftOut"
+                  },
+                  "title": "Response Enroll Left Out",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Enroll Left Out",
         "tags": [
           "sequences"
         ]

@@ -33,6 +33,8 @@ import type {
   EnrollResult,
   EnrollmentView,
   HTTPValidationError,
+  LeftOut,
+  LeftOutIn,
   ListSequencePeopleParams,
   ListSequencesParams,
   PeoplePage,
@@ -662,6 +664,78 @@ export const useSetReplyTone = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getSetReplyToneMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Who nobody can add to any sequence, to list before one is picked.
+ * @summary Enroll Left Out
+ */
+export const getEnrollLeftOutUrl = () => {
+
+
+  
+
+  return `/api/v2/sequences/left-out`
+}
+
+export const enrollLeftOut = async (leftOutIn: LeftOutIn, options?: RequestInit): Promise<LeftOut[]> => {
+  
+  return apiFetch<LeftOut[]>(getEnrollLeftOutUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      leftOutIn,)
+  }
+);}
+
+
+
+
+export const getEnrollLeftOutMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof enrollLeftOut>>, TError,{data: LeftOutIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof enrollLeftOut>>, TError,{data: LeftOutIn}, TContext> => {
+
+const mutationKey = ['enrollLeftOut'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof enrollLeftOut>>, {data: LeftOutIn}> = (props) => {
+          const {data} = props ?? {};
+
+          return  enrollLeftOut(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type EnrollLeftOutMutationResult = NonNullable<Awaited<ReturnType<typeof enrollLeftOut>>>
+    export type EnrollLeftOutMutationBody = LeftOutIn
+    export type EnrollLeftOutMutationError = HTTPValidationError
+
+    /**
+ * @summary Enroll Left Out
+ */
+export const useEnrollLeftOut = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof enrollLeftOut>>, TError,{data: LeftOutIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof enrollLeftOut>>,
+        TError,
+        {data: LeftOutIn},
+        TContext
+      > => {
+
+      const mutationOptions = getEnrollLeftOutMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

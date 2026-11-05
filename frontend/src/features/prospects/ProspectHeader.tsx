@@ -138,10 +138,13 @@ export function ProspectHeader({ prospect: p, options, canEdit, canCall, canAskF
                   <Flag /> Change status
                 </MenuItem>
               ) : null}
+              {/* Nobody can add a finance title or someone on a deleted account (5 Nov 2026): it says why on hover, as a disabled item takes no pointer. */}
               {onSequence ? (
-                <MenuItem onSelect={onSequence}>
-                  <ListPlus /> Add to a sequence
-                </MenuItem>
+                <span title={p.never_enrolled ?? undefined}>
+                  <MenuItem disabled={Boolean(p.never_enrolled)} onSelect={onSequence}>
+                    <ListPlus /> Add to a sequence
+                  </MenuItem>
+                </span>
               ) : null}
               {canAskForContacts && p.account ? (
                 <>
