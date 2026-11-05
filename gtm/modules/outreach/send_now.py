@@ -18,7 +18,7 @@ from gtm.modules.outreach.placing import sticky_inbox
 from gtm.modules.outreach.vocabulary import EMAIL_CHANNELS, LINKEDIN_CHANNELS, REPLY_CHANNELS
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.prospects.timezones import their_zone
-from gtm.modules.sequences import engine, rules, timing
+from gtm.modules.sequences import engine, rules, stops, timing
 from gtm.modules.sequences.models import SequenceRecord
 from gtm.modules.sequences.vocabulary import outreach_settings
 from gtm.platform.auth import Actor
@@ -52,9 +52,10 @@ async def after_hours(session: AsyncSession, draft: OutreachDraftRecord, enrollm
 
 async def _email(session: AsyncSession, actor: Actor, draft: OutreachDraftRecord, enrollment, after_hours_ok: bool, now: datetime) -> None:
     contact = await session.get(ProspectRecord, draft.contact_id)
-    if contact is None or contact.do_not_contact or not may_reach(contact.email):
+    past = enrollment.id in await stops.past_optout(session, [enrollment.id])
+    if contact is None or (contact.do_not_contact and not past) or not may_reach(contact.email):
         raise Unprocessable(BLOCKED_NOTE if contact is not None and not contact.do_not_contact else "They're do not contact, so nothing goes to them.")
-    if not rules.can_be_emailed(contact):
+    if not rules.can_be_emailed(contact, past):
         raise Unprocessable("Their address can't be emailed: it bounced, or may be wrong. Validate it first.")
     conf = await engine.settings(session)
     if draft.channel not in REPLY_CHANNELS:

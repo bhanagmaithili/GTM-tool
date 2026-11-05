@@ -45,7 +45,7 @@ from gtm.modules.outreach import delivery, fit_hold, linkedin_touch
 from gtm.modules.outreach.models import ContactLinkedInLinkRecord, OutreachDraftRecord, SendAttemptRecord
 from gtm.modules.outreach.vocabulary import LINKEDIN_CHANNELS, REPLY_CHANNELS
 from gtm.modules.prospects.models import ProspectRecord
-from gtm.modules.sequences import engine, timing
+from gtm.modules.sequences import engine, stops, timing
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord
 from gtm.platform.errors import NotFound, Unprocessable
 from gtm.platform.outbound import may_reach
@@ -142,6 +142,7 @@ async def next_items(session: AsyncSession, rep_id: uuid.UUID, limit: int, now: 
         .order_by(_q.send_now.desc(), _q.approved_at, _q.id).with_for_update(of=_q, skip_locked=True)
     )).all()  # fmt: skip
     held = await fit_hold.notes_for(session, {draft.enrollment_id for _, draft, _, _ in rows if draft is not None and draft.channel not in REPLY_CHANNELS})
+    past_optout = await stops.past_optout(session, {draft.enrollment_id for _, draft, _, _ in rows if draft is not None and draft.enrollment_id})
     items = []
     for item, draft, contact, enrollment in rows:
         if draft is not None and draft.status in _GONE:
@@ -152,7 +153,7 @@ async def next_items(session: AsyncSession, rep_id: uuid.UUID, limit: int, now: 
             fit_hold.hold(draft, held[draft.enrollment_id], now)
             continue
         # Held by a pause or a reply, or they've asked not to be contacted: it waits, and it isn't sent.
-        if contact.do_not_contact or (draft is not None and (draft.status != APPROVED or (enrollment.status != "active" and draft.channel not in REPLY_CHANNELS))):
+        if (contact.do_not_contact and not (draft is not None and draft.enrollment_id in past_optout)) or (draft is not None and (draft.status != APPROVED or (enrollment.status != "active" and draft.channel not in REPLY_CHANNELS))):
             continue
         if len(items) >= limit or room[item.kind] <= 0:
             continue

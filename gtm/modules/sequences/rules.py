@@ -24,6 +24,8 @@ from gtm.modules.prospect_runs import email_doubts
 from gtm.modules.prospects.ceo import NOT_BY_ITSELF, is_ceo
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.prospects.persona import is_finance_title
+from gtm.modules.sequences import stops, touches
+from gtm.modules.sequences.owners import NOBODY, Owners, may_enroll, may_override, owners_here, owners_of, partner_owners, sender_for  # noqa: F401  (they lived here)
 from gtm.modules.sequences.models import EnrollmentRecord, SequenceRecord
 from gtm.modules.sequences.vocabulary import OPEN_ENROLLMENT, outreach_settings
 from gtm.platform.access_log import AccessEventRecord
@@ -34,7 +36,6 @@ from gtm.platform import workspace
 # Suppression is global (46.4): a deal in either workspace stops or holds outreach to its people in both.
 _deals = workspace.both_table("deals", column("id", UUID), column("name", String), column("company_id", UUID), column("stage", String), column("workspace", String),
                column("assigned_to_id", UUID), column("created_at"), column("deleted_at"))  # fmt: skip
-_partner_rows = table("company_workspace", column("company_id", UUID), column("workspace", String), column("ae_id", UUID), column("sdr_id", UUID))
 _deal_contacts = table("deal_contacts", column("deal_id", UUID), column("contact_id", UUID))
 _meetings = table("meetings", column("id", UUID), column("company_id", UUID), column("created_at"), column("status", String),
                   column("is_internal", Boolean))  # fmt: skip
@@ -46,7 +47,7 @@ MEETING_FUNNEL = {"meeting_booked", "meeting_completed", "closed"}
 MEETING_STATUSES = {"meeting_booked", "meeting_done", "in_pipeline"}
 TOUCHES = ("email", "call", "linkedin", "whatsapp")
 # An AE or admin chose to add someone past a blocker: the word on their timeline and in the access log.
-OVERRIDE = "sequence_override"
+OVERRIDE = stops.OVERRIDE
 SET_ASIDE = "set_aside"
 COOLDOWN = "cooldown"
 # A whole account that shouldn't be contacted. Set aside like not a fit, but nobody can override it, as with a person marked do not contact.
@@ -114,8 +115,11 @@ async def stop_now(session: AsyncSession, enrollment: EnrollmentRecord, settings
         return "replied"
     sequence = await session.get(SequenceRecord, enrollment.sequence_id)
     # A bad address only costs a reviewed campaign its email steps. LinkedIn and calls can still reach them, and prospecting looks for a new one.
-    if (reason := contact_stop(contact)) and not (reason == "bounced" and sequence is not None and sequence.reviewed):
-        return reason
+    reason = contact_stop(contact)
+    if reason and not (reason == "bounced" and sequence is not None and sequence.reviewed):
+        # Started past it by the account's AE or SDR, with a reason on record: it carries on, but a bounce never does.
+        if reason not in stops.LET_PAST or reason not in (await stops.let_past(session, [enrollment.id])).get(enrollment.id, ()):
+            return reason
     if contact.company_id is None:
         return None
     account = await session.get(AccountRecord, contact.company_id)
@@ -123,18 +127,18 @@ async def stop_now(session: AsyncSession, enrollment: EnrollmentRecord, settings
         return "account_disabled"
     # Not a fit never ends a campaign by itself (Rakesh, 4 Nov): each step is held with a note when it comes due (outreach/fit_hold.py),
     # and ending it is the rep's call. An account that mustn't be contacted at all still ends it.
-    if (account.account_status or "").lower() == ACCOUNT_DND:
+    if (account.account_status or "").lower() == ACCOUNT_DND and stops.ACCOUNT_DND not in (await stops.let_past(session, [enrollment.id])).get(enrollment.id, ()):
         return "account_disabled"
     since = enrollment.enrolled_at
-    stops = {**settings, **((sequence.settings or {}) if sequence else {})}
-    if stops.get("stop_on_meeting", True):
+    ends = {**settings, **((sequence.settings or {}) if sequence else {})}
+    if ends.get("stop_on_meeting", True):
         booked = await session.scalar(select(func.count()).where(
             _meetings.c.company_id == contact.company_id, _meetings.c.created_at > since, _meetings.c.is_internal.is_not(True),
             func.coalesce(_meetings.c.status, "scheduled") != "cancelled",
         ))  # fmt: skip
         if booked:
             return "meeting_booked"
-    if stops.get("stop_on_deal", True):
+    if ends.get("stop_on_deal", True):
         opened = await session.scalar(select(func.count()).where(
             _deals.c.company_id == contact.company_id, _deals.c.created_at > since, _deals.c.deleted_at.is_(None)))  # fmt: skip
         if opened:
@@ -168,10 +172,11 @@ EMAIL_ELSEWHERE = "elsewhere"
 UNSENDABLE_EMAIL_STATUSES = frozenset({"bounced", EMAIL_ELSEWHERE})
 
 
-def can_be_emailed(contact: Any) -> bool:
+def can_be_emailed(contact: Any, past_optout: bool = False) -> bool:
     """A campaign only emails a work address graded A or B that hasn't bounced (spec 20.5). An email from before grades has none, and counts as B.
-    A check that confirmed this address, or a rep choosing to send to it anyway, settles the rest (spec 38). Nothing settles a bounce or do not contact."""
-    if not (contact.email or "").strip() or contact.do_not_contact or contact.email_status == "bounced":
+    A check that confirmed this address, or a rep choosing to send to it anyway, settles the rest (spec 38). Nothing settles a bounce. Nor do not
+    contact, unless their account's AE or SDR started the campaign past it (``past_optout``, from stops.past_optout)."""
+    if not (contact.email or "").strip() or (contact.do_not_contact and not past_optout) or contact.email_status == "bounced":
         return False
     good = contact.email_grade is None or contact.email_grade in SENDABLE_GRADES
     return email_doubts.settled(contact) or (not is_personal_mail(contact.email) and good and contact.email_status not in UNSENDABLE_EMAIL_STATUSES)
@@ -204,45 +209,6 @@ def history_holds(contact: Any, now: datetime) -> list[tuple[str, str]]:
 def history_hold(contact: Any, now: datetime) -> str | None:
     holds = history_holds(contact, now)
     return holds[0][1] if holds else None
-
-
-@dataclass(frozen=True)
-class Owners:
-    """Who works a prospect or account in a workspace: an AE and an SDR."""
-
-    assigned_to_id: uuid.UUID | None = None
-    sdr_id: uuid.UUID | None = None
-
-
-NOBODY = Owners()
-
-
-async def partner_owners(session: AsyncSession, account_ids: Collection[uuid.UUID]) -> dict[uuid.UUID, Owners]:
-    """Each company's partner AE and SDR (``company_workspace``)."""
-    if not account_ids:
-        return {}
-    rows = await session.execute(select(_partner_rows.c.company_id, _partner_rows.c.ae_id, _partner_rows.c.sdr_id).where(_partner_rows.c.company_id.in_(list(account_ids)), _partner_rows.c.workspace == workspace.PARTNER))
-    return {row.company_id: Owners(row.ae_id, row.sdr_id) for row in rows}
-
-
-async def owners_here(session: AsyncSession, contact: Any, account: Any) -> tuple[Any, Any]:
-    """What the owner rules below read for a prospect and its account in the workspace the session works in. In Sales,
-    their own AE and SDR; in Partnerships, the company's partner AE and SDR, as a contact's own are Sales' (46.4)."""
-    if workspace.current(session) != workspace.PARTNER:
-        return contact, account
-    found = (await partner_owners(session, [contact.company_id])).get(contact.company_id) if contact.company_id else None
-    return NOBODY, found or NOBODY
-
-
-def may_enroll(actor_id: uuid.UUID, is_admin: bool, contact: ProspectRecord, account: AccountRecord | None) -> bool:
-    """Admins, or the prospect's or its account's AE or SDR: enrolling changes the prospect's outreach."""
-    owners = {contact.assigned_to_id, contact.sdr_id, *((account.assigned_to_id, account.sdr_id) if account else ())}
-    return is_admin or actor_id in owners
-
-
-def may_override(actor_id: uuid.UUID, is_admin: bool, role: str | None, contact: ProspectRecord, account: AccountRecord | None) -> bool:
-    """Admins, or an AE on the prospect or its account: it's their judgement. An SDR can't, even one sitting in the AE's slot."""
-    return is_admin or (role == "ae" and actor_id in {contact.assigned_to_id, account.assigned_to_id if account else None})
 
 
 async def checks(session: AsyncSession, *, actor_id: uuid.UUID, is_admin: bool, prospect_ids: list[uuid.UUID], emails: bool, settings: dict, send_as: str | None = None,
@@ -279,14 +245,7 @@ async def checks(session: AsyncSession, *, actor_id: uuid.UUID, is_admin: bool, 
     days = int(settings.get("recent_contact_days") or 0)
     recent: dict[uuid.UUID, list[Any]] = {}
     if days > 0:
-        since = datetime.utcnow() - timedelta(days=days)
-        rows = (await session.execute(
-            select(_activities.c.contact_id, _activities.c.created_by_id, func.max(_activities.c.created_at).label("at"))
-            .where(_activities.c.contact_id.in_(prospect_ids), _activities.c.created_at > since, _activities.c.type.in_(TOUCHES),
-                   _activities.c.created_by_id.is_not(None), _activities.c.created_by_id != actor_id)
-            .group_by(_activities.c.contact_id, _activities.c.created_by_id)
-        )).all()  # fmt: skip
-        for row in rows:
+        for row in (await session.execute(touches.by_others(prospect_ids, datetime.utcnow() - timedelta(days=days), actor_id))).all():
             recent.setdefault(row.contact_id, []).append(row)
     names = dict((await session.execute(select(UserRecord.id, UserRecord.name).where(
         UserRecord.id.in_({r.created_by_id for touches in recent.values() for r in touches})))).all()) if recent else {}  # fmt: skip
@@ -302,7 +261,11 @@ async def checks(session: AsyncSession, *, actor_id: uuid.UUID, is_admin: bool, 
         deals = deals_by_account.get(contact.company_id, []) if contact.company_id else []
         who = (NOBODY, partners.get(contact.company_id, NOBODY)) if here == workspace.PARTNER else (contact, account)
         sender = sender_for(actor_id, is_admin, send_as, *who)
-        touched = sorted((r for r in recent.get(prospect_id, []) if r.created_by_id != sender), key=lambda r: r.at, reverse=True)
+        # Their own AE and SDR working their own prospect are one team: when the sender is one of them too, the other's outreach isn't someone
+        # cutting across it (5 Nov 2026). Someone outside the team sending as themselves still is cutting across it.
+        team = set(owners_of(*who))
+        team = team if sender in team else set()
+        touched = sorted((r for r in recent.get(prospect_id, []) if r.created_by_id != sender and r.created_by_id not in team), key=lambda r: r.at, reverse=True)
         reason = note = None
         judged: list[tuple[str, str]] = []
         stop = contact_stop(contact)
@@ -313,26 +276,30 @@ async def checks(session: AsyncSession, *, actor_id: uuid.UUID, is_admin: bool, 
                 note = "No A or B email, so the email steps are skipped."
         late = next((deal for deal in deals if deal.stage in late_stages), None) if reviewed else None
         status = (account.account_status or "").lower() if account is not None else ""
+        # The account's own AE and SDR (and admins) can add past a do not contact, an opt-out or a no, in a campaign where a rep approves each email.
+        let_stop = reviewed and stops.may_let_past(actor_id, is_admin, who[1])
+        if let_stop and stop in stops.LET_PAST:
+            note = None if can_be_emailed(contact, True) else note
         # What nobody can override comes first, so no judgement call can stand in front of it.
         if not may_enroll(actor_id, is_admin, *who):
             reason = "Only their AE or SDR, or an admin, can add them."
         elif prospect_id in busy:
             reason = held_by(busy[prospect_id], here)
-        elif stop:
-            reason = {"do_not_contact": "Marked do not contact.", "unsubscribed": "Opted out of email.", "bounced": "Their email bounced.",
-                      "meeting_booked": "A meeting is already booked.", "not_interested": "Marked not interested.",
-                      "replied": "They've already replied."}[stop]  # fmt: skip
+        elif stop and not (let_stop and stop in stops.LET_PAST):
+            reason = stops.REASONS[stop]
         elif lasting := never(contact, account):
             reason = lasting
         elif emails and not (contact.email or "").strip():
             reason = "No email address, and this sequence sends email."
         elif (contact.instantly_status or "").lower() == "pushed":
             reason = "In an Instantly campaign."
-        elif status == ACCOUNT_DND:
-            reason = "Their account is marked do not contact."
+        elif status == ACCOUNT_DND and not let_stop:
+            reason = stops.REASONS[stops.ACCOUNT_DND]
         else:
             # All of them, as an override has to last past each one.
-            judged = history_holds(contact, datetime.utcnow())
+            judged = [(stop, stops.stop_words(contact, stop))] if stop else []
+            judged += [(stops.ACCOUNT_DND, stops.REASONS[stops.ACCOUNT_DND])] if status == ACCOUNT_DND else []
+            judged += history_holds(contact, datetime.utcnow())
             if status in INACTIVE_STATUSES:
                 judged.append((SET_ASIDE, "Their account is set aside."))
             if prospect_id in on_open_deal:
@@ -348,12 +315,14 @@ async def checks(session: AsyncSession, *, actor_id: uuid.UUID, is_admin: bool, 
                 judged.append(("late_deal", f"Their account has a deal in a late stage ({deal_label(late, here)})."))
             elif prospect_id not in on_open_deal and deals and not any(d.assigned_to_id == actor_id for d in deals):
                 judged.append(("open_deal", f"Their account has an open deal ({deal_label(deals[0], here)})."))
-            if touched:
-                judged.append(("teammate", f"{names.get(touched[0].created_by_id, 'A teammate')} contacted them on {touched[0].at:%d %b}."))
+            # The account's own AE and SDR aren't held back by what a teammate did, unless a deal there is at demo done or later (5 Nov 2026).
+            if touched and not (stops.on_the_account(actor_id, who[1]) and not any(d.stage in {*late_stages, *stops.DEAL_STAGES_HOLDING} for d in deals)):
+                judged.append(("teammate", f"{names.get(touched[0].created_by_id, 'A teammate')} {touches.VERBS[touched[0].kind]} on {touched[0].at:%d %b}."))
             reason = judged[0][1] if judged else None
         blockers = [key for key, _ in judged]
         also = [words for _, words in judged[1:]]
-        can_override = bool(judged) and may_override(actor_id, is_admin, role, *who)
+        theirs = {*stops.LET_PAST, stops.ACCOUNT_DND}
+        can_override = bool(judged) and all((stops.may_let_past(actor_id, is_admin, who[1]) if key in theirs else may_override(actor_id, is_admin, role, *who)) for key, _ in judged)
         overridden = " ".join(words for _, words in judged) if can_override and prospect_id in overriding else None
         reason = None if overridden else reason
         customer = contact.company_id in customers
@@ -372,21 +341,6 @@ def held_by(row: Any, here: str) -> str:
     if row.workspace != here:
         return f"In a {workspace.LABELS.get(row.workspace, row.workspace)} campaign: {row.sender or 'someone else'}."
     return f"Already in “{row.name}”."
-
-
-def owners_of(contact: ProspectRecord, account: AccountRecord | None) -> list[uuid.UUID]:
-    """Who works this prospect, SDR first: the default sender when a manager enrolls someone else's prospect."""
-    ordered = [contact.sdr_id, contact.assigned_to_id, *((account.sdr_id, account.assigned_to_id) if account else ())]
-    return [owner for owner in dict.fromkeys(ordered) if owner]
-
-
-def sender_for(actor_id: uuid.UUID, is_admin: bool, send_as: str | None, contact: ProspectRecord, account: AccountRecord | None) -> uuid.UUID:
-    """Whose mailbox sends: the actor's own, or each prospect's SDR or AE with "owner", which is also an admin's default
-    for people they don't work themselves (so replies and the call and LinkedIn tasks reach whoever works them)."""
-    owners = owners_of(contact, account)
-    if send_as == "owner" or (send_as is None and is_admin and actor_id not in owners):
-        return next(iter(owners), actor_id)
-    return actor_id
 
 
 def is_reply_from_company(sender_domain: str, account_domain: str | None) -> bool:

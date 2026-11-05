@@ -19,7 +19,7 @@ from gtm.modules.outreach.schemas import BulkApprove, BulkResult, BulkSkipped, D
 from gtm.modules.outreach.vocabulary import CONNECT_NOTE_LIMIT, EMAIL_CHANNELS, LINKEDIN_CHANNELS, MAX_LINKS, REPLY_EMAIL, WRITTEN_CHANNELS, link_count
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences import actions as sequence_actions
-from gtm.modules.sequences import engine, rules
+from gtm.modules.sequences import engine, rules, stops
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, StepRecord
 from gtm.modules.sequences.vocabulary import outreach_settings
 from gtm.platform.auth import Actor
@@ -42,8 +42,8 @@ def distance(before: str | None, after: str) -> int:
     return sum(max(i2 - i1, j2 - j1) for tag, i1, i2, j1, j2 in opcodes if tag != "equal")
 
 
-def _approvable(draft: OutreachDraftRecord, contact: ProspectRecord | None) -> str | None:
-    """Why this can't be approved yet, or None."""
+def _approvable(draft: OutreachDraftRecord, contact: ProspectRecord | None, past_optout: bool = False) -> str | None:
+    """Why this can't be approved yet, or None. ``past_optout``: their account's AE or SDR started the campaign past a do not contact."""
     if draft.channel == "call_task":
         return "A call is done from the call screen."
     if draft.status != "draft":
@@ -56,7 +56,7 @@ def _approvable(draft: OutreachDraftRecord, contact: ProspectRecord | None) -> s
     if not words:
         return "There's nothing to send yet. Regenerate it, or write your own."
     if draft.channel in EMAIL_CHANNELS:
-        if contact is None or not rules.can_be_emailed(contact):
+        if contact is None or not rules.can_be_emailed(contact, past_optout):
             return "Their email can't be sent to: it isn't graded A or B, it bounced, or it's at another company."
         if draft.thread == "new" and not (draft.subject or "").strip():
             return "A new thread needs a subject."
@@ -146,7 +146,8 @@ async def approve(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, now:
     draft, _ = await _draft(session, actor, draft_id)
     await linkedin_settings.stop_if_out_of_date(session, actor.user_id)
     # Not a fit or rejected (fit_hold): nothing goes to them, so it isn't approved at all. Pause or end the campaign instead.
-    if reason := await fit_hold.note_of(session, draft.enrollment_id) or _approvable(draft, await session.get(ProspectRecord, draft.contact_id)) or await _reads_right(session, draft, now):
+    past = draft.enrollment_id in await stops.past_optout(session, [draft.enrollment_id])
+    if reason := await fit_hold.note_of(session, draft.enrollment_id) or _approvable(draft, await session.get(ProspectRecord, draft.contact_id), past) or await _reads_right(session, draft, now):
         raise Unprocessable(reason)
     await _approve(session, actor, draft, now)
     card = await _card(session, draft)
@@ -163,7 +164,8 @@ async def bulk_approve(session: AsyncSession, actor: Actor, body: BulkApprove, n
     approved = 0
     skipped = []
     for draft in drafts:
-        reason = "Open it first." if draft.opened_at is None else await fit_hold.note_of(session, draft.enrollment_id) or _approvable(draft, await session.get(ProspectRecord, draft.contact_id)) or await _reads_right(session, draft, now)
+        past = draft.enrollment_id in await stops.past_optout(session, [draft.enrollment_id])
+        reason = "Open it first." if draft.opened_at is None else await fit_hold.note_of(session, draft.enrollment_id) or _approvable(draft, await session.get(ProspectRecord, draft.contact_id), past) or await _reads_right(session, draft, now)
         if reason:
             skipped.append(BulkSkipped(id=draft.id, reason=reason))
             continue

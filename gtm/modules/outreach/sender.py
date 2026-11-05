@@ -24,7 +24,7 @@ from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord
 from gtm.modules.outreach.placing import PERSONAL, last_sent, plan, sticky_inbox  # noqa: F401  callers reach these through the sender
 from gtm.modules.outreach.vocabulary import BOUNCE_HOLD, CLAIM_STALE_MINUTES, ELSEWHERE_HOLD, GRADE_HOLD, INBOX_ACTIVE, INBOX_WARMING, MAX_LINKS, MAX_SEND_ATTEMPTS, REPLY_EMAIL, SEND_GAP_MINUTES, link_count
 from gtm.modules.prospects.models import ProspectRecord
-from gtm.modules.sequences import engine, rules, sending, timing
+from gtm.modules.sequences import engine, rules, sending, stops, timing
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, SequenceRecord
 from gtm.modules.sequences.vocabulary import outreach_settings
 from gtm.platform.identity import UserRecord
@@ -113,7 +113,7 @@ async def _prepare(session: AsyncSession, inbox: OutreachInboxRecord | own_mailb
         await engine.end(session, enrollment, reason, now=now)
         return None
     contact = await session.get(ProspectRecord, draft.contact_id)
-    if contact is None or not rules.can_be_emailed(contact):
+    if contact is None or not rules.can_be_emailed(contact, enrollment.id in await stops.past_optout(session, [enrollment.id])):
         status = contact.email_status if contact is not None else None
         _hold(draft, BOUNCE_HOLD if status == "bounced" else ELSEWHERE_HOLD if status == rules.EMAIL_ELSEWHERE else GRADE_HOLD, now)
         return None
@@ -139,8 +139,8 @@ async def _prepare(session: AsyncSession, inbox: OutreachInboxRecord | own_mailb
         return None
     owner = await session.get(UserRecord, inbox.user_id)
     checked = draft_check.check_words(words, draft.channel, contact.first_name, owner.name if owner else None, signed=bool(inbox.signature))
-    if stops := (checked.stops if draft.edited else checked.stops_after_fix):
-        _back_to_the_rep(draft, stops[0], now)
+    if problems := (checked.stops if draft.edited else checked.stops_after_fix):
+        _back_to_the_rep(draft, problems[0], now)
         return None
     if not draft.edited:
         words = draft.body = draft.generated_body = checked.text

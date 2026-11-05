@@ -4,8 +4,15 @@ import type { EnrollCheck } from "@/shared/api/generated/model";
 import { Button, Field, Input, Tag } from "@/shared/ui";
 import { people } from "./labels";
 
-// The judgement calls an AE or admin can make, in the words of the rule that held them back.
+// The judgement calls an AE, SDR or admin can make, in the words of the rule that held them back. The first few are a person's or an account's own
+// "no", which only the account's AE or SDR (or an admin) can go past.
 const GROUPS: Record<string, string> = {
+  do_not_contact: "Marked do not contact",
+  unsubscribed: "Opted out of email",
+  not_interested: "Marked not interested",
+  replied: "Already replied",
+  meeting_booked: "A meeting is booked",
+  account_dnd: "Their account is marked do not contact",
   cooldown: "In cool-down",
   replied_well: "Replied well recently",
   teammate: "Contacted by a teammate",
@@ -18,9 +25,11 @@ const GROUPS: Record<string, string> = {
   ceo: "A CEO: add them on their own",
 };
 const MIN_REASON = 5;
+const OPT_OUTS = ["do_not_contact", "unsubscribed", "account_dnd"];
+const THEIR_NO = [...OPT_OUTS, "not_interested", "replied", "meeting_booked"];
 const firstBlocker = (row: EnrollCheck) => row.blockers?.[0];
 
-function Reason({ count, onSave, onCancel }: { count: number; onSave: (reason: string) => void; onCancel: () => void }) {
+function Reason({ count, optOut, onSave, onCancel }: { count: number; optOut: boolean; onSave: (reason: string) => void; onCancel: () => void }) {
   const [reason, setReason] = useState("");
   const ready = reason.trim().length >= MIN_REASON;
   return (
@@ -31,7 +40,7 @@ function Reason({ count, onSave, onCancel }: { count: number; onSave: (reason: s
         if (ready) onSave(reason.trim());
       }}
     >
-      <Field label={`Why should ${count === 1 ? "they" : `these ${count}`} join anyway?`} hint="It goes on their timeline and in the access log, with your name. They only join: every email still waits for a rep's approval.">
+      <Field label={`Why should ${count === 1 ? "they" : `these ${count}`} join anyway?`} hint={`It goes on their timeline and in the access log, with your name${optOut ? " and what they opted out of" : ""}. They only join: every email still waits for a rep's approval.`}>
         <Input autoFocus value={reason} maxLength={300} onChange={(event) => setReason(event.target.value)} placeholder="Spoke to Sam, who's handed this over" />
       </Field>
       <div className="flex justify-end gap-1">
@@ -82,7 +91,9 @@ export function EnrollBlockers({ rows, overrides, onOverride, onUndo }: Props) {
                 </Button>
               ) : null}
             </div>
-            {anyone ? null : <p className="text-xs text-fg-muted">Only their AE or an admin can override this.</p>}
+            {anyone ? null : (
+              <p className="text-xs text-fg-muted">{THEIR_NO.includes(key) ? "Only the account's AE or SDR, or an admin, can add them past this." : "Only their AE, their SDR or an admin can override this."}</p>
+            )}
             <ul className="mt-1">
               {group.map((row) => {
                 const why = row.can_override ? overrides[row.prospect_id] : undefined;
@@ -116,6 +127,7 @@ export function EnrollBlockers({ rows, overrides, onOverride, onUndo }: Props) {
               <Reason
                 key={asking.ids.join()}
                 count={asking.ids.length}
+                optOut={OPT_OUTS.includes(key)}
                 onCancel={() => setAsking(null)}
                 onSave={(reason) => {
                   onOverride(asking.ids, reason);

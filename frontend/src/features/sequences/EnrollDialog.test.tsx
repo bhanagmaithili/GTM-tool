@@ -165,7 +165,7 @@ describe("EnrollDialog", () => {
     await openOn([held("p1", "Jordan Vale", false), FINE]);
 
     expect(screen.getByText("· Sam Rivera contacted them on 12 Oct.")).toBeInTheDocument();
-    expect(screen.getByText("Only their AE or an admin can override this.")).toBeInTheDocument();
+    expect(screen.getByText("Only their AE, their SDR or an admin can override this.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Override/ })).not.toBeInTheDocument();
   });
 
@@ -174,6 +174,20 @@ describe("EnrollDialog", () => {
 
     expect(screen.getByRole("region", { name: "Can't be added" })).toHaveTextContent("Jordan Vale · Marked do not contact.");
     expect(screen.queryByRole("button", { name: /^Override/ })).not.toBeInTheDocument();
-    expect(screen.queryByText("Only their AE or an admin can override this.")).not.toBeInTheDocument();
+    expect(screen.queryByText("Only their AE, their SDR or an admin can override this.")).not.toBeInTheDocument();
+  });
+
+  it("shows a do not contact with what was recorded, and asks for a reason that names the opt-out", async () => {
+    await openOn([held("p1", "Pat Lee", true, ["do_not_contact"], "Marked do not contact on 12 Oct: Opted out by replying: please stop."), FINE]);
+
+    expect(screen.getByRole("region", { name: "Marked do not contact" })).toHaveTextContent("Pat Lee · Marked do not contact on 12 Oct: Opted out by replying: please stop.");
+    fireEvent.click(screen.getByRole("button", { name: "Override" }));
+    expect(screen.getByText(/and what they opted out of/)).toBeInTheDocument();
+  });
+
+  it("says only the account's AE or SDR can go past a no", async () => {
+    await openOn([held("p1", "Pat Lee", false, ["do_not_contact"], "Marked do not contact."), FINE]);
+
+    expect(screen.getByText("Only the account's AE or SDR, or an admin, can add them past this.")).toBeInTheDocument();
   });
 });

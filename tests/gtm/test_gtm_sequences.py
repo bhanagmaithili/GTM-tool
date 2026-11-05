@@ -581,7 +581,7 @@ async def test_an_admin_sending_as_the_sdr_isnt_stopped_by_that_sdrs_own_recent_
     admin = bearer(token_for(await make_user(db_session, role="admin"), "admin"))
     sequence_id = await live(api, admin, [CALL])
     prospect = await make_prospect(db_session, await make_account(db_session, sdr_id=sdr), sdr_id=sdr)
-    await add_activity(db_session, contact_id=prospect, type="call", created_by_id=sdr, created_at=datetime.utcnow() - timedelta(days=3))
+    await add_activity(db_session, contact_id=prospect, type="call", call_outcome="connected", created_by_id=sdr, created_at=datetime.utcnow() - timedelta(days=3))
 
     async def check(**body) -> dict:
         return (await api.post(f"/api/v2/sequences/{sequence_id}/enroll/check", json={"prospect_ids": [str(prospect)], **body}, headers=admin)).json()[0]
@@ -589,7 +589,7 @@ async def test_an_admin_sending_as_the_sdr_isnt_stopped_by_that_sdrs_own_recent_
     assert (await check())["ok"] is True  # it sends from Mahesh, who made the call
     assert (await check(send_as="owner"))["ok"] is True
     mine = await check(send_as="me")  # from the admin's own mailbox, Mahesh's call is a teammate's
-    assert mine["ok"] is False and mine["reason"].startswith("Mahesh Rao contacted them on")
+    assert mine["ok"] is False and mine["reason"].startswith("Mahesh Rao spoke to them on")
     refused = (await api.post(f"/api/v2/sequences/{sequence_id}/enroll", json={"prospect_ids": [str(prospect)], "send_as": "me"}, headers=admin)).json()
     assert refused["enrolled"] == 0
     enrolled = (await api.post(f"/api/v2/sequences/{sequence_id}/enroll", json={"prospect_ids": [str(prospect)]}, headers=admin)).json()
