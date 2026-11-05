@@ -7,7 +7,7 @@ clearly an account's, or the admin was on it.
 from __future__ import annotations
 
 import uuid
-from datetime import date, timedelta
+from datetime import date, timedelta, timezone
 
 from fastapi import APIRouter, Query
 from pydantic import BaseModel
@@ -20,6 +20,7 @@ from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Forbidden, NotFound, Unprocessable
 from gtm.platform.identity import UserRecord
+from gtm.platform.types import utc_now_naive
 
 router = APIRouter(prefix="/timeline", tags=["timeline"])
 
@@ -64,6 +65,7 @@ async def get_rep_timeline(
     kind: KindFilter = [],
     from_date: date | None = Query(None, alias="from", description="First day, in the workspace's timezone."),
     to_date: date | None = Query(None, alias="to", description="Last day, in the workspace's timezone."),
+    last_days: int | None = Query(None, ge=1, le=366, description="Today and the days before it, this many in all (1 is today), in the workspace's timezone; instead of from."),
     q: str | None = Query(None, max_length=200, description="Words in the person's name or email, the account, a subject, or the text."),
     account_id: uuid.UUID | None = Query(None, description="Only what was on this account."),
 ) -> TimelinePage:
@@ -80,6 +82,8 @@ async def get_rep_timeline(
     a, m = _activities, _meetings
     meetings_at = func.coalesce(m.c.scheduled_at, m.c.created_at)
     tz = window.zone(await window.analytics_settings(session))
+    if last_days and not from_date:
+        from_date = utc_now_naive().replace(tzinfo=timezone.utc).astimezone(tz).date() - timedelta(days=last_days - 1)
     only_a, only_m = [], []
     if from_date:
         only_a.append(a.c.created_at >= window.midnight(from_date, tz))

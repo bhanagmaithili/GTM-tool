@@ -26,6 +26,10 @@ from?: string | null;
  */
 to?: string | null;
 /**
+ * Today and the days before it, this many in all (1 is today), in the workspace's timezone; instead of from.
+ */
+last_days?: number | null;
+/**
  * Words in the person's name or email, the account, a subject, or the text.
  */
 q?: string | null;

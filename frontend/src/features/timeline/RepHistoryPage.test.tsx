@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { TooltipProvider } from "@/shared/ui";
 import { RepHistoryPage } from "./RepHistoryPage";
-import { rangeDays } from "./repHistoryRange";
+import { rangeParams } from "./repHistoryRange";
 
 const me = { data: { id: "me-1", is_admin: false } };
 const getRepTimeline = vi.fn();
@@ -82,7 +82,7 @@ describe("Activity history", () => {
     renderPage();
     await screen.findByText("Call · answered");
     expect(screen.getByRole("radio", { name: "Today" })).toHaveAttribute("aria-checked", "true");
-    expect(getRepTimeline.mock.calls[0][1]).toMatchObject({ from: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) });
+    expect(getRepTimeline.mock.calls[0][1]).toMatchObject({ last_days: 1 });
     await userEvent.type(screen.getByLabelText("Search history"), "Priya");
     await waitFor(() => expect(getRepTimeline).toHaveBeenLastCalledWith("me-1", expect.objectContaining({ q: "Priya" }), expect.anything()));
     await waitFor(() => expect(location).toContain("q=Priya"));
@@ -91,20 +91,19 @@ describe("Activity history", () => {
   it("narrows to the account in the address, and clears it", async () => {
     renderPage("/activity-history?account=acc-1&account_name=Acme&range=all");
     await screen.findByText("Call · answered");
-    expect(getRepTimeline.mock.calls[0][1]).toMatchObject({ account_id: "acc-1", from: undefined });
+    expect(getRepTimeline.mock.calls[0][1]).toMatchObject({ account_id: "acc-1" });
+    expect(getRepTimeline.mock.calls[0][1]).not.toHaveProperty("last_days");
     await userEvent.click(screen.getByRole("button", { name: "All accounts" }));
     await waitFor(() => expect(location).not.toContain("account="));
   });
 });
 
-describe("rangeDays", () => {
-  // 5 Nov 2026, 06:00 UTC is still 4 Nov in Pacific.
-  const now = new Date("2026-11-05T06:00:00Z");
-  it("counts days in Pacific", () => {
-    expect(rangeDays("today", null, null, now)).toEqual({ from: "2026-11-04", to: null });
-    expect(rangeDays("3d", null, null, now)).toEqual({ from: "2026-11-02", to: null });
-    expect(rangeDays("7d", null, null, now)).toEqual({ from: "2026-10-29", to: null });
-    expect(rangeDays("all", null, null, now)).toEqual({ from: null, to: null });
-    expect(rangeDays("custom", "2026-09-01", "2026-09-30", now)).toEqual({ from: "2026-09-01", to: "2026-09-30" });
+describe("rangeParams", () => {
+  it("leaves the days to the server, except a custom range", () => {
+    expect(rangeParams("today", null, null)).toEqual({ last_days: 1 });
+    expect(rangeParams("3d", null, null)).toEqual({ last_days: 3 });
+    expect(rangeParams("7d", null, null)).toEqual({ last_days: 7 });
+    expect(rangeParams("all", null, null)).toEqual({});
+    expect(rangeParams("custom", "2026-09-01", "2026-09-30")).toEqual({ from: "2026-09-01", to: "2026-09-30" });
   });
 });

@@ -81,6 +81,11 @@ async def test_kinds_and_days_narrow_it(api, db_session):
     assert _titles(await _history(api, p, "john", "john", **{"from": "2026-11-03", "to": "2026-11-03"})) == ["Call · answered"]
     assert _titles(await _history(api, p, "john", "john", **{"from": "2026-11-04"})) == ["Next steps"]
     assert _titles(await _history(api, p, "john", "john", kind="email")) == ["Next steps"]
+    # "Today" and "Last 3 days" are the workspace's days, worked out by the server.
+    await add_activity(db_session, type="note", content="Just now", created_by_id=p["john"])
+    await db_session.commit()
+    today = _titles(await _history(api, p, "john", "john", last_days=1))
+    assert today[0] == "Note" and "Call · answered" not in today  # the call was on 3 Nov, Pacific
     assert _titles(await _history(api, p, "john", "john", kind="meeting")) == []
     assert (await _history(api, p, "john", "john", **{"from": "2026-11-04", "to": "2026-11-03"})).status_code == 422
 

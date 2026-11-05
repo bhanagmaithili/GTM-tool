@@ -9,7 +9,7 @@ import { useMe } from "@/shared/session/me";
 import { Button, Field, IconMark, Input, Page, PageHeader, SearchInput, Segmented, Select, Skeleton, Toolbar } from "@/shared/ui";
 
 import { Timeline, type TimelineKind } from "./Timeline";
-import { DEFAULT_RANGE, rangeDays, RANGES, type Range } from "./repHistoryRange";
+import { DEFAULT_RANGE, rangeParams, RANGES, type Range } from "./repHistoryRange";
 
 /** A rep's own history of what they did, by kind, account, words and day. Admins open anyone's; mail and meetings follow the privacy rule. */
 export function RepHistoryPage() {
@@ -19,7 +19,7 @@ export function RepHistoryPage() {
   const reps = useListReps({ query: { enabled: isAdmin } });
   const rep = (isAdmin && params.get("rep")) || me.data?.id;
   const range = RANGES.find((option) => option.value === params.get("range"))?.value ?? DEFAULT_RANGE;
-  const days = rangeDays(range, params.get("from"), params.get("to"));
+  const days = rangeParams(range, params.get("from"), params.get("to"));
   const kinds = params.getAll("kind") as TimelineKind[];
   const accountId = params.get("account");
   const account = accountId ? { id: accountId, name: params.get("account_name") || "This account" } : null;
@@ -110,11 +110,11 @@ export function RepHistoryPage() {
         {rep ? (
           <Timeline
             key={rep}
-            queryKey={[...getGetRepTimelineQueryKey(rep), days.from, days.to, accountId, words]}
+            queryKey={[...getGetRepTimelineQueryKey(rep), days, accountId, words]}
             fetchPage={(cursor, picked, signal) =>
               getRepTimeline(
                 rep,
-                { cursor, kind: picked.length ? picked : undefined, from: days.from ?? undefined, to: days.to ?? undefined, q: words || undefined, account_id: accountId ?? undefined },
+                { cursor, kind: picked.length ? picked : undefined, ...days, q: words || undefined, account_id: accountId ?? undefined },
                 { signal },
               )
             }

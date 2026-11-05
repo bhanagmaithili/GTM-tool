@@ -80478,6 +80478,26 @@
             }
           },
           {
+            "description": "Today and the days before it, this many in all (1 is today), in the workspace's timezone; instead of from.",
+            "in": "query",
+            "name": "last_days",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 366,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Today and the days before it, this many in all (1 is today), in the workspace's timezone; instead of from.",
+              "title": "Last Days"
+            }
+          },
+          {
             "description": "Words in the person's name or email, the account, a subject, or the text.",
             "in": "query",
             "name": "q",
