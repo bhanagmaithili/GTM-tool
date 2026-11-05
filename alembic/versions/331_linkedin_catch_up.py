@@ -1,6 +1,6 @@
 """LinkedIn catch-up for Watchtower 0.3.9: what a rep's reads brought in, and a key so the same message is never counted twice (Rakesh, 5 Nov).
 
-Revision ID: 328
+Revision ID: 331
 Revises: 327
 Create Date: 2026-11-05
 
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects.postgresql import UUID
 
-revision = "328"
+revision = "331"
 down_revision = "327"
 branch_labels = None
 depends_on = None
