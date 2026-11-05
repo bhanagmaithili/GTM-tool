@@ -27,6 +27,7 @@ class AccountHit:
     id: uuid.UUID
     domain: str
     owned: bool
+    has_ae: bool = False
     by_name: bool = False
 
 
@@ -45,7 +46,7 @@ class Accounts:
             key = normalize_name(value) if value else ""
             if key and key in self.by_name:
                 hit = self.by_name[key]
-                return AccountHit(hit.id, hit.domain, hit.owned, by_name=True) if hit else None
+                return AccountHit(hit.id, hit.domain, hit.owned, hit.has_ae, by_name=True) if hit else None
         return None
 
 
@@ -74,7 +75,7 @@ async def load_accounts(session: AsyncSession) -> Accounts:
     )).all()  # fmt: skip
     accounts = Accounts()
     for row in rows:
-        hit = AccountHit(row.id, root_domain(row.domain), owned=bool(row.assigned_to_id or row.sdr_id))
+        hit = AccountHit(row.id, root_domain(row.domain), owned=bool(row.assigned_to_id or row.sdr_id), has_ae=row.assigned_to_id is not None)
         for domain in {hit.domain, *(root_domain(alias) for alias in _aliases(row.additional_domains))}:
             _put(accounts.by_domain, domain, hit)
         _put(accounts.by_name, normalize_name(row.name) if row.name else "", hit)

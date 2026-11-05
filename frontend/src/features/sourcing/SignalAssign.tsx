@@ -15,7 +15,8 @@ export function AssignSignal({ row, tour, onDone }: { row: TriageRow; tour?: str
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [ae, setAe] = useState(row.suggested_ae?.id ?? "");
-  const [sdr, setSdr] = useState(row.suggested_sdr?.id ?? "");
+  // An account that has an SDR keeps them unless Annie changes it; the AE is the one she's here for (Rakesh, 5 Nov).
+  const [sdr, setSdr] = useState(row.sdr?.id ?? row.suggested_sdr?.id ?? "");
   const people = (team ?? []).filter(canOwn);
   const go = async () => {
     setBusy(true);
@@ -56,7 +57,7 @@ export function AssignSignal({ row, tour, onDone }: { row: TriageRow; tour?: str
             {people.map((person) => (
               <option key={person.id} value={person.id}>
                 {person.name}
-                {person.id === row.suggested_sdr?.id ? " (suggested)" : ""}
+                {person.id === row.sdr?.id ? " (the account's)" : person.id === row.suggested_sdr?.id ? " (suggested)" : ""}
               </option>
             ))}
           </Select>

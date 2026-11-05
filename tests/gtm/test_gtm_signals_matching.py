@@ -138,3 +138,40 @@ async def test_a_signal_at_an_account_nobody_owns_nudges_nobody(db_session):
     account = await make_account(db_session, name="Acme", domain="acme.com")
     await sent(db_session, alert())
     assert await nudge_tasks(db_session, account) == []
+
+
+async def test_an_account_with_an_sdr_but_no_ae_waits_for_annie_and_its_sdr_is_still_nudged(db_session):
+    ae, sdr = await make_user(db_session, role="ae", name="Pravalika"), await make_user(db_session, role="sdr", name="Sandeep")
+    account = await make_account(db_session, name="Acme", domain="acme.com", sdr_id=sdr)
+
+    result = await sent(db_session, alert())
+
+    signal = await one(db_session)
+    assert (signal.triage, signal.company_id, result.unmatched) == ("unmatched", account, 1)  # Rakesh, 5 Nov: only an AE takes it off the list
+    [task] = await nudge_tasks(db_session, account)
+    assert task.assigned_to_id == sdr  # nothing lost meanwhile
+    [row] = (await triage.listed(db_session, "unmatched", 50, 0, NOW)).items
+    assert (row.ae, row.sdr.name, row.suggested_ae.name, row.suggested_sdr.name) == (None, "Sandeep", "Pravalika", "Sandeep")  # the account's SDR, the AE suggested
+
+    await triage.assign(db_session, signal.id, None, sdr, "Annie", NOW)
+    assert (await one(db_session)).triage == "unmatched"  # an SDR alone doesn't take it off
+    await triage.assign(db_session, signal.id, ae, sdr, "Annie", NOW)
+    assert (await one(db_session)).triage is None
+
+
+async def test_the_rematch_tool_leaves_sdr_only_accounts_for_annie(db_session):
+    sdr = await make_user(db_session, role="sdr", name="Sandeep")
+    account = await make_account(db_session, name="Halfowned", domain="halfowned.com", sdr_id=sdr)
+    await sent(db_session, alert(key="h", company="Halfowned"))
+    await db_session.execute(update(IntentSignalRecord).values(triage="unmatched", company_id=None, domain=None))
+    await db_session.execute(text("DELETE FROM tasks"))
+    await db_session.commit()
+
+    _, lines = await rematch.run(db_session, apply_it=False)
+    assert "  to owners: 0" in lines and "  needs an AE (stays for Annie): 1" in lines and "    Halfowned (SDR Sandeep): 1 signal" in lines
+
+    await rematch.run(db_session, apply_it=True)
+
+    signal = await one(db_session)
+    assert (signal.triage, signal.company_id) == ("unmatched", account)
+    assert [row.assigned_to_id for row in await nudge_tasks(db_session, account)] == [sdr]
