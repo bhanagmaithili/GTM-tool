@@ -1,6 +1,7 @@
 """Who an account could go to, when someone is choosing its AE or SDR: its owner if still on the team, else the AE or SDR with
 the fewest live accounts. An SDR goes first to the one who most often works with the chosen AE. Each suggestion counts, so a
-list shares out evenly. Only a suggestion: the person choosing decides.
+list shares out evenly. Someone set not to take new accounts (Settings > Team) is never suggested. Only a suggestion: the person
+choosing decides.
 """
 from __future__ import annotations
 
@@ -45,9 +46,9 @@ def _live():
 
 
 async def suggester(session: AsyncSession, *, sdr: bool) -> Suggester:
-    """For the AE slot (``sdr`` False) or the SDR slot: active people of that role, and how many live accounts each has."""
+    """For the AE slot (``sdr`` False) or the SDR slot: active people of that role taking new accounts, and how many live accounts each has."""
     roles = ("sdr",) if sdr else ("ae",)
-    people = dict((await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.role.in_(roles), UserRecord.is_active.is_(True)))).tuples().all())
+    people = dict((await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.role.in_(roles), UserRecord.is_active.is_(True), UserRecord.takes_new_accounts.is_(True)))).tuples().all())
     slot = AccountRecord.sdr_id if sdr else AccountRecord.assigned_to_id
     load = Counter(dict((await session.execute(select(slot, func.count()).where(slot.in_(list(people)), *_live()).group_by(slot))).tuples().all())) if people else Counter()
     pairs: Counter = Counter()

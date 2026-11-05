@@ -15,6 +15,8 @@ export interface TeamUser {
   avatar_url: string | null;
   role: Role;
   is_active: boolean;
+  /** Off: never suggested for a new account; what they own stays theirs. Admins and the Head of Sales change it. */
+  takes_new_accounts: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -34,7 +36,7 @@ export function createUser(data: { email: string; name: string; role: Role }) {
   return apiFetch<TeamUser>("/api/v1/auth/users", { method: "POST", body: JSON.stringify(data) });
 }
 
-export function updateUser(userId: string, data: { name?: string; role?: Role; is_active?: boolean }) {
+export function updateUser(userId: string, data: { name?: string; role?: Role; is_active?: boolean; takes_new_accounts?: boolean }) {
   return apiFetch<TeamUser>(`/api/v1/auth/users/${userId}`, { method: "PATCH", body: JSON.stringify(data) });
 }
 

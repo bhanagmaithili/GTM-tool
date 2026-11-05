@@ -8,6 +8,8 @@ Which: every signal still in Unmatched. Each comes out as one of:
   to owners      an account with an AE. --apply puts it on the account and off the list; one captured in the last 7 days
                  also nudges the AE and SDR in My day and makes their Engage on LinkedIn items, as a new signal would. Older ones only go
                  on the account's timeline.
+  AE has left    an account whose AE was deactivated (Rakesh, 5 Nov). --apply puts it on the account and it stays on the list for
+                 Annie to assign a new AE, with one suggested; a SDR still on it is nudged as below.
   needs an AE    an account with an SDR but no AE (Rakesh, 5 Nov). --apply puts it on the account and it stays on the list for Annie to
                  assign an AE; one from the last 7 days still nudges the SDR in My day.
   no owner       an account nobody owns. --apply puts it on the account; it stays on the list, for Rakesh and Annie to assign.
@@ -41,8 +43,9 @@ from gtm.platform.identity import UserRecord
 from gtm.platform.types import utc_now_naive
 
 _s = IntentSignalRecord
-TO_OWNERS, NEEDS_AE, NO_OWNER, NOT_IN_CRM, SHARED, DO_NOT_TARGET = "to owners", "needs an AE (stays for Annie)", "no owner", "not in the CRM", "shared name", "do not target"
-ON_ACCOUNT = (TO_OWNERS, NEEDS_AE, NO_OWNER)
+TO_OWNERS, AE_LEFT, NEEDS_AE, NO_OWNER = "to owners", "AE has left (stays for Annie)", "needs an AE (stays for Annie)", "no owner"
+NOT_IN_CRM, SHARED, DO_NOT_TARGET = "not in the CRM", "shared name", "do not target"
+ON_ACCOUNT = (TO_OWNERS, AE_LEFT, NEEDS_AE, NO_OWNER)
 
 
 @dataclass
@@ -70,7 +73,7 @@ async def find(session: Any) -> list[Match]:
             shared = _shared(signal, shared_domains, shared_names)
             found.append(Match(signal.id, company, SHARED if shared else NOT_IN_CRM))
             continue
-        found.append(Match(signal.id, company, TO_OWNERS if hit.has_ae else NEEDS_AE if hit.owned else NO_OWNER, hit.id, by_name=hit.by_name))
+        found.append(Match(signal.id, company, TO_OWNERS if hit.has_ae else AE_LEFT if hit.ae_left else NEEDS_AE if hit.owned else NO_OWNER, hit.id, by_name=hit.by_name))
     ids = {item.account_id for item in found if item.account_id}
     excluded = await excluded_companies(session, ids)
     rows = {row.id: row for row in (await session.execute(select(AccountRecord.id, AccountRecord.name, AccountRecord.assigned_to_id, AccountRecord.sdr_id).where(AccountRecord.id.in_(ids)))).all()} if ids else {}
@@ -106,15 +109,18 @@ async def apply(session: Any, found: list[Match]) -> int:
 def report(found: list[Match], *, applied: bool) -> list[str]:
     counts = Counter(item.outcome for item in found)
     owned = [item for item in found if item.outcome == TO_OWNERS]
+    ae_left = [item for item in found if item.outcome == AE_LEFT]
     needs_ae = [item for item in found if item.outcome == NEEDS_AE]
     unowned = [item for item in found if item.outcome == NO_OWNER]
-    placed = owned + needs_ae + unowned
+    placed = owned + ae_left + needs_ae + unowned
     lines = [
         f"Signals waiting in Unmatched ({'applied' if applied else 'dry run, nothing changed'}): {len(found)}",
-        *(f"  {outcome}: {counts[outcome]}" for outcome in (TO_OWNERS, NEEDS_AE, NO_OWNER, NOT_IN_CRM, SHARED, DO_NOT_TARGET)),
-        f"  By name only (no domain), of to owners, needs an AE and no owner: {sum(item.by_name for item in placed)} of {len(placed)}",
+        *(f"  {outcome}: {counts[outcome]}" for outcome in (TO_OWNERS, AE_LEFT, NEEDS_AE, NO_OWNER, NOT_IN_CRM, SHARED, DO_NOT_TARGET)),
+        f"  By name only (no domain), of every one placed on an account: {sum(item.by_name for item in placed)} of {len(placed)}",
         "  To owners, by AE:",
         *(f"    {ae}: {count}" for ae, count in sorted(Counter(item.ae for item in owned).items())),
+        "  AE has left, by account (Annie assigns a new AE):",
+        *(f"    {account} (was {ae}): {count} signal{'s' if count != 1 else ''}" for (account, ae), count in sorted(Counter((item.account, item.ae) for item in ae_left).items())),
         "  Needs an AE, by account (its SDR is nudged; Annie assigns the AE):",
         *(f"    {account} (SDR {sdr}): {count} signal{'s' if count != 1 else ''}" for (account, sdr), count in sorted(Counter((item.account, item.sdr) for item in needs_ae).items())),
         "  No owner, by account (for Rakesh):",

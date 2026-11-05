@@ -29,6 +29,7 @@ interface Props {
   onRole: (role: Role) => void;
   onActive: (active: boolean) => void;
   onAnalytics: (on: boolean) => void;
+  onTakesNew: (on: boolean) => void;
   onDelete: () => void;
 }
 
@@ -42,7 +43,7 @@ function lockedBecause(user: TeamUser, rules: RowRules): string | null {
 }
 
 /** One member: who they are, their role and status, and where they count. */
-export function MemberRow({ user, rules, pod, presence, inAnalytics, busy, onRole, onActive, onAnalytics, onDelete }: Props) {
+export function MemberRow({ user, rules, pod, presence, inAnalytics, busy, onRole, onActive, onAnalytics, onTakesNew, onDelete }: Props) {
   const locked = lockedBecause(user, rules);
   const editable = rules.canManage && !locked;
   const alwaysCounted = user.role === "ae" || user.role === "sdr";
@@ -90,7 +91,15 @@ export function MemberRow({ user, rules, pod, presence, inAnalytics, busy, onRol
         )}
       </div>
       <span className="w-24 text-xs text-fg-muted">{pod ?? "No pod"}</span>
-      <div className="flex w-32 items-center gap-2 text-xs text-fg-muted">
+      <div className="flex w-32 flex-col gap-1.5 text-xs text-fg-muted">
+        {alwaysCounted ? (
+          <Tooltip content="Off: never suggested for a new account in the Backlog, Signals or Older accounts. What they own stays theirs.">
+            <span className="flex items-center gap-2">
+              <Switch label={`${user.name} takes new accounts`} checked={user.takes_new_accounts} disabled={!rules.isAdmin || !user.is_active || busy} onChange={onTakesNew} />
+              New accounts
+            </span>
+          </Tooltip>
+        ) : null}
         {inAnalytics === null ? null : (
           <Tooltip content={alwaysCounted ? "AEs and SDRs always count in Sales Analytics" : "Count their activity in Sales Analytics' rows and drill-downs"}>
             <span className="flex items-center gap-2">

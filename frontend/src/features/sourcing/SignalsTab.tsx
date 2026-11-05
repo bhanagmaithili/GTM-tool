@@ -11,6 +11,14 @@ import { addAsAccount } from "./addAsAccount";
 import { AssignSignal, NudgeOwners } from "./SignalAssign";
 
 const PAGE = 50;
+// Why a row waits: only an active AE takes a signal off Unmatched (Rakesh, 5 Nov).
+const OWNER_STATE: Record<NonNullable<TriageRow["owner_state"]>, string> = {
+  not_in_crm: "Not in the CRM",
+  no_owner: "No owner",
+  no_ae: "No AE",
+  ae_left: "AE has left",
+  has_ae: "Has an AE, being sent",
+};
 const EMPTY: Record<ListSignalTriageWhich, { title: string; description: string }> = {
   candidate: { title: "No new account candidates", description: "People Signado hears from, at companies nobody's watching yet, show up here. They never go to research by themselves." },
   unmatched: { title: "Nothing unmatched", description: "Sales Navigator alerts at an account with no AE, or a company we don't have, wait here. Ones at an account with an AE go straight to its AE and SDR." },
@@ -74,7 +82,11 @@ export function SignalsTab() {
         <span className="flex max-w-48 flex-col">
           <span className="truncate">{row.account_name ?? row.company_name ?? "Not named"}</span>
           {row.domain ? <span className="truncate text-xs text-fg-muted">{row.domain}</span> : null}
-          {which !== "sent" ? <span className="text-xs text-fg-muted">{!row.company_id ? "Not in the CRM" : row.sdr ? "No AE" : "No owner"}</span> : null}
+          {which !== "sent" ? (
+            <span className="text-xs text-fg-muted">
+              {[OWNER_STATE[row.owner_state ?? (row.company_id ? "no_owner" : "not_in_crm")], row.sdr_left ? "SDR has left" : null].filter(Boolean).join(" · ")}
+            </span>
+          ) : null}
         </span>
       ),
     },

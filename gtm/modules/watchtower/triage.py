@@ -3,6 +3,7 @@ AE and SDR to assign, and what Annie assigned this week, where she can nudge the
 from __future__ import annotations
 
 import uuid
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Literal
 
@@ -17,8 +18,9 @@ from gtm.modules.linkedin_watch import salesnav_items
 from gtm.modules.sourcing import owner_suggestions
 from gtm.modules.sourcing.names import root_domain
 from gtm.modules.watchtower import nudges
+from gtm.modules.watchtower.accounts_match import load_accounts
 from gtm.modules.watchtower.matching import excluded_companies
-from gtm.modules.watchtower.schemas import Attached, Nudged, TriagePage, TriageRow
+from gtm.modules.watchtower.schemas import Attached, Nudged, OwnerState, TriagePage, TriageRow
 from gtm.modules.watchtower.signado import crm_company
 from gtm.platform import workspace
 from gtm.platform.errors import Conflict, NotFound, Unprocessable
@@ -40,7 +42,7 @@ _bell = table(
 
 def _sent(now: datetime):
     """What went to an account's owners in the last 7 days: matched as it came in, or assigned from the list."""
-    owned = select(_a.id).where(_a.deleted_at.is_(None), _a.assigned_to_id.is_not(None))
+    owned = select(_a.id).where(_a.deleted_at.is_(None), _a.assigned_to_id.in_(select(UserRecord.id).where(UserRecord.is_active.is_(True))))
     came_in = and_(_s.source.in_(("salesnav", "signado")), _s.created_at >= now - SENT_FOR, _s.company_id.in_(owned))
     return (_s.triage.is_(None), or_(came_in, _s.extra["assigned_at"].astext >= (now - SENT_FOR).isoformat()))
 
@@ -50,27 +52,57 @@ async def listed(session: AsyncSession, which: TriageList, limit: int, offset: i
     sent = int(await session.scalar(select(func.count()).select_from(_s).where(*_sent(now))) or 0)
     where = _sent(now) if which == "sent" else (_s.triage == which,)
     rows = (await session.scalars(select(_s).where(*where).order_by(_s.created_at.desc(), _s.id).limit(limit).offset(offset))).all()
-    accounts = {row.id: row for row in (await session.execute(select(_a.id, _a.name, _a.assigned_to_id, _a.sdr_id).where(_a.id.in_({row.company_id for row in rows if row.company_id})))).all()}
+    # A waiting row from before the account matching (or before its account was added) is shown on the account it names, as Assign
+    # will place it: "Not in the CRM" only when no account matches (Rakesh, 5 Nov).
+    found = await _named_accounts(session, [row for row in rows if row.company_id is None and row.triage in WAITING])
+    company_of = {row.id: row.company_id or found.get(row.id) for row in rows}
+    accounts = {row.id: row for row in (await session.execute(select(_a.id, _a.name, _a.assigned_to_id, _a.sdr_id).where(_a.id.in_({cid for cid in company_of.values() if cid})))).all()}
     wanted = {who for row in accounts.values() for who in (row.assigned_to_id, row.sdr_id) if who} | {who for row in rows for who in planned(row) if who}
-    people = dict((await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_(wanted)))).tuples().all())
+    people = {row.id: row for row in (await session.execute(select(UserRecord.id, UserRecord.name, UserRecord.is_active).where(UserRecord.id.in_(wanted)))).all()}
+    active = {who for who, person in people.items() if person.is_active}
     suggester = await owner_suggestions.suggester(session, accounts) if which != "sent" else None
     items = []
     for row in rows:
-        account = accounts.get(row.company_id) if row.company_id else None
-        # Until the tick has written them, who Annie picked.
+        company_id = company_of[row.id]
+        account = accounts.get(company_id) if company_id else None
+        # Until the tick has written them, who Annie picked. Whoever has left is no owner.
         picked = planned(row) if not ((row.extra or {}).get("assign") or {}).get("synced_at") else (None, None)
-        ae_id = picked[0] or (account.assigned_to_id if account else None)
-        sdr_id = picked[1] or (account.sdr_id if account else None)
-        ae = PersonRef(id=ae_id, name=people.get(ae_id, "Someone")) if ae_id else None
-        sdr = PersonRef(id=sdr_id, name=people.get(sdr_id, "Someone")) if sdr_id else None
-        suggested_ae = suggester.next_for(row) if suggester else None
+        ae_id = picked[0] or (account.assigned_to_id if account and account.assigned_to_id in active else None)
+        sdr_id = picked[1] or (account.sdr_id if account and account.sdr_id in active else None)
+        ae = PersonRef(id=ae_id, name=people[ae_id].name if ae_id in people else "Someone") if ae_id else None
+        sdr = PersonRef(id=sdr_id, name=people[sdr_id].name if sdr_id in people else "Someone") if sdr_id else None
+        suggested_ae = suggester.next_for(_OnAccount(company_id)) if suggester else None
         items.append(TriageRow(
-            id=row.id, source=row.source, person=row.person, person_url=row.person_url, title=row.title, company_name=row.company_name, domain=row.domain, company_id=row.company_id, type=row.type, detail=row.detail, monitor=row.monitor,
+            id=row.id, source=row.source, person=row.person, person_url=row.person_url, title=row.title, company_name=row.company_name, domain=row.domain, company_id=company_id, type=row.type, detail=row.detail, monitor=row.monitor,
             source_url=row.source_url, date=row.date, strength=row.strength, created_at=row.created_at, account_name=account.name if account else None, ae=ae, sdr=sdr,
-            suggested_ae=suggested_ae, suggested_sdr=suggester.sdr_for(row.company_id, suggested_ae) if suggester else None,
+            suggested_ae=suggested_ae, suggested_sdr=suggester.sdr_for(company_id, suggested_ae) if suggester else None, owner_state=_owner_state(account, active),
+            sdr_left=bool(account and account.sdr_id and account.sdr_id not in active),
         ))  # fmt: skip
     total = sent if which == "sent" else counts.get(which, 0)
     return TriagePage(items=items, total=total, limit=limit, offset=offset, candidates=counts.get("candidate", 0), unmatched=counts.get("unmatched", 0), sent=sent)
+
+
+@dataclass(frozen=True)
+class _OnAccount:
+    company_id: uuid.UUID | None
+
+
+def _owner_state(account, active: set[uuid.UUID]) -> OwnerState:
+    if account is None:
+        return "not_in_crm"
+    if account.assigned_to_id in active:
+        return "has_ae"
+    if account.assigned_to_id is not None:
+        return "ae_left"
+    return "no_ae" if account.sdr_id in active else "no_owner"
+
+
+async def _named_accounts(session: AsyncSession, rows: list[IntentSignalRecord]) -> dict[uuid.UUID, uuid.UUID]:
+    """The account each of these names, the way a new signal is matched: by domain, then name, and not when two accounts share it."""
+    if not rows:
+        return {}
+    accounts = await load_accounts(session)
+    return {row.id: hit.id for row in rows if (hit := accounts.find(domain=row.domain, company_url=row.company_url, name=row.company_name))}
 
 
 async def dismiss(session: AsyncSession, signal_id: uuid.UUID) -> None:
@@ -84,12 +116,14 @@ async def dismiss(session: AsyncSession, signal_id: uuid.UUID) -> None:
 
 async def to_owners(session: AsyncSession, account: AccountRecord, signals: list[IntentSignalRecord], now: datetime) -> int:
     """Signals now on an account with an AE leave the list. This week's nudge its AE and SDR in My day, and Sales Navigator's make their
-    Engage on LinkedIn items. With an SDR but no AE they stay for Annie to assign an AE (Rakesh, 5 Nov), and the SDR is still nudged."""
-    if not (account.assigned_to_id or account.sdr_id):
+    Engage on LinkedIn items. With an SDR but no AE, or an AE who has left, they stay for Annie to assign an AE (Rakesh, 5 Nov), and
+    the SDR is still nudged."""
+    ae, sdr = await nudges.active_owners(session, account)
+    if not (ae or sdr):
         return 0
     sent = 0
     for signal in signals:
-        if account.assigned_to_id is not None:
+        if ae is not None:
             signal.triage = None
             sent += 1
         if (signal.captured_at or signal.created_at) < now - SENT_FOR:
@@ -109,7 +143,7 @@ async def _place(session: AsyncSession, signal_id: uuid.UUID) -> tuple[IntentSig
     if row is None or row.triage not in WAITING:
         raise NotFound("That isn't on the list.")
     domain = root_domain(row.domain) if row.domain else ""
-    account_id = row.company_id or await crm_company(session, domain, row.company_name)
+    account_id = row.company_id or (await _named_accounts(session, [row])).get(row.id) or await crm_company(session, domain, row.company_name)
     if account_id is None:
         raise NotFound(NOT_IN_CRM)
     account = await session.get(_a, account_id, populate_existing=True)
@@ -139,7 +173,7 @@ async def assign(session: AsyncSession, signal_id: uuid.UUID, ae_id: uuid.UUID |
     """Annie's Assign. The signals go on the account, off the list and onto Assigned at once. The AE and SDR are written onto the
     account by the sourcing tick within a minute, the way the Account Backlog's assignments are (app/tasks/sourcing.py), and the
     signals then go to them. 404 "Not in the CRM yet." until the company's been added. An account left with no AE keeps its signals
-    on the list: only an AE takes them off (Rakesh, 5 Nov)."""
+    on the list: only an active AE takes them off (Rakesh, 5 Nov)."""
     if ae_id is None and sdr_id is None:
         raise Unprocessable("Pick an AE or an SDR.")
     people = {row.id: row for row in (await session.execute(select(UserRecord.id, UserRecord.role, UserRecord.is_active).where(UserRecord.id.in_({ae_id, sdr_id} - {None})))).all()}
@@ -149,8 +183,9 @@ async def assign(session: AsyncSession, signal_id: uuid.UUID, ae_id: uuid.UUID |
         raise Unprocessable("That SDR isn't an active teammate.")
     _, account, signals = await _place(session, signal_id)
     plan = {"ae": str(ae_id) if ae_id else None, "sdr": str(sdr_id) if sdr_id else None, "synced_at": None}
+    has_ae = (await nudges.active_owners(session, account))[0] is not None
     for signal in signals:
-        if ae_id is not None or account.assigned_to_id is not None:
+        if ae_id is not None or has_ae:
             signal.triage = None
         signal.extra = {**(signal.extra or {}), "assigned_at": now.isoformat(), "assigned_by": by, "assign": plan}
     await session.commit()
@@ -186,7 +221,7 @@ async def nudge(session: AsyncSession, signal_id: uuid.UUID, by: str, now: datet
     if row is None or row.company_id is None or row.triage is not None:
         raise NotFound("That signal isn't with an account's owners.")
     account = await session.get(_a, row.company_id)
-    owners = [who for who in dict.fromkeys((account.assigned_to_id, account.sdr_id)) if who] if account else []
+    owners = [who for who in dict.fromkeys(await nudges.active_owners(session, account)) if who] if account else []
     if not owners:
         raise Unprocessable("Nobody owns that account yet. Assign it first.")
     who = row.person or "Someone"

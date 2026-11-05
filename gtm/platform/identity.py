@@ -82,6 +82,8 @@ class UserRecord(Base):
     name: Mapped[str] = mapped_column(String)
     role: Mapped[str] = mapped_column(String)
     is_active: Mapped[bool]
+    # Off: skipped by every new-account suggestion (sourcing/owner_suggestions.py, accounts/suggest.py); what they own stays theirs.
+    takes_new_accounts: Mapped[bool] = mapped_column(Boolean, server_default="true")
     # Their LinkedIn account in HeyReach. Without one, their LinkedIn steps are done by hand (spec 31.12).
     heyreach_sender_id: Mapped[str | None] = mapped_column(String(64))
     avatar_url: Mapped[str | None] = mapped_column(String)
