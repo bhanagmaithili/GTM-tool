@@ -8,6 +8,7 @@ from datetime import datetime, timedelta
 import pytest
 from sqlalchemy import select, text
 
+from gtm.modules.intent.models import IntentSignalRecord
 from gtm.modules.linkedin_watch import engage, posts, watchlist
 from gtm.modules.linkedin_watch.models import EngageItemRecord, EngagementRecord, PostRecord, WatchProfileRecord
 from gtm.modules.linkedin_watch.schemas import EngageAck, WatchProfileChange, WatchProfileIn, WatchResults
@@ -184,3 +185,26 @@ async def test_a_signado_lead_with_a_post_goes_in_the_same_store(db_session):
     assert (post.post_id, post.text_snippet) == ("activity:7390000000000000001", "Onboarding backlog doubled")
     assert (engaged.kind, engaged.who_name, engaged.signal_id is not None) == ("signado", "Dana Whitfield", True)
     assert json.loads(json.dumps(await db_session.scalar(text("SELECT count(*) FROM linkedin_post")))) == 1
+
+
+async def test_only_a_post_by_a_watched_competitor_says_dont_engage_on_it(db_session):
+    """5 Nov 2026: every row said "The post is a competitor's", on prospects' own posts and Sales Navigator items alike."""
+    ae = await make_user(db_session, role="ae")
+    account = await make_account(db_session, name="Teciem", assigned_to_id=ae)
+    db_session.add(WatchProfileRecord(name="Rival Rep", slug="rival-rep", profile_url="https://www.linkedin.com/in/rival-rep/", type="competitor", company="Rivalco", active=True, baseline_at=NOW, created_at=NOW, updated_at=NOW))
+    own = await _item(db_session, account)
+    signal = IntentSignalRecord(company_id=account, source="salesnav", type="job_change", detail="Now VP Services", person="Teresa Anania")
+    db_session.add(signal)
+    await db_session.flush()
+    sales_nav = EngageItemRecord(signal_ref=signal.id, company_id=account, user_id=ae, route="salesnav", kind="profile", priority=2, person_name="Teresa Anania", person_url="https://www.linkedin.com/in/teresa-anania/", created_at=NOW)
+    db_session.add(sales_nav)
+    rival_post, _ = await posts.store_post(db_session, post_url="https://www.linkedin.com/feed/update/urn:li:activity:4242/", post_id=None, author_name="Someone at Rivalco",
+                                           author_url="https://www.linkedin.com/in/someone-else/", author_headline=None, author_company="Rivalco", text="Our product is great", post_age="1d", now=NOW)  # fmt: skip
+    by_company = EngageItemRecord(post_ref=rival_post.id, company_id=account, route="account_owner", kind="post", priority=2, created_at=NOW)
+    by_person, _ = await posts.store_post(db_session, post_url="https://www.linkedin.com/feed/update/urn:li:activity:4343/", post_id=None, author_name="Rival Rep",
+                                          author_url="https://www.linkedin.com/in/Rival-Rep/", author_headline=None, author_company=None, text="Hiring!", post_age="1d", now=NOW)  # fmt: skip
+    by_profile = EngageItemRecord(post_ref=by_person.id, company_id=account, route="account_owner", kind="post", priority=2, created_at=NOW)
+    db_session.add_all([by_company, by_profile])
+    await db_session.flush()
+    shown = {row.id: row.competitor_post for row in (await engage.mine(db_session, ae, NOW)).engage}
+    assert shown == {own.id: False, sales_nav.id: False, by_company.id: True, by_profile.id: True}

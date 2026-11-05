@@ -33,7 +33,8 @@ function Row({ row, index, ownList, onDone }: { row: EngageRow; index: number; o
       ))}
       {row.post_text ? <p className="line-clamp-2 text-xs break-words text-fg-muted">{row.post_text}</p> : null}
       {row.engage_angle ? <p className="text-xs break-words text-fg-muted">Angle: {row.engage_angle}</p> : null}
-      {row.kind === "profile" ? (
+      {/* Only for a post by a competitor on the watch list; a Sales Navigator item about the person's own post or new role isn't one (5 Nov 2026). */}
+      {row.competitor_post ? (
         <p className="text-xs text-fg-muted">The post is a competitor's, so don't engage on it: like or comment on one of this person's own recent posts.</p>
       ) : null}
       <div className="flex flex-wrap items-center gap-2 pt-0.5">

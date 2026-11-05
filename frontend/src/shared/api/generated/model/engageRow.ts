@@ -18,6 +18,8 @@ import type { EngageRowWhy } from './engageRowWhy';
 export interface EngageRow {
   /** The account it's on, as an id and a name. */
   account: EngageRowAccount;
+  /** The post's author, or their company, is an active competitor on the watch list: engage on this person's own posts instead. */
+  competitor_post?: boolean;
   created_at: string;
   deal_risk: boolean;
   engage_angle: EngageRowEngageAngle;

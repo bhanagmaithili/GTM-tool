@@ -48,6 +48,15 @@ describe("Engage on LinkedIn", () => {
     expect(api.done).toHaveBeenCalledWith("risk");
   });
 
+  it("says a post is a competitor's only when it is one, not on someone's own post or a Sales Navigator item", () => {
+    api.data = { test_items: 0, engage: [row({ id: "own" }), row({ id: "nav", kind: "profile" }), row({ id: "rival", competitor_post: true })], thought_leadership: [] };
+    show();
+    const [own, nav, rival] = screen.getAllByRole("listitem");
+    expect(within(own).queryByText(/competitor's/)).toBeNull();
+    expect(within(nav).queryByText(/competitor's/)).toBeNull();
+    expect(within(rival).getByText(/The post is a competitor's/)).toBeInTheDocument();
+  });
+
   it("offers to show test items only when an admin has some, and asks for them when it's switched on", async () => {
     api.data = { test_items: 2, engage: [], thought_leadership: [] };
     show();

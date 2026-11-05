@@ -186,6 +186,7 @@ class EngageRow(BaseModel):
     why: str | None
     engage_angle: str | None
     engaged_by: list[EngagedBy]
+    competitor_post: bool = Field(False, description="The post's author, or their company, is an active competitor on the watch list: engage on this person's own posts instead.")
     created_at: UtcDatetime
 
 

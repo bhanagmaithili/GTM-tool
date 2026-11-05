@@ -15,9 +15,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.intent.models import IntentSignalRecord
-from gtm.modules.linkedin_watch.models import EngageItemRecord, EngagementRecord, PostRecord
+from gtm.modules.linkedin_watch.models import EngageItemRecord, EngagementRecord, PostRecord, WatchProfileRecord
 from gtm.modules.linkedin_watch.schemas import EngageAck, EngageCheck, EngageChecks, EngagedBy, EngageList, EngageResult, EngageRow
-from gtm.modules.linkedin_watch.vocabulary import COMPETITOR_KINDS, SLACK, THOUGHT_LEADERSHIP, THOUGHT_LEADERSHIP_SHOWN, age_of
+from gtm.modules.linkedin_watch.vocabulary import COMPETITOR_KINDS, PROFILE_URL, SLACK, THOUGHT_LEADERSHIP, THOUGHT_LEADERSHIP_SHOWN, age_of
 from gtm.platform.errors import NotFound
 from gtm.platform.schemas import PersonRef
 
@@ -39,6 +39,22 @@ def _for(user_id: uuid.UUID, now: datetime, *, show_test: bool = False):
     return and_(theirs, open_now) if show_test else and_(theirs, open_now, _i.is_test.is_(False))
 
 
+class _Competitors:
+    """Who's an active competitor on the watch list: their profiles, and their companies. Only a post by one of them is "a competitor's" (5 Nov 2026)."""
+
+    def __init__(self, profiles: list[WatchProfileRecord]) -> None:
+        self.slugs = {profile.slug.lower() for profile in profiles if profile.slug}
+        self.companies = {profile.company.strip().lower() for profile in profiles if (profile.company or "").strip()}
+
+    def wrote(self, url: str | None, company: str | None) -> bool:
+        found = PROFILE_URL.search(url or "")
+        return bool(found and found[1].lower() in self.slugs) or (company or "").strip().lower() in self.companies
+
+
+async def _competitors(session: AsyncSession) -> _Competitors:
+    return _Competitors(list((await session.scalars(select(WatchProfileRecord).where(WatchProfileRecord.type == "competitor", WatchProfileRecord.active.is_(True), WatchProfileRecord.archived_at.is_(None)))).all()))
+
+
 def _order():
     return (_i.deal_risk.desc(), _i.high_intent.desc(), _i.priority.asc(), _i.created_at.desc())
 
@@ -55,8 +71,12 @@ async def mine(session: AsyncSession, user_id: uuid.UUID, now: datetime, *, show
             # The competitor's comment is what gives the rep the context (47.3).
             engaged.setdefault(row.post_ref, []).append(EngagedBy(name=row.who_name, company=row.who_company, kind=row.kind, comment=row.comment_snippet))
 
+    competitors = await _competitors(session)
+
     def row_of(item: EngageItemRecord, post: PostRecord | None, account: str | None, signal_url: str | None) -> EngageRow:
-        return _row(item, post, account, engaged.get(post.id, []) if post is not None else [], signal_url)
+        row = _row(item, post, account, engaged.get(post.id, []) if post is not None else [], signal_url)
+        row.competitor_post = competitors.wrote(post.author_url, post.author_company) if post is not None else competitors.wrote(item.person_url, None)
+        return row
 
     shown = [row_of(*row) for row in rows if row[0].route != THOUGHT_LEADERSHIP]
     # Rakesh's list: a competitor in the comments first, then priority, then newest. At most 15 at a time (47.3).
