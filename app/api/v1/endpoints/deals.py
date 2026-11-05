@@ -39,7 +39,8 @@ from app.services.json_merge_patch import merge_patch
 from app.services.meddpicc_assist import generate_meddpicc_assist
 from app.services.permissions import can_view_all_deals
 from app.services.realtime import broadcaster
-from app.services.timeline import build_deal_timeline, stub_activity_read
+from app.services.task_signals import ACTIVITIES
+from app.services.timeline import build_deal_timeline, visible_activities
 from gtm.modules.mailboxes import privacy
 
 logger = logging.getLogger(__name__)
@@ -1815,24 +1816,25 @@ async def list_deal_activities(deal_id: UUID, session: DBSession, _user: Current
         filters.append(Activity.external_source_id.in_(tldv_ext_ids))
         filters.append(Activity.external_source_id.in_(tldv_transcript_ids))
 
+    # Only the people on an email or in a meeting see it (gtm.modules.mailboxes.privacy).
+    viewer = await privacy.viewer(session, _user.id)
     stmt = (
         select(Activity, User.name.label("user_name"))
         .outerjoin(User, Activity.created_by_id == User.id)
-        .where(or_(*filters))
+        .where(or_(*filters), privacy.emails_seen(ACTIVITIES, viewer))
         .order_by(Activity.created_at.desc())
     )
     rows = (await session.execute(stmt)).all()
+    shown = {a.id for a in await visible_activities(session, [act for act, _ in rows], viewer)}
 
     # Deduplicate in case an activity has both deal_id and external_source_id match
     seen: set[UUID] = set()
     result = []
-    # Others' private mailboxes' mail shows only as a stub (gtm.modules.mailboxes.privacy).
-    private_mailboxes = await privacy.private_users(session)
     for act, user_name in rows:
-        if act.id in seen:
+        if act.id in seen or act.id not in shown:
             continue
         seen.add(act.id)
-        read = stub_activity_read(ActivityRead.model_validate(act), private_mailboxes, _user.id)
+        read = ActivityRead.model_validate(act)
         read.user_name = user_name
         result.append(read)
     return result

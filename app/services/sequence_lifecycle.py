@@ -35,7 +35,7 @@ from app.models.contact import Contact
 from app.models.outreach import OutreachSequence, OutreachStep
 from app.models.user import User
 from app.repositories.outreach import latest_sequence_first
-from app.services.task_signals import hide_private_content
+from app.services.task_signals import hide_private_content, mapped_email_ids
 from gtm.modules.mailboxes import privacy
 
 
@@ -714,8 +714,11 @@ async def build_sequence_lifecycle(
         if seq.launched_at
         else []
     )
-    # A private mailbox's mail still moves the steps; only its owner sees what it says (gtm.modules.mailboxes.privacy).
-    activities = hide_private_content(activities, await privacy.private_users(session) - {viewer_id})
+    # Unmapped emails show only to the people on them; the others' rows still move the steps, blank
+    # (gtm.modules.mailboxes.privacy).
+    activities = hide_private_content(
+        activities, await privacy.viewer(session, viewer_id), people=False, mapped=await mapped_email_ids(session, activities)
+    )
     return await _assemble_lifecycle(
         session,
         contact,

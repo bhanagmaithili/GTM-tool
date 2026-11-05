@@ -1,10 +1,11 @@
 """A prospect replied: who hears, as the reply arrives (the "A prospect replied" rule in Settings → Alerts).
 
 The prospect's SDR (their AE when they have no SDR) is told, unless the reply came into that person's own mailbox,
-where they already have it. A reply a rep's mailbox read is told only to people who were on that email (``on_email``),
-and one a private mailbox read to nobody (gtm.modules.mailboxes.privacy). Instantly replies land in Instantly, so they
-always reach the owner. The code that sees the reply (mailbox sync, the Instantly webhook) delivers these the way the
-hourly alerts are delivered.
+where they already have it. A reply a rep's mailbox read (``on_email``: who was on it) goes to them and the rule's list
+only when it's clearly the account's (a prospect at an account, by their exact address); otherwise only CRM people on
+that email hear (gtm.modules.mailboxes.privacy). Nothing comes from a mailbox on the not-synced list. Instantly replies land
+in Instantly, so they always reach the owner. The code that sees the reply (mailbox sync, the Instantly webhook)
+delivers these the way the hourly alerts are delivered.
 """
 from __future__ import annotations
 
@@ -39,7 +40,7 @@ async def reply_alerts(session: AsyncSession, *, contact_id: uuid.UUID, received
     """``received_by``: whose mailbox the reply landed in (None for Instantly). ``key``: the reply's own id, so it's told once.
     ``skip``: people already told about this reply another way (the positive-reply suggestion). ``on_email``: the
     addresses a mailbox saw on it (From, To, Cc); only CRM people among them hear."""
-    if await privacy.is_private(session, received_by):
+    if await privacy.is_unsynced(session, received_by):
         return []
     settings = await rules.settings_if_on(session, "reply_received")
     contact = await session.get(ProspectRecord, contact_id) if settings is not None else None
@@ -50,7 +51,8 @@ async def reply_alerts(session: AsyncSession, *, contact_id: uuid.UUID, received
     wanted = [p for p in dict.fromkeys([owner, *_ids(settings.get("notify"))]) if p and p != received_by and p not in skip]
     if on_email is not None:
         there = await privacy.users_on(session, on_email)
-        wanted = [p for p in wanted if p in there]
+        mapped = contact.company_id is not None and bool(contact.email) and contact.email.strip().lower() in {a.strip().lower() for a in on_email if a}
+        wanted = [p for p in dict.fromkeys([*(wanted if mapped else []), *sorted(there, key=str)]) if p != received_by and p not in skip]
     active = set((await session.scalars(select(UserRecord.id).where(UserRecord.id.in_(wanted), UserRecord.is_active.is_(True)))).all()) if wanted else set()
     name = " ".join(p for p in (contact.first_name, contact.last_name) if p) or contact.email or "A prospect"
     title = f"{name} replied" + (f" ({account.name})" if account and account.name else "")

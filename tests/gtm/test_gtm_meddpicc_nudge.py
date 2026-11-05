@@ -243,22 +243,21 @@ async def test_with_nothing_written_every_item_says_so(db_session):
     assert (pain.state, pain.supports, pain.why) == ("level", 0, evidence.NOTHING)  # no level yet, and the read says why
 
 
-async def test_what_the_crm_filled_in_from_a_private_mailboxs_email_is_never_read(monkeypatch, db_session):
-    import json
-    import uuid
 
+async def test_what_the_crm_filled_in_from_an_email_not_clearly_the_accounts_is_never_read(db_session):
     from tests.gtm.factories import add_activity
 
     ae, _, account = await _scene(db_session)
-    rakesh = await make_user(db_session, role="admin", name="Rakesh")
-    await db_session.execute(text("UPDATE private_mailboxes SET user_ids = CAST(:ids AS jsonb) WHERE id = 1"), {"ids": json.dumps([str(rakesh)])})
-    private = await add_activity(db_session, type="email", source="personal_email_sync", metadata={"synced_by_user_id": str(rakesh)})
-    shared = await add_activity(db_session, type="email", source="personal_email_sync", metadata={"synced_by_user_id": str(uuid.uuid4())})
-    details = {"identify_pain": {"summary": "Private: they lose a quarter per customer.", "evidence_activity_id": str(private), "updated_at": ago(hours=2).isoformat()},
-               "champion": {"summary": "Dana pushes it internally.", "evidence_activity_id": str(shared), "updated_at": ago(hours=2).isoformat()}}  # fmt: skip
-    deal_id = await make_deal(db_session, account, name="Private", stage="demo_scheduled", assigned_to_id=ae, qualification={"meddpicc_details": details})
-    sent = await evidence.inputs(db_session, await db_session.get(DealRecord, deal_id), ago())
-    assert "Dana pushes it internally." in sent and "lose a quarter" not in sent
+    deal_id = await make_deal(db_session, account, name="Mapped or not", stage="demo_scheduled", assigned_to_id=ae, qualification={})
+    unmapped = await add_activity(db_session, type="email", source="personal_email_sync", deal_id=deal_id, email_from="ada@beacon.li", email_to="pat@investor.example")
+    mapped = await add_activity(db_session, type="email", source="personal_email_sync", deal_id=deal_id, email_from="dana@acme.example", email_to="ada@beacon.li")
+    call = await add_activity(db_session, type="call", source="aircall", deal_id=deal_id)
+    details = {"identify_pain": {"summary": "Private: they lose a quarter per customer.", "evidence_activity_id": str(unmapped), "updated_at": ago(hours=2).isoformat()},
+               "champion": {"summary": "Dana pushes it internally.", "evidence_activity_id": str(mapped), "updated_at": ago(hours=2).isoformat()},
+               "metrics": {"summary": "Twelve go-lives a quarter.", "evidence_activity_id": str(call), "updated_at": ago(hours=2).isoformat()}}  # fmt: skip
+    await db_session.execute(text("UPDATE deals SET qualification = CAST(:q AS jsonb) WHERE id = :id"), {"q": __import__("json").dumps({"meddpicc_details": details}), "id": deal_id})
+    sent = await evidence.inputs(db_session, await db_session.get(DealRecord, deal_id, populate_existing=True), ago())
+    assert "Dana pushes it internally." in sent and "Twelve go-lives" in sent and "lose a quarter" not in sent
 
 
 

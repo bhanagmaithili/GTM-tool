@@ -16,12 +16,12 @@ ADA = SimpleNamespace(id="u-ada", name="Ada Lovelace", email="ada@beacon.li")
 
 
 async def _deal_with_history(db_session):
-    account = await make_account(db_session, name="Northwind Payroll")
+    account = await make_account(db_session, name="Northwind Payroll", domain="northwind.example")
     deal = await make_deal(db_session, account, name="Northwind Payroll – Beacon", stage="poc_agreed")
     now = utc_now_naive()
     await add_activity(db_session, type="email", deal_id=deal, email_subject="POC scope", email_from="cfo@northwind.example",
                        content="We agreed on three success criteria.", created_at=now - timedelta(days=2))  # fmt: skip
-    await add_activity(db_session, type="email", deal_id=deal, email_subject="Pricing", email_from="ae@beacon.li", content="Platform fee as discussed.",
+    await add_activity(db_session, type="email", deal_id=deal, email_subject="Pricing", email_from="ae@beacon.li", email_to="cfo@northwind.example", content="Platform fee as discussed.",
                        created_at=now - timedelta(days=1))  # fmt: skip
     await add_activity(db_session, type="call", deal_id=deal, content="Left a voicemail.")
     transcript = [{"speaker": "CFO", "text": "Payroll go-live is in March."}]

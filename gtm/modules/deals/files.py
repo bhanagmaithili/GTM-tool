@@ -22,6 +22,7 @@ _activities = table(
     column("id", UUID), column("deal_id", UUID), column("contact_id", UUID), column("type", String), column("source", String), column("content", Text),
     column("ai_summary", Text), column("email_message_id", String), column("email_subject", String), column("email_from", String),
     column("email_to", Text), column("email_cc", Text), column("created_at"), column("metadata", JSONB),
+    column("email_bcc", Text), column("created_by_id", UUID), column("medium", String),
 )  # fmt: skip
 _documents = table(
     "deal_documents",
@@ -52,7 +53,6 @@ class EmailMessage(BaseModel):
     ai_summary: str | None
     intent: str | None = Field(description="What the AI read into it, e.g. a stage move the buyer agreed to.")
     at: UtcDatetime
-    private: bool = Field(False, description="From a private mailbox and not the viewer's: only when it was and who's on the CRM's side of it.")
 
 
 class EmailThread(BaseModel):
@@ -97,13 +97,14 @@ def _intent(meta: dict[str, Any]) -> str | None:
 
 async def email_threads(session: AsyncSession, deal_id: uuid.UUID, viewer: uuid.UUID | None = None) -> list[EmailThread]:
     """Messages from reps' connected inboxes and what the deal cycle sent, grouped by Gmail thread, newest thread first. Mail a sync filed here for another
-    account's people stays in the data and doesn't show (``gtm.platform.account_check``). A private mailbox's mail is a stub to anyone but the
-    ``viewer`` whose it is; without a viewer (the AI) it's always a stub (gtm.modules.mailboxes.privacy)."""
-    private = await privacy.private_users(session)
+    account's people stays in the data and doesn't show (``gtm.platform.account_check``). Only mail clearly mapped to the account, or that the ``viewer`` is on, is listed
+    (gtm.modules.mailboxes.privacy)."""
+    seen_by = await privacy.viewer(session, viewer)
     account = (await account_check.load(session, [deal_id]))[deal_id]
     query = (
         select(_activities)
-        .where(_activities.c.deal_id == deal_id, _activities.c.source.in_(("personal_email_sync", "deal_cycle")), _activities.c.type == "email")
+        .where(_activities.c.deal_id == deal_id, _activities.c.source.in_(("personal_email_sync", "deal_cycle")), _activities.c.type == "email",
+               privacy.emails_seen(_activities, seen_by))
         .order_by(_activities.c.created_at.desc())
     )
     rows = await account_check.first_kept(session, query, THREAD_MESSAGES, lambda r: account.mail_belongs(r.contact_id, r.email_from, r.email_to, r.email_cc))
@@ -111,12 +112,6 @@ async def email_threads(session: AsyncSession, deal_id: uuid.UUID, viewer: uuid.
     for row in rows:
         meta = row.metadata if isinstance(row.metadata, dict) else {}
         key = str(meta.get("gmail_thread_id") or row.email_message_id or row.id)
-        if privacy.stubbed(meta, private, viewer):
-            message = EmailMessage(id=row.id, message_id=None, subject=privacy.STUB, from_addr=None, to_addrs=None, cc_addrs=None, preview=None, ai_summary=None,
-                                   intent=None, at=row.created_at, private=True)  # fmt: skip
-            threads.setdefault(key, EmailThread(thread_id=key, subject=privacy.STUB, synced_by=meta.get("synced_by_email") or None, latest_at=row.created_at,
-                                                messages=[])).messages.append(message)  # fmt: skip
-            continue
         message = EmailMessage(
             id=row.id, message_id=row.email_message_id, subject=row.email_subject, from_addr=row.email_from,
             to_addrs=row.email_to, cc_addrs=row.email_cc, preview=(row.content or "")[:PREVIEW] or None, body=(row.content or "").strip() or None,
@@ -130,19 +125,22 @@ async def email_threads(session: AsyncSession, deal_id: uuid.UUID, viewer: uuid.
 
 async def documents(session: AsyncSession, deal_id: uuid.UUID, *, archived: bool = False, viewer: uuid.UUID | None = None) -> list[DealDocument]:
     """The deal's files, newest first: the current ones, or with ``archived`` the ones removed (which can be restored). A file that came only
-    from a private mailbox shows only to the ``viewer`` whose it is (gtm.modules.mailboxes.privacy)."""
-    hidden = {str(u) for u in await privacy.private_users(session) if u != viewer}
+    on email the ``viewer`` wasn't on isn't theirs to see (gtm.modules.mailboxes.privacy)."""
+    seen_by = await privacy.viewer(session, viewer)
     kept = _documents.c.archived_at.isnot(None) if archived else _documents.c.archived_at.is_(None)
     rows = (await session.execute(select(_documents).where(_documents.c.deal_id == deal_id, kept).order_by(_documents.c.created_at.desc()))).all()
     seen: dict[uuid.UUID, list[DocumentSource]] = {row.id: [] for row in rows}
     private_only: set[uuid.UUID] = set()
     if seen:
         found = await session.execute(
-            select(_sources, _activities.c.email_subject, _activities.c.metadata).outerjoin(_activities, _activities.c.id == _sources.c.activity_id)
+            select(_sources, _activities.c.email_subject, _activities.c.metadata, _activities.c.email_from, _activities.c.email_to, _activities.c.email_cc,
+                   _activities.c.email_bcc, _activities.c.created_by_id).outerjoin(_activities, _activities.c.id == _sources.c.activity_id)
             .where(_sources.c.document_id.in_(list(seen))).order_by(_sources.c.at.desc())
         )  # fmt: skip
+        found = found.all()
+        mapped = await privacy.mapped_emails(session, [source.activity_id for source in found])
         for source in found:
-            if source.kind == "email" and _mailbox_of(source) in hidden:
+            if source.kind == "email" and not _email_seen(seen_by, source, mapped):
                 private_only.add(source.document_id)
                 continue
             seen[source.document_id].append(DocumentSource(
@@ -161,7 +159,9 @@ async def documents(session: AsyncSession, deal_id: uuid.UUID, *, archived: bool
     ]
 
 
-def _mailbox_of(source: Any) -> str:
-    """Whose mailbox a file's email came from: the source's own note of it, else the email's."""
-    meta = source.metadata if isinstance(source.metadata, dict) else {}
-    return str(source.mailbox_user_id or meta.get("synced_by_user_id") or "")
+def _email_seen(seen_by: privacy.Viewer, source: Any, mapped: set[Any]) -> bool:
+    """A file's email may be seen: it's clearly the account's (``mapped``), or the viewer is on it or it came from their mailbox."""
+    if source.activity_id is None:
+        return seen_by.user_id is not None and str(source.mailbox_user_id or "") == str(seen_by.user_id)
+    return privacy.sees_email(seen_by, {"id": source.activity_id, "type": "email", "metadata": source.metadata, "created_by_id": source.created_by_id, "email_from": source.email_from,
+                                        "email_to": source.email_to, "email_cc": source.email_cc, "email_bcc": source.email_bcc}, mapped)

@@ -252,6 +252,11 @@ async def _async_sync_inbox(connection_id: str) -> dict:
             user = await session.get(User, connection.user_id)
             if not user or not user.is_active:
                 return {"status": "skipped", "reason": "user not found or inactive"}
+            # A mailbox on the not-synced list is never read, mail or calendar (Rakesh: "ignore mine completely").
+            from gtm.modules.mailboxes import privacy
+
+            if await privacy.is_unsynced(session, user.id):
+                return {"status": "skipped", "reason": "mailbox not synced"}
 
             now = int(time.time())
             # The cursor means "everything Gmail received before this epoch is

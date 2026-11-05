@@ -12,6 +12,7 @@ because gtm doesn't import the legacy app):
   person; manual for logged emails, mailbox syncs and mail copied to Zippy.
 - A reply belongs to the rep it was sent to, else the deal's owner, else the prospect's, else
   whoever the row was created by.
+- Only an email that's clearly an account's counts, as on the dashboard and its lists (gtm.modules.mailboxes.privacy).
 """
 from __future__ import annotations
 
@@ -27,6 +28,7 @@ from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.types import DateTime
 
+from gtm.modules.mailboxes import privacy
 from gtm.platform.domains import is_test_prospect
 from gtm.platform import workspace
 
@@ -222,6 +224,8 @@ async def load_rows(session: AsyncSession, start: datetime, end: datetime) -> li
         select(*[c for c in a.c if c.name != "metadata"], slim.label("meta"))
         .where(or_(func.lower(a.c.type) == "email", func.lower(a.c.medium) == "email"),
                func.coalesce(a.c.external_source, "") != IMPORTED_HISTORY,
+               # The classic dashboard's rule too: an email counts only when it's clearly an account's (gtm.modules.mailboxes.privacy).
+               privacy.emails_seen(a, privacy.NOBODY),
                or_(a.c.source == "email_reply", func.coalesce(meta("event_type"), "email_sent").in_(("email_sent", "reply_received", "manual_email_logged"))),
                and_(a.c.created_at >= start, a.c.created_at < end))
         .order_by(a.c.created_at)

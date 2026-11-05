@@ -142,7 +142,7 @@ async def test_the_prep_endpoints_start_one_run_and_say_why_it_failed(api, db_se
     assert started.status_code == 202
     after = (await api.get(f"/api/v2/calls/prep/{dana}", headers=bearer(token))).json()
     assert after["run"]["status"] == "failed" and "AI" in after["run"]["error"]  # no key in tests
-    meeting = await insert_row(db_session, "meetings", title="Demo", company_id=account, scheduled_at=utc_now_naive() + timedelta(days=2), manually_linked=False)
+    meeting = await insert_row(db_session, "meetings", title="Demo", company_id=account, scheduled_at=utc_now_naive() + timedelta(days=2), manually_linked=False, attendees=[{"email": "dana@appian.example"}])
     assert (await api.post(f"/api/v2/meetings/{meeting}/prep", headers=bearer(token))).status_code == 202
     assert (await api.get(f"/api/v2/meetings/{meeting}/prep", headers=bearer(token))).json()["run"]["status"] == "failed"
     assert (await api.get(f"/api/v2/calls/prep/{uuid.uuid4()}", headers=bearer(token))).status_code == 404

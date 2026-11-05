@@ -180,31 +180,48 @@ def _has_internal_email_after(
     )
 
 
-# Metadata a private mailbox's row keeps for rules: who, when and which thread, never what it said.
+# Metadata a hidden email keeps for rules: who, when and which thread, never what it said.
 ROUTING_METADATA_KEYS = ("synced_by_user_id", "synced_by_email", "gmail_thread_id", "crm_match_scope", "event_type", "reply_via")
+ACTIVITIES = Activity.__table__
+
+
+def sees_activity(viewer: privacy.Viewer, activity, mapped: Iterable = ()) -> bool:
+    """True unless it's an email that isn't clearly mapped (``mapped``: from ``mapped_email_ids``) and the viewer isn't on."""
+    return privacy.sees_email(viewer, activity, mapped)
+
+
+async def mapped_email_ids(session, activities: Iterable) -> set:
+    """Which of these loaded rows are emails clearly mapped to their account or deal: one query (gtm.modules.mailboxes.privacy)."""
+    return await privacy.mapped_emails(session, [a.id for a in activities if privacy.is_email(a)])
 
 
 class _ContentHidden:
-    """A private mailbox's activity as rules see it: its timing and people still count, its subject, body and
+    """An email as rules see it when the viewer isn't on it: its timing and people still count, its subject, body and
     summary don't (gtm.modules.mailboxes.privacy). Read-only, so the row itself is never rewritten."""
 
     email_subject = None
     content = None
     ai_summary = None
+    recording_url = None
 
-    def __init__(self, activity: Activity):
+    def __init__(self, activity: Activity, people: bool = True):
         self._activity = activity
         meta = activity.event_metadata if isinstance(activity.event_metadata, dict) else {}
         self.event_metadata = {key: meta[key] for key in ROUTING_METADATA_KEYS if key in meta}
+        if not people:
+            self.email_from = self.email_to = self.email_cc = self.email_bcc = None
 
     def __getattr__(self, name: str):
         return getattr(self._activity, name)
 
 
-def hide_private_content(activities: Iterable[Activity], private: Iterable) -> list[Activity]:
-    """Private mailboxes' mail never reaches the AI or a rule's text (gtm.modules.mailboxes.privacy)."""
-    private = set(private)
-    return [_ContentHidden(a) if privacy.stubbed(a.event_metadata, private, None) else a for a in activities]  # type: ignore[misc]
+def hide_private_content(
+    activities: Iterable[Activity], viewer: privacy.Viewer, people: bool = True, mapped: Iterable = ()
+) -> list[Activity]:
+    """Unmapped emails the viewer isn't on keep their timing for rules but never reach the AI or a rule's text
+    (gtm.modules.mailboxes.privacy). ``people=False`` also blanks their From/To/Cc/Bcc, for what a person is shown."""
+    mapped = set(mapped)
+    return [a if sees_activity(viewer, a, mapped) else _ContentHidden(a, people) for a in activities]  # type: ignore[misc]
 
 
 def _has_external_email_after(

@@ -44,8 +44,9 @@ async def test_imported_history_counts_in_nobodys_emails(db_session):
     """M4's rows keep their event under another key, so their opens and bounces read as sends until they're left out."""
     team = await _team(db_session)
     account = await make_account(db_session, name="History Co")
-    person = await make_prospect(db_session, account, sdr_id=team["sdr"])
-    live = dict(source="instantly", external_source="instantly", contact_id=person, email_from=team["sam"])
+    person = await make_prospect(db_session, account, sdr_id=team["sdr"], email=f"lead.{team['tag']}@history.example")
+    # Instantly writes the lead's address as email_to, which maps the send to the prospect (gtm.modules.mailboxes.privacy).
+    live = dict(source="instantly", external_source="instantly", contact_id=person, email_from=team["sam"], email_to=f"lead.{team['tag']}@history.example")
     await _email(db_session, **live, email_message_id="live-1", metadata={"event_type": "email_sent"})
     imported = dict(source="instantly", external_source="instantly_history", contact_id=person)
     await _email(db_session, **imported, email_from=team["sam"], email_message_id="m4-1", metadata={"event": "sent"})
@@ -117,7 +118,7 @@ async def test_activity_gives_everyone_on_the_plan_a_row_and_names_who_is_gone(a
     await add_activity(db_session, type="linkedin", source="manual", created_at=now - RECENT, contact_id=person, created_by_id=team["sdr"], content="Accepted the invite")
     # An old LinkedIn log with nobody on it is the person's owner's.
     await add_activity(db_session, type="linkedin", source="manual", created_at=now - RECENT, contact_id=owned)
-    await _email(db_session, source="instantly", external_source="instantly", contact_id=person, email_from=f"sipra.{team['tag']}@beaconli.com", email_message_id="gone-1", metadata={"event_type": "email_sent"})
+    await _email(db_session, source="instantly", external_source="instantly", contact_id=person, email_from=f"sipra.{team['tag']}@beaconli.com", email_to="p@activity.example", email_message_id="gone-1", metadata={"event_type": "email_sent"})
 
     body = await _get(api, token, "activity", window_days=7)
 

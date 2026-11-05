@@ -39,16 +39,14 @@ function Thread({ thread, now, onReply, focus }: { thread: EmailThread; now: Dat
               className={`rounded-md border p-2.5 text-sm ${message.id === focus ? "border-accent" : "border-line"}`}
             >
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="font-medium text-fg">{message.private ? "Private mailbox" : (message.from_addr ?? "Unknown sender")}</span>
+                <span className="font-medium text-fg">{message.from_addr ?? "Unknown sender"}</span>
                 <span className="text-xs text-fg-subtle" title={formatDateTime(message.at)}>
                   {formatRelative(message.at, now)}
                 </span>
                 <span className="flex-1" />
-                {message.private ? null : (
-                  <Button size="sm" variant="ghost" onClick={() => onReply(message)}>
-                    <Reply /> Reply
-                  </Button>
-                )}
+                <Button size="sm" variant="ghost" onClick={() => onReply(message)}>
+                  <Reply /> Reply
+                </Button>
               </div>
               {message.ai_summary ? <p className="mt-1 text-fg">{message.ai_summary}</p> : null}
               {message.body || message.preview ? <EmailBody body={message.body ?? message.preview ?? ""} /> : null}
