@@ -1,7 +1,7 @@
 """What's new: a signal at an account with an SDR but no AE stays in Signals > Unmatched for Annie to assign an AE (Rakesh, 5 Nov).
 
 Revision ID: 296
-Revises: 293
+Revises: 289
 Create Date: 2026-11-05
 
 No schema change: a What's new row only. The rule is watchtower/triage.py's to_owners and signals.py's intake.
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "296"
-down_revision = "293"
+down_revision = "289"
 branch_labels = None
 depends_on = None
 

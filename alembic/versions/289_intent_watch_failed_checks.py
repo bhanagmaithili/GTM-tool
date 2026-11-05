@@ -4,7 +4,7 @@ A good result sets failed_checks back to 0 (intent/results.py). A flag nobody's 
 the reconcile clears it (intent/schedule.py triggered, intent/watchlist.py), so no data change is needed here.
 
 Revision ID: 289
-Revises: 283
+Revises: 291
 """
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "289"
-down_revision = "283"
+down_revision = "291"
 branch_labels = None
 depends_on = None
 
