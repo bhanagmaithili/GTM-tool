@@ -175,3 +175,83 @@ async def test_the_rematch_tool_leaves_sdr_only_accounts_for_annie(db_session):
     signal = await one(db_session)
     assert (signal.triage, signal.company_id) == ("unmatched", account)
     assert [row.assigned_to_id for row in await nudge_tasks(db_session, account)] == [sdr]
+
+
+async def test_an_account_whose_ae_has_left_waits_for_a_new_ae_and_its_sdr_is_still_nudged(db_session):
+    gone = await make_user(db_session, role="ae", name="Aaron Gone", is_active=False)
+    ae, sdr = await make_user(db_session, role="ae", name="Pravalika"), await make_user(db_session, role="sdr", name="Sandeep")
+    account = await make_account(db_session, name="Acme", domain="acme.com", assigned_to_id=gone, sdr_id=sdr)
+
+    await sent(db_session, alert())
+
+    signal = await one(db_session)
+    assert (signal.triage, signal.company_id) == ("unmatched", account)
+    assert [task.assigned_to_id for task in await nudge_tasks(db_session, account)] == [sdr]
+    [row] = (await triage.listed(db_session, "unmatched", 50, 0, NOW)).items
+    assert (row.owner_state, row.ae, row.sdr.name, row.suggested_ae.name, row.sdr_left) == ("ae_left", None, "Sandeep", "Pravalika", False)
+
+    await triage.assign(db_session, signal.id, None, sdr, "Annie", NOW)
+    assert (await one(db_session)).triage == "unmatched"  # the AE who left doesn't count
+    await triage.assign(db_session, signal.id, ae, None, "Annie", NOW)
+    assert (await one(db_session)).triage is None
+
+
+async def test_an_sdr_who_has_left_is_replaced_by_a_suggestion(db_session):
+    gone = await make_user(db_session, role="sdr", name="Aaron Gone", is_active=False)
+    account = await make_account(db_session, name="Acme", domain="acme.com", sdr_id=gone)
+
+    await sent(db_session, alert())
+
+    assert (await one(db_session)).company_id == account
+    assert await nudge_tasks(db_session, account) == []  # nobody active to nudge
+    [row] = (await triage.listed(db_session, "unmatched", 50, 0, NOW)).items
+    assert (row.owner_state, row.sdr, row.sdr_left) == ("no_owner", None, True)
+    assert row.suggested_sdr is not None and row.suggested_sdr.id != gone
+
+
+async def test_not_in_the_crm_only_when_no_account_matches_and_assign_uses_the_account_it_names(db_session):
+    ae = await make_user(db_session, role="ae", name="Pravalika")
+    account = await make_account(db_session, name="Verint", domain="verint.com")
+    await sent(db_session, alert(company="Verint"), alert(key="x", company="Stranger", person="Raj", person_url="https://www.linkedin.com/in/raj"))
+    # From before the account matching: on no account.
+    await db_session.execute(update(IntentSignalRecord).values(triage="unmatched", company_id=None, domain=None))
+    await db_session.commit()
+
+    rows = {row.company_name: row for row in (await triage.listed(db_session, "unmatched", 50, 0, NOW)).items}
+    assert (rows["Verint"].company_id, rows["Verint"].account_name, rows["Verint"].owner_state) == (account, "Verint", "no_owner")
+    assert (rows["Stranger"].company_id, rows["Stranger"].owner_state) == (None, "not_in_crm")
+
+    moved = await triage.assign(db_session, rows["Verint"].id, ae, None, "Annie", NOW)
+    assert moved.account_id == account
+
+
+async def test_someone_not_taking_new_accounts_is_never_suggested(db_session):
+    from gtm.modules.accounts import suggest
+
+    off = await make_user(db_session, role="ae", name="Aaron Off")  # first by name and fewest accounts: would be suggested
+    await make_user(db_session, role="ae", name="Pravalika")
+    await db_session.execute(text("UPDATE users SET takes_new_accounts = false WHERE id = :id"), {"id": off})
+    owned = await make_account(db_session, name="Kept", domain="kept.com", assigned_to_id=off)
+    await make_account(db_session, name="Acme", domain="acme.com")
+    await db_session.commit()
+
+    await sent(db_session, alert())
+
+    [row] = (await triage.listed(db_session, "unmatched", 50, 0, NOW)).items
+    assert row.suggested_ae.name == "Pravalika"
+    assert (await suggest.suggester(db_session, sdr=False)).pick(off).name == "Pravalika"
+    assert await db_session.scalar(text("SELECT assigned_to_id FROM companies WHERE id = :id"), {"id": owned}) == off  # what they own stays
+
+
+async def test_the_rematch_tool_lists_accounts_whose_ae_has_left(db_session):
+    gone = await make_user(db_session, role="ae", name="Aaron Gone", is_active=False)
+    account = await make_account(db_session, name="Unit21", domain="unit21.ai", assigned_to_id=gone)
+    await sent(db_session, alert(company="Unit21"))
+    await db_session.execute(update(IntentSignalRecord).values(triage="unmatched", company_id=None, domain=None))
+    await db_session.commit()
+
+    _, lines = await rematch.run(db_session, apply_it=False)
+    assert "  to owners: 0" in lines and "  AE has left (stays for Annie): 1" in lines and "    Unit21 (was Aaron Gone): 1 signal" in lines
+
+    await rematch.run(db_session, apply_it=True)
+    assert ((await one(db_session)).triage, (await one(db_session)).company_id) == ("unmatched", account)

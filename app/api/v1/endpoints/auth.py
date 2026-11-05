@@ -484,6 +484,8 @@ def _changes(user: User, data: UserUpdate) -> list[str]:
         words.append(f"role {user.role} → {sent['role']}")
     if "is_active" in sent and sent["is_active"] != user.is_active:
         words.append("reactivated" if sent["is_active"] else "deactivated")
+    if "takes_new_accounts" in sent and sent["takes_new_accounts"] != user.takes_new_accounts:
+        words.append("takes new accounts" if sent["takes_new_accounts"] else "takes no new accounts")
     return words
 
 
@@ -524,7 +526,7 @@ async def update_user(
     session: DBSession,
     current_user: CurrentUser,
 ):
-    """Update a user's role or active status."""
+    """Update a user's name, role, active status or whether they take new accounts."""
     await require_workspace_permission(session, current_user, "manage_users")
     user = (
         await session.execute(select(User).where(User.id == user_id))
@@ -545,6 +547,9 @@ async def update_user(
         raise ForbiddenError("Only admins can grant or change administrator access")
     if user.role in OWNER_ROLES and current_user.role not in OWNER_ROLES:
         raise ForbiddenError("Only superadmins can change a superadmin or the CEO's account")
+    # Who gets new accounts is the admins' and the Head of Sales' call, not a delegated team manager's.
+    if "takes_new_accounts" in data.model_fields_set and (data.takes_new_accounts is None or not current_user.is_admin):
+        raise ForbiddenError("Only admins and the Head of Sales can change who takes new accounts")
     if current_user.role not in OWNER_ROLES and data.role in OWNER_ROLES:
         raise ForbiddenError("Only superadmins can grant superadmin or CEO access")
     if data.role in OWNER_ROLES and user.email.lower() not in SUPERADMIN_EMAILS:

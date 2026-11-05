@@ -50355,6 +50355,25 @@
             ],
             "title": "Monitor"
           },
+          "owner_state": {
+            "anyOf": [
+              {
+                "enum": [
+                  "not_in_crm",
+                  "no_owner",
+                  "no_ae",
+                  "ae_left",
+                  "has_ae"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Waiting rows: not_in_crm (no account matches), no_owner, no_ae (an SDR only), ae_left (its AE was deactivated), has_ae (the re-match will send it on).",
+            "title": "Owner State"
+          },
           "person": {
             "anyOf": [
               {
@@ -50386,6 +50405,12 @@
                 "type": "null"
               }
             ]
+          },
+          "sdr_left": {
+            "default": false,
+            "description": "The account's SDR was deactivated: the SDR slot needs someone too.",
+            "title": "Sdr Left",
+            "type": "boolean"
           },
           "source": {
             "title": "Source",

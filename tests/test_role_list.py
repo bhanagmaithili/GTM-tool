@@ -89,3 +89,15 @@ def test_role_error_message_lists_every_allowed_role():
         auth_endpoints._validate_seed_user("x@beacon.li", "X", "owner")
     for role in auth_endpoints.ALLOWED_USER_ROLES:
         assert role in str(excinfo.value)
+
+
+async def test_only_admins_and_the_head_of_sales_change_who_takes_new_accounts():
+    """Rakesh, 5 Nov: a delegated team manager can't take someone off new accounts."""
+    manager, target = _user("marketing_head"), _user("ae")
+    with pytest.raises(ForbiddenError):
+        await auth_endpoints.update_user(
+            target.id, UserUpdate(takes_new_accounts=False), session=_Session(target, {"marketing_head": {"manage_users": True}}), current_user=manager
+        )
+    assert target.takes_new_accounts is True
+    with pytest.raises(ForbiddenError):  # never blank
+        await auth_endpoints.update_user(target.id, UserUpdate(takes_new_accounts=None), session=_Session(target), current_user=_user("sales_head"))

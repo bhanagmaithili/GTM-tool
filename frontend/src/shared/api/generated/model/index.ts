@@ -3086,6 +3086,7 @@ export * from './triageRowDate';
 export * from './triageRowDetail';
 export * from './triageRowDomain';
 export * from './triageRowMonitor';
+export * from './triageRowOwnerState';
 export * from './triageRowPerson';
 export * from './triageRowPersonUrl';
 export * from './triageRowSdr';

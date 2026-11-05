@@ -12,6 +12,7 @@ import type { TriageRowDate } from './triageRowDate';
 import type { TriageRowDetail } from './triageRowDetail';
 import type { TriageRowDomain } from './triageRowDomain';
 import type { TriageRowMonitor } from './triageRowMonitor';
+import type { TriageRowOwnerState } from './triageRowOwnerState';
 import type { TriageRowPerson } from './triageRowPerson';
 import type { TriageRowPersonUrl } from './triageRowPersonUrl';
 import type { TriageRowSdr } from './triageRowSdr';
@@ -34,9 +35,13 @@ export interface TriageRow {
   domain?: TriageRowDomain;
   id: string;
   monitor?: TriageRowMonitor;
+  /** Waiting rows: not_in_crm (no account matches), no_owner, no_ae (an SDR only), ae_left (its AE was deactivated), has_ae (the re-match will send it on). */
+  owner_state?: TriageRowOwnerState;
   person?: TriageRowPerson;
   person_url?: TriageRowPersonUrl;
   sdr?: TriageRowSdr;
+  /** The account's SDR was deactivated: the SDR slot needs someone too. */
+  sdr_left?: boolean;
   source: string;
   source_url?: TriageRowSourceUrl;
   strength?: TriageRowStrength;

@@ -2,7 +2,7 @@
 
 AE: the account's own AE while they're active, else whoever has the fewest from the backlog.
 SDR: the account's own SDR while they're active, else the SDR that AE most often works with, else whoever has the fewest accounts.
-Each suggestion counts, so a list shares out evenly.
+Each suggestion counts, so a list shares out evenly. Someone set not to take new accounts (Settings > Team) is never suggested.
 """
 from __future__ import annotations
 
@@ -57,7 +57,7 @@ class Suggester:
 
 
 async def suggester(session: AsyncSession, company_ids: Iterable[uuid.UUID | None]) -> Suggester:
-    active = (await session.execute(select(UserRecord.id, UserRecord.name, UserRecord.role).where(UserRecord.is_active.is_(True), UserRecord.role.in_(("ae", "sdr"))))).all()
+    active = (await session.execute(select(UserRecord.id, UserRecord.name, UserRecord.role).where(UserRecord.is_active.is_(True), UserRecord.takes_new_accounts.is_(True), UserRecord.role.in_(("ae", "sdr"))))).all()
     people = {row.id: row.name for row in active if row.role == "ae"}
     sdrs = {row.id: row.name for row in active if row.role == "sdr"}
     load = dict((await session.execute(select(_a.assigned_ae_id, func.count()).where(_a.status == "assigned", _a.assigned_ae_id.is_not(None)).group_by(_a.assigned_ae_id))).tuples().all())

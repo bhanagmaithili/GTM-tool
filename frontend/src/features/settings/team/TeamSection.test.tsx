@@ -7,7 +7,7 @@ import type { MeRead } from "@/shared/api/generated/model";
 import { TooltipProvider } from "@/shared/ui";
 import { TeamSection } from "./TeamSection";
 
-const teammate = { id: "u2", email: "sam@beacon.li", name: "Sam Rep", avatar_url: null, role: "sdr", is_active: true, created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z" };
+const teammate = { id: "u2", email: "sam@beacon.li", name: "Sam Rep", avatar_url: null, role: "sdr", is_active: true, takes_new_accounts: true, created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z" };
 // Staging has members with no role at all; the page must still draw.
 const roleless = { ...teammate, id: "u3", email: "old@beacon.li", name: "Old Account", role: "" };
 vi.mock("@/shared/api/legacyTeam", () => ({

@@ -166,6 +166,9 @@ export function TeamSection({ me, canEdit }: SectionProps) {
                 onRole={(next) => void act(user, () => updateUser(user.id, { role: next }), `${user.name} is now ${ROLE_INFO[next].label}`)}
                 onActive={(active) => void act(user, () => updateUser(user.id, { is_active: active }), active ? `${user.name} is active again` : `${user.name} is deactivated`)}
                 onAnalytics={(on) => void toggleAnalytics(user, on)}
+                onTakesNew={(on) =>
+                  void act(user, () => updateUser(user.id, { takes_new_accounts: on }), on ? `${user.name} takes new accounts again` : `${user.name} won't be suggested for new accounts`)
+                }
                 onDelete={() => {
                   if (window.confirm(`Delete ${user.name} permanently? If records still point at them, deactivate them instead.`)) {
                     void act(user, () => deleteUser(user.id), `${user.name} was deleted`);

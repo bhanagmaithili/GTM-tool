@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 import re
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from urllib.parse import unquote
 
 from sqlalchemy import select
@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.sourcing.names import normalize_name, root_domain
+from gtm.platform.identity import UserRecord
 
 _COMPANY_PAGE = re.compile(r"linkedin\.com/company/([^/?#\s]+)", re.IGNORECASE)
 # Kept in a key's slot when a second account has it too.
@@ -26,8 +27,9 @@ SHARED = None
 class AccountHit:
     id: uuid.UUID
     domain: str
-    owned: bool
-    has_ae: bool = False
+    owned: bool  # an active AE or SDR
+    has_ae: bool = False  # an active AE: only that takes a signal off Unmatched (Rakesh, 5 Nov)
+    ae_left: bool = False  # its AE has left (deactivated): it waits for Annie like one with no AE
     by_name: bool = False
 
 
@@ -46,7 +48,7 @@ class Accounts:
             key = normalize_name(value) if value else ""
             if key and key in self.by_name:
                 hit = self.by_name[key]
-                return AccountHit(hit.id, hit.domain, hit.owned, hit.has_ae, by_name=True) if hit else None
+                return replace(hit, by_name=True) if hit else None
         return None
 
 
@@ -73,9 +75,12 @@ async def load_accounts(session: AsyncSession) -> Accounts:
     rows = (await session.execute(
         select(AccountRecord.id, AccountRecord.name, AccountRecord.domain, AccountRecord.additional_domains, AccountRecord.assigned_to_id, AccountRecord.sdr_id).where(AccountRecord.deleted_at.is_(None))
     )).all()  # fmt: skip
+    gone = set((await session.scalars(select(UserRecord.id).where(UserRecord.is_active.is_(False)))).all())
     accounts = Accounts()
     for row in rows:
-        hit = AccountHit(row.id, root_domain(row.domain), owned=bool(row.assigned_to_id or row.sdr_id), has_ae=row.assigned_to_id is not None)
+        ae = row.assigned_to_id if row.assigned_to_id not in gone else None
+        sdr = row.sdr_id if row.sdr_id not in gone else None
+        hit = AccountHit(row.id, root_domain(row.domain), owned=bool(ae or sdr), has_ae=ae is not None, ae_left=row.assigned_to_id is not None and ae is None)
         for domain in {hit.domain, *(root_domain(alias) for alias in _aliases(row.additional_domains))}:
             _put(accounts.by_domain, domain, hit)
         _put(accounts.by_name, normalize_name(row.name) if row.name else "", hit)
