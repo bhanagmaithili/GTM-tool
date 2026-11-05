@@ -53,9 +53,9 @@ COUNT_WINDOW = timedelta(days=7)
 # Claude, 4 Nov 2026 (the verify contract): Watchtower 0.3.6 reads verify items, at most 10 a poll; unacked ones come back.
 MIN_VERSION = "0.3.6"
 PER_POLL = 10
-# Each item is served at most once an hour (Claude's floor is 5 minutes), so a Watchtower that is slow to answer doesn't get the same 10 on
-# every poll (Data's check, 5 Nov). Watchtower 0.3.9 says nothing when it can't answer, so there is no cap: silence is not failure.
-SERVE_EVERY = timedelta(hours=1)
+# Each item is served at most once in 10 minutes (Claude's floor is 5, and Rakesh's rule is no waiting), so a Watchtower that is slow to answer
+# doesn't get the same 10 on every poll (Data's check, 5 Nov). Watchtower 0.3.9 says nothing when it can't answer, so there is no cap.
+SERVE_EVERY = timedelta(minutes=10)
 # A rep whose Watchtower is running (0.3.9, heard from in 3 days) isn't settled on the 48 hours: only after a week with no answer (Rakesh, 5 Nov).
 SAFETY_NET = timedelta(days=7)
 NO_WATCHTOWER_NOTE = "Watchtower isn't running for you, so this is done on your word after 48 hours. Install Watchtower 0.3.9 to have it confirmed from your screen."
@@ -166,7 +166,7 @@ def _public(profile_url: str | None) -> str | None:
 
 
 async def checks_for(session: AsyncSession, rep_id: uuid.UUID, client: str | None = None, now: datetime | None = None) -> VerifyChecks:
-    """Up to 10 open checks for a Watchtower that reads them (0.3.6 on), none while the rep is paused, each served at most once an hour,
+    """Up to 10 open checks for a Watchtower that reads them (0.3.6 on), none while the rep is paused, each served at most once in 10 minutes,
     the least recently served first, and only those with a public /in/ address."""
     now = now or utc_now_naive()
     rep = await send_settings.rep_of(session, rep_id)

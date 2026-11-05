@@ -261,15 +261,15 @@ async def test_a_paused_rep_is_served_no_verify_items(db_session):
     assert len((await verify.checks_for(db_session, rep.user_id, CLIENT, WORKING + timedelta(hours=3))).items) == 3  # and again when it ends
 
 
-async def test_each_item_is_served_once_an_hour_and_silence_is_never_a_reason_to_stop(db_session):
+async def test_each_item_is_served_once_in_ten_minutes_and_silence_is_never_a_reason_to_stop(db_session):
     await _on(db_session)
     rep = await rep_actor(db_session)
     await _marked(db_session, rep, 12)
     first = {item.id for item in (await verify.checks_for(db_session, rep.user_id, CLIENT, WORKING)).items}
     second = {item.id for item in (await verify.checks_for(db_session, rep.user_id, CLIENT, WORKING + timedelta(minutes=1))).items}
     assert len(first) == 10 and len(second) == 2 and not first & second  # the other two, not the same ten
-    assert (await verify.checks_for(db_session, rep.user_id, CLIENT, WORKING + timedelta(minutes=30))).items == []
-    third = {item.id for item in (await verify.checks_for(db_session, rep.user_id, CLIENT, WORKING + timedelta(hours=2))).items}
+    assert (await verify.checks_for(db_session, rep.user_id, CLIENT, WORKING + timedelta(minutes=5))).items == []  # not before 10 minutes
+    third = {item.id for item in (await verify.checks_for(db_session, rep.user_id, CLIENT, WORKING + timedelta(minutes=12))).items}
     assert len(third) == 10 and third == first  # the least recently served go first
     for hours in range(4, 40, 2):  # Watchtower says nothing when it can't answer: no cap, however long
         assert (await verify.checks_for(db_session, rep.user_id, CLIENT, WORKING + timedelta(hours=hours))).items
