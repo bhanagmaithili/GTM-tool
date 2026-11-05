@@ -24,6 +24,7 @@ export interface EngageRow {
   engaged_by: EngagedBy[];
   high_intent: boolean;
   id: string;
+  /** account: an account-level Sales Navigator alert with no post to comment on; its link is the company. */
   kind: EngageRowKind;
   person_name: EngageRowPersonName;
   person_url: EngageRowPersonUrl;

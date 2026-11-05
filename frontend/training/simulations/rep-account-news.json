@@ -26,13 +26,13 @@
    "id": "s1",
    "route": "/my-day",
    "target": "myday-queue",
-   "text": "When Sales Navigator says one of your accounts posted something or is preparing for growth, a task shows up here: \"<Account> has news on LinkedIn. Reach out while it's fresh.\"",
+   "text": "When Sales Navigator says one of your accounts posted something or is preparing for growth, it shows up in My day's Engage on LinkedIn: \"<Account> has news on LinkedIn\", with a link to the company or its post.",
    "action": "next"
   },
   {
    "id": "s2",
    "target": "myday-queue",
-   "text": "Open it to see the account and what it posted, and use it as a reason to reach out. It's one task per account while it's open, for both the AE and the SDR.",
+   "text": "Open it, like or comment on what the company shared, or use it as a reason to reach out to your contacts there. Done closes it. It's one for the AE and one for the SDR, and it goes after a week.",
    "action": "next"
   }
  ]

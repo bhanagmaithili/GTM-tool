@@ -18,6 +18,7 @@ from gtm.modules.linkedin_watch import salesnav_items
 from gtm.modules.sourcing import owner_suggestions
 from gtm.modules.sourcing.names import root_domain
 from gtm.modules.watchtower import nudges
+from gtm.modules.watchtower.account_alerts import is_account_alert
 from gtm.modules.watchtower.accounts_match import load_accounts
 from gtm.modules.watchtower.matching import excluded_companies
 from gtm.modules.watchtower.schemas import Attached, Nudged, OwnerState, TriagePage, TriageRow
@@ -133,6 +134,7 @@ async def to_owners(session: AsyncSession, account: AccountRecord, signals: list
             await salesnav_items.make(
                 session, signal_id=signal.id, signal_type=signal.type, company_id=account.id, person=signal.person, person_url=signal.person_url,
                 post_url=signal.source_url, detail=signal.detail, strength=signal.strength or "medium", now=now,
+                account_alert=is_account_alert(signal.salesnav_type, signal.person, signal.company_name, signal.company_url), company_url=signal.company_url,
             )  # fmt: skip
     return sent
 

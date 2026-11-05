@@ -92,7 +92,8 @@ async def done_by_hand(session: AsyncSession, user_id: uuid.UUID, item_id: uuid.
 async def checks_for(session: AsyncSession, rep_id: uuid.UUID, now: datetime) -> EngageChecks:
     """What Watchtower should look for in this rep's own recent activity."""
     url = func.coalesce(PostRecord.post_url, _s.source_url)
-    rows = (await session.execute(select(_i, url).outerjoin(PostRecord, PostRecord.id == _i.post_ref).outerjoin(_s, _s.id == _i.signal_ref).where(_for(rep_id, now)).order_by(_i.created_at))).all()
+    rows = (await session.execute(select(_i, url).outerjoin(PostRecord, PostRecord.id == _i.post_ref).outerjoin(_s, _s.id == _i.signal_ref).where(_for(rep_id, now), _i.kind != "account").order_by(_i.created_at))).all()
+    # An account item has nothing of the rep's for Watchtower to find: it's closed by hand.
     return EngageChecks(items=[EngageCheck(id=item.id, kind=item.kind, post_url=url, person_url=item.person_url, created_at=item.created_at) for item, url in rows])  # type: ignore[arg-type]
 
 

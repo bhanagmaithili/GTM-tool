@@ -5,6 +5,9 @@
  * OpenAPI spec version: 2
  */
 
+/**
+ * account: an account-level Sales Navigator alert with no post to comment on; its link is the company.
+ */
 export type EngageRowKind = typeof EngageRowKind[keyof typeof EngageRowKind];
 
 
@@ -12,4 +15,5 @@ export type EngageRowKind = typeof EngageRowKind[keyof typeof EngageRowKind];
 export const EngageRowKind = {
   post: 'post',
   profile: 'profile',
+  account: 'account',
 } as const;
