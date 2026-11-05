@@ -1,10 +1,10 @@
 """What's new v4.40-history: every rep's Activity history, and admins reading any rep's (P1, 5 Nov).
 
-Revision ID: 300
-Revises: 299
+Revision ID: 304
+Revises: 303
 Create Date: 2026-11-05
 
-No schema change: a What's new row only. The page is gtm/modules/timeline/rep.py behind /my-day/history.
+No schema change: a What's new row only. The page is gtm/modules/timeline/rep.py behind /activity-history.
 """
 import json
 import uuid
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "300"
-down_revision = "299"
+revision = "304"
+down_revision = "303"
 branch_labels = None
 depends_on = None
 

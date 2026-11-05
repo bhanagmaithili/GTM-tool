@@ -1,6 +1,6 @@
 """Indexes for a rep's activity history: their activities newest first, and Aircall calls credited to them by name.
 
-Revision ID: 299
+Revision ID: 303
 Revises: 298
 Create Date: 2026-11-05
 
@@ -8,7 +8,7 @@ Built CONCURRENTLY, so the activities table isn't locked while they build. No da
 """
 from alembic import op
 
-revision = "299"
+revision = "303"
 down_revision = "298"
 branch_labels = None
 depends_on = None
