@@ -48,7 +48,9 @@ import type {
   GetSourcingQueueFacetsParams,
   HTTPValidationError,
   IgnoreAccounts,
+  IgnoredPage,
   KnownDomain,
+  ListIgnoredSourcedAccountsParams,
   ListSourcingBacklogParams,
   ListSourcingQueueParams,
   ListSourcingRunsParams,
@@ -68,6 +70,7 @@ import type {
   SourcedAccountDetail,
   SourcingBadges,
   SourcingSettingsView,
+  UnignoreAccounts,
   WindowsChange
 } from '.././model';
 
@@ -1100,6 +1103,186 @@ export function useGetReviewCommentAudio<TData = Awaited<ReturnType<typeof getRe
 
 
 /**
+ * Account Research's Ignored view: every ignored or set-aside account in the section, across the motions.
+ * @summary List Ignored Sourced Accounts
+ */
+export const getListIgnoredSourcedAccountsUrl = (params: ListIgnoredSourcedAccountsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/sourcing/ignored?${stringifiedParams}` : `/api/v2/sourcing/ignored`
+}
+
+export const listIgnoredSourcedAccounts = async (params: ListIgnoredSourcedAccountsParams, options?: RequestInit): Promise<IgnoredPage> => {
+  
+  return apiFetch<IgnoredPage>(getListIgnoredSourcedAccountsUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getListIgnoredSourcedAccountsQueryKey = (params?: ListIgnoredSourcedAccountsParams,) => {
+    return [
+    `/api/v2/sourcing/ignored`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getListIgnoredSourcedAccountsQueryOptions = <TData = Awaited<ReturnType<typeof listIgnoredSourcedAccounts>>, TError = HTTPValidationError>(params: ListIgnoredSourcedAccountsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listIgnoredSourcedAccounts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListIgnoredSourcedAccountsQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listIgnoredSourcedAccounts>>> = ({ signal }) => listIgnoredSourcedAccounts(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listIgnoredSourcedAccounts>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListIgnoredSourcedAccountsQueryResult = NonNullable<Awaited<ReturnType<typeof listIgnoredSourcedAccounts>>>
+export type ListIgnoredSourcedAccountsQueryError = HTTPValidationError
+
+
+export function useListIgnoredSourcedAccounts<TData = Awaited<ReturnType<typeof listIgnoredSourcedAccounts>>, TError = HTTPValidationError>(
+ params: ListIgnoredSourcedAccountsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listIgnoredSourcedAccounts>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listIgnoredSourcedAccounts>>,
+          TError,
+          Awaited<ReturnType<typeof listIgnoredSourcedAccounts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListIgnoredSourcedAccounts<TData = Awaited<ReturnType<typeof listIgnoredSourcedAccounts>>, TError = HTTPValidationError>(
+ params: ListIgnoredSourcedAccountsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listIgnoredSourcedAccounts>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listIgnoredSourcedAccounts>>,
+          TError,
+          Awaited<ReturnType<typeof listIgnoredSourcedAccounts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListIgnoredSourcedAccounts<TData = Awaited<ReturnType<typeof listIgnoredSourcedAccounts>>, TError = HTTPValidationError>(
+ params: ListIgnoredSourcedAccountsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listIgnoredSourcedAccounts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Ignored Sourced Accounts
+ */
+
+export function useListIgnoredSourcedAccounts<TData = Awaited<ReturnType<typeof listIgnoredSourcedAccounts>>, TError = HTTPValidationError>(
+ params: ListIgnoredSourcedAccountsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listIgnoredSourcedAccounts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListIgnoredSourcedAccountsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Back to their motion's Account Research queue for a fresh review, noted on each account's thread.
+ * @summary Unignore Sourced Accounts
+ */
+export const getUnignoreSourcedAccountsUrl = () => {
+
+
+  
+
+  return `/api/v2/sourcing/ignored/unignore`
+}
+
+export const unignoreSourcedAccounts = async (unignoreAccounts: UnignoreAccounts, options?: RequestInit): Promise<ReviewResult> => {
+  
+  return apiFetch<ReviewResult>(getUnignoreSourcedAccountsUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      unignoreAccounts,)
+  }
+);}
+
+
+
+
+export const getUnignoreSourcedAccountsMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unignoreSourcedAccounts>>, TError,{data: UnignoreAccounts}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof unignoreSourcedAccounts>>, TError,{data: UnignoreAccounts}, TContext> => {
+
+const mutationKey = ['unignoreSourcedAccounts'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof unignoreSourcedAccounts>>, {data: UnignoreAccounts}> = (props) => {
+          const {data} = props ?? {};
+
+          return  unignoreSourcedAccounts(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UnignoreSourcedAccountsMutationResult = NonNullable<Awaited<ReturnType<typeof unignoreSourcedAccounts>>>
+    export type UnignoreSourcedAccountsMutationBody = UnignoreAccounts
+    export type UnignoreSourcedAccountsMutationError = HTTPValidationError
+
+    /**
+ * @summary Unignore Sourced Accounts
+ */
+export const useUnignoreSourcedAccounts = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unignoreSourcedAccounts>>, TError,{data: UnignoreAccounts}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof unignoreSourcedAccounts>>,
+        TError,
+        {data: UnignoreAccounts},
+        TContext
+      > => {
+
+      const mutationOptions = getUnignoreSourcedAccountsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * What research is told to skip. One list for both sections: a company already in the CRM is known to both.
  * @summary Get Known Domains
  */

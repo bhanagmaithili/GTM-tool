@@ -7,14 +7,16 @@ from fastapi import APIRouter, Response
 from sqlalchemy import select
 
 from gtm.modules.partner_accounts import routing as partner_routing
-from gtm.modules.sourcing import review
+from gtm.modules.sourcing import ignored, review
+from gtm.modules.sourcing.ignored_schemas import IgnoredPage, UnignoreAccounts
 from gtm.modules.sourcing.models import CommentAudioRecord, ReviewCommentRecord, SourcingAccountRecord
 from gtm.modules.sourcing.schemas import AccountIds, CommentOnAccounts, IgnoreAccounts, ReviewResult, SkippedAccount
-from gtm.modules.sourcing.vocabulary import REVIEW_CAPABILITY, may_review
+from gtm.modules.sourcing.vocabulary import REVIEW_CAPABILITY, IgnoreReason, Motion, Section, may_review
 from gtm.platform import workspace
 from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Forbidden, NotFound
+from gtm.platform.pagination import Paging
 from gtm.platform.types import utc_now_naive
 
 router = APIRouter(prefix="/sourcing", tags=["sourcing"])
@@ -46,6 +48,23 @@ async def route_sourced_accounts_to_partnerships(body: AccountIds, session: DbSe
 async def ignore_sourced_accounts(body: IgnoreAccounts, session: DbSession, actor: CurrentActor) -> ReviewResult:
     """Keep these out of research until their review date, or for good if they have none."""
     return result_of(await review.ignore(session, actor.user_id, allowed_sections(actor), body.ids, body.reason, body.review_after, body.comment, utc_now_naive()))
+
+
+@router.get("/ignored", response_model=IgnoredPage)
+async def list_ignored_sourced_accounts(
+    section: Section, session: DbSession, actor: CurrentActor, paging: Paging, motion: Motion | None = None, reason: IgnoreReason | None = None,
+    comes_back: ignored.ComesBack | None = None, by: uuid.UUID | None = None, q: str | None = None, sort: ignored.IgnoredSort = "comes_back",
+) -> IgnoredPage:  # fmt: skip
+    """Account Research's Ignored view: every ignored or set-aside account in the section, across the motions."""
+    if section not in allowed_sections(actor):
+        raise Forbidden("This sourcing section isn't part of your role.")
+    return await ignored.listed(session, section, utc_now_naive().date(), motion=motion, reason=reason, comes_back=comes_back, by=by, q=q, sort=sort, limit=paging.limit, offset=paging.offset)
+
+
+@router.post("/ignored/unignore", response_model=ReviewResult)
+async def unignore_sourced_accounts(body: UnignoreAccounts, session: DbSession, actor: CurrentActor) -> ReviewResult:
+    """Back to their motion's Account Research queue for a fresh review, noted on each account's thread."""
+    return result_of(await ignored.unignore(session, actor.user_id, allowed_sections(actor), body.ids, body.note, utc_now_naive()))
 
 
 @router.post("/queue/{row_id}/merge-duplicate", response_model=ReviewResult)

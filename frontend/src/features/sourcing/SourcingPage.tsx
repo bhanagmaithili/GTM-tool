@@ -6,7 +6,7 @@ import { useSearchParams } from "react-router-dom";
 import { useListRepNotAFit } from "@/shared/api/generated/accounts/accounts";
 import { useListPausesToReview } from "@/shared/api/generated/outreach/outreach";
 import { useListOlderAccounts } from "@/shared/api/generated/migration/migration";
-import { exportSourcingQueue, getExportSourcingQueueXlsxUrl, getGetSourcingOverviewQueryKey, getListSourcingRunsQueryKey, startSourcingRun, useGetSourcingOverview } from "@/shared/api/generated/sourcing/sourcing";
+import { exportSourcingQueue, getExportSourcingQueueXlsxUrl, getGetSourcingOverviewQueryKey, getListSourcingRunsQueryKey, startSourcingRun, useGetSourcingOverview, useListIgnoredSourcedAccounts } from "@/shared/api/generated/sourcing/sourcing";
 import type { GetSourcingOverviewSection, MotionOverview } from "@/shared/api/generated/model";
 import { apiBlob, isApiError } from "@/shared/api/http";
 import { datedFilename, downloadBlob } from "@/shared/lib/csv";
@@ -15,6 +15,7 @@ import { useCan, useMe } from "@/shared/session/me";
 import { Badge, Button, Dialog, EmptyState, ErrorState, IconMark, Menu, MenuContent, MenuItem, MenuTrigger, Page, PageHeader, Segmented, Skeleton, Tabs, TabsList, TabsTrigger, Tag, toast } from "@/shared/ui";
 import { BacklogTab } from "./BacklogTab";
 import { OlderAccounts } from "./OlderAccounts";
+import { IgnoredAccounts } from "./IgnoredAccounts";
 import { PausesToReview } from "./PausesToReview";
 import { RepNotAFit } from "./RepNotAFit";
 import { RUN_STATUS_LABEL, runSummary, runTone } from "./runLabels";
@@ -28,6 +29,7 @@ const CAPABILITY: Record<GetSourcingOverviewSection, string> = { sales: "review_
 const OLDER_VIEW = "older";
 const REP_NOT_A_FIT_VIEW = "rep_not_a_fit";
 const PAUSES_VIEW = "pauses";
+const IGNORED_VIEW = "ignored";
 
 /** The motion's run going now, or how its last one ended. */
 function RunLine({ motion }: { motion: MotionOverview }) {
@@ -59,6 +61,8 @@ export default function SourcingPage({ section }: { section: GetSourcingOverview
   const repNotAFit = useListRepNotAFit({ query: { enabled: allowed && section === "sales", refetchInterval: 60_000 } });
   // Reviewing pauses is for admins and the Head of Sales, by role.
   const reviewsPauses = Boolean(me?.is_admin && !me.impersonated_by) && section === "sales";
+  const ignoredTotal = useListIgnoredSourcedAccounts({ section: "sales", limit: 1 }, { query: { enabled: allowed && section === "sales", refetchInterval: 60_000 } });
+  const ignoredCount = ignoredTotal.data?.counts.all ?? 0;
   const pausesToReview = useListPausesToReview({ query: { enabled: allowed && reviewsPauses, refetchInterval: 60_000 } });
   const [testing, setTesting] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
@@ -124,6 +128,8 @@ export default function SourcingPage({ section }: { section: GetSourcingOverview
   const olderView = section === "sales" && params.get("motion") === OLDER_VIEW;
   const repNotAFitView = section === "sales" && params.get("motion") === REP_NOT_A_FIT_VIEW;
   const pausesView = reviewsPauses && params.get("motion") === PAUSES_VIEW;
+  // Every ignored or set-aside account, across the motions, with Un-ignore (Annie's card, Rakesh 5 Nov).
+  const ignoredView = section === "sales" && params.get("motion") === IGNORED_VIEW;
   const olderWaiting = older.data?.items.length ?? 0;
 
   return (
@@ -216,6 +222,12 @@ export default function SourcingPage({ section }: { section: GetSourcingOverview
                     {repNotAFit.data?.length ? <Tag className="tabular-nums">{repNotAFit.data.length}</Tag> : null}
                   </TabsTrigger>
                 ) : null}
+                {section === "sales" ? (
+                  <TabsTrigger value={IGNORED_VIEW} data-tour="ignored-tab">
+                    Ignored
+                    {ignoredCount ? <Tag className="tabular-nums">{ignoredCount}</Tag> : null}
+                  </TabsTrigger>
+                ) : null}
                 {reviewsPauses ? (
                   <TabsTrigger value={PAUSES_VIEW}>
                     Pauses to review
@@ -231,6 +243,8 @@ export default function SourcingPage({ section }: { section: GetSourcingOverview
             <RepNotAFit />
           ) : pausesView ? (
             <PausesToReview />
+          ) : ignoredView ? (
+            <IgnoredAccounts />
           ) : (
             <>
               <div className="border-b border-line px-4 py-2 md:px-6">
