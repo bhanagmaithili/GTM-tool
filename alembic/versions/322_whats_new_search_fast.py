@@ -1,7 +1,7 @@
 """What's new: the ⌘K search answers faster and says Searching… until it has (P0, 5 Nov).
 
 Revision ID: 322
-Revises: 320
+Revises: 321
 Create Date: 2026-11-05
 
 No schema change: a What's new row only. The rule is app/api/v1/endpoints/global_search.py (_meeting_rows) and CommandPalette.tsx.
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "322"
-down_revision = "320"
+down_revision = "321"
 branch_labels = None
 depends_on = None
 
