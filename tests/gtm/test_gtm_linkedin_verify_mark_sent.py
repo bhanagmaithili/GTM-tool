@@ -2,11 +2,13 @@
 action is properly done"). Behind ``verify_mark_sent``; off, Mark sent is as it was."""
 from __future__ import annotations
 
+import uuid
 from datetime import timedelta
 
 import pytest
 from sqlalchemy import select, text
 
+from app.api.v1.endpoints import linkedin_send as linkedin_routes
 from gtm.modules.linkedin_send import settings as send_settings, verify, views
 from gtm.modules.outreach import actions
 from gtm.modules.outreach.models import OutreachDraftRecord
@@ -220,3 +222,23 @@ async def test_with_the_check_on_the_interim_connect_mark_sent_only_checks(db_se
     await actions.mark_connect_sent(db_session, rep, draft.id, WORKING)
     assert (await _fresh(db_session, draft.id)).status == verify.CHECKING
     assert await _item(db_session, draft.id) is None  # Nothing queued to send.
+
+
+async def test_an_ack_for_a_check_already_closed_is_a_quiet_no_op(db_session):
+    # Claude (Agent Studio), 5 Nov: Watchtower may answer a check the 48-hour rule has already closed. That's a 200, and nothing changes.
+    await _on(db_session)
+    rep = await rep_actor(db_session)
+    draft = await _campaign_step(db_session, rep)
+    await actions.mark_sent(db_session, rep, draft.id, WORKING)
+    check = await _check(db_session, draft.id)
+    assert await verify.expire(db_session, WORKING + timedelta(hours=48)) == 1
+    body = verify.VerifyAck(results=[
+        {"id": check.id, "result": "not_found"}, {"id": uuid.uuid4(), "result": "confirmed"},
+        # Longer than we keep: trimmed, never refused.
+        {"id": uuid.uuid4(), "result": "cant_check", "detail": "x" * 500, "watchtower_version": "watchtower/0.3.7-" + "y" * 60},
+    ])  # fmt: skip
+    late = await linkedin_routes.linkedin_verify_checks_ack(body, db_session, rep.user_id)
+    assert late == verify.VerifyAcked(taken=0)
+    fresh = await _fresh(db_session, draft.id)
+    assert fresh.status == "sent"  # Done on the rep's word stays done.
+    assert (await db_session.get(verify.VerifyCheckRecord, check.id, populate_existing=True)).status == verify.UNCHECKED

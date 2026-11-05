@@ -359,7 +359,7 @@ async def test_a_warning_pauses_that_rep_for_a_day_and_tells_them_and_annie(db_s
     await queue.next_items(db_session, rep.user_id, 10, WORKING)
     await health.report(db_session, rep.user_id, "captcha", "Security check", WORKING, WORKING)
     await db_session.flush()
-    assert told == [(rep.user_id, "LinkedIn asked for a CAPTCHA.", WORKING + timedelta(hours=24))]
+    assert told == [(rep.user_id, "LinkedIn asked for a CAPTCHA. Watchtower: Security check.", WORKING + timedelta(hours=24))]
     # What it held goes back on the queue, and only this rep stops.
     assert (await _item(db_session, draft.id)).status == "approved"
     assert await queue.next_items(db_session, rep.user_id, 10, WORKING + timedelta(hours=23)) == []
@@ -569,5 +569,5 @@ async def test_settings_show_each_reps_counts_and_warnings(db_session):
     view = await views.overview(db_session, can_edit=True, now=WORKING)
     mine = next(person for person in view.people if person.user.id == rep.user_id)
     assert (mine.connects_today, mine.connects_week, mine.enabled, mine.mode) == (2, 2, True, "auto")
-    assert mine.pause_reason == "LinkedIn showed a warning." and [warning.type for warning in mine.warnings] == ["warning"]
+    assert mine.pause_reason == "LinkedIn showed a warning. Watchtower: Unusual activity." and [warning.type for warning in mine.warnings] == ["warning"]
     assert view.hard_max["daily_connect_cap"] == 25

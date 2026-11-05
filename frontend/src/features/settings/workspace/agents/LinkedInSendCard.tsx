@@ -6,7 +6,7 @@ import { getGetLinkedinSendSettingsQueryKey, resumeLinkedinSendPerson, saveLinke
 import type { SendLimits, SendOverview, SendRepChange, SendRepView } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
 import { formatDateTime, formatRelative } from "@/shared/lib/format";
-import { Badge, Button, ErrorState, Input, Select, Skeleton, Switch, Tooltip, toast } from "@/shared/ui";
+import { Badge, Button, ErrorState, Input, Select, Skeleton, Switch, toast } from "@/shared/ui";
 import { NumberField } from "@/features/settings/ui/fields";
 import { SettingRow, SettingsCard } from "@/features/settings/ui/SettingsCard";
 import { useDraft } from "@/features/settings/useDraft";
@@ -33,15 +33,17 @@ const VERSION = /^\d+\.\d+\.\d+$/;
 function RepStatus({ person, off, onResume }: { person: SendRepView; off: boolean; onResume: () => void }) {
   if (!person.paused_until) return person.warnings.length ? <span className="text-xs text-fg-muted">{person.warnings.length} this week</span> : <span className="text-fg-muted">OK</span>;
   return (
-    <span className="flex items-center gap-1.5">
-      <Tooltip content={`${person.pause_reason ?? "Paused"} Until ${formatDateTime(person.paused_until)}.`}>
-        <span>
-          <Badge tone="warning">Paused</Badge>
-        </span>
-      </Tooltip>
-      <Button size="xs" variant="ghost" disabled={off} onClick={onResume}>
-        End pause
-      </Button>
+    <span className="flex flex-col gap-0.5">
+      <span className="flex items-center gap-1.5">
+        <Badge tone="warning">Paused</Badge>
+        <Button size="xs" variant="ghost" disabled={off} onClick={onResume}>
+          End pause
+        </Button>
+      </span>
+      {/* Why, and until when, on the row itself: Annie needn't hover to see it (5 Nov 2026). */}
+      <span className="max-w-64 text-xs break-words text-fg-muted">
+        {person.pause_reason ?? "Paused"} Until {formatDateTime(person.paused_until)}.
+      </span>
     </span>
   );
 }

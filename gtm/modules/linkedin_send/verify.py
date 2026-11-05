@@ -19,7 +19,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, func, select
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -95,8 +95,19 @@ class VerifyResult(BaseModel):
     result: Result
     seen_at: datetime | None = Field(None, description="When the invitation or message Watchtower found was sent.")
     checked_at: datetime | None = Field(None, description="When Watchtower looked (UTC).")
-    watchtower_version: str | None = Field(None, max_length=32)
-    detail: str | None = Field(None, max_length=200, description="cant_check: profile_not_found, linkedin_blocked, not_logged_in, thread_not_found, rate_limited or page_changed (the last two: try again later).")
+    watchtower_version: str | None = Field(None, description="Kept to 32 characters.")
+    detail: str | None = Field(None, description="cant_check: profile_not_found, linkedin_blocked, not_logged_in, thread_not_found, rate_limited or page_changed. Kept to 200 characters.")
+
+    # Too long is trimmed, never refused: a 4xx makes Watchtower warn and ask again (Claude, 5 Nov 2026).
+    @field_validator("watchtower_version")
+    @classmethod
+    def _version(cls, value: str | None) -> str | None:
+        return value[:32] if value else value
+
+    @field_validator("detail")
+    @classmethod
+    def _detail(cls, value: str | None) -> str | None:
+        return value[:200] if value else value
 
 
 class VerifyAck(BaseModel):

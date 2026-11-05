@@ -2,9 +2,9 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 
-from sqlalchemy import update
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.linkedin_send import settings as send_settings
@@ -14,15 +14,23 @@ from gtm.modules.notifications import events as notification_events
 from gtm.platform.identity import UserRecord
 
 _q = LinkedInSendItemRecord
+SAME_REPORT = timedelta(seconds=10)
 _REASONS = {
     "warning": "LinkedIn showed a warning.", "captcha": "LinkedIn asked for a CAPTCHA.", "restricted": "LinkedIn says the account is restricted.", "limit_page": "LinkedIn showed its weekly invitation limit.", "failures": "Too many sends failed in a row.",
 }  # fmt: skip
 
 
 async def report(session: AsyncSession, rep_id: uuid.UUID, kind: str, detail: str | None, at: datetime, now: datetime) -> None:
+    """Only this rep is paused: each rep's pause is their own (paused_until on their row), and Annie hears about it."""
+    words = (detail or None) and detail[:2000]
+    _h = LinkedInSendHealthRecord
+    # Watchtower can send the same warning twice in a few seconds: it's kept, and acted on, once.
+    if await session.scalar(select(_h.id).where(_h.rep_user_id == rep_id, _h.type == kind, _h.detail.is_not_distinct_from(words), _h.at >= at - SAME_REPORT, _h.at <= at + SAME_REPORT).limit(1)):
+        return
     rep = await send_settings.rep_of(session, rep_id)
-    session.add(LinkedInSendHealthRecord(id=uuid.uuid4(), rep_user_id=rep_id, type=kind, detail=(detail or None) and detail[:2000], at=at))
-    reason = _REASONS.get(kind, "LinkedIn showed a warning.")
+    session.add(_h(id=uuid.uuid4(), rep_user_id=rep_id, type=kind, detail=words, at=at))
+    # What Watchtower said, beside the plain reason, so Annie sees why on the overview.
+    reason = _REASONS.get(kind, "LinkedIn showed a warning.") + (f" Watchtower: {' '.join(words.split())[:160]}." if words else "")
     rep.paused_until, rep.pause_reason, rep.failures_in_row, rep.updated_at = now + PAUSE_FOR, reason, 0, now
     # What it held goes back on the queue, for when the pause ends.
     await session.execute(update(_q).where(_q.rep_user_id == rep_id, _q.status == PICKED).values(status=APPROVED, picked_at=None, updated_at=now))
