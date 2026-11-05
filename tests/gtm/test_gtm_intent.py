@@ -6,7 +6,7 @@ from datetime import date, datetime, timedelta
 from typing import Any
 
 import pytest
-from sqlalchemy import select, text, update
+from sqlalchemy import delete, select, text, update
 
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.deals import board
@@ -809,3 +809,56 @@ async def test_do_not_target_needs_a_reason_and_clears_when_worked_again(db_sess
     db_session.expire_all()
     found = await db_session.get(DealRecord, deal)
     assert (found.do_not_target, found.do_not_target_reason) == (False, None)
+
+
+async def merged(session, winner_id, loser_id) -> dict:
+    from app.models.company import Company
+    from app.services.company_lifecycle import merge_companies
+
+    winner, loser = await session.get(Company, winner_id), await session.get(Company, loser_id)
+    moved = await merge_companies(session, winner, loser)
+    await session.commit()
+    return moved
+
+
+async def test_a_merge_moves_the_losers_watch_row_to_the_winner_with_its_history(db_session):
+    """Mobisy into Bizom, 5 Nov: nothing is left watching a merged-away account."""
+    winner = await make_account(db_session, name="Bizom", domain="bizom.in")
+    loser = await make_account(db_session, name="Mobisy", domain="mobisy.com")
+    await db_session.flush()
+    await watchlist.reconcile(db_session, NOW)
+    await db_session.execute(delete(IntentWatchRecord).where(IntentWatchRecord.domain == "bizom.in"))
+    await db_session.execute(update(IntentWatchRecord).where(IntentWatchRecord.domain == "mobisy.com").values(last_checked_at=NOW, last_score=72))
+    await db_session.commit()
+
+    assert (await merged(db_session, winner, loser))["intent_watch"] == 1
+
+    [row] = (await watched(db_session)).values()
+    assert (row.domain, row.company_id, row.company_name, row.last_score) == ("bizom.in", winner, "Bizom", 72)
+    await watchlist.reconcile(db_session, NOW)
+    assert list(await watched(db_session)) == ["bizom.in"]
+
+
+async def test_a_merge_drops_the_losers_watch_row_when_the_winner_is_watched(db_session):
+    winner = await make_account(db_session, name="Bizom", domain="bizom.in")
+    loser = await make_account(db_session, name="Mobisy", domain="mobisy.com")
+    await db_session.flush()
+    await watchlist.reconcile(db_session, NOW)
+    await db_session.commit()
+
+    await merged(db_session, winner, loser)
+
+    assert {domain: row.company_id for domain, row in (await watched(db_session)).items()} == {"bizom.in": winner}
+
+
+async def test_a_backlog_row_on_a_deleted_account_doesnt_keep_it_watched(db_session):
+    gone = await make_account(db_session, name="Gone", domain="gone.com")
+    db_session.add(SourcingAccountRecord(section="sales", motion="M1", domain="gone.com", company_name="Gone", company_id=gone, status="approved", research={}, research_history=[], routing_notes=[], backlog_at=NOW))
+    await db_session.flush()
+    await watchlist.reconcile(db_session, NOW)
+    assert "gone.com" in await watched(db_session)
+
+    await db_session.execute(update(AccountRecord).where(AccountRecord.id == gone).values(deleted_at=NOW))
+    await watchlist.reconcile(db_session, NOW)
+
+    assert "gone.com" not in await watched(db_session)

@@ -183,6 +183,8 @@ async def merge_companies(session: AsyncSession, winner: Company, loser: Company
       - the loser's domain and aliases join the winner's alias list (matching
         and the mismatch badge keep working for old addresses);
       - empty winner fields inherit the loser's values (never overwrite);
+      - the loser's intent-watch row moves to the winner's domain, keeping
+        its check history, or goes if the winner is watched already;
       - the loser is soft-deleted, freeing its domain slot in the partial
         unique index while keeping the row for audit.
 
@@ -244,11 +246,34 @@ async def merge_companies(session: AsyncSession, winner: Company, loser: Company
     loser.updated_at = now
     session.add(loser)
 
+    moved["intent_watch"] = await _fold_intent_watch(session, winner, loser)
+
     # The loser's prospects are the winner's now, so they take its owners (Rakesh, 4 Nov).
     from app.services.sdr_reassignment import prospects_take_account_owners
 
     await prospects_take_account_owners(session, winner.id, joining)
     return moved
+
+
+async def _fold_intent_watch(session: AsyncSession, winner: Company, loser: Company) -> int:
+    """The loser's intent-watch row (one per domain) becomes the winner's, on the winner's domain, unless the winner has one already;
+    then it goes. Either way nothing is left watching a merged-away account (Mobisy into Bizom, 5 Nov)."""
+    from gtm.modules.intent.models import IntentWatchRecord as _Watch
+    from gtm.modules.sourcing.names import root_domain
+
+    loser_rows = list((await session.execute(select(_Watch).where(_Watch.company_id == loser.id))).scalars().all())
+    if not loser_rows:
+        return 0
+    domain = root_domain(winner.domain)
+    taken = await session.scalar(select(_Watch.id).where(or_(_Watch.company_id == winner.id, _Watch.domain == domain)).limit(1)) if domain else True
+    keep = None if taken else loser_rows[0]
+    for row in loser_rows:
+        if row is keep:
+            row.domain, row.company_id, row.company_name = domain, winner.id, winner.name
+        else:
+            await session.delete(row)
+    await session.flush()
+    return len(loser_rows)
 
 
 async def _fold_shared_milestones(
