@@ -58,7 +58,8 @@ export function RunRow({ run, prospectId, live, focused = false, onReview, onSki
             <AlertTriangle aria-hidden className="mt-px size-3.5 shrink-0" /> {run.attention ?? run.held}
           </p>
         ) : null}
-        {live && id ? (
+        {/* A held step never sends, so nothing here may act on it: LinkedIn logs a touch and completes the step (5 Nov 2026). */}
+        {live && id && !run.held ? (
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
             {run.kind === "email" && (run.can_send || run.can_edit) ? (
               <Button size="xs" variant={run.can_send ? "primary" : "secondary"} onClick={() => onReview(id)}>

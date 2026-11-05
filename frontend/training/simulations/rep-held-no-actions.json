@@ -1,0 +1,37 @@
+{
+  "id": "rep-held-no-actions",
+  "title": "Held steps offer no actions",
+  "personas": [
+    "ae",
+    "sdr"
+  ],
+  "feature": "prospects",
+  "spec_sections": [
+    "5 Nov"
+  ],
+  "release": "v4.44-held-acts",
+  "version": "v4.44-held-acts",
+  "duration_min": 1,
+  "sandbox": "prospects_v1",
+  "routes": [
+    "/prospects"
+  ],
+  "summary": "On a prospect's Outreach tab, a held step shows only why it's held, with no LinkedIn, Call now or Review and send.",
+  "learned": [
+    "Why a held step has no buttons"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/prospects",
+      "target": "prospects-views",
+      "text": "On a prospect's Outreach tab, a step that's held (Not a fit, finance title, deleted account) now shows only why it's held. There's no LinkedIn, Call now or Review and send, as any of them would act on a step that never goes.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "To deal with it, pause the account or end the campaign.",
+      "action": "next"
+    }
+  ]
+}

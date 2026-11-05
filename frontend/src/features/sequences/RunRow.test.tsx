@@ -39,4 +39,10 @@ describe("RunRow", () => {
     expect(screen.getByText(why)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Skip/ })).not.toBeInTheDocument();
   });
+
+  it("offers nothing on a held LinkedIn step: logging it would complete the step", () => {
+    show(run({ held: "Not sent: Studytube is marked Not a fit. Pause the account, or end the campaign." }));
+
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
 });
