@@ -1,7 +1,7 @@
 """What's new: the Ignored tab names every reason, so its counts add up, and accounts routed to Partnerships are reviewed there (6 Nov).
 
 Revision ID: 309
-Revises: 304
+Revises: 308
 Create Date: 2026-11-06
 
 No schema change: a What's new row only. The view is sourcing/ignored.py.
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "309"
-down_revision = "304"
+down_revision = "308"
 branch_labels = None
 depends_on = None
 
