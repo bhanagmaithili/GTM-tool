@@ -1,7 +1,7 @@
 """What's new: Engage on LinkedIn cards have Open link and Open profile (5 Nov).
 
-Revision ID: 337
-Revises: 332
+Revision ID: 334
+Revises: 333
 Create Date: 2026-11-05
 
 No schema change: a What's new row only.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "337"
-down_revision = "332"
+revision = "334"
+down_revision = "333"
 branch_labels = None
 depends_on = None
 
