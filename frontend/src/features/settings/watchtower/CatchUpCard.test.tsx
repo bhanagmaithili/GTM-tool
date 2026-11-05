@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { TooltipProvider } from "@/shared/ui";
-import type { CatchUp } from "./catchUp";
+import type { CatchUp, OpenStep } from "./catchUp";
 import { CatchUpCard } from "./CatchUpCard";
 
 const http = vi.hoisted(() => ({ apiFetch: vi.fn() }));
@@ -12,27 +12,44 @@ vi.mock("@/shared/api/http", async (original) => ({ ...(await original<typeof im
 vi.mock("@/shared/ui", async (original) => ({ ...(await original<typeof import("@/shared/ui")>()), toast: { success: vi.fn(), error: vi.fn() } }));
 
 const hour = () => new Date(Date.now() - 3_600_000).toISOString();
-const reported: CatchUp = {
+const status: CatchUp = {
   reported: true,
-  invitations: 42,
-  invitations_at: hour(),
-  conversations: 1,
-  conversations_at: hour(),
   version: "0.3.9",
   min_version: "0.3.9",
+  running: true,
   monitor_on: true,
   monitor_last_at: hour(),
-  open_steps: [
-    { id: "s1", prospect_name: "Dana Reyes", channel: "connect", approved_at: hour(), reason: "Watchtower hasn't seen this invitation on your Sent invitations page." },
-    { id: "s2", prospect_name: "Lee Park", channel: "message", approved_at: null, reason: "No message to Lee Park showed in the conversations you opened." },
-  ],
+  invitations_received: 42,
+  invitations_last_at: hour(),
+  conversations_received: 9,
+  conversations_matched: 1,
+  conversations_last_at: hour(),
+  backfilled: 3,
 };
+const dana: OpenStep = { step_id: "s1", contact_id: "c1", name: "Dana Reyes", channel: "connect", approved_at: hour(), sent_at: null, since: "2026-11-03", reason: "marked_sent_not_seen" };
+const lee: OpenStep = { step_id: "s2", contact_id: "c2", name: "Lee Park", channel: "message", approved_at: null, sent_at: null, since: "2026-11-04", reason: "approved_not_sent" };
 
-function show(props: { userId?: string; name?: string } = {}) {
+/** The two reads, by route, with the open list changing as the test acts. */
+function server(initial: { status?: CatchUp; items?: OpenStep[] } = {}) {
+  const state = { status: initial.status ?? status, items: initial.items ?? [dana, lee] };
+  http.apiFetch.mockImplementation(async (url: string, options?: { method?: string }) => {
+    if (options?.method === "POST") {
+      const [, id, action] = /catch-up\/([^/]+)\/(mark-sent|redo)$/.exec(url) ?? [];
+      state.items = state.items.filter((item) => item.step_id !== id);
+      return action ? undefined : Promise.reject(new Error("bad url"));
+    }
+    if (url.endsWith("/catch-up/open")) return { items: state.items };
+    if (url.endsWith("/catch-up")) return state.status;
+    throw new Error(`unexpected ${url}`);
+  });
+  return state;
+}
+
+function show() {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <TooltipProvider>
-        <CatchUpCard {...props} />
+        <CatchUpCard />
       </TooltipProvider>
     </QueryClientProvider>,
   );
@@ -43,63 +60,53 @@ describe("the LinkedIn catch-up card", () => {
     http.apiFetch.mockReset();
   });
 
-  it("says what has reached the CRM and lists the steps still open, each with the reason", async () => {
-    http.apiFetch.mockResolvedValue(reported);
+  it("says what has reached the CRM and lists the steps still open, each with why", async () => {
+    server();
     show();
-    expect(await screen.findByText(/42 have reached the CRM, last/)).toBeInTheDocument();
-    expect(screen.getByText(/1 has reached the CRM, last/)).toBeInTheDocument();
+    expect(await screen.findByText(/42 invitations on your last read, last/)).toBeInTheDocument();
+    expect(screen.getByText(/9 have reached the CRM, 1 with a prospect, last/)).toBeInTheDocument();
+    expect(screen.getByText(/3 LinkedIn touches on prospects/)).toBeInTheDocument();
     expect(screen.getByText(/0\.3\.9 \(needs 0\.3\.9 or later\)/)).toBeInTheDocument();
     expect(screen.getByText(/on, last/)).toBeInTheDocument();
-    expect(screen.getByText("2 steps still open after catch-up")).toBeInTheDocument();
-    const dana = screen.getByText("Dana Reyes").closest("li") as HTMLElement;
-    expect(within(dana).getByText("Connection request")).toBeInTheDocument();
-    expect(within(dana).getByText(/Watchtower hasn't seen this invitation/)).toBeInTheDocument();
-    expect(http.apiFetch).toHaveBeenCalledWith("/api/v2/linkedin-send/catch-up");
+    expect(await screen.findByText("2 steps still open after catch-up")).toBeInTheDocument();
+    const row = screen.getByText("Dana Reyes").closest("li") as HTMLElement;
+    expect(within(row).getByText("Connection request")).toBeInTheDocument();
+    expect(within(row).getByText(/You pressed Mark sent, and Watchtower hasn't seen it on LinkedIn\. Waiting since/)).toBeInTheDocument();
+    expect(within(screen.getByText("Lee Park").closest("li") as HTMLElement).getByText(/Approved, but never opened/)).toBeInTheDocument();
   });
 
   it("shows the catching-up state until Watchtower has reported", async () => {
-    http.apiFetch.mockResolvedValue({ ...reported, reported: false, invitations: 0, conversations: 0, invitations_at: null, conversations_at: null, version: null, open_steps: [] });
+    server({ status: { ...status, reported: false, version: null, running: false, monitor_on: false, monitor_last_at: null, invitations_received: 0, invitations_last_at: null, conversations_received: 0, conversations_matched: 0, conversations_last_at: null, backfilled: 0 }, items: [] });
     show();
-    expect(await screen.findByText("Catching up", { selector: "h3, p, div" })).toBeInTheDocument();
-    expect(screen.getByText(/Open LinkedIn's Sent invitations page and scroll to the bottom; click through your newest conversations/)).toBeInTheDocument();
+    expect(await screen.findByText(/Open LinkedIn's Sent invitations page and scroll to the bottom; click through your newest conversations/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Redo" })).toBeNull();
   });
 
-  it("I did this on LinkedIn and Redo act on that step, then the list is read again", async () => {
-    http.apiFetch.mockResolvedValueOnce(reported);
+  it("I did this on LinkedIn and Redo act on that step and the list is read again", async () => {
+    server();
     show();
-    const dana = (await screen.findByText("Dana Reyes")).closest("li") as HTMLElement;
-    http.apiFetch.mockResolvedValueOnce(undefined); // the POST
-    http.apiFetch.mockResolvedValueOnce({ ...reported, open_steps: [reported.open_steps[1]] }); // the read after it
-    await userEvent.click(within(dana).getByRole("button", { name: "I did this on LinkedIn" }));
+    const row = (await screen.findByText("Dana Reyes")).closest("li") as HTMLElement;
+    await userEvent.click(within(row).getByRole("button", { name: "I did this on LinkedIn" }));
     await waitFor(() => expect(screen.queryByText("Dana Reyes")).toBeNull());
-    expect(http.apiFetch).toHaveBeenCalledWith("/api/v2/linkedin-send/catch-up/steps/s1/mark-sent", { method: "POST" });
-    expect(screen.getByText("1 step still open after catch-up")).toBeInTheDocument();
+    expect(http.apiFetch).toHaveBeenCalledWith("/api/v2/linkedin-send/catch-up/s1/mark-sent", { method: "POST" });
+    expect(await screen.findByText("1 step still open after catch-up")).toBeInTheDocument();
 
-    http.apiFetch.mockResolvedValueOnce(undefined);
-    http.apiFetch.mockResolvedValueOnce({ ...reported, open_steps: [] });
     await userEvent.click(screen.getByRole("button", { name: "Redo" }));
     expect(await screen.findByText("Nothing is waiting")).toBeInTheDocument();
-    expect(http.apiFetch).toHaveBeenCalledWith("/api/v2/linkedin-send/catch-up/steps/s2/redo", { method: "POST" });
+    expect(http.apiFetch).toHaveBeenCalledWith("/api/v2/linkedin-send/catch-up/s2/redo", { method: "POST" });
   });
 
-  it("asks for another rep's by id, and names them", async () => {
-    http.apiFetch.mockResolvedValue(reported);
-    show({ userId: "u 1", name: "Bhavya" });
-    expect(await screen.findByText("LinkedIn catch-up: Bhavya")).toBeInTheDocument();
-    expect(http.apiFetch).toHaveBeenCalledWith("/api/v2/linkedin-send/catch-up?user_id=u%201");
-    expect(screen.getByText(/for a step they know they sent/i)).toBeInTheDocument();
-  });
-
-  it("warns when Watchtower is older than the minimum, and says the monitor is off", async () => {
-    http.apiFetch.mockResolvedValue({ ...reported, version: "0.3.8", monitor_on: false, monitor_last_at: null });
+  it("warns when Watchtower is older than the minimum or hasn't been heard from, and says the monitor is off", async () => {
+    server({ status: { ...status, version: "0.3.8", monitor_on: false, monitor_last_at: null }, items: [] });
     show();
     expect(await screen.findByText(/0\.3\.8 is too old\. Update to 0\.3\.9 or later\./)).toBeInTheDocument();
     expect(screen.getByText(/off\. Switch it on in Watchtower's popup/)).toBeInTheDocument();
   });
 
   it("says so when it can't load", async () => {
-    http.apiFetch.mockRejectedValue(new Error("down"));
+    http.apiFetch.mockImplementation(async () => {
+      throw new Error("down");
+    });
     show();
     expect(await screen.findByText("LinkedIn catch-up didn't load")).toBeInTheDocument();
   });

@@ -10,7 +10,6 @@ import { Badge, Button, ErrorState, Input, Select, Skeleton, Switch, toast } fro
 import { NumberField } from "@/features/settings/ui/fields";
 import { SettingRow, SettingsCard } from "@/features/settings/ui/SettingsCard";
 import { useDraft } from "@/features/settings/useDraft";
-import { CatchUpForRep } from "@/features/settings/watchtower/CatchUpForRep";
 import { WatchtowerDownloadRows } from "./WatchtowerDownloadRows";
 import { WatchtowerEvents } from "./WatchtowerEvents";
 
@@ -133,16 +132,6 @@ function People({ view, onSaved }: { view: SendOverview; onSaved: (next: SendOve
 
 /** Watchtower sending approved LinkedIn steps from each rep's own LinkedIn (spec 36): the kill switch, the limits, and who's on. */
 export function LinkedInSendCard() {
-  const people = useGetLinkedinSendSettings().data?.people;
-  return (
-    <div className="flex flex-col gap-4">
-      <LinkedInSendSettings />
-      {people ? <CatchUpForRep people={people} /> : null}
-    </div>
-  );
-}
-
-function LinkedInSendSettings() {
   const queryClient = useQueryClient();
   const query = useGetLinkedinSendSettings();
   const { draft, patch, dirty, discard, commit } = useDraft<SendLimits>(query.data?.limits);

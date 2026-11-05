@@ -1,4 +1,4 @@
-"""What's new: the LinkedIn catch-up card for Watchtower 0.3.9, for reps and for Annie and admins helping them (Rakesh, 5 Nov).
+"""What's new: the LinkedIn catch-up card for Watchtower 0.3.9, for reps (Rakesh, 5 Nov).
 
 Revision ID: 330
 Revises: 325
@@ -23,12 +23,8 @@ _REP = (
     "Settings → Connections has a LinkedIn catch-up: how many sent invitations and conversations Watchtower has told the CRM about and when, "
     "and the LinkedIn steps it still hasn't seen, each with a reason. I did this on LinkedIn is for one you know you sent; Redo puts it back in Review & send."
 )
-_ADMIN = (
-    "Settings → Agents & Workflows → LinkedIn sending has the same LinkedIn catch-up for any rep you pick, so you can help them clear the steps "
-    "Watchtower hasn't seen."
-)
-_NOTES = {"ae": _REP, "sdr": _REP, "admin": _ADMIN, "annie": _ADMIN}
-_SIMULATIONS = {"rep-linkedin-catchup": ["ae", "sdr"], "admin-linkedin-catchup": ["admin", "annie"]}
+_NOTES = {"ae": _REP, "sdr": _REP}
+_SIMULATIONS = {"rep-linkedin-catchup": ["ae", "sdr"]}
 
 
 def upgrade() -> None:

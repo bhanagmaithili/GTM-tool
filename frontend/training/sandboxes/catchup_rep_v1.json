@@ -51,28 +51,39 @@
     },
     "/api/v2/linkedin-send/catch-up": {
       "reported": true,
-      "invitations": 42,
-      "invitations_at": "2030-01-08T16:00:00Z",
-      "conversations": 9,
-      "conversations_at": "2030-01-08T16:05:00Z",
       "version": "0.3.9",
       "min_version": "0.3.9",
+      "running": true,
       "monitor_on": true,
       "monitor_last_at": "2030-01-08T16:05:00Z",
-      "open_steps": [
+      "invitations_received": 42,
+      "invitations_last_at": "2030-01-08T16:00:00Z",
+      "conversations_received": 9,
+      "conversations_matched": 4,
+      "conversations_last_at": "2030-01-08T16:05:00Z",
+      "backfilled": 3
+    },
+    "/api/v2/linkedin-send/catch-up/open": {
+      "items": [
         {
-          "id": "00000000-0000-4000-8000-0000000000e1",
-          "prospect_name": "Dana Reyes",
+          "step_id": "00000000-0000-4000-8000-0000000000e1",
+          "contact_id": "00000000-0000-4000-8000-0000000000f1",
+          "name": "Dana Reyes",
           "channel": "connect",
           "approved_at": "2030-01-06T17:00:00Z",
-          "reason": "Watchtower hasn't seen this invitation on your Sent invitations page."
+          "sent_at": null,
+          "since": "2030-01-06",
+          "reason": "marked_sent_not_seen"
         },
         {
-          "id": "00000000-0000-4000-8000-0000000000e2",
-          "prospect_name": "Lee Park",
+          "step_id": "00000000-0000-4000-8000-0000000000e2",
+          "contact_id": "00000000-0000-4000-8000-0000000000f2",
+          "name": "Lee Park",
           "channel": "message",
           "approved_at": "2030-01-07T15:00:00Z",
-          "reason": "No message to Lee Park showed in the conversations you opened."
+          "sent_at": null,
+          "since": "2030-01-07",
+          "reason": "approved_not_sent"
         }
       ]
     }
