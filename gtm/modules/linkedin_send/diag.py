@@ -59,6 +59,11 @@ async def take_in(session: AsyncSession, rep_id: uuid.UUID, body: DiagBody, when
     return DiagResult(received=len(body.events), kept=len(taken), refused=len(body.events) - len(taken))
 
 
+def log(session: AsyncSession, rep_id: uuid.UUID, kind: str, page: str | None, result: str, detail: str | None, version: str | None, now: datetime) -> None:
+    """One event the CRM itself noticed about this rep's Watchtower (a refused ack), in the same table and words as what Watchtower sends."""
+    session.add(_d(id=uuid.uuid4(), rep_user_id=rep_id, at=now, kind=word(kind) or "other", page=word(page), result=word(result), detail=short(detail), v=None, version=word(version, 16), created_at=now))
+
+
 async def purge(session: AsyncSession, now: datetime) -> int:
     """Thirty days, for every rep: the nightly job."""
     removed = await session.execute(delete(_d).where(_d.created_at < now - KEEP))

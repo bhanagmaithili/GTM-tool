@@ -242,3 +242,61 @@ async def test_an_ack_for_a_check_already_closed_is_a_quiet_no_op(db_session):
     fresh = await _fresh(db_session, draft.id)
     assert fresh.status == "sent"  # Done on the rep's word stays done.
     assert (await db_session.get(verify.VerifyCheckRecord, check.id, populate_existing=True)).status == verify.UNCHECKED
+
+
+async def _marked(session, rep, count: int) -> None:
+    for n in range(count):
+        draft = await _campaign_step(session, rep, f"P{n}")
+        await actions.mark_sent(session, rep, draft.id, WORKING)
+
+
+async def test_a_paused_rep_is_served_no_verify_items(db_session):
+    await _on(db_session)
+    rep = await rep_actor(db_session)
+    await _marked(db_session, rep, 3)
+    row = await send_settings.rep_of(db_session, rep.user_id)
+    row.paused_until = WORKING + timedelta(hours=2)
+    await db_session.commit()
+    assert (await verify.checks_for(db_session, rep.user_id, CLIENT, WORKING)).items == []  # paused: nothing, though they were created in the pause
+    assert len((await verify.checks_for(db_session, rep.user_id, CLIENT, WORKING + timedelta(hours=3))).items) == 3  # and again when it ends
+
+
+async def test_each_item_is_served_once_in_six_hours_and_four_times_without_an_answer(db_session):
+    await _on(db_session)
+    rep = await rep_actor(db_session)
+    await _marked(db_session, rep, 12)
+    first = {item.id for item in (await verify.checks_for(db_session, rep.user_id, CLIENT, WORKING)).items}
+    second = {item.id for item in (await verify.checks_for(db_session, rep.user_id, CLIENT, WORKING + timedelta(minutes=1))).items}
+    assert len(first) == 10 and len(second) == 2 and not first & second  # the other two, not the same ten
+    assert (await verify.checks_for(db_session, rep.user_id, CLIENT, WORKING + timedelta(hours=1))).items == []
+    third = {item.id for item in (await verify.checks_for(db_session, rep.user_id, CLIENT, WORKING + timedelta(hours=7))).items}
+    assert len(third) == 10 and third == first  # the least recently served go first
+
+
+async def test_four_serves_without_an_answer_and_it_stops_but_is_still_settled_by_the_48_hours(db_session):
+    await _on(db_session)
+    rep = await rep_actor(db_session)
+    await _marked(db_session, rep, 3)
+    for hours in (0, 7, 14, 21):
+        assert len((await verify.checks_for(db_session, rep.user_id, CLIENT, WORKING + timedelta(hours=hours))).items) == 3
+    assert (await verify.checks_for(db_session, rep.user_id, CLIENT, WORKING + timedelta(hours=28))).items == []
+    assert {check.status for check in (await db_session.scalars(select(verify.VerifyCheckRecord))).all()} == {verify.CHECKING}
+
+
+async def test_an_ack_the_crm_refuses_is_logged_for_annie(db_session):
+    await _on(db_session)
+    rep, other = await rep_actor(db_session), await rep_actor(db_session)
+    draft = await _campaign_step(db_session, rep)
+    await actions.mark_sent(db_session, rep, draft.id, WORKING)
+    check = await _check(db_session, draft.id)
+    gone = verify.VerifyResult(id=uuid.uuid4(), result="confirmed", watchtower_version="0.3.8")
+    await verify.acknowledge(db_session, rep.user_id, verify.VerifyAck(results=[gone]), WORKING)
+    await _ack(db_session, other, check, "not_found")  # someone else's check
+    taken = await _ack(db_session, rep, check, "confirmed", seen_at=WORKING, checked_at=WORKING)
+    again = await _ack(db_session, rep, check, "confirmed")  # already settled
+    rows = (await db_session.execute(text("SELECT rep_user_id, kind, result, detail, version FROM linkedin_watchtower_diag ORDER BY created_at, detail"))).all()
+    assert (taken, again) == (1, 0)
+    assert sorted((row.rep_user_id, row.kind, row.result, row.detail) for row in rows) == sorted([
+        (rep.user_id, "verify_ack", "refused", "unknown_check confirmed"), (other.user_id, "verify_ack", "refused", "not_yours not_found"), (rep.user_id, "verify_ack", "refused", "already_resolved confirmed"),
+    ])  # fmt: skip
+    assert {row.version for row in rows if row.detail.startswith("unknown")} == {"0.3.8"}

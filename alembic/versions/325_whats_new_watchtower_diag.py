@@ -1,7 +1,7 @@
 """What's new: LinkedIn sending shows each rep's last Watchtower events and version (5 Nov).
 
-Revision ID: 322
-Revises: 321
+Revision ID: 325
+Revises: 324
 Create Date: 2026-11-05
 
 No schema change: a What's new row only. For admins and the people who run LinkedIn sending; reps don't see it, so no simulation.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "322"
-down_revision = "321"
+revision = "325"
+down_revision = "324"
 branch_labels = None
 depends_on = None
 

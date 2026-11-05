@@ -20,13 +20,14 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, func, select
+from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, func, or_, select
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
 from gtm.modules.dealcycle import tell
-from gtm.modules.linkedin_send import queue, settings as send_settings, versions
+from gtm.modules.linkedin_send import diag, queue, settings as send_settings, versions
+from gtm.modules.linkedin_send.models import LinkedInSendRepRecord
 from gtm.modules.outreach import delivery, linkedin_touch
 from gtm.modules.outreach.models import OutreachDraftRecord
 from gtm.modules.outreach.vocabulary import LINKEDIN_CHANNELS
@@ -34,7 +35,7 @@ from gtm.modules.prospects.models import ProspectRecord
 from gtm.platform.db import Base
 from gtm.platform.errors import Unprocessable
 from gtm.platform.identity import UserRecord
-from gtm.platform.types import UtcDatetime
+from gtm.platform.types import UtcDatetime, utc_now_naive
 
 CHECKING = "checking"
 MARKABLE = ("draft", "held", "approved")
@@ -51,6 +52,10 @@ COUNT_WINDOW = timedelta(days=7)
 # Claude, 4 Nov 2026 (the verify contract): Watchtower 0.3.6 reads verify items, at most 10 a poll; unacked ones come back.
 MIN_VERSION = "0.3.6"
 PER_POLL = 10
+# Each item is served at most once in 6 hours, and at most 4 times without an answer, so a Watchtower that never acks doesn't get the
+# same 10 on every poll (Data's read-only check, 5 Nov: 98 open, none ever acked). The 48 hours above still settle what no one answers.
+SERVE_EVERY = timedelta(hours=6)
+MAX_SERVES = 4
 CANT_CHECK = ("profile_not_found", "linkedin_blocked", "not_logged_in", "thread_not_found", "rate_limited", "page_changed")
 RETRY_LATER = ("rate_limited", "page_changed")  # Watchtower's usual reasons; every cant_check now stays checking until the 48 hours are up
 
@@ -72,6 +77,8 @@ class VerifyCheckRecord(Base):
     checked_at: Mapped[datetime | None] = mapped_column(DateTime)
     watchtower_version: Mapped[str | None] = mapped_column(String(32))
     retries: Mapped[int] = mapped_column(Integer, default=0)
+    last_served_at: Mapped[datetime | None] = mapped_column(DateTime)
+    served: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime)
 
@@ -145,15 +152,25 @@ async def request(session: AsyncSession, draft: OutreachDraftRecord, rep_id: uui
     return check
 
 
-async def checks_for(session: AsyncSession, rep_id: uuid.UUID, client: str | None = None) -> VerifyChecks:
-    """Up to 10 open checks, oldest first, for a Watchtower that reads them (0.3.6 on)."""
+async def checks_for(session: AsyncSession, rep_id: uuid.UUID, client: str | None = None, now: datetime | None = None) -> VerifyChecks:
+    """Up to 10 open checks for a Watchtower that reads them (0.3.6 on), none while the rep is paused, each served at most once in 6
+    hours and four times without an answer, the least recently served first."""
+    now = now or utc_now_naive()
     if not versions.may_send(client, MIN_VERSION):
         return VerifyChecks(items=[])
+    rep = await session.get(LinkedInSendRepRecord, rep_id)
+    if rep is not None and rep.paused_until and rep.paused_until > now:
+        return VerifyChecks(items=[])
+    _c = VerifyCheckRecord
     rows = (await session.execute(
-        select(VerifyCheckRecord, ProspectRecord.first_name, ProspectRecord.last_name).join(OutreachDraftRecord, OutreachDraftRecord.id == VerifyCheckRecord.draft_id)
+        select(_c, ProspectRecord.first_name, ProspectRecord.last_name).join(OutreachDraftRecord, OutreachDraftRecord.id == _c.draft_id)
         .join(ProspectRecord, ProspectRecord.id == OutreachDraftRecord.contact_id, isouter=True)
-        .where(VerifyCheckRecord.rep_user_id == rep_id, VerifyCheckRecord.status == CHECKING).order_by(VerifyCheckRecord.created_at).limit(PER_POLL)
+        .where(_c.rep_user_id == rep_id, _c.status == CHECKING, _c.served < MAX_SERVES, or_(_c.last_served_at.is_(None), _c.last_served_at <= now - SERVE_EVERY))
+        .order_by(_c.last_served_at.asc().nulls_first(), _c.created_at).limit(PER_POLL)
     )).all()  # fmt: skip
+    for row, _first, _last in rows:
+        row.last_served_at, row.served = now, row.served + 1
+    await session.commit()
     return VerifyChecks(items=[VerifyItem(id=row.id, action=row.action, profile_url=row.profile_url, contact_name=f"{first or ''} {last or ''}".strip(), since_at=row.since_at, created_at=row.created_at) for row, first, last in rows])  # type: ignore[arg-type]
 
 
@@ -174,17 +191,21 @@ async def acknowledge(session: AsyncSession, rep_id: uuid.UUID, body: VerifyAck,
     taken = 0
     for result in body.results:
         check = await session.get(VerifyCheckRecord, result.id, with_for_update=True)
-        if check is None or check.rep_user_id != rep_id or check.status != CHECKING:
+        # The CRM kept nothing about an ack it refused: now each is a Watchtower event Annie can see (5 Nov).
+        refusal = "unknown_check" if check is None else "not_yours" if check.rep_user_id != rep_id else "already_resolved" if check.status != CHECKING else None
+        if refusal:
+            diag.log(session, rep_id, "verify_ack", None, "refused", f"{refusal} {result.result}", result.watchtower_version, now)
             continue
         draft = await session.get(OutreachDraftRecord, check.draft_id)
         if draft is None or draft.status != CHECKING:
+            diag.log(session, rep_id, "verify_ack", None, "refused", f"draft_gone {result.result}", result.watchtower_version, now)
             check.status, check.resolved_at = "gone", now
             continue
         check.detail = result.detail
         check.checked_at = _naive(result.checked_at) or now
         check.watchtower_version = result.watchtower_version
         if result.result == "cant_check":
-            check.retries += 1  # Still checking: served again next poll, and not counted, until the 48 hours are up.
+            check.retries, check.served = check.retries + 1, 0  # Still checking: asked again in 6 hours, and not counted, until the 48 hours are up.
             taken += 1
             continue
         if result.result == "confirmed":
