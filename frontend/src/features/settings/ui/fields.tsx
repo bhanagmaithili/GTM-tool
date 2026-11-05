@@ -143,7 +143,7 @@ export function EmailListField({
 
 /**
  * A number within a range, with its unit beside it: whole numbers, or multiples of `step` (0.5 for half hours).
- * Out-of-range typing settles on the nearest allowed value when you leave the box.
+ * Out-of-range typing settles on the nearest allowed value when you leave the box; a box left as it was is never rewritten.
  */
 export function NumberField({
   value,
@@ -189,10 +189,12 @@ export function NumberField({
           }
         }}
         onBlur={() => {
+          // Leaving a box untouched changes nothing: a stored value outside the range isn't rewritten by a click.
+          if (text === String(value)) return;
           const n = clamp(text, min, max, value, step);
           setText(String(n));
           setShown(n);
-          onChange(n);
+          if (n !== value) onChange(n);
         }}
         className="h-8 w-24 tabular-nums"
       />

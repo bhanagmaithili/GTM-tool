@@ -50,7 +50,7 @@ import type {
   MarkOutreachDraftSentBody,
   MessageCheck,
   MessageToCheck,
-  OutreachSettings,
+  OutreachSettingsChange,
   OutreachSettingsView,
   PauseAllResult,
   PauseBody,
@@ -3656,6 +3656,7 @@ export function useGetOutreachSettings<TData = Awaited<ReturnType<typeof getOutr
 
 
 /**
+ * Only the fields sent are stored (gtm.modules.outreach.settings.save).
  * @summary Save Outreach Settings
  */
 export const getSaveOutreachSettingsUrl = () => {
@@ -3666,7 +3667,7 @@ export const getSaveOutreachSettingsUrl = () => {
   return `/api/v2/outreach/settings`
 }
 
-export const saveOutreachSettings = async (outreachSettings: OutreachSettings, options?: RequestInit): Promise<OutreachSettingsView> => {
+export const saveOutreachSettings = async (outreachSettingsChange: OutreachSettingsChange, options?: RequestInit): Promise<OutreachSettingsView> => {
   
   return apiFetch<OutreachSettingsView>(getSaveOutreachSettingsUrl(),
   {      
@@ -3674,7 +3675,7 @@ export const saveOutreachSettings = async (outreachSettings: OutreachSettings, o
     method: 'PUT',
     headers: { 'Content-Type': 'application/json', ...options?.headers },
     body: JSON.stringify(
-      outreachSettings,)
+      outreachSettingsChange,)
   }
 );}
 
@@ -3682,8 +3683,8 @@ export const saveOutreachSettings = async (outreachSettings: OutreachSettings, o
 
 
 export const getSaveOutreachSettingsMutationOptions = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveOutreachSettings>>, TError,{data: OutreachSettings}, TContext>, request?: SecondParameter<typeof apiFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof saveOutreachSettings>>, TError,{data: OutreachSettings}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveOutreachSettings>>, TError,{data: OutreachSettingsChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveOutreachSettings>>, TError,{data: OutreachSettingsChange}, TContext> => {
 
 const mutationKey = ['saveOutreachSettings'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -3695,7 +3696,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveOutreachSettings>>, {data: OutreachSettings}> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveOutreachSettings>>, {data: OutreachSettingsChange}> = (props) => {
           const {data} = props ?? {};
 
           return  saveOutreachSettings(data,requestOptions)
@@ -3707,18 +3708,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type SaveOutreachSettingsMutationResult = NonNullable<Awaited<ReturnType<typeof saveOutreachSettings>>>
-    export type SaveOutreachSettingsMutationBody = OutreachSettings
+    export type SaveOutreachSettingsMutationBody = OutreachSettingsChange
     export type SaveOutreachSettingsMutationError = HTTPValidationError
 
     /**
  * @summary Save Outreach Settings
  */
 export const useSaveOutreachSettings = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveOutreachSettings>>, TError,{data: OutreachSettings}, TContext>, request?: SecondParameter<typeof apiFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveOutreachSettings>>, TError,{data: OutreachSettingsChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof saveOutreachSettings>>,
         TError,
-        {data: OutreachSettings},
+        {data: OutreachSettingsChange},
         TContext
       > => {
 

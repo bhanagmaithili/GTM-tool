@@ -5,4 +5,4 @@
  * OpenAPI spec version: 2
  */
 
-export type OutreachSettingsDefaultSequenceId = string | null;
+export type OutreachSettingsChangeRampWeek2 = number | null;
