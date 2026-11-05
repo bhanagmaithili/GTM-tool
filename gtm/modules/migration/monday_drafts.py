@@ -9,6 +9,7 @@ from sqlalchemy import or_, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.accounts import gone
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.migration import eligibility
 from gtm.modules.migration.models import MigrationAccountPlanRecord, MigrationJobRecord, MigrationSettingsRecord
@@ -18,9 +19,9 @@ from gtm.modules.outreach import settings as outreach_settings_module
 from gtm.modules.prospect_runs.vocabulary import SENDABLE_GRADES
 from gtm.modules.prospects.ceo import is_ceo
 from gtm.modules.prospects.models import ProspectRecord
+from gtm.modules.prospects.persona import is_finance_title
 from gtm.modules.sequences import engine, rules, timing
 from gtm.modules.sequences.models import EnrollmentRecord, SequenceRecord
-from gtm.modules.sequences.vocabulary import OPEN_ENROLLMENT
 from gtm.platform.auth import Actor
 from gtm.platform.identity import UserRecord
 
@@ -36,15 +37,16 @@ async def _candidates(session: AsyncSession) -> dict[uuid.UUID, list[ProspectRec
 
     A held account waits for Part 2. An account with an open deal gets no cold campaign: 31.17 lets prospecting fill it in, and 31.13 still means the accounts with no deal (handoff log, 2026-10-31).
     """
-    joined = select(_e.contact_id).where(_e.status.in_(OPEN_ENROLLMENT))
+    # Never in a campaign before: one that ended, by a rep, an admin, a rule or Data's clean-up, stays ended (Rakesh, 5 Nov 2026).
+    joined = select(_e.contact_id)
     rows = (await session.execute(
         select(_p, _a.owner_id).join(_a, _a.company_id == _p.company_id)
-        .where(_p.prospect_status == "ready", or_(_p.email_grade.is_(None), _p.email_grade.in_(tuple(SENDABLE_GRADES))), _p.do_not_contact.is_(False), _p.email_status.not_in(tuple(rules.UNSENDABLE_EMAIL_STATUSES)), _p.email.is_not(None), _a.owner_id.is_not(None), _a.status.in_((eligibility.DONE, eligibility.SKIPPED)), _a.detail["deal_stage"].astext.is_(None), _p.id.not_in(joined))
+        .where(_p.prospect_status == "ready", or_(_p.email_grade.is_(None), _p.email_grade.in_(tuple(SENDABLE_GRADES))), _p.do_not_contact.is_(False), _p.email_status.not_in(tuple(rules.UNSENDABLE_EMAIL_STATUSES)), _p.email.is_not(None), _a.owner_id.is_not(None), _a.status.in_((eligibility.DONE, eligibility.SKIPPED)), _a.detail["deal_stage"].astext.is_(None), _p.id.not_in(joined), _p.company_id.not_in(gone.accounts()))
         .order_by(_p.rank.asc().nulls_last(), _p.created_at)
     )).all()  # fmt: skip
     found: dict[uuid.UUID, list[ProspectRecord]] = {}
     for contact, owner in rows:
-        if rules.can_be_emailed(contact) and rules.senior_enough(contact) and not is_ceo(contact.title):
+        if rules.can_be_emailed(contact) and rules.senior_enough(contact) and not is_ceo(contact.title) and not is_finance_title(contact.title):
             found.setdefault(owner, []).append(contact)
     return found
 

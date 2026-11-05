@@ -9,7 +9,7 @@ from typing import Any
 
 import httpx
 import pytest
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 
 from gtm.integrations.heyreach import HeyReach, HeyReachError
 from gtm.modules.context import service as context_service
@@ -369,6 +369,27 @@ async def test_who_gets_a_draft_and_who_doesnt(db_session):
     assert await _enrolled(db_session, outside) is None
     reasons = (await job(db_session, "M10")).report["skipped_reasons"]
     assert any("cool-down" in reason for reason in reasons) and any("follow up personally" in reason for reason in reasons)
+
+
+async def test_no_finance_title_no_deleted_account_and_an_ended_campaign_stays_ended(db_session):
+    """Rakesh, 5 Nov 2026: CFOs were put back in a campaign minutes after theirs were ended."""
+    await started(db_session)
+    rep, ids, company = await _eligible(db_session)
+    cfo = await make_prospect(db_session, company, first_name="Chris", email="chris@x-m10.example", email_grade="A", email_status="valid", prospect_status="ready", title="Chief Financial Officer")
+    _, deleted, deleted_account = await _eligible(db_session, people=1, name="Deleted")
+    _, merged, merged_account = await _eligible(db_session, people=1, name="Merged")
+    await db_session.execute(text("UPDATE companies SET deleted_at = :at WHERE id = :id"), {"at": NOW, "id": deleted_account})
+    await db_session.execute(text("UPDATE companies SET merged_into_id = :into WHERE id = :id"), {"into": company, "id": merged_account})
+    await _ready_jobs(db_session)
+    await monday_drafts.run_drafts(db_session, await service.settings_of(db_session), NOW)
+    assert all([await _enrolled(db_session, person) for person in ids])
+    for person in (cfo, *deleted, *merged):
+        assert await _enrolled(db_session, person) is None
+    # A rep, an admin or a clean-up ends one: the next run doesn't start them again.
+    await db_session.execute(text("UPDATE enrollments SET status = 'stopped' WHERE contact_id = :id"), {"id": ids[1]})
+    await db_session.commit()
+    await monday_drafts.run_drafts(db_session, await service.settings_of(db_session), NOW + timedelta(days=1))
+    assert await db_session.scalar(select(func.count()).select_from(EnrollmentRecord).where(EnrollmentRecord.contact_id == ids[1])) == 1
 
 
 async def test_each_rep_gets_their_day_and_the_rest_come_tomorrow(db_session):
