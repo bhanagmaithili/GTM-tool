@@ -8,6 +8,7 @@ from typing import Any
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.accounts import gone
 from gtm.modules.linkedin_send import health, settings as send_settings, typed, versions
 from gtm.modules.linkedin_send.models import LinkedInSendItemRecord, LinkedInSendRepRecord
 from gtm.modules.linkedin_send.vocabulary import (
@@ -137,7 +138,7 @@ async def next_items(session: AsyncSession, rep_id: uuid.UUID, limit: int, now: 
     room = await _room(session, limits, rep, rep_id, now)
     rows = (await session.execute(
         select(_q, _d, ProspectRecord, EnrollmentRecord).outerjoin(_d, _d.id == _q.draft_id).join(ProspectRecord, ProspectRecord.id == _q.contact_id).outerjoin(EnrollmentRecord, EnrollmentRecord.id == _d.enrollment_id)
-        .where(_q.rep_user_id == rep_id, _q.status == APPROVED, (_q.not_before.is_(None)) | (_q.not_before <= now), *((_q.send_now.is_(True),) if only_pressed else ()))
+        .where(_q.rep_user_id == rep_id, _q.status == APPROVED, (_q.not_before.is_(None)) | (_q.not_before <= now), _q.draft_id.is_not(None) | _q.contact_id.not_in(gone.people()), *((_q.send_now.is_(True),) if only_pressed else ()))
         .order_by(_q.send_now.desc(), _q.approved_at, _q.id).with_for_update(of=_q, skip_locked=True)
     )).all()  # fmt: skip
     held = await fit_hold.notes_for(session, {draft.enrollment_id for _, draft, _, _ in rows if draft is not None and draft.channel not in REPLY_CHANNELS})

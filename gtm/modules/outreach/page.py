@@ -8,6 +8,7 @@ from typing import Any
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.accounts import gone
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.context import service as context_service
 from gtm.modules.linkedin_send import settings as linkedin_settings, views as linkedin_views
@@ -128,8 +129,10 @@ async def build(session: AsyncSession, actor: Actor, rep_id: uuid.UUID | None, t
     # A send that failed needs someone, until they try again or skip it.
     needs_someone = or_(_d.status.in_(OPEN_DRAFT), and_(_d.status == "failed", _d.bounced_at.is_(None), RunRecord.status == "attention"))
     # An answer to a reply waits here whatever's become of the campaign.
-    rows = (await session.execute(_select().where(_e.sender_id == rep, workspace.mine(_e.workspace), or_(_e.status == "active", _d.channel.in_(REPLY_CHANNELS)), SequenceRecord.reviewed.is_(True), needs_someone).order_by(func.coalesce(RunRecord.due_at, _d.created_at)))).all()
-    sent = (await session.execute(_select().where(_e.sender_id == rep, workspace.mine(_e.workspace), SequenceRecord.reviewed.is_(True), or_(_d.status == "sent", _d.bounced_at.is_not(None)), _d.sent_at >= start).order_by(_d.sent_at.desc()))).all()
+    # Nothing for someone on a deleted or merged account shows (accounts.gone): it's held, and isn't anyone's work.
+    live = _e.contact_id.not_in(gone.people())
+    rows = (await session.execute(_select().where(_e.sender_id == rep, workspace.mine(_e.workspace), live, or_(_e.status == "active", _d.channel.in_(REPLY_CHANNELS)), SequenceRecord.reviewed.is_(True), needs_someone).order_by(func.coalesce(RunRecord.due_at, _d.created_at)))).all()
+    sent = (await session.execute(_select().where(_e.sender_id == rep, workspace.mine(_e.workspace), live, SequenceRecord.reviewed.is_(True), or_(_d.status == "sent", _d.bounced_at.is_not(None)), _d.sent_at >= start).order_by(_d.sent_at.desc()))).all()
     totals = await _totals(session, [*rows, *sent])
     sends = await linkedin_views.statuses_for(session, [row[0].id for row in [*rows, *sent]], now)
     checks = await _email_checks(session, rows, rep, now)
@@ -159,7 +162,7 @@ async def build(session: AsyncSession, actor: Actor, rep_id: uuid.UUID | None, t
             groups["upcoming"].append(card)
     # What's going next comes first, and anything with no time yet comes last.
     groups["approved"].sort(key=lambda card: (card.scheduled_for is None, card.scheduled_for or now))
-    queued = (await session.execute(select(_e.id, ProspectRecord, AccountRecord.name).join(ProspectRecord, ProspectRecord.id == _e.contact_id).outerjoin(AccountRecord, AccountRecord.id == ProspectRecord.company_id).where(_e.sender_id == rep, workspace.mine(_e.workspace), _e.status == "queued"))).all()
+    queued = (await session.execute(select(_e.id, ProspectRecord, AccountRecord.name).join(ProspectRecord, ProspectRecord.id == _e.contact_id).outerjoin(AccountRecord, AccountRecord.id == ProspectRecord.company_id).where(_e.sender_id == rep, workspace.mine(_e.workspace), live, _e.status == "queued"))).all()
     stuck = await fit_hold.notes_for(session, [row[0] for row in queued])
     waiting = len(queued) - len(stuck)
     waiting_held = [WaitingHeld(contact_id=person.id, name=person.name, account=account, note=fit_hold.reason(stuck[enrollment_id])) for enrollment_id, person, account in queued if enrollment_id in stuck]

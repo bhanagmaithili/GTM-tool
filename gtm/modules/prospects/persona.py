@@ -29,6 +29,17 @@ def is_not_a_persona(title: str | None) -> bool:
     return _has_term((title or "").lower(), NOT_A_PERSONA)
 
 
+# A finance title that also names another job ("CFO & COO", "VP Finance and Operations") isn't treated as finance yet:
+# Rakesh decides those from Data's dry run (5 Nov 2026).
+_OTHER_JOBS = ("operations", "operating", "strategy", "administration", "admin", "people", "hr", "technology", "it", "engineering")
+
+
+def is_finance_title(title: str | None) -> bool:
+    """A finance title and nothing else, by the persona rule's own words. Nobody with one is put in a campaign or sent anything (5 Nov 2026)."""
+    text = (title or "").lower()
+    return _has_term(text, NOT_A_PERSONA) and not _has_term(text, _ECONOMIC_BUYER + _CHAMPION + _TECHNICAL_EVALUATOR + _OTHER_JOBS)
+
+
 def classify_persona(title: str | None, seniority: str | None) -> str:
     """economic_buyer, champion, technical_evaluator or unknown."""
     text = (title or "").lower()
