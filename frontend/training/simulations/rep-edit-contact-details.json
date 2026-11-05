@@ -1,0 +1,55 @@
+{
+  "id": "rep-edit-contact-details",
+  "title": "Fix a wrong number, email or LinkedIn",
+  "personas": [
+    "ae",
+    "sdr"
+  ],
+  "feature": "prospects",
+  "spec_sections": [
+    "P0"
+  ],
+  "release": "v4.36-contacts",
+  "version": "v4.36-contacts",
+  "duration_min": 1,
+  "sandbox": "calling_v1",
+  "routes": [
+    "/review-send"
+  ],
+  "summary": "Any rep can fix a prospect's phone, email or LinkedIn on their page, not only their own prospects. From a call, Edit details opens the page in a new tab. Every change is logged.",
+  "learned": [
+    "Edit details from a call",
+    "Fix phone, email and LinkedIn inline",
+    "What clears when you change them"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/review-send",
+      "target": "draft-row-0",
+      "text": "Open a call step. Next to Call there's now Edit details.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "draft-call",
+      "text": "On the call screen, Edit details sits under the prospect's name too. It opens their page in a new tab, so your call stays where it is.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "text": "On the prospect's page, click the phone, email or LinkedIn to change it, and save. Any AE or SDR can, not only the prospect's own. Other fields and the owners stay as they were.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "text": "A new number clears its wrong-number mark, and a new email clears a bounce. LinkedIn must be a linkedin.com/in/ profile link.",
+      "action": "next"
+    },
+    {
+      "id": "s5",
+      "text": "Every change is kept with who made it, when, and the old and new value: in the prospect's History, and for admins in one list.",
+      "action": "next"
+    }
+  ]
+}
