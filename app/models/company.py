@@ -164,6 +164,9 @@ class Company(CompanyBase, table=True):
     # the mismatch badge goes quiet for contacts on any alias. Cross-account
     # uniqueness is enforced in the update/merge endpoints.
     additional_domains: Optional[Any] = Field(default=None, sa_column=Column(JSONB))
+    # Other names signals call it by (a person's confirmed link, or a merged-away
+    # account's name): matched like its name (gtm watchtower/accounts_match.py).
+    alternative_names: Optional[Any] = Field(default=None, sa_column=Column(JSONB))
     # "Zippy ID": a per-account email alias (displayed as zippy+<alias>@beacon.li,
     # mirroring Deal.email_cc_alias) so a rep can hand a contact a single
     # account-scoped address. Lazily generated + persisted the first time

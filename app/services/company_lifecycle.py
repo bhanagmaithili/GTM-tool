@@ -182,6 +182,8 @@ async def merge_companies(session: AsyncSession, winner: Company, loser: Company
         too);
       - the loser's domain and aliases join the winner's alias list (matching
         and the mismatch badge keep working for old addresses);
+      - the loser's name and alternative names join the winner's alternative
+        names, so a signal naming the merged-away account still finds it;
       - empty winner fields inherit the loser's values (never overwrite);
       - the loser's intent-watch row moves to the winner's domain, keeping
         its check history, or goes if the winner is watched already;
@@ -233,6 +235,7 @@ async def merge_companies(session: AsyncSession, winner: Company, loser: Company
             new_aliases.append(domain)
             winner_family.add(domain)
     winner.additional_domains = new_aliases or None
+    winner.alternative_names = _merged_names(winner, loser)
 
     for field in _MERGE_FILL_FIELDS:
         if getattr(winner, field, None) in (None, "") and getattr(loser, field, None) not in (None, ""):
@@ -256,6 +259,19 @@ async def merge_companies(session: AsyncSession, winner: Company, loser: Company
 
     await prospects_take_account_owners(session, winner.id, joining)
     return moved
+
+
+def _merged_names(winner: Company, loser: Company) -> list[str] | None:
+    """The winner's alternative names, then the loser's name and its alternative names, one per normalized form (as matching sees them)."""
+    from gtm.modules.sourcing.names import normalize_name
+
+    names = list(winner.alternative_names or [])
+    seen = {normalize_name(winner.name or "")} | {normalize_name(name) for name in names}
+    for name in [loser.name, *(loser.alternative_names or [])]:
+        if name and normalize_name(name) and normalize_name(name) not in seen:
+            names.append(name)
+            seen.add(normalize_name(name))
+    return names or None
 
 
 async def _fold_intent_watch(session: AsyncSession, winner: Company, loser: Company) -> int:
