@@ -34,6 +34,7 @@ import type { QueueRowOwnership } from './queueRowOwnership';
 import type { QueueRowPsTeam } from './queueRowPsTeam';
 import type { QueueRowReason } from './queueRowReason';
 import type { QueueRowRegion } from './queueRowRegion';
+import type { QueueRowRequalify } from './queueRowRequalify';
 import type { QueueRowRevenueBestSource } from './queueRowRevenueBestSource';
 import type { QueueRowRevenueBestUsd } from './queueRowRevenueBestUsd';
 import type { QueueRowRevenueBestValue } from './queueRowRevenueBestValue';
@@ -94,6 +95,7 @@ export interface QueueRow {
   ps_team: QueueRowPsTeam;
   reason: QueueRowReason;
   region: QueueRowRegion;
+  requalify?: QueueRowRequalify;
   returning: boolean;
   revenue_best_source: QueueRowRevenueBestSource;
   revenue_best_usd: QueueRowRevenueBestUsd;

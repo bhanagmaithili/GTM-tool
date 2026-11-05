@@ -12,6 +12,7 @@ import type { OlderAccountIntentTitle } from './olderAccountIntentTitle';
 import type { OlderAccountLastActivityAt } from './olderAccountLastActivityAt';
 import type { OlderAccountNote } from './olderAccountNote';
 import type { OlderAccountRecentDate } from './olderAccountRecentDate';
+import type { OlderAccountRequalify } from './olderAccountRequalify';
 import type { OlderAccountRevisitOn } from './olderAccountRevisitOn';
 import type { OlderAccountSdr } from './olderAccountSdr';
 
@@ -37,6 +38,8 @@ export interface OlderAccount {
   /** Why it is here, when it came another way: "Owned by Agency; assign an AE and SDR". */
   note?: OlderAccountNote;
   recent_date?: OlderAccountRecentDate;
+  /** Re-qualified on today's criteria (sourcing/returning.py): being checked, or its verdict. */
+  requalify?: OlderAccountRequalify;
   revisit_on?: OlderAccountRevisitOn;
   sdr?: OlderAccountSdr;
   signals?: string[];

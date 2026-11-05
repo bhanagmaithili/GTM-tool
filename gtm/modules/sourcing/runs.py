@@ -38,7 +38,7 @@ from gtm.modules.prospect_runs import payload as prospect_payload
 from gtm.modules.prospect_runs import planning as prospect_planning
 from gtm.modules.prospect_runs import results as prospect_results
 from gtm.modules.prospect_runs.vocabulary import SLOT as PROSPECT_SLOT, SLOTS as PROSPECT_SLOTS
-from gtm.modules.sourcing import backlog, connection, ingest, known, pacing, past_context, qualify, review, rework
+from gtm.modules.sourcing import backlog, connection, ingest, known, pacing, past_context, qualify, returning, review, rework
 from gtm.modules.sourcing.run_failures import after_failure as _after_failure
 from gtm.modules.sourcing import settings as sourcing_settings
 from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
@@ -377,6 +377,10 @@ async def tick(session: AsyncSession, studio: Studio | None = None, now: datetim
     await prospect_planning.plan_backlogged(session, current, allowed=schedule_allowed())
     outreach = await outreach_tick.run(session, current, allowed=schedule_allowed())
     reworks = await rework.plan(session, current)
+    # Returning accounts are re-qualified before anything's spent on them, at most a day's cap (sourcing/returning.py).
+    if schedule_allowed():
+        await returning.scan(session, current)
+        await returning.send_due(session, current)
     await qualify.plan(session, current, allowed=schedule_allowed())
     await pacing.hold_over_limit(session, current)
     started = await _each(session, "queued", lambda run: _start(session, run, client, current), due_by=current)

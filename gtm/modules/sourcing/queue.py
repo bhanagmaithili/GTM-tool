@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.intent.models import IntentScoreRecord
 from gtm.modules.accounts.models import AccountRecord
+from gtm.modules.sourcing import returning as requalified
 from gtm.modules.sourcing import derive, past_context, review, source_names
 from gtm.modules.sourcing.derive import NEGATIVE_SIGNALS, signal_lists
 from gtm.modules.sourcing import runs as sourcing_runs
@@ -182,7 +183,8 @@ async def list_queue(session: AsyncSession, filters: QueueFilters, sort: QueueSo
     scores = await checked_scores(session, rows)
     returning = await past_context.with_history(session, [row.id for row in rows])
     twins = await _what_they_duplicate(session, rows)
-    return [QueueRow(**{**_shown_fields(row, scores), "returning": row.id in returning}, comments=counts.get(row.id, 0), **twins.get(row.duplicate_of_id, {})) for row in rows], total
+    tags = await requalified.tags(session, [row.company_id for row in rows if row.company_id])
+    return [QueueRow(**{**_shown_fields(row, scores), "returning": row.id in returning}, comments=counts.get(row.id, 0), requalify=tags.get(row.company_id), **twins.get(row.duplicate_of_id, {})) for row in rows], total
 
 
 async def _what_they_duplicate(session: AsyncSession, rows: Sequence[SourcingAccountRecord]) -> dict[uuid.UUID | None, dict[str, str | None]]:

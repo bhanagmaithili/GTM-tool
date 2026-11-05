@@ -16,7 +16,7 @@ from gtm.modules.migration.models import MigrationAccountPlanRecord, MigrationJo
 from gtm.modules.migration.schemas import OlderAccount, OlderAccounts, OlderAccountsApproved, OlderDeal
 from gtm.modules.migration.vocabulary import M7, PROSPECT_BATCH, PROSPECT_RUNS_AT_ONCE, STOPPED
 from gtm.modules.prospect_runs import batches, queueing
-from gtm.modules.sourcing import pacing
+from gtm.modules.sourcing import pacing, returning
 from gtm.modules.sourcing.models import StudioRunRecord
 from gtm.modules.sourcing.names import root_domain
 from gtm.modules.sourcing.vocabulary import ACTIVE_RUN_STATES, REVIEW_CAPABILITY
@@ -76,6 +76,7 @@ async def listing(session: AsyncSession, actor: Actor, today: date) -> OlderAcco
         deals.setdefault(row.company_id, []).append(OlderDeal(name=row.name, stage=row.stage))
     domain_of = {row[0].company_id: root_domain(row.domain) or "" for row in rows}
     watches, alerts, signals = await _intent_of(session, [domain for domain in domain_of.values() if domain])
+    tags = await returning.tags(session, [row[0].company_id for row in rows])
     items = []
     for plan, name, domain, ae, sdr, last_touch in rows:
         detail, root = plan.detail or {}, domain_of[plan.company_id]
@@ -84,7 +85,7 @@ async def listing(session: AsyncSession, actor: Actor, today: date) -> OlderAcco
             company_id=plan.company_id, company=name, domain=domain, ae=names.get(ae), sdr=names.get(sdr), recent_date=detail.get("recent_date"), status=plan.status, revisit_on=plan.revisit_on, mode=plan.mode,
             contacts=int(detail.get("contacts") or 0), missing_emails=int(detail.get("missing_emails") or 0), missing_phones=int(detail.get("missing_phones") or 0), missing_linkedin=int(detail.get("missing_linkedin") or 0),
             last_activity_at=last_touch, deals=deals.get(plan.company_id, []), intent_score=watch.last_score if watch else None, intent_checked_at=watch.last_checked_at if watch else None,
-            high_intent=root in alerts, intent_title=alerts.get(root), signals=signals.get(root, []), note=agency_note(detail, ae in agency, sdr in agency),
+            high_intent=root in alerts, intent_title=alerts.get(root), signals=signals.get(root, []), note=agency_note(detail, ae in agency, sdr in agency), requalify=tags.get(plan.company_id),
         ))  # fmt: skip
     items.sort(key=lambda item: (item.status == eligibility.NOT_NOW and item.revisit_on is not None and item.revisit_on > today, not item.high_intent, -(item.intent_score if item.intent_score is not None else -1), item.company.lower()))
     return OlderAccounts(items=items)
@@ -122,6 +123,7 @@ async def approve(session: AsyncSession, actor: Actor, company_ids: list[uuid.UU
         # It stays in sight: in the Account Backlog, "Prospecting underway" while it runs, with its AE and SDR picked there (Rakesh, 4 Nov).
         if row.company_id in companies:
             await older_backlog.place(session, companies[row.company_id], actor, now)
+    await returning.annie_approved(session, [row.company_id for row in rows], actor.user_id, now)
     await session.commit()
     return OlderAccountsApproved(approved=going, nothing_to_do=len(rows) - going)
 
@@ -168,13 +170,13 @@ async def run_approved(session: AsyncSession, state: MigrationSettingsRecord, no
     """What Annie approved goes in batches beside M7, with no start button. Stopping M7 stops these too, and they wait out a budget like everything else (spec 31.10, 31.18)."""
     job = await session.get(MigrationJobRecord, M7, populate_existing=True)
     set_aside = eligibility.set_aside(now.date())
-    waiting = await session.scalar(select(func.count()).select_from(_p).where(_p.status == eligibility.APPROVED, _p.company_id.not_in(set_aside), _p.company_id.not_in(older_backlog.stopped()))) or 0
+    waiting = await session.scalar(select(func.count()).select_from(_p).where(_p.status == eligibility.APPROVED, _p.company_id.not_in(set_aside), _p.company_id.not_in(older_backlog.stopped()), _p.company_id.not_in(returning.queued_ids()))) or 0
     if waiting and job.status != STOPPED and not pacing.in_deal_watch_window(now) and queueing.automatic_allowed() and not await starts.prospecting_held(session) and not await guards.out_of_room(session, state, now):
         slot = await queueing.usable_slot(session)
         active = await session.scalar(select(func.count()).select_from(_r).where(_r.status.in_(ACTIVE_RUN_STATES), _r.request["migration_job"].astext == M7)) or 0
         budgets = guards.budgets_of(state)
         while slot is not None and active < PROSPECT_RUNS_AT_ONCE:
-            rows = (await session.scalars(select(_p).where(_p.status == eligibility.APPROVED, _p.company_id.not_in(set_aside), _p.company_id.not_in(older_backlog.stopped())).order_by(_p.reviewed_at, _p.company_id).limit(PROSPECT_BATCH).with_for_update(skip_locked=True))).all()
+            rows = (await session.scalars(select(_p).where(_p.status == eligibility.APPROVED, _p.company_id.not_in(set_aside), _p.company_id.not_in(older_backlog.stopped()), _p.company_id.not_in(returning.queued_ids())).order_by(_p.reviewed_at, _p.company_id).limit(PROSPECT_BATCH).with_for_update(skip_locked=True))).all()
             if not rows:
                 break
             run = batches.queue(session, slot, [(row.company_id, row.mode) for row in rows], now, job=M7, limits={"exa_per_account": budgets["exa_per_account"], "moltsets_records_per_account": budgets["moltsets_records_per_account_stop"]})

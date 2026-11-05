@@ -37,6 +37,7 @@ import type { SourcedAccountDetailPastContext } from './sourcedAccountDetailPast
 import type { SourcedAccountDetailPsTeam } from './sourcedAccountDetailPsTeam';
 import type { SourcedAccountDetailReason } from './sourcedAccountDetailReason';
 import type { SourcedAccountDetailRegion } from './sourcedAccountDetailRegion';
+import type { SourcedAccountDetailRequalify } from './sourcedAccountDetailRequalify';
 import type { SourcedAccountDetailResearch } from './sourcedAccountDetailResearch';
 import type { SourcedAccountDetailResearchHistoryItem } from './sourcedAccountDetailResearchHistoryItem';
 import type { SourcedAccountDetailRevenueBestSource } from './sourcedAccountDetailRevenueBestSource';
@@ -106,6 +107,7 @@ export interface SourcedAccountDetail {
   ps_team: SourcedAccountDetailPsTeam;
   reason: SourcedAccountDetailReason;
   region: SourcedAccountDetailRegion;
+  requalify?: SourcedAccountDetailRequalify;
   research: SourcedAccountDetailResearch;
   research_history: SourcedAccountDetailResearchHistoryItem[];
   returning: boolean;

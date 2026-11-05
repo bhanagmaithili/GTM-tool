@@ -14,7 +14,18 @@ from gtm.platform.types import UtcDatetime
 QueueSort = Literal["default", "icp_fit", "intent", "revenue", "funding", "last_round", "company", "newest"]
 
 
+class ReturnTag(BaseModel):
+    """An account that came back (sourcing/returning.py): being re-qualified, or its verdict and why, as the lists show it."""
+
+    status: str = Field(description="queued or checking while it's re-qualified; decided or failed after.")
+    verdict: str | None = None
+    reason: str | None = None
+    why: str = Field(description="older_review, snooze_woke, unignored or review_date_passed")
+    approved: bool = Field(default=False, description="Qualified: Target, or Needs review Annie approved. It has an intent watch.")
+
+
 class QueueRow(BaseModel):
+    requalify: ReturnTag | None = None
     revenue_disagrees: bool = False
     duplicate_owner: str | None = None
     duplicate_status: str | None = None

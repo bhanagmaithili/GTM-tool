@@ -100,7 +100,10 @@ async def test_a_non_target_verdict_makes_the_account_not_a_fit_and_rejects_its_
         assert contact.prospect_status == "rejected" and contact.rejected_reason == "Account not a fit: Non-target: Too big"
 
 
-async def test_the_qualifier_is_off_until_an_admin_turns_it_on_then_writes_verdicts_and_never_guesses(db_session):
+async def test_the_qualifier_is_off_until_an_admin_turns_it_on_then_writes_verdicts_and_never_guesses(db_session, monkeypatch):
+    # By default the qualifier only takes accounts that came back (sourcing/returning.py), so turning it on doesn't sweep in the
+    # upload-gated ones already waiting on a person (CRM Agent, 5 Nov). Here the sweep is switched on, as the original job runs.
+    monkeypatch.setattr(qualify, "SWEEP_GATED", True)
     target = await make_account(db_session, name="Fitco", domain="fitco.example", icp_check="needed")
     silent = await make_account(db_session, name="Quietco", domain="quietco.example", icp_check="needed")
     assert await qualify.plan(db_session, NOW, allowed=True) == 0  # seeded off

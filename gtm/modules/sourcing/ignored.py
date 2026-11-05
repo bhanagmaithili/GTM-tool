@@ -104,10 +104,17 @@ async def listed(
     return IgnoredPage(items=items, total=total, limit=limit, offset=offset, counts=counts)
 
 
-async def back_for_review(session: AsyncSession, row: SourcingAccountRecord, now: datetime) -> None:
-    """What happens to an account once it's un-ignored: for now, back in its motion's queue as it was, to review by hand (Re-research if
-    needed). Rakesh's open rule (5 Nov) goes here once he decides: re-qualify on today's ICP and TAL, then an intent check if it qualifies."""
+async def back_for_review(session: AsyncSession, row: SourcingAccountRecord, now: datetime) -> bool:
+    """What happens to an account once it's un-ignored (Rakesh, 5 Nov): it's re-qualified on today's criteria first, and goes back to
+    its motion's queue only if it qualifies (sourcing/returning.py). With no qualifier set up, it goes back as before. True when it's held."""
+    from gtm.modules.sourcing import returning
+
+    if await returning.came_back(session, row.company_id, returning.UNIGNORED, now, sourcing_account_id=row.id) is not None:
+        # It waits ignored, with no date, until its verdict: set aside from nothing, and sent to nobody.
+        row.review_after, row.updated_at = None, now
+        return True
     row.status, row.ignore_reason, row.review_after, row.updated_at = "pending_review", None, None, now
+    return False
 
 
 async def unignore(session: AsyncSession, actor_id: uuid.UUID, allowed: set[str], ids: list[uuid.UUID], note: str | None, now: datetime) -> Outcome:
@@ -124,11 +131,12 @@ async def unignore(session: AsyncSession, actor_id: uuid.UUID, allowed: set[str]
             continue
         was = (row.ignore_reason or "other").replace("_", " ")
         said = f": {note.strip()}" if note and note.strip() else ""
-        note_on(session, row, actor_id, f"Un-ignored by {who} on {now.date().isoformat()} (was {was}), back for review{said}", "note", now)
         await session.execute(
             update(tasks).where(tasks.c.system_key == _REVISIT_KEY.format(row.id), tasks.c.status == "open").values(status="completed", completed_at=now, updated_at=now)
         )
-        await back_for_review(session, row, now)
+        held = await back_for_review(session, row, now)
+        where = "re-qualifying on today's criteria first; back for review if it qualifies" if held else "back for review"
+        note_on(session, row, actor_id, f"Un-ignored by {who} on {now.date().isoformat()} (was {was}), {where}{said}", "note", now)
         outcome.changed += 1
     await session.commit()
     return outcome

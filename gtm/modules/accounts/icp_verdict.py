@@ -65,9 +65,10 @@ def needs_check(account: AccountRecord) -> None:
 
 
 async def set_verdict(
-    session: AsyncSession, account: AccountRecord, verdict: str, *, motion: str | None, tier: str | None, reason: str | None, by: uuid.UUID | None, now: datetime
+    session: AsyncSession, account: AccountRecord, verdict: str, *, motion: str | None, tier: str | None, reason: str | None, by: uuid.UUID | None, now: datetime, park: bool = True
 ) -> int:
-    """Stores the verdict and lets the account through. Non-target makes it Not a fit; returns how many prospects that rejected."""
+    """Stores the verdict and lets the account through. Non-target makes it Not a fit (unless ``park`` is off: a returning
+    account's Non-target is only recorded, Rakesh, 5 Nov); returns how many prospects that rejected."""
     if verdict not in VERDICTS:
         raise Unprocessable(f"The verdict is one of {', '.join(VERDICTS)}.")
     if motion is not None and motion not in MOTIONS:
@@ -77,6 +78,6 @@ async def set_verdict(
     reason = " ".join((reason or "").split())[:2000] or None
     account.icp_verdict, account.icp_motion, account.icp_verdict_tier, account.icp_reason = verdict, motion, tier, reason
     account.icp_check, account.icp_checked_at, account.icp_checked_by_id, account.updated_at = DONE, now, by, now
-    if verdict != NON_TARGET:
+    if verdict != NON_TARGET or not park:
         return 0
     return await not_a_fit.mark(session, account, f"{verdict}{f': {reason}' if reason else ''}", by, now)

@@ -9,7 +9,7 @@ import uuid
 from datetime import date, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import case, func, select, update
+from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts import repo as accounts_repo
@@ -32,6 +32,7 @@ from gtm.modules.sourcing.queue_fields import latest_signals
 from gtm.modules.sourcing.review import Outcome, locked_rows
 from gtm.modules.sourcing.schemas import ActionItem, AssignmentWindow, BacklogOverview, BacklogRow, BacklogSort, BacklogView, ThinAccount
 from gtm.modules.sourcing.vocabulary import UNASSIGNED_STATUSES
+from gtm.platform.types import utc_now_naive
 from gtm.platform import workspace
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Conflict, Unprocessable
@@ -95,8 +96,12 @@ async def list_backlog(session: AsyncSession, section: str, view: BacklogView, s
     from gtm.modules.migration import older_backlog
 
     underway = await older_backlog.underway(session, [row.company_id for row in rows if row.company_id])
+    from gtm.modules.sourcing import returning
+
+    tags = await returning.tags(session, [row.company_id for row in rows if row.company_id])
     for view in views:
         view.prospecting_underway = underway.get(view.company_id) if view.company_id else None
+        view.requalify = tags.get(view.company_id) if view.company_id else None
     return views, total
 
 
@@ -228,6 +233,9 @@ async def assign(session: AsyncSession, actor: Actor, allowed: set[str], ids: li
             await outreach_campaign.on_assigned(session, row, now)
             row.assign_synced_at = now
         await prospect_queueing.on_assignment(session, row, now)
+        from gtm.modules.sourcing import returning
+
+        await returning.annie_approved(session, [row.company_id] if row.company_id else [], actor.user_id, now)
         outcome.changed += 1
     await session.commit()
     return outcome
@@ -279,10 +287,16 @@ async def dismiss(session: AsyncSession, allowed: set[str], ids: list[uuid.UUID]
 
 
 async def wake_snoozed(session: AsyncSession, today: date) -> int:
-    """A snoozed account whose date has come is back in the backlog."""
-    result = await session.execute(update(_a).where(_a.status == "snoozed", _a.snoozed_until <= today).values(status="backlog", snoozed_until=None))
+    """A snoozed account whose date has come is back in the backlog, and re-qualified on today's criteria (sourcing/returning.py)."""
+    from gtm.modules.sourcing import returning
+
+    rows = (await session.scalars(select(_a).where(_a.status == "snoozed", _a.snoozed_until <= today).with_for_update(skip_locked=True))).all()
+    now = utc_now_naive()
+    for row in rows:
+        row.status, row.snoozed_until = "backlog", None
+        await returning.came_back(session, row.company_id, returning.SNOOZE, now, sourcing_account_id=row.id)
     await session.commit()
-    return result.rowcount or 0
+    return len(rows)
 
 
 async def pending_assignments(session: AsyncSession, limit: int = 50) -> list[SourcingAccountRecord]:

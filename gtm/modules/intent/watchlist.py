@@ -26,6 +26,7 @@ from gtm.modules.intent.vocabulary import CHECKED_SEGMENTS, ENTERED_RECENTLY_DAY
 from gtm.modules.sourcing.models import SourcingAccountRecord
 from gtm.modules.sourcing.names import root_domain
 from gtm.modules.sourcing.vocabulary import UNASSIGNED_STATUSES
+from gtm.modules.sourcing import returning
 
 _w = IntentWatchRecord
 # The stage a watched account with no deal shows.
@@ -43,6 +44,13 @@ class _Candidate:
     sourcing_account_id: uuid.UUID | None = None
     entered: date | None = None
     reason: str = "entered_stage"
+
+
+RETURNED = "returned"  # a returning account that re-qualified (sourcing/returning.py)
+
+
+def now_of(today: date) -> datetime:
+    return datetime(today.year, today.month, today.day)
 
 
 def _better(new: _Candidate, old: _Candidate | None) -> bool:
@@ -89,6 +97,8 @@ async def _candidates(session: AsyncSession, today: date) -> tuple[dict[str, _Ca
         candidate = _Candidate(domain, segment, deal.stage, deal.company_id, deal.name, deal_id=deal.id, entered=entered, reason="mql_gate" if deal.stage == MQL_STAGE else "entered_stage")
         if _better(candidate, found.get(domain)):
             found[domain] = candidate
+    # A returning account being re-qualified, or one that didn't qualify, isn't watched for itself; its deals still are (Rakesh, 5 Nov).
+    blocked = set((await session.scalars(returning.unwatched_ids())).all())
     # A backlog row whose account was deleted or merged away doesn't keep it watched: the account's gone (5 Nov).
     rows = (await session.execute(
         select(SourcingAccountRecord.id, SourcingAccountRecord.domain, SourcingAccountRecord.company_name, SourcingAccountRecord.company_id, SourcingAccountRecord.status, SourcingAccountRecord.backlog_at)
@@ -96,7 +106,7 @@ async def _candidates(session: AsyncSession, today: date) -> tuple[dict[str, _Ca
         .where(SourcingAccountRecord.status.in_(UNASSIGNED_STATUSES), SourcingAccountRecord.is_test.is_(False), or_(SourcingAccountRecord.company_id.is_(None), AccountRecord.deleted_at.is_(None)))
     )).all()  # fmt: skip
     for row in rows:
-        if not root_domain(row.domain):
+        if not root_domain(row.domain) or row.company_id in blocked:
             continue
         candidate = _Candidate(row.domain, "hot", row.status, row.company_id, row.company_name, sourcing_account_id=row.id, entered=row.backlog_at.date() if row.backlog_at else None, reason="approved")
         if _better(candidate, found.get(row.domain)):
@@ -105,7 +115,7 @@ async def _candidates(session: AsyncSession, today: date) -> tuple[dict[str, _Ca
     agency = (await session.execute(select(AccountRecord.id, AccountRecord.name, AccountRecord.domain).where(AccountRecord.priority_tag == AGENCY_TAG, AccountRecord.deleted_at.is_(None)))).all()
     for company in agency:
         domain = root_domain(company.domain)
-        if domain and _better(_Candidate(domain, "warm", AGENCY_TAG, company.id, company.name), found.get(domain)):
+        if domain and company.id not in blocked and _better(_Candidate(domain, "warm", AGENCY_TAG, company.id, company.name), found.get(domain)):
             found[domain] = _Candidate(domain, "warm", AGENCY_TAG, company.id, company.name)
     # Everything else: an account with no deal (or none we watch) is still on the list.
     accounts = (await session.execute(
@@ -114,12 +124,24 @@ async def _candidates(session: AsyncSession, today: date) -> tuple[dict[str, _Ca
     )).all()  # fmt: skip
     for company in accounts:
         domain = root_domain(company.domain)
-        if not domain or domain in found or domain in kept_out:
+        if not domain or domain in found or domain in kept_out or company.id in blocked:
             continue
         if company.disposition == "do_not_target":
             excluded.add(domain)
             continue
         found[domain] = _Candidate(domain, "warm" if company.assigned_to_id or company.sdr_id else "longtail", NO_DEAL, company.id, company.name, reason="account")
+    # A returning account that qualified is checked for intent, to see if it can be warmed up: cold and DND too (Rakesh, 5 Nov).
+    qualified = returning.watched(now_of(today)).subquery()
+    for company in (await session.execute(
+        select(AccountRecord.id, AccountRecord.name, AccountRecord.domain, AccountRecord.disposition, qualified.c.approved_at)
+        .join(qualified, qualified.c.company_id == AccountRecord.id).where(AccountRecord.deleted_at.is_(None))
+    )).all():  # fmt: skip
+        domain = root_domain(company.domain)
+        if not domain or domain in kept_out or company.disposition == "do_not_target":
+            continue
+        candidate = _Candidate(domain, "hot", RETURNED, company.id, company.name, entered=company.approved_at.date(), reason=RETURNED)
+        if _better(candidate, found.get(domain)):
+            found[domain] = candidate
     return found, excluded, not_watched
 
 
