@@ -14,6 +14,7 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.elements import ColumnElement
 
+from gtm.modules.accounts import gone
 from gtm.modules.accounts.customers import customers_among
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.accounts.vocabulary import INACTIVE_STATUSES
@@ -22,6 +23,7 @@ from gtm.modules.migration.titles import director_or_above
 from gtm.modules.prospect_runs import email_doubts
 from gtm.modules.prospects.ceo import NOT_BY_ITSELF, is_ceo
 from gtm.modules.prospects.models import ProspectRecord
+from gtm.modules.prospects.persona import is_finance_title
 from gtm.modules.sequences.models import EnrollmentRecord, SequenceRecord
 from gtm.modules.sequences.vocabulary import OPEN_ENROLLMENT, outreach_settings
 from gtm.platform.access_log import AccessEventRecord
@@ -49,6 +51,8 @@ SET_ASIDE = "set_aside"
 COOLDOWN = "cooldown"
 # A whole account that shouldn't be contacted. Set aside like not a fit, but nobody can override it, as with a person marked do not contact.
 ACCOUNT_DND = "dnd"
+# Beacon doesn't target finance (Rakesh, 5 Nov 2026): nobody can add them, automatically or past an override.
+FINANCE = "Finance titles aren't targeted."
 
 
 def contact_stop(row: Any) -> str | None:
@@ -312,6 +316,10 @@ async def checks(session: AsyncSession, *, actor_id: uuid.UUID, is_admin: bool, 
             reason = {"do_not_contact": "Marked do not contact.", "unsubscribed": "Opted out of email.", "bounced": "Their email bounced.",
                       "meeting_booked": "A meeting is already booked.", "not_interested": "Marked not interested.",
                       "replied": "They've already replied."}[stop]  # fmt: skip
+        elif is_finance_title(contact.title):
+            reason = FINANCE
+        elif gone.is_gone(account):
+            reason = "Their account was deleted."
         elif emails and not (contact.email or "").strip():
             reason = "No email address, and this sequence sends email."
         elif (contact.instantly_status or "").lower() == "pushed":

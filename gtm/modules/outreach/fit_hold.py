@@ -4,6 +4,9 @@ Not a fit rejects an account's people but leaves their campaigns alone, as campa
 due for one of them is held, not sent: it waits in Needs you with the reason, the run doesn't move on, and the rep skips it or ends
 the campaign. Undoing Not a fit, or restoring the person, lets it go back to the rep to approve again. Someone who chose to start
 the campaign past the account being set aside (rules.SET_ASIDE) has already decided, so their steps go.
+
+A finance title (persona.is_finance_title), or an account that was deleted or merged away (accounts.gone), is held the same way,
+and nobody's choice lets it past (Rakesh, 5 Nov 2026). A new title that isn't finance lets it go back to the rep.
 """
 from __future__ import annotations
 
@@ -12,14 +15,15 @@ from collections.abc import Collection
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import or_, select, update
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.accounts import not_a_fit
+from gtm.modules.accounts import gone, not_a_fit
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.outreach import delivery
 from gtm.modules.outreach.models import OutreachDraftRecord
 from gtm.modules.prospects.models import ProspectRecord
+from gtm.modules.prospects.persona import NOT_A_PERSONA, is_finance_title
 from gtm.modules.sequences import rules
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord
 
@@ -30,16 +34,30 @@ NOTE_START, NOTE_END = "Not sent: ", " Pause the account, or end the campaign."
 LEGACY_END = " Skip the step or end the campaign."
 ACCOUNT_NOTE = NOTE_START + "{account} is marked Not a fit." + NOTE_END
 PERSON_NOTE = NOTE_START + "this person was rejected." + NOTE_END
+FINANCE_END = " End the campaign."
+FINANCE_NOTE = NOTE_START + "finance titles aren't targeted." + FINANCE_END
+GONE_NOTE = NOTE_START + "their account was deleted." + FINANCE_END
 _d, _e, _t = OutreachDraftRecord, EnrollmentRecord, delivery.tasks
 
 
 def note_for(contact: Any, account: Any) -> str | None:
     """Why nothing may go to this person, in the rep's words, or None."""
+    if gone.is_gone(account):
+        return GONE_NOTE
     if account is not None and account.account_status == not_a_fit.STATUS:
         return ACCOUNT_NOTE.format(account=account.name or "The account")
     if contact is not None and contact.prospect_status == REJECTED:
         return PERSON_NOTE
-    return None
+    return finance_note(contact)
+
+
+def finance_note(contact: Any) -> str | None:
+    return FINANCE_NOTE if contact is not None and is_finance_title(contact.title) else None
+
+
+def lasting_note(contact: Any, account: Any) -> str | None:
+    """What no override lets past: an account that's gone, or a finance title."""
+    return GONE_NOTE if gone.is_gone(account) else finance_note(contact)
 
 
 def current(note: str | None) -> str | None:
@@ -49,7 +67,7 @@ def current(note: str | None) -> str | None:
 
 def reason(note: str) -> str:
     """The note without what to do about a step, for a campaign that hasn't started: "Acme is marked Not a fit." """
-    words = note.removeprefix(NOTE_START).removesuffix(NOTE_END).removesuffix(LEGACY_END)
+    words = note.removeprefix(NOTE_START).removesuffix(NOTE_END).removesuffix(LEGACY_END).removesuffix(FINANCE_END)
     return words[:1].upper() + words[1:]
 
 
@@ -59,12 +77,14 @@ async def notes_for(session: AsyncSession, enrollment_ids: Collection[uuid.UUID]
         return {}
     rows = (await session.execute(
         select(_e.id, ProspectRecord, AccountRecord).join(ProspectRecord, ProspectRecord.id == _e.contact_id).outerjoin(AccountRecord, AccountRecord.id == ProspectRecord.company_id)
-        .where(_e.id.in_(list(enrollment_ids)), or_(ProspectRecord.prospect_status == REJECTED, AccountRecord.account_status == not_a_fit.STATUS))
+        .where(_e.id.in_(list(enrollment_ids)), or_(ProspectRecord.prospect_status == REJECTED, AccountRecord.account_status == not_a_fit.STATUS, AccountRecord.deleted_at.is_not(None), AccountRecord.merged_into_id.is_not(None),
+               *(func.lower(ProspectRecord.title).contains(term) for term in NOT_A_PERSONA)))
     )).all()  # fmt: skip
     if not rows:
         return {}
     let_past = await rules.let_past(session, [row[0] for row in rows], rules.SET_ASIDE)
-    return {enrollment_id: note for enrollment_id, contact, account in rows if enrollment_id not in let_past and (note := note_for(contact, account))}
+    # An override lets someone past Not a fit, never past a finance title or a deleted account.
+    return {enrollment_id: note for enrollment_id, contact, account in rows if (note := lasting_note(contact, account) if enrollment_id in let_past else note_for(contact, account))}
 
 
 async def note_of(session: AsyncSession, enrollment_id: uuid.UUID | None) -> str | None:
@@ -99,7 +119,7 @@ async def release(session: AsyncSession, now: datetime) -> int:
             delivery.clear(draft, now)
             released += 1
     for run in runs:
-        if run.enrollment_id not in still and (run.attention or "").endswith(NOTE_END):
+        if run.enrollment_id not in still and (run.attention or "").endswith((NOTE_END, FINANCE_END)):
             if run.task_id:
                 await session.execute(update(_t).where(_t.c.id == run.task_id, _t.c.status == "open").values(status="dismissed", completed_at=now, updated_at=now))
             run.status, run.attention, run.task_id, run.updated_at = "scheduled", None, None, now

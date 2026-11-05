@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from gtm.modules.prospects import zone_trust
+from gtm.modules.accounts import gone
 from gtm.modules.accounts.vocabulary import REVIEW_STATUS_ACTION
 from gtm.modules.prospects.vocabulary import NEW_NUMBER_ACTION
 from gtm.modules.meetings.work import customer_only_accounts
@@ -79,8 +80,8 @@ def listed():
 
 
 def workable():
-    """A sequence step on someone marked do not contact isn't work, even if their sequence hasn't ended."""
-    off_limits = select(_contacts.c.id).where(_contacts.c.do_not_contact.is_(True))
+    """A sequence step on someone marked do not contact, or on a deleted or merged account, isn't work, even if their sequence hasn't ended."""
+    off_limits = select(_contacts.c.id).where(or_(_contacts.c.do_not_contact.is_(True), _contacts.c.company_id.in_(gone.accounts())))
     return or_(tasks.c.source.is_distinct_from("cadence"), tasks.c.entity_type != "contact", tasks.c.entity_id.not_in(off_limits))
 
 

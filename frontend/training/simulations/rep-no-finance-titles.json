@@ -1,0 +1,57 @@
+{
+  "id": "rep-no-finance-titles",
+  "title": "No finance titles or deleted accounts in campaigns",
+  "personas": [
+    "ae",
+    "sdr"
+  ],
+  "feature": "prospects",
+  "spec_sections": [
+    "5 Nov"
+  ],
+  "release": "v4.41-no-cfo",
+  "version": "v4.41-no-cfo",
+  "duration_min": 1,
+  "sandbox": "prospects_v1",
+  "routes": [
+    "/prospects",
+    "/review-send"
+  ],
+  "summary": "Nobody with a finance title, such as CFO or VP Finance, or on a deleted or merged account, joins a campaign or is sent anything, and nobody can override it.",
+  "learned": [
+    "Who counts as a finance title",
+    "Why they're left out when you add people",
+    "What happens to a step that's already written for one",
+    "What happens to campaigns on a deleted or merged account"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/prospects",
+      "target": "prospects-views",
+      "text": "When you add people to a sequence, one at a time, everyone at an account or a selection, anyone with a finance title is left out with the reason \"Finance titles aren't targeted\". Campaigns that start by themselves leave them out too.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "A finance title is CFO, Chief Financial Officer, VP Finance, Head of Finance, Director of Finance and the like. It isn't a judgement call, so there's no Override, for AEs or admins.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "text": "A title that also names another job, such as Chief Operating & Financial Officer, isn't blocked for now. Rakesh is deciding those.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "route": "/review-send",
+      "text": "If someone already in a campaign has a finance title, or their title changes to one, each step is held in Needs you with that reason and never sent, email or LinkedIn, the same way as a Not a fit account. If their title changes to one we target, the step comes back to you to approve.",
+      "action": "next"
+    },
+    {
+      "id": "s5",
+      "text": "Someone whose account was deleted or merged into another can't be added either (\"Their account was deleted.\"). Their steps are held, never sent, and no longer show on My day, Review & send or Sequences.",
+      "action": "next"
+    }
+  ]
+}
