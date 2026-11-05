@@ -1,7 +1,7 @@
 """What's new v4.38-open-link: the note for admins and Annie, who saw its title with no text (5 Nov). 293 itself isn't edited.
 
 Revision ID: 295
-Revises: 293
+Revises: 296
 Create Date: 2026-11-05
 
 No schema change: adds to one What's new row.
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "295"
-down_revision = "293"
+down_revision = "296"
 branch_labels = None
 depends_on = None
 
