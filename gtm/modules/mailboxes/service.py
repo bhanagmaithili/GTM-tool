@@ -10,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.mailboxes import privacy
 from gtm.modules.mailboxes.models import NeverLogRecord, connections
 from gtm.modules.mailboxes.schemas import (
     Mailbox,
@@ -82,7 +83,8 @@ async def _mailboxes(session: AsyncSession, user_ids: list[uuid.UUID]) -> dict[u
 
 async def mine(session: AsyncSession, actor: Actor) -> MyMailboxes:
     boxes = (await _mailboxes(session, [actor.user_id])).get(actor.user_id, [])
-    return MyMailboxes(state=_person_state(boxes), mailboxes=boxes)
+    private = await privacy.is_unsynced(session, actor.user_id)  # skipped on purpose, so never "needs you" or "behind"
+    return MyMailboxes(state="ok" if private else _person_state(boxes), mailboxes=boxes, kept_private=private)
 
 
 _ORDER = {"none": 0, "attention": 1, "ok": 2}

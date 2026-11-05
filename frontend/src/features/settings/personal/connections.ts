@@ -31,6 +31,8 @@ interface Input {
 
 function google(sync: PersonalSync | undefined, mailboxes: MyMailboxes | undefined): Connector {
   const base = { key: "google" as const, title: "Gmail", does: "Email with prospects logs itself on their timeline, and replies stop sequences." };
+  // Left unsynced on purpose (the not-synced list): not a fault, so nothing to reconnect.
+  if (mailboxes?.kept_private) return { ...base, tone: "gray", label: "Not synced: your mailbox is kept private (your choice)", ready: true };
   if (!sync?.connected) return { ...base, tone: "gray", label: "Not connected", ready: false, action: { label: "Connect Google", kind: "google" } };
   if (mailboxes?.state === "attention") return { ...base, tone: "amber", label: "A mailbox needs you", ready: false, action: { label: "Reconnect", kind: "google" } };
   const state = guidance(sync, false);

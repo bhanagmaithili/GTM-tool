@@ -305,3 +305,22 @@ async def test_the_meeting_cards_and_the_outreach_counts_follow_the_same_rule(ap
         counts = (await get(f"/api/v2/sequences/prospects/{p['dana']}", who))["engagement"]
         assert (counts["emails_sent"], counts["replies"]) == (1, 0), who  # his four mails, one of them a reply, count for no one
     assert "Scope of Support" in str(await get(f"/api/v2/prospects/{p['dana']}/meetings", "rakesh"))  # and he's on his own
+
+
+async def test_the_whats_new_note_says_the_cards_and_counts_follow_the_rule_once(db_session):
+    notes = (await db_session.execute(text("SELECT notes_by_persona FROM release WHERE version = 'v4.47-private'"))).scalar_one()
+    for who in ("ae", "sdr", "admin", "annie", "partner"):
+        assert notes[who].count("meeting cards") == 1 and "Outreach counts" in notes[who], who
+
+
+async def test_someone_whose_mailbox_is_kept_private_is_never_told_it_needs_them(api, db_session):
+    p = await _people(db_session)
+    for who in ("rakesh", "john"):  # both mailboxes' sign-in has expired; only one is left unsynced on purpose
+        await db_session.execute(text(
+            "INSERT INTO user_email_connections (id, user_id, email_address, token_data, last_sync_epoch, backfill_completed, last_error, is_active, connected_at, updated_at) "
+            "VALUES (gen_random_uuid(), :u, :a, '{}'::jsonb, 1, true, 'invalid_grant: Token has been expired or revoked.', false, now() - interval '30 days', now())"
+        ), {"u": p[who], "a": f"{who}@beacon.test"})  # fmt: skip
+    await db_session.commit()
+    mine = {who: (await api.get("/api/v2/mailboxes/me", headers=bearer(token_for(p[who], ROLES[who])))).json() for who in ("rakesh", "john")}
+    assert (mine["rakesh"]["kept_private"], mine["rakesh"]["state"]) == (True, "ok")  # his choice, not a fault
+    assert (mine["john"]["kept_private"], mine["john"]["state"]) == (False, "attention")  # a real failure still says so

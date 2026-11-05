@@ -29163,6 +29163,12 @@
       },
       "MyMailboxes": {
         "properties": {
+          "kept_private": {
+            "default": false,
+            "description": "Their mailbox and calendar aren't synced, by their own choice (the not-synced list): not a fault, nothing to reconnect.",
+            "title": "Kept Private",
+            "type": "boolean"
+          },
           "mailboxes": {
             "items": {
               "$ref": "#/components/schemas/Mailbox"
@@ -29171,7 +29177,7 @@
             "type": "array"
           },
           "state": {
-            "description": "ok; attention (a mailbox needs reconnecting or is failing); none (nothing connected).",
+            "description": "ok; attention (a mailbox needs reconnecting or is failing); none (nothing connected). Always ok for someone whose mailbox is kept private.",
             "enum": [
               "ok",
               "attention",

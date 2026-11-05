@@ -124,7 +124,10 @@ export default function TrainingLibraryPage() {
                       {formatDateTime(item.released_at)}
                       {item.required_by ? `, by ${formatDate(item.required_by)}` : ""}
                     </span>
-                    {query.data.personas.map((who) => (item.notes[who] ? <p key={who} className="break-words text-fg-muted">{item.notes[who]}</p> : null))}
+                    {/* Someone who's both an admin and Annie has the same note under each, and reads it once. */}
+                    {[...new Set(query.data.personas.map((who) => item.notes[who]).filter(Boolean))].map((note) => (
+                      <p key={note} className="break-words text-fg-muted">{note}</p>
+                    ))}
                   </li>
                 ))}
               </ul>

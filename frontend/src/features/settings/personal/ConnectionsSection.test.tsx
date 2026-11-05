@@ -59,6 +59,10 @@ describe("connections", () => {
     const noSend = connectors({ sync: { ...HEALTHY, has_send_scope: false }, mailboxes: undefined, phones: 1, watchtower: card() });
     expect(nextStep(noSend)).toMatchObject({ key: "send", action: { label: "Allow sending", kind: "google" } });
     expect(connectors({ sync: HEALTHY, mailboxes: { state: "attention", mailboxes: [] }, phones: 1, watchtower: undefined })[0]).toMatchObject({ label: "A mailbox needs you", ready: false });
+    // A mailbox left unsynced on purpose is a choice, not a fault: no warning, nothing to reconnect.
+    const kept = connectors({ sync: { ...HEALTHY, connected: true }, mailboxes: { state: "ok", mailboxes: [], kept_private: true }, phones: 1, watchtower: undefined })[0];
+    expect(kept).toMatchObject({ label: "Not synced: your mailbox is kept private (your choice)", tone: "gray", ready: true });
+    expect(kept.action).toBeUndefined();
   });
 
   it("read Watchtower's state from the server, with Download right on the card", () => {

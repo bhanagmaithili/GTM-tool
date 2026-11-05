@@ -8,7 +8,9 @@ import type { Mailbox } from './mailbox';
 import type { MyMailboxesState } from './myMailboxesState';
 
 export interface MyMailboxes {
+  /** Their mailbox and calendar aren't synced, by their own choice (the not-synced list): not a fault, nothing to reconnect. */
+  kept_private?: boolean;
   mailboxes: Mailbox[];
-  /** ok; attention (a mailbox needs reconnecting or is failing); none (nothing connected). */
+  /** ok; attention (a mailbox needs reconnecting or is failing); none (nothing connected). Always ok for someone whose mailbox is kept private. */
   state: MyMailboxesState;
 }

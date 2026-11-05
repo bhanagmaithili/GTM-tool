@@ -61,6 +61,14 @@ describe("the training library", () => {
     show(<TrainingLibraryPage />);
     expect(within(screen.getByRole("region", { name: "Releases" })).getByText("Your drafts are on Review & send.")).toBeInTheDocument();
   });
+
+  it("reads a note once when an admin who's also Annie has the same text under each", () => {
+    const same = "Mail from a mailbox that isn't synced shows only to the people on it.";
+    api.home = { ...HOME, personas: ["admin", "annie"], releases: [{ ...RELEASE, notes: { admin: same, annie: same }, mine: [] }] };
+    show(<TrainingLibraryPage />);
+    expect(within(screen.getByRole("region", { name: "Releases" })).getAllByText(same)).toHaveLength(1);
+    api.home = HOME;
+  });
 });
 
 describe("the prompts", () => {

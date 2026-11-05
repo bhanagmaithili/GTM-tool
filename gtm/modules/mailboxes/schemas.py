@@ -26,8 +26,9 @@ class Mailbox(BaseModel):
 
 
 class MyMailboxes(BaseModel):
-    state: PersonState = Field(description="ok; attention (a mailbox needs reconnecting or is failing); none (nothing connected).")
+    state: PersonState = Field(description="ok; attention (a mailbox needs reconnecting or is failing); none (nothing connected). Always ok for someone whose mailbox is kept private.")
     mailboxes: list[Mailbox]
+    kept_private: bool = Field(False, description="Their mailbox and calendar aren't synced, by their own choice (the not-synced list): not a fault, nothing to reconnect.")
 
 
 class PersonMailboxes(BaseModel):

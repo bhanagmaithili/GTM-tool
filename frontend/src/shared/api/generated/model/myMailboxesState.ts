@@ -6,7 +6,7 @@
  */
 
 /**
- * ok; attention (a mailbox needs reconnecting or is failing); none (nothing connected).
+ * ok; attention (a mailbox needs reconnecting or is failing); none (nothing connected). Always ok for someone whose mailbox is kept private.
  */
 export type MyMailboxesState = typeof MyMailboxesState[keyof typeof MyMailboxesState];
 
