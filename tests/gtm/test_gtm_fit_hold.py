@@ -300,3 +300,25 @@ def test_a_note_held_before_the_no_skip_rule_reads_in_todays_words():
     assert fit_hold.current(old) == "Not sent: Acme is marked Not a fit. Pause the account, or end the campaign."
     assert fit_hold.reason(old) == fit_hold.reason(fit_hold.current(old)) == "Acme is marked Not a fit."
     assert fit_hold.current("Gmail said no.") == "Gmail said no." and fit_hold.current(None) is None
+
+
+async def test_a_held_step_leaves_my_day_once_its_campaign_is_paused_and_comes_back_on_resume(db_session, gmail):
+    """5 Nov 2026: Dyuthith paused the campaign, and the held step stayed on My day and in Up next."""
+    from gtm.modules.outreach import deliveries, pauses
+    from gtm.modules.outreach.schemas import PauseBody, ResumeBody
+
+    rep, contact, enrollment = await scene(db_session)
+    draft = await approved(db_session, rep, contact, moment())
+    await _not_a_fit(db_session, rep, contact, moment())
+    await tick(db_session, gmail, moment())
+
+    async def listed() -> tuple[bool, int]:
+        board = await deliveries.build(db_session, rep, None, "UTC", None, None, moment())
+        return draft.id in {item.id for item in board.items}, board.counts.needs_you
+
+    assert await listed() == (True, 1)
+    pause = await pauses.pause_one(db_session, rep, enrollment.id, PauseBody(reason="other", comment="Company: not a fit for us, so paused."), moment())
+    assert await listed() == (False, 0)
+    await pauses.resume(db_session, rep, pause.id, ResumeBody(comment="Back on, they're a fit again."), moment())
+    # Resumed with the account still Not a fit: it's the rep's again.
+    assert await listed() == (True, 1)

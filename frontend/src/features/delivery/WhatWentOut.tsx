@@ -28,7 +28,8 @@ function Row({ item, now, onDone }: { item: DeliveryItem; now: Date; onDone: () 
   const sendNow = useSendNow(onDone);
   const waiting = item.kind === "step" && (item.state === "queued" || item.state === "retrying");
   return (
-    <li className="flex flex-col gap-1.5 py-2.5">
+    // The "Sort it out" link on My day's Up next lands here (#delivery-<kind>-<id>) and the row lights up while it's the target.
+    <li id={`delivery-${item.kind}-${item.id}`} className="flex flex-col gap-1.5 py-2.5 target:-mx-2 target:rounded-md target:bg-accent-soft target:px-2">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
         <Link to={`/prospects/${item.contact_id}`} className="min-w-0 truncate font-medium text-fg hover:underline">
           {item.name}
