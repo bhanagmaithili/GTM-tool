@@ -1,6 +1,6 @@
 """What's new: every outreach domain counts as warmed (Rakesh, 4 Nov: "assume all the outreach domains are already warmed").
 
-Revision ID: 289
+Revision ID: 290
 Revises: 288
 Create Date: 2026-11-04
 
@@ -13,7 +13,7 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "289"
+revision = "290"
 down_revision = "288"
 branch_labels = None
 depends_on = None
