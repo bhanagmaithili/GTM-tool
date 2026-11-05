@@ -862,3 +862,39 @@ async def test_a_backlog_row_on_a_deleted_account_doesnt_keep_it_watched(db_sess
     await watchlist.reconcile(db_session, NOW)
 
     assert "gone.com" not in await watched(db_session)
+
+
+def backlog_row(domain: str, name: str, company_id, status: str = "approved") -> SourcingAccountRecord:
+    return SourcingAccountRecord(section="sales", motion="M1", domain=domain, company_name=name, company_id=company_id, status=status, research={}, research_history=[], routing_notes=[], backlog_at=NOW)
+
+
+async def test_a_merge_moves_the_losers_backlog_row_to_the_winner(db_session):
+    winner = await make_account(db_session, name="Bizom", domain="bizom.in")
+    loser = await make_account(db_session, name="Mobisy", domain="mobisy.com")
+    row = backlog_row("mobisy.com", "Mobisy", loser)
+    db_session.add(row)
+    await db_session.commit()
+
+    assert (await merged(db_session, winner, loser))["sourcing_accounts"] == 1
+
+    await db_session.refresh(row)
+    assert (row.company_id, row.domain, row.company_name, row.status) == (winner, "bizom.in", "Bizom", "approved")
+    await watchlist.reconcile(db_session, NOW)
+    assert list(await watched(db_session)) == ["bizom.in"]  # watched once, through the row that followed
+
+
+async def test_a_merge_keeps_the_winners_backlog_row_and_closes_the_losers_as_a_duplicate(db_session):
+    winner = await make_account(db_session, name="Bizom", domain="bizom.in")
+    loser = await make_account(db_session, name="Mobisy", domain="mobisy.com")
+    kept, closed = backlog_row("bizom.in", "Bizom", winner), backlog_row("mobisy.com", "Mobisy", loser)
+    db_session.add_all([kept, closed])
+    await db_session.commit()
+
+    await merged(db_session, winner, loser)
+
+    await db_session.refresh(kept)
+    await db_session.refresh(closed)
+    assert (kept.status, kept.domain) == ("approved", "bizom.in")
+    assert (closed.company_id, closed.status, closed.ignore_reason, closed.duplicate_of_id) == (winner, "ignored", "duplicate", winner)  # kept, not deleted
+    await watchlist.reconcile(db_session, NOW)
+    assert list(await watched(db_session)) == ["bizom.in"]

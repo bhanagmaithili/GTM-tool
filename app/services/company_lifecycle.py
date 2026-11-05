@@ -185,6 +185,8 @@ async def merge_companies(session: AsyncSession, winner: Company, loser: Company
       - empty winner fields inherit the loser's values (never overwrite);
       - the loser's intent-watch row moves to the winner's domain, keeping
         its check history, or goes if the winner is watched already;
+      - the loser's Account Backlog row follows the winner, or is closed as
+        a duplicate if the winner has one (the winner's is kept);
       - the loser is soft-deleted, freeing its domain slot in the partial
         unique index while keeping the row for audit.
 
@@ -247,6 +249,7 @@ async def merge_companies(session: AsyncSession, winner: Company, loser: Company
     session.add(loser)
 
     moved["intent_watch"] = await _fold_intent_watch(session, winner, loser)
+    moved["sourcing_accounts"] = await _fold_sourcing_rows(session, winner, loser)
 
     # The loser's prospects are the winner's now, so they take its owners (Rakesh, 4 Nov).
     from app.services.sdr_reassignment import prospects_take_account_owners
@@ -272,6 +275,27 @@ async def _fold_intent_watch(session: AsyncSession, winner: Company, loser: Comp
             row.domain, row.company_id, row.company_name = domain, winner.id, winner.name
         else:
             await session.delete(row)
+    await session.flush()
+    return len(loser_rows)
+
+
+async def _fold_sourcing_rows(session: AsyncSession, winner: Company, loser: Company) -> int:
+    """The loser's Account Backlog row becomes the winner's, on its domain and name, unless the winner has one; then the loser's is
+    closed the way review closes a duplicate (ignored, "duplicate"), never deleted, so its research and comments stay (5 Nov)."""
+    from gtm.modules.sourcing.models import SourcingAccountRecord as _Row
+    from gtm.modules.sourcing.names import root_domain
+
+    loser_rows = list((await session.execute(select(_Row).where(_Row.company_id == loser.id).order_by(_Row.created_at))).scalars().all())
+    if not loser_rows:
+        return 0
+    domain = root_domain(winner.domain)
+    follows = None if await session.scalar(select(_Row.id).where(_Row.company_id == winner.id).limit(1)) else loser_rows[0]
+    for row in loser_rows:
+        row.company_id = winner.id
+        if row is follows:
+            row.domain, row.company_name = domain or row.domain, winner.name
+        else:
+            row.status, row.ignore_reason, row.review_after, row.duplicate_of_id, row.duplicate_of_name = "ignored", "duplicate", None, winner.id, winner.name
     await session.flush()
     return len(loser_rows)
 
