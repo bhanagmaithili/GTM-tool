@@ -1,6 +1,6 @@
 """What's new: a signal at an account with an SDR but no AE stays in Signals > Unmatched for Annie to assign an AE (Rakesh, 5 Nov).
 
-Revision ID: 295
+Revision ID: 296
 Revises: 293
 Create Date: 2026-11-05
 
@@ -13,7 +13,7 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "295"
+revision = "296"
 down_revision = "293"
 branch_labels = None
 depends_on = None
