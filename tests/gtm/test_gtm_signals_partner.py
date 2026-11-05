@@ -49,8 +49,8 @@ async def signal_tasks(session, account) -> list:
     return list((await session.execute(text("SELECT title, assigned_to_id, workspace FROM tasks WHERE entity_id = :id AND system_key LIKE 'signal:%'"), {"id": account})).all())
 
 
-async def test_a_signal_on_an_account_only_partnerships_works_goes_to_the_partner_ae_in_partner_my_day(api, db_session, monkeypatch):
-    monkeypatch.setattr(get_settings(), "enable_system_tasks", True)  # as the sales signal nudge, it's a system task
+async def test_a_signal_on_an_account_only_partnerships_works_goes_to_the_partner_ae_in_partner_my_day(api, db_session):
+    assert not get_settings().enable_system_tasks  # production's setting: the partner task is one "for a person", so it lists anyway
     account, anandraj = await partner_account(db_session)
 
     result = await sent(db_session, alert())

@@ -17,7 +17,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.intent.models import IntentSignalRecord
 from gtm.modules.linkedin_watch.salesnav_items import ENGAGEABLE
+from gtm.modules.outreach.vocabulary import TASK_SOURCE
 from gtm.modules.tasks.repo import tasks
+from gtm.modules.watchtower.vocabulary import PARTNER_SIGNAL_ACTION
 from gtm.platform import workspace
 from gtm.platform.identity import UserRecord
 
@@ -68,7 +70,8 @@ async def nudge(
     title = f"{person} at {account.name} {did}. Reach out while it's fresh." if person else f"{account.name} has news on LinkedIn. Reach out while it's fresh."
     await session.execute(tasks.insert().values(
         id=uuid.uuid4(), entity_type="company", entity_id=account_id, task_type="system", title=title[:500],
-        description=(detail or "")[:2000] or None, status="open", priority="high" if strength == "strong" else "medium", source=SOURCE, recommended_action=None,
+        description=(detail or "")[:2000] or None, status="open", priority="high" if strength == "strong" else "medium", recommended_action=PARTNER_SIGNAL_ACTION if side == workspace.PARTNER else None,
+        source=TASK_SOURCE if side == workspace.PARTNER else SOURCE,
         system_key=f"{KEY}:{account_id}:{signal_id}", due_at=now, assigned_to_id=owner, workspace=side, created_at=now, updated_at=now,
     ))  # fmt: skip
     return True
