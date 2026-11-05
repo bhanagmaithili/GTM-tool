@@ -1,7 +1,7 @@
 """What's new: the account's AE and SDR add people past a teammate's outreach, and past a no with a logged reason (5 Nov).
 
 Revision ID: 317
-Revises: 310
+Revises: 318
 Create Date: 2026-11-05
 
 No schema change: a What's new row only.
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "317"
-down_revision = "310"
+down_revision = "318"
 branch_labels = None
 depends_on = None
 
