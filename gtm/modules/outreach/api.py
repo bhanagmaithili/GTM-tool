@@ -6,12 +6,12 @@ import uuid
 from pydantic import BaseModel, Field
 from fastapi import APIRouter, status
 
-from gtm.modules.outreach import actions, campaign, draft_check, draft_now, from_choice, own_mailbox, page, replies, tone_read
+from gtm.modules.outreach import actions, campaign, draft_check, draft_now, from_choice, own_mailbox, page, replies, send_back, tone_read
 from gtm.modules.outreach.alias_schemas import FromChange
 from gtm.modules.outreach import settings as outreach_settings_module
 from gtm.modules.outreach.settings_change import OutreachSettingsChange
 from gtm.modules.outreach.schemas import (
-    BulkApprove, BulkResult, DraftCard, DraftDetail, DraftEdit, DraftNow, FinishedChoice, MessageCheck, MessageToCheck, ToneReadResult, ReplyChoice, OutreachSettingsView, ManualSend, RegenerateDraft, ReviewCount, ReviewPage, StartCampaign, StartResult,
+    BulkApprove, BulkResult, DraftCard, DraftDetail, DraftEdit, DraftNow, FinishedChoice, MessageCheck, MessageToCheck, ToneReadResult, ReplyChoice, OutreachSettingsView, ManualSend, RegenerateDraft, ReviewCount, ReviewPage, SendBackResult, StartCampaign, StartResult,
 )  # fmt: skip
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.platform.auth import CurrentActor
@@ -68,6 +68,12 @@ async def read_outreach_draft_tone(draft_id: uuid.UUID, session: DbSession, acto
 @router.patch("/drafts/{draft_id}", response_model=DraftCard)
 async def edit_outreach_draft(draft_id: uuid.UUID, body: DraftEdit, session: DbSession, actor: CurrentActor) -> DraftCard:
     return await actions.edit(session, actor, draft_id, body, utc_now_naive())
+
+
+@router.post("/drafts/send-back-to-review", response_model=SendBackResult)
+async def send_outreach_back_to_review(session: DbSession, actor: CurrentActor) -> SendBackResult:
+    """The signed-in rep's LinkedIn steps waiting for Watchtower go back to drafts on Review & send, words kept. Nothing is sent or logged; approving again undoes it."""
+    return await send_back.send_back_to_review(session, actor, utc_now_naive())
 
 
 @router.post("/drafts/approve", response_model=BulkResult)

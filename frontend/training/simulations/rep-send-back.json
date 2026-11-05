@@ -1,0 +1,39 @@
+{
+  "id": "rep-send-back",
+  "title": "Send your waiting LinkedIn steps back to review",
+  "personas": [
+    "ae",
+    "sdr"
+  ],
+  "feature": "review_send",
+  "spec_sections": [
+    "P0 5 Nov"
+  ],
+  "release": "v4.48-send-back",
+  "version": "v4.48-send-back",
+  "duration_min": 1,
+  "sandbox": "linkedin_send_back_v1",
+  "routes": [
+    "/review-send"
+  ],
+  "summary": "Watchtower 0.3.9 doesn't send, so a LinkedIn step still waiting for it is yours. One button puts them all back as drafts, words kept.",
+  "learned": [
+    "Where Send all back to review is",
+    "What it does and doesn't do"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/review-send",
+      "target": "review-watchtower",
+      "text": "Steps listed under Waiting for Watchtower were approved or marked sent before 0.3.9. Watchtower no longer sends, so nothing here goes by itself.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "review-send-back",
+      "text": "Send all back to review puts every one back as a draft with its words kept. Nothing is sent or logged. Then use Open link, paste, send on LinkedIn, and Watchtower confirms it. Approving a step again undoes it.",
+      "action": "next"
+    }
+  ]
+}

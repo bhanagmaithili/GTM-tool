@@ -2724,6 +2724,7 @@ export * from './seenPostPostId';
 export * from './seenPostPostTextSnippet';
 export * from './seenPostPostUrl';
 export * from './seenPostSeenAt';
+export * from './sendBackResult';
 export * from './sendForContact';
 export * from './sendForContactStatus';
 export * from './sendForMe';

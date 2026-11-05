@@ -64,6 +64,7 @@ import type {
   ReviewCount,
   ReviewDecision,
   ReviewPage,
+  SendBackResult,
   SendNowResult,
   StartCampaign,
   StartResult,
@@ -645,6 +646,77 @@ export const useBulkApproveOutreachDrafts = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getBulkApproveOutreachDraftsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * The signed-in rep's LinkedIn steps waiting for Watchtower go back to drafts on Review & send, words kept. Nothing is sent or logged; approving again undoes it.
+ * @summary Send Outreach Back To Review
+ */
+export const getSendOutreachBackToReviewUrl = () => {
+
+
+  
+
+  return `/api/v2/outreach/drafts/send-back-to-review`
+}
+
+export const sendOutreachBackToReview = async ( options?: RequestInit): Promise<SendBackResult> => {
+  
+  return apiFetch<SendBackResult>(getSendOutreachBackToReviewUrl(),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getSendOutreachBackToReviewMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendOutreachBackToReview>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof sendOutreachBackToReview>>, TError,void, TContext> => {
+
+const mutationKey = ['sendOutreachBackToReview'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof sendOutreachBackToReview>>, void> = () => {
+          
+
+          return  sendOutreachBackToReview(requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SendOutreachBackToReviewMutationResult = NonNullable<Awaited<ReturnType<typeof sendOutreachBackToReview>>>
+    
+    export type SendOutreachBackToReviewMutationError = unknown
+
+    /**
+ * @summary Send Outreach Back To Review
+ */
+export const useSendOutreachBackToReview = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendOutreachBackToReview>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof sendOutreachBackToReview>>,
+        TError,
+        void,
+        TContext
+      > => {
+
+      const mutationOptions = getSendOutreachBackToReviewMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

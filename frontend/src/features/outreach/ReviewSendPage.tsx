@@ -20,19 +20,21 @@ import { DraftRow } from "./DraftRow";
 import { PausedCampaigns } from "./PausedCampaigns";
 import { ReplyDecisions } from "./ReplyDecisions";
 import { clockLine, reviewPollInterval } from "./linkedinProgress";
+import { SendBackAll } from "./SendBackAll";
 import { leftIn, nextAfter, workOrder } from "./reviewOrder";
 import { useJustConfirmed } from "./useJustConfirmed";
 import { WaitingHeldList } from "./WaitingHeldList";
 
 const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-function Section({ title, count, hint, tour, children }: { title: string; count: number; hint?: string; tour?: string; children: ReactNode }) {
+function Section({ title, count, hint, tour, action, children }: { title: string; count: number; hint?: string; tour?: string; action?: ReactNode; children: ReactNode }) {
   if (!count) return null;
   return (
     <section aria-label={title} className="flex flex-col gap-2" data-tour={tour}>
       <h2 className="flex flex-wrap items-center gap-2 text-sm font-semibold text-fg">
         {title} <Tag className="tabular-nums">{formatNumber(count)}</Tag>
         {hint ? <span className="text-xs font-normal text-fg-muted">{hint}</span> : null}
+        {action}
       </h2>
       <ul className="divide-y divide-line-subtle rounded-lg border border-line">{children}</ul>
     </section>
@@ -260,7 +262,7 @@ export default function ReviewSendPage() {
             <Section title="Approved" count={data.approved.length} hint="They can be cancelled until they go." tour="review-approved">
               {data.approved.map((card) => row(card))}
             </Section>
-            <Section title="Waiting for Watchtower" count={data.waiting_for_watchtower?.length ?? 0} hint="They go from your LinkedIn while your tab is open." tour="review-watchtower">
+            <Section title="Waiting for Watchtower" count={data.waiting_for_watchtower?.length ?? 0} hint="They go from your LinkedIn while your tab is open." tour="review-watchtower" action={<SendBackAll count={data.waiting_for_watchtower?.length ?? 0} />}>
               {data.waiting_for_watchtower?.map((card) => row(card))}
             </Section>
             <Section title="Upcoming" count={data.upcoming.length}>

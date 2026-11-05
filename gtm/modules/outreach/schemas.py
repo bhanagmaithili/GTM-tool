@@ -120,6 +120,11 @@ class DraftCard(BaseModel):
     meeting_note: MeetingNote | None = Field(None, description="Someone else at the account has a meeting booked, or just missed one: a note only, nothing pauses.")
 
 
+class SendBackResult(BaseModel):
+    returned: int = Field(description="LinkedIn steps put back on Review & send as drafts, words kept.")
+    skipped: int = Field(0, description="Left alone: Watchtower had them in hand right now, or they're held for Not a fit.")
+
+
 class DraftDetail(BaseModel):
     """What went into a draft, for whoever's reading it."""
 

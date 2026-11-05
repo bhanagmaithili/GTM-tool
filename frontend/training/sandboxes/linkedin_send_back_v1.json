@@ -1,0 +1,124 @@
+{
+  "me": {
+    "role": "ae",
+    "is_admin": false,
+    "capabilities": [
+      "manage_own_pipeline"
+    ]
+  },
+  "reads": {
+    "/api/v2/outreach/review": {
+      "rep": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "name": "Ada Rep"
+      },
+      "due_today": [
+        {
+          "id": "00000000-0000-4000-8000-000000000011",
+          "enrollment_id": "00000000-0000-4000-8000-000000000021",
+          "channel": "linkedin_message",
+          "channel_label": "LinkedIn message",
+          "step_index": 2,
+          "step_total": 10,
+          "goal": "A first message after connecting",
+          "sequence_name": "Beacon 19-day",
+          "status": "draft",
+          "thread": null,
+          "subject": null,
+          "body": "Hi Dana, thanks for connecting. One question on your Q1 rollout: what's slowing the data moves most?",
+          "contact": {
+            "id": "00000000-0000-4000-8000-000000000031",
+            "name": "Dana Lee",
+            "title": "VP Professional Services",
+            "email": "dana@acmepayroll.example",
+            "email_sendable": true,
+            "phone": "+1 415 555 0100",
+            "why_this_person": "Runs implementation at Acme Payroll, and their team of 40 is hiring.",
+            "buying_role": "economic_buyer",
+            "timezone": "America/New_York",
+            "linkedin_url": "https://www.linkedin.com/in/dana-lee-example"
+          },
+          "account": {
+            "id": "00000000-0000-4000-8000-000000000041",
+            "name": "Acme Payroll",
+            "domain": "acmepayroll.example"
+          },
+          "opened": true,
+          "due_at": "2026-11-02T15:00:00Z"
+        }
+      ],
+      "upcoming": [
+        {
+          "id": "00000000-0000-4000-8000-000000000012",
+          "enrollment_id": "00000000-0000-4000-8000-000000000022",
+          "channel": "linkedin_connect",
+          "channel_label": "LinkedIn connection",
+          "step_index": 1,
+          "step_total": 10,
+          "goal": "A short connection note",
+          "sequence_name": "Beacon 19-day",
+          "status": "draft",
+          "thread": null,
+          "subject": null,
+          "body": null,
+          "contact": {
+            "id": "00000000-0000-4000-8000-000000000032",
+            "name": "Sam Hill",
+            "title": "Director, Implementation",
+            "email": "sam@globex.example",
+            "email_sendable": true,
+            "buying_role": "champion"
+          },
+          "account": {
+            "id": "00000000-0000-4000-8000-000000000042",
+            "name": "Globex",
+            "domain": "globex.example"
+          },
+          "opened": true,
+          "due_at": "2026-11-02T15:00:00Z"
+        }
+      ],
+      "verify_mark_sent": true,
+      "waiting_for_watchtower": [
+        {
+          "id": "00000000-0000-4000-8000-000000000012",
+          "enrollment_id": "00000000-0000-4000-8000-000000000021",
+          "channel": "linkedin_connect",
+          "channel_label": "LinkedIn connection",
+          "step_index": 2,
+          "step_total": 10,
+          "goal": "A first message after connecting",
+          "sequence_name": "Beacon 19-day",
+          "status": "checking",
+          "thread": null,
+          "subject": null,
+          "body": "Hi Dana, thanks for connecting. One question on your Q1 rollout: what's slowing the data moves most?",
+          "contact": {
+            "id": "00000000-0000-4000-8000-000000000031",
+            "name": "Dana Lee",
+            "title": "VP Professional Services",
+            "email": "dana@acmepayroll.example",
+            "email_sendable": true,
+            "phone": "+1 415 555 0100",
+            "why_this_person": "Runs implementation at Acme Payroll, and their team of 40 is hiring.",
+            "buying_role": "economic_buyer",
+            "timezone": "America/New_York",
+            "linkedin_url": "https://www.linkedin.com/in/dana-lee-example"
+          },
+          "account": {
+            "id": "00000000-0000-4000-8000-000000000041",
+            "name": "Acme Payroll",
+            "domain": "acmepayroll.example"
+          },
+          "opened": true,
+          "due_at": "2026-11-02T15:00:00Z",
+          "watchtower": null,
+          "delivery_state": null,
+          "linkedin_state": null,
+          "linkedin_running": false,
+          "send_note": "Watchtower isn't running for you, so this is done on your word after 48 hours."
+        }
+      ]
+    }
+  }
+}

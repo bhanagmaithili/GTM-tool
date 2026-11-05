@@ -44195,6 +44195,26 @@
         "title": "SeenPost",
         "type": "object"
       },
+      "SendBackResult": {
+        "properties": {
+          "returned": {
+            "description": "LinkedIn steps put back on Review & send as drafts, words kept.",
+            "title": "Returned",
+            "type": "integer"
+          },
+          "skipped": {
+            "default": 0,
+            "description": "Left alone: Watchtower had them in hand right now, or they're held for Not a fit.",
+            "title": "Skipped",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "returned"
+        ],
+        "title": "SendBackResult",
+        "type": "object"
+      },
       "SendForContact": {
         "properties": {
           "label": {
@@ -69332,6 +69352,28 @@
           }
         },
         "summary": "Bulk Approve Outreach Drafts",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/drafts/send-back-to-review": {
+      "post": {
+        "description": "The signed-in rep's LinkedIn steps waiting for Watchtower go back to drafts on Review & send, words kept. Nothing is sent or logged; approving again undoes it.",
+        "operationId": "send_outreach_back_to_review",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SendBackResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Send Outreach Back To Review",
         "tags": [
           "outreach"
         ]
