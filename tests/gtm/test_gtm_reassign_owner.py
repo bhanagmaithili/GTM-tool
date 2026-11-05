@@ -122,13 +122,15 @@ async def test_the_shahruk_map_finds_every_account_whatever_the_case(db_session)
             await make_deal(db_session, account, name=f"{row.account} - Cold", stage="cold", assigned_to_id=pravalika, value=100000)
         elif row.slot == "sdr":
             await make_account(db_session, name=name, assigned_to_id=bhavya, sdr_id=shahruk)
+        elif row.slot == "marketing_ae":
+            await make_account(db_session, name=name, assigned_to_id=pravalika, marketing_ae_id=shahruk, marketing_shared_at=datetime(2026, 10, 1))
         else:
             await make_account(db_session, name=name, assigned_to_id=shahruk)
     await db_session.commit()
 
     lines = await reassign_owner.run(db_session, source="Shahruk Khan", to=["Pravalika", "Bhavya", "Sandeep"], map_path=path)
     assert f"{len(rows)} accounts" in lines[0] and len(rows) == 57
-    assert "John Demko" in "\n".join(lines) and "  Vertex | move | AE: Shahruk Khan -> Pravalika Jamalpur" in "\n".join(lines)
+    assert "John Demko" in "\n".join(lines) and "  Vertex | move | MARKETING AE: Shahruk Khan -> Pravalika Jamalpur" in "\n".join(lines)
     assert decoy
 
 
@@ -155,3 +157,26 @@ async def test_same_named_accounts_need_the_exact_spelling_or_an_id(db_session, 
     path.write_text(f"account,slot,to_user,action,account_id\nacme,ae,Bhavya,move,{first}\n")
     lines = await run(db_session, source="Shahruk Khan", to=[], map_path=path)
     assert "  Acme | move" in lines[1] and second
+
+
+async def test_a_marketing_slot_moves_the_marketing_owner_and_marketing_prospects_only(db_session, tmp_path):
+    shahruk, bhavya, pravalika, _ = await _people(db_session)
+    vertex = await make_account(db_session, name="Vertex", assigned_to_id=pravalika, marketing_ae_id=shahruk, marketing_shared_at=NOW)
+    deal = await make_deal(db_session, vertex, name="Vertex - Demo", stage="demo_done", assigned_to_id=pravalika)
+    sales_person = await make_prospect(db_session, vertex, assigned_to_id=pravalika)
+    inbound = await make_prospect(db_session, vertex, assigned_to_id=shahruk, lead_origin="marketing")
+    await db_session.commit()
+    path = _map(tmp_path, ("Vertex", "marketing_ae", "Pravalika", "move"))
+    lines = await reassign_owner.run(db_session, source="Shahruk Khan", to=[], map_path=path)
+    assert "Vertex | move | MARKETING AE: Shahruk Khan -> Pravalika Jamalpur | 1 marketing prospects follow | deals moving: none" in "\n".join(lines)
+    await db_session.rollback()
+    await reassign_owner.run(db_session, source="Shahruk Khan", to=[], map_path=path, apply_it=True)
+    db_session.expire_all()
+    account = await db_session.get(AccountRecord, vertex)
+    assert (account.assigned_to_id, account.marketing_ae_id) == (pravalika, pravalika)
+    assert (await db_session.get(ProspectRecord, inbound)).assigned_to_id == pravalika
+    assert (await db_session.get(ProspectRecord, sales_person)).assigned_to_id == pravalika
+    assert (await db_session.get(DealRecord, deal)).assigned_to_id == pravalika
+    with pytest.raises(reassign_owner.Stop, match="its MARKETING AE isn't Shahruk Khan"):
+        await reassign_owner.run(db_session, source="Shahruk Khan", to=[], map_path=path)
+    assert bhavya

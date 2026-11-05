@@ -2,7 +2,9 @@
 unless told to apply; nothing moves without Rakesh reviewing the dry run, and --apply waits for his word in Deploy's session.
 
 With --map, only the accounts in the map change, row by row (columns: account, slot, to_user, action):
-- move: the account's AE and/or SDR (slot ae, sdr or both) go from --from to to_user. Its prospects follow (the account's
+- move: the account's AE and/or SDR (slot ae, sdr or both) go from --from to to_user. Slot marketing_ae or marketing_sdr
+  moves a shared account's marketing owner instead, with its marketing prospects (their deals stay: a deal's owners are
+  the sales ones). Its prospects follow (the account's
   owners are always theirs), and its deals owned by --from in that slot go too, as a deal's owner is the account's. Closed
   Won, Closed Lost and Churned deals never move.
 - round_robin: the AE goes from --from to whichever of --to has the fewest accounts, at the time of the run.
@@ -32,7 +34,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, text
 
 import gtm.app  # noqa: F401  so every table is known
 from gtm.modules.accounts import handover, nudge
@@ -46,7 +48,18 @@ from gtm.platform.identity import UserRecord
 from gtm.platform.types import utc_now_naive
 
 ACTIONS = ("move", "round_robin", "deal_only", "to_partnerships")
-SLOTS = ("ae", "sdr", "both")
+SLOTS = ("ae", "sdr", "both", "marketing_ae", "marketing_sdr")
+MARKETING_SLOTS = ("marketing_ae", "marketing_sdr")
+_ACCOUNT_SLOT = {"ae": "assigned_to_id", "sdr": "sdr_id", "marketing_ae": "marketing_ae_id", "marketing_sdr": "marketing_sdr_id"}
+# A shared account's marketing pair, and its marketing prospects with them (the marketing mirror of "the account's owners are always theirs").
+_MARKETING_ACCOUNT = {
+    "marketing_ae": text("UPDATE companies SET marketing_ae_id = :who, marketing_ae_name = :name, marketing_ae_email = :email, updated_at = :now WHERE id = :company"),
+    "marketing_sdr": text("UPDATE companies SET marketing_sdr_id = :who, marketing_sdr_name = :name, marketing_sdr_email = :email, updated_at = :now WHERE id = :company"),
+}
+_MARKETING_PEOPLE = {
+    "marketing_ae": text("UPDATE contacts SET assigned_to_id = :who, assigned_rep_email = :email, updated_at = :now WHERE company_id = :company AND lead_origin = 'marketing' AND assigned_to_id IS DISTINCT FROM :who"),
+    "marketing_sdr": text("UPDATE contacts SET sdr_id = :who, sdr_name = :name, sdr_assigned_at = :now, updated_at = :now WHERE company_id = :company AND lead_origin = 'marketing' AND sdr_id IS DISTINCT FROM :who"),
+}
 NEVER_MOVE = ("closed_won", "closed_lost", "churned")
 KEEPS = ("closed_won", "churned")  # an account with one of these is never moved unless the map names it
 STAGE_LABEL = {stage["id"]: stage["label"].title() for stage in DEFAULT_STAGES}
@@ -81,7 +94,7 @@ def read_map(path: Path) -> list[Row]:
         known = set(Row.__dataclass_fields__)
         rows = [Row(**{key: (value or "").strip() for key, value in line.items() if key in known}) for line in csv.DictReader(handle)]
     for row in rows:
-        if row.action not in ACTIONS or (row.action in ("move", "round_robin") and row.slot not in SLOTS):
+        if row.action not in ACTIONS or (row.action in ("move", "round_robin") and row.slot not in SLOTS) or (row.action == "round_robin" and row.slot in MARKETING_SLOTS):
             raise Stop(f"{row.account}: action must be one of {', '.join(ACTIONS)} and slot one of {', '.join(SLOTS)}.")
     return rows
 
@@ -132,8 +145,13 @@ async def _deals(session, company_id: uuid.UUID, *, owner: uuid.UUID | None = No
     return list((await session.scalars(query.order_by(DealRecord.name))).all())
 
 
-async def _prospects(session, company_id: uuid.UUID) -> int:
-    return await session.scalar(select(func.count()).select_from(ProspectRecord).where(ProspectRecord.company_id == company_id)) or 0
+async def _prospects(session, company_id: uuid.UUID, *, marketing: bool = False) -> int:
+    query = select(func.count()).select_from(ProspectRecord).where(ProspectRecord.company_id == company_id)
+    return await session.scalar(query.where(ProspectRecord.lead_origin == "marketing") if marketing else query) or 0
+
+
+def _label(slot: str) -> str:
+    return slot.replace("marketing_", "marketing ").upper()
 
 
 def _deal_words(deals: list[DealRecord]) -> str:
@@ -163,12 +181,15 @@ async def plan_map(session, rows: list[Row], source: UserRecord, pool: list[User
         slots = ("ae", "sdr") if row.slot == "both" else ("ae",) if row.action == "round_robin" else (row.slot,)
         if row.action in ("move", "round_robin"):
             for slot in slots:
-                if (account.sdr_id if slot == "sdr" else account.assigned_to_id) != source.id:
-                    raise Stop(f"{account.name}: its {slot.upper()} isn't {source.name}, so the map row doesn't fit it.")
-            deals = [deal for slot in slots for deal in await _deals(session, account.id, owner=source.id, slot=slot)]
-            plan.lines.append(f"  {account.name} | {row.action} | {'/'.join(s.upper() for s in slots)}: {source.name} -> {target.name} | {await _prospects(session, account.id)} prospects follow | deals moving: {_deal_words(deals)}")
+                if getattr(account, _ACCOUNT_SLOT[slot]) != source.id:
+                    raise Stop(f"{account.name}: its {_label(slot)} isn't {source.name}, so the map row doesn't fit it.")
+            marketing = slots[0] in MARKETING_SLOTS
+            # A deal's owners are the sales AE and SDR, so a marketing slot moves no deal.
+            deals = [] if marketing else [deal for slot in slots for deal in await _deals(session, account.id, owner=source.id, slot=slot)]
+            who = "marketing prospects follow" if marketing else "prospects follow"
+            plan.lines.append(f"  {account.name} | {row.action} | {'/'.join(_label(s) for s in slots)}: {source.name} -> {target.name} | {await _prospects(session, account.id, marketing=marketing)} {who} | deals moving: {_deal_words(deals)}")
             for slot in slots:
-                plan.totals[(target.name, slot.upper())] += 1
+                plan.totals[(target.name, _label(slot))] += 1
             plan.work.append(("move", account.id, target.id, slots))
         elif row.action == "deal_only":
             deals = await _deals(session, account.id, owner=source.id)
@@ -223,14 +244,19 @@ async def apply(session, plan: Plan, source: UserRecord, now: datetime) -> None:
                 deal.workspace, deal.stage, deal.updated_at = workspace.PARTNER, TO_PARTNER_STAGE[deal.stage], now
             account.assigned_to_id, account.sdr_id, account.updated_at = None, None, now
             continue
-        for deal in [deal for slot in slots for deal in await _deals(session, company_id, owner=source.id, slot=slot)]:
+        for deal in [deal for slot in slots if slot not in MARKETING_SLOTS for deal in await _deals(session, company_id, owner=source.id, slot=slot)]:
             if "sdr" in slots and deal.sdr_id == source.id:
                 deal.sdr_id = target.id
             if ("ae" in slots or action == "deal_only") and deal.assigned_to_id == source.id:
                 deal.assigned_to_id = target.id
             deal.updated_at = now
-        if action == "move":
+        for slot in (slot for slot in slots if slot in MARKETING_SLOTS):
+            values = {"company": company_id, "who": target.id, "name": target.name, "email": target.email, "now": now}
+            await session.execute(_MARKETING_ACCOUNT[slot], values)
+            await session.execute(_MARKETING_PEOPLE[slot], values)
+        if action == "move" and ("ae" in slots or "sdr" in slots):
             await handover.hand_over(session, account, now, ae=target if "ae" in slots else None, sdr=target if "sdr" in slots else None)
+        if action == "move":
             await nudge.send(session, target.id, company_id, ASSIGNED_TITLE, f"{name} is yours now: it was {source.name}'s.", now, dedupe="reassigned")
     await session.commit()
 
