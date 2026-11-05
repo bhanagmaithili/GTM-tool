@@ -1,7 +1,7 @@
 """What's new: accounts with no AE or SDR join Older accounts to review, to be qualified first (Annie and admins; Rakesh, 5 Nov).
 
-Revision ID: 319
-Revises: 312
+Revision ID: 320
+Revises: 319
 Create Date: 2026-11-05
 
 No schema change: a What's new row only. Deploy re-chains it behind the open migrations. The queue entries come from
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "319"
-down_revision = "312"
+revision = "320"
+down_revision = "319"
 branch_labels = None
 depends_on = None
 
