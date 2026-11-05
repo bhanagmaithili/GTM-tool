@@ -252,3 +252,22 @@ async def test_options_list_the_vocabularies(api, db_session):
 
     assert {"value": "dnd", "label": "DND"} in body["statuses"]
     assert "CS Summit" in body["events"]
+
+
+async def test_a_status_filter_shows_every_account_with_it_marketing_only_ones_too(api, db_session):
+    """Verify, 5 Nov: Status = Not a fit left out Fitch Solutions, a marketing-only account marked Not a fit by the verdict sheet."""
+    from gtm.modules.accounts import not_a_fit
+    from gtm.modules.accounts.models import AccountRecord
+    from gtm.platform.types import utc_now_naive
+
+    admin = await make_user(db_session, role="admin")
+    ae = await make_user(db_session, role="ae", name="Bhavya Rao")
+    sales = await make_account(db_session, name="Sales Co", assigned_to_id=ae)
+    inbound = await make_account(db_session, name="Fitch Solutions", lead_origin="marketing", assigned_to_id=ae)
+    live = await make_account(db_session, name="Still Live", lead_origin="marketing", assigned_to_id=ae)
+    for company in (sales, inbound):
+        await not_a_fit.mark(db_session, await db_session.get(AccountRecord, company), "Rakesh verdict (3 Nov): Reject", admin, utc_now_naive())
+    await db_session.commit()
+    token = token_for(admin, "admin")
+    assert await _ids(api, token, status=["not_a_fit"]) >= {str(sales), str(inbound)}
+    assert str(live) not in await _ids(api, token)
