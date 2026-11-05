@@ -126,3 +126,17 @@ async def test_the_gated_upload_accounts_arent_swept_in(db_session):
     await db_session.commit()
     assert await qualify.plan(db_session, NOW, allowed=True) == 0
     assert (await db_session.get(AccountRecord, waiting)).icp_check == icp_verdict.NEEDED
+
+
+async def test_by_default_only_returning_accounts_are_qualified_not_the_gated_uploads(db_session):
+    await slot_on(db_session)
+    uploaded = await make_account(db_session, name="Gated", domain="gated.com", icp_check=icp_verdict.NEEDED)
+    back = await make_account(db_session, name="Back", domain="back.com")
+    await returning.came_back(db_session, back, returning.SNOOZE, NOW)
+    await db_session.commit()
+    await returning.send_due(db_session, NOW)
+
+    assert await qualify.plan(db_session, NOW, allowed=True) == 1
+    run = await db_session.scalar(select(StudioRunRecord).where(StudioRunRecord.job_slot == returning.SLOT))
+    assert {item["domain"] for item in (await qualify.build(db_session, run))["accounts"]} == {"back.com"}
+    assert (await db_session.get(AccountRecord, uploaded)).icp_check == icp_verdict.NEEDED
