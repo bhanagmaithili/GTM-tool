@@ -81,13 +81,15 @@ async def place(session: AsyncSession, company: AccountRecord, actor: Actor, now
     if row is None:
         row = _a(
             id=uuid.uuid4(), section="sales", motion="M1", domain=domain, company_name=company.name, company_id=company.id, status="backlog", research={}, research_history=[], routing_notes=[note],
-            review_loop_state="none", backlog_at=now, created_at=now, updated_at=now,
+            review_loop_state="none", backlog_at=now, created_at=now, updated_at=now, prospect_requested_at=now,
         )  # fmt: skip
         session.add(row)
         return row
     if row.status != "assigned":
         row.status, row.backlog_at, row.snoozed_until = "backlog", now, None
     row.company_id = row.company_id or company.id
+    # Its prospecting is the older review's own run: the backlog's planner mustn't start a second (prospect_runs.planning).
+    row.prospect_requested_at = row.prospect_requested_at or now
     row.routing_notes, row.updated_at = [*(row.routing_notes or []), note], now
     return row
 
