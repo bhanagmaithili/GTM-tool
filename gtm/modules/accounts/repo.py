@@ -228,14 +228,14 @@ def apply_filters(stmt: Select, filters: AccountFilters) -> Select:
                 and_(func.cardinality(a.events) == 0, a.id.not_in(people_went)) if EMPTY in filters.events else false(),
             )
         )
-    # Marketing Inbound has its own view (marketing-only and shared accounts), "all" is everything, and the default
-    # list leaves marketing-only accounts out, bar the old ones an SDR worked (see accounts/marketing.py) and any with an open deal.
+    # Every list shows every account, whatever its source (Rakesh, 5 Nov: "Yes, show them"); a marketing one carries its badge.
+    # Source narrows it: Marketing Inbound's accounts (marketing-only and shared), or the sales ones.
     if filters.channels:
         stmt = stmt.where(_channel_clause(filters.channels))
-    # A status someone picks shows every account with it (Verify, 5 Nov: Not a fit hid marketing-only ones like Fitch Solutions).
     if filters.origin == "marketing":
         stmt = stmt.where(in_marketing_inbound())
-    elif filters.origin != "all" and not statuses:
+    elif filters.origin == "sales":
+        # Every account but the marketing-only ones, bar those an SDR worked and any with an open deal (the default until 5 Nov).
         stmt = stmt.where(or_(outside_marketing_only(), has_open_deal()))
     if filters.open_deal is not None:
         stmt = stmt.where(has_open_deal() if filters.open_deal else ~has_open_deal())

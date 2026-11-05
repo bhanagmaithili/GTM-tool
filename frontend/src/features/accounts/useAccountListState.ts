@@ -14,7 +14,7 @@ type ListField = (typeof LIST_FIELDS)[number];
 export interface AccountListState extends Record<ListField, string[]> {
   q: string;
   mine: boolean;
-  origin: "" | "marketing" | "all";
+  origin: "" | "marketing" | "sales" | "all";
   touched: "" | Touched;
   /** Still on a placeholder domain. */
   unresolved: "" | "true";
@@ -68,7 +68,7 @@ function parse(params: URLSearchParams, defaultMine: boolean): AccountListState 
     ...lists,
     q: params.get("q") ?? "",
     mine: mine === null ? defaultMine : mine === "1",
-    origin: origin === "marketing" || origin === "all" ? origin : "",
+    origin: origin === "marketing" || origin === "sales" || origin === "all" ? origin : "",
     touched: touched && TOUCHED.includes(touched) ? touched : "",
     unresolved: params.get("unresolved") === "true" ? "true" : "",
     open_deal: params.get("open_deal") === "true" ? "true" : "",

@@ -39,8 +39,9 @@ describe("column layouts", () => {
 
 describe("marketing's columns", () => {
   const options: ColumnOption[] = [{ id: "name_asc", label: "Account", locked: true }, { id: "channel", label: "Channel" }, { id: "ae", label: "AE" }];
-  it("leaves Channel out of the Sales view and offers it, shown, in Marketing and Everything", () => {
-    expect(columnsFor(options, "").map((option) => option.id)).toEqual(["name_asc", "ae"]);
-    for (const origin of ["marketing", "all"]) expect(resolveColumns(columnsFor(options, origin), null).find((c) => c.id === "channel")?.visible).toBe(true);
+  it("leaves Channel out of the Sales view and offers it everywhere else, as every view lists marketing's accounts", () => {
+    expect(columnsFor(options, "sales").map((option) => option.id)).toEqual(["name_asc", "ae"]);
+    for (const origin of ["", "marketing", "all"]) expect(columnsFor(options, origin).map((option) => option.id)).toContain("channel");
+    expect(resolveColumns(columnsFor(options, "marketing"), null).find((c) => c.id === "channel")?.visible).toBe(true);
   });
 });

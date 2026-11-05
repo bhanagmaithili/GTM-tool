@@ -38,11 +38,14 @@ async def test_marketing_accounts_have_their_own_view(api, db_session):
 
     default = await _ids(api, token)
     inbound = await _ids(api, token, origin="marketing")
+    sales_only = await _ids(api, token, origin="sales")
     everything = await _ids(api, token, origin="all")
 
-    assert str(sales) in default and str(marketing) not in default
+    # Every account, whatever its source (Rakesh, 5 Nov: "Yes, show them"); Source narrows it.
+    assert {str(sales), str(marketing)} <= default and default == everything
     assert inbound == {str(marketing)}
-    assert {str(sales), str(marketing)} <= everything
+    assert str(sales) in sales_only and str(marketing) not in sales_only
+    assert await _ids(api, token, q="Inbound") == {str(marketing)}
 
 
 async def test_hidden_clickup_placeholders_show_only_when_someone_owns_them(api, db_session):
@@ -83,8 +86,9 @@ async def test_an_open_deal_keeps_an_account_in_the_list_whatever_would_hide_it(
             kept_out.append(str(await make_account(db_session, name="Not open", **hide)))
             await make_deal(db_session, uuid.UUID(kept_out[-1]), stage=stage)
 
-    listed = await _ids(api, token, limit=200)
-    summary = (await api.get("/api/v2/accounts/summary", headers=bearer(token))).json()
+    # The Sales source, which hides marketing-only accounts without an open deal, as the default did until 5 Nov.
+    listed = await _ids(api, token, limit=200, origin="sales")
+    summary = (await api.get("/api/v2/accounts/summary", params={"origin": "sales"}, headers=bearer(token))).json()
 
     assert set(shown) <= listed
     assert not set(kept_out) & listed
@@ -270,7 +274,7 @@ async def test_a_status_filter_shows_every_account_with_it_marketing_only_ones_t
     await db_session.commit()
     token = token_for(admin, "admin")
     assert await _ids(api, token, status=["not_a_fit"]) >= {str(sales), str(inbound)}
-    assert str(live) not in await _ids(api, token)
+    assert str(live) in await _ids(api, token) and str(live) not in await _ids(api, token, origin="sales")
 
 
 async def test_a_customer_is_listed_even_when_an_import_hid_it(api, db_session):

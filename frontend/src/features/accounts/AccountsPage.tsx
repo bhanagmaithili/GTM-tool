@@ -82,7 +82,7 @@ export function AccountsPage() {
   const [layout, setLayout] = usePreference<ColumnLayout | null>("accounts.columns", null);
   const offered = useMemo(() => columnsFor(columnsForPersona(persona), state.origin), [persona, state.origin]);
   const resolved = useMemo(() => resolveColumns(offered, layout), [layout, offered]);
-  const channelLabel = useChannelLabel(Boolean(state.origin));
+  const channelLabel = useChannelLabel(state.origin !== "sales");
 
   const columns = useMemo(
     () =>

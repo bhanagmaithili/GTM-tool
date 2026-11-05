@@ -78,7 +78,7 @@ def account_filters(
     lane: Annotated[list[str], Query()] = [],
     event: Annotated[list[str], Query()] = [],
     channel: Annotated[list[str], Query(description="Marketing channel: a key for any of its options, or key:option for one.")] = [],
-    origin: Literal["marketing", "all"] | None = None,
+    origin: Literal["marketing", "sales", "all"] | None = None,
     batch_id: uuid.UUID | None = None,
     enriched: bool | None = None,
     fit: Annotated[list[Literal["A", "B", "C", "__empty__"]], Query(description="Sourcing 1's tier.")] = [],

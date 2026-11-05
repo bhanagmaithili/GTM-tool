@@ -52992,6 +52992,7 @@
                 {
                   "enum": [
                     "marketing",
+                    "sales",
                     "all"
                   ],
                   "type": "string"
@@ -53530,6 +53531,7 @@
                 {
                   "enum": [
                     "marketing",
+                    "sales",
                     "all"
                   ],
                   "type": "string"
@@ -54248,6 +54250,7 @@
                 {
                   "enum": [
                     "marketing",
+                    "sales",
                     "all"
                   ],
                   "type": "string"

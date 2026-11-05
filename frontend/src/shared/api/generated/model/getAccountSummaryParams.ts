@@ -24,7 +24,7 @@ event?: string[];
  * Marketing channel: a key for any of its options, or key:option for one.
  */
 channel?: string[];
-origin?: 'marketing' | 'all' | null;
+origin?: 'marketing' | 'sales' | 'all' | null;
 batch_id?: string | null;
 enriched?: boolean | null;
 /**
