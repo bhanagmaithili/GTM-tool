@@ -1,7 +1,7 @@
 """What's new: the LinkedIn catch-up card for Watchtower 0.3.9, for reps (Rakesh, 5 Nov).
 
-Revision ID: 330
-Revises: 325
+Revision ID: 332
+Revises: 331
 Create Date: 2026-11-05
 
 No schema change: a What's new row only. The card is frontend/src/features/settings/watchtower/CatchUpCard.tsx.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "330"
-down_revision = "325"
+revision = "332"
+down_revision = "331"
 branch_labels = None
 depends_on = None
 
