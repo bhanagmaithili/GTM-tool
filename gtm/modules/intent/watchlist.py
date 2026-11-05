@@ -14,7 +14,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
@@ -89,9 +89,11 @@ async def _candidates(session: AsyncSession, today: date) -> tuple[dict[str, _Ca
         candidate = _Candidate(domain, segment, deal.stage, deal.company_id, deal.name, deal_id=deal.id, entered=entered, reason="mql_gate" if deal.stage == MQL_STAGE else "entered_stage")
         if _better(candidate, found.get(domain)):
             found[domain] = candidate
+    # A backlog row whose account was deleted or merged away doesn't keep it watched: the account's gone (5 Nov).
     rows = (await session.execute(
         select(SourcingAccountRecord.id, SourcingAccountRecord.domain, SourcingAccountRecord.company_name, SourcingAccountRecord.company_id, SourcingAccountRecord.status, SourcingAccountRecord.backlog_at)
-        .where(SourcingAccountRecord.status.in_(UNASSIGNED_STATUSES), SourcingAccountRecord.is_test.is_(False))
+        .outerjoin(AccountRecord, AccountRecord.id == SourcingAccountRecord.company_id)
+        .where(SourcingAccountRecord.status.in_(UNASSIGNED_STATUSES), SourcingAccountRecord.is_test.is_(False), or_(SourcingAccountRecord.company_id.is_(None), AccountRecord.deleted_at.is_(None)))
     )).all()  # fmt: skip
     for row in rows:
         if not root_domain(row.domain):
