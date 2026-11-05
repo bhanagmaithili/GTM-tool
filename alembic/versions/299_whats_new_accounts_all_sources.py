@@ -1,7 +1,7 @@
 """What's new: Accounts lists every account, whatever its source (Rakesh, 5 Nov: "Yes, show them").
 
 Revision ID: 299
-Revises: 298
+Revises: 306
 Create Date: 2026-11-05
 
 No schema change: a What's new row only. The rule is accounts/repo.py (origin: none or "all" is every account, "marketing"
@@ -15,7 +15,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "299"
-down_revision = "298"
+down_revision = "306"
 branch_labels = None
 depends_on = None
 
