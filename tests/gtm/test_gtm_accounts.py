@@ -271,3 +271,21 @@ async def test_a_status_filter_shows_every_account_with_it_marketing_only_ones_t
     token = token_for(admin, "admin")
     assert await _ids(api, token, status=["not_a_fit"]) >= {str(sales), str(inbound)}
     assert str(live) not in await _ids(api, token)
+
+
+async def test_a_customer_is_listed_even_when_an_import_hid_it(api, db_session):
+    """Verify, 5 Nov: Mobisy, a customer with nobody on it, was in global search but not in Accounts."""
+    import json
+
+    from tests.gtm.factories import make_deal
+
+    admin = await make_user(db_session, role="admin")
+    hidden = json.dumps({"clickup_import": {"hidden_from_account_sourcing": True}})
+    customer = await make_account(db_session, name="Mobisy", enrichment_sources=hidden)
+    await make_deal(db_session, customer, stage="closed_won")
+    placeholder = await make_account(db_session, name="Placeholder", enrichment_sources=hidden)
+    await db_session.commit()
+    token = token_for(admin, "admin")
+    listed = await _ids(api, token, origin="all")
+    assert str(customer) in listed and str(placeholder) not in listed
+    assert str(customer) in await _ids(api, token, status=["customer"])

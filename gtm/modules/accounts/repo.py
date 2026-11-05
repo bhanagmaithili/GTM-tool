@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from gtm.modules.accounts.agents import LATEST_SCORE, LATEST_SOURCING, AgentView, fit_clause, intent_clause, view_of, with_agents
-from gtm.modules.accounts.customers import is_customer
+from gtm.modules.accounts.customers import customer_accounts, is_customer
 from gtm.modules.accounts.engagement import last_touch_subquery
 from gtm.modules.accounts.lifecycle import deals as _deals
 from gtm.modules.accounts.lifecycle import open_deal_accounts as _open_deal_accounts
@@ -110,8 +110,8 @@ def visible_accounts() -> Select[tuple[AccountRecord]]:
     """The Account Sourcing population, as the legacy list defines it.
 
     Live accounts only, minus hidden ClickUp placeholders, and only accounts
-    that came from sourcing, have a deal, or are owned by someone. Ownership
-    and an open deal always win: such an account is never hidden.
+    that came from sourcing, have a deal, or are owned by someone. Ownership,
+    an open deal or a won one (a customer) always win: such an account is never hidden.
     """
     assigned = or_(AccountRecord.assigned_to_id.is_not(None), AccountRecord.sdr_id.is_not(None))
     hidden_clickup = AccountRecord.enrichment_sources.contains(
@@ -124,7 +124,8 @@ def visible_accounts() -> Select[tuple[AccountRecord]]:
         AccountRecord.deleted_at.is_(None),
         # Partnerships' own companies stay out of Sales (spec 46.15).
         outside_partner_only(AccountRecord.id),
-        or_(AccountRecord.enrichment_sources.is_(None), and_(~hidden_clickup, ~hidden_backlog), assigned, has_open_deal()),
+        # A customer is never hidden by an import's flag (Verify, 5 Nov: Mobisy, a customer, was only in global search).
+        or_(AccountRecord.enrichment_sources.is_(None), and_(~hidden_clickup, ~hidden_backlog), assigned, has_open_deal(), AccountRecord.id.in_(customer_accounts())),
         or_(
             AccountRecord.sourcing_batch_id.is_not(None),
             AccountRecord.enrichment_sources.contains({"prospect_import_placeholder": {}}),
