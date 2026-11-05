@@ -1,6 +1,6 @@
 """What's new: the Prospects search takes several accounts at once (Rakesh, 5 Nov).
 
-Revision ID: 315
+Revision ID: 318
 Revises: 310 (Deploy re-chains it behind the other open migrations)
 Create Date: 2026-11-05
 
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "315"
-down_revision = "310"
+revision = "318"
+down_revision = "314"
 branch_labels = None
 depends_on = None
 
