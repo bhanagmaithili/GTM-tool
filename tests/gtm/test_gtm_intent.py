@@ -898,3 +898,20 @@ async def test_a_merge_keeps_the_winners_backlog_row_and_closes_the_losers_as_a_
     assert (closed.company_id, closed.status, closed.ignore_reason, closed.duplicate_of_id) == (winner, "ignored", "duplicate", winner)  # kept, not deleted
     await watchlist.reconcile(db_session, NOW)
     assert list(await watched(db_session)) == ["bizom.in"]
+
+
+async def test_a_merge_keeps_the_losers_names_so_signals_still_find_the_winner(db_session):
+    from gtm.modules.watchtower.accounts_match import load_accounts
+
+    winner = await make_account(db_session, name="Bizom", domain="bizom.in")
+    loser = await make_account(db_session, name="Mobisy", domain="mobisy.com")
+    await db_session.execute(update(AccountRecord).where(AccountRecord.id == winner).values(alternative_names=["Bizom Retail"]))
+    await db_session.execute(update(AccountRecord).where(AccountRecord.id == loser).values(alternative_names=["Mobisy Technologies", "bizom retail", "Bizom"]))
+    await db_session.commit()
+
+    await merged(db_session, winner, loser)
+
+    account = await db_session.get(AccountRecord, winner, populate_existing=True)
+    assert account.alternative_names == ["Bizom Retail", "Mobisy"]  # one per name as matching sees it ("Mobisy Technologies" is "Mobisy")
+    accounts = await load_accounts(db_session)
+    assert accounts.find(name="Mobisy").id == winner and accounts.find(name="Mobisy Technologies Pvt Ltd").id == winner

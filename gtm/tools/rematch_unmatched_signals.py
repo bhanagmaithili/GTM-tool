@@ -18,13 +18,21 @@ Which: every signal still in Unmatched. Each comes out as one of:
   do not target  the account is marked do not target. Left as is.
 "By name only" counts the matches that rest on the company name alone, with no domain, so Rakesh can see how many there are.
 
-    python -m gtm.tools.rematch_unmatched_signals --dry-run   # the report, changing nothing (the default)
-    python -m gtm.tools.rematch_unmatched_signals --apply     # move them, and print the same report
+--links FILE: a CSV with signal_company and account_id, the matches a person confirmed (Rakesh's cross-check, 5 Nov). A signal whose
+company is listed goes to that account, ahead of every other rule (two accounts sharing a name included), then comes out as one of the
+outcomes above. --apply also saves the signal's company name on the account as an alternative name, which matching treats like the
+account's name, so later signals with that name match it by themselves (unless another account has that name too). A row with no account_id is skipped; a link to an account that's gone is reported and not used.
+
+    python -m gtm.tools.rematch_unmatched_signals --dry-run                # the report, changing nothing (the default)
+    python -m gtm.tools.rematch_unmatched_signals --links links.csv        # the same, with the confirmed links
+    python -m gtm.tools.rematch_unmatched_signals --apply --links links.csv  # move them, save the names, and print the report
 """
 from __future__ import annotations
 
 import argparse
 import asyncio
+import csv
+import uuid
 from collections import Counter
 from dataclasses import dataclass
 from typing import Any
@@ -44,7 +52,7 @@ from gtm.platform.types import utc_now_naive
 
 _s = IntentSignalRecord
 TO_OWNERS, AE_LEFT, NEEDS_AE, NO_OWNER = "to owners", "AE has left (stays for Annie)", "needs an AE (stays for Annie)", "no owner"
-NOT_IN_CRM, SHARED, DO_NOT_TARGET = "not in the CRM", "shared name", "do not target"
+NOT_IN_CRM, SHARED, DO_NOT_TARGET, GONE_LINK = "not in the CRM", "shared name", "do not target", "linked to an account that's gone"
 ON_ACCOUNT = (TO_OWNERS, AE_LEFT, NEEDS_AE, NO_OWNER)
 
 
@@ -58,23 +66,37 @@ class Match:
     ae: str = ""
     sdr: str = ""
     by_name: bool = False
+    linked: bool = False
 
 
-async def find(session: Any) -> list[Match]:
+def read_links(path: str) -> dict[str, uuid.UUID]:
+    """signal_company -> account_id, by normalized name. Rows with no account_id are skipped."""
+    with open(path, newline="", encoding="utf-8-sig") as handle:
+        rows = list(csv.DictReader(handle))
+    return {normalize_name(row["signal_company"]): uuid.UUID(row["account_id"].strip()) for row in rows if (row.get("signal_company") or "").strip() and (row.get("account_id") or "").strip()}
+
+
+async def find(session: Any, links: dict[str, uuid.UUID] | None = None) -> list[Match]:
     waiting = list((await session.scalars(select(_s).where(_s.triage == "unmatched", _s.source == "salesnav").order_by(_s.created_at))).all())
     accounts = await load_accounts(session)
     shared_domains = {key for key, hit in accounts.by_domain.items() if hit is None}
     shared_names = {key for key, hit in accounts.by_name.items() if hit is None}
     found = []
+    links = links or {}
     for signal in waiting:
-        hit = accounts.find(domain=signal.domain, company_url=signal.company_url, name=signal.company_name)
+        linked_to = links.get(normalize_name(signal.company_name or ""))
+        hit = accounts.by_id.get(linked_to) if linked_to else accounts.find(domain=signal.domain, company_url=signal.company_url, name=signal.company_name)
         company = signal.company_name or signal.domain or "Not named"
+        if linked_to and hit is None:
+            found.append(Match(signal.id, company, GONE_LINK, linked_to, linked=True))
+            continue
         if hit is None:
             shared = _shared(signal, shared_domains, shared_names)
             found.append(Match(signal.id, company, SHARED if shared else NOT_IN_CRM))
             continue
-        found.append(Match(signal.id, company, TO_OWNERS if hit.has_ae else AE_LEFT if hit.ae_left else NEEDS_AE if hit.owned else NO_OWNER, hit.id, by_name=hit.by_name))
-    ids = {item.account_id for item in found if item.account_id}
+        outcome = TO_OWNERS if hit.has_ae else AE_LEFT if hit.ae_left else NEEDS_AE if hit.owned else NO_OWNER
+        found.append(Match(signal.id, company, outcome, hit.id, by_name=hit.by_name and not linked_to, linked=bool(linked_to)))
+    ids = {item.account_id for item in found if item.account_id and item.outcome != GONE_LINK}
     excluded = await excluded_companies(session, ids)
     rows = {row.id: row for row in (await session.execute(select(AccountRecord.id, AccountRecord.name, AccountRecord.assigned_to_id, AccountRecord.sdr_id).where(AccountRecord.id.in_(ids)))).all()} if ids else {}
     names = dict((await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_({who for row in rows.values() for who in (row.assigned_to_id, row.sdr_id) if who})))).tuples().all()) if rows else {}
@@ -100,10 +122,23 @@ async def apply(session: Any, found: list[Match]) -> int:
         signals = list((await session.scalars(select(_s).where(_s.id.in_(ids), _s.triage == "unmatched").with_for_update())).all())
         for signal in signals:
             signal.company_id, signal.domain = account.id, account.domain
+        # A confirmed link is a rule from now on: the account answers to that name too.
+        _remember(account, {item.company for item in found if item.account_id == account_id and item.linked and item.outcome in ON_ACCOUNT})
         await triage.to_owners(session, account, signals, now)
         moved += len(signals)
     await session.commit()
     return moved
+
+
+def _remember(account: AccountRecord, names: set[str]) -> None:
+    known = list(account.alternative_names or [])
+    seen = {normalize_name(name) for name in known}
+    for name in sorted(names):
+        if normalize_name(name) and normalize_name(name) not in seen:
+            known.append(name)
+            seen.add(normalize_name(name))
+    if known != list(account.alternative_names or []):
+        account.alternative_names = known
 
 
 def report(found: list[Match], *, applied: bool) -> list[str]:
@@ -113,9 +148,17 @@ def report(found: list[Match], *, applied: bool) -> list[str]:
     needs_ae = [item for item in found if item.outcome == NEEDS_AE]
     unowned = [item for item in found if item.outcome == NO_OWNER]
     placed = owned + ae_left + needs_ae + unowned
+    # One per name as matching sees it ("Coupa" and "Coupa Software" are the same).
+    first: dict[tuple[str, str], tuple[str, str]] = {}
+    for item in sorted(found, key=lambda item: item.company):
+        if item.linked and item.outcome in ON_ACCOUNT:
+            first.setdefault((normalize_name(item.company), item.account), (item.company, item.account))
+    named = sorted(first.values())
     lines = [
         f"Signals waiting in Unmatched ({'applied' if applied else 'dry run, nothing changed'}): {len(found)}",
-        *(f"  {outcome}: {counts[outcome]}" for outcome in (TO_OWNERS, AE_LEFT, NEEDS_AE, NO_OWNER, NOT_IN_CRM, SHARED, DO_NOT_TARGET)),
+        *(f"  {outcome}: {counts[outcome]}" for outcome in (TO_OWNERS, AE_LEFT, NEEDS_AE, NO_OWNER, NOT_IN_CRM, SHARED, DO_NOT_TARGET, GONE_LINK)),
+        f"  By a confirmed link: {sum(item.linked for item in found)}, alternative names {'saved' if applied else 'to save'}: {len(named)}",
+        *(f"    {company} → {account}" for company, account in named),
         f"  By name only (no domain), of every one placed on an account: {sum(item.by_name for item in placed)} of {len(placed)}",
         "  To owners, by AE:",
         *(f"    {ae}: {count}" for ae, count in sorted(Counter(item.ae for item in owned).items())),
@@ -130,16 +173,17 @@ def report(found: list[Match], *, applied: bool) -> list[str]:
     return lines
 
 
-async def run(session: Any, *, apply_it: bool) -> tuple[list[Match], list[str]]:
-    found = await find(session)
+async def run(session: Any, *, apply_it: bool, links: dict[str, uuid.UUID] | None = None) -> tuple[list[Match], list[str]]:
+    found = await find(session, links)
     if apply_it:
         await apply(session, found)
     return found, report(found, applied=apply_it)
 
 
-async def main(apply_it: bool) -> None:
+async def main(apply_it: bool, links_path: str | None) -> None:
+    links = read_links(links_path) if links_path else None
     async with get_session_factory()() as session:
-        _, lines = await run(session, apply_it=apply_it)
+        _, lines = await run(session, apply_it=apply_it, links=links)
         if not apply_it:
             await session.rollback()
     print("\n".join(lines))
@@ -151,4 +195,6 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--dry-run", action="store_true", help="Report only, changing nothing. The default.")
     mode.add_argument("--apply", action="store_true", help="Move them, and print what was done.")
-    asyncio.run(main(parser.parse_args().apply))
+    parser.add_argument("--links", metavar="FILE", help="CSV of signal_company,account_id: matches a person confirmed. Saved as alternative names on --apply.")
+    args = parser.parse_args()
+    asyncio.run(main(args.apply, args.links))
