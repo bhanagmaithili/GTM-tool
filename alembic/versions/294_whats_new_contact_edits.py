@@ -1,7 +1,7 @@
 """What's new: any rep fixes a prospect's phone, email and LinkedIn (Rakesh, 5 Nov).
 
 Revision ID: 294
-Revises: 293
+Revises: 295
 Create Date: 2026-11-05
 
 No schema change: a What's new row only. The rule is prospects/service.py (may_edit_contact), the admin view
@@ -15,7 +15,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "294"
-down_revision = "293"
+down_revision = "295"
 branch_labels = None
 depends_on = None
 
