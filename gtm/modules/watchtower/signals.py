@@ -69,7 +69,8 @@ async def take_in(session: AsyncSession, user_id: uuid.UUID, body: SignalsBody, 
         watch = watched.of_company(hit.company_id, hit.domain) if hit else watched.find(company_url=signal.company_url, name=signal.company)
         account = None
         if hit is None and watch is None:
-            # Any account we have: one with an AE or SDR goes to them, one with nobody waits on the list with its account named.
+            # Any account we have: one with an AE goes to its AE and SDR. One with no AE waits on the list with its account named, for
+            # Annie to assign one (Rakesh, 5 Nov); an SDR it has still gets the My day nudge.
             accounts = accounts or await load_accounts(session)
             account = accounts.find(company_url=signal.company_url, name=signal.company)
             if account is not None and await excluded_companies(session, {account.id}):
@@ -77,7 +78,7 @@ async def take_in(session: AsyncSession, user_id: uuid.UUID, body: SignalsBody, 
                 continue
         domain = (hit.domain if hit else None) or (watch.domain if watch else None) or (account.domain if account else None)
         company_id = hit.company_id if hit else (watch.company_id if watch else None) or (account.id if account else None)
-        triage = None if hit is not None or watch is not None or (account is not None and account.owned) else "unmatched"
+        triage = None if hit is not None or watch is not None or (account is not None and account.has_ae) else "unmatched"
         signal_type = signal.type if signal.type in SIGNAL_TYPES else "other"
         detail = clip(signal.detail, 4000) or clip(signal.headline, 4000)
         strength = strength_of(signal_type, " ".join(part for part in (signal.detail, signal.headline) if part))
@@ -105,7 +106,7 @@ async def take_in(session: AsyncSession, user_id: uuid.UUID, body: SignalsBody, 
                 session, signal_id=values["id"], signal_type=signal_type, company_id=company_id, person=values["person"], person_url=values["person_url"],
                 post_url=values["source_url"], detail=detail, strength=strength, now=now,
             )  # fmt: skip
-            if triage is None:
+            if triage is None or (account is not None and account.owned):
                 await nudges.nudge(session, company_id, signal_id=values["id"], signal_type=signal_type, person=values["person"], detail=detail, strength=strength, now=now)
         if reason is not None and watch is not None:
             trigger_watch(watch, reason, now)

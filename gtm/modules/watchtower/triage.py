@@ -40,7 +40,7 @@ _bell = table(
 
 def _sent(now: datetime):
     """What went to an account's owners in the last 7 days: matched as it came in, or assigned from the list."""
-    owned = select(_a.id).where(_a.deleted_at.is_(None), or_(_a.assigned_to_id.is_not(None), _a.sdr_id.is_not(None)))
+    owned = select(_a.id).where(_a.deleted_at.is_(None), _a.assigned_to_id.is_not(None))
     came_in = and_(_s.source.in_(("salesnav", "signado")), _s.created_at >= now - SENT_FOR, _s.company_id.in_(owned))
     return (_s.triage.is_(None), or_(came_in, _s.extra["assigned_at"].astext >= (now - SENT_FOR).isoformat()))
 
@@ -83,13 +83,15 @@ async def dismiss(session: AsyncSession, signal_id: uuid.UUID) -> None:
 
 
 async def to_owners(session: AsyncSession, account: AccountRecord, signals: list[IntentSignalRecord], now: datetime) -> int:
-    """Signals now on an account with an AE or SDR leave the list. This week's nudge them in My day, and Sales Navigator's make their Engage on LinkedIn items."""
+    """Signals now on an account with an AE leave the list. This week's nudge its AE and SDR in My day, and Sales Navigator's make their
+    Engage on LinkedIn items. With an SDR but no AE they stay for Annie to assign an AE (Rakesh, 5 Nov), and the SDR is still nudged."""
     if not (account.assigned_to_id or account.sdr_id):
         return 0
     sent = 0
     for signal in signals:
-        signal.triage = None
-        sent += 1
+        if account.assigned_to_id is not None:
+            signal.triage = None
+            sent += 1
         if (signal.captured_at or signal.created_at) < now - SENT_FOR:
             continue
         await nudges.nudge(session, account.id, **nudges.of(signal), now=now)
@@ -136,7 +138,8 @@ async def attach(session: AsyncSession, signal_id: uuid.UUID) -> Attached:
 async def assign(session: AsyncSession, signal_id: uuid.UUID, ae_id: uuid.UUID | None, sdr_id: uuid.UUID | None, by: str, now: datetime) -> Attached:
     """Annie's Assign. The signals go on the account, off the list and onto Assigned at once. The AE and SDR are written onto the
     account by the sourcing tick within a minute, the way the Account Backlog's assignments are (app/tasks/sourcing.py), and the
-    signals then go to them. 404 "Not in the CRM yet." until the company's been added."""
+    signals then go to them. 404 "Not in the CRM yet." until the company's been added. An account left with no AE keeps its signals
+    on the list: only an AE takes them off (Rakesh, 5 Nov)."""
     if ae_id is None and sdr_id is None:
         raise Unprocessable("Pick an AE or an SDR.")
     people = {row.id: row for row in (await session.execute(select(UserRecord.id, UserRecord.role, UserRecord.is_active).where(UserRecord.id.in_({ae_id, sdr_id} - {None})))).all()}
@@ -147,7 +150,8 @@ async def assign(session: AsyncSession, signal_id: uuid.UUID, ae_id: uuid.UUID |
     _, account, signals = await _place(session, signal_id)
     plan = {"ae": str(ae_id) if ae_id else None, "sdr": str(sdr_id) if sdr_id else None, "synced_at": None}
     for signal in signals:
-        signal.triage = None
+        if ae_id is not None or account.assigned_to_id is not None:
+            signal.triage = None
         signal.extra = {**(signal.extra or {}), "assigned_at": now.isoformat(), "assigned_by": by, "assign": plan}
     await session.commit()
     return Attached(account_id=account.id, account_name=account.name, moved=len(signals))

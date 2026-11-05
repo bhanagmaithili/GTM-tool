@@ -10,8 +10,8 @@
     "14.2",
     "14.4"
   ],
-  "release": "v4.33-signals",
-  "version": "v4.33-signals",
+  "release": "v4.39-signal-ae",
+  "version": "v4.39-signal-ae",
   "duration_min": 2,
   "sandbox": "annie_signals_assign_v1",
   "routes": [
@@ -28,7 +28,7 @@
       "id": "s1",
       "route": "/sales-sourcing?tab=signals",
       "target": "signals-assign-0",
-      "text": "This signal matches nobody yet. The suggested AE is the account's own AE, or whoever has the fewest from the backlog. The suggested SDR is the one that AE works with most.",
+      "text": "This signal's account has no AE yet. The suggested AE is the account's own AE, or whoever has the fewest from the backlog. The SDR is the account's own if it has one, else the one that AE works with most.",
       "action": "next"
     },
     {
@@ -39,7 +39,7 @@
     },
     {
       "id": "s3",
-      "text": "A signal at an account that has an AE or SDR never waits here: it goes straight to them, matched by domain or name. Sent to owners lists this week's, matched or assigned, with who got each one. Nudge rings their bell, at most once a day each.",
+      "text": "A signal at an account with an AE never waits here: it goes straight to the AE and SDR, matched by domain or name. One with only an SDR waits here for its AE, and the SDR still gets it in My day. Sent to owners lists this week's, matched or assigned, with who got each one. Nudge rings their bell, at most once a day each.",
       "action": "next"
     }
   ]
