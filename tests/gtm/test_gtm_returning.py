@@ -140,3 +140,47 @@ async def test_by_default_only_returning_accounts_are_qualified_not_the_gated_up
     run = await db_session.scalar(select(StudioRunRecord).where(StudioRunRecord.job_slot == returning.SLOT))
     assert {item["domain"] for item in (await qualify.build(db_session, run))["accounts"]} == {"back.com"}
     assert (await db_session.get(AccountRecord, uploaded)).icp_check == icp_verdict.NEEDED
+
+
+async def test_the_qualifier_sends_the_real_payload_and_reads_both_the_accounts_and_the_others_lists(db_session):
+    """Claude, 5 Nov: the workflow reads company_name, drops past 20, and answers {accounts: qualified with a tier, others: the rest}."""
+    await slot_on(db_session)
+    hot = await make_account(db_session, name="Hot Co", domain="hot.com", icp_verdict="Needs review", icp_reason="Last year: unclear")
+    maybe = await make_account(db_session, name="Maybe Co", domain="maybe.com")
+    never = await make_account(db_session, name="Never Co", domain="never.com")
+    rows = [sourcing("Hot Co", hot, back=NOW.date()), sourcing("Maybe Co", maybe, back=NOW.date()), sourcing("Never Co", never, reason="not_a_fit", back=NOW.date())]
+    db_session.add_all(rows)
+    for number in range(22):  # past the batch of 20: the rest wait for the next run
+        company = await make_account(db_session, name=f"Extra {number}", domain=f"extra{number}.com")
+        await returning.came_back(db_session, company, returning.SNOOZE, NOW + timedelta(minutes=number + 1))
+    await db_session.commit()
+    await returning.scan(db_session, NOW)
+    assert await returning.send_due(db_session, NOW, cap=50) == 25
+    assert await qualify.plan(db_session, NOW, allowed=True) == 20
+    run = await db_session.scalar(select(StudioRunRecord).where(StudioRunRecord.job_slot == returning.SLOT))
+    payload = await qualify.build(db_session, run)
+    assert payload["run_type"] == qualify.RUN_TYPE and "mode" not in payload and len(payload["accounts"]) == 20
+    first = next(item for item in payload["accounts"] if item["domain"] == "hot.com")
+    assert set(first) == {"domain", "company_name", "signals", "past_context"} and first["company_name"] == "Hot Co" and first["signals"] == []
+    assert first["past_context"]["returning"]["why"] == returning.REVIEW_DATE
+    assert first["past_context"]["last_verdict"]["reason"] == "Last year: unclear"
+
+    # The real answer shape: the qualified in "accounts" (a tier, evidence), the rest in "others" (a verdict, no tier).
+    await qualify.finish(
+        db_session, run, status="succeeded", error=None, now=NOW,
+        output={
+            "accounts": [{"domain": "hot.com", "company": "Hot Co", "verdict": "Target", "motion": "M1", "tier": "A", "reason": "Fits today", "evidence": {"funding": "Series C"}}],
+            "others": [{"domain": "maybe.com", "company": "Maybe Co", "verdict": "Needs review", "motion": "M2", "reason": "Unclear services team"}, {"domain": "never.com", "company": "Never Co", "verdict": "Non-target", "reason": "Too small"}],
+        },
+    )  # fmt: skip
+    await db_session.commit()
+    for row in rows:
+        await db_session.refresh(row)
+    assert [row.status for row in rows] == ["pending_review", "pending_review", "ignored"]
+    verdicts = {row.company_id: (row.verdict, row.reason) for row in (await db_session.scalars(select(returning.AccountReturnRecord).where(returning.AccountReturnRecord.company_id.in_([hot, maybe, never])))).all()}
+    assert verdicts == {hot: ("Target", "Fits today"), maybe: ("Needs review", "Unclear services team"), never: ("Non-target", "Too small")}
+    assert (await db_session.get(AccountRecord, maybe)).icp_verdict == "Needs review" and (await db_session.get(AccountRecord, maybe)).icp_check == icp_verdict.DONE
+    assert (await db_session.get(AccountRecord, never)).account_status != "not_a_fit"
+    await watchlist.reconcile(db_session, NOW)
+    watched = {row.domain for row in (await db_session.scalars(select(IntentWatchRecord))).all()}
+    assert "hot.com" in watched and not {"maybe.com", "never.com"} & watched  # Needs review waits for Annie; Non-target is only recorded
