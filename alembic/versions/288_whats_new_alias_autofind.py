@@ -1,7 +1,7 @@
 """What's new: your Gmail aliases are found for you (Rakesh, 4 Nov: "Alias auto-find").
 
 Revision ID: 288
-Revises: 278
+Revises: 283
 Create Date: 2026-11-04
 
 No schema change: a What's new row only. Found aliases are outreach_inbox rows with status "found" (gtm.modules.outreach.alias_find):
@@ -15,7 +15,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "288"
-down_revision = "278"
+down_revision = "283"
 branch_labels = None
 depends_on = None
 
