@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timedelta
+from datetime import timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -291,7 +291,8 @@ async def test_the_reps_mailbox_logs_an_untagged_answer_as_their_reply_and_the_d
     assert row.email_from == TESTER and row.contact_id == contact and row.deal_id == deal.id
     assert row.metadata["event_type"] == "reply_received" and row.metadata["raw_email_from"] == TESTER
     assert rules._email(SimpleNamespace(metadata=row.metadata, source="personal_email_sync", email_from=row.email_from, email_to="rep@beacon.li", email_cc=None, email_bcc=None, created_at=NOW, contact_id=contact, id=uuid.uuid4(), created_by_id=None))[0].side == "client"
-    assert await deal_meetings.scan_inbound(db_session, NOW - timedelta(hours=1), datetime.utcnow()) == 1
+    # "Now" is the test's own clock: scan_inbound only looks two days back, so the real clock made this fail from 5 Nov 16:00 UTC.
+    assert await deal_meetings.scan_inbound(db_session, NOW - timedelta(hours=1), NOW + timedelta(hours=1)) == 1
 
 
 async def test_the_same_mailbox_finds_it_by_gmails_thread_when_the_sent_copy_has_no_message_id_yet(db_session, no_ai):

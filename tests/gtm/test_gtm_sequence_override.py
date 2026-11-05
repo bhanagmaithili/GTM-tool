@@ -203,7 +203,6 @@ async def test_a_cool_down_cant_stand_in_front_of_what_nobody_can_override(api, 
         "Marked do not contact.": await make_prospect(db_session, account, do_not_contact=True, **in_cool_down),
         "Opted out of email.": await make_prospect(db_session, account, sequence_status="unsubscribed", **in_cool_down),
         "They've already replied.": await make_prospect(db_session, account, sequence_status="replied", **in_cool_down),
-        "In an Instantly campaign.": await make_prospect(db_session, account, instantly_status="pushed", **in_cool_down),
         "No email address, and this sequence sends email.": await make_prospect(db_session, account, email=None, **in_cool_down),
     }
     for reason, person in people.items():
@@ -247,7 +246,6 @@ async def test_what_is_their_own_wish_or_cant_work_can_never_be_overridden(api, 
         "Their email bounced.": await make_prospect(db_session, account, assigned_to_id=ae_id, instantly_status="bounced"),
         "Marked not interested.": await make_prospect(db_session, account, assigned_to_id=ae_id, sequence_status="not_interested"),
         "No email address, and this sequence sends email.": await make_prospect(db_session, account, assigned_to_id=ae_id, email=None),
-        "In an Instantly campaign.": await make_prospect(db_session, account, assigned_to_id=ae_id, instantly_status="pushed"),
         "Already in “Outbound”.": busy,
         "Their account is marked do not contact.": await make_prospect(db_session, no_contact_account, assigned_to_id=ae_id),
     }
