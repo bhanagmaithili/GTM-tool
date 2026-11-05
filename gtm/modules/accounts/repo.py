@@ -231,8 +231,11 @@ def apply_filters(stmt: Select, filters: AccountFilters) -> Select:
     # list leaves marketing-only accounts out, bar the old ones an SDR worked (see accounts/marketing.py) and any with an open deal.
     if filters.channels:
         stmt = stmt.where(_channel_clause(filters.channels))
-    if filters.origin != "all":
-        stmt = stmt.where(in_marketing_inbound() if filters.origin == "marketing" else or_(outside_marketing_only(), has_open_deal()))
+    # A status someone picks shows every account with it (Verify, 5 Nov: Not a fit hid marketing-only ones like Fitch Solutions).
+    if filters.origin == "marketing":
+        stmt = stmt.where(in_marketing_inbound())
+    elif filters.origin != "all" and not statuses:
+        stmt = stmt.where(or_(outside_marketing_only(), has_open_deal()))
     if filters.open_deal is not None:
         stmt = stmt.where(has_open_deal() if filters.open_deal else ~has_open_deal())
     if filters.outreach:
