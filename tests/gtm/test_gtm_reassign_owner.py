@@ -18,7 +18,7 @@ NOW = datetime(2026, 11, 4, 12)
 
 
 async def _people(session):
-    names = ("Shahruk Khan", "Bhavya Rao", "Pravalika Jamalpur", "Sandeep Rai")
+    names = ("Shahruk Khan", "Bhavya Mukkera", "Pravalika Jamalpur", "Sandeep Sinha")
     return [await make_user(session, role="ae", name=name, email=f"{name.split()[0].lower()}.{uuid.uuid4().hex[:4]}@beacon.li") for name in names]
 
 
@@ -51,7 +51,7 @@ async def test_a_map_moves_each_row_and_nothing_else(db_session, tmp_path):
     await db_session.rollback()
     text_ = "\n".join(lines)
     assert "dry run, nothing changed" in lines[0] and "6 accounts" in lines[0]
-    assert "GEP | move | AE: Shahruk Khan -> Bhavya Rao | 1 prospects follow | deals moving: GEP - PS (Demo Done)" in text_
+    assert "GEP | move | AE: Shahruk Khan -> Bhavya Mukkera | 1 prospects follow | deals moving: GEP - PS (Demo Done)" in text_
     assert "PWC | to_partnerships" in text_ and "PWC - Cold (Cold -> partner Dormant, owner Pravalika Jamalpur unchanged)" in text_
     assert "Totals:" in text_
     assert (await db_session.get(AccountRecord, gep, populate_existing=True)).assigned_to_id == shahruk
