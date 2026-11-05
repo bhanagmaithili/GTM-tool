@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 
 import { clockTime } from "@/features/outreach/goesOut";
 import { getGetDeliveriesQueryKey, getGetReviewPageQueryKey, useGetDeliveries } from "@/shared/api/generated/outreach/outreach";
@@ -28,7 +28,8 @@ function Row({ item, now, onDone }: { item: DeliveryItem; now: Date; onDone: () 
   const sendNow = useSendNow(onDone);
   const waiting = item.kind === "step" && (item.state === "queued" || item.state === "retrying");
   return (
-    <li className="flex flex-col gap-1.5 py-2.5">
+    // The "Sort it out" link on My day's Up next lands here (#delivery-<kind>-<id>) and the row lights up while it's the target.
+    <li id={`delivery-${item.kind}-${item.id}`} className="flex flex-col gap-1.5 py-2.5 target:-mx-2 target:rounded-md target:bg-accent-soft target:px-2">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
         <Link to={`/prospects/${item.contact_id}`} className="min-w-0 truncate font-medium text-fg hover:underline">
           {item.name}
@@ -79,6 +80,7 @@ export function WhatWentOut() {
   const query = useGetDeliveries({ tz: TZ }, { query: { refetchInterval: 60_000 } });
   const data = query.data;
   const [picked, setPicked] = useState<TabName | null>(null);
+  const { hash } = useLocation();
   if (!data) return null;
   const { counts, items } = data;
   const tab: TabName = picked ?? (counts.needs_you ? "needs_you" : "queued");
@@ -89,6 +91,8 @@ export function WhatWentOut() {
     void queryClient.invalidateQueries({ queryKey: getGetDeliveriesQueryKey({ tz: TZ }) });
     void queryClient.invalidateQueries({ queryKey: getGetReviewPageQueryKey({ tz: TZ }) });
   };
+  // Arriving from Up next's "Sort it out": say how many more need them, as the one they came for is lit up.
+  const landed = shown.some((item) => hash === `#delivery-${item.kind}-${item.id}` && item.state === "needs_you");
   const nothing = { needs_you: "Nothing needs you.", queued: "Nothing's waiting to go.", sent: "Nothing's gone yet today." }[tab];
   return (
     <section id="what-went-out" data-tour="what-went-out" aria-label="What went out today" className={cn("flex flex-col gap-3 rounded-lg border bg-surface p-4", counts.needs_you ? "border-danger" : "border-line")}>
@@ -110,6 +114,7 @@ export function WhatWentOut() {
           ]}
         />
       </div>
+      {landed && counts.needs_you > 1 ? <p className="text-xs font-medium text-danger">{counts.needs_you - 1} more need you below.</p> : null}
       {data.no_inbox ? (
         <p className="text-xs text-fg-muted">
           No outreach inbox can send today.{" "}

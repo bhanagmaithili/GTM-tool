@@ -54,6 +54,12 @@ SEND_NOW_CODES = ("send_now", "send_now_after_hours")
 CANCELLED = "Cancelled: nothing was sent."
 
 
+def _still_theirs(reason_code: Any, enrollment_status: Any) -> Any:
+    """A step held back (Not a fit, a finance title, a deleted account) is the rep's to deal with while its campaign is running. Once they pause it
+    or it ends, there's nothing left to sort out, so it leaves What went out and Up next; resuming brings it back (5 Nov 2026)."""
+    return or_(reason_code.is_distinct_from(fit_hold.CODE), enrollment_status.in_(("active", "queued")))
+
+
 def _reason(draft: OutreachDraftRecord, state: str) -> str | None:
     if state == delivery.BOUNCED:
         return "Bounced. Validate the email before trying again."
@@ -81,7 +87,7 @@ async def _steps(session: AsyncSession, rep: uuid.UUID, start: datetime, end: da
     rows = (await session.execute(
         select(_d, _e, ProspectRecord, AccountRecord.name, OutreachInboxRecord.email).join(_e, _e.id == _d.enrollment_id).join(SequenceRecord, SequenceRecord.id == _e.sequence_id).join(ProspectRecord, ProspectRecord.id == _d.contact_id)
         .outerjoin(AccountRecord, AccountRecord.id == _d.account_company_id).outerjoin(OutreachInboxRecord, OutreachInboxRecord.id == _d.outreach_inbox_id)
-        .where(_e.sender_id == rep, workspace.mine(_e.workspace), _e.contact_id.not_in(gone.people()), SequenceRecord.reviewed.is_(True), or_(_d.status.in_(("approved", "scheduled", "failed")), _d.delivery_state == delivery.NEEDS_YOU, went))
+        .where(_e.sender_id == rep, workspace.mine(_e.workspace), _e.contact_id.not_in(gone.people()), SequenceRecord.reviewed.is_(True), _still_theirs(_d.reason_code, _e.status), or_(_d.status.in_(("approved", "scheduled", "failed")), _d.delivery_state == delivery.NEEDS_YOU, went))
     )).all()  # fmt: skip
     items = await _latest_items(session, [row[0].id for row in rows])
     out = []
@@ -105,7 +111,7 @@ async def _tasks(session: AsyncSession, rep: uuid.UUID, start: datetime, end: da
     rows = (await session.execute(
         select(_t.c.id, _t.c.status, _t.c.title, _t.c.completed_at, _t.c.updated_at, _t.c.delivery_state, _t.c.reason_code, _t.c.reason_text, RunRecord.kind, ProspectRecord, AccountRecord.name, _t.c.enrollment_id).select_from(_t)
         .join(RunRecord, and_(RunRecord.enrollment_id == _t.c.enrollment_id, RunRecord.step_id == _t.c.step_id)).join(_e, _e.id == _t.c.enrollment_id).join(ProspectRecord, ProspectRecord.id == _e.contact_id).outerjoin(AccountRecord, AccountRecord.id == ProspectRecord.company_id)
-        .where(_t.c.assigned_to_id == rep, workspace.mine(_e.workspace), _e.contact_id.not_in(gone.people()), _t.c.source == "cadence", RunRecord.kind.in_(("linkedin", "call")), or_(_t.c.delivery_state == delivery.NEEDS_YOU, and_(_t.c.status == "completed", _t.c.completed_at >= start, _t.c.completed_at < end)), ~has_words)
+        .where(_t.c.assigned_to_id == rep, workspace.mine(_e.workspace), _e.contact_id.not_in(gone.people()), _still_theirs(_t.c.reason_code, _e.status), _t.c.source == "cadence", RunRecord.kind.in_(("linkedin", "call")), or_(_t.c.delivery_state == delivery.NEEDS_YOU, and_(_t.c.status == "completed", _t.c.completed_at >= start, _t.c.completed_at < end)), ~has_words)
     )).all()  # fmt: skip
     out = []
     for task_id, _status, _title, completed, updated, stored, code, words, kind, contact, account, enrollment_id in rows:

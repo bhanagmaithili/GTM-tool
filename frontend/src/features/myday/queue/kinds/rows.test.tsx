@@ -168,4 +168,10 @@ describe("campaign steps", () => {
     fireEvent.click(screen.getByRole("button", { name: "LinkedIn" }));
     expect(touch).toHaveBeenCalled();
   });
+
+  it("sends Sort it out to that item's own row, where its Pause buttons are", () => {
+    show({ kind: "needs_you", source: { kind: "step", id: "d9", name: "Jeff Harling", contact_id: "c1", channel_label: "LinkedIn", reason: "Not sent: Zoom is marked Not a fit. Pause the account, or end the campaign." } } as never);
+
+    expect(screen.getByRole("link", { name: "Sort it out" })).toHaveAttribute("href", "#delivery-step-d9");
+  });
 });
