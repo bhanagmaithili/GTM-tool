@@ -9,7 +9,7 @@ import { theirClock } from "@/shared/lib/zones";
 import { TaskWork } from "@/features/tasks/TaskWork";
 import { useTaskWork } from "@/features/tasks/useTaskWork";
 import { useGetDealCycleCount } from "@/shared/api/generated/deal-cycle/deal-cycle";
-import type { DraftCard } from "@/shared/api/generated/model";
+import type { DraftCard, ReviewPage } from "@/shared/api/generated/model";
 import { bulkApproveOutreachDrafts, getGetReviewCountQueryKey, getGetReviewPageQueryKey, sendOutreachStepsNow, useGetReviewPage } from "@/shared/api/generated/outreach/outreach";
 import { useListTeamMembers } from "@/shared/api/generated/team/team";
 import { isApiError } from "@/shared/api/http";
@@ -19,7 +19,9 @@ import { CampaignStarts, FinishedCampaigns } from "./CampaignStarts";
 import { DraftRow } from "./DraftRow";
 import { PausedCampaigns } from "./PausedCampaigns";
 import { ReplyDecisions } from "./ReplyDecisions";
+import { clockLine, reviewPollInterval } from "./linkedinProgress";
 import { leftIn, nextAfter, workOrder } from "./reviewOrder";
+import { useJustConfirmed } from "./useJustConfirmed";
 import { WaitingHeldList } from "./WaitingHeldList";
 
 const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -44,6 +46,9 @@ const cycleLabel = (count: number, toAcknowledge: number) => {
   return parts.length ? `Deal cycle (${parts.join(", ")})` : "Deal cycle";
 };
 
+// Every card a LinkedIn step can be waiting on: approved ones and those waiting for Watchtower, and anything still in the work lists.
+const onLinkedIn = (data: ReviewPage | undefined): DraftCard[] => (data ? [...(data.approved ?? []), ...(data.waiting_for_watchtower ?? []), ...(data.needs_you ?? []), ...(data.due_today ?? []), ...(data.overdue ?? [])] : []);
+
 export default function ReviewSendPage() {
   const queryClient = useQueryClient();
   const [params, setParams] = useSearchParams();
@@ -53,7 +58,8 @@ export default function ReviewSendPage() {
   // A link to someone's draft opens it, ready to read. A rep still approves it.
   const linked = params.get("draft");
   const [repId, setRepId] = useState<string | undefined>(params.get("rep") ?? undefined);
-  const query = useGetReviewPage({ tz: TZ, rep_id: repId }, { query: { refetchInterval: 20_000 } });
+  // Every few seconds while a LinkedIn step waits for Watchtower to confirm it, otherwise as before.
+  const query = useGetReviewPage({ tz: TZ, rep_id: repId }, { query: { refetchInterval: (state) => reviewPollInterval(state.state.data) } });
   const data = query.data;
   const { data: team } = useListTeamMembers({ query: { enabled: Boolean(data?.can_choose_rep), staleTime: 5 * 60_000 } });
   const work = useTaskWork();
@@ -66,6 +72,7 @@ export default function ReviewSendPage() {
     void queryClient.invalidateQueries({ queryKey: getGetReviewCountQueryKey({ tz: TZ }) });
   }, [queryClient, repId]);
 
+  const justConfirmed = useJustConfirmed(useMemo(() => onLinkedIn(data), [data]));
   const workable = useMemo(() => workOrder(data), [data]);
   const cards = useMemo(() => new Map(workable.map((card) => [card.id, card])), [workable]);
   // A card that's been dealt with leaves the page, and its tick goes with it.
@@ -227,6 +234,15 @@ export default function ReviewSendPage() {
                   </>
                 ) : null}
               </p>
+            ) : null}
+            {justConfirmed.length ? (
+              <section aria-label="Confirmed" className="flex flex-col gap-1 rounded-md bg-success-soft px-3 py-2 text-sm">
+                {justConfirmed.map((card) => (
+                  <p key={card.id} className="text-fg">
+                    <span className="font-medium text-success">Confirmed ✓</span> {card.contact.name}: {clockLine(card)}
+                  </p>
+                ))}
+              </section>
             ) : null}
             <Section title="Needs you" count={data.needs_you?.length ?? 0} hint="These can't go without you." tour="review-needs-you">
               {data.needs_you?.map((card) => row(card))}

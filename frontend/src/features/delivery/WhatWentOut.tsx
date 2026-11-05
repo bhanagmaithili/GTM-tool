@@ -3,6 +3,8 @@ import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 
 import { clockTime } from "@/features/outreach/goesOut";
+import { LinkedInProgressLine } from "@/features/outreach/LinkedInProgressLine";
+import { anyWaiting, POLL_WHILE_WAITING } from "@/features/outreach/linkedinProgress";
 import { getGetDeliveriesQueryKey, getGetReviewPageQueryKey, useGetDeliveries } from "@/shared/api/generated/outreach/outreach";
 import type { DeliveryItem } from "@/shared/api/generated/model";
 import { cn } from "@/shared/lib/cn";
@@ -38,6 +40,7 @@ function Row({ item, now, onDone }: { item: DeliveryItem; now: Date; onDone: () 
         <Tag color="gray">{item.channel_label}</Tag>
         {item.state === "needs_you" || item.state === "queued" ? null : <Tag color={STATE_COLORS[item.state] ?? "gray"}>{STATE_LABELS[item.state] ?? item.state}</Tag>}
       </div>
+      <LinkedInProgressLine item={item} now={now} />
       <p className="text-sm break-words text-fg-muted">{deliveryLine(item, now)}</p>
       {item.state === "queued" || item.state === "retrying" ? <TheirTime timezone={item.timezone} prospectId={item.contact_id} goesAt={item.channel === "email" || item.channel === "reply_email" ? item.at : null} /> : null}
       {item.state === "needs_you" ? (
@@ -77,7 +80,8 @@ function Rows({ items, now, onDone }: { items: DeliveryItem[]; now: Date; onDone
 export function WhatWentOut() {
   const queryClient = useQueryClient();
   const now = useNow();
-  const query = useGetDeliveries({ tz: TZ }, { query: { refetchInterval: 60_000 } });
+  // Every few seconds while a LinkedIn step waits for Watchtower to confirm it.
+  const query = useGetDeliveries({ tz: TZ }, { query: { refetchInterval: (state) => (anyWaiting(state.state.data?.items) ? POLL_WHILE_WAITING : 60_000) } });
   const data = query.data;
   const [picked, setPicked] = useState<TabName | null>(null);
   const { hash } = useLocation();

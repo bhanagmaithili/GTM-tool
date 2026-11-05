@@ -26,6 +26,7 @@ import { FromPicker } from "./FromPicker";
 import { MeetingNote } from "./MeetingNote";
 import { PauseCampaignButton } from "./PauseCampaignButton";
 import { isHeld } from "./held";
+import { LinkedInProgressLine } from "./LinkedInProgressLine";
 import { OpenLink } from "./OpenLink";
 import { SendManually } from "./SendManually";
 import { useDraftTone } from "./useDraftTone";
@@ -191,6 +192,7 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
         {card.channel === "call_task" ? null : (
           <TheirTime timezone={card.contact.timezone} prospectId={card.contact.id} goesAt={card.status === "scheduled" && card.channel !== "linkedin_connect" && card.channel !== "linkedin_message" ? card.scheduled_for : null} />
         )}
+        <LinkedInProgressLine item={card} now={new Date()} />
         {card.delivery_state === "needs_you" || card.delivery_state === "retrying" ? (
           <p role="status" className={cn("rounded-md px-3 py-2 text-sm text-fg", card.delivery_state === "needs_you" ? "bg-danger-soft" : "bg-warning-soft")}>
             {deliveryLine({ state: card.delivery_state, channel: card.channel, reason: card.delivery_reason, next_attempt_at: card.next_attempt_at, attempt: card.attempt, attempts_max: card.attempts_max })}
@@ -213,7 +215,7 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
                   </Button>
                 ) : null}
                 <Regenerate busy={busy} onGo={(instruction) => void act(() => regenerateOutreachDraft(card.id, { instruction: instruction || null }), "It couldn't be rewritten")} />
-                {isLinkedIn(card.channel) ? <OpenLink card={card} words={body} before={save} /> : null}
+                {isLinkedIn(card.channel) ? <OpenLink card={card} words={body} before={save} onOpened={onChanged} /> : null}
               </>
             ) : null}
             {(card.status === "approved" || card.status === "scheduled") && (card.delivery_state === "queued" || card.delivery_state === "retrying") && (card.watchtower === "Waiting" || !isLinkedIn(card.channel)) && card.send_via !== "personal" ? (
@@ -226,7 +228,7 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
                 {card.watchtower === "Waiting" ? (
                   <>
                     <span className="text-xs text-fg-muted">{card.send_note ?? "Waiting for Watchtower to send it from your LinkedIn."}</span>
-                    <OpenLink card={card} words={card.body ?? ""} />
+                    <OpenLink card={card} words={card.body ?? ""} onOpened={onChanged} />
                     {verifyMarkSent ? (
                       <MarkSentChecked draftId={card.id} disabled={busy} onDone={onDone} />
                     ) : (
@@ -242,7 +244,7 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
                   </>
                 ) : isLinkedIn(card.channel) ? (
                   <>
-                    <OpenLink card={card} words={card.body ?? ""} />
+                    <OpenLink card={card} words={card.body ?? ""} onOpened={onChanged} />
                     {verifyMarkSent ? (
                       <MarkSentChecked draftId={card.id} disabled={busy} onDone={onDone} />
                     ) : (
