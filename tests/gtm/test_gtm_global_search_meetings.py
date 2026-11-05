@@ -57,3 +57,4 @@ async def test_a_page_of_meetings_the_viewer_may_not_see_doesnt_hide_the_ones_af
 
     assert await _found(db_session, other, "Corelight") == ["Corelight demo"]
     assert (await db_session.execute(text("SELECT count(*) FROM meetings"))).scalar_one() == 6
+
