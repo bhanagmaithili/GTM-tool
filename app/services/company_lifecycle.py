@@ -240,6 +240,7 @@ async def merge_companies(session: AsyncSession, winner: Company, loser: Company
     for field in _MERGE_FILL_FIELDS:
         if getattr(winner, field, None) in (None, "") and getattr(loser, field, None) not in (None, ""):
             setattr(winner, field, getattr(loser, field))
+    _keep_marketing(winner, loser, now)
 
     winner.updated_at = now
     session.add(winner)
@@ -314,6 +315,30 @@ async def _fold_sourcing_rows(session: AsyncSession, winner: Company, loser: Com
             row.status, row.ignore_reason, row.review_after, row.duplicate_of_id, row.duplicate_of_name = "ignored", "duplicate", None, winner.id, winner.name
     await session.flush()
     return len(loser_rows)
+
+
+# A marketing account's channel and marketing pair, kept on a merge when the winner has none (Rakesh, 5 Nov: "You can fill them
+# if the winner has none").
+_MARKETING_PAIR = ("marketing_ae_id", "marketing_ae_name", "marketing_ae_email", "marketing_sdr_id", "marketing_sdr_name", "marketing_sdr_email")
+
+
+def _keep_marketing(winner: Company, loser: Company, now: datetime) -> None:
+    """The loser's marketing details go to a winner that has none. A marketing-only loser's own AE and SDR are its marketing
+    pair, and the winner (when it's a sales account) becomes shared, so Marketing Inbound still lists it and its marketing
+    prospects follow that pair."""
+    if not winner.marketing_channel and loser.marketing_channel:
+        winner.marketing_channel = loser.marketing_channel
+    loser_marketing_only = loser.lead_origin == "marketing"
+    if loser_marketing_only:
+        theirs = (loser.assigned_to_id, loser.assigned_rep_name or loser.assigned_rep, loser.assigned_rep_email, loser.sdr_id, loser.sdr_name, loser.sdr_email)
+    else:
+        theirs = tuple(getattr(loser, field) for field in _MARKETING_PAIR)
+    if not winner.marketing_ae_id and theirs[0]:
+        winner.marketing_ae_id, winner.marketing_ae_name, winner.marketing_ae_email = theirs[0:3]
+    if not winner.marketing_sdr_id and theirs[3]:
+        winner.marketing_sdr_id, winner.marketing_sdr_name, winner.marketing_sdr_email = theirs[3:6]
+    if winner.lead_origin != "marketing" and winner.marketing_shared_at is None and (loser_marketing_only or loser.marketing_shared_at):
+        winner.marketing_shared_at = loser.marketing_shared_at or now
 
 
 async def _fold_shared_milestones(
