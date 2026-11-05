@@ -1,7 +1,7 @@
 """LinkedIn daily flow with Watchtower 0.3.9: counts of what each page brought in, matched and dropped, per rep (Rakesh, 5 Nov).
 
 Revision ID: 337
-Revises: 331
+Revises: 336
 Create Date: 2026-11-05
 
 Counts only, so the first days' scrolls can be followed: the last Sent invitations and Connections reads (received, matched, dropped, when) and the
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "337"
-down_revision = "331"
+down_revision = "336"
 branch_labels = None
 depends_on = None
 
