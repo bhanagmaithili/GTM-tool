@@ -6,7 +6,7 @@ A qualified one (Target, or Needs review Annie approved) gets an intent watch; t
 gtm/modules/sourcing/returning.py.
 
 Revision ID: 311
-Revises: 310
+Revises: 317
 """
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision = "311"
-down_revision = "310"
+down_revision = "317"
 branch_labels = None
 depends_on = None
 
