@@ -24,7 +24,7 @@ async def test_agency_accounts_join_annies_queue_with_a_note_and_stay_through_pl
 
     lines = await agency_tool.run(db_session, apply=False)
     await db_session.rollback()
-    assert "1 to add, 1 left as they are" in lines[0] and "Agency Co | fill | 1 contacts" in "\n".join(lines) and "Other Co: already in Annie's queue" in "\n".join(lines)
+    assert "1 to add, 1 left as they are" in lines[0] and "Agency Co | no status | fill | 1 contacts" in "\n".join(lines) and "Other Co: already in Annie's queue" in "\n".join(lines)
     assert await plan_of(db_session, owned) is None or (await plan_of(db_session, owned)).status != eligibility.OLDER
 
     await agency_tool.run(db_session, apply=True)

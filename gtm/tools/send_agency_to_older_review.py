@@ -14,66 +14,17 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-import uuid
-from collections import Counter
-
-from sqlalchemy import or_, select
 
 import gtm.app  # noqa: F401  so every table is known
-from gtm.modules.accounts.models import AccountRecord
-from gtm.modules.migration import eligibility
-from gtm.modules.migration.models import MigrationAccountPlanRecord
-from gtm.modules.prospects.models import ProspectRecord
 from gtm.platform.db import get_engine, get_session_factory
-from gtm.platform.identity import UserRecord
-from gtm.platform.types import utc_now_naive
+from gtm.tools import send_to_older_review
 
-NOTE = "Owned by Agency; assign an AE and SDR"
-AGENCY_ROLE = "agency"
-_p = MigrationAccountPlanRecord
-# A plan Annie can be given again: nothing has started on it and nobody has decided it.
-_REPLACEABLE = (eligibility.PLANNED, eligibility.SKIPPED, eligibility.HELD)
+NOTE = send_to_older_review.AGENCY_NOTE
 
 
 async def run(session, *, apply: bool) -> list[str]:
-    now = utc_now_naive()
-    agency = list((await session.scalars(select(UserRecord.id).where(UserRecord.role == AGENCY_ROLE))).all())
-    accounts = (await session.scalars(
-        select(AccountRecord).where(AccountRecord.deleted_at.is_(None), or_(AccountRecord.assigned_to_id.in_(agency), AccountRecord.sdr_id.in_(agency))).order_by(AccountRecord.name)
-    )).all() if agency else []  # fmt: skip
-    plans = {row.company_id: row for row in (await session.scalars(select(_p).where(_p.company_id.in_([a.id for a in accounts])))).all()} if accounts else {}
-    people: dict[uuid.UUID, list[ProspectRecord]] = {}
-    for person in (await session.scalars(select(ProspectRecord).where(ProspectRecord.company_id.in_([a.id for a in accounts])))).all() if accounts else []:
-        people.setdefault(person.company_id, []).append(person)
-    added, skipped, modes = [], [], Counter()
-    for account in accounts:
-        plan = plans.get(account.id)
-        if plan is not None and plan.status in eligibility.OLDER_WAITING:
-            skipped.append(f"    {account.name}: already in Annie's queue")
-            continue
-        if plan is not None and plan.status not in _REPLACEABLE:
-            skipped.append(f"    {account.name}: its plan is {plan.status.replace('_', ' ')}, so it's left as it is")
-            continue
-        mode, detail, _ = eligibility._decide(people.get(account.id, []), now.date())
-        owners = [str(who) for who in (account.sdr_id, account.assigned_to_id) if who]
-        detail = {**detail, "owners": owners, "deal_stage": None, "recent_date": None, "older_review": True, eligibility.AGENCY_REVIEW: True, "note": NOTE}
-        added.append(f"    {account.name} | {mode} | {detail['contacts']} contacts")
-        modes[mode] += 1
-        if not apply:
-            continue
-        if plan is None:
-            session.add(_p(company_id=account.id, owner_id=None, mode=mode, detail=detail, status=eligibility.OLDER, tries=0, updated_at=now))
-        else:
-            plan.mode, plan.detail, plan.status, plan.owner_id, plan.updated_at = mode, detail, eligibility.OLDER, None, now
-    if apply:
-        await session.commit()
-    out = [f"Agency's accounts to Annie's Older accounts to review ({'applied' if apply else 'dry run, nothing changed'}): {len(added)} to add, {len(skipped)} left as they are",
-           "  By mode: " + (", ".join(f"{mode} {count}" for mode, count in sorted(modes.items())) or "none")]  # fmt: skip
-    if added:
-        out += ["  Added:" if apply else "  Would add:", *added]
-    if skipped:
-        out += ["  Left as they are:", *skipped]
-    return out
+    """The Agency case of send_to_older_review, which also takes a list and a no-owner rule."""
+    return await send_to_older_review.run(session, apply=apply, rule="agency")
 
 
 async def main(apply: bool) -> None:
