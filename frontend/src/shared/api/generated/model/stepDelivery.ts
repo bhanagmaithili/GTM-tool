@@ -6,6 +6,9 @@
  */
 import type { StepDeliveryAt } from './stepDeliveryAt';
 import type { StepAttempt } from './stepAttempt';
+import type { StepDeliveryLinkedinClickedAt } from './stepDeliveryLinkedinClickedAt';
+import type { StepDeliveryLinkedinConfirmedAt } from './stepDeliveryLinkedinConfirmedAt';
+import type { StepDeliveryLinkedinState } from './stepDeliveryLinkedinState';
 import type { StepDeliveryNextAttemptAt } from './stepDeliveryNextAttemptAt';
 import type { StepDeliveryReason } from './stepDeliveryReason';
 import type { StepDeliveryReasonCode } from './stepDeliveryReasonCode';
@@ -17,6 +20,12 @@ export interface StepDelivery {
   channel: string;
   channel_label: string;
   id: string;
+  linkedin_clicked_at?: StepDeliveryLinkedinClickedAt;
+  linkedin_confirmed_at?: StepDeliveryLinkedinConfirmedAt;
+  /** The sender's Watchtower is 0.3.9 or later and heard from in the last 3 days, so it confirms the step itself. */
+  linkedin_running?: boolean;
+  /** A LinkedIn step: waiting_for_linkedin once the rep has opened it, confirmed when Watchtower saw it sent. */
+  linkedin_state?: StepDeliveryLinkedinState;
   next_attempt_at?: StepDeliveryNextAttemptAt;
   reason: StepDeliveryReason;
   reason_code?: StepDeliveryReasonCode;

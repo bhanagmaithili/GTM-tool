@@ -344,3 +344,21 @@ async def test_the_open_steps_are_the_reps_own_unconfirmed_ones_and_mark_sent_an
         await catch_up.mark_sent(db_session, rep.user_id, theirs.id, "Ada Rep", WORKING)
     with pytest.raises(Unprocessable):
         await catch_up.redo(db_session, rep.user_id, opened.id, WORKING)
+
+
+async def test_the_prospects_delivery_list_carries_the_same_linkedin_state(db_session):
+    from gtm.modules.outreach import deliveries
+
+    rep = await rep_actor(db_session)
+    draft = await _campaign_step(db_session, rep)
+    contact = await _contact(db_session, draft)
+    await actions.linkedin_opened(db_session, rep, draft.id, WORKING)
+    draft.approved_at = WORKING
+    await db_session.flush()
+    [step] = (await deliveries.for_contact(db_session, contact.id)).steps
+    assert (step.linkedin_state, step.linkedin_running) == ("waiting_for_linkedin", False)
+    watchtower = await send_settings.rep_of(db_session, rep.user_id)
+    watchtower.watchtower_seen_at, watchtower.watchtower_version = WORKING, "0.3.9"
+    await watching.observed(db_session, rep.user_id, ObservedBody(events=[ObservedEvent(kind="connect_pending", linkedin_url=contact.linkedin_url)]), WORKING)
+    [done] = (await deliveries.for_contact(db_session, contact.id)).steps
+    assert (done.linkedin_state, done.linkedin_running, done.state) == ("confirmed", True, "done_by_hand")

@@ -48884,6 +48884,52 @@
             "title": "Id",
             "type": "string"
           },
+          "linkedin_clicked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linkedin Clicked At"
+          },
+          "linkedin_confirmed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linkedin Confirmed At"
+          },
+          "linkedin_running": {
+            "default": false,
+            "description": "The sender's Watchtower is 0.3.9 or later and heard from in the last 3 days, so it confirms the step itself.",
+            "title": "Linkedin Running",
+            "type": "boolean"
+          },
+          "linkedin_state": {
+            "anyOf": [
+              {
+                "enum": [
+                  "waiting_for_linkedin",
+                  "confirmed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A LinkedIn step: waiting_for_linkedin once the rep has opened it, confirmed when Watchtower saw it sent.",
+            "title": "Linkedin State"
+          },
           "next_attempt_at": {
             "anyOf": [
               {

@@ -181,9 +181,12 @@ async def for_contact(session: AsyncSession, contact_id: uuid.UUID) -> ContactDe
     by_step: dict[uuid.UUID, list[StepAttempt]] = {}
     for one in attempts:
         by_step.setdefault(one.step_id, []).append(StepAttempt(attempt_no=one.attempt_no, started_at=one.started_at, finished_at=one.finished_at, result=_RESULT_WORDS.get(one.result, one.result), reason=one.reason_text, client=one.client, inbox_email=one.inbox_email))
+    senders = dict((await session.execute(select(_e.id, _e.sender_id).where(_e.id.in_({draft.enrollment_id for draft in drafts})))).tuples().all()) if drafts else {}
+    running = await linkedin_states.running_reps(session, senders.values(), utc_now_naive())
     steps = []
     for draft in drafts:
         item = items.get(draft.id)
         state = delivery.of_draft(draft, item)
-        steps.append(StepDelivery(id=draft.id, channel=draft.channel, channel_label=CHANNEL_LABELS.get(draft.channel, draft.channel), step_index=draft.step_index, state=state, reason=_reason(draft, state), reason_code=draft.reason_code, at=_when(draft, item, state), next_attempt_at=draft.next_attempt_at, attempts=by_step.get(draft.id, [])))
+        link_state, clicked, confirmed = linkedin_states.state_of(draft) if draft.channel in LINKEDIN_CHANNELS else (None, None, None)
+        steps.append(StepDelivery(linkedin_state=link_state, linkedin_clicked_at=clicked, linkedin_confirmed_at=confirmed, linkedin_running=senders.get(draft.enrollment_id) in running, id=draft.id, channel=draft.channel, channel_label=CHANNEL_LABELS.get(draft.channel, draft.channel), step_index=draft.step_index, state=state, reason=_reason(draft, state), reason_code=draft.reason_code, at=_when(draft, item, state), next_attempt_at=draft.next_attempt_at, attempts=by_step.get(draft.id, [])))
     return ContactDeliveries(steps=steps)

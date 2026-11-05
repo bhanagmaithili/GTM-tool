@@ -113,6 +113,10 @@ class StepDelivery(BaseModel):
     reason_code: str | None = None
     at: UtcDatetime | None
     next_attempt_at: UtcDatetime | None = None
+    linkedin_state: Literal["waiting_for_linkedin", "confirmed"] | None = Field(None, description="A LinkedIn step: waiting_for_linkedin once the rep has opened it, confirmed when Watchtower saw it sent.")
+    linkedin_clicked_at: UtcDatetime | None = None
+    linkedin_confirmed_at: UtcDatetime | None = None
+    linkedin_running: bool = Field(False, description="The sender's Watchtower is 0.3.9 or later and heard from in the last 3 days, so it confirms the step itself.")
     attempts: list[StepAttempt]
 
 
