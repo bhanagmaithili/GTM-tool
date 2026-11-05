@@ -13,7 +13,7 @@ from gtm.modules.alerts.replies import reply_alerts
 from gtm.modules.context import service as context
 from gtm.modules.mailboxes import privacy
 from gtm.platform.types import utc_now_naive
-from tests.gtm.factories import add_activity, bearer, insert_row, make_account, make_deal, make_prospect, make_user, token_for
+from tests.gtm.factories import add_activity, bearer, insert_row, link_stakeholder, make_account, make_deal, make_prospect, make_user, token_for
 
 INVESTOR = "Soren investments"
 ROLES = {"rakesh": "admin", "john": "ae", "bhavya": "sdr", "pravalika": "ae", "sam": "sdr", "annie": "admin"}
@@ -139,3 +139,25 @@ async def test_an_address_on_one_of_the_accounts_other_domains_is_the_accounts_t
                        email_to="john@beacon.test", **_johns(by=str(p["john"])))  # fmt: skip
     await db_session.commit()
     assert await _sees(api, p, "annie", f"/api/v2/timeline/accounts/{p['account']}", "From the rebrand")
+
+
+async def test_an_email_logged_by_hand_and_a_meeting_filed_by_hand_are_the_teams(api, db_session):
+    """No mailbox and no addresses, or no attendee list: a person put it on the record, so it isn't anyone's private mail or calendar."""
+    p = await _people(db_session)
+    await add_activity(db_session, deal_id=p["deal"], type="email", content="Proposal sent")
+    now = utc_now_naive()
+    await insert_row(db_session, "meetings", title="Logged demo", deal_id=p["deal"], scheduled_at=now, manually_linked=True, created_at=now, updated_at=now)
+    await db_session.commit()
+    deal = f"/api/v2/timeline/deals/{p['deal']}"
+    assert await _sees(api, p, "annie", deal, "Proposal sent") and await _sees(api, p, "annie", deal, "Logged demo")
+
+
+async def test_a_deals_stakeholder_maps_mail_to_the_deal_wherever_they_work(api, db_session):
+    p = await _people(db_session)
+    partner = await make_account(db_session, name="Partner Co", domain="partnerco.example")
+    pat = await make_prospect(db_session, partner, first_name="Pat", email="pat@partnerco.example")
+    await link_stakeholder(db_session, p["deal"], pat)
+    await add_activity(db_session, deal_id=p["deal"], email_subject="Joint plan", content="Our side of the rollout.", email_from="pat@partnerco.example",
+                       email_to="john@beacon.test", **_johns(by=str(p["john"])))  # fmt: skip
+    await db_session.commit()
+    assert await _sees(api, p, "annie", f"/api/v2/timeline/accounts/{p['account']}", "Joint plan")

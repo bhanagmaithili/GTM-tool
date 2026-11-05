@@ -30,7 +30,11 @@ _ALL = (
     "investor or internal mail, and meetings with nobody from an account) shows only to the people on it. Replies to you "
     "follow the same rule, and AI write-ups use only what's shared. Last-touch dates still count everything."
 )
-_NOTES = {"ae": _ALL, "sdr": _ALL, "admin": _ALL}
+_ADMIN = (
+    f"{_ALL} Analytics follows the same rule: a meeting or email counts in the numbers, and shows in their lists, only when "
+    "it's clearly an account's, so meeting counts can drop where internal meetings used to be counted."
+)
+_NOTES = {"ae": _ALL, "sdr": _ALL, "admin": _ADMIN}
 _ADDRESS = "SELECT lower(trim(e)) FROM deal_cycle_settings s, unnest(ARRAY[{}]) AS e WHERE e IS NOT NULL AND trim(e) <> ''"
 
 

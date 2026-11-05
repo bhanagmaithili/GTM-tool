@@ -237,7 +237,6 @@ from zoneinfo import ZoneInfo  # noqa: E402
 
 from gtm.platform.domains import is_test_prospect  # noqa: E402
 from gtm.modules.mailboxes import privacy  # noqa: E402
-from app.services.task_signals import mapped_email_ids, sees_activity  # noqa: E402
 from app.services.metric_definitions import (  # noqa: E402
     EmailSendCounter,
     INSTANTLY_DOMAINS,  # noqa: F401 - re-exported for callers of this module
@@ -1165,8 +1164,6 @@ async def sales_activity_drilldown(
     # Geography, like the dashboard's, is the record's region (a live deal
     # there, or a contact at a company there), whoever owns it.
     rows: list[SalesActivityDrilldownRow] = []
-    # Without a signed-in user (direct calls) nobody's email or meeting is listed.
-    viewer = await privacy.viewer(session, getattr(_user, "id", None))
     activity_has_more = False
     if metric in EMAIL_SEND_METRICS or metric in {"email_replies", "linkedin_reachouts", "total"} | _CALL_METRICS:
         if metric in EMAIL_SEND_METRICS or metric == "email_replies":
@@ -1183,6 +1180,8 @@ async def sales_activity_drilldown(
                     Activity.created_at >= window_start,
                     Activity.created_at <= window_end,
                     or_(func.lower(Activity.type).in_(channels), func.lower(Activity.medium).in_(channels)),
+                    # The count's own rule: an email counts, and is listed, only when it's clearly an account's (gtm.modules.mailboxes.privacy).
+                    privacy.emails_seen(Activity, privacy.NOBODY),
                 )
             )
         ).all()
@@ -1231,9 +1230,6 @@ async def sales_activity_drilldown(
             advanced_stage_ids=advanced_stage_ids,
         )
         units.sort(key=lambda unit: unit.first.created_at or datetime.min, reverse=True)
-        # Unmapped emails show only to the people on them: counted above, left out of the list (gtm.modules.mailboxes.privacy).
-        mapped = await mapped_email_ids(session, [unit.last for unit in units])
-        units = [unit for unit in units if sees_activity(viewer, unit.last, mapped)]
         activity_has_more = len(units) > offset + limit
         page = units[offset:offset + limit]
         # Bodies and full payloads only for the rows on this page.
@@ -1305,6 +1301,8 @@ async def sales_activity_drilldown(
     meeting_has_more = False
     if metric == "meetings":
         meeting_stmt = select(Meeting).where(
+            # The count's own rule: only meetings clearly mapped to an account, so list and number always agree, whoever looks.
+            privacy.meeting_mapped(Meeting),
             Meeting.is_internal.is_(False),
             or_(Meeting.company_id.isnot(None), Meeting.deal_id.isnot(None)),
             or_(
@@ -1388,9 +1386,6 @@ async def sales_activity_drilldown(
                 if rep_id and row_rep_id != rep_id:
                     continue
                 _meeting_entries.append((meeting, row_rep_id))
-        # Unmapped meetings show only to the people in them: counted, left out of the list (gtm.modules.mailboxes.privacy).
-        mapped_meetings = await privacy.mapped_meetings(session, {entry[0].id for entry in _meeting_entries})
-        _meeting_entries = [entry for entry in _meeting_entries if privacy.sees_meeting(viewer, entry[0], mapped_meetings)]
         _meeting_entries.sort(
             key=lambda entry: _meeting_reporting_timestamp(entry[0], window_end=window_end),
             reverse=True,
@@ -1981,7 +1976,8 @@ async def _compute_sales_dashboard(
 
     activity_rows = (
         await session.execute(
-            select(*_activity_columns()).where(Activity.created_at >= window_start, Activity.created_at <= window_end)
+            # An email counts only when it's clearly an account's; the drill-down list uses the same rule (gtm.modules.mailboxes.privacy).
+            select(*_activity_columns()).where(Activity.created_at >= window_start, Activity.created_at <= window_end, privacy.emails_seen(Activity, privacy.NOBODY))
         )
     ).all()
     prev_activity_rows = (
@@ -1991,6 +1987,7 @@ async def _compute_sales_dashboard(
                 # window, so the boundary instant is never counted twice.
                 Activity.created_at >= prev_window_start,
                 Activity.created_at < prev_window_end,
+                privacy.emails_seen(Activity, privacy.NOBODY),
             )
         )
     ).all()
@@ -2006,7 +2003,9 @@ async def _compute_sales_dashboard(
                 or_(
                     (Meeting.scheduled_at >= window_start) & (Meeting.scheduled_at <= window_end),
                     Meeting.scheduled_at.is_(None) & (Meeting.created_at >= window_start) & (Meeting.created_at <= window_end),
-                )
+                ),
+                # A sales meeting has someone from the account in it; the drill-down list uses the same rule (gtm.modules.mailboxes.privacy).
+                privacy.meeting_mapped(Meeting),
             )
         )
     ).all()
@@ -2019,6 +2018,7 @@ async def _compute_sales_dashboard(
                     (Meeting.scheduled_at >= prev_window_start) & (Meeting.scheduled_at < prev_window_end),
                     Meeting.scheduled_at.is_(None) & (Meeting.created_at >= prev_window_start) & (Meeting.created_at < prev_window_end),
                 ),
+                privacy.meeting_mapped(Meeting),
             )
         )
     ).all()

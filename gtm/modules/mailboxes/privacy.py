@@ -3,7 +3,8 @@
 investor mail that maps to no deal).
 
 Clearly mapped (``email_mapped``, ``meeting_mapped``) is a match by address, never a guess: one of the account's own people
-(a prospect at the account the email or meeting is filed under, or the prospect it's filed on) is in its From, To, Cc or
+(a prospect at the account the email or meeting is filed under, the prospect it's filed on, or a stakeholder on its deal
+wherever they work) is in its From, To, Cc or
 Bcc or among its attendees by their exact address, or an address on one of the account's own domains is (its domain or
 one it also goes by, not a free-mail one).
 What's filed by reading the words (a company named in the text, the AI's guess) isn't clear. Clearly mapped mail and
@@ -31,6 +32,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.sql.elements import ColumnElement
 
+from gtm.platform import workspace
 from gtm.platform.account_check import FREE_MAIL
 from gtm.platform.db import Base
 from gtm.platform.identity import UserRecord
@@ -47,7 +49,8 @@ _connections = table("user_email_connections", column("user_id", UUID(as_uuid=Tr
 _aliases = table("user_aliases", column("user_id", UUID(as_uuid=True)), column("email", String))
 _inboxes = table("outreach_inbox", column("user_id", UUID(as_uuid=True)), column("email", String), column("send_as_address", String))
 _contacts = table("contacts", column("id", UUID(as_uuid=True)), column("company_id", UUID(as_uuid=True)), column("email", String))
-_deals = table("deals", column("id", UUID(as_uuid=True)), column("company_id", UUID(as_uuid=True)))
+_deals = workspace.table("deals", column("id", UUID(as_uuid=True)), column("company_id", UUID(as_uuid=True)))
+_stakeholders = table("deal_contacts", column("deal_id", UUID(as_uuid=True)), column("contact_id", UUID(as_uuid=True)))
 _companies = table("companies", column("id", UUID(as_uuid=True)), column("domain", String), column("additional_domains", JSONB))
 
 
@@ -106,8 +109,13 @@ async def addresses_of(session: AsyncSession, user_id: uuid.UUID) -> set[str]:
     return {a.strip().lower() for a in found if a and a.strip()}
 
 
-async def viewer(session: AsyncSession, user_id: uuid.UUID | None) -> Viewer:
-    return Viewer(user_id, frozenset(await addresses_of(session, user_id))) if user_id is not None else NOBODY
+async def viewer(session: AsyncSession, user_id: Any) -> Viewer:
+    """Someone who isn't a CRM user (no id, or one that isn't a user's) is nobody: no email or meeting is theirs."""
+    try:
+        found = uuid.UUID(str(user_id)) if user_id is not None else None
+    except ValueError:
+        found = None
+    return Viewer(found, frozenset(await addresses_of(session, found))) if found is not None else NOBODY
 
 
 async def for_record(session: AsyncSession, *owners: uuid.UUID | None) -> Viewer:
@@ -143,8 +151,16 @@ def _synced_by(meta: Any) -> ColumnElement:
 
 
 def _is_email(a: Any) -> ColumnElement:
+    """Mail someone could be on: an email with addresses, or one a mailbox logged. One a rep logged by hand, with neither,
+    is the team's own note of it, like a call they logged."""
     kinds = [func.lower(func.coalesce(c, "")) == "email" for c in (_col(a, "type"), _col(a, "medium")) if c is not None]
-    return or_(*kinds) if kinds else false()
+    if not kinds:
+        return false()
+    people = [c for c in (_col(a, n) for n in ("email_from", "email_to", "email_cc", "email_bcc")) if c is not None]
+    carried = [func.coalesce(func.concat_ws("", *people), "") != ""] if people else []
+    if (meta := _col(a, "metadata")) is not None:
+        carried.append(_synced_by(meta) != "")
+    return and_(or_(*kinds), or_(*carried)) if carried else false()
 
 
 def email_theirs(a: Any, v: Viewer) -> ColumnElement:
@@ -182,12 +198,16 @@ def _account_of(contact_id: Any, deal_id: Any, company_id: Any = None) -> Column
     return func.coalesce(*found) if len(found) > 1 else found[0] if found else None
 
 
-def _mapped(people: ColumnElement, account: ColumnElement | None, contact_id: Any = None) -> ColumnElement:
-    """One of the account's own people, or the prospect it's filed on, by exact address; or an address on the account's own domain."""
-    if account is None and contact_id is None:
+def _mapped(people: ColumnElement, account: ColumnElement | None, contact_id: Any = None, deal_id: Any = None) -> ColumnElement:
+    """One of the account's own people, the prospect it's filed on, or one of its deal's stakeholders wherever they work (Rakesh:
+    "clearly mapped to a deal"), by exact address; or an address on one of the account's own domains."""
+    if account is None and contact_id is None and deal_id is None:
         return false()
-    person, company = _contacts.alias("privacy_person"), _companies.alias("privacy_account")
-    whose = [c for c in ((person.c.id == contact_id) if contact_id is not None else None, (person.c.company_id == account) if account is not None else None) if c is not None]
+    person, company, stake = _contacts.alias("privacy_person"), _companies.alias("privacy_account"), _stakeholders.alias("privacy_stake")
+    on_the_deal = person.c.id.in_(select(stake.c.contact_id).where(stake.c.deal_id == deal_id).correlate_except(stake)) if deal_id is not None else None
+    whose = [c for c in (
+        (person.c.id == contact_id) if contact_id is not None else None, (person.c.company_id == account) if account is not None else None, on_the_deal,
+    ) if c is not None]  # fmt: skip
     by_person = exists(select(person.c.id).where(or_(*whose), func.coalesce(person.c.email, "") != "", people.op("~")(_whole(_escaped(person.c.email)))).correlate_except(person))
     if account is None:
         return by_person
@@ -212,7 +232,7 @@ def email_mapped(a: Any) -> ColumnElement:
     if not fields:
         return false()
     contact_id, deal_id = _col(a, "contact_id"), _col(a, "deal_id")
-    return _mapped(func.lower(func.concat_ws(",", *fields)), _account_of(contact_id, deal_id), contact_id)
+    return _mapped(func.lower(func.concat_ws(",", *fields)), _account_of(contact_id, deal_id), contact_id, deal_id)
 
 
 def emails_seen(a: Any, v: Viewer) -> ColumnElement:
@@ -221,11 +241,16 @@ def emails_seen(a: Any, v: Viewer) -> ColumnElement:
 
 
 def meeting_mapped(m: Any) -> ColumnElement:
-    """For a meetings query: one of the account's people, or someone on its domain, is among the attendees."""
+    """For a meetings query: one of the account's people, or someone on its domain, is among the attendees. A meeting filed
+    on an account or deal with no attendee list was put there by a person (calendars file by attendees), so it's the team's."""
     attendees = _col(m, "attendees")
     if attendees is None:
         return false()
-    return _mapped(func.lower(func.cast(attendees, String)), _account_of(None, _col(m, "deal_id"), _col(m, "company_id")))
+    filed = [c.is_not(None) for c in (_col(m, "company_id"), _col(m, "deal_id")) if c is not None]
+    as_json = func.cast(attendees, JSONB)
+    nobody_listed = func.coalesce(func.jsonb_array_length(case((func.jsonb_typeof(as_json) == "array", as_json))), 0) == 0
+    by_hand = and_(nobody_listed, or_(*filed)) if filed else false()
+    return or_(by_hand, _mapped(func.lower(func.cast(attendees, String)), _account_of(None, _col(m, "deal_id"), _col(m, "company_id")), None, _col(m, "deal_id")))
 
 
 def meeting_theirs(m: Any, v: Viewer) -> ColumnElement:
@@ -252,7 +277,12 @@ def _get(row: Any, name: str) -> Any:
 
 
 def is_email(row: Any) -> bool:
-    return any(str(_get(row, n) or "").lower() == "email" for n in ("type", "medium"))
+    """As ``_is_email``: an email with addresses, or one a mailbox logged."""
+    if not any(str(_get(row, n) or "").lower() == "email" for n in ("type", "medium")):
+        return False
+    meta = _get(row, "metadata")
+    logged = isinstance(meta, dict) and bool(meta.get("synced_by_user_id"))
+    return logged or any(_get(row, n) for n in ("email_from", "email_to", "email_cc", "email_bcc"))
 
 
 def sees_email(v: Viewer, row: Any, mapped: Iterable[Any] = ()) -> bool:
@@ -272,13 +302,13 @@ def sees_email(v: Viewer, row: Any, mapped: Iterable[Any] = ()) -> bool:
 
 def sees_meeting(v: Viewer, row: Any, mapped: Iterable[Any] = ()) -> bool:
     """For a meeting already read: clearly mapped (its id in ``mapped``, from ``mapped_meetings``) or the viewer is in it."""
-    if _get(row, "id") in set(mapped):
+    attendees = _get(row, "attendees")
+    if _get(row, "id") in set(mapped) or (not attendees and (_get(row, "company_id") or _get(row, "deal_id"))):
         return True
     if v.user_id is None:
         return False
     if any(str(_get(row, n) or "") == str(v.user_id) for n in ("owner_user_id", "synced_by_user_id")):
         return True
-    attendees = _get(row, "attendees")
     return v.on(str(attendees) if attendees else None)
 
 

@@ -17,6 +17,7 @@ from gtm.modules.analytics.journey_tables import meetings as m
 from gtm.modules.analytics.journey_tables import users
 from gtm.modules.analytics.vocabulary import WON, Stages
 from gtm.modules.analytics.window import Window
+from gtm.modules.mailboxes import privacy
 from gtm.modules.meetings.work import hidden_ids
 
 SOURCES = {"", "google_calendar", "tldv", "manual"}
@@ -54,6 +55,8 @@ async def counts(session: AsyncSession, window: Window, facts: list[DealFact], s
         select(m).where(
             m.c.is_internal.is_(False), or_(m.c.company_id.is_not(None), m.c.deal_id.is_not(None)), m.c.scheduled_at >= window.start, m.c.scheduled_at < window.end,
             or_(m.c.status.is_(None), m.c.status != "cancelled"), m.c.id.not_in(hidden_ids()),
+            # A sales meeting has someone from the account in it; the classic count and the list use the same rule (gtm.modules.mailboxes.privacy).
+            privacy.meeting_mapped(m),
         )
     )).all()  # fmt: skip
 
