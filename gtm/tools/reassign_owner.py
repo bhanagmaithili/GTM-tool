@@ -9,7 +9,9 @@ With --map, only the accounts in the map change, row by row (columns: account, s
 - deal_only: the account stays as it is; only --from's deals there (not Won, Lost or Churned) go to to_user.
 - to_partnerships: the account goes to the Partnerships workspace with --from as its partner AE (as the verdict tool's Keep/M3
   did): its sales AE and SDR are cleared, and its deals go with it, owner unchanged, each stage mapped to a partner stage.
-An account is found by its name, ignoring case and spaces at either end; no match, or several, stops the run (naming every such row). So does a row whose account isn't --from's.
+An account is found by its name, ignoring case and spaces at either end. When several match, the one spelled exactly as the
+map has it is taken, or the row's optional account_id column picks it. No match, or several with none spelled exactly, stops
+the run (naming every such row). So does a row whose account isn't --from's.
 
 Without --map, every sales account where --from is the AE or SDR goes round-robin to --to, except partner accounts and any
 with a deal at --keep-deal-stage-from or later (Closed Won and Churned included). Not to be run until Rakesh says.
@@ -64,6 +66,7 @@ class Row:
     slot: str
     to_user: str
     action: str
+    account_id: str = ""  # optional: pins the row to one account when several share its name
 
 
 @dataclass
@@ -75,7 +78,8 @@ class Plan:
 
 def read_map(path: Path) -> list[Row]:
     with path.open(newline="") as handle:
-        rows = [Row(**{key: (value or "").strip() for key, value in line.items()}) for line in csv.DictReader(handle)]
+        known = set(Row.__dataclass_fields__)
+        rows = [Row(**{key: (value or "").strip() for key, value in line.items() if key in known}) for line in csv.DictReader(handle)]
     for row in rows:
         if row.action not in ACTIONS or (row.action in ("move", "round_robin") and row.slot not in SLOTS):
             raise Stop(f"{row.account}: action must be one of {', '.join(ACTIONS)} and slot one of {', '.join(SLOTS)}.")
@@ -93,11 +97,19 @@ async def person(session, label: str) -> UserRecord:
     return found[0]
 
 
-async def account_named(session, name: str) -> AccountRecord:
-    """The one live account with this name, ignoring case and spaces at either end ("Zywave" is "zywave" in the CRM)."""
+async def account_named(session, name: str, account_id: str = "") -> AccountRecord:
+    """The one live account with this name, ignoring case and spaces at either end ("Zywave" is "zywave" in the CRM). When
+    several match, the one spelled exactly as the map has it ("Vertex", not Descartes' "vertex"), or the row's account_id."""
     found = (await session.scalars(select(AccountRecord).where(func.lower(func.trim(AccountRecord.name)) == name.strip().lower(), AccountRecord.deleted_at.is_(None)))).all()
+    if account_id:
+        found = [account for account in found if str(account.id) == account_id]
+    elif len(found) > 1:
+        exact = [account for account in found if (account.name or "").strip() == name.strip()]
+        if len(exact) == 1:
+            return exact[0]
+        raise Stop(f"{name!r} matches {len(found)} accounts ({', '.join(f'{a.name!r} {a.id}' for a in found)}), and no one of them is spelled exactly so. Give the row an account_id.")
     if len(found) != 1:
-        raise Stop(f"{name!r} matches {len(found)} accounts. Fix the map: the name must match exactly one.")
+        raise Stop(f"{name!r}{f' with id {account_id}' if account_id else ''} matches {len(found)} accounts. Fix the map: the name must match exactly one.")
     return found[0]
 
 
@@ -106,7 +118,7 @@ async def _names_all_match(session, rows: list[Row]) -> None:
     problems = []
     for row in rows:
         try:
-            await account_named(session, row.account)
+            await account_named(session, row.account, row.account_id)
         except Stop as stop:
             problems.append(str(stop))
     if problems:
@@ -144,7 +156,7 @@ async def plan_map(session, rows: list[Row], source: UserRecord, pool: list[User
     await _names_all_match(session, rows)
     load = await _load(session, pool) if pool else Counter()
     for row in sorted(rows, key=lambda item: (item.action == "round_robin", item.account.lower())):
-        account = await account_named(session, row.account)
+        account = await account_named(session, row.account, row.account_id)
         if row.action == "round_robin" and not pool:
             raise Stop("round_robin rows need --to.")
         target = _least(load, pool) if row.action == "round_robin" else await person(session, row.to_user) if row.action != "to_partnerships" else source

@@ -18,7 +18,7 @@ NOW = datetime(2026, 11, 4, 12)
 
 
 async def _people(session):
-    names = ("Shahruk Khan", "Bhavya Rao", "Pravalika Reddy", "Sandeep Rai")
+    names = ("Shahruk Khan", "Bhavya Rao", "Pravalika Jamalpur", "Sandeep Rai")
     return [await make_user(session, role="ae", name=name, email=f"{name.split()[0].lower()}.{uuid.uuid4().hex[:4]}@beacon.li") for name in names]
 
 
@@ -52,7 +52,7 @@ async def test_a_map_moves_each_row_and_nothing_else(db_session, tmp_path):
     text_ = "\n".join(lines)
     assert "dry run, nothing changed" in lines[0] and "6 accounts" in lines[0]
     assert "GEP | move | AE: Shahruk Khan -> Bhavya Rao | 1 prospects follow | deals moving: GEP - PS (Demo Done)" in text_
-    assert "PWC | to_partnerships" in text_ and "PWC - Cold (Cold -> partner Dormant, owner Pravalika Reddy unchanged)" in text_
+    assert "PWC | to_partnerships" in text_ and "PWC - Cold (Cold -> partner Dormant, owner Pravalika Jamalpur unchanged)" in text_
     assert "Totals:" in text_
     assert (await db_session.get(AccountRecord, gep, populate_existing=True)).assigned_to_id == shahruk
 
@@ -110,8 +110,10 @@ async def test_the_shahruk_map_finds_every_account_whatever_the_case(db_session)
     await make_user(db_session, role="ae", name="John Demko")
     path = Path("gtm/tools/maps/shahruk_2026-11-04.csv")
     rows = reassign_owner.read_map(path)
+    # Descartes' "vertex" shares the name: the row spelled "Vertex" takes the one spelled so.
+    decoy = await make_account(db_session, name="vertex", assigned_to_id=shahruk)
     for index, row in enumerate(rows):
-        name = f"  {row.account.lower()} " if index % 2 else row.account.upper()
+        name = row.account if row.account == "Vertex" else f"  {row.account.lower()} " if index % 2 else row.account.upper()
         if row.action == "deal_only":
             account = await make_account(db_session, name=name, assigned_to_id=sandeep)
             await make_deal(db_session, account, name=f"{row.account} - Reprospect", stage="reprospect", assigned_to_id=shahruk)
@@ -125,8 +127,9 @@ async def test_the_shahruk_map_finds_every_account_whatever_the_case(db_session)
     await db_session.commit()
 
     lines = await reassign_owner.run(db_session, source="Shahruk Khan", to=["Pravalika", "Bhavya", "Sandeep"], map_path=path)
-    assert f"{len(rows)} accounts" in lines[0] and len(rows) == 56
-    assert "John Demko" in "\n".join(lines)
+    assert f"{len(rows)} accounts" in lines[0] and len(rows) == 57
+    assert "John Demko" in "\n".join(lines) and "  Vertex | move | AE: Shahruk Khan -> Pravalika Jamalpur" in "\n".join(lines)
+    assert decoy
 
 
 async def test_one_run_names_every_row_that_doesnt_match(db_session, tmp_path):
@@ -134,3 +137,21 @@ async def test_one_run_names_every_row_that_doesnt_match(db_session, tmp_path):
     await db_session.commit()
     with pytest.raises(reassign_owner.Stop, match="2 map rows don't match one account: 'Nowhere' matches 0 accounts.*'Elsewhere' matches 0"):
         await reassign_owner.run(db_session, source="Shahruk Khan", to=[], map_path=_map(tmp_path, ("Nowhere", "ae", "Bhavya", "move"), ("Elsewhere", "ae", "Bhavya", "move")))
+
+
+async def test_same_named_accounts_need_the_exact_spelling_or_an_id(db_session, tmp_path):
+    shahruk, _, _, _ = await _people(db_session)
+    first = await make_account(db_session, name="Acme", assigned_to_id=shahruk)
+    second = await make_account(db_session, name="ACME", assigned_to_id=shahruk)
+    await make_account(db_session, name="Twins", assigned_to_id=shahruk)
+    await make_account(db_session, name="twins", assigned_to_id=shahruk)
+    await db_session.commit()
+    run = reassign_owner.run
+    lines = await run(db_session, source="Shahruk Khan", to=[], map_path=_map(tmp_path, ("ACME", "ae", "Bhavya", "move")))
+    assert "  ACME | move" in lines[1]
+    with pytest.raises(reassign_owner.Stop, match="no one of them is spelled exactly so"):
+        await run(db_session, source="Shahruk Khan", to=[], map_path=_map(tmp_path, ("TWINS", "ae", "Bhavya", "move")))
+    path = tmp_path / "ids.csv"
+    path.write_text(f"account,slot,to_user,action,account_id\nacme,ae,Bhavya,move,{first}\n")
+    lines = await run(db_session, source="Shahruk Khan", to=[], map_path=path)
+    assert "  Acme | move" in lines[1] and second
