@@ -6,6 +6,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from "react-router-do
 
 import type { ColumnLayout } from "@/shared/lib/columns";
 import type { ProspectListItem } from "@/shared/api/generated/model";
+import { isApiError } from "@/shared/api/http";
 import { useGetProspectOptions, useGetProspectSummary, useGetProspectZoneCounts, useListProspects } from "@/shared/api/generated/prospects/prospects";
 import { useListTeamMembers } from "@/shared/api/generated/team/team";
 import { columnsFor, pickColumns, resolveColumns } from "@/shared/lib/columns";
@@ -108,8 +109,18 @@ export function ProspectsPage() {
   const canAdd = Boolean(me && !me.view_only) && (!marketing || manages);
   const canUpload = canAdd && Boolean(me && (marketing ? manages : me.capabilities.includes("prospect_migration")));
   // A run of calls leaves out anyone marked do not contact, a number we know is wrong, and people nobody has given a title yet.
-  const callable = useMemo(() => prospects.data?.items.filter((p) => !p.do_not_contact && p.phone_status !== "invalid" && p.phone && p.title), [prospects.data?.items]);
+  const isCallable = (p: ProspectListItem) => !p.do_not_contact && p.phone_status !== "invalid" && Boolean(p.phone) && Boolean(p.title);
+  const callable = useMemo(() => prospects.data?.items.filter(isCallable), [prospects.data?.items]);
   const block = useCallBlock(callable, options?.statuses);
+  // Calling runs down everything the search and view found, not only the page on screen (Rakesh, 5 Nov: many accounts at once).
+  const startCalling = async () => {
+    try {
+      const everyone = prospects.data && prospects.data.total > (prospects.data.items.length ?? 0) ? (await fetchMatching({ ...filters, sort: state.sort })).filter(isCallable) : (callable ?? []);
+      if (!block.startWith(everyone)) toast.info("Nobody in this list can be called.");
+    } catch (error) {
+      toast.error(isApiError(error) ? error.message : "Couldn't load the list to call");
+    }
+  };
   // Skipped for having no number to dial: Re-enrich is offered for them (4 Nov 2026).
   const noNumber = useMemo(() => (prospects.data?.items ?? []).filter((p) => !p.do_not_contact && p.title && (!p.phone || p.phone_status === "invalid") && !hasFlag(options?.statuses, p.status, "no_calls")).map((p) => ({ id: p.id, name: p.name })), [prospects.data?.items, options?.statuses]);
   const openCall = block.open;
@@ -207,7 +218,7 @@ export function ProspectsPage() {
             canUpload={canUpload}
             onAdd={() => setAdding(true)}
             onUpload={() => setUploading(true)}
-            onStartCalling={rep && calls ? () => block.first && block.open(block.first.id, block.first.phone) : undefined}
+            onStartCalling={rep && calls ? () => void startCalling() : undefined}
             callingDisabled={!block.first}
           />
         }

@@ -26,4 +26,27 @@ describe("a calling run (spec 53.6: unknown never blocks a call)", () => {
     expect(result.current.target).toEqual({ prospectId: "unknown", phone: "+12005550147", dialOnOpen: true });
     expect(result.current.next?.id).toBe("london");
   });
+
+  it("runs down rows the page doesn't hold, such as everyone a many-account search found", () => {
+    const onPage = [{ id: "a", name: "On Page", phone: "+12125550147", status: null, timezone: "America/New_York", timezone_source: "verified" }];
+    const everyone = [
+      ...onPage,
+      { id: "b", name: "Beyond One", phone: "+12125550148", status: null, timezone: "America/New_York", timezone_source: "verified" },
+      { id: "c", name: "No Number", phone: null, status: null },
+    ];
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(TUESDAY);
+    const { result } = renderHook(() => useCallBlock(onPage, []));
+    let count = 0;
+    act(() => {
+      count = result.current.startWith(everyone);
+    });
+    expect(count).toBe(2);
+    expect(result.current.target?.prospectId).toBe("a");
+    expect(result.current.next?.id).toBe("b");
+    act(() => {
+      count = result.current.startWith([everyone[2]]);
+    });
+    expect(count).toBe(0);
+  });
 });
