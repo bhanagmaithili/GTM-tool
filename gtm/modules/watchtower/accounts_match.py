@@ -1,6 +1,7 @@
 """Which CRM account a signal names, when neither a known prospect nor the watchlist says (P0, 4 Nov).
 
-By domain first, then by the normalized name; a LinkedIn company page's address usually spells the name. A key two live accounts
+By domain first, then by a name a person confirmed for it (its alternative names), then by the normalized name; a LinkedIn company
+page's address usually spells the name. A key two live accounts
 share matches neither: a wrong account would send the signal to the wrong rep, so it waits for a person instead.
 """
 from __future__ import annotations
@@ -36,7 +37,9 @@ class AccountHit:
 @dataclass
 class Accounts:
     by_domain: dict[str, AccountHit | None] = field(default_factory=dict)
+    by_alternative: dict[str, AccountHit | None] = field(default_factory=dict)
     by_name: dict[str, AccountHit | None] = field(default_factory=dict)
+    by_id: dict[uuid.UUID, AccountHit] = field(default_factory=dict)
 
     def find(self, *, domain: str | None = None, company_url: str | None = None, name: str | None = None) -> AccountHit | None:
         for value in (domain, company_url):
@@ -46,9 +49,11 @@ class Accounts:
         page = _COMPANY_PAGE.search(company_url or "")
         for value in (name, unquote(page.group(1)).replace("-", " ") if page else None):
             key = normalize_name(value) if value else ""
-            if key and key in self.by_name:
-                hit = self.by_name[key]
-                return replace(hit, by_name=True) if hit else None
+            # A confirmed name wins over two accounts sharing it as their name (Rakesh's links, 5 Nov).
+            for slots in (self.by_alternative, self.by_name):
+                if key and key in slots:
+                    hit = slots[key]
+                    return replace(hit, by_name=True) if hit else None
         return None
 
 
@@ -71,9 +76,10 @@ def _aliases(value: object) -> list[str]:
 
 
 async def load_accounts(session: AsyncSession) -> Accounts:
-    """Every live account, by each of its domains and its name."""
+    """Every live account, by each of its domains, its alternative names and its name."""
     rows = (await session.execute(
-        select(AccountRecord.id, AccountRecord.name, AccountRecord.domain, AccountRecord.additional_domains, AccountRecord.assigned_to_id, AccountRecord.sdr_id).where(AccountRecord.deleted_at.is_(None))
+        select(AccountRecord.id, AccountRecord.name, AccountRecord.domain, AccountRecord.additional_domains, AccountRecord.alternative_names, AccountRecord.assigned_to_id, AccountRecord.sdr_id)
+        .where(AccountRecord.deleted_at.is_(None))
     )).all()  # fmt: skip
     gone = set((await session.scalars(select(UserRecord.id).where(UserRecord.is_active.is_(False)))).all())
     accounts = Accounts()
@@ -83,5 +89,8 @@ async def load_accounts(session: AsyncSession) -> Accounts:
         hit = AccountHit(row.id, root_domain(row.domain), owned=bool(ae or sdr), has_ae=ae is not None, ae_left=row.assigned_to_id is not None and ae is None)
         for domain in {hit.domain, *(root_domain(alias) for alias in _aliases(row.additional_domains))}:
             _put(accounts.by_domain, domain, hit)
+        for name in _aliases(row.alternative_names):
+            _put(accounts.by_alternative, normalize_name(name), hit)
         _put(accounts.by_name, normalize_name(row.name) if row.name else "", hit)
+        accounts.by_id[row.id] = hit
     return accounts

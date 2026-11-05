@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 from sqlalchemy import func, select, text, update
 
+from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.intent.models import IntentSignalRecord
 from gtm.modules.linkedin_watch.models import EngageItemRecord
 from gtm.modules.watchtower import config, signals, triage
@@ -255,3 +256,46 @@ async def test_the_rematch_tool_lists_accounts_whose_ae_has_left(db_session):
 
     await rematch.run(db_session, apply_it=True)
     assert ((await one(db_session)).triage, (await one(db_session)).company_id) == ("unmatched", account)
+
+
+def links_file(tmp_path, *rows: tuple[str, Any]) -> str:
+    path = tmp_path / "links.csv"
+    path.write_text("signal_company,account_id\n" + "".join(f"{company},{account or ''}\n" for company, account in rows))
+    return str(path)
+
+
+async def test_confirmed_links_place_signals_and_become_alternative_names(db_session, tmp_path):
+    """Rakesh's cross-check, 5 Nov: a link pins the account by id, even past two accounts sharing a name, and is a rule from then on."""
+    bhavya = await make_user(db_session, role="ae", name="Bhavya")
+    coupa = await make_account(db_session, name="Coupa Software", domain="coupa.com", assigned_to_id=bhavya)
+    await make_account(db_session, name="Coupa Software", domain="coupa-old.com")
+    dfin = await make_account(db_session, name="DFIN", domain="dfinsolutions.com")
+    gone = await make_account(db_session, name="Gone", domain="gone.com", deleted_at=NOW)
+    await sent(
+        db_session, alert(key="c1", company="Coupa"), alert(key="c2", company="Coupa Software", person="Raj", person_url="https://www.linkedin.com/in/raj"),
+        alert(key="d1", company="Donnelley Financial Solutions (DFIN)", person="Kim", person_url="https://www.linkedin.com/in/kim"),
+        alert(key="g1", company="Gone Corp", person="Lee", person_url="https://www.linkedin.com/in/lee"),
+        alert(key="a1x", company="Ambience Healthcare", person="Ann", person_url="https://www.linkedin.com/in/ann"),
+    )  # fmt: skip
+    links = rematch.read_links(links_file(tmp_path, ("Coupa", coupa), ("Coupa Software", coupa), ("Donnelley Financial Solutions (DFIN)", dfin), ("Gone Corp", gone), ("Ambience Healthcare", None)))
+    assert len(links) == 3  # no account_id: skipped; "Coupa" and "Coupa Software" are one name to matching
+
+    _, lines = await rematch.run(db_session, apply_it=False, links=links)
+    assert "  to owners: 2" in lines and "  no owner: 1" in lines and "  linked to an account that's gone: 1" in lines and "  not in the CRM: 1" in lines
+    assert [line for line in lines if "confirmed" in line or "→" in line] == ["  By a confirmed link: 4, alternative names to save: 2", "    Coupa → Coupa Software", "    Donnelley Financial Solutions (DFIN) → DFIN"]
+    assert (await db_session.get(AccountRecord, coupa)).alternative_names is None  # a dry run saves nothing
+
+    await rematch.run(db_session, apply_it=True, links=links)
+
+    by_key = {row.signal_key: row for row in (await db_session.scalars(select(IntentSignalRecord).execution_options(populate_existing=True))).all()}
+    assert (by_key["c1"].triage, by_key["c1"].company_id, by_key["c2"].company_id) == (None, coupa, coupa)
+    assert (by_key["d1"].triage, by_key["d1"].company_id) == ("unmatched", dfin)
+    assert (by_key["g1"].company_id, by_key["a1x"].company_id) == (None, None)
+    account = await db_session.get(AccountRecord, coupa, populate_existing=True)
+    assert account.alternative_names == ["Coupa"]
+    assert (await db_session.get(AccountRecord, dfin, populate_existing=True)).alternative_names == ["Donnelley Financial Solutions (DFIN)"]
+
+    # From now on, a new signal by that name finds Bhavya's account by itself.
+    await sent(db_session, alert(key="c3", company="Coupa Software", person="Mo", person_url="https://www.linkedin.com/in/mo"))
+    newest = await db_session.scalar(select(IntentSignalRecord).where(IntentSignalRecord.signal_key == "c3"))
+    assert (newest.triage, newest.company_id) == (None, coupa)
