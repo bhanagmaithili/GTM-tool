@@ -228,7 +228,7 @@ async def test_assignment_raises_one_task_with_the_buyer_and_champion_ticked(db_
     await campaign.on_assigned(db_session, row, now())
     assert len(await open_tasks(db_session, "start_campaign")) == 1
 
-    starts = await campaign.starts_for(db_session, rep, rep.user_id)
+    starts, _ = await campaign.starts_for(db_session, rep, rep.user_id)
     assert starts[0].company_name == "Acme" and starts[0].template.name == "Beacon 19-day"
     assert [(item.name, item.ticked) for item in starts[0].contacts] == [("Bea Lee", True), ("Cam Lee", True), ("Sam Lee", False)]
 

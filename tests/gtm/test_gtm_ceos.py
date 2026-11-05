@@ -33,7 +33,7 @@ async def test_a_ceo_is_never_ticked_or_added_by_itself_but_a_rep_can_pick_them(
     await db_session.flush()
     await campaign.on_assigned(db_session, row, now())
 
-    starts = await campaign.starts_for(db_session, rep, rep.user_id)
+    starts, _ = await campaign.starts_for(db_session, rep, rep.user_id)
     ticked = {item.name: (item.ticked, item.ok) for item in starts[0].contacts}
     assert ticked == {"Cora Lee": (False, True), "Bea Lee": (True, True)}
 

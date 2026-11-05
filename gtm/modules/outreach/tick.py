@@ -12,6 +12,7 @@ from gtm.modules.outreach import campaign, drafter, signals
 
 async def run(session: AsyncSession, now: datetime, *, allowed: bool) -> dict[str, int]:
     released = await campaign.release_queued(session, now)
+    await campaign.close_done(session, now)
     handled = await signals.scan(session, now) if allowed else 0
     planned = await drafter.plan(session, now, allowed=allowed)
     returned = await linkedin_queue.sweep(session, now)

@@ -272,6 +272,7 @@ class ReviewPage(BaseModel):
     paused: list[PauseView]
     reply_decisions: list[ReplyDecision]
     starts: list[CampaignStart]
+    starts_waiting: int = Field(0, description="Accounts just assigned whose start card is hidden because nobody there is ready yet: prospecting may still be finding them.")
     finished: list[FinishedCampaign]
     replies: list[DraftCard]
     due_today: list[DraftCard]

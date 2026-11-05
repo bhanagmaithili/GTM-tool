@@ -29,6 +29,8 @@ export interface ReviewPage {
   reply_decisions: ReplyDecision[];
   sent_today: DraftCard[];
   starts: CampaignStart[];
+  /** Accounts just assigned whose start card is hidden because nobody there is ready yet: prospecting may still be finding them. */
+  starts_waiting?: number;
   upcoming: DraftCard[];
   /** Mark sent on LinkedIn waits for Watchtower to find it (the LinkedIn sending switch). */
   verify_mark_sent?: boolean;

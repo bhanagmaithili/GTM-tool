@@ -177,9 +177,10 @@ async def build(session: AsyncSession, actor: Actor, rep_id: uuid.UUID | None, t
     waiting_held = [WaitingHeld(contact_id=person.id, name=person.name, account=account, note=fit_hold.reason(stuck[enrollment_id])) for enrollment_id, person, account in queued if enrollment_id in stuck]
     conf = await engine.settings(session)
     able = await capacity.daily_capacity(session, rep, conf, now)
+    starts, starts_waiting = await campaign.starts_for(session, actor, rep)
     return ReviewPage(
         paused=await pauses.open_for_rep(session, rep), reply_decisions=await replies.for_rep(session, rep),
-        rep=PersonRef(id=person.id, name=person.name), can_choose_rep=actor.is_admin, starts=await campaign.starts_for(session, actor, rep), finished=await campaign.finished_for(session, rep), replies=groups["replies"], due_today=groups["due_today"], overdue=groups["overdue"],
+        rep=PersonRef(id=person.id, name=person.name), can_choose_rep=actor.is_admin, starts=starts, starts_waiting=starts_waiting, finished=await campaign.finished_for(session, rep), replies=groups["replies"], due_today=groups["due_today"], overdue=groups["overdue"],
         approved=groups["approved"], upcoming=groups["upcoming"][:SHOWN_UPCOMING], sent_today=[_card(row, totals, sends, None, going, None, running) for row in sent], waiting_for_watchtower=groups["watchtower"], needs_you=groups["needs_you"], watchtower_on=await linkedin_settings.sending_on(session, rep), verify_mark_sent=await linkedin_verify.is_on(session), waiting_for_room=waiting, waiting_held=waiting_held, inbox_note=None if able else "None of these inboxes can send today, so emails and new campaigns wait. Connect one or check its warm-up in Settings → My outreach inboxes.",
     )  # fmt: skip
 

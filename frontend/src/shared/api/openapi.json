@@ -41760,6 +41760,12 @@
             "title": "Starts",
             "type": "array"
           },
+          "starts_waiting": {
+            "default": 0,
+            "description": "Accounts just assigned whose start card is hidden because nobody there is ready yet: prospecting may still be finding them.",
+            "title": "Starts Waiting",
+            "type": "integer"
+          },
           "upcoming": {
             "items": {
               "$ref": "#/components/schemas/DraftCard"

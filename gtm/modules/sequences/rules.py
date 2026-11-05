@@ -291,8 +291,7 @@ async def checks(session: AsyncSession, *, actor_id: uuid.UUID, is_admin: bool, 
             reason = lasting
         elif emails and not (contact.email or "").strip():
             reason = "No email address, and this sequence sends email."
-        elif (contact.instantly_status or "").lower() == "pushed":
-            reason = "In an Instantly campaign."
+        # Instantly's "pushed" no longer holds anyone back: we don't send through it any more (Rakesh, 5 Nov 2026).
         elif status == ACCOUNT_DND and not let_stop:
             reason = stops.REASONS[stops.ACCOUNT_DND]
         else:

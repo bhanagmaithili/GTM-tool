@@ -1,0 +1,38 @@
+{
+  "id": "rep-start-cards",
+  "title": "Campaigns to start, tidied",
+  "personas": [
+    "ae",
+    "sdr"
+  ],
+  "feature": "review_send",
+  "spec_sections": [
+    "5 Nov"
+  ],
+  "release": "v4.52-start-card",
+  "version": "v4.52-start-card",
+  "duration_min": 1,
+  "sandbox": "linkedin_verify_v1",
+  "routes": [
+    "/review-send"
+  ],
+  "summary": "Campaigns to start only shows accounts with someone you can start, and a name that can't start links to what happened.",
+  "learned": [
+    "Which accounts show a card",
+    "What the name links do"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/review-send",
+      "target": "review-needs-you",
+      "text": "On Prospecting, Campaigns to start now shows only accounts where someone can start. An account with nobody ready yet is a line saying how many are waiting on prospecting. A card closes by itself once everyone on it is in a campaign.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "Someone who was left over from Instantly can be started like anyone else. A name that can't start, because they replied or are already in a campaign, links to their Activity tab so you can see what happened.",
+      "action": "next"
+    }
+  ]
+}

@@ -1,5 +1,6 @@
 import { Rocket } from "lucide-react";
 import { useState } from "react";
+import { Link } from "react-router-dom";
 
 import type { CampaignStart, FinishedCampaign } from "@/shared/api/generated/model";
 import { decideFinishedCampaign, dismissOutreachCampaign, startOutreachCampaign } from "@/shared/api/generated/outreach/outreach";
@@ -49,7 +50,14 @@ function Start({ start, onChanged }: { start: CampaignStart; onChanged: () => vo
                     setTicked(next);
                   }}
                 />
-                <span className="break-words">{person.name}</span>
+                {/* Whoever isn't startable says why (replied, already in a campaign), and their name goes to what happened (5 Nov 2026). */}
+                {person.reason ? (
+                  <Link to={`/prospects/${person.id}?tab=activity`} className="break-words font-medium underline decoration-line underline-offset-2 hover:text-accent">
+                    {person.name}
+                  </Link>
+                ) : (
+                  <span className="break-words">{person.name}</span>
+                )}
                 {person.title ? <span className="text-xs text-fg-muted">{person.title}</span> : null}
                 {roleLabel(person.buying_role) ? <Tag>{roleLabel(person.buying_role)}</Tag> : null}
                 {person.reason ? <span className="text-xs text-danger">{person.reason}</span> : null}
@@ -81,19 +89,24 @@ function Start({ start, onChanged }: { start: CampaignStart; onChanged: () => vo
 }
 
 /** Accounts just assigned to this rep: the buyer and champion are ticked, and they choose who starts. */
-export function CampaignStarts({ starts, onChanged }: { starts: CampaignStart[]; onChanged: () => void }) {
-  if (!starts.length) return null;
+export function CampaignStarts({ starts, waiting = 0, onChanged }: { starts: CampaignStart[]; waiting?: number; onChanged: () => void }) {
+  // Accounts with nobody ready are a line, not a card: there's nothing to start until prospecting finds someone.
+  const line = waiting ? <p className="text-xs text-fg-muted">{formatNumber(waiting)} more {waiting === 1 ? "account is" : "accounts are"} waiting on prospecting. They show here once someone's ready.</p> : null;
+  if (!starts.length) return line;
   return (
-    <Card>
-      <h2 className="flex items-center gap-2 border-b border-line-subtle px-4 py-2.5 text-sm font-medium text-fg">
-        <Rocket aria-hidden className="size-4 text-fg-muted" /> Campaigns to start <Tag className="tabular-nums">{starts.length}</Tag>
-      </h2>
-      <ul className="divide-y divide-line-subtle">
-        {starts.map((start) => (
-          <Start key={start.task_id} start={start} onChanged={onChanged} />
-        ))}
-      </ul>
-    </Card>
+    <>
+      <Card>
+        <h2 className="flex items-center gap-2 border-b border-line-subtle px-4 py-2.5 text-sm font-medium text-fg">
+          <Rocket aria-hidden className="size-4 text-fg-muted" /> Campaigns to start <Tag className="tabular-nums">{starts.length}</Tag>
+        </h2>
+        <ul className="divide-y divide-line-subtle">
+          {starts.map((start) => (
+            <Start key={start.task_id} start={start} onChanged={onChanged} />
+          ))}
+        </ul>
+      </Card>
+      {line}
+    </>
   );
 }
 

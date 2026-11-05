@@ -220,7 +220,7 @@ export default function ReviewSendPage() {
               </p>
             ) : null}
             <ReplyDecisions decisions={data.reply_decisions} onChanged={refresh} />
-            <CampaignStarts starts={data.starts} onChanged={refresh} />
+            <CampaignStarts starts={data.starts} waiting={data.starts_waiting} onChanged={refresh} />
             <PausedCampaigns paused={data.paused} onChanged={refresh} />
             {data.waiting_for_room ? <p className="text-xs text-fg-muted">{formatNumber(data.waiting_for_room)} waiting for room in your day. They start on their own as your inboxes free up.</p> : null}
             <WaitingHeldList held={data.waiting_held} />

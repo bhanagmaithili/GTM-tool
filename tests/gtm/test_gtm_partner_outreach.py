@@ -171,9 +171,9 @@ async def test_assigning_a_partner_account_asks_its_partner_ae_to_start_a_campai
     await backlog.assign(db_session, admin, {"partner"}, [row.id], shahruk.user_id, NOW)
     task = (await db_session.execute(select(tasks).where(tasks.c.recommended_action == START_ACTION, tasks.c.entity_id == company))).one()
     assert task.assigned_to_id == shahruk.user_id and task.workspace == "partner"
-    assert await campaign.starts_for(db_session, shahruk, shahruk.user_id) == []
+    assert (await campaign.starts_for(db_session, shahruk, shahruk.user_id))[0] == []
     workspace.scope(db_session, workspace.PARTNER)
-    assert [start.company_name for start in await campaign.starts_for(db_session, shahruk, shahruk.user_id)] == ["Northwind"]
+    assert [start.company_name for start in (await campaign.starts_for(db_session, shahruk, shahruk.user_id))[0]] == ["Northwind"]
     assert await page.count_for(db_session, shahruk, None, NOW) == 1
 
 

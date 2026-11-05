@@ -18,6 +18,7 @@ from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences import engine, enroll, rules
 from gtm.modules.sequences.models import EnrollmentRecord, SequenceRecord
 from gtm.modules.sequences.schemas import EnrollIn
+from gtm.modules.sequences.vocabulary import OPEN_ENROLLMENT
 from gtm.modules.sourcing.models import SourcingAccountRecord
 from gtm.platform import workspace
 from gtm.platform.auth import Actor
@@ -44,20 +45,27 @@ async def _open_tasks(session: AsyncSession, rep_id: uuid.UUID, action: str) -> 
     return list((await session.execute(select(tasks).where(tasks.c.source == TASK_SOURCE, tasks.c.status == "open", tasks.c.recommended_action == action, tasks.c.assigned_to_id == rep_id, workspace.mine(tasks.c.workspace)).order_by(tasks.c.created_at))).all())
 
 
-async def starts_for(session: AsyncSession, actor: Actor, rep_id: uuid.UUID) -> list[CampaignStart]:
+async def starts_for(session: AsyncSession, actor: Actor, rep_id: uuid.UUID) -> tuple[list[CampaignStart], int]:
+    """The accounts with someone who can start now, and how many more have nobody ready yet. A card with nothing to do isn't shown (5 Nov 2026):
+    its task stays open, so it comes back when prospecting finds people, and it closes once everyone ready is in a campaign (close_done)."""
     rows = await _open_tasks(session, rep_id, START_ACTION)
     if not rows:
-        return []
+        return [], 0
     template = await outreach_settings_module.default_sequence(session, actor)
     templates = await outreach_settings_module.reviewed_templates(session, actor)
     conf = await engine.settings(session)
-    found = []
+    found, waiting = [], 0
     for task in rows:
         company = await session.get(AccountRecord, task.entity_id)
         if company is None:
             continue
         people = (await session.scalars(select(_p).where(_p.company_id == company.id, _p.prospect_status == "ready").order_by(_p.rank.asc().nulls_last(), func.lower(_p.first_name)))).all()
+        if not people:
+            waiting += 1
+            continue
         checks = {check.prospect_id: check for check in await rules.checks(session, actor_id=actor.user_id, is_admin=actor.is_admin, prospect_ids=[person.id for person in people], emails=False, settings=conf, reviewed=True)} if people else {}
+        if not any(checks[person.id].ok for person in people):
+            continue
         found.append(CampaignStart(
             task_id=task.id, company_id=company.id, company_name=company.name, template=TemplateOption(id=template.id, name=template.name), templates=templates,
             contacts=[
@@ -65,7 +73,23 @@ async def starts_for(session: AsyncSession, actor: Actor, rep_id: uuid.UUID) -> 
                 for person in people
             ],
         ))  # fmt: skip
-    return found
+    return found, waiting
+
+
+async def close_done(session: AsyncSession, now: datetime) -> int:
+    """A start card whose ready people are all in a campaign now has nothing left to start: it closes (Monday drafts and reps start people too)."""
+    closed = 0
+    for task in (await session.execute(select(tasks).where(tasks.c.source == TASK_SOURCE, tasks.c.status == "open", tasks.c.recommended_action == START_ACTION))).all():
+        ready = (await session.scalars(select(_p.id).where(_p.company_id == task.entity_id, _p.prospect_status == "ready"))).all()
+        if not ready:
+            continue
+        joined = set((await session.scalars(select(_e.contact_id).where(_e.contact_id.in_(ready), _e.status.in_(OPEN_ENROLLMENT)))).all())
+        if joined >= set(ready):
+            await system_tasks.close(session, now=now, status="completed", task_id=task.id)
+            closed += 1
+    if closed:
+        await session.commit()
+    return closed
 
 
 async def finished_for(session: AsyncSession, rep_id: uuid.UUID) -> list[FinishedCampaign]:
