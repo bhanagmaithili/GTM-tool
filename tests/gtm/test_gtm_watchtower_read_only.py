@@ -527,3 +527,91 @@ async def test_what_an_unmatched_person_replied_is_dropped_before_any_write(db_s
     assert (done.matched, done.dropped) == (0, 1)
     dumped = (await db_session.execute(text("SELECT activities::text FROM activities UNION ALL SELECT linkedin_observed_key::text FROM linkedin_observed_key"))).scalars().all()
     assert not any(secret in row or "cousin" in row for row in dumped)
+
+
+async def test_a_sweep_with_list_connections_is_the_connections_read_and_list_sent_is_the_invitations(db_session):
+    rep = await rep_actor(db_session)
+    sent_step, connected_step = await _campaign_step(db_session, rep, "Dana"), await _campaign_step(db_session, rep, "Omar")
+    dana, omar = await _contact(db_session, sent_step), await _contact(db_session, connected_step)
+
+    await watching.sweep(db_session, rep.user_id, SweepBody.model_validate({"list": "sent", "read_at": WORKING.isoformat(), "invites": [{"linkedin_url": dana.linkedin_url}]}), WORKING)
+    await watching.sweep(db_session, rep.user_id, SweepBody.model_validate({"list": "connections", "read_at": WORKING.isoformat(), "invites": [{"linkedin_url": omar.linkedin_url, "name": "Omar Lee", "headline": "x", "connected_label": "Mon"}]}), WORKING)
+
+    assert await _confirmations(db_session) == [("connect", "connections"), ("connect", "sweep")] or sorted(await _confirmations(db_session)) == [("connect", "connections"), ("connect", "sweep")]
+    assert (await db_session.get(ProspectRecord, omar.id, populate_existing=True)).linkedin_status == "accepted"  # connected
+    assert (await db_session.get(ProspectRecord, dana.id, populate_existing=True)).linkedin_status != "accepted"  # pending only
+    stored = await send_settings.rep_of(db_session, rep.user_id)
+    assert (stored.sweep_received, stored.connections_received) == (1, 1)
+
+
+async def test_name_is_accepted_as_well_as_person_name_on_every_row_and_on_a_conversation(db_session):
+    rep = await rep_actor(db_session)
+    step = await _campaign_step(db_session, rep, "Dana")
+    contact = await _no_address(db_session, step, address=None)
+    await _acme(db_session, contact)
+    body = SweepBody.model_validate({"list": "sent", "read_at": WORKING.isoformat(), "invites": [{"linkedin_url": "https://www.linkedin.com/in/dana-lee-123", "name": "Dana Lee", "headline": "VP at Acme Payroll", "sent_days_ago": 1}]})
+
+    done = await watching.sweep(db_session, rep.user_id, body, WORKING)
+
+    assert (done.matched, done.confirmed) == (1, 1)
+    conversation = MonitorConversation.model_validate({"person_url": "https://www.linkedin.com/in/x", "person_url_kind": "public", "person_member_url": "https://www.linkedin.com/in/ACoAAB1234567890abcdef", "name": "Dana Lee", "headline": "Acme Payroll", "thread_url": THREAD, "messages": []})
+    assert conversation.person_name == "Dana Lee" and conversation.person_url_kind == "public"
+    event = ObservedEvent.model_validate({"kind": "connect_pending", "linkedin_url": "https://www.linkedin.com/in/x", "name": "Dana Lee"})
+    assert event.person_name == "Dana Lee"
+
+
+async def test_a_member_id_is_never_a_public_address_it_is_matched_by_name_and_company_and_never_saved(db_session):
+    from gtm.modules.linkedin_send.matcher import public_address
+
+    assert public_address("https://www.linkedin.com/in/ACoAAB1234567890abcdef") is None and public_address("https://www.linkedin.com/in/dana-lee", "member_id") is None
+    assert public_address("https://www.linkedin.com/in/dana-lee") == "https://www.linkedin.com/in/dana-lee"
+    rep = await rep_actor(db_session)
+    step = await _message_step(db_session, rep, "Dana")
+    contact = await _no_address(db_session, step, address=None)
+    await _acme(db_session, contact)
+    member = "https://www.linkedin.com/in/ACoAAB1234567890abcdef"
+
+    done = await watching.monitor(db_session, rep.user_id, MonitorBody(conversations=[MonitorConversation.model_validate({"person_url": member, "person_url_kind": "member_id", "name": "Dana Lee", "headline": "VP at Acme Payroll", "thread_url": THREAD, "new_sent": ["hi"]})]), WORKING)
+
+    assert (done.matched, done.cleared) == (1, 1) and await _status(db_session, step.id) == "sent"  # found by name and company
+    saved = await db_session.get(ProspectRecord, contact.id, populate_existing=True)
+    assert saved.linkedin_url is None and saved.linkedin_thread_url == THREAD  # the member id was not saved as their address
+    later = await watching.sweep(db_session, rep.user_id, SweepBody(read_at=WORKING.isoformat(), invites=[SweepInvite(linkedin_url="https://www.linkedin.com/in/dana-lee-123", person_name="Dana Lee", headline="Acme Payroll")]), WORKING)
+    assert later.matched == 0 and (await db_session.get(ProspectRecord, contact.id, populate_existing=True)).linkedin_url is None  # no open step left to match by name
+
+
+async def test_a_public_address_wins_over_a_member_id_and_replaces_a_stored_member_id_only_with_a_public_slug(db_session):
+    rep = await rep_actor(db_session)
+    step = await _campaign_step(db_session, rep, "Dana")
+    contact = await _no_address(db_session, step, address="https://www.linkedin.com/in/ACoAAB1234567890abcdef")  # a member id was stored
+    await _acme(db_session, contact)
+    other = await _campaign_step(db_session, rep, "Omar")
+    omar = await _contact(db_session, other)
+
+    both = MonitorConversation.model_validate({"person_url": omar.linkedin_url, "person_url_kind": "public", "person_member_url": "https://www.linkedin.com/in/ACoAAB1234567890abcdef", "name": "Someone Else", "headline": "x"})
+    assert (await watching.monitor(db_session, rep.user_id, MonitorBody(conversations=[both]), WORKING)).matched == 1  # the public address matched Omar, not the member id's name
+
+    await watching.sweep(db_session, rep.user_id, SweepBody(read_at=WORKING.isoformat(), invites=[SweepInvite(linkedin_url="https://www.linkedin.com/in/dana-lee-123", person_name="Dana Lee", headline="VP at Acme Payroll")]), WORKING)
+    assert (await db_session.get(ProspectRecord, contact.id, populate_existing=True)).linkedin_url == "https://www.linkedin.com/in/dana-lee-123"  # the stored member id was replaced by a real slug
+
+
+async def test_an_accepted_event_and_the_connections_list_for_the_same_step_count_it_once_in_either_order(db_session):
+    from gtm.modules.linkedin_send import events
+    from gtm.modules.linkedin_send.read_schemas import ConnectionRow, ConnectionsBody
+    from gtm.modules.linkedin_send.schemas import SendEvent
+
+    rep = await rep_actor(db_session)
+    first, second = await _campaign_step(db_session, rep, "Dana"), await _campaign_step(db_session, rep, "Omar")
+    dana, omar = await _contact(db_session, first), await _contact(db_session, second)
+
+    await events.take_in(db_session, rep.user_id, [SendEvent(type="accepted", linkedin_url=dana.linkedin_url, external_id="e1", at=WORKING.isoformat())], WORKING)
+    await watching.connections(db_session, rep.user_id, ConnectionsBody(read_at=WORKING.isoformat(), connections=[ConnectionRow(linkedin_url=dana.linkedin_url)]), WORKING)
+    await watching.connections(db_session, rep.user_id, ConnectionsBody(read_at=WORKING.isoformat(), connections=[ConnectionRow(linkedin_url=omar.linkedin_url)]), WORKING)
+    await events.take_in(db_session, rep.user_id, [SendEvent(type="accepted", linkedin_url=omar.linkedin_url, external_id="e2", at=WORKING.isoformat())], WORKING)
+    await watching.connections(db_session, rep.user_id, ConnectionsBody(read_at=WORKING.isoformat(), connections=[ConnectionRow(linkedin_url=omar.linkedin_url)]), WORKING)  # read again
+
+    assert sorted(await _confirmations(db_session)) == [("connect", "connections"), ("connect", "connections")]  # one each
+    for contact in (dana, omar):
+        link = (await db_session.execute(text("SELECT status FROM contact_linkedin_link WHERE contact_id = :id"), {"id": contact.id})).scalar_one()
+        assert link == "connected"  # it only moves forward: never back to pending
+        assert len(await _activities(db_session, contact.id)) == 1  # the one touch for the confirmed step

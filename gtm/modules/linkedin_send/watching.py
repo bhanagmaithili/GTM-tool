@@ -79,7 +79,7 @@ async def observed(session: AsyncSession, rep_id: uuid.UUID, body: ObservedBody,
 
 async def sweep(session: AsyncSession, rep_id: uuid.UUID, body: SweepBody, now: datetime) -> SweepResult:
     """Only the time and the counts are kept of the list itself."""
-    if (body.source or "") == "connections":  # a Connections read sent here: the same as the route made for it
+    if (body.source or "") == "connections" or (body.which or "") == "connections":  # a Connections read sent here: the same as the route made for it
         done = await connections(session, rep_id, ConnectionsBody(read_at=body.read_at, total=body.total, read_count=body.read_count, source=body.source, connections=[
             ConnectionRow(linkedin_url=invite.linkedin_url, person_name=invite.person_name, headline=invite.headline) for invite in body.invites]), now)  # fmt: skip
         return SweepResult(received=done.received, confirmed=done.confirmed, matched=done.matched, dropped=done.dropped, ignored=done.dropped)
@@ -139,10 +139,10 @@ async def monitor(session: AsyncSession, rep_id: uuid.UUID, body: MonitorBody, n
     rep.monitor_last_at = now
     rep.monitor_conversations = (rep.monitor_conversations or 0) + len(body.conversations)
     matcher = Matcher(session, rep_id)
-    await matcher.prime([conversation.person_url for conversation in body.conversations])
+    await matcher.prime([conversation.person_url for conversation in body.conversations], [conversation.person_url_kind for conversation in body.conversations])
     result = MonitorResult(received=len(body.conversations))
     for conversation in body.conversations:
-        found = await matcher.find(conversation.person_url, conversation.person_name, conversation.headline)
+        found = await matcher.find(conversation.person_url, conversation.person_name, conversation.headline, conversation.person_url_kind)
         if found is None:
             result.dropped += 1  # Not a prospect: nothing of it is written, kept or logged.
             rep.monitor_dropped = (rep.monitor_dropped or 0) + 1

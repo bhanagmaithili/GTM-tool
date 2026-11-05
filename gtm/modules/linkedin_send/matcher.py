@@ -32,10 +32,16 @@ def person_name(value: object) -> str:
     return " ".join(_NOT_WORD.sub(" ", plain).split())
 
 
-def public_address(url: str | None) -> str | None:
-    """The /in/ address in a form to keep, or None for anything else (a Sales Navigator lead, a company, a search)."""
+_MEMBER_ID = re.compile(r"^/in/ac[owa][a-z0-9_-]{12,}$")
+
+
+def public_address(url: str | None, kind: str | None = None) -> str | None:
+    """The public /in/ address in a form to keep, or None for anything else: a Sales Navigator lead, a company, a search, or a member id
+    (/in/ACo..., or marked member_id), which is not a public address and is never matched by or saved."""
     key = person_key(url)
-    return f"https://www.linkedin.com{key}" if key and key.startswith("/in/") else None
+    if not key or not key.startswith("/in/") or (kind or "").lower() == "member_id" or _MEMBER_ID.match(key):
+        return None
+    return f"https://www.linkedin.com{key}"
 
 
 class Matcher:
@@ -47,8 +53,9 @@ class Matcher:
         self._by_name: dict[str, list[tuple[uuid.UUID, str, str | None]]] | None = None
         self.by_name = 0
 
-    async def prime(self, urls: list[str | None]) -> None:
-        keys = {key for url in urls if (key := person_key(url))}
+    async def prime(self, urls: list[str | None], kinds: list[str | None] | None = None) -> None:
+        kinds = kinds or [None] * len(urls)
+        keys = {key for url, kind in zip(urls, kinds, strict=False) if (address := public_address(url, kind)) and (key := person_key(address))}
         self._by_address = {key: hit.id for key, hit in (await contacts_by_person(self.session, keys)).items()}
 
     async def _open_steps(self) -> dict[str, list[tuple[uuid.UUID, str, str | None]]]:
@@ -61,14 +68,15 @@ class Matcher:
             )).all()  # fmt: skip
             self._by_name = defaultdict(list)
             for contact_id, first, last, linkedin_url, company in rows:
-                usable = (person_key(linkedin_url) or "").startswith("/in/")
+                usable = public_address(linkedin_url) is not None
                 if not usable:  # a prospect with an /in/ address of their own is matched by it, never by name
                     self._by_name[person_name(f"{first or ''} {last or ''}")].append((contact_id, normalize_name(company), linkedin_url))
         return self._by_name
 
-    async def find(self, url: str | None, name: str | None, headline: str | None) -> uuid.UUID | None:
-        """The prospect this row is, or None."""
-        found = self._by_address.get(person_key(url) or "")
+    async def find(self, url: str | None, name: str | None, headline: str | None, kind: str | None = None) -> uuid.UUID | None:
+        """The prospect this row is, or None. A public address first; a member id is never matched by, only the name and company."""
+        address = public_address(url, kind)
+        found = self._by_address.get(person_key(address) or "") if address else None
         if found is not None:
             return found
         who = person_name(name)
@@ -79,9 +87,8 @@ class Matcher:
         if len(candidates) != 1:
             return None  # none, or more than one: a wrong person would be worse than none
         (contact_id,) = candidates
-        address = public_address(url)
         contact = await self.session.get(ProspectRecord, contact_id)
-        if address is not None and contact is not None and not (person_key(contact.linkedin_url) or "").startswith("/in/"):
+        if address is not None and contact is not None and public_address(contact.linkedin_url) is None:
             contact.linkedin_url = address
             self._by_address[person_key(address) or ""] = contact_id
         self.by_name += 1
