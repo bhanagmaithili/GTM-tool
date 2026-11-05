@@ -2400,7 +2400,8 @@ async def re_enrich_contact_service(contact_id: UUID, session: AsyncSession) -> 
         contact.persona_type = await classify_contact_persona(
             contact.title or "", contact.seniority, company_ctx
         )
-        contact.persona = _canonical_persona(contact.persona, contact.persona_type)
+        # No persona type means finance, which isn't a persona we target (gtm.modules.prospects.persona.NOT_A_PERSONA).
+        contact.persona = _canonical_persona(contact.persona, contact.persona_type) if contact.persona_type else "unknown"
     except Exception as e:
         logger.error("Persona classification failed for %s: %s", contact_id, safe_error_message(e))
 

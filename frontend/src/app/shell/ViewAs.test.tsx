@@ -10,6 +10,8 @@ import { ViewAsChip } from "./ViewAs";
 const impersonate = vi.hoisted(() => vi.fn());
 const stopImpersonating = vi.hoisted(() => vi.fn());
 const auth = vi.hoisted(() => ({ realUser: { id: "me", role: "admin" } as { id: string; role: string }, impersonatedUser: null as { id: string; name: string } | null }));
+const meNow = vi.hoisted(() => ({ data: undefined as { view_only: boolean } | undefined }));
+vi.mock("@/shared/session/me", () => ({ useMe: () => meNow }));
 vi.mock("@/shared/session/auth", () => ({
   useAuth: () => ({ realUser: auth.realUser, impersonatedUser: auth.impersonatedUser, isImpersonating: Boolean(auth.impersonatedUser), impersonate, stopImpersonating }),
 }));
@@ -96,6 +98,15 @@ describe("the Viewing chip", () => {
 
     await userEvent.click(screen.getByRole("button", { name: /Sam Rep/ }));
     expect(impersonate).toHaveBeenCalledWith("u2", "");
+  });
+
+  it("says you can edit while viewing as someone only when the server lets you (Rakesh)", () => {
+    auth.realUser = { id: "me", role: "superadmin" };
+    auth.impersonatedUser = { id: "u2", name: "Sam Rep" };
+    meNow.data = { view_only: false };
+    show();
+    expect(chip()).toHaveTextContent("Viewing: Sam Rep · can edit");
+    meNow.data = undefined;
   });
 
   it("names who you're viewing as, and goes back or on to someone else from there", async () => {

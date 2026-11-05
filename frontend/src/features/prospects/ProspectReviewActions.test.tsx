@@ -8,7 +8,7 @@ import { TooltipProvider } from "@/shared/ui";
 import { ProspectReviewActions } from "./ProspectReviewActions";
 
 vi.mock("@/shared/api/generated/prospects/prospects", () => ({ reviewProspect: vi.fn() }));
-const me = vi.hoisted(() => ({ current: { id: "u-sdr", is_admin: false, capabilities: [] as string[], impersonated_by: null as string | null } }));
+const me = vi.hoisted(() => ({ current: { id: "u-sdr", is_admin: false, capabilities: [] as string[], impersonated_by: null as string | null, view_only: false } }));
 vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: me.current }) }));
 
 function Where() {
@@ -34,7 +34,7 @@ function renderInRow(props: { sdrId?: string | null; ownerId?: string | null } =
 describe("ProspectReviewActions", () => {
   beforeEach(() => {
     vi.mocked(reviewProspect).mockReset().mockResolvedValue({ detail: "Approved" } as never);
-    me.current = { id: "u-sdr", is_admin: false, capabilities: [], impersonated_by: null };
+    me.current = { id: "u-sdr", is_admin: false, capabilities: [], impersonated_by: null, view_only: false };
   });
 
   it("saves the decision and stays on the list, though the row is a link", async () => {
@@ -69,7 +69,7 @@ describe("ProspectReviewActions", () => {
   });
 
   it("doesn't offer them to someone viewing as a teammate", () => {
-    me.current = { ...me.current, impersonated_by: "admin" };
+    me.current = { ...me.current, impersonated_by: "admin", view_only: true };
     renderInRow();
     expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
   });

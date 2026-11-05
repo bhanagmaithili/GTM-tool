@@ -62,8 +62,8 @@ export function DealRecord({ deal, options, team, me, back, panel }: Props) {
   const [emailId, setEmailId] = useState<string | null>(null);
   const save = useDealPatch(deal.id);
   // The whole team works the whole pipeline; view-as is read-only.
-  const canEdit = Boolean(me && !me.impersonated_by);
-  const isAdmin = Boolean(me?.is_admin && !me.impersonated_by);
+  const canEdit = Boolean(me && !me.view_only);
+  const isAdmin = Boolean(me?.is_admin && !me.view_only);
   const remove = useMutation({
     mutationFn: () => deleteDeal(deal.id),
     onSuccess: () => {

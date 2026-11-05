@@ -8,6 +8,7 @@ from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String, Tex
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
+from gtm.modules.prospects import phones
 from gtm.platform.db import Base
 
 
@@ -108,3 +109,7 @@ class ProspectRecord(Base):
     @property
     def name(self) -> str:
         return f"{self.first_name or ''} {self.last_name or ''}".strip()
+
+
+# Numbers go in E.164 as they're saved (Rakesh, 4 Nov).
+phones.listen(ProspectRecord)

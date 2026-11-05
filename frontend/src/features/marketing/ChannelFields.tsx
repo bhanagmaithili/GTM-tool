@@ -22,7 +22,7 @@ export function ChannelFields({ value, onChange, channels, events, invalid, labe
   const { data: me } = useMe();
   const refreshOnReturn = useRefreshChannelsOnReturn();
   // Anyone signed in edits the channels and their options (as in main), in Settings; the link opens it beside the form.
-  const editLink = me && !me.impersonated_by ? (
+  const editLink = me && !me.view_only ? (
     <Link to={CHANNELS_SETTINGS} target="_blank" rel="noreferrer" onClick={refreshOnReturn} className="text-accent hover:underline">
       Edit channels and their options
     </Link>

@@ -69,7 +69,7 @@ function ProspectRecord({ prospect, options, team, me, back }: RecordProps) {
     channel === "linkedin" ? reach.linkedin({ prospectId: prospect.id, name: prospect.name, taskId, initial }) : setTouch({ channel, taskId, initial });
   const save = useProspectPatch(prospect);
   const canCall = canLogCall(me, prospect);
-  const canAct = Boolean(me && !me.impersonated_by && (me.is_admin || isRep(me)));
+  const canAct = Boolean(me && !me.view_only && (me.is_admin || isRep(me)));
   const actions = useProspectActions(prospect, { onNewDeal: () => setConverting(true), back: back.to });
 
   const canEdit = canEditProspect(me, prospect);

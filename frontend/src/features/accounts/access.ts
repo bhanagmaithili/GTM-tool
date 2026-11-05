@@ -3,7 +3,7 @@ import { isMarketingAccount, isMarketingRole } from "@/shared/session/marketing"
 
 type Account = Pick<AccountListItem, "owner" | "sdr" | "lead_origin" | "shared"> & Partial<Pick<AccountDetail, "marketing_owner" | "marketing_sdr">>;
 
-const acting = (me: MeRead | undefined): me is MeRead => Boolean(me && !me.impersonated_by);
+const acting = (me: MeRead | undefined): me is MeRead => Boolean(me && !me.view_only);
 
 /**
  * The server's rule: the account's AE or SDR (a shared account's marketing AE or SDR too), an admin, or the marketing

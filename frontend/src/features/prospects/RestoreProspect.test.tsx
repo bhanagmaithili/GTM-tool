@@ -6,7 +6,7 @@ import { restoreProspects } from "@/shared/api/generated/prospects/prospects";
 import { RestoreProspect } from "./RestoreProspect";
 
 vi.mock("@/shared/api/generated/prospects/prospects", () => ({ restoreProspects: vi.fn() }));
-const me = vi.hoisted(() => ({ current: { id: "u-admin", is_admin: true, capabilities: [] as string[], impersonated_by: null as string | null } }));
+const me = vi.hoisted(() => ({ current: { id: "u-admin", is_admin: true, capabilities: [] as string[], impersonated_by: null as string | null, view_only: false } }));
 vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: me.current }) }));
 
 function renderIt() {
@@ -20,7 +20,7 @@ function renderIt() {
 describe("RestoreProspect", () => {
   beforeEach(() => {
     vi.mocked(restoreProspects).mockReset().mockResolvedValue({ restored: 1, skipped: [], waiting_on_verdict: [] } as never);
-    me.current = { id: "u-admin", is_admin: true, capabilities: [], impersonated_by: null };
+    me.current = { id: "u-admin", is_admin: true, capabilities: [], impersonated_by: null, view_only: false };
   });
 
   it("asks first, then restores with the reason given", async () => {
@@ -34,11 +34,11 @@ describe("RestoreProspect", () => {
   });
 
   it("is for admins only, and not while viewing as someone", () => {
-    me.current = { id: "u-ae", is_admin: false, capabilities: ["review_sales_sourcing"], impersonated_by: null };
+    me.current = { id: "u-ae", is_admin: false, capabilities: ["review_sales_sourcing"], impersonated_by: null, view_only: false };
     const { unmount } = renderIt();
     expect(screen.queryByRole("button", { name: "Restore" })).toBeNull();
     unmount();
-    me.current = { id: "u-admin", is_admin: true, capabilities: [], impersonated_by: "u-other" };
+    me.current = { id: "u-admin", is_admin: true, capabilities: [], impersonated_by: "u-other", view_only: true };
     renderIt();
     expect(screen.queryByRole("button", { name: "Restore" })).toBeNull();
   });

@@ -13,6 +13,7 @@ class MeRead(BaseModel):
     role: str
     is_admin: bool
     impersonated_by: uuid.UUID | None
+    view_only: bool = Field(False, description="Viewing as someone without leave to change things as them: every write is refused.")
     capabilities: list[str]
     personal_capabilities: list[str] = []
     flags: list[str]

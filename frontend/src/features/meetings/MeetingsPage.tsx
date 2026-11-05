@@ -37,7 +37,7 @@ export function MeetingsPage() {
   const { data: dealOptions } = useGetDealOptions({ query: { staleTime: FIVE_MINUTES } });
   const { data: team } = useListTeamMembers({ query: { staleTime: FIVE_MINUTES } });
   const actions = useMeetingActions();
-  const canAct = Boolean(me && !me.impersonated_by);
+  const canAct = Boolean(me && !me.view_only);
   const stageLabel = (stage: string | null) => (stage ? (dealOptions?.stages.find((s) => s.id === stage)?.label ?? humanize(stage)) : null);
   const d = meetings.data;
   // Below one page the pagination hides, so a page past the end would be stuck empty.

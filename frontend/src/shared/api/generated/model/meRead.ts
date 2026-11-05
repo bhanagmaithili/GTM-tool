@@ -18,6 +18,8 @@ export interface MeRead {
   name: string;
   personal_capabilities?: string[];
   role: string;
+  /** Viewing as someone without leave to change things as them: every write is refused. */
+  view_only?: boolean;
   /** Where you can work: sales, and partner with Partnerships (spec 46.1). */
   workspaces?: string[];
 }

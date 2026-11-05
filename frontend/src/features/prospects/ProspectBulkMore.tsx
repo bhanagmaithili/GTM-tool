@@ -35,7 +35,7 @@ export function ProspectBulkMore({ selection, options, me, marketing = false }: 
   const [followUp, setFollowUp] = useState(() => defaultFollowUp(10));
   const [note, setNote] = useState("Follow-up");
   const [event, setEvent] = useState("");
-  const canDelete = Boolean(me && !me.impersonated_by && (me.is_admin || me.role === "ae" || me.role === "sdr")) || adminHere(me, marketing);
+  const canDelete = Boolean(me && !me.view_only && (me.is_admin || me.role === "ae" || me.role === "sdr")) || adminHere(me, marketing);
 
   const run = async (work: (ids: string[]) => Promise<string>) => {
     setBusy(true);

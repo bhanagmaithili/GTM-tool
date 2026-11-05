@@ -17,7 +17,7 @@ function Permission({ granted, what }: { granted?: boolean; what: string }) {
 /** What Zippy may do with your Google account, and the Drive folders it reads. */
 export function ZippySection({ me }: SectionProps) {
   const queryClient = useQueryClient();
-  const isAdmin = me.is_admin && !me.impersonated_by;
+  const isAdmin = me.is_admin && !me.view_only;
   const status = useQuery({ queryKey: ["settings-personal-sync"], queryFn: personalSync });
   const sync = status.data;
   const ready = Boolean(sync?.connected && sync.has_drive_scope);

@@ -33,7 +33,7 @@ export function AccountDeals({ account }: { account: { id: string; name: string 
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-fg-muted">{deals.data ? `${formatNumber(count)} deal${count === 1 ? "" : "s"} at ${account.name}` : " "}</p>
-        {me && !me.impersonated_by ? (
+        {me && !me.view_only ? (
           <Button size="sm" variant="primary" onClick={() => setCreating(true)}>
             <Plus /> New deal
           </Button>

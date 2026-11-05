@@ -6,6 +6,7 @@ import { useListTeamMembers } from "@/shared/api/generated/team/team";
 import { isApiError } from "@/shared/api/http";
 import { cn } from "@/shared/lib/cn";
 import { useAuth } from "@/shared/session/auth";
+import { useMe } from "@/shared/session/me";
 import { Avatar, EmptyState, Input, Popover, PopoverContent, PopoverTrigger, SearchInput, Skeleton, toast } from "@/shared/ui";
 import { isAdminRole, isOwner, roleLabel } from "@/shared/session/roles";
 
@@ -18,6 +19,7 @@ export function ViewAsChip() {
   const [query, setQuery] = useState("");
   const [pending, setPending] = useState<string | null>(null);
   const [reason, setReason] = useState("");
+  const me = useMe().data;
   // A link to someone's day shows only that day and starts nothing, because a session would flip every tab of this browser to read-only.
   const linkedId = !isImpersonating && pathname === "/my-day" ? params.get("person") : null;
   const canView = isAdminRole(realUser?.role);
@@ -30,6 +32,8 @@ export function ViewAsChip() {
   const monitor = isOwner(realUser?.role);
   const explained = monitor || reason.trim().length >= 3;
   const readOnly = isImpersonating || Boolean(linkedId && linkedId !== realUser?.id);
+  // Only someone given "change things while viewing as" (Rakesh) can; each change goes in the access log.
+  const editing = isImpersonating && me?.view_only === false;
   const needle = query.trim().toLowerCase();
   const matches = (people.data ?? [])
     .filter((person) => person.id !== realUser?.id && person.id !== impersonatedUser?.id && person.role !== "agency" && (!isOwner(person.role) || monitor))
@@ -65,7 +69,7 @@ export function ViewAsChip() {
               <span className="flex min-w-0">
                 <span className="shrink-0 whitespace-pre">Viewing: </span>
                 <strong className={cn("min-w-0 truncate font-semibold", !isImpersonating && "text-fg")}>{viewing}</strong>
-                {readOnly ? <span className="shrink-0 whitespace-pre"> · read-only</span> : null}
+                {readOnly ? <span className="shrink-0 whitespace-pre">{editing ? " · can edit" : " · read-only"}</span> : null}
               </span>
               <ChevronDown aria-hidden className="size-3 shrink-0" />
             </button>

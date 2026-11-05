@@ -13,7 +13,7 @@ export function RestoreProspect({ prospectId, name }: { prospectId: string; name
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
-  if (!me || me.impersonated_by || !me.is_admin) return null;
+  if (!me || me.view_only || !me.is_admin) return null;
   const restore = async () => {
     setBusy(true);
     try {

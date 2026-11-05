@@ -80,7 +80,7 @@ export function FieldsSection({ me, canEdit }: SectionProps) {
       </Card>
       {selected ? (
         // A field open to everyone (the marketing channels), or to a capability's holders (Partnerships' tags), is editable by them as themselves.
-        <FieldEditor key={keyOf(selected)} field={selected} canEdit={canEdit || ((selected.anyone_edits || mayEditWith(selected.edit_capability)) && !me.impersonated_by)} canReset={canEdit} />
+        <FieldEditor key={keyOf(selected)} field={selected} canEdit={canEdit || ((selected.anyone_edits || mayEditWith(selected.edit_capability)) && !me.view_only)} canReset={canEdit} />
       ) : (
         <EmptyState title="Pick a field" description="Choose a field on the left to see its options." />
       )}

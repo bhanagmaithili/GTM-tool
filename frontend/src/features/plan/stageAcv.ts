@@ -35,7 +35,7 @@ export function startingAcv(deal: AcvDeal): AcvDraft {
 
 /** Admins and the Head of Sales record it any time, the deal's AE while it's open. View-as is read-only. */
 export function acvRecorder(me: MeRead | undefined, deal: AcvDeal): { allowed: boolean; manager: boolean } {
-  if (!me || me.impersonated_by) return { allowed: false, manager: false };
+  if (!me || me.view_only) return { allowed: false, manager: false };
   const manager = me.is_admin || me.capabilities.includes("manage_plan");
   return { allowed: manager || deal.owner?.id === me.id, manager };
 }

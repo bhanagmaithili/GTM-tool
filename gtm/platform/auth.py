@@ -1,8 +1,9 @@
 """Authentication for /api/v2.
 
 Accepts the same signed tokens the legacy app issues, with the same rules:
-deactivated users are refused, and "view as" (impersonation) is read-only and
-ends as soon as the admin behind it stops being an active admin.
+deactivated users are refused, and "view as" (impersonation) is read-only, unless the
+admin behind it holds ``view_as_write`` (gtm.platform.view_as), and ends as soon as they
+stop being an active admin.
 """
 from __future__ import annotations
 
@@ -13,6 +14,7 @@ from typing import Annotated, Any
 import jwt
 from fastapi import Depends, Request
 
+from gtm.platform import view_as
 from gtm.platform.config import get_settings
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Forbidden, Unauthorized
@@ -66,7 +68,7 @@ async def _actor_of(request: Request, session: DbSession, *, write_while_viewing
     impersonator_id = _as_uuid(claims["imp_by"]) if claims.get("imp_by") else None
     if user_id is None or (claims.get("imp_by") and impersonator_id is None):
         raise Unauthorized("Your session isn't valid. Sign in again.")
-    if impersonator_id and request.method not in SAFE_METHODS and not write_while_viewing_as:
+    if impersonator_id and request.method not in SAFE_METHODS and not write_while_viewing_as and not await view_as.may_write(session, impersonator_id):
         raise Forbidden("You're viewing as another user. Switch back to your own account to make changes.")
 
     user = await session.get(UserRecord, user_id)

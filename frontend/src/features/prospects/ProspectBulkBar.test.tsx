@@ -31,7 +31,7 @@ describe("the bulk bar", () => {
   });
 
   it("isn't offered while viewing as someone", () => {
-    render(<ProspectBulkBar selection={selection} options={undefined} team={undefined} me={{ ...ae, impersonated_by: "u2" } as MeRead} />);
+    render(<ProspectBulkBar selection={selection} options={undefined} team={undefined} me={{ ...ae, impersonated_by: "u2", view_only: true } as MeRead} />);
 
     expect(screen.queryByRole("button", { name: "Add to a sequence" })).not.toBeInTheDocument();
   });

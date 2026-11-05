@@ -7,7 +7,7 @@ import type { MeRead } from "@/shared/api/generated/model";
  * every write the same way; view-as stays read-only.
  */
 
-type Person = Pick<MeRead, "id" | "role" | "is_admin" | "impersonated_by">;
+type Person = Pick<MeRead, "id" | "role" | "is_admin" | "view_only">;
 
 export function isMarketingRole(me: Pick<MeRead, "role"> | null | undefined): boolean {
   return me?.role === "marketing";
@@ -15,7 +15,7 @@ export function isMarketingRole(me: Pick<MeRead, "role"> | null | undefined): bo
 
 /** Admin-level rights here: admins anywhere, the marketing role only inside Marketing Inbound. */
 export function adminHere(me: Person | null | undefined, inMarketingInbound: boolean): boolean {
-  return Boolean(me && !me.impersonated_by && (me.is_admin || (inMarketingInbound && isMarketingRole(me))));
+  return Boolean(me && !me.view_only && (me.is_admin || (inMarketingInbound && isMarketingRole(me))));
 }
 
 /** A Marketing Inbound account: marketing-only, or a regular account shared into it. */

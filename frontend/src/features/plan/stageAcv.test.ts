@@ -38,6 +38,6 @@ describe("first-year ACV on a stage move", () => {
     expect(checkAcv(deal(), sdr, startingAcv(deal())).blocked).toContain("Head of Sales");
     expect(checkAcv(deal({ first_year_acv: 120000 }), sdr, startingAcv(deal())).ready).toBe(true);
     expect(acvRecorder(me({ id: "head", capabilities: ["manage_plan"] }), deal())).toEqual({ allowed: true, manager: true });
-    expect(acvRecorder(me({ impersonated_by: "admin1" }), deal()).allowed).toBe(false);
+    expect(acvRecorder(me({ impersonated_by: "admin1", view_only: true }), deal()).allowed).toBe(false);
   });
 });

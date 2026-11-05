@@ -74,7 +74,7 @@ export function AccountsPage() {
   const [statusFor, setStatusFor] = useState<AccountListItem | null>(null);
   const [exporting, setExporting] = useState(false);
   const [showKeys, setShowKeys] = useState(false);
-  const isAdmin = Boolean(me?.is_admin && !me.impersonated_by);
+  const isAdmin = Boolean(me?.is_admin && !me.view_only);
   const marketing = state.origin === "marketing";
   // The marketing role works Marketing Inbound's list with an admin's tools, and only there.
   const manages = adminHere(me, marketing);
@@ -181,7 +181,7 @@ export function AccountsPage() {
         }
       />
       <ViewTabs views={views} counts={counts} active={state.view} edited={edited} onPick={pickView} onReset={resetView} dataIssues={isAdmin && reviewer}>
-        <AccountSavedViews views={saved.views} activeId={savedActiveId} onOpen={openSaved} onSave={saveCurrent} onDelete={saved.remove} offerSave={offerSave} readOnly={Boolean(me?.impersonated_by)} />
+        <AccountSavedViews views={saved.views} activeId={savedActiveId} onOpen={openSaved} onSave={saveCurrent} onDelete={saved.remove} offerSave={offerSave} readOnly={Boolean(me?.view_only)} />
       </ViewTabs>
       <AccountsToolbar state={state} update={update} reset={resetView} hasFilters={edited} options={options} summary={summary.data} team={team} marketing={persona === "marketing"} />
       <AccountStats

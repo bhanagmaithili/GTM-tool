@@ -60,7 +60,7 @@ export function AccountFit({ accountId }: { accountId: string }) {
           Set verdict
         </Button>
       ) : null}
-      {state.not_a_fit && me?.is_admin && !me.impersonated_by ? (
+      {state.not_a_fit && me?.is_admin && !me.view_only ? (
         <Button size="sm" loading={busy} onClick={() => void act(async () => `Not a fit undone. ${(await undoAccountNotAFit(accountId)).prospects_restored} prospects came back.`)}>
           Undo Not a fit
         </Button>

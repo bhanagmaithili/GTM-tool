@@ -12,7 +12,7 @@ export function FindEmail({ prospectId, status }: { prospectId: string; status: 
   const queryClient = useQueryClient();
   const { data: me } = useMe();
   const [busy, setBusy] = useState(false);
-  const canFind = Boolean(me && !me.impersonated_by && (me.is_admin || me.role === "ae" || me.role === "sdr"));
+  const canFind = Boolean(me && !me.view_only && (me.is_admin || me.role === "ae" || me.role === "sdr"));
   const find = async () => {
     setBusy(true);
     try {

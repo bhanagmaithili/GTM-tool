@@ -96,7 +96,7 @@ export function AcceptLeadDialog({ lead, admin, onClose, onDone }: { lead: Inbou
           territory: choice.territory,
         });
         // A sales (maybe shared) account's own owners are the sourcing team's: the marketing role leaves them be.
-        await assignOwner(choice, accountId, created.id, setsAccountOwner(path, Boolean(me?.is_admin && !me.impersonated_by)));
+        await assignOwner(choice, accountId, created.id, setsAccountOwner(path, Boolean(me?.is_admin && !me.view_only)));
       }
       toast.success(status === "duplicate" ? "Marked as a duplicate" : `${leadName(lead)} is now a prospect`);
       onDone();

@@ -164,11 +164,16 @@ async def summarize_company(
 
 async def classify_contact_persona(
     title: str, seniority: str | None, company_context: str | None
-) -> str:
+) -> str | None:
     """
     Use Claude to classify a contact into: champion | buyer | evaluator | blocker.
-    Falls back to rule-based if API unavailable.
+    Falls back to rule-based if API unavailable. None for finance, which isn't a
+    persona we target (gtm.modules.prospects.persona.NOT_A_PERSONA).
     """
+    from gtm.modules.prospects.persona import is_not_a_persona
+
+    if is_not_a_persona(title):
+        return None
     if not settings.claude_api_key:
         return _rule_based_persona(title, seniority)
 
@@ -184,7 +189,7 @@ async def classify_contact_persona(
                     "Classify this B2B contact into exactly one role for a SaaS implementation sale. "
                     "Respond with ONLY one word: champion, buyer, evaluator, or blocker.\n"
                     "- champion: HR/People leaders who own the problem Beacon solves\n"
-                    "- buyer: C-suite/VPs who control budget (CEO, CFO, COO)\n"
+                    "- buyer: C-suite/VPs who control budget (CEO, COO)\n"
                     "- evaluator: Technical leaders who assess feasibility (CTO, VP Eng)\n"
                     "- blocker: Procurement, legal, or incumbents who may resist"
                 ),
@@ -202,7 +207,7 @@ async def classify_contact_persona(
 def _rule_based_persona(title: str, seniority: str | None) -> str:
     """Quick rule-based persona classification fallback."""
     title_lower = (title or "").lower()
-    if any(k in title_lower for k in ["ceo", "cfo", "coo", "president", "founder", "vp finance"]):
+    if any(k in title_lower for k in ["ceo", "coo", "president", "founder"]):
         return "buyer"
     if any(k in title_lower for k in ["chro", "vp hr", "head of people", "hr director", "people"]):
         return "champion"
