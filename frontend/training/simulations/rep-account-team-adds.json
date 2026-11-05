@@ -1,0 +1,49 @@
+{
+  "id": "rep-account-team-adds",
+  "title": "Adding people as the account's AE or SDR",
+  "personas": [
+    "ae",
+    "sdr"
+  ],
+  "feature": "prospects",
+  "spec_sections": [
+    "5 Nov"
+  ],
+  "release": "v4.46-acct-team",
+  "version": "v4.46-acct-team",
+  "duration_min": 2,
+  "sandbox": "prospects_v1",
+  "routes": [
+    "/prospects"
+  ],
+  "summary": "The account's own AE and SDR aren't held back by a teammate's earlier outreach, and can add someone past a no with a reason that is logged.",
+  "learned": [
+    "Who isn't held back by a teammate",
+    "What the account's AE or SDR can go past",
+    "What can never be gone past"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/prospects",
+      "target": "prospects-views",
+      "text": "If you're the AE or SDR on an account, \"Contacted by a teammate\" no longer holds your people back when you add them to a sequence. It only counts real outreach (an unanswered call doesn't). A deal on the account at demo done or later still holds them.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "You can also add someone past a do not contact, an opt-out, not interested, already replied or a booked meeting. The window shows what was recorded, such as \"Marked do not contact on 12 Oct: Opted out by replying\", and asks why.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "text": "Your reason goes on their timeline and in the access log with your name and what they opted out of. It only lets them join a reviewed campaign: every email still waits for a rep's approval, and a new reply stops the campaign.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "text": "Nobody can go past a bounced address, a finance title or a deleted account.",
+      "action": "next"
+    }
+  ]
+}
