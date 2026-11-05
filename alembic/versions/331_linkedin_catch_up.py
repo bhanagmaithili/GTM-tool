@@ -1,7 +1,7 @@
 """LinkedIn catch-up for Watchtower 0.3.9: what a rep's reads brought in, and a key so the same message is never counted twice (Rakesh, 5 Nov).
 
 Revision ID: 331
-Revises: 327
+Revises: 329
 Create Date: 2026-11-05
 
 * linkedin_observed_key: a hash of rep, person, direction, label and the message, so a conversation re-read (or a catch-up sent twice) adds
@@ -13,7 +13,7 @@ from alembic import op
 from sqlalchemy.dialects.postgresql import UUID
 
 revision = "331"
-down_revision = "327"
+down_revision = "329"
 branch_labels = None
 depends_on = None
 
