@@ -78,7 +78,7 @@ async def _reads_right(session: AsyncSession, draft: OutreachDraftRecord, now: d
     return None
 
 
-async def _approve(session: AsyncSession, actor: Actor, draft: OutreachDraftRecord, now: datetime, *, marked_by_rep: bool = False, by_hand: bool = False) -> None:
+async def _approve(session: AsyncSession, actor: Actor, draft: OutreachDraftRecord, now: datetime, *, marked_by_rep: bool = False) -> None:
     draft.status, draft.approved_by, draft.approved_at = "approved", actor.user_id, now
     delivery.clear(draft, now)
     draft.opened_at = draft.opened_at or now
@@ -87,8 +87,7 @@ async def _approve(session: AsyncSession, actor: Actor, draft: OutreachDraftReco
     # Approving is theirs to do, but it never sends to a Not a fit account or a rejected person: the card says so in Needs you.
     if await fit_hold.hold_if_due(session, draft, now):
         return
-    if not by_hand:
-        await linkedin_queue.on_approved(session, draft, actor.user_id, now, marked_by_rep=marked_by_rep)
+    await linkedin_queue.on_approved(session, draft, actor.user_id, now, marked_by_rep=marked_by_rep)
 
 
 async def _not_with_watchtower(session: AsyncSession, draft_id: uuid.UUID, now: datetime) -> None:
@@ -245,6 +244,8 @@ async def mark_sent(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, no
 
     With LinkedIn checking on (linkedin_send/verify.py), a LinkedIn step instead waits for Watchtower to find it first."""
     draft, _ = await _draft(session, actor, draft_id)
+    if draft.channel in LINKEDIN_CHANNELS and (held := await fit_hold.note_of(session, draft.enrollment_id)):
+        raise Unprocessable(held)  # Not a fit or rejected: nothing goes to them, so it can't be marked sent either.
     personal_email = draft.channel == "email" and draft.send_via == sender.PERSONAL
     if draft.channel not in LINKEDIN_CHANNELS and not personal_email:
         raise Unprocessable("Only a step sent by hand is marked sent.")
@@ -271,35 +272,6 @@ async def mark_sent(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, no
     if run is not None:
         run.activity_id = activity_id
         await engine.advance(session, run, status="done", outcome="sent", at=now)
-    await session.commit()
-
-
-BY_HAND_NOTE = "You're sending this from your own LinkedIn. Mark it sent once it's gone."
-
-
-async def send_linkedin_by_hand(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, now: datetime) -> None:
-    """Send manually on a LinkedIn step (4 Nov 2026): the rep sends it from their own LinkedIn, so Watchtower leaves it alone.
-    Waiting for review, it's approved as it stands, with the usual checks; waiting for Watchtower, it comes off its queue. Mark sent finishes it."""
-    draft, _ = await _draft(session, actor, draft_id)
-    if draft.channel not in LINKEDIN_CHANNELS:
-        raise Unprocessable("Only a LinkedIn step is sent by hand here.")
-    contact = await session.get(ProspectRecord, draft.contact_id)
-    if contact is None or not (contact.linkedin_url or "").strip():
-        raise Unprocessable("They have no LinkedIn profile on file. Add it to their record first.")
-    if note := await fit_hold.note_of(session, draft.enrollment_id):
-        raise Unprocessable(note)  # Not a fit or rejected: nothing goes to them, by hand either.
-    if draft.status == "draft":
-        if why := _approvable(draft, contact):
-            raise Unprocessable(why)
-        await _approve(session, actor, draft, now, by_hand=True)
-        if draft.status == "held":
-            await session.commit()
-            raise Unprocessable(draft.hold_reason or "It's held, so it doesn't go.")
-    elif draft.status == "approved":
-        await _not_with_watchtower(session, draft.id, now)
-    else:
-        raise Unprocessable("It's already gone, or isn't waiting to go.")
-    draft.send_note, draft.updated_at = BY_HAND_NOTE, now
     await session.commit()
 
 

@@ -9,8 +9,8 @@
   "spec_sections": [
     "49"
   ],
-  "release": "v4.30-verify",
-  "version": "v4.30-verify",
+  "release": "v4.38-open-link",
+  "version": "v4.38-open-link",
   "duration_min": 2,
   "sandbox": "linkedin_verify_v1",
   "routes": [
@@ -58,7 +58,7 @@
     },
     {
       "id": "s5",
-      "text": "If Watchtower can't find it, or can't check, the card comes back to Review & send with why: send it, or skip it. If it hasn't checked within 3 working days, the card comes back too. The check never sends anything.",
+      "text": "If Watchtower can't find it on LinkedIn, the card comes back to Review & send with why. If it doesn't answer within 48 hours, the step counts as sent on your word, and that's what goes on the timeline. The check never sends anything.",
       "action": "next"
     }
   ]

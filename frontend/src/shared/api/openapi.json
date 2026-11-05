@@ -68447,43 +68447,6 @@
         ]
       }
     },
-    "/api/v2/outreach/drafts/{draft_id}/send-linkedin-by-hand": {
-      "post": {
-        "description": "Send manually: the rep sends this LinkedIn step from their own LinkedIn, so Watchtower doesn't. Mark sent finishes it.",
-        "operationId": "send_outreach_linkedin_by_hand",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "draft_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Draft Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Send Outreach Linkedin By Hand",
-        "tags": [
-          "outreach"
-        ]
-      }
-    },
     "/api/v2/outreach/drafts/{draft_id}/send-manually": {
       "post": {
         "description": "Open Gmail with it filled in, when the inboxes are full today. The copy that leaves the inbox is linked back to it.",
