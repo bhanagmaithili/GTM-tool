@@ -16,6 +16,9 @@ import type { FromChoice } from './fromChoice';
 import type { DraftCardGoal } from './draftCardGoal';
 import type { DraftCardHoldReason } from './draftCardHoldReason';
 import type { DraftCardInboxEmail } from './draftCardInboxEmail';
+import type { DraftCardLinkedinClickedAt } from './draftCardLinkedinClickedAt';
+import type { DraftCardLinkedinConfirmedAt } from './draftCardLinkedinConfirmedAt';
+import type { DraftCardLinkedinState } from './draftCardLinkedinState';
 import type { DraftCardMeetingNote } from './draftCardMeetingNote';
 import type { DraftCardMessageCheck } from './draftCardMessageCheck';
 import type { DraftCardNextAttemptAt } from './draftCardNextAttemptAt';
@@ -63,6 +66,12 @@ export interface DraftCard {
   id: string;
   /** The outreach inbox it goes, or went, from. */
   inbox_email?: DraftCardInboxEmail;
+  linkedin_clicked_at?: DraftCardLinkedinClickedAt;
+  linkedin_confirmed_at?: DraftCardLinkedinConfirmedAt;
+  /** The sender's Watchtower is 0.3.9 or later and was heard from in the last 3 days, so it confirms the step itself. False: Mark sent is the way, and it counts as sent after 48 hours. */
+  linkedin_running?: boolean;
+  /** A LinkedIn step: waiting_for_linkedin once the rep has opened it (Open link), confirmed when Watchtower saw it sent. None otherwise. */
+  linkedin_state?: DraftCardLinkedinState;
   /** Someone else at the account has a meeting booked, or just missed one: a note only, nothing pauses. */
   meeting_note?: DraftCardMeetingNote;
   /** How the words read, while they can still change. */

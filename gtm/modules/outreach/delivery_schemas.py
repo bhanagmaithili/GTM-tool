@@ -33,6 +33,10 @@ class DeliveryItem(BaseModel):
     email: str | None = None
     linkedin_url: str | None = None
     timezone: str | None = None
+    linkedin_state: Literal["waiting_for_linkedin", "confirmed"] | None = Field(None, description="A LinkedIn step: waiting_for_linkedin once the rep has opened it, confirmed when Watchtower saw it sent.")
+    linkedin_clicked_at: UtcDatetime | None = None
+    linkedin_confirmed_at: UtcDatetime | None = None
+    linkedin_running: bool = Field(False, description="The rep's Watchtower is 0.3.9 or later and heard from in the last 3 days, so it confirms the step itself.")
     from_go_live: bool = Field(False, description="Part of the one-time group of what go-live day left for this rep.")
     earlier: bool = Field(False, description="It's been waiting on them since before today.")
 

@@ -13131,6 +13131,52 @@
             "title": "Kind",
             "type": "string"
           },
+          "linkedin_clicked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linkedin Clicked At"
+          },
+          "linkedin_confirmed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linkedin Confirmed At"
+          },
+          "linkedin_running": {
+            "default": false,
+            "description": "The rep's Watchtower is 0.3.9 or later and heard from in the last 3 days, so it confirms the step itself.",
+            "title": "Linkedin Running",
+            "type": "boolean"
+          },
+          "linkedin_state": {
+            "anyOf": [
+              {
+                "enum": [
+                  "waiting_for_linkedin",
+                  "confirmed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A LinkedIn step: waiting_for_linkedin once the rep has opened it, confirmed when Watchtower saw it sent.",
+            "title": "Linkedin State"
+          },
           "linkedin_url": {
             "anyOf": [
               {
@@ -13989,6 +14035,52 @@
             ],
             "description": "The outreach inbox it goes, or went, from.",
             "title": "Inbox Email"
+          },
+          "linkedin_clicked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linkedin Clicked At"
+          },
+          "linkedin_confirmed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linkedin Confirmed At"
+          },
+          "linkedin_running": {
+            "default": false,
+            "description": "The sender's Watchtower is 0.3.9 or later and was heard from in the last 3 days, so it confirms the step itself. False: Mark sent is the way, and it counts as sent after 48 hours.",
+            "title": "Linkedin Running",
+            "type": "boolean"
+          },
+          "linkedin_state": {
+            "anyOf": [
+              {
+                "enum": [
+                  "waiting_for_linkedin",
+                  "confirmed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A LinkedIn step: waiting_for_linkedin once the rep has opened it (Open link), confirmed when Watchtower saw it sent. None otherwise.",
+            "title": "Linkedin State"
           },
           "meeting_note": {
             "anyOf": [
@@ -69040,6 +69132,50 @@
           }
         },
         "summary": "Choose Outreach Draft From",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/drafts/{draft_id}/linkedin-opened": {
+      "post": {
+        "description": "The rep pressed Open link on a LinkedIn step: it's waiting for LinkedIn until Watchtower confirms it. Repeating it changes nothing.",
+        "operationId": "outreach_draft_linkedin_opened",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draft_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Draft Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftCard"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Outreach Draft Linkedin Opened",
         "tags": [
           "outreach"
         ]

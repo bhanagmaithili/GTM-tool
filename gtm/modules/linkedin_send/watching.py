@@ -56,6 +56,7 @@ async def confirm_step(session: AsyncSession, rep_id: uuid.UUID, contact_id: uui
     await queue.cancel_for_draft(session, draft.id, now)
     await linkedin_touch.record_sent(session, draft, rep_id, seen, via="watchtower", content=SEEN_PENDING if kind == "connect" else verify.SEEN_TEXT, extra={"marked": source})
     delivery.mark(draft, delivery.DONE_BY_HAND, None, None, now)
+    draft.linkedin_confirmed_at = now
     confirmations.add(session, rep_id, contact_id, kind, source, now)
     return True
 

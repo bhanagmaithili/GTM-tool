@@ -196,6 +196,7 @@ async def confirm(session: AsyncSession, check: VerifyCheckRecord, draft: Outrea
     check.status, check.seen_at, check.resolved_at = "confirmed", seen, now
     await linkedin_touch.record_sent(session, draft, rep_id, seen, via="watchtower", content=check.note or CONFIRMED_TEXT, extra={"marked": VERIFIED_VIA})
     delivery.mark(draft, delivery.DONE_BY_HAND, None, None, now)
+    draft.linkedin_confirmed_at = now
     confirmations.add(session, rep_id, draft.contact_id, "connect" if draft.channel == "linkedin_connect" else "message", source, now)
 
 

@@ -934,6 +934,77 @@ export const useChooseOutreachDraftFrom = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * The rep pressed Open link on a LinkedIn step: it's waiting for LinkedIn until Watchtower confirms it. Repeating it changes nothing.
+ * @summary Outreach Draft Linkedin Opened
+ */
+export const getOutreachDraftLinkedinOpenedUrl = (draftId: string,) => {
+
+
+  
+
+  return `/api/v2/outreach/drafts/${draftId}/linkedin-opened`
+}
+
+export const outreachDraftLinkedinOpened = async (draftId: string, options?: RequestInit): Promise<DraftCard> => {
+  
+  return apiFetch<DraftCard>(getOutreachDraftLinkedinOpenedUrl(draftId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getOutreachDraftLinkedinOpenedMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof outreachDraftLinkedinOpened>>, TError,{draftId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof outreachDraftLinkedinOpened>>, TError,{draftId: string}, TContext> => {
+
+const mutationKey = ['outreachDraftLinkedinOpened'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof outreachDraftLinkedinOpened>>, {draftId: string}> = (props) => {
+          const {draftId} = props ?? {};
+
+          return  outreachDraftLinkedinOpened(draftId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type OutreachDraftLinkedinOpenedMutationResult = NonNullable<Awaited<ReturnType<typeof outreachDraftLinkedinOpened>>>
+    
+    export type OutreachDraftLinkedinOpenedMutationError = HTTPValidationError
+
+    /**
+ * @summary Outreach Draft Linkedin Opened
+ */
+export const useOutreachDraftLinkedinOpened = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof outreachDraftLinkedinOpened>>, TError,{draftId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof outreachDraftLinkedinOpened>>,
+        TError,
+        {draftId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getOutreachDraftLinkedinOpenedMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * A connection request the rep says they already sent: Watchtower checks LinkedIn, and sends it only if it isn't there.
  * @summary Mark Outreach Connect Sent
  */

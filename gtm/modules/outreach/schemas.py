@@ -102,6 +102,10 @@ class DraftCard(BaseModel):
     watchtower: str | None = Field(None, description="Where Watchtower has got with a LinkedIn step: Waiting, Sent, Accepted or Failed.")
     watchtower_detail: str | None = Field(None, description="Why it failed.")
     watchtower_planned_at: UtcDatetime | None = Field(None, description="Waiting for Watchtower: when it's next due to go, inside the rep's working hours. An estimate, as it needs their browser open.")
+    linkedin_state: Literal["waiting_for_linkedin", "confirmed"] | None = Field(None, description="A LinkedIn step: waiting_for_linkedin once the rep has opened it (Open link), confirmed when Watchtower saw it sent. None otherwise.")
+    linkedin_clicked_at: UtcDatetime | None = None
+    linkedin_confirmed_at: UtcDatetime | None = None
+    linkedin_running: bool = Field(False, description="The sender's Watchtower is 0.3.9 or later and was heard from in the last 3 days, so it confirms the step itself. False: Mark sent is the way, and it counts as sent after 48 hours.")
     delivery_state: str | None = Field(None, description="needs_review, queued, sending, sent, done_by_hand, retrying, needs_you, bounced or skipped (spec 40.2).")
     delivery_reason: str | None = Field(None, description="Why, in words for a rep.")
     reason_code: str | None = Field(None, description="What kind of reason, so a card can offer to edit the words when they're the problem.")

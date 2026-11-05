@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts import gone
 from gtm.modules.accounts.models import AccountRecord
+from gtm.modules.linkedin_send import states as linkedin_states
 from gtm.modules.linkedin_send.models import LinkedInSendItemRecord
 from gtm.modules.outreach import delivery, fit_hold, inbox_limits
 from gtm.modules.outreach.catchup import GO_LIVE
@@ -25,6 +26,7 @@ from gtm.platform.auth import Actor
 from gtm.platform.errors import Forbidden, NotFound
 from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import PersonRef
+from gtm.platform.types import utc_now_naive
 
 _d, _e, _q, _t = OutreachDraftRecord, EnrollmentRecord, LinkedInSendItemRecord, delivery.tasks
 _LIVE_DAY_ENDS = GO_LIVE + timedelta(hours=18)
@@ -90,6 +92,7 @@ async def _steps(session: AsyncSession, rep: uuid.UUID, start: datetime, end: da
         .where(_e.sender_id == rep, workspace.mine(_e.workspace), _e.contact_id.not_in(gone.people()), SequenceRecord.reviewed.is_(True), _still_theirs(_d.reason_code, _e.status), or_(_d.status.in_(("approved", "scheduled", "failed")), _d.delivery_state == delivery.NEEDS_YOU, went))
     )).all()  # fmt: skip
     items = await _latest_items(session, [row[0].id for row in rows])
+    running = rep in await linkedin_states.running_reps(session, [rep], utc_now_naive())
     out = []
     for draft, _enrollment, contact, account, inbox in rows:
         item = items.get(draft.id)
@@ -97,7 +100,8 @@ async def _steps(session: AsyncSession, rep: uuid.UUID, start: datetime, end: da
         if state in (delivery.NEEDS_REVIEW, delivery.SKIPPED):
             continue
         linkedin = draft.channel in LINKEDIN_CHANNELS
-        out.append(DeliveryItem(
+        link_state, clicked, confirmed = linkedin_states.state_of(draft) if linkedin else (None, None, None)
+        out.append(DeliveryItem(linkedin_state=link_state, linkedin_clicked_at=clicked, linkedin_confirmed_at=confirmed, linkedin_running=linkedin and running,
             kind="step", id=draft.id, contact_id=contact.id, enrollment_id=draft.enrollment_id, account_id=contact.company_id, name=contact.name or "Someone", account=account, channel=draft.channel, channel_label=CHANNEL_LABELS.get(draft.channel, draft.channel), state=state, reason=_reason(draft, state), reason_code=draft.reason_code, at=_when(draft, item, state), next_attempt_at=draft.next_attempt_at,
             attempt=(item.attempts if item is not None else 0) if linkedin else draft.send_attempts, attempts_max=delivery.MAX_ATTEMPTS, inbox_email=inbox, subject=draft.subject, body=draft.body, email=contact.email, linkedin_url=contact.linkedin_url, timezone=_enrollment.timezone or contact.timezone,
             from_go_live=state == delivery.NEEDS_YOU and _go_live(draft.approved_at), earlier=state == delivery.NEEDS_YOU and draft.updated_at < start,

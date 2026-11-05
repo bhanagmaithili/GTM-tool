@@ -170,3 +170,76 @@ async def test_the_card_shows_the_monitor_the_minimum_and_how_many_were_confirme
     assert (shown.monitor_last_at.replace(tzinfo=None), shown.running_read_only, shown.confirmed_today, shown.confirmed_week, overview.read_only_min_version) == (WORKING, True, 1, 1, "0.3.9")
     later = await views.overview(db_session, can_edit=True, now=WORKING + timedelta(days=2))
     assert [(person.confirmed_today, person.confirmed_week) for person in later.people if person.user.id == rep.user_id] == [(0, 1)]
+
+
+def _on_the_page(review) -> set:
+    groups = (review.replies, review.due_today, review.overdue, review.approved, review.upcoming, review.waiting_for_watchtower, review.needs_you)
+    return {card.id for group in groups for card in group}
+
+
+async def test_a_click_makes_the_step_waiting_for_linkedin_at_once_and_a_report_confirms_it(db_session):
+    rep = await rep_actor(db_session)
+    draft = await _campaign_step(db_session, rep)
+    contact = await _contact(db_session, draft)
+    assert (await page.card_of(db_session, draft.id)).linkedin_state is None
+
+    card = await actions.linkedin_opened(db_session, rep, draft.id, WORKING)
+    again = await actions.linkedin_opened(db_session, rep, draft.id, WORKING + timedelta(minutes=5))
+    assert (card.linkedin_state, card.linkedin_clicked_at.replace(tzinfo=None), card.status) == ("waiting_for_linkedin", WORKING, "draft")  # the step itself doesn't move
+    assert again.linkedin_clicked_at.replace(tzinfo=None) == WORKING  # the first click is kept
+    assert card.linkedin_running is False  # no Watchtower reporting for this rep yet
+
+    await watching.observed(db_session, rep.user_id, ObservedBody(events=[ObservedEvent(kind="connect_pending", linkedin_url=contact.linkedin_url)]), WORKING + timedelta(seconds=3))
+    done = await page.card_of(db_session, draft.id)
+    assert (done.linkedin_state, done.status, done.linkedin_confirmed_at.replace(tzinfo=None)) == ("confirmed", "sent", WORKING + timedelta(seconds=3))
+
+
+async def test_only_an_open_linkedin_step_can_be_opened(db_session):
+    from gtm.platform.errors import Unprocessable
+
+    rep = await rep_actor(db_session)
+    draft = await _campaign_step(db_session, rep)
+    draft.channel = "email"
+    await db_session.flush()
+    with pytest.raises(Unprocessable):
+        await actions.linkedin_opened(db_session, rep, draft.id, WORKING)
+    draft.channel, draft.status = "linkedin_connect", "sent"
+    await db_session.flush()
+    with pytest.raises(Unprocessable):
+        await actions.linkedin_opened(db_session, rep, draft.id, WORKING)
+
+
+async def test_the_delay_from_a_click_to_the_step_leaving_the_queue_for_one_connect_and_one_message(db_session):
+    """Measured, as the request goes: the click, Watchtower's report (matched, cleared and committed in that same request), and the queue after it."""
+    import time
+
+    rep = await rep_actor(db_session)
+    connect, message = await _campaign_step(db_session, rep, "Dana"), await _message_step(db_session, rep, "Omar")
+    people = {connect.id: await _contact(db_session, connect), message.id: await _contact(db_session, message)}
+    await db_session.commit()
+    assert {connect.id, message.id} <= _on_the_page(await page.build(db_session, rep, None, None, WORKING))
+    timings = {}
+    for draft, report in (
+        (connect, lambda: watching.observed(db_session, rep.user_id, ObservedBody(events=[ObservedEvent(kind="connect_pending", linkedin_url=people[connect.id].linkedin_url)]), WORKING)),
+        (message, lambda: watching.monitor(db_session, rep.user_id, MonitorBody(conversations=[MonitorConversation(thread_url=THREAD, person_url=people[message.id].linkedin_url, new_sent=["hello"])]), WORKING)),
+    ):  # fmt: skip
+        started = time.perf_counter()
+        await actions.linkedin_opened(db_session, rep, draft.id, WORKING)
+        clicked = time.perf_counter()
+        await report()
+        reported = time.perf_counter()
+        left = draft.id not in _on_the_page(await page.build(db_session, rep, None, None, WORKING))
+        timings[draft.channel] = (round(clicked - started, 3), round(reported - clicked, 3), round(time.perf_counter() - reported, 3))
+        assert left, f"{draft.channel} is still in the queue after its report"
+    print(f"click, report, queue (seconds): {timings}")
+    assert all(report < 1.0 and queue < 1.0 for _click, report, queue in timings.values()), timings
+
+
+async def test_verify_checks_answer_with_an_empty_list_and_fast_when_nothing_is_open(db_session):
+    import time
+
+    rep = await rep_actor(db_session)
+    started = time.perf_counter()
+    empty = await verify.checks_for(db_session, rep.user_id, "watchtower/0.3.9", WORKING)
+    assert empty.items == [] and time.perf_counter() - started < 0.5
+    assert (await send_settings.rep_of(db_session, rep.user_id)).watchtower_seen_at == WORKING  # and it counts as heard from

@@ -12,6 +12,9 @@ import type { DeliveryItemEmail } from './deliveryItemEmail';
 import type { DeliveryItemEnrollmentId } from './deliveryItemEnrollmentId';
 import type { DeliveryItemInboxEmail } from './deliveryItemInboxEmail';
 import type { DeliveryItemKind } from './deliveryItemKind';
+import type { DeliveryItemLinkedinClickedAt } from './deliveryItemLinkedinClickedAt';
+import type { DeliveryItemLinkedinConfirmedAt } from './deliveryItemLinkedinConfirmedAt';
+import type { DeliveryItemLinkedinState } from './deliveryItemLinkedinState';
 import type { DeliveryItemLinkedinUrl } from './deliveryItemLinkedinUrl';
 import type { DeliveryItemNextAttemptAt } from './deliveryItemNextAttemptAt';
 import type { DeliveryItemReason } from './deliveryItemReason';
@@ -41,6 +44,12 @@ export interface DeliveryItem {
   inbox_email?: DeliveryItemInboxEmail;
   /** A campaign step's words, or a manual task beside the campaign. */
   kind: DeliveryItemKind;
+  linkedin_clicked_at?: DeliveryItemLinkedinClickedAt;
+  linkedin_confirmed_at?: DeliveryItemLinkedinConfirmedAt;
+  /** The rep's Watchtower is 0.3.9 or later and heard from in the last 3 days, so it confirms the step itself. */
+  linkedin_running?: boolean;
+  /** A LinkedIn step: waiting_for_linkedin once the rep has opened it, confirmed when Watchtower saw it sent. */
+  linkedin_state?: DeliveryItemLinkedinState;
   linkedin_url?: DeliveryItemLinkedinUrl;
   name: string;
   next_attempt_at?: DeliveryItemNextAttemptAt;

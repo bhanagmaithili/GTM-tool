@@ -48,6 +48,9 @@ class OutreachDraftRecord(Base):
     approved_at: Mapped[datetime | None] = mapped_column(DateTime)
     scheduled_for: Mapped[datetime | None] = mapped_column(DateTime)
     sent_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # Watchtower 0.3.9: the rep opened LinkedIn from the step, and Watchtower confirmed it from their screen.
+    linkedin_clicked_at: Mapped[datetime | None] = mapped_column(DateTime)
+    linkedin_confirmed_at: Mapped[datetime | None] = mapped_column(DateTime)
     send_via: Mapped[str | None] = mapped_column(String(16))
     outreach_inbox_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     gmail_message_id: Mapped[str | None] = mapped_column(String(998))

@@ -8,6 +8,8 @@ Create Date: 2026-11-05
   Annie sees a per-rep daily and weekly count. No text, only who, which step kind, the source and when.
 * linkedin_send_rep: when its Watchtower was last heard from (any call), when its monitor and its sent-invitations read last arrived, and
   how many of its sent invitations it read.
+* outreach_draft.linkedin_clicked_at / linkedin_confirmed_at: the rep opened LinkedIn from the step ("waiting for LinkedIn"), and Watchtower
+  confirmed it. (The open verify checks already have their index, from 257.)
 * contacts.linkedin_thread_url / linkedin_thread_rep_id: the LinkedIn conversation with a prospect, from the monitor, so Open link lands in it.
 """
 import sqlalchemy as sa
@@ -36,11 +38,15 @@ def upgrade() -> None:
     op.add_column("linkedin_send_rep", sa.Column("sweep_last_at", sa.DateTime(), nullable=True))
     op.add_column("linkedin_send_rep", sa.Column("sweep_total", sa.Integer(), nullable=True))
     op.add_column("linkedin_send_rep", sa.Column("sweep_read_count", sa.Integer(), nullable=True))
+    op.add_column("outreach_draft", sa.Column("linkedin_clicked_at", sa.DateTime(), nullable=True))
+    op.add_column("outreach_draft", sa.Column("linkedin_confirmed_at", sa.DateTime(), nullable=True))
     op.add_column("contacts", sa.Column("linkedin_thread_url", sa.Text(), nullable=True))
     op.add_column("contacts", sa.Column("linkedin_thread_rep_id", UUID(as_uuid=True), nullable=True))
 
 
 def downgrade() -> None:
+    op.drop_column("outreach_draft", "linkedin_confirmed_at")
+    op.drop_column("outreach_draft", "linkedin_clicked_at")
     op.drop_column("contacts", "linkedin_thread_rep_id")
     op.drop_column("contacts", "linkedin_thread_url")
     for column in ("sweep_read_count", "sweep_total", "sweep_last_at", "monitor_last_at", "watchtower_seen_at"):

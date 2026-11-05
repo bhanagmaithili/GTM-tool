@@ -277,6 +277,20 @@ async def mark_sent(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, no
     await session.commit()
 
 
+async def linkedin_opened(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, now: datetime) -> DraftCard:
+    """The rep opened LinkedIn from the step (Open link): it is waiting for LinkedIn at once, until Watchtower's report confirms it (Rakesh, 5 Nov:
+    no waiting). The first click time is kept, so this is safe to repeat. The step's status doesn't change."""
+    draft, _ = await _draft(session, actor, draft_id)
+    if draft.channel not in LINKEDIN_CHANNELS:
+        raise Unprocessable("Only a LinkedIn step is opened on LinkedIn.")
+    if draft.status in ("sent", "skipped", "discarded"):
+        raise Unprocessable("It's already gone, or been skipped.")
+    if draft.linkedin_clicked_at is None:
+        draft.linkedin_clicked_at = now
+    await session.commit()
+    return await _card(session, draft)
+
+
 async def mark_connect_sent(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, now: datetime) -> None:
     """Interim Mark sent, for a connection request the rep says they already sent (3 Nov 2026). It's approved as it stands and
     goes to their Watchtower: an invitation or connection already there makes the step done; none, and Watchtower sends it now."""
