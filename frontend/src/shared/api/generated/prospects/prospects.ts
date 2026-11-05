@@ -25,6 +25,7 @@ import type {
 
 import type {
   AllowRetry,
+  ContactEdit,
   DeletedProspect,
   EngagementDetail,
   FindStarted,
@@ -32,6 +33,7 @@ import type {
   GetProspectZoneCountsParams,
   GetTheirTimesParams,
   HTTPValidationError,
+  ListContactEditsParams,
   ListDeletedProspectsParams,
   ListProspectsParams,
   PageProspectListItem,
@@ -425,6 +427,114 @@ export const useAllowProspectingRetry = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * Who changed which prospect's phone, email or LinkedIn, from what to what, newest first. Admins only.
+ * @summary List Contact Edits
+ */
+export const getListContactEditsUrl = (params?: ListContactEditsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/prospects/contact-edits?${stringifiedParams}` : `/api/v2/prospects/contact-edits`
+}
+
+export const listContactEdits = async (params?: ListContactEditsParams, options?: RequestInit): Promise<ContactEdit[]> => {
+  
+  return apiFetch<ContactEdit[]>(getListContactEditsUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getListContactEditsQueryKey = (params?: ListContactEditsParams,) => {
+    return [
+    `/api/v2/prospects/contact-edits`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getListContactEditsQueryOptions = <TData = Awaited<ReturnType<typeof listContactEdits>>, TError = HTTPValidationError>(params?: ListContactEditsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContactEdits>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListContactEditsQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listContactEdits>>> = ({ signal }) => listContactEdits(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listContactEdits>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListContactEditsQueryResult = NonNullable<Awaited<ReturnType<typeof listContactEdits>>>
+export type ListContactEditsQueryError = HTTPValidationError
+
+
+export function useListContactEdits<TData = Awaited<ReturnType<typeof listContactEdits>>, TError = HTTPValidationError>(
+ params: undefined |  ListContactEditsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContactEdits>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listContactEdits>>,
+          TError,
+          Awaited<ReturnType<typeof listContactEdits>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListContactEdits<TData = Awaited<ReturnType<typeof listContactEdits>>, TError = HTTPValidationError>(
+ params?: ListContactEditsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContactEdits>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listContactEdits>>,
+          TError,
+          Awaited<ReturnType<typeof listContactEdits>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListContactEdits<TData = Awaited<ReturnType<typeof listContactEdits>>, TError = HTTPValidationError>(
+ params?: ListContactEditsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContactEdits>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Contact Edits
+ */
+
+export function useListContactEdits<TData = Awaited<ReturnType<typeof listContactEdits>>, TError = HTTPValidationError>(
+ params?: ListContactEditsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContactEdits>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListContactEditsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
  * Prospects deleted for good, newest first: who deleted each, and when (admins, for Settings → Trash).
  * @summary List Deleted Prospects
  */
@@ -1294,6 +1404,7 @@ export function useGetProspect<TData = Awaited<ReturnType<typeof getProspect>>, 
 
 
 /**
+ * Phone, email and LinkedIn: any rep who sees the prospect (Rakesh, 5 Nov). Anything else: their AE or SDR, or an admin.
  * @summary Update Prospect
  */
 export const getUpdateProspectUrl = (prospectId: string,) => {

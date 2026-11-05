@@ -29,7 +29,7 @@ from gtm.modules.prospects.schemas import (
     TheirTime,
     ZoneCount,
 )
-from gtm.platform.auth import Actor, CurrentActor
+from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.pagination import Page, Paging
 from gtm.platform.types import utc_now_naive
@@ -115,11 +115,6 @@ async def prospect_filters(
 Filters = Annotated[ProspectFilters, Depends(prospect_filters)]
 
 
-async def editable_prospect(prospect_id: uuid.UUID, actor: CurrentActor, session: DbSession) -> Actor:
-    await service.ensure_can_edit(session, actor, prospect_id)
-    return actor
-
-
 @router.get("", response_model=Page[ProspectListItem])
 async def list_prospects(session: DbSession, filters: Filters, paging: Paging, sort: ProspectSort = "recent"):
     """Everyone on the team sees every prospect; automated noise and parked accounts' prospects are left out."""
@@ -165,8 +160,10 @@ async def update_prospect(
     prospect_id: uuid.UUID,
     patch: ProspectPatch,
     session: DbSession,
-    actor: Annotated[Actor, Depends(editable_prospect)],
+    actor: CurrentActor,
 ) -> ProspectDetail:
+    """Phone, email and LinkedIn: any rep who sees the prospect (Rakesh, 5 Nov). Anything else: their AE or SDR, or an admin."""
+    await service.ensure_can_edit_fields(session, actor, prospect_id, set(patch.model_dump(exclude_unset=True, exclude={"version"})))
     return await commands.update_prospect(session, actor, prospect_id, patch)
 
 

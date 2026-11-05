@@ -1,5 +1,6 @@
 import { Ban, Phone, X } from "lucide-react";
 import { useEffect, useState } from "react";
+import { EditDetailsLink } from "@/features/calls/EditDetailsLink";
 
 import type { DraftCard, DraftDetail } from "@/shared/api/generated/model";
 import {
@@ -138,10 +139,11 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
         {card.drafting ? <p className="text-sm text-fg-muted">Studio's writing this. It appears here when it's done.</p> : null}
         {card.channel === "call_task" ? (
           !readOnly && card.status === "draft" && !fitHeld ? (
-            <div>
+            <div className="flex flex-wrap items-center gap-3">
               <Button size="sm" variant="primary" data-tour="draft-call" onClick={onCall}>
                 <Phone aria-hidden className="size-3.5" /> Call
               </Button>
+              <EditDetailsLink prospectId={card.contact.id} />
             </div>
           ) : null
         ) : (

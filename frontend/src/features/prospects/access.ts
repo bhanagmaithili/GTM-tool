@@ -21,6 +21,11 @@ export function canEditProspect(me: MeRead | undefined, prospect: Owned): boolea
   );
 }
 
+/** Phone, email and LinkedIn (Rakesh, 5 Nov): any rep who sees the prospect, as they find them wrong on a call. Every change is logged. */
+export function canEditProspectContact(me: MeRead | undefined, prospect: Owned): boolean {
+  return Boolean(me && !me.view_only && (me.is_admin || isRep(me))) || canEditProspect(me, prospect);
+}
+
 /** Owner slots: admins on any prospect, AEs and SDRs on the prospects they can edit, the marketing role on marketing leads. */
 export function canAssignProspect(me: MeRead | undefined, prospect: Owned): boolean {
   return canEditProspect(me, prospect) && Boolean(me && (me.is_admin || isRep(me) || marketingLead(me, prospect)));
