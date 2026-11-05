@@ -1,5 +1,4 @@
 import type { DraftCard, ReviewPage } from "@/shared/api/generated/model";
-import apiFetch from "@/shared/api/http";
 import { clockTime } from "./goesOut";
 
 /**
@@ -11,8 +10,8 @@ export interface LinkedInProgress {
   linkedin_state?: "waiting_for_linkedin" | "confirmed" | null;
   linkedin_clicked_at?: string | null;
   linkedin_confirmed_at?: string | null;
-  /** The conversation to open when we know it, else the profile. */
-  linkedin_thread_url?: string | null;
+  /** The rep's Watchtower is 0.3.9 and was heard from in the last 3 days: it will report this step. */
+  linkedin_running?: boolean;
 }
 
 export type WithProgress<T> = T & LinkedInProgress;
@@ -40,6 +39,3 @@ export function clockLine(card: DraftCard): string {
   const at = progressOf(card).linkedin_confirmed_at;
   return `${card.channel_label}${at ? ` at ${clockTime(at)}` : ""}`;
 }
-
-/** The rep opened LinkedIn for this step: it's waiting for LinkedIn from now. Safe to call twice. */
-export const markLinkedInOpened = (draftId: string) => apiFetch<DraftCard>(`/api/v2/outreach/drafts/${draftId}/linkedin-opened`, { method: "POST" });

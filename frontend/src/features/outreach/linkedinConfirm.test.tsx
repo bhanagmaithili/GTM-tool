@@ -9,9 +9,8 @@ import { anyWaiting, hintDue, reviewPollInterval } from "./linkedinProgress";
 import { OpenLink } from "./OpenLink";
 import { useJustConfirmed } from "./useJustConfirmed";
 
-const api = vi.hoisted(() => ({ watchtower: { connected: true, open_linkedin: false } as unknown, opened: vi.fn(), toast: vi.fn() }));
-vi.mock("@/shared/api/generated/linkedin-send/linkedin-send", () => ({ useGetMyLinkedinSend: () => ({ data: api.watchtower }) }));
-vi.mock("./linkedinProgress", async (load) => ({ ...(await load<object>()), markLinkedInOpened: api.opened }));
+const api = vi.hoisted(() => ({ opened: vi.fn(), toast: vi.fn() }));
+vi.mock("@/shared/api/generated/outreach/outreach", () => ({ outreachDraftLinkedinOpened: api.opened }));
 vi.mock("@/shared/ui", async (load) => ({ ...(await load<object>()), toast: Object.assign(vi.fn(), { success: api.toast, error: vi.fn() }) }));
 
 const NOW = new Date("2026-11-05T18:00:00Z");
@@ -21,7 +20,6 @@ const card = (fields: object = {}): DraftCard =>
 describe("LinkedIn progress", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    api.watchtower = { connected: true, open_linkedin: false };
   });
 
   it("says Waiting for LinkedIn from the click, and Confirmed with the time once Watchtower sees it", () => {
@@ -36,13 +34,16 @@ describe("LinkedIn progress", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("hints after a few minutes, only when Watchtower has been seen lately", () => {
-    const waiting = card({ linkedin_state: "waiting_for_linkedin", linkedin_clicked_at: "2026-11-05T17:55:00Z" });
-    const { unmount } = render(<LinkedInProgressLine item={waiting} now={NOW} />);
+  it("hints after a few minutes when Watchtower is running, and says to press Mark sent at once when it isn't", () => {
+    const waiting = (fields: object) => card({ linkedin_state: "waiting_for_linkedin", linkedin_clicked_at: "2026-11-05T17:55:00Z", ...fields });
+    const { unmount } = render(<LinkedInProgressLine item={waiting({ linkedin_running: true })} now={NOW} />);
     expect(screen.getByText("Watchtower hasn't seen it yet: finish it on LinkedIn, or press Mark sent.")).toBeInTheDocument();
     unmount();
-    api.watchtower = { connected: true, open_linkedin: true };
-    render(<LinkedInProgressLine item={waiting} now={NOW} />);
+    const { unmount: second } = render(<LinkedInProgressLine item={waiting({ linkedin_running: false, linkedin_clicked_at: "2026-11-05T17:59:50Z" })} now={NOW} />);
+    expect(screen.getByText("Watchtower isn't running: press Mark sent.")).toBeInTheDocument();
+    expect(screen.queryByText(/hasn't seen it yet/)).toBeNull();
+    second();
+    render(<LinkedInProgressLine item={waiting({ linkedin_running: true, linkedin_clicked_at: "2026-11-05T17:59:00Z" })} now={NOW} />);
     expect(screen.queryByText(/hasn't seen it yet/)).toBeNull();
   });
 
@@ -88,7 +89,7 @@ describe("Open link", () => {
   }
 
   it("opens the conversation when it's known, and tells the CRM so the card says Waiting for LinkedIn", async () => {
-    const { opener, onOpened } = open(card({ linkedin_thread_url: "https://www.linkedin.com/messaging/thread/2-abc/" }));
+    const { opener, onOpened } = open(card({ contact: { id: "c1", name: "Dana Lee", linkedin_url: "https://www.linkedin.com/in/dana", thread_url: "https://www.linkedin.com/messaging/thread/2-abc/" } }));
     expect(opener).toHaveBeenCalledWith("https://www.linkedin.com/messaging/thread/2-abc/", "_blank");
     await waitFor(() => expect(api.opened).toHaveBeenCalledWith("d1"));
     await waitFor(() => expect(onOpened).toHaveBeenCalled());

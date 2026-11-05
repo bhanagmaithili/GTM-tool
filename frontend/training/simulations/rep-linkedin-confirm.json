@@ -1,0 +1,50 @@
+{
+  "id": "rep-linkedin-confirm",
+  "title": "LinkedIn: waiting and confirmed",
+  "personas": [
+    "ae",
+    "sdr"
+  ],
+  "feature": "review_send",
+  "spec_sections": [
+    "5 Nov"
+  ],
+  "release": "v4.49-confirm",
+  "version": "v4.49-confirm",
+  "duration_min": 2,
+  "sandbox": "linkedin_verify_v1",
+  "routes": [
+    "/review-send"
+  ],
+  "summary": "Open link opens LinkedIn and the card says Waiting for LinkedIn; the moment Watchtower sees it sent, it says Confirmed and leaves your queue.",
+  "learned": [
+    "What Waiting for LinkedIn means",
+    "How Confirmed appears, with no refresh",
+    "When to press Mark sent"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/review-send",
+      "target": "draft-row-0",
+      "text": "Open the LinkedIn message to Dana.",
+      "action": "click"
+    },
+    {
+      "id": "s2",
+      "target": "draft-open-link",
+      "text": "Open link copies the message and opens Dana's conversation on LinkedIn (or her profile when we don't know the conversation yet). The card now says Waiting for LinkedIn. Paste and send it there.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "text": "Watchtower sees it sent within seconds. The card shows Confirmed with the time, a tick appears at the top of Review & send, and the step leaves your queue. You don't refresh anything.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "text": "If it stays Waiting for LinkedIn for a few minutes, Watchtower hasn't seen it: finish it on LinkedIn, or press Mark sent. If Watchtower isn't running, the card says so and Mark sent is how you finish it.",
+      "action": "next"
+    }
+  ]
+}
