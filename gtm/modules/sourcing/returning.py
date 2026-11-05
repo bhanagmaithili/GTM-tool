@@ -63,9 +63,10 @@ async def slot_ready(session: AsyncSession) -> bool:
     return slot is not None and slot.ready
 
 
-async def came_back(session: AsyncSession, company_id: uuid.UUID | None, why: str, now: datetime, *, sourcing_account_id: uuid.UUID | None = None) -> AccountReturnRecord | None:
-    """Records the return, once while one is open. None when there's no qualifier to send it to: nothing changes then."""
-    if company_id is None or not await slot_ready(session):
+async def came_back(session: AsyncSession, company_id: uuid.UUID | None, why: str, now: datetime, *, sourcing_account_id: uuid.UUID | None = None, require_slot: bool = True) -> AccountReturnRecord | None:
+    """Records the return, once while one is open. None when there's no qualifier to send it to: nothing changes then. A tool that
+    queues accounts for it ahead of the slot (send_to_older_review) records them anyway: nothing is sent or gated until it's set up."""
+    if company_id is None or (require_slot and not await slot_ready(session)):
         return None
     found = await session.scalar(select(_r).where(_r.company_id == company_id, _r.status.in_(OPEN)).limit(1))
     if found is not None:

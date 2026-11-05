@@ -85,7 +85,7 @@ async def listing(session: AsyncSession, actor: Actor, today: date) -> OlderAcco
             company_id=plan.company_id, company=name, domain=domain, ae=names.get(ae), sdr=names.get(sdr), recent_date=detail.get("recent_date"), status=plan.status, revisit_on=plan.revisit_on, mode=plan.mode,
             contacts=int(detail.get("contacts") or 0), missing_emails=int(detail.get("missing_emails") or 0), missing_phones=int(detail.get("missing_phones") or 0), missing_linkedin=int(detail.get("missing_linkedin") or 0),
             last_activity_at=last_touch, deals=deals.get(plan.company_id, []), intent_score=watch.last_score if watch else None, intent_checked_at=watch.last_checked_at if watch else None,
-            high_intent=root in alerts, intent_title=alerts.get(root), signals=signals.get(root, []), note=agency_note(detail, ae in agency, sdr in agency), requalify=tags.get(plan.company_id),
+            high_intent=root in alerts, intent_title=alerts.get(root), signals=signals.get(root, []), note=review_note(detail, ae in agency, sdr in agency, ae is not None or sdr is not None), requalify=tags.get(plan.company_id),
         ))  # fmt: skip
     items.sort(key=lambda item: (item.status == eligibility.NOT_NOW and item.revisit_on is not None and item.revisit_on > today, not item.high_intent, -(item.intent_score if item.intent_score is not None else -1), item.company.lower()))
     return OlderAccounts(items=items)
@@ -101,6 +101,16 @@ def agency_note(detail: dict[str, Any], ae_is_agency: bool, sdr_is_agency: bool)
         return None
     slots = "an AE and SDR" if ae_is_agency and sdr_is_agency else "an AE" if ae_is_agency else "an SDR" if sdr_is_agency else None
     return f"Owned by Agency: assign {slots}" if slots else None
+
+
+def review_note(detail: dict[str, Any], ae_is_agency: bool, sdr_is_agency: bool, has_owner: bool) -> str | None:
+    """Why an account is in the queue when it didn't come by age: Agency's (from its owners now), or with nobody on it, to be
+    qualified first. The no-owner note goes once someone is on it."""
+    if detail.get(eligibility.AGENCY_REVIEW):
+        return agency_note(detail, ae_is_agency, sdr_is_agency)
+    if detail.get(eligibility.NO_OWNER_REVIEW) and not has_owner:
+        return detail.get("note")
+    return None
 
 
 def _reviewed(row: MigrationAccountPlanRecord, actor: Actor, now: datetime) -> None:

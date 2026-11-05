@@ -32,6 +32,7 @@ OLDER_WAITING = (OLDER, NOT_NOW)
 OLDER_NOT_RUN = (*OLDER_WAITING, DROPPED)
 # Agency's accounts put in Annie's queue by gtm/tools/send_agency_to_older_review.py: planning leaves Agency out, so it mustn't drop them.
 AGENCY_REVIEW = "agency_review"
+NO_OWNER_REVIEW = "no_owner_review"  # sent to Annie's queue with no AE or SDR, to be qualified first (gtm/tools/send_to_older_review.py)
 RECENT_FROM = date(2026, 9, 1)
 REP_ROLES = frozenset({"ae", "sdr"})
 ELIGIBLE_STAGES = frozenset({"demo_scheduled", "demo_done", "qualified_lead", MQL_STAGE})
@@ -252,11 +253,15 @@ async def save(session: AsyncSession, batch: MigrationBatchRecord, plan: Plan, n
     keep = plan.accounts
     wanted = {account.company_id for account in keep}
     decided: dict[uuid.UUID, str] = {}
+    # Accounts a tool put in Annie's queue (Agency's, or with nobody on them): planning mustn't turn them back into runs.
+    queued: dict[uuid.UUID, MigrationAccountPlanRecord] = {}
     for row in (await session.scalars(select(_p).where(_p.status.in_((PLANNED, HELD, SKIPPED, *OLDER_NOT_RUN))))).all():
+        if row.status in OLDER_NOT_RUN and ((row.detail or {}).get(AGENCY_REVIEW) or (row.detail or {}).get(NO_OWNER_REVIEW)):
+            queued[row.company_id] = row
         if row.company_id in wanted:
             if row.status in (NOT_NOW, DROPPED):
                 decided[row.company_id] = row.status
-        elif row.status != DROPPED and not (row.detail or {}).get(AGENCY_REVIEW):
+        elif row.status != DROPPED and not ((row.detail or {}).get(AGENCY_REVIEW) or (row.detail or {}).get(NO_OWNER_REVIEW)):
             await session.delete(row)
     for account in keep:
         for contact_id, match, role in account.classify:
@@ -267,10 +272,15 @@ async def save(session: AsyncSession, batch: MigrationBatchRecord, plan: Plan, n
             await journal.update_row(session, batch, "contacts", {"id": str(contact_id)}, changes, now)
         # Annie's call stands while it's still an older account. Given a live deal or a new rep, it runs like any other.
         status = decided.get(account.company_id, OLDER) if account.older else HELD if is_held_by(account.detail, held) else resting_status(account.mode, account.detail)
-        statement = insert(_p).values(company_id=account.company_id, owner_id=account.owner_id, mode=account.mode, detail=account.detail, status=status, tries=0, updated_at=now)
+        detail = account.detail
+        if account.company_id in queued:
+            theirs = queued[account.company_id]
+            status = theirs.status
+            detail = {**detail, **{key: value for key, value in (theirs.detail or {}).items() if key in (AGENCY_REVIEW, NO_OWNER_REVIEW, "note", "older_review")}}
+        statement = insert(_p).values(company_id=account.company_id, owner_id=account.owner_id, mode=account.mode, detail=detail, status=status, tries=0, updated_at=now)
         await session.execute(statement.on_conflict_do_update(
             index_elements=[_p.company_id],
-            set_={"owner_id": account.owner_id, "mode": account.mode, "detail": account.detail, "status": status, "updated_at": now},
+            set_={"owner_id": account.owner_id, "mode": account.mode, "detail": detail, "status": status, "updated_at": now},
             where=_p.status.not_in(_STARTED),
         ))  # fmt: skip
 
