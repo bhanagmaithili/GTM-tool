@@ -154,13 +154,13 @@ async def run_approved(session: AsyncSession, state: MigrationSettingsRecord, no
     """What Annie approved goes in batches beside M7, with no start button. Stopping M7 stops these too, and they wait out a budget like everything else (spec 31.10, 31.18)."""
     job = await session.get(MigrationJobRecord, M7, populate_existing=True)
     set_aside = eligibility.set_aside(now.date())
-    waiting = await session.scalar(select(func.count()).select_from(_p).where(_p.status == eligibility.APPROVED, _p.company_id.not_in(set_aside))) or 0
+    waiting = await session.scalar(select(func.count()).select_from(_p).where(_p.status == eligibility.APPROVED, _p.company_id.not_in(set_aside), _p.company_id.not_in(older_backlog.stopped()))) or 0
     if waiting and job.status != STOPPED and not pacing.in_deal_watch_window(now) and queueing.automatic_allowed() and not await starts.prospecting_held(session) and not await guards.out_of_room(session, state, now):
         slot = await queueing.usable_slot(session)
         active = await session.scalar(select(func.count()).select_from(_r).where(_r.status.in_(ACTIVE_RUN_STATES), _r.request["migration_job"].astext == M7)) or 0
         budgets = guards.budgets_of(state)
         while slot is not None and active < PROSPECT_RUNS_AT_ONCE:
-            rows = (await session.scalars(select(_p).where(_p.status == eligibility.APPROVED, _p.company_id.not_in(set_aside)).order_by(_p.reviewed_at, _p.company_id).limit(PROSPECT_BATCH).with_for_update(skip_locked=True))).all()
+            rows = (await session.scalars(select(_p).where(_p.status == eligibility.APPROVED, _p.company_id.not_in(set_aside), _p.company_id.not_in(older_backlog.stopped())).order_by(_p.reviewed_at, _p.company_id).limit(PROSPECT_BATCH).with_for_update(skip_locked=True))).all()
             if not rows:
                 break
             run = batches.queue(session, slot, [(row.company_id, row.mode) for row in rows], now, job=M7, limits={"exa_per_account": budgets["exa_per_account"], "moltsets_records_per_account": budgets["moltsets_records_per_account_stop"]})

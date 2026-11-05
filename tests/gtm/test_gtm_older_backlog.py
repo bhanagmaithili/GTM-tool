@@ -85,3 +85,17 @@ async def test_nudge_tells_the_current_owners_and_names_one_who_has_left(db_sess
     routed = await api.post(f"/api/v2/migration/older-accounts/{company}/nudge", headers=bearer(token_for(admin.user_id, "admin")))
     assert routed.status_code == 200, routed.text
     assert (await db_session.get(AccountRecord, company, populate_existing=True)).assigned_to_id == ae
+
+
+@pytest.mark.usefixtures("automatic")
+async def test_an_approved_account_dismissed_from_the_backlog_doesnt_run(db_session):
+    admin = await _ready(db_session)
+    company, _ = await _older(db_session, "Dismissed Co")
+    await db_session.commit()
+    await tick(db_session)
+    await older_review.approve(db_session, admin, [company], NOW)
+    row = await _backlog_row(db_session, company)
+    outcome = await backlog.dismiss(db_session, {"sales"}, [row.id], "Not now after all", NOW)
+    assert outcome.changed == 1
+    await tick(db_session)
+    assert await queued_runs(db_session) == [] and (await plan_of(db_session, company)).status == eligibility.APPROVED
