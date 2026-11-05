@@ -29,6 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.engagement.rules import TOUCH_TYPES, Event, Upcoming, from_activities, from_meetings, merge
 from gtm.modules.engagement.text import snippet, topic
+from gtm.modules.mailboxes import privacy
 from gtm.modules.reports.calls import Dispositions, dispositions
 from gtm.platform import account_check
 from gtm.platform.account_check import Account
@@ -44,7 +45,7 @@ A = table(
 M = table("meetings", column("id", UUID), column("deal_id", UUID), column("company_id", UUID), column("title", String),
           column("scheduled_at", DateTime), column("status", String), column("is_internal"), column("attendees", JSONB),
           column("owner_user_id", UUID), column("external_source", String), column("external_source_id", String), column("manually_linked", Boolean),
-          column("rep_moved_at", DateTime))  # fmt: skip
+          column("rep_moved_at", DateTime), column("synced_by_user_id", UUID))  # fmt: skip
 DC = table("deal_contacts", column("deal_id", UUID), column("contact_id", UUID))
 C = table("contacts", column("id", UUID), column("company_id", UUID), column("email", String))
 D = workspace.table("deals", column("id", UUID), column("company_id", UUID), column("deleted_at"))
@@ -56,9 +57,12 @@ _META = text("""jsonb_build_object('event_type', activities.metadata->'event_typ
     'call_disposition', activities.metadata->'call_disposition', 'meeting_id', activities.metadata->'meeting_id') AS metadata""")
 _LIGHT = (A.c.id, A.c.deal_id, A.c.contact_id, A.c.type, A.c.source, A.c.medium, A.c.created_at, A.c.created_by_id, A.c.email_from,
           A.c.email_to, A.c.email_cc, A.c.email_bcc, A.c.call_id, A.c.call_outcome, A.c.call_duration, _META,
-          text("CASE WHEN activities.type = 'call' THEN activities.content END AS content"))  # fmt: skip
+          text("CASE WHEN activities.type = 'call' THEN activities.content END AS content"),
+          # Mail from a not-synced mailbox is private to the people on it: it counts for no one's engagement and says nothing here.
+          privacy.unsynced_email(A).label("from_unsynced"))  # fmt: skip
 _MEETING = (M.c.id, M.c.deal_id, M.c.company_id, M.c.title, M.c.scheduled_at, M.c.status, M.c.is_internal, M.c.attendees, M.c.owner_user_id,
-            M.c.external_source, M.c.external_source_id, M.c.manually_linked, M.c.rep_moved_at)  # fmt: skip
+            M.c.external_source, M.c.external_source_id, M.c.manually_linked, M.c.rep_moved_at,
+            privacy.unsynced_calendar(M).label("from_unsynced"))  # a not-synced person's calendar, as above  # fmt: skip
 # Whose a touch's contact is: read beside the touch, to tell the account's people from a teammate or another account's.
 _WHOSE = (C.c.email.label("contact_email"), C.c.company_id.label("contact_company"))
 _ROW_VERSION = text("activities.xmin::text::bigint AS v")
@@ -79,11 +83,11 @@ class Found:
 
 def _found(rows: list[Any], meetings: list[Any], kinds: Dispositions, now: datetime, emails: dict[str, uuid.UUID] | None = None,
            people: frozenset[uuid.UUID] | None = None) -> Found:  # fmt: skip
-    unique = list({row.id: row for row in rows}.values())
-    distinct = list({meeting.id: meeting for meeting in meetings}.values())
+    unique = list({row.id: row for row in rows if not row.from_unsynced}.values())
+    distinct = list({meeting.id: meeting for meeting in meetings if not meeting.from_unsynced}.values())
     held, upcoming = from_meetings(distinct, now, emails, people)
     tldv = frozenset(str(m.external_source_id) for m in distinct if (m.external_source or "") == "tldv" and m.external_source_id)
-    titles = {meeting.id: meeting.title or "Meeting" for meeting in meetings}
+    titles = {meeting.id: meeting.title or "Meeting" for meeting in distinct}
     found = Found(merge(from_activities(unique, kinds, tldv), held), upcoming)
     found.said = {mid: snippet(title) for mid, title in titles.items()}
     return found
@@ -105,7 +109,8 @@ async def _describe(session: AsyncSession, found: dict[Any, Found], *, topics: b
     if not wanted:
         return
     rows = {row.id: row for row in (await session.execute(
-        select(A.c.id, A.c.created_at, A.c.email_subject, A.c.content, A.c.ai_summary, A.c.metadata).where(A.c.id.in_(list(wanted)))
+        select(A.c.id, A.c.created_at, A.c.email_subject, A.c.content, A.c.ai_summary, A.c.metadata)
+        .where(A.c.id.in_(list(wanted)))
     )).all()}  # fmt: skip
     for key, f in found.items():
         picked = {side: [rows[i] for i in ids if i in rows] for side, ids in per_scope[key].items()}

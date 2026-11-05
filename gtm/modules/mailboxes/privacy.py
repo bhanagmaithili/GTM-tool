@@ -153,6 +153,19 @@ def _synced_by(meta: Any) -> ColumnElement:
     return func.coalesce(func.jsonb_extract_path_text(meta, "synced_by_user_id"), "")
 
 
+def _from_unsynced(who: ColumnElement) -> ColumnElement:
+    """Whether ``who`` (a user id as text) is on the not-synced list. Read in the query, so it holds wherever the rule is used
+    and for what was synced before the person was put on the list."""
+    listed = UnsyncedMailboxesRecord.__table__
+    return exists(select(literal(1)).select_from(listed).where(listed.c.id == 1, listed.c.user_ids.contains(func.jsonb_build_array(who)))).correlate_except(listed)
+
+
+def unsynced_email(a: Any) -> ColumnElement:
+    """For an activities query: the row was synced from the mailbox of someone on the not-synced list."""
+    meta = _col(a, "metadata")
+    return _from_unsynced(_synced_by(meta)) if meta is not None else false()
+
+
 def _is_email(a: Any) -> ColumnElement:
     """Mail someone could be on: an email with addresses, or one a mailbox logged. One a rep logged by hand, with neither,
     is the team's own note of it, like a call they logged."""
@@ -235,12 +248,24 @@ def email_mapped(a: Any) -> ColumnElement:
     if not fields:
         return false()
     contact_id, deal_id = _col(a, "contact_id"), _col(a, "deal_id")
-    return _mapped(func.lower(func.concat_ws(",", *fields)), _account_of(contact_id, deal_id), contact_id, deal_id)
+    mapped = _mapped(func.lower(func.concat_ws(",", *fields)), _account_of(contact_id, deal_id), contact_id, deal_id)
+    # Mail from a mailbox on the not-synced list is never the account's, whoever's address is on it: it was synced before
+    # 352 and stays private to the people on it and the mailbox's owner (Rakesh, 5 Nov).
+    return and_(mapped, ~unsynced_email(a))
 
 
 def emails_seen(a: Any, v: Viewer) -> ColumnElement:
     """For an activities query: every row but the emails that aren't clearly an account's and the viewer wasn't on."""
     return or_(~_is_email(a), email_mapped(a), email_theirs(a, v))
+
+
+def unsynced_calendar(m: Any) -> ColumnElement:
+    """For a meetings query: the meeting came from the Google calendar of someone on the not-synced list (synced before they
+    were, or owned by them). It's theirs and its invitees', never an account's."""
+    source = _col(m, "external_source")
+    from_a_calendar = func.lower(func.coalesce(source, "")) == CALENDAR if source is not None else false()
+    whose = [_from_unsynced(func.cast(c, String)) for c in (_col(m, "synced_by_user_id"), _col(m, "owner_user_id")) if c is not None]
+    return and_(from_a_calendar, or_(*whose)) if whose else false()
 
 
 def meeting_mapped(m: Any) -> ColumnElement:
@@ -256,7 +281,9 @@ def meeting_mapped(m: Any) -> ColumnElement:
     source = _col(m, "external_source")
     from_a_calendar = func.lower(func.coalesce(source, "")) == CALENDAR if source is not None else false()
     by_hand = and_(nobody_listed, or_(*filed), ~from_a_calendar) if filed else false()
-    return or_(by_hand, _mapped(func.lower(func.cast(attendees, String)), _account_of(None, _col(m, "deal_id"), _col(m, "company_id")), None, _col(m, "deal_id")))
+    shared = or_(by_hand, _mapped(func.lower(func.cast(attendees, String)), _account_of(None, _col(m, "deal_id"), _col(m, "company_id")), None, _col(m, "deal_id")))
+    # What a not-synced person's Google calendar brought is theirs and its invitees', never an account's.
+    return and_(shared, ~unsynced_calendar(m))
 
 
 def meeting_theirs(m: Any, v: Viewer) -> ColumnElement:
@@ -326,7 +353,7 @@ _activity_rows = table(
 )  # fmt: skip
 _meeting_rows = table(
     "meetings", column("id", UUID(as_uuid=True)), column("company_id", UUID(as_uuid=True)), column("deal_id", UUID(as_uuid=True)), column("attendees", JSONB),
-    column("external_source", String),
+    column("external_source", String), column("synced_by_user_id", UUID(as_uuid=True)), column("owner_user_id", UUID(as_uuid=True)),
 )  # fmt: skip
 
 

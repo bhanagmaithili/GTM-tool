@@ -24,6 +24,7 @@ from gtm.modules.meetings.work import hidden_ids
 from gtm.modules.plan.calendar import add_business_days, add_months
 from gtm.modules.plan.models import QualificationRecord
 from gtm.modules.plan.schemas import FirstMeeting, PlanRecord, PlanSettings, QualificationRead
+from gtm.modules.mailboxes import privacy
 from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import PersonRef
 from gtm.platform import workspace
@@ -31,6 +32,7 @@ from gtm.platform import workspace
 MEETINGS = table(
     "meetings", column("id", UUID), column("title", String), column("company_id", UUID), column("deal_id", UUID), column("scheduled_at", DateTime),
     column("status", String), column("meeting_type", String), column("is_internal", Boolean), column("owner_user_id", UUID),
+    column("external_source", String), column("synced_by_user_id", UUID),
 )  # fmt: skip
 DEALS = workspace.table(
     "deals", column("id", UUID), column("name", String), column("company_id", UUID), column("stage", String), column("assigned_to_id", UUID),
@@ -68,7 +70,7 @@ async def _rows(session: AsyncSession, since: datetime, until: datetime, account
                d.c.name.label("deal_name"), d.c.stage.label("deal_stage"), d.c.assigned_to_id.label("deal_ae"), d.c.sdr_id.label("deal_sdr"),
                d.c.is_marketing_lead)
         .select_from(m.outerjoin(d, (d.c.id == m.c.deal_id) & d.c.deleted_at.is_(None)).outerjoin(c, c.c.id == account))
-        .where(m.c.status.in_((HELD, NO_SHOW)), func.coalesce(m.c.is_internal, False).is_(False), m.c.id.not_in(hidden_ids()), account.is_not(None), c.c.deleted_at.is_(None),
+        .where(m.c.status.in_((HELD, NO_SHOW)), func.coalesce(m.c.is_internal, False).is_(False), m.c.id.not_in(hidden_ids()), ~privacy.unsynced_calendar(m), account.is_not(None), c.c.deleted_at.is_(None),
                or_(m.c.meeting_type.is_(None), m.c.meeting_type.not_in(LATER_TYPES)), m.c.scheduled_at >= since, m.c.scheduled_at < until)
         .order_by(m.c.scheduled_at)
     )  # fmt: skip
