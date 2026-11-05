@@ -187,3 +187,8 @@ async def test_the_2_nov_release_tells_each_role_what_changed(db_session):
     release = await db_session.scalar(select(ReleaseRecord).where(ReleaseRecord.version == "v4.3-2-nov"))
     assert release.required is False and set(release.notes_by_persona) == {"ae", "sdr", "admin", "annie"}
     assert set(release.simulation_personas) == set(release.simulation_ids) and "rep-what-goes-out" in release.simulation_ids
+
+
+async def test_the_open_link_release_has_a_note_for_admins_and_annie(db_session):
+    notes = await db_session.scalar(text("SELECT notes_by_persona FROM release WHERE version = 'v4.38-open-link'"))
+    assert {"ae", "sdr", "admin", "annie"} <= set(notes) and "Open link" in notes["admin"]
