@@ -1,7 +1,7 @@
 """Mail and meetings not clearly an account's are private to the people on them; Rakesh's mailbox isn't read (Rakesh, 4 Nov, train 19).
 
 Revision ID: 278
-Revises: 283
+Revises: 287
 Create Date: 2026-11-04
 
 The rule is read-time (gtm.modules.mailboxes.privacy). This migration deletes and rewrites no activity, meeting or alert,
@@ -20,7 +20,7 @@ from alembic import op
 from sqlalchemy.dialects.postgresql import JSONB
 
 revision = "278"
-down_revision = "283"
+down_revision = "287"
 branch_labels = None
 depends_on = None
 
