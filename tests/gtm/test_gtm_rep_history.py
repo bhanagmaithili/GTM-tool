@@ -113,6 +113,7 @@ async def test_an_admin_sees_a_reps_private_mail_and_calendar_only_where_the_rul
     admins = _titles(await _history(api, p, "annie", "john"))
     assert "Pilot dates" in admins and "Note" in admins
     assert "Soren investments" not in admins and "Dentist" not in admins
+    assert _titles(await _history(api, p, "annie", "john", q="Soren")) == [] and _titles(await _history(api, p, "john", "john", q="Soren")) == ["Soren investments"]
 
 
 async def test_search_and_account_answer_did_i_send_this_person_a_request(api, db_session):
