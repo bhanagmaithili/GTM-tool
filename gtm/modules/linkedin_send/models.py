@@ -62,6 +62,8 @@ class LinkedInSendRepRecord(Base):
     failures_in_row: Mapped[int] = mapped_column(Integer, default=0)
     last_poll_at: Mapped[datetime | None] = mapped_column(DateTime)
     last_client: Mapped[str | None] = mapped_column(String(100))
+    # What its /health and /diag said it is, as a bare number (0.3.8).
+    watchtower_version: Mapped[str | None] = mapped_column(String(16))
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 
@@ -99,3 +101,20 @@ class LinkedInSendHealthRecord(Base):
     type: Mapped[str] = mapped_column(String(12))
     detail: Mapped[str | None] = mapped_column(Text)
     at: Mapped[datetime] = mapped_column(DateTime)
+
+
+class LinkedInWatchtowerDiagRecord(Base):
+    """One thing a rep's Watchtower reported about itself: the page type it was on and a result word, never message or post content. Kept 30 days."""
+
+    __tablename__ = "linkedin_watchtower_diag"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    rep_user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    at: Mapped[datetime] = mapped_column(DateTime)
+    kind: Mapped[str] = mapped_column(String(40))
+    page: Mapped[str | None] = mapped_column(String(40))
+    result: Mapped[str | None] = mapped_column(String(40))
+    detail: Mapped[str | None] = mapped_column(String(120))
+    v: Mapped[str | None] = mapped_column(String(16))
+    version: Mapped[str | None] = mapped_column(String(16))
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

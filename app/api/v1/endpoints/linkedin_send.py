@@ -10,8 +10,8 @@ from fastapi.responses import JSONResponse
 
 from app.core.dependencies import DBSession, DirectUser
 from app.core.exceptions import UnauthorizedError
-from gtm.modules.linkedin_send import events, health, queue, tokens, verify, views
-from gtm.modules.linkedin_send.schemas import SendAck, SendConfig, SendEvents, SendEventsResult, SendHealth, SendQueue, SendToken
+from gtm.modules.linkedin_send import diag, events, health, queue, tokens, verify, views
+from gtm.modules.linkedin_send.schemas import DiagBody, DiagResult, SendAck, SendConfig, SendEvents, SendEventsResult, SendHealth, SendQueue, SendToken
 from gtm.modules.linkedin_history import runs as history
 from gtm.modules.linkedin_history.schemas import HistoryBatch, HistoryBatchResult, HistoryConfig, HistoryError
 from gtm.modules.linkedin_history.vocabulary import MAX_BODY_BYTES
@@ -114,8 +114,14 @@ async def linkedin_events(body: SendEvents, session: DBSession, rep_id: RepId) -
 async def linkedin_health(body: SendHealth, session: DBSession, rep_id: RepId) -> None:
     """LinkedIn showed a warning: this rep stops for 24 hours."""
     now = utc_now_naive()
-    await health.report(session, rep_id, body.type, body.detail, when(body.at, now), now)
+    await health.report(session, rep_id, body.type, body.detail, when(body.at, now), now, version=body.version)
     await session.commit()
+
+
+@router.post("/linkedin/diag", response_model=DiagResult)
+async def linkedin_diag(body: DiagBody, session: DBSession, rep_id: RepId) -> DiagResult:
+    """What Watchtower saw: the page type and a result word per event, never message or post content. Kept 30 days, 200 an hour per rep."""
+    return await diag.take_in(session, rep_id, body, when, utc_now_naive())
 
 
 # LinkedIn history import (spec 48.3, the contract Claude confirmed for Watchtower 0.3.7). Refusals carry a code Watchtower acts on.

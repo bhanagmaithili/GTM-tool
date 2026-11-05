@@ -4,7 +4,7 @@ from __future__ import annotations
 import uuid
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from gtm.modules.linkedin_send.vocabulary import DEFAULTS, HARD_MAX, MIN_DELAY_FLOOR
 from gtm.platform.schemas import PersonRef
@@ -90,6 +90,42 @@ class SendHealth(BaseModel):
     type: Literal["warning", "captcha", "restricted", "limit_page", "failures"]
     detail: str | None = Field(None, max_length=2000)
     at: str | None = None
+    version: str | None = Field(None, max_length=40, description="Which Watchtower this is (0.3.8), kept with the rep.")
+
+
+class DiagEvent(BaseModel):
+    """One thing Watchtower did or saw. Only words: no message or post content."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    at: str | None = None
+    kind: str | None = Field(None, max_length=60)
+    page: str | None = Field(None, max_length=60, description="The kind of LinkedIn page it was on (feed, profile, messaging, ...).")
+    result: str | None = Field(None, max_length=60)
+    detail: str | None = Field(None, max_length=500)
+    v: str | None = Field(None, max_length=40, description="The version of the check that ran.")
+
+
+class DiagBody(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    version: str | None = Field(None, max_length=40)
+    events: list[DiagEvent] = Field(default_factory=list, max_length=50)
+
+
+class DiagResult(BaseModel):
+    received: int
+    kept: int
+    refused: int = Field(0, description="Over this rep's 200 an hour: not kept.")
+
+
+class DiagLine(BaseModel):
+    at: UtcDatetime
+    kind: str
+    page: str | None = None
+    result: str | None = None
+    detail: str | None = None
+    v: str | None = None
 
 
 class SendLimits(BaseModel):
@@ -134,6 +170,7 @@ class SendRepView(BaseModel):
     version: str | None = Field(None, description="The Watchtower version they last checked in with.")
     update_required: bool = Field(False, description="That version is older than the minimum, so nothing is going out for them.")
     marked_not_found_week: int = Field(0, description="Steps they marked sent on LinkedIn that Watchtower didn't find, in the last 7 days.")
+    diag: list[DiagLine] = Field(default_factory=list, description="Their last 10 Watchtower events, newest first: for whoever can edit this card, to explain a pause.")
 
 
 class SendOverview(BaseModel):
