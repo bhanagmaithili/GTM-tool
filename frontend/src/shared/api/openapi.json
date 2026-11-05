@@ -20554,7 +20554,7 @@
             "title": "Note By"
           },
           "reason": {
-            "description": "not_a_fit, review_later, duplicate or other.",
+            "description": "not_a_fit, review_later, duplicate, agency_low_fit, routed_to_partnerships, or other (anything else, or none).",
             "title": "Reason",
             "type": "string"
           },
@@ -77659,6 +77659,8 @@
                     "not_a_fit",
                     "review_later",
                     "duplicate",
+                    "agency_low_fit",
+                    "routed_to_partnerships",
                     "other"
                   ],
                   "type": "string"

@@ -21,7 +21,7 @@ class IgnoredRow(BaseModel):
     company_name: str
     domain: str
     motion: str
-    reason: str = Field(description="not_a_fit, review_later, duplicate or other.")
+    reason: str = Field(description="not_a_fit, review_later, duplicate, agency_low_fit, routed_to_partnerships, or other (anything else, or none).")
     ignored_by: PersonRef | None = None
     ignored_at: UtcDatetime | None = None
     review_after: date | None = Field(None, description="When it comes back to research by itself; none for duplicate and other.")

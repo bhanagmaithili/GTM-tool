@@ -33,13 +33,13 @@
   {
    "id": "s2",
    "target": "ignored-filters",
-   "text": "Filter by motion, reason, or when it comes back, and search by company. Each row shows who ignored it, when, the reason, the date it comes back by itself, and the latest note.",
+   "text": "Filter by motion, reason (Not a fit, Review later, Duplicate, Agency, low fit, Routed to Partnerships or Other), or when it comes back, and search by company. Each row shows who ignored it, when, the reason, the date it comes back by itself, and the latest note.",
    "action": "next"
   },
   {
    "id": "s3",
    "target": "ignored-unignore-0",
-   "text": "Un-ignore puts it back in its motion's Account Research queue for a fresh review. Its thread notes who did it and when, and any revisit task for it closes. Select several rows to un-ignore them together.",
+   "text": "Un-ignore puts it back in its motion's Account Research queue for a fresh review. Its thread notes who did it and when, and any revisit task for it closes. Select several rows to un-ignore them together. One routed to Partnerships says In Partner sourcing instead: it's reviewed there.",
    "action": "next"
   }
  ]

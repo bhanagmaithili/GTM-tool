@@ -7,7 +7,7 @@ import uuid
 from datetime import date, datetime, timedelta
 from typing import Any, Literal
 
-from sqlalchemy import func, select, update
+from sqlalchemy import case, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.sourcing.ignored_schemas import IgnoredCounts, IgnoredPage, IgnoredRow
@@ -20,6 +20,10 @@ from gtm.platform.schemas import PersonRef
 _a = SourcingAccountRecord
 _c = ReviewCommentRecord
 ComesBack = Literal["passed", "soon", "later", "never"]
+# Every reason a row is ignored with: Account Research's own, an Agency account ignored as a low fit (migration/agency.py), one routed
+# to Partnerships (partner_accounts/routing.py). Anything else, or none, counts as Other, so the counts always add up (Verify, 6 Nov).
+IgnoredReason = Literal["not_a_fit", "review_later", "duplicate", "agency_low_fit", "routed_to_partnerships", "other"]
+KNOWN_REASONS: tuple[str, ...] = ("not_a_fit", "review_later", "duplicate", "agency_low_fit", "routed_to_partnerships")
 IgnoredSort = Literal["comes_back", "recent", "company"]
 SOON = timedelta(days=30)
 # The revisit task a set-aside or an Agency Revisit made for Annie (migration/agency.py): moot once it's back in the queue.
@@ -30,7 +34,9 @@ def _where(section: str, today: date, *, motion: str | None = None, reason: str 
     found: list[Any] = [_a.section == section, _a.status == "ignored", _a.is_test.is_(False)]
     if motion:
         found.append(_a.motion == motion)
-    if reason:
+    if reason == "other":
+        found.append(_a.ignore_reason.is_(None) | _a.ignore_reason.not_in(KNOWN_REASONS))
+    elif reason:
         found.append(_a.ignore_reason == reason)
     if comes_back == "passed":
         found.append(_a.review_after <= today)
@@ -53,6 +59,10 @@ _ORDER = {
     "recent": (_a.reviewed_at.desc().nulls_last(), func.lower(_a.company_name), _a.id),
     "company": (func.lower(_a.company_name), _a.id),
 }
+
+
+def _reason_key() -> Any:
+    return case((_a.ignore_reason.in_(KNOWN_REASONS), _a.ignore_reason), else_="other")
 
 
 async def _counted(session: AsyncSession, key: Any, where: list[Any]) -> dict[str, int]:
@@ -82,12 +92,12 @@ async def listed(
     for row in rows:
         note = notes.get(row.id)
         items.append(IgnoredRow(
-            id=row.id, company_id=row.company_id, company_name=row.company_name, domain=row.domain, motion=row.motion, reason=row.ignore_reason or "other",
+            id=row.id, company_id=row.company_id, company_name=row.company_name, domain=row.domain, motion=row.motion, reason=row.ignore_reason if row.ignore_reason in KNOWN_REASONS else "other",
             ignored_by=PersonRef(id=row.reviewed_by_id, name=names.get(row.reviewed_by_id, "Someone")) if row.reviewed_by_id else None, ignored_at=row.reviewed_at or row.updated_at,
             review_after=row.review_after, note=note.text if note else None, note_by=names.get(note.author_id) if note and note.author_id else None,
         ))  # fmt: skip
     counts = IgnoredCounts(
-        by_reason=await _counted(session, _a.ignore_reason, _where(section, today, **{**filters, "reason": None})),
+        by_reason=await _counted(session, _reason_key(), _where(section, today, **{**filters, "reason": None})),
         by_motion=await _counted(session, _a.motion, _where(section, today, **{**filters, "motion": None})),
         all=int(await session.scalar(select(func.count()).select_from(_a).where(*_where(section, today))) or 0),
     )
@@ -108,6 +118,9 @@ async def unignore(session: AsyncSession, actor_id: uuid.UUID, allowed: set[str]
     for row in await locked_rows(session, allowed, ids):
         if row.status != "ignored":
             outcome.skipped.append({"company": row.company_name, "reason": f"Not ignored any more: {row.status.replace('_', ' ')}"})
+            continue
+        if row.ignore_reason == "routed_to_partnerships":
+            outcome.skipped.append({"company": row.company_name, "reason": "It's with Partnerships: review it in Partner sourcing"})
             continue
         was = (row.ignore_reason or "other").replace("_", " ")
         said = f": {note.strip()}" if note and note.strip() else ""

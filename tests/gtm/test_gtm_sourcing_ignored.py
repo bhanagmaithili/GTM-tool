@@ -101,3 +101,26 @@ async def test_the_api_is_for_whoever_reviews_sales_sourcing(api, db_session):
     assert listed.status_code == 200 and [item["company_name"] for item in listed.json()["items"]] == ["1Password"]
     done = await api.post("/api/v2/sourcing/ignored/unignore", json={"ids": [str(kept.id)], "note": "Back"}, headers=bearer(token_for(head, "sales_head")))
     assert done.status_code == 200 and done.json() == {"changed": 1, "skipped": []}
+
+
+async def test_every_reason_is_counted_so_the_counts_add_up(db_session):
+    """Verify, 6 Nov: 560 shown but the reasons added up to 543. Agency's low fit and routed to Partnerships are reasons too; none is Other."""
+    annie = await make_user(db_session, role="sdr", name="Annie")
+    db_session.add_all([
+        row("Fit", by=annie), row("Agency", reason="agency_low_fit", by=annie), row("Routed", reason="routed_to_partnerships", by=annie),
+        row("Blank", reason=None, by=annie), row("Odd", reason="something_new", by=annie),
+    ])  # fmt: skip
+    await db_session.flush()
+
+    def page(**filters):
+        return ignored.listed(db_session, "sales", TODAY, **{"motion": None, "reason": None, "comes_back": None, "by": None, "q": None, **filters}, sort="company", limit=50, offset=0)
+
+    everything = await page()
+    assert everything.counts.by_reason == {"not_a_fit": 1, "agency_low_fit": 1, "routed_to_partnerships": 1, "other": 2}
+    assert sum(everything.counts.by_reason.values()) == everything.total == 5
+    assert {item.company_name: item.reason for item in everything.items}["Odd"] == "other"
+    assert [item.company_name for item in (await page(reason="other")).items] == ["Blank", "Odd"]
+
+    routed = next(item for item in everything.items if item.company_name == "Routed")
+    outcome = await ignored.unignore(db_session, annie, SALES, [routed.id], None, NOW)
+    assert outcome.changed == 0 and outcome.skipped == [{"company": "Routed", "reason": "It's with Partnerships: review it in Partner sourcing"}]
