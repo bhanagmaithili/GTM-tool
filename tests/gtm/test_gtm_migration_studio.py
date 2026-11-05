@@ -494,13 +494,18 @@ async def test_approve_sends_an_agency_account_to_the_backlog_and_assigning_take
 
     ae = await make_user(db_session, role="ae", name="Ada AE", email=f"{uuid.uuid4().hex[:6]}@beacon.li")
     await db_session.commit()
-    await backlog.assign(db_session, admin, {"sales"}, [row.id], ae, NOW)
-    assert row.status == "assigned" and row.assigned_ae_id == ae
+    row_id = row.id
+    await backlog.assign(db_session, admin, {"sales"}, [row_id], ae, NOW)
+    # With an AE and no SDR yet the account stays in Unassigned (Annie, 5 Nov), and its AE is written all the same.
+    assert row.status == "approved" and row.assigned_ae_id == ae
     assert await sync_assignments(db_session) == 1
     company = await db_session.get(AccountRecord, company.id, populate_existing=True)
     assert (company.assigned_to_id, company.sdr_id) == (ae, None)
     person = await db_session.get(ProspectRecord, contact, populate_existing=True)
     assert (person.assigned_to_id, person.sdr_id) == (ae, None)
+    sdr = await make_user(db_session, role="sdr", name="Sam SDR", email=f"{uuid.uuid4().hex[:6]}@beacon.li")
+    await backlog.assign_sdr(db_session, {"sales"}, [row_id], sdr, NOW)
+    assert (await db_session.get(SourcingAccountRecord, row_id, populate_existing=True)).status == "assigned"  # both set: it leaves Unassigned
 
 
 async def test_a_later_intent_check_leaves_an_approved_agency_account_where_it_is(db_session):
