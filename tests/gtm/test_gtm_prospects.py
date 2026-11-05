@@ -78,7 +78,7 @@ async def test_owners_edit_in_place_and_titles_and_phones_rederive(api, db_sessi
 
     saved = await api.patch(
         f"/api/v2/prospects/{prospect}",
-        json={"version": 1, "title": "Chief Financial Officer", "phone": "+44 20 7946 0000", "linkedin_url": "linkedin.com/in/pat"},
+        json={"version": 1, "title": "Chief Operating Officer", "phone": "+44 20 7946 0000", "linkedin_url": "linkedin.com/in/pat"},
         headers=bearer(token_for(sdr, "sdr")),
     )
     body = saved.json()
