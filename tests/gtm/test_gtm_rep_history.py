@@ -138,3 +138,12 @@ async def test_search_and_account_answer_did_i_send_this_person_a_request(api, d
     assert _titles(await _history(api, p, "john", "john", q="%_")) == ["100%_sure"]  # typed literally
     assert _titles(await _history(api, p, "john", "john", account_id=str(p["account"]))) == ["Linkedin connection request"]
     assert set(_titles(await _history(api, p, "john", "john", account_id=str(other)))) == {"Pricing", "100%_sure", "Note"}
+
+
+async def test_the_reps_index_is_093s_alone(db_session):
+    """Production already had (created_by_id, created_at DESC) as 093's index; 303 adds only the Aircall one."""
+    rows = (await db_session.execute(text(
+        "SELECT indexname FROM pg_indexes WHERE tablename = 'activities' AND indexdef ILIKE '%(created_by_id, created_at DESC)%'"
+    ))).scalars().all()  # fmt: skip
+    assert rows == ["ix_activities_created_by_created"]
+    assert (await db_session.execute(text("SELECT count(*) FROM pg_indexes WHERE indexname = 'ix_activities_aircall_agent_created_at'"))).scalar_one() == 1
