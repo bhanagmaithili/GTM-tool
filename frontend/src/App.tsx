@@ -66,6 +66,7 @@ const InboxPage = lazy(() => import("@/features/inbox/InboxPage"));
 const FeedbackPage = lazy(() => import("@/features/feedback/FeedbackPage"));
 const TrainingLibraryPage = lazy(() => import("@/features/training/TrainingLibraryPage"));
 const DayReviewPage = lazy(() => import("@/features/dealcycle/DayReviewPage"));
+const RepHistoryPage = lazy(() => import("@/features/timeline/RepHistoryPage"));
 // The UI kit gallery, in development only: a production build replaces import.meta.env.DEV with
 // false, so this import is dead code and the gallery's chunk is never emitted.
 const UiGallery = import.meta.env.DEV ? lazy(() => import("@/app/gallery/GalleryPage")) : null;
@@ -164,6 +165,7 @@ export default function App() {
                     <Route path="review-send" element={<SalesPage><ReviewSendPage key="sales" /></SalesPage>} />
                     <Route path="training" element={<TrainingLibraryPage />} />
                     <Route path="day-review" element={<SalesPage><DayReviewPage key="sales" /></SalesPage>} />
+                    <Route path="activity-history" element={<RepHistoryPage key="sales" />} />
                     <Route path="sequences" element={<SalesPage><SequencesPage key="sales" /></SalesPage>} />
                     <Route path="sequences/:id" element={<SalesPage><SequencePage key="sales" /></SalesPage>} />
                     <Route
@@ -224,6 +226,7 @@ export default function App() {
                     <Route path="partners/sequences" element={<PartnerPage><SequencesPage key="partner" /></PartnerPage>} />
                     <Route path="partners/sequences/:id" element={<PartnerPage><SequencePage key="partner" /></PartnerPage>} />
                     <Route path="partners/day-review" element={<PartnerPage><DayReviewPage key="partner" /></PartnerPage>} />
+                    <Route path="partners/activity-history" element={<PartnerPage><RepHistoryPage key="partner" /></PartnerPage>} />
                     <Route path="partners/my-day" element={<PartnerPage><MyDayPage key="partner" /></PartnerPage>} />
                     <Route path="partners/meetings" element={<PartnerPage><MeetingsPage key="partner" /></PartnerPage>} />
                     <Route path="partners/meetings/:id" element={<PartnerPage><MeetingRecordPage key="partner" /></PartnerPage>} />

@@ -4,6 +4,7 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { TimelineEventAccount } from './timelineEventAccount';
 import type { TimelineEventActor } from './timelineEventActor';
 import type { TimelineEventBody } from './timelineEventBody';
 import type { TimelineEventDeal } from './timelineEventDeal';
@@ -11,6 +12,7 @@ import type { TimelineEventDetails } from './timelineEventDetails';
 import type { TimelineEventProspect } from './timelineEventProspect';
 
 export interface TimelineEvent {
+  account?: TimelineEventAccount;
   actor: TimelineEventActor;
   body: TimelineEventBody;
   deal: TimelineEventDeal;

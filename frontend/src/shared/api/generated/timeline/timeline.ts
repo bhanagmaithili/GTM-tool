@@ -27,7 +27,9 @@ import type {
   GetCampaignTimelineSummariesParams,
   GetDealTimelineParams,
   GetProspectTimelineParams,
+  GetRepTimelineParams,
   HTTPValidationError,
+  RepOption,
   TimelinePage
 } from '.././model';
 
@@ -629,6 +631,232 @@ export function useGetProspectTimeline<TData = Awaited<ReturnType<typeof getPros
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetProspectTimelineQueryOptions(prospectId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Whose history an admin can open: everyone, current people first.
+ * @summary List Reps
+ */
+export const getListRepsUrl = () => {
+
+
+  
+
+  return `/api/v2/timeline/reps`
+}
+
+export const listReps = async ( options?: RequestInit): Promise<RepOption[]> => {
+  
+  return apiFetch<RepOption[]>(getListRepsUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getListRepsQueryKey = () => {
+    return [
+    `/api/v2/timeline/reps`
+    ] as const;
+    }
+
+    
+export const getListRepsQueryOptions = <TData = Awaited<ReturnType<typeof listReps>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReps>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListRepsQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listReps>>> = ({ signal }) => listReps({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listReps>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListRepsQueryResult = NonNullable<Awaited<ReturnType<typeof listReps>>>
+export type ListRepsQueryError = unknown
+
+
+export function useListReps<TData = Awaited<ReturnType<typeof listReps>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReps>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listReps>>,
+          TError,
+          Awaited<ReturnType<typeof listReps>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListReps<TData = Awaited<ReturnType<typeof listReps>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReps>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listReps>>,
+          TError,
+          Awaited<ReturnType<typeof listReps>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListReps<TData = Awaited<ReturnType<typeof listReps>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReps>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Reps
+ */
+
+export function useListReps<TData = Awaited<ReturnType<typeof listReps>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReps>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListRepsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Everything the rep did: activities they made (their own mailbox's mail too, which its sync files as theirs), Aircall
+calls nobody made in the CRM that Aircall puts them on, and meetings they own or brought in from their calendar.
+ * @summary Get Rep Timeline
+ */
+export const getGetRepTimelineUrl = (userId: string,
+    params?: GetRepTimelineParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ["kind"];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : v.toString());
+      });
+      return;
+    }
+      
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/timeline/reps/${userId}?${stringifiedParams}` : `/api/v2/timeline/reps/${userId}`
+}
+
+export const getRepTimeline = async (userId: string,
+    params?: GetRepTimelineParams, options?: RequestInit): Promise<TimelinePage> => {
+  
+  return apiFetch<TimelinePage>(getGetRepTimelineUrl(userId,params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetRepTimelineQueryKey = (userId?: string,
+    params?: GetRepTimelineParams,) => {
+    return [
+    `/api/v2/timeline/reps/${userId}`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getGetRepTimelineQueryOptions = <TData = Awaited<ReturnType<typeof getRepTimeline>>, TError = HTTPValidationError>(userId: string,
+    params?: GetRepTimelineParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRepTimeline>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetRepTimelineQueryKey(userId,params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getRepTimeline>>> = ({ signal }) => getRepTimeline(userId,params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(userId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getRepTimeline>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetRepTimelineQueryResult = NonNullable<Awaited<ReturnType<typeof getRepTimeline>>>
+export type GetRepTimelineQueryError = HTTPValidationError
+
+
+export function useGetRepTimeline<TData = Awaited<ReturnType<typeof getRepTimeline>>, TError = HTTPValidationError>(
+ userId: string,
+    params: undefined |  GetRepTimelineParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRepTimeline>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getRepTimeline>>,
+          TError,
+          Awaited<ReturnType<typeof getRepTimeline>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetRepTimeline<TData = Awaited<ReturnType<typeof getRepTimeline>>, TError = HTTPValidationError>(
+ userId: string,
+    params?: GetRepTimelineParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRepTimeline>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getRepTimeline>>,
+          TError,
+          Awaited<ReturnType<typeof getRepTimeline>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetRepTimeline<TData = Awaited<ReturnType<typeof getRepTimeline>>, TError = HTTPValidationError>(
+ userId: string,
+    params?: GetRepTimelineParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRepTimeline>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Rep Timeline
+ */
+
+export function useGetRepTimeline<TData = Awaited<ReturnType<typeof getRepTimeline>>, TError = HTTPValidationError>(
+ userId: string,
+    params?: GetRepTimelineParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRepTimeline>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetRepTimelineQueryOptions(userId,params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

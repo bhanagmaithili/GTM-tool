@@ -54,7 +54,7 @@ _activities = table(
     column("contact_id", UUID), column("deal_id", UUID), column("call_duration"), column("call_outcome", String),
     column("recording_url", Text), column("email_subject", String), column("email_from", String),
     column("email_to", Text), column("email_cc", Text), column("email_bcc", Text),
-    column("metadata", JSONB), column("external_source_id", String),
+    column("metadata", JSONB), column("external_source_id", String), column("aircall_user_name", String),
 )  # fmt: skip
 _meetings = table(
     "meetings", column("id", UUID), column("title", String), column("company_id", UUID),
@@ -83,6 +83,7 @@ class TimelineEvent(BaseModel):
     prospect: RecordRef | None
     deal: RecordRef | None
     details: dict[str, Any]
+    account: RecordRef | None = None
 
 
 class TimelinePage(BaseModel):
@@ -117,6 +118,12 @@ def _only(acts: Select, kinds: list[Kind]) -> Select:
     if "linkedin" in kinds:
         clauses.append(_activities.c.type.like("linkedin%"))
     return acts.where(or_(*clauses) if clauses else false())
+
+
+def _account_ref(row: Any) -> RecordRef | None:
+    """The row's account, when its query named it (the rep feed does; a record's own timeline doesn't need to)."""
+    account_id, name = getattr(row, "account_id", None), getattr(row, "account_name", None)
+    return RecordRef(id=account_id, name=name) if account_id and name else None
 
 
 def _activity_title(row: Any) -> str:
@@ -193,29 +200,35 @@ def _account_log(cache: Any) -> list[tuple[datetime, str, TimelineEvent]]:
     return events
 
 
-async def _page(session, acts: Select, meets: Select | None, cursor: str | None, limit: int, extra=(), kinds: list[Kind] | None = None,
+async def _page(session, acts: Select | list[Select], meets: Select | None, cursor: str | None, limit: int, extra=(), kinds: list[Kind] | None = None,
                 account: Account | None = None, *, viewer: uuid.UUID | None = None) -> TimelinePage:  # fmt: skip
     """Merge activities (and meetings, and any extra events) newest first, cursor-paged on (time, id). Only the emails and
-    meetings the ``viewer`` is on are in it (gtm.modules.mailboxes.privacy)."""
+    meetings the ``viewer`` is on are in it (gtm.modules.mailboxes.privacy). Several activity queries are each read a page at
+    a time and merged, so none of them sorts more than a page."""
     seen_by = await privacy.viewer(session, viewer)
-    acts = acts.where(privacy.emails_seen(_activities, seen_by))
+    branches = [branch.where(privacy.emails_seen(_activities, seen_by)) for branch in (acts if isinstance(acts, list) else [acts])]
     meets = meets.where(privacy.meetings_seen(_meetings, seen_by)) if meets is not None else None
     before = _decode(cursor) if cursor else None
     if kinds:
-        acts = _only(acts, kinds)
+        branches = [_only(branch, kinds) for branch in branches]
         meets = meets if "meeting" in kinds else None
         wanted = {"note": "comment", "account_log": "change"}
         extra = [item for item in extra if wanted.get(item[2].kind) in kinds]
     meetings_at = func.coalesce(_meetings.c.scheduled_at, _meetings.c.created_at)
     if before:
         at, key = before
-        acts = acts.where(tuple_(_activities.c.created_at, func.cast(_activities.c.id, String)) < (at, key))
+        branches = [branch.where(tuple_(_activities.c.created_at, func.cast(_activities.c.id, String)) < (at, key)) for branch in branches]
         if meets is not None:
             meets = meets.where(tuple_(meetings_at, func.cast(_meetings.c.id, String)) < (at, key))
-    acts = acts.order_by(_activities.c.created_at.desc(), _activities.c.id.desc())
+    branches = [branch.order_by(_activities.c.created_at.desc(), _activities.c.id.desc()) for branch in branches]
+    if account is not None:
+        activity_rows = await account_check.first_kept(session, branches[0], limit + 1, _keeps(account))
+    else:
+        activity_rows = [row for branch in branches for row in (await session.execute(branch.limit(limit + 1))).all()]
+        activity_rows = sorted({row.id: row for row in activity_rows}.values(), key=lambda row: (row.created_at, str(row.id)), reverse=True)[: limit + 1]
 
     events: list[tuple[datetime, str, TimelineEvent]] = []
-    for row in (await account_check.first_kept(session, acts, limit + 1, _keeps(account)) if account is not None else (await session.execute(acts.limit(limit + 1))).all()):
+    for row in activity_rows:
         prospect_name = " ".join(p for p in (row.first_name, row.last_name) if p)
         events.append((row.created_at, str(row.id), TimelineEvent(
             id=f"activity:{row.id}",
@@ -232,6 +245,7 @@ async def _page(session, acts: Select, meets: Select | None, cursor: str | None,
                 "email_to": row.email_to or None, "email_cc": row.email_cc or None,
                 "reply_category": REPLY_CATEGORIES.get((row.metadata or {}).get("reply_category")) if isinstance(row.metadata, dict) else None,
             }.items() if v is not None},
+            account=_account_ref(row),
         )))  # fmt: skip
     if meets is not None:
         meets = meets.where(_meetings.c.is_internal.is_not(True)).order_by(meetings_at.desc(), _meetings.c.id.desc()).limit(limit + 1)
@@ -257,6 +271,7 @@ async def _page(session, acts: Select, meets: Select | None, cursor: str | None,
                 deal=None,
                 details={k: v for k, v in {"status": row.status, "meeting_type": row.meeting_type,
                                             "recorded": recorded is not None or recordings.is_recording(row) or None}.items() if v},
+                account=_account_ref(row),
             )))  # fmt: skip
 
     events.extend(item for item in extra if not before or (item[0], item[1]) < before)

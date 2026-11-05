@@ -1,0 +1,46 @@
+{
+  "id": "rep-history",
+  "feature": "rep_history",
+  "spec_sections": [],
+  "release": "v4.40-history",
+  "version": "v4.40-history",
+  "duration_min": 1,
+  "title": "Your activity history",
+  "personas": [
+    "ae",
+    "sdr",
+    "partner"
+  ],
+  "sandbox": "rep_history_v1",
+  "routes": [
+    "/activity-history",
+    "/partners/activity-history"
+  ],
+  "summary": "Everything you've done, in one place: emails, calls, LinkedIn, meetings, notes and stage moves, newest first.",
+  "learned": [
+    "Where your history is",
+    "Filtering by type",
+    "Filtering by date"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/activity-history",
+      "target": "rep-history-feed",
+      "text": "This is everything you've done, newest first: emails you sent or that came into your mailbox, calls, LinkedIn touches, meetings, notes and stage moves. Each one links to its account, prospect and deal.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "rep-history-feed",
+      "text": "The chips at the top narrow it to one type, like just Calls or just Emails. Pick a few at once, or All for everything.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "target": "rep-history-filters",
+      "text": "Pick the dates here: today, the last 7 or 30 days, this quarter, or your own range. Days are Pacific. It's also in My day's \u2022\u2022\u2022 menu as Activity history.",
+      "action": "next"
+    }
+  ]
+}

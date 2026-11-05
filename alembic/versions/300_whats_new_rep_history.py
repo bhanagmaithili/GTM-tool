@@ -1,0 +1,46 @@
+"""What's new v4.40-history: every rep's Activity history, and admins reading any rep's (P1, 5 Nov).
+
+Revision ID: 300
+Revises: 299
+Create Date: 2026-11-05
+
+No schema change: a What's new row only. The page is gtm/modules/timeline/rep.py behind /my-day/history.
+"""
+import json
+import uuid
+from datetime import datetime
+
+import sqlalchemy as sa
+from alembic import op
+
+revision = "300"
+down_revision = "299"
+branch_labels = None
+depends_on = None
+
+VERSION = "v4.40-history"
+_REP = (
+    "Activity history shows everything you've done in one place: emails, calls, LinkedIn, meetings, notes and stage moves, newest "
+    "first, each with its account, prospect and deal. Filter by type or by date. Open it from My day > History, or Insights > "
+    "Activity history."
+)
+_ADMIN = (
+    _REP + " As an admin you can pick any rep, current or former, from the list at the top. Private mail and meetings stay private: "
+    "you see a rep's only where it's clearly an account's or you were on it."
+)
+_NOTES = {"ae": _REP, "sdr": _REP, "partner": _REP, "admin": _ADMIN, "annie": _ADMIN}
+_SIMULATIONS = {"rep-history": ["ae", "sdr", "partner"], "admin-rep-history": ["admin", "annie"]}
+
+
+def upgrade() -> None:
+    op.get_bind().execute(
+        sa.text(
+            "INSERT INTO release (id, version, released_at, title, notes_by_persona, simulation_ids, simulation_personas, required) "
+            "VALUES (:id, :version, :at, 'Activity history', CAST(:notes AS jsonb), CAST(:ids AS jsonb), CAST(:personas AS jsonb), false) ON CONFLICT DO NOTHING"
+        ),
+        {"id": uuid.uuid4(), "version": VERSION, "at": datetime(2026, 11, 5), "notes": json.dumps(_NOTES), "ids": json.dumps(list(_SIMULATIONS)), "personas": json.dumps(_SIMULATIONS)},
+    )
+
+
+def downgrade() -> None:
+    op.get_bind().execute(sa.text("DELETE FROM release WHERE version = :version"), {"version": VERSION})

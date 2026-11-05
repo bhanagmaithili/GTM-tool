@@ -39530,6 +39530,42 @@
         "title": "RepNotAFitPreview",
         "type": "object"
       },
+      "RepOption": {
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "role",
+          "active"
+        ],
+        "title": "RepOption",
+        "type": "object"
+      },
       "RepSheets": {
         "properties": {
           "heyreach_sender_id": {
@@ -49667,6 +49703,16 @@
       },
       "TimelineEvent": {
         "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecordRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "actor": {
             "anyOf": [
               {
@@ -80296,6 +80342,165 @@
           }
         },
         "summary": "Get Prospect Timeline",
+        "tags": [
+          "timeline"
+        ]
+      }
+    },
+    "/api/v2/timeline/reps": {
+      "get": {
+        "description": "Whose history an admin can open: everyone, current people first.",
+        "operationId": "list_reps",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RepOption"
+                  },
+                  "title": "Response List Reps",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Reps",
+        "tags": [
+          "timeline"
+        ]
+      }
+    },
+    "/api/v2/timeline/reps/{user_id}": {
+      "get": {
+        "description": "Everything the rep did: activities they made (their own mailbox's mail too, which its sync files as theirs), Aircall\ncalls nobody made in the CRM that Aircall puts them on, and meetings they own or brought in from their calendar.",
+        "operationId": "get_rep_timeline",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Only these kinds of event; all when none is given.",
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Only these kinds of event; all when none is given.",
+              "items": {
+                "enum": [
+                  "email",
+                  "call",
+                  "linkedin",
+                  "meeting",
+                  "comment",
+                  "change"
+                ],
+                "type": "string"
+              },
+              "title": "Kind",
+              "type": "array"
+            }
+          },
+          {
+            "description": "First day, in the workspace's timezone.",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "First day, in the workspace's timezone.",
+              "title": "From"
+            }
+          },
+          {
+            "description": "Last day, in the workspace's timezone.",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Last day, in the workspace's timezone.",
+              "title": "To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimelinePage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Rep Timeline",
         "tags": [
           "timeline"
         ]

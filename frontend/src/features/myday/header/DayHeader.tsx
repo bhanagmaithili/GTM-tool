@@ -1,4 +1,4 @@
-import { Footprints, Keyboard, ListChecks, MoreHorizontal, PhoneCall, Plus } from "lucide-react";
+import { Footprints, History, Keyboard, ListChecks, MoreHorizontal, PhoneCall, Plus } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 
@@ -99,6 +99,11 @@ export function DayHeader({ title, date, counts, primary, dialCount, stepCount, 
               <MenuItem asChild>
                 <Link to={tasksHref}>
                   <ListChecks /> All tasks
+                </Link>
+              </MenuItem>
+              <MenuItem asChild>
+                <Link to={tasksHref.startsWith("/partners") ? "/partners/activity-history" : "/activity-history"}>
+                  <History /> Activity history
                 </Link>
               </MenuItem>
               {showDialInMenu ? (
