@@ -1,7 +1,7 @@
 """What's new v4.47-private: a meeting card or a count that came from a mailbox that isn't synced is gone too (5 Nov).
 
 Revision ID: 328
-Revises: 321
+Revises: 327
 Create Date: 2026-11-05
 
 No schema change: adds one sentence to the v4.47-private row (321). The Meetings cards on a prospect, account or deal page
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "328"
-down_revision = "321"
+down_revision = "327"
 branch_labels = None
 depends_on = None
 

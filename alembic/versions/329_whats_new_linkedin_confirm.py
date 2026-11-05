@@ -1,7 +1,7 @@
 """What's new: LinkedIn steps say Waiting for LinkedIn from the click and Confirmed the moment Watchtower sees them sent (5 Nov).
 
 Revision ID: 329
-Revises: 327
+Revises: 328
 Create Date: 2026-11-05
 
 No schema change: a What's new row only.
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "329"
-down_revision = "327"
+down_revision = "328"
 branch_labels = None
 depends_on = None
 
