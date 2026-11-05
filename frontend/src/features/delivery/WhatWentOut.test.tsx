@@ -95,13 +95,15 @@ describe("What went out today", () => {
     await waitFor(() => expect(api.retry).toHaveBeenCalledWith("s1", { text: "Shorter." }));
   });
 
-  it("offers only Skip for a step to a Not a fit account: nothing goes to them, by hand either", () => {
-    api.data = board([item({ channel: "email", channel_label: "Email", reason_code: "not_a_fit", reason: "Not sent: ESG is marked Not a fit. Skip the step or end the campaign." })]);
+  it("offers only Pause for a step to a Not a fit account, never Skip: nothing goes to them, by hand either", () => {
+    api.data = board([item({ channel: "email", channel_label: "Email", reason_code: "not_a_fit", enrollment_id: "e1", account_id: "a1", account: "ESG", reason: "Not sent: ESG is marked Not a fit. Pause the account, or end the campaign." })]);
     const card = show();
     expect(within(card).getByText(/ESG is marked Not a fit/)).toBeTruthy();
     expect(within(card).queryByRole("button", { name: /Retry/ })).toBeNull();
     expect(within(card).queryByRole("button", { name: /Do it by hand/ })).toBeNull();
-    expect(within(card).getByRole("button", { name: /Skip/ })).toBeTruthy();
+    expect(within(card).queryByRole("button", { name: /Skip/ })).toBeNull();
+    expect(within(card).getByRole("button", { name: /Pause campaign/ })).toBeTruthy();
+    expect(within(card).getByRole("button", { name: /Pause account/ })).toBeTruthy();
   });
 
   it("stops Retry when Watchtower is out of date", async () => {

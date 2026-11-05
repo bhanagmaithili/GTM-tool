@@ -14,6 +14,8 @@ class DeliveryItem(BaseModel):
     kind: Literal["step", "task"] = Field(description="A campaign step's words, or a manual task beside the campaign.")
     id: uuid.UUID
     contact_id: uuid.UUID
+    enrollment_id: uuid.UUID | None = Field(None, description="Its campaign, for Pause.")
+    account_id: uuid.UUID | None = None
     name: str
     account: str | None
     channel: str

@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.linkedin_send.models import LinkedInSendItemRecord
-from gtm.modules.outreach import delivery, inbox_limits
+from gtm.modules.outreach import delivery, fit_hold, inbox_limits
 from gtm.modules.outreach.catchup import GO_LIVE
 from gtm.modules.outreach.delivery_schemas import ContactDeliveries, Deliveries, DeliveryCounts, DeliveryItem, EmailLine, StepAttempt, StepDelivery
 from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord, SendAttemptRecord
@@ -52,7 +52,7 @@ async def _latest_items(session: AsyncSession, draft_ids: list[uuid.UUID]) -> di
 def _reason(draft: OutreachDraftRecord, state: str) -> str | None:
     if state == delivery.BOUNCED:
         return "Bounced. Validate the email before trying again."
-    return draft.reason_text or (draft.send_note if state in (delivery.QUEUED, delivery.RETRYING) else None) or (draft.error if state == delivery.NEEDS_YOU else None)
+    return fit_hold.current(draft.reason_text) or (draft.send_note if state in (delivery.QUEUED, delivery.RETRYING) else None) or (draft.error if state == delivery.NEEDS_YOU else None)
 
 
 def _when(draft: OutreachDraftRecord, item: LinkedInSendItemRecord | None, state: str) -> datetime | None:
@@ -81,7 +81,7 @@ async def _steps(session: AsyncSession, rep: uuid.UUID, start: datetime, end: da
             continue
         linkedin = draft.channel in LINKEDIN_CHANNELS
         out.append(DeliveryItem(
-            kind="step", id=draft.id, contact_id=contact.id, name=contact.name or "Someone", account=account, channel=draft.channel, channel_label=CHANNEL_LABELS.get(draft.channel, draft.channel), state=state, reason=_reason(draft, state), reason_code=draft.reason_code, at=_when(draft, item, state), next_attempt_at=draft.next_attempt_at,
+            kind="step", id=draft.id, contact_id=contact.id, enrollment_id=draft.enrollment_id, account_id=contact.company_id, name=contact.name or "Someone", account=account, channel=draft.channel, channel_label=CHANNEL_LABELS.get(draft.channel, draft.channel), state=state, reason=_reason(draft, state), reason_code=draft.reason_code, at=_when(draft, item, state), next_attempt_at=draft.next_attempt_at,
             attempt=(item.attempts if item is not None else 0) if linkedin else draft.send_attempts, attempts_max=delivery.MAX_ATTEMPTS, inbox_email=inbox, subject=draft.subject, body=draft.body, email=contact.email, linkedin_url=contact.linkedin_url, timezone=_enrollment.timezone or contact.timezone,
             from_go_live=state == delivery.NEEDS_YOU and _go_live(draft.approved_at), earlier=state == delivery.NEEDS_YOU and draft.updated_at < start,
         ))  # fmt: skip
@@ -92,17 +92,17 @@ async def _tasks(session: AsyncSession, rep: uuid.UUID, start: datetime, end: da
     """Manual tasks: done today, or closed and waiting on the rep to say whether it went. A step whose words are on the card isn't listed twice."""
     has_words = select(_d.id).where(_d.run_id == RunRecord.id, _d.status != "draft").exists()
     rows = (await session.execute(
-        select(_t.c.id, _t.c.status, _t.c.title, _t.c.completed_at, _t.c.updated_at, _t.c.delivery_state, _t.c.reason_code, _t.c.reason_text, RunRecord.kind, ProspectRecord, AccountRecord.name).select_from(_t)
+        select(_t.c.id, _t.c.status, _t.c.title, _t.c.completed_at, _t.c.updated_at, _t.c.delivery_state, _t.c.reason_code, _t.c.reason_text, RunRecord.kind, ProspectRecord, AccountRecord.name, _t.c.enrollment_id).select_from(_t)
         .join(RunRecord, and_(RunRecord.enrollment_id == _t.c.enrollment_id, RunRecord.step_id == _t.c.step_id)).join(_e, _e.id == _t.c.enrollment_id).join(ProspectRecord, ProspectRecord.id == _e.contact_id).outerjoin(AccountRecord, AccountRecord.id == ProspectRecord.company_id)
         .where(_t.c.assigned_to_id == rep, workspace.mine(_e.workspace), _t.c.source == "cadence", RunRecord.kind.in_(("linkedin", "call")), or_(_t.c.delivery_state == delivery.NEEDS_YOU, and_(_t.c.status == "completed", _t.c.completed_at >= start, _t.c.completed_at < end)), ~has_words)
     )).all()  # fmt: skip
     out = []
-    for task_id, _status, _title, completed, updated, stored, code, words, kind, contact, account in rows:
+    for task_id, _status, _title, completed, updated, stored, code, words, kind, contact, account, enrollment_id in rows:
         state = stored or delivery.DONE_BY_HAND
         if state == delivery.SKIPPED:
             continue
         out.append(DeliveryItem(
-            kind="task", id=task_id, contact_id=contact.id, name=contact.name or "Someone", account=account, channel="call_task" if kind == "call" else "linkedin_task", channel_label="Call" if kind == "call" else "LinkedIn", state=state, reason=words, reason_code=code, at=completed or updated, email=contact.email, linkedin_url=contact.linkedin_url, timezone=contact.timezone,
+            kind="task", id=task_id, contact_id=contact.id, enrollment_id=enrollment_id, account_id=contact.company_id, name=contact.name or "Someone", account=account, channel="call_task" if kind == "call" else "linkedin_task", channel_label="Call" if kind == "call" else "LinkedIn", state=state, reason=fit_hold.current(words), reason_code=code, at=completed or updated, email=contact.email, linkedin_url=contact.linkedin_url, timezone=contact.timezone,
             from_go_live=state == delivery.NEEDS_YOU and _go_live(completed or updated), earlier=state == delivery.NEEDS_YOU and (completed or updated) < start,
         ))  # fmt: skip
     return out

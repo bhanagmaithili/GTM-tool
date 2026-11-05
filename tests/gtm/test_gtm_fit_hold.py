@@ -9,6 +9,7 @@ from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.linkedin_send import queue
 from gtm.modules.outreach import actions, delivery, fit_hold, page, send_now
 from gtm.modules.outreach.models import OutreachDraftRecord
+from gtm.modules.outreach.schemas import BulkApprove
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord
 from gtm.platform.errors import Unprocessable
@@ -53,7 +54,7 @@ async def test_an_approved_email_to_a_not_a_fit_account_is_held_with_the_reason(
     assert (await tick(db_session, gmail, moment()))["sent"] == 0 and gmail.sent == []
     await fresh(db_session, draft)
     assert (draft.status, draft.delivery_state, draft.reason_code) == ("held", delivery.NEEDS_YOU, fit_hold.CODE)
-    assert draft.reason_text == f"Not sent: {account.name} is marked Not a fit. Skip the step or end the campaign."
+    assert draft.reason_text == f"Not sent: {account.name} is marked Not a fit. Pause the account, or end the campaign."
     await _still_running(db_session, draft)
     # Another minute changes nothing: it stays held, and nothing goes.
     assert (await tick(db_session, gmail, moment() + timedelta(minutes=1)))["sent"] == 0
@@ -96,12 +97,19 @@ async def test_someone_on_a_good_account_is_unaffected(db_session, gmail):
     assert draft.status == "sent" and draft.reason_code is None
 
 
-async def test_approving_one_is_allowed_but_it_never_sends_and_says_why(db_session, gmail):
+async def test_approving_one_is_refused_with_why_alone_or_together_and_nothing_sends(db_session, gmail):
+    # Rakesh, 4 Nov: a held step offers only Pause. Approving one used to approve and hold it again at once.
     rep, contact, _ = await scene(db_session)
     draft = await written(db_session, contact, "Hello Dana", "Quick question")
     account = await _not_a_fit(db_session, rep, contact, moment())
-    card = await actions.approve(db_session, rep, draft.id, moment())
-    assert (card.status, card.delivery_state) == ("held", delivery.NEEDS_YOU) and account.name in card.delivery_reason
+    with pytest.raises(Unprocessable, match=account.name):
+        await actions.approve(db_session, rep, draft.id, moment())
+    draft.opened_at = moment()
+    await db_session.flush()
+    result = await actions.bulk_approve(db_session, rep, BulkApprove(ids=[draft.id]), moment())
+    assert result.approved == 0 and account.name in result.skipped[0].reason
+    await fresh(db_session, draft)
+    assert draft.status == "draft" and draft.approved_at is None
     assert (await tick(db_session, gmail, moment()))["sent"] == 0
 
 
@@ -123,7 +131,8 @@ async def test_review_and_send_shows_them_in_needs_you_before_and_after_approval
     shown = await page.build(db_session, rep, None, "UTC", moment())
     assert [card.id for card in shown.needs_you] == [draft.id] and shown.needs_you[0].reason_code == fit_hold.CODE
     assert draft.id not in {card.id for card in [*shown.due_today, *shown.overdue, *shown.upcoming]}
-    await actions.approve(db_session, rep, draft.id, moment())
+    with pytest.raises(Unprocessable):
+        await actions.approve(db_session, rep, draft.id, moment())
     after = await page.build(db_session, rep, None, "UTC", moment())
     assert [card.id for card in after.needs_you] == [draft.id] and "Not a fit" in after.needs_you[0].delivery_reason
 
@@ -154,8 +163,8 @@ async def test_skip_on_a_held_step_leaves_the_campaign_running_and_the_next_step
     assert enrollment.status == "active" and enrollment.stop_reason is None
     following = await written(db_session, contact, "Hello again Dana", "One more thing")
     assert following.id != draft.id and following.step_index == draft.step_index + 1
-    card = await actions.approve(db_session, rep, following.id, moment(days=1))
-    assert (card.status, card.reason_code) == ("held", fit_hold.CODE) and account.name in card.delivery_reason
+    with pytest.raises(Unprocessable, match=account.name):
+        await actions.approve(db_session, rep, following.id, moment(days=1))
     assert (await tick(db_session, gmail, moment(days=1)))["sent"] == 0 and gmail.sent == []
     shown = await page.build(db_session, rep, None, "UTC", moment(days=1))
     assert [card.id for card in shown.needs_you] == [following.id]
@@ -189,7 +198,10 @@ async def test_approving_a_linkedin_step_after_not_a_fit_puts_nothing_on_the_que
     rep = await rep_actor(db_session)
     draft = await _campaign_step(db_session, rep)
     await _not_a_fit(db_session, rep, draft.contact_id, WORKING)
-    await actions.approve(db_session, rep, draft.id, WORKING)
+    with pytest.raises(Unprocessable):
+        await actions.approve(db_session, rep, draft.id, WORKING)
+    with pytest.raises(Unprocessable):
+        await actions.send_linkedin_by_hand(db_session, rep, draft.id, WORKING)
     assert await _item(db_session, draft.id) is None
 
 
@@ -281,3 +293,10 @@ async def test_a_waiting_campaign_at_a_not_a_fit_account_doesnt_start_and_its_pl
     assert await campaign.release_queued(db_session, later) == 1
     await db_session.refresh(waiting[three])
     assert waiting[three].status == "active"
+
+
+def test_a_note_held_before_the_no_skip_rule_reads_in_todays_words():
+    old = "Not sent: Acme is marked Not a fit. Skip the step or end the campaign."
+    assert fit_hold.current(old) == "Not sent: Acme is marked Not a fit. Pause the account, or end the campaign."
+    assert fit_hold.reason(old) == fit_hold.reason(fit_hold.current(old)) == "Acme is marked Not a fit."
+    assert fit_hold.current("Gmail said no.") == "Gmail said no." and fit_hold.current(None) is None
