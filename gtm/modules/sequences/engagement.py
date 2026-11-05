@@ -1,4 +1,5 @@
-"""Every touch a prospect has had, whoever made it: the counts at the top of their Sequence tab."""
+"""Every touch a prospect has had, whoever made it, but not mail read from a not-synced mailbox: the counts at the top of their
+Sequence tab (gtm.modules.mailboxes.privacy)."""
 from __future__ import annotations
 
 from datetime import datetime
@@ -8,6 +9,7 @@ from sqlalchemy import String, column, func, select, table
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.mailboxes import privacy
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences.schemas import Engagement, ManualEmail
 
@@ -46,7 +48,7 @@ async def engagement(session: AsyncSession, contact: ProspectRecord) -> Engageme
                 func.count().filter((a.c.type == "linkedin") | (a.c.medium == "linkedin")),
                 func.count().filter(a.c.type == "whatsapp"),
                 func.max(a.c.created_at).filter(a.c.type.in_(("call", "email", "linkedin", "whatsapp"))),
-            ).where(a.c.contact_id == contact.id)
+            ).where(a.c.contact_id == contact.id, ~privacy.unsynced_email(a))  # nothing read from a not-synced mailbox counts
         )
     ).one()
     return Engagement(

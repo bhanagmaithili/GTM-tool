@@ -216,13 +216,13 @@ async def get_account_engagement(account_id: uuid.UUID, session: DbSession, _act
 
 
 @router.get("/{account_id}/meetings", response_model=RecordMeetings)
-async def get_account_meetings(account_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> RecordMeetings:
+async def get_account_meetings(account_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> RecordMeetings:
     """The account's meetings and its deals': what's coming up, and what happened at each call, with who was there, who
     spoke, tl;dv's notes, the next steps and the result. A recorded call shows once, as its calendar meeting."""
     account = await session.get(AccountRecord, account_id)
     if account is None or account.deleted_at is not None:
         raise NotFound("This account doesn't exist or was deleted.")
-    return await meeting_records.for_record(session, meeting_records.account_scope(account_id), utc_now_naive())
+    return await meeting_records.for_record(session, meeting_records.account_scope(account_id), utc_now_naive(), viewer=actor.user_id)
 
 
 @router.get("/{account_id}/signals", response_model=AccountSignals)

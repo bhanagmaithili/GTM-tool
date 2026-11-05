@@ -272,3 +272,36 @@ async def test_counts_previews_who_knows_them_and_the_outreach_tab_follow_the_sa
     assert "Pilot dates" in said or "Tuesday" in said or '"rep_touches"' in said  # John's shared mail still counts and shows
     mine = " ".join([await get(url, "rakesh") for url in pages[:1]])
     assert "Rakesh" not in mine  # his own mail counts for no one's engagement, his included: nothing of it was read
+
+
+async def test_the_meeting_cards_and_the_outreach_counts_follow_the_same_rule(api, db_session):
+    """Verify on rev 375: Ruchita's Activity card still showed Rakesh's held meeting with its attendees and an Open link, and
+    Abhishek's Outreach counts line still said 18 emails, 3 replies."""
+    p = await _people(db_session)
+    now = utc_now_naive()
+    for hours in (1, 2, 3):
+        await add_activity(db_session, type="email", source="personal_email_sync", created_by_id=p["rakesh"], contact_id=p["dana"], deal_id=p["deal"], email_subject=f"Board thread {hours}",
+                           email_from="dana@acme.example", email_to="rakesh@beacon.test", created_at=now - timedelta(hours=hours), metadata={"synced_by_user_id": str(p["rakesh"])})  # fmt: skip
+    await add_activity(db_session, type="email", source="personal_email_sync", created_by_id=p["rakesh"], contact_id=p["dana"], deal_id=p["deal"], email_subject="Re: board",
+                       email_from="dana@acme.example", email_to="rakesh@beacon.test", created_at=now - timedelta(hours=4),
+                       metadata={"synced_by_user_id": str(p["rakesh"]), "event_type": "reply_received"})  # fmt: skip
+    await add_activity(db_session, contact_id=p["dana"], deal_id=p["deal"], email_subject="Pilot dates", email_from="john@beacon.test", email_to="dana@acme.example", created_at=now - timedelta(hours=5),
+                       **_johns(by=str(p["john"])))  # fmt: skip
+    common = {"company_id": p["account"], "deal_id": p["deal"], "status": "completed", "meeting_type": "discovery", "manually_linked": False, "created_at": now, "updated_at": now,
+              "scheduled_at": now - timedelta(hours=3), "attendees": [{"email": "dana@acme.example", "contact_id": str(p["dana"])}, {"email": "rakesh@beacon.test"}], "external_source": "google_calendar"}  # fmt: skip
+    await insert_row(db_session, "meetings", title="Scope of Support held", synced_by_user_id=p["rakesh"], owner_user_id=p["rakesh"], **common)
+    await insert_row(db_session, "meetings", title="Acme kickoff", synced_by_user_id=p["john"], owner_user_id=p["john"], **common)
+    await db_session.commit()
+
+    async def get(url: str, who: str) -> dict | list:
+        response = await api.get(url, headers=bearer(token_for(p[who], ROLES[who])))
+        assert response.status_code == 200, url
+        return response.json()
+
+    for who in ("pravalika", "bhavya", "sam"):
+        for url in (f"/api/v2/prospects/{p['dana']}/meetings", f"/api/v2/accounts/{p['account']}/meetings", f"/api/v2/deals/{p['deal']}/meetings"):
+            said = str(await get(url, who))
+            assert "Scope of Support" not in said and "Acme kickoff" in said, (who, url)  # the card shows John's, never Rakesh's
+        counts = (await get(f"/api/v2/sequences/prospects/{p['dana']}", who))["engagement"]
+        assert (counts["emails_sent"], counts["replies"]) == (1, 0), who  # his four mails, one of them a reply, count for no one
+    assert "Scope of Support" in str(await get(f"/api/v2/prospects/{p['dana']}/meetings", "rakesh"))  # and he's on his own

@@ -177,11 +177,11 @@ async def get_prospect_engagement(prospect_id: uuid.UUID, session: DbSession, _a
 
 
 @router.get("/{prospect_id}/meetings", response_model=RecordMeetings)
-async def get_prospect_meetings(prospect_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> RecordMeetings:
+async def get_prospect_meetings(prospect_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> RecordMeetings:
     """The meetings they were invited to: what's coming up, and what happened at each call, with who was there, who spoke,
     tl;dv's notes, the next steps and the result. A recorded call shows once, as its calendar meeting."""
     prospect = await service.load(session, prospect_id)
-    return await meeting_records.for_record(session, meeting_records.prospect_scope(prospect_id, prospect.email), utc_now_naive())
+    return await meeting_records.for_record(session, meeting_records.prospect_scope(prospect_id, prospect.email), utc_now_naive(), viewer=actor.user_id)
 
 
 @router.get("/{prospect_id}/intel", response_model=ProspectIntel)

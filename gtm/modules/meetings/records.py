@@ -16,6 +16,7 @@ from sqlalchemy import Text, cast, column, func, or_, select
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.mailboxes import privacy
 from gtm.modules.meetings import recordings, repo
 from gtm.modules.meetings.schemas import MeetingAccount, MeetingAttendee, MeetingDeal, Speaker
 from gtm.modules.research.models import ResearchBrief
@@ -74,10 +75,12 @@ def _text(value: str | None, title: str | None) -> str | None:
     return text if text and text != (title or "").strip() else None  # the sync falls back to the title when it has no summary
 
 
-async def for_record(session: AsyncSession, scope: Any, now: datetime, account: Account | None = None) -> RecordMeetings:
-    """With ``account``, only the meetings that belong to it: a meeting a sync linked to the wrong record stays in the data."""
+async def for_record(session: AsyncSession, scope: Any, now: datetime, account: Account | None = None, viewer: uuid.UUID | None = None) -> RecordMeetings:
+    """With ``account``, only the meetings that belong to it: a meeting a sync linked to the wrong record stays in the data.
+    Only the meetings that are clearly an account's, or the ``viewer`` is in (gtm.modules.mailboxes.privacy)."""
     m = repo.meetings
-    query = repo.base_query().where(scope, m.c.is_internal.is_not(True)).order_by(m.c.scheduled_at.desc().nulls_last(), m.c.id).limit(SCANNED)
+    seen = privacy.meetings_seen(m, await privacy.viewer(session, viewer))
+    query = repo.base_query().where(scope, seen, m.c.is_internal.is_not(True)).order_by(m.c.scheduled_at.desc().nulls_last(), m.c.id).limit(SCANNED)
     internal = await repo.internal_domains(session)
     rows = [row for row in (await session.execute(query)).all() if recordings.outside_companies(row, internal) < 3
             and (account is None or account.meeting_belongs(row.attendees, row.manually_linked))]  # fmt: skip
