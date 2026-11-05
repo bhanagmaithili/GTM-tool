@@ -5,6 +5,7 @@
  * OpenAPI spec version: 2
  */
 import type { EngageRowAccount } from './engageRowAccount';
+import type { EngageRowCompanyPageUrl } from './engageRowCompanyPageUrl';
 import type { EngageRowEngageAngle } from './engageRowEngageAngle';
 import type { EngagedBy } from './engagedBy';
 import type { EngageRowKind } from './engageRowKind';
@@ -13,11 +14,14 @@ import type { EngageRowPersonUrl } from './engageRowPersonUrl';
 import type { EngageRowPostAuthor } from './engageRowPostAuthor';
 import type { EngageRowPostText } from './engageRowPostText';
 import type { EngageRowPostUrl } from './engageRowPostUrl';
+import type { EngageRowProfileUrl } from './engageRowProfileUrl';
 import type { EngageRowWhy } from './engageRowWhy';
 
 export interface EngageRow {
   /** The account it's on, as an id and a name. */
   account: EngageRowAccount;
+  /** The company's own LinkedIn page (linkedin.com/company/...), when the alert carries one. */
+  company_page_url?: EngageRowCompanyPageUrl;
   /** The post's author, or their company, is an active competitor on the watch list: engage on this person's own posts instead. */
   competitor_post?: boolean;
   created_at: string;
@@ -34,6 +38,8 @@ export interface EngageRow {
   post_text: EngageRowPostText;
   post_url: EngageRowPostUrl;
   priority: number;
+  /** The person's own LinkedIn page (linkedin.com/in/...), never a Sales Navigator address: from the alert, the post's author or the prospect. */
+  profile_url?: EngageRowProfileUrl;
   route: string;
   why: EngageRowWhy;
 }

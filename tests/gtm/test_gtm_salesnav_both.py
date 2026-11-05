@@ -98,3 +98,22 @@ async def test_the_partnerships_teams_sales_navigator_never_syncs_for_now(db_ses
     lead = await make_user(db_session, role="sales_head")
     await db_session.execute(text("INSERT INTO user_permissions (user_id, capability, allowed) VALUES (:id, 'partner_workspace', true)"), {"id": lead})
     assert (await config.config_for(db_session, lead, None, NOW, seen=True)).enabled is True  # Someone leading sales still syncs.
+
+
+async def test_open_profile_is_only_ever_a_linkedin_in_page_and_never_a_sales_navigator_address(db_session):
+    """5 Nov 2026: the button said Open profile and went to linkedin.com/sales/lead/..."""
+    ae, sdr, _ = await _pair(db_session)
+    lead = "https://www.linkedin.com/sales/lead/ACwAAB123,NAME_SEARCH"
+    await _sync(db_session, sdr, {"key": "lead", "type": "job_change", "detail": "Now VP Services", "person_url": lead}, {"key": "public", "type": "promotion", "detail": "Promoted", "person_url": DANA})
+    rows = {row.person_url: row for row in await _engage(db_session, ae)}
+    # A Sales Navigator address stays the Open link; the profile is Dana's own page, from the prospect we already have.
+    assert rows[lead].profile_url == DANA and rows[lead].person_url == lead
+    assert rows[DANA].profile_url == DANA
+
+
+async def test_no_profile_is_offered_when_none_is_known(db_session):
+    ae, sdr, account = await _pair(db_session)
+    lead = "https://www.linkedin.com/sales/lead/ACwAAB999,NAME_SEARCH"
+    await _sync(db_session, sdr, {"key": "unknown", "type": "job_change", "detail": "Now VP Services", "person": "Pat Unknown", "person_url": lead})
+    [row] = [one for one in await _engage(db_session, ae) if one.person_url == lead]
+    assert row.profile_url is None and row.company_page_url is None

@@ -15066,6 +15066,18 @@
             ],
             "description": "The account it's on, as an id and a name."
           },
+          "company_page_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The company's own LinkedIn page (linkedin.com/company/...), when the alert carries one.",
+            "title": "Company Page Url"
+          },
           "competitor_post": {
             "default": false,
             "description": "The post's author, or their company, is an active competitor on the watch list: engage on this person's own posts instead.",
@@ -15176,6 +15188,18 @@
           "priority": {
             "title": "Priority",
             "type": "integer"
+          },
+          "profile_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The person's own LinkedIn page (linkedin.com/in/...), never a Sales Navigator address: from the alert, the post's author or the prospect.",
+            "title": "Profile Url"
           },
           "route": {
             "title": "Route",

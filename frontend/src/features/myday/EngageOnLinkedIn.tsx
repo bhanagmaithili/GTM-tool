@@ -15,8 +15,14 @@ function webUrl(value: string | null | undefined): string | undefined {
 
 function Row({ row, index, ownList, onDone }: { row: EngageRow; index: number; ownList: boolean; onDone: (row: EngageRow) => void }) {
   const competitors = row.engaged_by.filter((who) => COMPETITOR.has(who.kind) && who.comment);
-  const profile = webUrl(row.person_url);
+  // Open link goes where the alert points: the post, else the Sales Navigator page we use. Open profile and Open company only ever go to LinkedIn's own pages,
+  // so a rep without Sales Navigator can message straight from them; a Sales Navigator address is never shown under those names (5 Nov 2026).
   const post = webUrl(row.post_url);
+  const person = row.person_name ? webUrl(row.profile_url) : undefined;
+  const company = row.person_name ? undefined : webUrl(row.company_page_url);
+  const link = post ?? webUrl(row.person_url);
+  const writing = row.kind === "post" && Boolean(post);
+  const others = [person, company].filter(Boolean);
   return (
     <li className="flex flex-col gap-1.5 px-4 py-3" data-tour={`engage-row-${index}`}>
       <div className="flex flex-wrap items-center gap-1.5">
@@ -44,15 +50,32 @@ function Row({ row, index, ownList, onDone }: { row: EngageRow; index: number; o
               Open post
             </a>
           </Button>
-        ) : profile ? (
-          <Button asChild size="sm" variant="secondary">
-            <a href={profile} target="_blank" rel="noreferrer noopener">
-              {/* An account alert's link is the company, not a person (5 Nov). */}
-              {row.person_name ? "Open profile" : "Open company"}
-            </a>
-          </Button>
-        ) : null}
-        {row.kind === "post" && post ? (
+        ) : (
+          <>
+            {link && !writing && !others.includes(link) ? (
+              <Button asChild size="sm" variant="secondary">
+                <a href={link} target="_blank" rel="noreferrer noopener">
+                  Open link
+                </a>
+              </Button>
+            ) : null}
+            {person ? (
+              <Button asChild size="sm" variant="secondary">
+                <a href={person} target="_blank" rel="noreferrer noopener">
+                  Open profile
+                </a>
+              </Button>
+            ) : null}
+            {company ? (
+              <Button asChild size="sm" variant="secondary">
+                <a href={company} target="_blank" rel="noreferrer noopener">
+                  Open company
+                </a>
+              </Button>
+            ) : null}
+          </>
+        )}
+        {writing ? (
           <Button asChild size="sm" variant="primary">
             <a href={post} target="_blank" rel="noreferrer noopener">
               Write comment

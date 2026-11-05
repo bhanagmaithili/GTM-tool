@@ -43,7 +43,7 @@ describe("Engage on LinkedIn", () => {
     expect(within(risk).getByText(/Congrats!/)).toBeInTheDocument();
     expect(within(risk).getByRole("link", { name: "Write comment" })).toHaveAttribute("href", "https://www.linkedin.com/feed/update/urn:li:activity:1/");
     expect(within(warm).queryByRole("link", { name: "Write comment" })).toBeNull();  // A competitor's post: engage with the person instead.
-    expect(within(warm).getByRole("link", { name: "Open profile" })).toBeInTheDocument();
+    expect(within(warm).getByRole("link", { name: "Open link" })).toBeInTheDocument();  // Its Sales Navigator page: no profile of their own is known.
     await userEvent.click(within(risk).getByRole("button", { name: "Done" }));
     expect(api.done).toHaveBeenCalledWith("risk");
   });
@@ -75,5 +75,44 @@ describe("Engage on LinkedIn", () => {
     api.data = { test_items: 0, engage: [], thought_leadership: [] };
     show();
     expect(screen.queryByText("Engage on LinkedIn")).toBeNull();
+  });
+
+  it("never shows a Sales Navigator address under Open profile, and shows both buttons when a profile is known", () => {
+    const lead = "https://www.linkedin.com/sales/lead/ACwAAB123,NAME_SEARCH";
+    api.data = {
+      test_items: 0,
+      engage: [row({ id: "nav", kind: "profile", person_url: lead, post_url: null }), row({ id: "both", kind: "profile", person_url: lead, post_url: null, profile_url: "https://www.linkedin.com/in/jo-lee/" })],
+      thought_leadership: [],
+    };
+    show();
+    const [nav, both] = screen.getAllByRole("listitem");
+    expect(within(nav).getByRole("link", { name: "Open link" })).toHaveAttribute("href", lead);
+    expect(within(nav).queryByRole("link", { name: "Open profile" })).toBeNull();
+    expect(within(both).getByRole("link", { name: "Open link" })).toHaveAttribute("href", lead);
+    expect(within(both).getByRole("link", { name: "Open profile" })).toHaveAttribute("href", "https://www.linkedin.com/in/jo-lee/");
+  });
+
+  it("keeps Write comment on a post, with Open profile beside it and no second link to the post", () => {
+    api.data = { test_items: 0, engage: [row({ id: "post", profile_url: "https://www.linkedin.com/in/jo-lee/" })], thought_leadership: [] };
+    show();
+    const [item] = screen.getAllByRole("listitem");
+    expect(within(item).getByRole("link", { name: "Write comment" })).toBeInTheDocument();
+    expect(within(item).getByRole("link", { name: "Open profile" })).toBeInTheDocument();
+    expect(within(item).queryByRole("link", { name: "Open link" })).toBeNull();
+  });
+
+  it("gives a company alert Open company when its LinkedIn page is known, and Open link only when it isn't", () => {
+    const sales = "https://www.linkedin.com/sales/company/123";
+    api.data = {
+      test_items: 0,
+      engage: [row({ id: "known", kind: "account", person_name: null, person_url: sales, post_url: null, company_page_url: "https://www.linkedin.com/company/teciem/" }), row({ id: "unknown", kind: "account", person_name: null, person_url: sales, post_url: null })],
+      thought_leadership: [],
+    };
+    show();
+    const [known, unknown] = screen.getAllByRole("listitem");
+    expect(within(known).getByRole("link", { name: "Open company" })).toHaveAttribute("href", "https://www.linkedin.com/company/teciem/");
+    expect(within(known).getByRole("link", { name: "Open link" })).toHaveAttribute("href", sales);
+    expect(within(unknown).queryByRole("link", { name: "Open company" })).toBeNull();
+    expect(within(unknown).getByRole("link", { name: "Open link" })).toHaveAttribute("href", sales);
   });
 });
