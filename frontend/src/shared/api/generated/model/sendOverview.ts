@@ -20,4 +20,6 @@ export interface SendOverview {
   hard_max: SendOverviewHardMax;
   limits: SendLimits;
   people: SendRepView[];
+  /** The oldest Watchtower that confirms LinkedIn steps from the rep's own screen; it no longer sends. */
+  read_only_min_version?: string;
 }

@@ -9,6 +9,7 @@ import type { DraftContactEmail } from './draftContactEmail';
 import type { DraftContactEmailCheck } from './draftContactEmailCheck';
 import type { DraftContactLinkedinUrl } from './draftContactLinkedinUrl';
 import type { DraftContactPhone } from './draftContactPhone';
+import type { DraftContactThreadUrl } from './draftContactThreadUrl';
 import type { DraftContactTimezone } from './draftContactTimezone';
 import type { DraftContactTitle } from './draftContactTitle';
 import type { DraftContactWhyThisPerson } from './draftContactWhyThisPerson';
@@ -23,6 +24,8 @@ export interface DraftContact {
   linkedin_url: DraftContactLinkedinUrl;
   name: string;
   phone: DraftContactPhone;
+  /** The LinkedIn conversation with them, from the sender's Watchtower monitor: a message step's Open link lands in it. */
+  thread_url?: DraftContactThreadUrl;
   timezone: DraftContactTimezone;
   title: DraftContactTitle;
   why_this_person: DraftContactWhyThisPerson;

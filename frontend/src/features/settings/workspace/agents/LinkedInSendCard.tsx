@@ -28,7 +28,7 @@ const ZONES = [
   { value: "Europe/London", label: "UK" },
   { value: "Asia/Kolkata", label: "India" },
 ];
-const HEADINGS = ["Rep", "On", "Mode", "Working hours in", "Requests today", "This week", "Messages today", "Accepted (7 days)", "Waiting", "Last check-in", "Watchtower", "Status"];
+const HEADINGS = ["Rep", "On", "Mode", "Working hours in", "Requests today", "This week", "Messages today", "Accepted (7 days)", "Waiting", "Last check-in", "Watchtower", "Monitor", "Confirmed (today / 7 days)", "Status"];
 const VERSION = /^\d+\.\d+\.\d+$/;
 
 function RepStatus({ person, off, onResume }: { person: SendRepView; off: boolean; onResume: () => void }) {
@@ -64,7 +64,11 @@ function People({ view, onSaved }: { view: SendOverview; onSaved: (next: SendOve
   const save = (person: SendRepView, body: SendRepChange) => change(person, () => saveLinkedinSendPerson(person.user.id, body));
   return (
     <div className="min-w-0 overflow-x-auto">
-      <table className="w-full min-w-[50rem] text-left text-sm">
+      <p className="px-4 pb-2 text-xs text-fg-muted">
+        Watchtower {view.read_only_min_version ?? "0.3.9"} or later no longer sends: the rep pastes and sends on LinkedIn, and it confirms the step from their own screen. Reps on an older one are asked to update.
+        Its message monitor skips group chats and drops conversations with anyone who isn't a prospect, without storing them. The limits are the rep's own.
+      </p>
+      <table className="w-full min-w-[56rem] text-left text-sm">
         <thead className="text-xs text-fg-muted">
           <tr>
             {HEADINGS.map((label) => (
@@ -109,6 +113,10 @@ function People({ view, onSaved }: { view: SendOverview; onSaved: (next: SendOve
                 <td className="px-4 py-2 tabular-nums">{person.waiting}</td>
                 <td className="px-4 py-2 whitespace-nowrap text-fg-muted">{person.last_poll_at ? formatRelative(person.last_poll_at) : "Never"}</td>
                 <td className="px-4 py-2 whitespace-nowrap">{person.update_required ? <Badge tone="warning">{person.version ?? "Old"}: update</Badge> : <span className="text-fg-muted">{person.version ?? "None"}</span>}</td>
+                <td className="px-4 py-2 whitespace-nowrap text-fg-muted">{person.monitor_last_at ? `On, ${formatRelative(person.monitor_last_at)}` : person.running_read_only ? "Off in their popup" : "Not seen"}</td>
+                <td className="px-4 py-2 tabular-nums">
+                  {person.confirmed_today ?? 0} / {person.confirmed_week ?? 0}
+                </td>
                 <td className="px-4 py-2 whitespace-nowrap">
                   <RepStatus person={person} off={off} onResume={() => void change(person, () => resumeLinkedinSendPerson(person.user.id))} />
                   <WatchtowerEvents name={person.user.name} lines={person.diag} />

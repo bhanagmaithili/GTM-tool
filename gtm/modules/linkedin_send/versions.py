@@ -16,6 +16,17 @@ def _parts(text: str | None) -> tuple[int, ...] | None:
     return tuple(int(part) for part in found.groups()) if found else None
 
 
+READ_ONLY_MIN = "0.3.9"  # Watchtower reads the rep's own screen from here on; it no longer sends (Rakesh, 5 Nov).
+HEARD_WITHIN = 3  # days: past that, a rep's Watchtower isn't counted as running
+
+
+def running_read_only(seen_at, client: str | None, now) -> bool:
+    """Their Watchtower is 0.3.9 or later and was heard from in the last 3 days, so it confirms steps itself."""
+    from datetime import timedelta
+
+    return seen_at is not None and now - seen_at <= timedelta(days=HEARD_WITHIN) and number_of(client) is not None and not older_than(client, READ_ONLY_MIN)
+
+
 def older_than(client: str | None, floor: str) -> bool:
     """It said what it is, and that's before this version."""
     mine, least = _parts(client), _parts(floor)

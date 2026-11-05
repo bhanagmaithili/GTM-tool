@@ -49,6 +49,9 @@ class ProspectRecord(Base):
     call_last_at: Mapped[datetime | None] = mapped_column(DateTime)
     linkedin_status: Mapped[str | None] = mapped_column(String)
     linkedin_last_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # The LinkedIn conversation with them, from the sender's Watchtower monitor, so Open link lands in it.
+    linkedin_thread_url: Mapped[str | None] = mapped_column(Text)
+    linkedin_thread_rep_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     email_open_count: Mapped[int] = mapped_column(Integer, default=0)
     email_click_count: Mapped[int] = mapped_column(Integer, default=0)
     email_last_opened_at: Mapped[datetime | None] = mapped_column(DateTime)

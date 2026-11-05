@@ -8,7 +8,7 @@ from typing import NamedTuple
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.linkedin_send import diag, queue, settings as send_settings, verify, versions
+from gtm.modules.linkedin_send import confirmations, diag, queue, settings as send_settings, verify, versions
 from gtm.modules.linkedin_send.models import LinkedInSendEventRecord, LinkedInSendHealthRecord, LinkedInSendItemRecord, LinkedInSendRepRecord
 from gtm.modules.linkedin_send.schemas import SendConfig, SendForContact, SendForMe, SendHours, SendLimits, SendOverview, SendRepView, SendWarning, SentStep
 from gtm.modules.linkedin_send.vocabulary import ACCEPTED, APPROVED, HARD_MAX, MIN_DELAY_FLOOR, NO_POLL_NUDGE, NOT_FOUND_VIA, OPEN, SENT
@@ -68,6 +68,7 @@ async def overview(session: AsyncSession, *, can_edit: bool, now: datetime) -> S
         if len(shown) < _SHOWN_WARNINGS:
             shown.append(SendWarning(type=row.type, detail=row.detail, at=row.at))
     saw = await diag.recent(session, {user.id for user in users}) if can_edit else {}
+    confirmed = await confirmations.counts(session, now)
     people = []
     for user in users:
         rep = rows.get(user.id)
@@ -75,13 +76,15 @@ async def overview(session: AsyncSession, *, can_edit: bool, now: datetime) -> S
         people.append(SendRepView(
             user=PersonRef(id=user.id, name=user.name), enabled=rep.enabled if rep else False, mode=rep.mode if rep else "auto", connects_today=seen["connects_today"], connects_week=seen["connects_week"], messages_today=seen["messages_today"], accepted_week=accepted.get(user.id, 0),
             waiting=waiting.get(user.id, 0), last_poll_at=rep.last_poll_at if rep else None, paused_until=rep.paused_until if rep and rep.paused_until and rep.paused_until > now else None, pause_reason=rep.pause_reason if rep and rep.paused_until and rep.paused_until > now else None, timezone_set=rep.timezone_set if rep else None, timezone_seen=rep.timezone if rep else None, any_hours=rep.any_hours if rep else False, warnings=warnings.get(user.id, []),
-            version=(rep.watchtower_version or versions.number_of(rep.last_client)) if rep else None, diag=saw.get(user.id, []), update_required=send_settings.needs_update(limits, rep), marked_not_found_week=not_found.get(user.id, 0) + checked_not_found.get(user.id, 0),
+            version=(rep.watchtower_version or versions.number_of(rep.last_client)) if rep else None, diag=saw.get(user.id, []), monitor_last_at=rep.monitor_last_at if rep else None, watchtower_seen_at=rep.watchtower_seen_at if rep else None,
+            running_read_only=versions.running_read_only(rep.watchtower_seen_at, rep.watchtower_version or rep.last_client, now) if rep else False,
+            confirmed_today=confirmed.get(user.id, (0, 0))[0], confirmed_week=confirmed.get(user.id, (0, 0))[1], update_required=send_settings.needs_update(limits, rep), marked_not_found_week=not_found.get(user.id, 0) + checked_not_found.get(user.id, 0),
         ))  # fmt: skip
     saver = await session.get(UserRecord, uuid.UUID(limits["download_saved_by"])) if limits.get("download_saved_by") else None
     return SendOverview(
         can_edit=can_edit, limits=SendLimits(**{key: limits[key] for key in SendLimits.model_fields}), hard_max={**HARD_MAX, "min_delay_s": MIN_DELAY_FLOOR}, people=people,
         download_url=send_settings.download_url(limits), download_saved_by=PersonRef(id=saver.id, name=saver.name) if saver else None,
-        download_saved_at=datetime.fromisoformat(limits["download_saved_at"]) if limits.get("download_saved_at") else None,
+        download_saved_at=datetime.fromisoformat(limits["download_saved_at"]) if limits.get("download_saved_at") else None, read_only_min_version=versions.READ_ONLY_MIN,
     )  # fmt: skip
 
 

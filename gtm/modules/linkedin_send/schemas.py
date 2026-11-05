@@ -171,6 +171,11 @@ class SendRepView(BaseModel):
     update_required: bool = Field(False, description="That version is older than the minimum, so nothing is going out for them.")
     marked_not_found_week: int = Field(0, description="Steps they marked sent on LinkedIn that Watchtower didn't find, in the last 7 days.")
     diag: list[DiagLine] = Field(default_factory=list, description="Their last 10 Watchtower events, newest first: for whoever can edit this card, to explain a pause.")
+    monitor_last_at: UtcDatetime | None = Field(None, description="When their Watchtower last sent a conversation read (its message monitor). Empty: it hasn't, or it's off.")
+    watchtower_seen_at: UtcDatetime | None = Field(None, description="When their Watchtower last made any call.")
+    running_read_only: bool = Field(False, description="Their Watchtower is 0.3.9 or later and was heard from in the last 3 days, so it confirms their LinkedIn steps itself.")
+    confirmed_today: int = Field(0, description="LinkedIn steps Watchtower confirmed for them today (UTC).")
+    confirmed_week: int = Field(0, description="And in the last 7 days.")
 
 
 class SendOverview(BaseModel):
@@ -181,6 +186,7 @@ class SendOverview(BaseModel):
     download_url: str | None = Field(None, description="What Download fetches, so an admin can try it.")
     download_saved_by: PersonRef | None = None
     download_saved_at: UtcDatetime | None = None
+    read_only_min_version: str = Field("0.3.9", description="The oldest Watchtower that confirms LinkedIn steps from the rep's own screen; it no longer sends.")
 
 
 class SendRepChange(BaseModel):

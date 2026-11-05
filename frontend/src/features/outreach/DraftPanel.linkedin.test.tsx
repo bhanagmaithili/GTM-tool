@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -61,6 +61,21 @@ describe("LinkedIn cards on Review & send", () => {
     // The card isn't approved, moved or marked: Mark sent finishes it.
     expect(api.markSent).not.toHaveBeenCalled();
     expect(changed).not.toHaveBeenCalled();
+  });
+
+  it("a message step opens the conversation the CRM has seen, a connection request always the profile, and nothing else is built", () => {
+    const thread = "https://www.linkedin.com/messaging/thread/2-ABCdef123/";
+    show(card({ channel: "linkedin_message", channel_label: "LinkedIn message", contact: { ...card().contact, thread_url: thread } }));
+    fireEvent.click(screen.getByRole("button", { name: /Open link/ }));
+    expect(window.open).toHaveBeenCalledWith(thread, "_blank");
+    cleanup();
+    show(card({ channel: "linkedin_message", channel_label: "LinkedIn message" }));
+    fireEvent.click(screen.getByRole("button", { name: /Open link/ }));
+    expect(window.open).toHaveBeenLastCalledWith("https://www.linkedin.com/in/dana", "_blank");  // no thread known: the profile, where they click Message
+    cleanup();
+    show(card({ contact: { ...card().contact, thread_url: thread } }));
+    fireEvent.click(screen.getByRole("button", { name: /Open link/ }));
+    expect(window.open).toHaveBeenLastCalledWith("https://www.linkedin.com/in/dana", "_blank");
   });
 
   it("is greyed out with no LinkedIn profile on file", () => {

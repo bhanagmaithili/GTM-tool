@@ -10,7 +10,8 @@ from fastapi.responses import JSONResponse
 
 from app.core.dependencies import DBSession, DirectUser
 from app.core.exceptions import UnauthorizedError
-from gtm.modules.linkedin_send import diag, events, health, queue, tokens, verify, views
+from gtm.modules.linkedin_send import diag, events, health, queue, tokens, verify, views, watching
+from gtm.modules.linkedin_send.read_schemas import MonitorBody, MonitorResult, ObservedBody, ObservedResult, SweepBody, SweepResult
 from gtm.modules.linkedin_send.schemas import DiagBody, DiagResult, SendAck, SendConfig, SendEvents, SendEventsResult, SendHealth, SendQueue, SendToken
 from gtm.modules.linkedin_history import runs as history
 from gtm.modules.linkedin_history.schemas import HistoryBatch, HistoryBatchResult, HistoryConfig, HistoryError
@@ -116,6 +117,24 @@ async def linkedin_health(body: SendHealth, session: DBSession, rep_id: RepId) -
     now = utc_now_naive()
     await health.report(session, rep_id, body.type, body.detail, when(body.at, now), now, version=body.version)
     await session.commit()
+
+
+@router.post("/linkedin/observed", response_model=ObservedResult)
+async def linkedin_observed(body: ObservedBody, session: DBSession, rep_id: RepId) -> ObservedResult:
+    """The Pending flip Watchtower saw on the rep's own profile tab: a confirmed Mark sent for their open connect step with that person."""
+    return await watching.observed(session, rep_id, body, utc_now_naive())
+
+
+@router.post("/linkedin/sweep-sent", response_model=SweepResult)
+async def linkedin_sweep_sent(body: SweepBody, session: DBSession, rep_id: RepId) -> SweepResult:
+    """The rep's Sent invitations page: presence means pending, so those steps are confirmed. Absence proves nothing."""
+    return await watching.sweep(session, rep_id, body, utc_now_naive())
+
+
+@router.post("/linkedin/monitor", response_model=MonitorResult)
+async def linkedin_monitor(body: MonitorBody, session: DBSession, rep_id: RepId) -> MonitorResult:
+    """The rep's own 1:1 conversations. Matched on person_url to a prospect only; everyone else is dropped unstored, and no message text is ever kept."""
+    return await watching.monitor(session, rep_id, body, utc_now_naive())
 
 
 @router.post("/linkedin/diag", response_model=DiagResult)

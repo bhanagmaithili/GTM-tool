@@ -7,6 +7,7 @@
 import type { DiagLine } from './diagLine';
 import type { SendRepViewLastPollAt } from './sendRepViewLastPollAt';
 import type { SendRepViewMode } from './sendRepViewMode';
+import type { SendRepViewMonitorLastAt } from './sendRepViewMonitorLastAt';
 import type { SendRepViewPauseReason } from './sendRepViewPauseReason';
 import type { SendRepViewPausedUntil } from './sendRepViewPausedUntil';
 import type { SendRepViewTimezoneSeen } from './sendRepViewTimezoneSeen';
@@ -14,11 +15,16 @@ import type { SendRepViewTimezoneSet } from './sendRepViewTimezoneSet';
 import type { PersonRef } from './personRef';
 import type { SendRepViewVersion } from './sendRepViewVersion';
 import type { SendWarning } from './sendWarning';
+import type { SendRepViewWatchtowerSeenAt } from './sendRepViewWatchtowerSeenAt';
 
 export interface SendRepView {
   accepted_week: number;
   /** They chose any time in Watchtower, so hours don't hold their items. */
   any_hours?: boolean;
+  /** LinkedIn steps Watchtower confirmed for them today (UTC). */
+  confirmed_today?: number;
+  /** And in the last 7 days. */
+  confirmed_week?: number;
   connects_today: number;
   connects_week: number;
   /** Their last 10 Watchtower events, newest first: for whoever can edit this card, to explain a pause. */
@@ -29,8 +35,12 @@ export interface SendRepView {
   marked_not_found_week?: number;
   messages_today: number;
   mode: SendRepViewMode;
+  /** When their Watchtower last sent a conversation read (its message monitor). Empty: it hasn't, or it's off. */
+  monitor_last_at?: SendRepViewMonitorLastAt;
   pause_reason: SendRepViewPauseReason;
   paused_until: SendRepViewPausedUntil;
+  /** Their Watchtower is 0.3.9 or later and was heard from in the last 3 days, so it confirms their LinkedIn steps itself. */
+  running_read_only?: boolean;
   /** The zone their Watchtower last sent. */
   timezone_seen?: SendRepViewTimezoneSeen;
   /** The zone an admin set. None follows their browser. */
@@ -42,4 +52,6 @@ export interface SendRepView {
   version?: SendRepViewVersion;
   waiting: number;
   warnings: SendWarning[];
+  /** When their Watchtower last made any call. */
+  watchtower_seen_at?: SendRepViewWatchtowerSeenAt;
 }

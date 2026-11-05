@@ -14313,6 +14313,18 @@
             ],
             "title": "Phone"
           },
+          "thread_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The LinkedIn conversation with them, from the sender's Watchtower monitor: a message step's Open link lands in it.",
+            "title": "Thread Url"
+          },
           "timezone": {
             "anyOf": [
               {
@@ -44277,6 +44289,12 @@
             },
             "title": "People",
             "type": "array"
+          },
+          "read_only_min_version": {
+            "default": "0.3.9",
+            "description": "The oldest Watchtower that confirms LinkedIn steps from the rep's own screen; it no longer sends.",
+            "title": "Read Only Min Version",
+            "type": "string"
           }
         },
         "required": [
@@ -44377,6 +44395,18 @@
             "title": "Any Hours",
             "type": "boolean"
           },
+          "confirmed_today": {
+            "default": 0,
+            "description": "LinkedIn steps Watchtower confirmed for them today (UTC).",
+            "title": "Confirmed Today",
+            "type": "integer"
+          },
+          "confirmed_week": {
+            "default": 0,
+            "description": "And in the last 7 days.",
+            "title": "Confirmed Week",
+            "type": "integer"
+          },
           "connects_today": {
             "title": "Connects Today",
             "type": "integer"
@@ -44428,6 +44458,19 @@
             "title": "Mode",
             "type": "string"
           },
+          "monitor_last_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When their Watchtower last sent a conversation read (its message monitor). Empty: it hasn't, or it's off.",
+            "title": "Monitor Last At"
+          },
           "pause_reason": {
             "anyOf": [
               {
@@ -44450,6 +44493,12 @@
               }
             ],
             "title": "Paused Until"
+          },
+          "running_read_only": {
+            "default": false,
+            "description": "Their Watchtower is 0.3.9 or later and was heard from in the last 3 days, so it confirms their LinkedIn steps itself.",
+            "title": "Running Read Only",
+            "type": "boolean"
           },
           "timezone_seen": {
             "anyOf": [
@@ -44506,6 +44555,19 @@
             },
             "title": "Warnings",
             "type": "array"
+          },
+          "watchtower_seen_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When their Watchtower last made any call.",
+            "title": "Watchtower Seen At"
           }
         },
         "required": [

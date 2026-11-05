@@ -64,6 +64,12 @@ class LinkedInSendRepRecord(Base):
     last_client: Mapped[str | None] = mapped_column(String(100))
     # What its /health and /diag said it is, as a bare number (0.3.8).
     watchtower_version: Mapped[str | None] = mapped_column(String(16))
+    # Any call from its Watchtower (0.3.9 no longer polls the send queue, so last_poll_at goes stale), and its monitor and sent-invitations reads.
+    watchtower_seen_at: Mapped[datetime | None] = mapped_column(DateTime)
+    monitor_last_at: Mapped[datetime | None] = mapped_column(DateTime)
+    sweep_last_at: Mapped[datetime | None] = mapped_column(DateTime)
+    sweep_total: Mapped[int | None] = mapped_column(Integer)
+    sweep_read_count: Mapped[int | None] = mapped_column(Integer)
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 
@@ -118,3 +124,16 @@ class LinkedInWatchtowerDiagRecord(Base):
     v: Mapped[str | None] = mapped_column(String(16))
     version: Mapped[str | None] = mapped_column(String(16))
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class LinkedInConfirmationRecord(Base):
+    """Watchtower's reading confirmed a connect or message step for a rep. No text: only who, which kind, how it was seen and when."""
+
+    __tablename__ = "linkedin_confirmation"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    rep_user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    contact_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    kind: Mapped[str] = mapped_column(String(10))
+    source: Mapped[str] = mapped_column(String(12))
+    at: Mapped[datetime] = mapped_column(DateTime)

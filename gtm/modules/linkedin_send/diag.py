@@ -47,6 +47,7 @@ async def take_in(session: AsyncSession, rep_id: uuid.UUID, body: DiagBody, when
     """Keeps this rep's events up to the hourly cap, and the version Watchtower says it is."""
     rep = await send_settings.rep_of(session, rep_id)
     version = number_of(body.version) if body.version else None
+    rep.watchtower_seen_at = now
     if version:
         rep.watchtower_version = version[:16]
     used = int(await session.scalar(select(func.count()).select_from(_d).where(_d.rep_user_id == rep_id, _d.created_at >= now - timedelta(hours=1))) or 0)

@@ -80,6 +80,7 @@ def _card(row: Any, totals: dict[uuid.UUID, int], sends: dict[uuid.UUID, linkedi
         contact=DraftContact(
             id=contact.id, name=contact.name, title=contact.title, email=contact.email, email_sendable=rules.can_be_emailed(contact), phone=contact.phone, linkedin_url=contact.linkedin_url, timezone=enrollment.timezone or their_zone(contact, account), buying_role=contact.buying_role,
             why_this_person=contact.why_this_person, email_check=(checks or {}).get(contact.id) if draft.channel in EMAIL_CHANNELS else None,
+            thread_url=contact.linkedin_thread_url if draft.channel not in EMAIL_CHANNELS and contact.linkedin_thread_rep_id is not None and contact.linkedin_thread_rep_id == enrollment.sender_id else None,
         ),
         account=DraftAccount(id=account.id, name=account.name, domain=account.domain) if account is not None else None,
         sending_from=SendingFrom(kind=route.kind, email=route.email, note=route.note, signature=route.signature, inbox_id=route.inbox_id) if route is not None else None, message_check=reads,

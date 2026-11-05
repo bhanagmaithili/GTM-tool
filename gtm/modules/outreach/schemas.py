@@ -26,6 +26,7 @@ class DraftContact(BaseModel):
     buying_role: str | None
     why_this_person: str | None
     email_check: EmailCheck | None = Field(None, description="On an email step: whether their address looks wrong, and what checking it found.")
+    thread_url: str | None = Field(None, description="The LinkedIn conversation with them, from the sender's Watchtower monitor: a message step's Open link lands in it.")
 
 
 class DraftAccount(BaseModel):

@@ -49,7 +49,7 @@ async def test_mark_sent_puts_the_card_in_checking_and_asks_watchtower(db_sessio
     draft = await _campaign_step(db_session, rep)
     await actions.mark_sent(db_session, rep, draft.id, WORKING, note="Sent on 28 Oct")
     fresh = await _fresh(db_session, draft.id)
-    assert fresh.status == verify.CHECKING and fresh.send_note == verify.CHECKING_NOTE
+    assert fresh.status == verify.CHECKING and fresh.send_note == verify.NO_WATCHTOWER_NOTE
     [item] = (await verify.checks_for(db_session, rep.user_id, CLIENT)).items
     assert item.action == "connect" and item.profile_url.startswith("https://linkedin.com/in/dana-")
     assert await _logged(db_session, draft.contact_id) == []  # Nothing's logged until Watchtower finds it.
@@ -261,26 +261,31 @@ async def test_a_paused_rep_is_served_no_verify_items(db_session):
     assert len((await verify.checks_for(db_session, rep.user_id, CLIENT, WORKING + timedelta(hours=3))).items) == 3  # and again when it ends
 
 
-async def test_each_item_is_served_once_in_six_hours_and_four_times_without_an_answer(db_session):
+async def test_each_item_is_served_once_an_hour_and_silence_is_never_a_reason_to_stop(db_session):
     await _on(db_session)
     rep = await rep_actor(db_session)
     await _marked(db_session, rep, 12)
     first = {item.id for item in (await verify.checks_for(db_session, rep.user_id, CLIENT, WORKING)).items}
     second = {item.id for item in (await verify.checks_for(db_session, rep.user_id, CLIENT, WORKING + timedelta(minutes=1))).items}
     assert len(first) == 10 and len(second) == 2 and not first & second  # the other two, not the same ten
-    assert (await verify.checks_for(db_session, rep.user_id, CLIENT, WORKING + timedelta(hours=1))).items == []
-    third = {item.id for item in (await verify.checks_for(db_session, rep.user_id, CLIENT, WORKING + timedelta(hours=7))).items}
+    assert (await verify.checks_for(db_session, rep.user_id, CLIENT, WORKING + timedelta(minutes=30))).items == []
+    third = {item.id for item in (await verify.checks_for(db_session, rep.user_id, CLIENT, WORKING + timedelta(hours=2))).items}
     assert len(third) == 10 and third == first  # the least recently served go first
+    for hours in range(4, 40, 2):  # Watchtower says nothing when it can't answer: no cap, however long
+        assert (await verify.checks_for(db_session, rep.user_id, CLIENT, WORKING + timedelta(hours=hours))).items
+    checks = (await db_session.scalars(select(verify.VerifyCheckRecord))).all()
+    assert all(check.status == verify.CHECKING for check in checks)  # still settled by the 48 hours or the week
 
 
-async def test_four_serves_without_an_answer_and_it_stops_but_is_still_settled_by_the_48_hours(db_session):
+async def test_an_item_with_no_public_profile_address_is_not_served_and_the_rest_carry_it(db_session):
     await _on(db_session)
     rep = await rep_actor(db_session)
-    await _marked(db_session, rep, 3)
-    for hours in (0, 7, 14, 21):
-        assert len((await verify.checks_for(db_session, rep.user_id, CLIENT, WORKING + timedelta(hours=hours))).items) == 3
-    assert (await verify.checks_for(db_session, rep.user_id, CLIENT, WORKING + timedelta(hours=28))).items == []
-    assert {check.status for check in (await db_session.scalars(select(verify.VerifyCheckRecord))).all()} == {verify.CHECKING}
+    await _marked(db_session, rep, 2)
+    checks = (await db_session.scalars(select(verify.VerifyCheckRecord).order_by(verify.VerifyCheckRecord.created_at))).all()
+    checks[0].profile_url = "https://www.linkedin.com/sales/lead/ACwAAB123,NAME_SEARCH,xyz"  # a Sales Navigator address can't be answered
+    await db_session.commit()
+    [item] = (await verify.checks_for(db_session, rep.user_id, CLIENT, WORKING)).items
+    assert item.id == checks[1].id and item.person_url.startswith("https://www.linkedin.com/in/")
 
 
 async def test_an_ack_the_crm_refuses_is_logged_for_annie(db_session):

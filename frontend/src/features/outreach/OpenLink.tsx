@@ -19,7 +19,9 @@ interface Props {
  */
 export function OpenLink({ card, words, before }: Props) {
   const [busy, setBusy] = useState(false);
-  const profile = safeLinkedIn(card.contact.linkedin_url);
+  // A message goes to the conversation the CRM has seen (Watchtower's monitor), else their profile, where the rep clicks Message. No compose link.
+  const thread = card.channel === "linkedin_connect" ? null : safeLinkedIn(card.contact.thread_url);
+  const profile = thread ?? safeLinkedIn(card.contact.linkedin_url);
   if (!profile) {
     return (
       <Tooltip content="There's no LinkedIn profile on file for them. Add it to their record first.">
@@ -39,7 +41,7 @@ export function OpenLink({ card, words, before }: Props) {
     setBusy(true);
     try {
       await before?.();
-      const note = words.trim() ? "Paste it into LinkedIn and send it, then press Mark sent here." : "There's no note, so send the request without one, then press Mark sent here.";
+      const note = words.trim() ? "Paste it into LinkedIn and send it. Watchtower confirms it from your screen; if it isn't running, press Mark sent here." : "There's no note, so send the request without one, then press Mark sent here.";
       toast.success(!words.trim() || (await copied) ? "Their LinkedIn is open" : "Their LinkedIn is open. Copy the message by hand", { description: tab ? note : `${note} If no tab opened, allow pop-ups for the CRM.` });
     } catch {
       toast.error("Your edit didn't save. The message was copied as it is in the box.");

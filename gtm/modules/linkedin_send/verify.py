@@ -26,12 +26,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
 from gtm.modules.dealcycle import tell
-from gtm.modules.linkedin_send import diag, queue, settings as send_settings, versions
+from gtm.modules.linkedin_send import confirmations, diag, queue, settings as send_settings, versions
 from gtm.modules.linkedin_send.models import LinkedInSendRepRecord
 from gtm.modules.outreach import delivery, linkedin_touch
 from gtm.modules.outreach.models import OutreachDraftRecord
 from gtm.modules.outreach.vocabulary import LINKEDIN_CHANNELS
 from gtm.modules.prospects.models import ProspectRecord
+from gtm.modules.watchtower.matching import person_key
 from gtm.platform.db import Base
 from gtm.platform.errors import Unprocessable
 from gtm.platform.identity import UserRecord
@@ -52,10 +53,13 @@ COUNT_WINDOW = timedelta(days=7)
 # Claude, 4 Nov 2026 (the verify contract): Watchtower 0.3.6 reads verify items, at most 10 a poll; unacked ones come back.
 MIN_VERSION = "0.3.6"
 PER_POLL = 10
-# Each item is served at most once in 6 hours, and at most 4 times without an answer, so a Watchtower that never acks doesn't get the
-# same 10 on every poll (Data's read-only check, 5 Nov: 98 open, none ever acked). The 48 hours above still settle what no one answers.
-SERVE_EVERY = timedelta(hours=6)
-MAX_SERVES = 4
+# Each item is served at most once an hour (Claude's floor is 5 minutes), so a Watchtower that is slow to answer doesn't get the same 10 on
+# every poll (Data's check, 5 Nov). Watchtower 0.3.9 says nothing when it can't answer, so there is no cap: silence is not failure.
+SERVE_EVERY = timedelta(hours=1)
+# A rep whose Watchtower is running (0.3.9, heard from in 3 days) isn't settled on the 48 hours: only after a week with no answer (Rakesh, 5 Nov).
+SAFETY_NET = timedelta(days=7)
+NO_WATCHTOWER_NOTE = "Watchtower isn't running for you, so this is done on your word after 48 hours. Install Watchtower 0.3.9 to have it confirmed from your screen."
+SEEN_TEXT = "Sent on LinkedIn, seen by Watchtower"
 CANT_CHECK = ("profile_not_found", "linkedin_blocked", "not_logged_in", "thread_not_found", "rate_limited", "page_changed")
 RETRY_LATER = ("rate_limited", "page_changed")  # Watchtower's usual reasons; every cant_check now stays checking until the 48 hours are up
 
@@ -88,6 +92,7 @@ class VerifyItem(BaseModel):
     kind: Literal["verify"] = "verify"
     action: Action
     profile_url: str
+    person_url: str = Field(description="The public /in/ profile address: a Sales Navigator one can't be answered, so such an item isn't served.")
     contact_name: str = Field(description="Watchtower finds the thread by name.")
     since_at: UtcDatetime
     created_at: UtcDatetime
@@ -148,30 +153,50 @@ async def request(session: AsyncSession, draft: OutreachDraftRecord, rep_id: uui
         prev_status=draft.status, note=" ".join((note or "").split())[:200] or None, status=CHECKING, created_at=now,
     )  # fmt: skip
     session.add(check)
-    draft.status, draft.send_note, draft.updated_at = CHECKING, CHECKING_NOTE, now
+    rep = await session.get(LinkedInSendRepRecord, rep_id)
+    live = versions.running_read_only(rep.watchtower_seen_at if rep else None, (rep.watchtower_version or rep.last_client) if rep else None, now)
+    draft.status, draft.send_note, draft.updated_at = CHECKING, CHECKING_NOTE if live else NO_WATCHTOWER_NOTE, now
     return check
 
 
+def _public(profile_url: str | None) -> str | None:
+    """The /in/ address Watchtower can answer by, or None for one it can't (a Sales Navigator lead, a company)."""
+    key = person_key(profile_url)
+    return f"https://www.linkedin.com{key}" if key and key.startswith("/in/") else None
+
+
 async def checks_for(session: AsyncSession, rep_id: uuid.UUID, client: str | None = None, now: datetime | None = None) -> VerifyChecks:
-    """Up to 10 open checks for a Watchtower that reads them (0.3.6 on), none while the rep is paused, each served at most once in 6
-    hours and four times without an answer, the least recently served first."""
+    """Up to 10 open checks for a Watchtower that reads them (0.3.6 on), none while the rep is paused, each served at most once an hour,
+    the least recently served first, and only those with a public /in/ address."""
     now = now or utc_now_naive()
-    if not versions.may_send(client, MIN_VERSION):
-        return VerifyChecks(items=[])
-    rep = await session.get(LinkedInSendRepRecord, rep_id)
-    if rep is not None and rep.paused_until and rep.paused_until > now:
+    rep = await send_settings.rep_of(session, rep_id)
+    rep.watchtower_seen_at = now  # any call from their Watchtower counts as heard from
+    if not versions.may_send(client, MIN_VERSION) or (rep.paused_until and rep.paused_until > now):
+        await session.commit()
         return VerifyChecks(items=[])
     _c = VerifyCheckRecord
     rows = (await session.execute(
         select(_c, ProspectRecord.first_name, ProspectRecord.last_name).join(OutreachDraftRecord, OutreachDraftRecord.id == _c.draft_id)
         .join(ProspectRecord, ProspectRecord.id == OutreachDraftRecord.contact_id, isouter=True)
-        .where(_c.rep_user_id == rep_id, _c.status == CHECKING, _c.served < MAX_SERVES, or_(_c.last_served_at.is_(None), _c.last_served_at <= now - SERVE_EVERY))
-        .order_by(_c.last_served_at.asc().nulls_first(), _c.created_at).limit(PER_POLL)
+        .where(_c.rep_user_id == rep_id, _c.status == CHECKING, or_(_c.last_served_at.is_(None), _c.last_served_at <= now - SERVE_EVERY))
+        .order_by(_c.last_served_at.asc().nulls_first(), _c.created_at).limit(PER_POLL * 4)
     )).all()  # fmt: skip
+    rows = [(row, first, last) for row, first, last in rows if _public(row.profile_url)][:PER_POLL]
     for row, _first, _last in rows:
         row.last_served_at, row.served = now, row.served + 1
     await session.commit()
-    return VerifyChecks(items=[VerifyItem(id=row.id, action=row.action, profile_url=row.profile_url, contact_name=f"{first or ''} {last or ''}".strip(), since_at=row.since_at, created_at=row.created_at) for row, first, last in rows])  # type: ignore[arg-type]
+    return VerifyChecks(items=[
+        VerifyItem(id=row.id, action=row.action, profile_url=row.profile_url, person_url=_public(row.profile_url) or "", contact_name=f"{first or ''} {last or ''}".strip(), since_at=row.since_at, created_at=row.created_at)
+        for row, first, last in rows
+    ])  # type: ignore[arg-type]  # fmt: skip
+
+
+async def confirm(session: AsyncSession, check: VerifyCheckRecord, draft: OutreachDraftRecord, rep_id: uuid.UUID, seen: datetime, now: datetime, source: str) -> None:
+    """Watchtower saw it: the touch is logged on the day it was seen, and the campaign moves on. Never the drafted words, which may not be what went."""
+    check.status, check.seen_at, check.resolved_at = "confirmed", seen, now
+    await linkedin_touch.record_sent(session, draft, rep_id, seen, via="watchtower", content=check.note or CONFIRMED_TEXT, extra={"marked": VERIFIED_VIA})
+    delivery.mark(draft, delivery.DONE_BY_HAND, None, None, now)
+    confirmations.add(session, rep_id, draft.contact_id, "connect" if draft.channel == "linkedin_connect" else "message", source, now)
 
 
 async def _back(session: AsyncSession, check: VerifyCheckRecord, draft: OutreachDraftRecord, status: str, note: str, now: datetime) -> None:
@@ -209,10 +234,7 @@ async def acknowledge(session: AsyncSession, rep_id: uuid.UUID, body: VerifyAck,
             taken += 1
             continue
         if result.result == "confirmed":
-            seen = _naive(result.seen_at) or now
-            check.status, check.seen_at, check.resolved_at = "confirmed", seen, now
-            await linkedin_touch.record_sent(session, draft, rep_id, seen, via="watchtower", content=check.note or CONFIRMED_TEXT, extra={"marked": VERIFIED_VIA})
-            delivery.mark(draft, delivery.DONE_BY_HAND, None, None, now)
+            await confirm(session, check, draft, rep_id, _naive(result.seen_at) or now, now, "verify")
         else:
             await _back(session, check, draft, "not_found", NOT_FOUND_NOTE, now)
             await tell.bell(session, rep_id, NOT_FOUND_BELL, "Not found on LinkedIn", NOT_FOUND_NOTE, None, now, dedupe=f"{NOT_FOUND_BELL}:{check.id}")
@@ -222,13 +244,18 @@ async def acknowledge(session: AsyncSession, rep_id: uuid.UUID, body: VerifyAck,
 
 
 async def expire(session: AsyncSession, now: datetime) -> int:
-    """No answer within 48 clock hours of Mark sent: done on the rep's word, said so honestly, and the campaign moves on."""
+    """No answer within 48 clock hours of Mark sent: done on the rep's word, said so honestly, and the campaign moves on. A rep whose Watchtower
+    is running (0.3.9, heard from in 3 days) waits for it a week instead (Rakesh, 5 Nov)."""
     rows = (await session.execute(
-        select(VerifyCheckRecord, UserRecord.name).outerjoin(UserRecord, UserRecord.id == VerifyCheckRecord.rep_user_id)
+        select(VerifyCheckRecord, UserRecord.name, LinkedInSendRepRecord).outerjoin(UserRecord, UserRecord.id == VerifyCheckRecord.rep_user_id)
+        .outerjoin(LinkedInSendRepRecord, LinkedInSendRepRecord.user_id == VerifyCheckRecord.rep_user_id)
         .where(VerifyCheckRecord.status == CHECKING, VerifyCheckRecord.created_at <= now - EXPIRE_AFTER)
     )).all()  # fmt: skip
     done = 0
-    for check, rep_name in rows:
+    for check, rep_name, rep in rows:
+        # A rep whose Watchtower is running gets it confirmed from their screen: only a week of silence settles it on their word.
+        if rep is not None and versions.running_read_only(rep.watchtower_seen_at, rep.watchtower_version or rep.last_client, now) and check.created_at > now - SAFETY_NET:
+            continue
         draft = await session.get(OutreachDraftRecord, check.draft_id)
         if draft is None or draft.status != CHECKING:
             check.status, check.resolved_at = "gone", now

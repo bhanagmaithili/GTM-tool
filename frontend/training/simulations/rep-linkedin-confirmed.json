@@ -1,0 +1,50 @@
+{
+  "id": "rep-linkedin-confirmed",
+  "title": "Watchtower confirms your LinkedIn steps",
+  "personas": [
+    "ae",
+    "sdr"
+  ],
+  "feature": "review_send",
+  "spec_sections": [
+    "P0 5 Nov"
+  ],
+  "release": "v4.47-wt-read",
+  "version": "v4.47-wt-read",
+  "duration_min": 2,
+  "sandbox": "linkedin_verify_v1",
+  "routes": [
+    "/review-send"
+  ],
+  "summary": "Open link copies the words and opens LinkedIn. You paste and send there, and Watchtower 0.3.9 confirms it from your own screen, so the step leaves your queue.",
+  "learned": [
+    "Open link on a LinkedIn step",
+    "What Watchtower confirms by itself",
+    "When a step still waits for you"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/review-send",
+      "target": "draft-row-0",
+      "text": "Open the LinkedIn message to Dana.",
+      "action": "click"
+    },
+    {
+      "id": "s2",
+      "target": "draft-open-link",
+      "text": "Open link copies the words and opens Dana's profile, or your conversation with her when the CRM has seen it. Paste there and send. Watchtower no longer sends for you.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "text": "Watchtower 0.3.9 watches your own LinkedIn screen. When it sees the invitation pending, or your message appear, it confirms the step, and the step leaves your queue. You needn't press anything.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "text": "If you don't have Watchtower running, Mark sent still works: the card says so, and it counts as sent on your word after 48 hours. Group chats are never read, and people who aren't prospects are dropped without being stored.",
+      "action": "next"
+    }
+  ]
+}

@@ -1,0 +1,77 @@
+"""What Watchtower 0.3.9 sends from the rep's own screen (Rakesh, 5 Nov): the contract Claude wrote in the handoff doc, field for field.
+
+Every field is optional and extras are ignored, so one odd entry never costs the rest of a call. Message text is read only to see whether
+there is any (new_sent) and is never stored or logged.
+"""
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class _Lenient(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+
+class ObservedEvent(_Lenient):
+    kind: str | None = Field(None, description="connect_pending: the Pending flip on the rep's profile tab. Anything else is counted and ignored.")
+    linkedin_url: str | None = None
+    observed_at: str | None = None
+    source: str | None = None
+
+
+class ObservedBody(_Lenient):
+    events: list[ObservedEvent] = Field(default_factory=list, max_length=100)
+
+
+class ObservedResult(BaseModel):
+    received: int
+    confirmed: int = Field(0, description="Open connect steps cleared.")
+    ignored: int = Field(0, description="Another kind, or nobody in the CRM: dropped, only counted.")
+
+
+class SweepInvite(_Lenient):
+    linkedin_url: str | None = None
+    sent_days_ago: int | None = None
+
+
+class SweepBody(_Lenient):
+    read_at: str | None = None
+    total: int | None = Field(None, ge=0)
+    read_count: int | None = Field(None, ge=0)
+    invites: list[SweepInvite] = Field(default_factory=list, max_length=1000)
+    source: Literal["rep_page", "fallback"] | str | None = None
+
+
+class SweepResult(BaseModel):
+    received: int
+    confirmed: int = 0
+    ignored: int = Field(0, description="Nobody in the CRM, or no open connect step: dropped, only counted.")
+
+
+class MonitorMessage(_Lenient):
+    direction: str | None = None
+    sent_label: str | None = None
+    text: str | None = Field(None, description="Never stored or logged.")
+
+
+class MonitorConversation(_Lenient):
+    thread_url: str | None = None
+    person_name: str | None = Field(None, description="Never stored.")
+    person_url: str | None = Field(None, description="The only thing a conversation is matched on.")
+    messages: list[MonitorMessage] = Field(default_factory=list, max_length=30)
+    new_sent: list[str] = Field(default_factory=list, max_length=30, description="Messages that appeared since the rep opened it: the 'message sent' signal. Only whether there is any is used.")
+    observed_at: str | None = None
+    source: str | None = None
+
+
+class MonitorBody(_Lenient):
+    conversations: list[MonitorConversation] = Field(default_factory=list, max_length=10)
+
+
+class MonitorResult(BaseModel):
+    received: int
+    matched: int = Field(0, description="Conversations with someone in the CRM: their thread address is kept.")
+    dropped: int = Field(0, description="Everyone else: dropped before anything is written, only counted.")
+    cleared: int = Field(0, description="Open message steps cleared by a message the rep sent.")
