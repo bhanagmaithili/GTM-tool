@@ -94,6 +94,12 @@ async def listed(
     return IgnoredPage(items=items, total=total, limit=limit, offset=offset, counts=counts)
 
 
+async def back_for_review(session: AsyncSession, row: SourcingAccountRecord, now: datetime) -> None:
+    """What happens to an account once it's un-ignored: for now, back in its motion's queue as it was, to review by hand (Re-research if
+    needed). Rakesh's open rule (5 Nov) goes here once he decides: re-qualify on today's ICP and TAL, then an intent check if it qualifies."""
+    row.status, row.ignore_reason, row.review_after, row.updated_at = "pending_review", None, None, now
+
+
 async def unignore(session: AsyncSession, actor_id: uuid.UUID, allowed: set[str], ids: list[uuid.UUID], note: str | None, now: datetime) -> Outcome:
     """Back to its motion's Account Research queue for a fresh review. The account's thread says who and when; Annie's revisit task for it
     closes, as there's nothing left to revisit. No research is asked for: the reviewer can press Re-research."""
@@ -104,12 +110,12 @@ async def unignore(session: AsyncSession, actor_id: uuid.UUID, allowed: set[str]
             outcome.skipped.append({"company": row.company_name, "reason": f"Not ignored any more: {row.status.replace('_', ' ')}"})
             continue
         was = (row.ignore_reason or "other").replace("_", " ")
-        row.status, row.ignore_reason, row.review_after, row.updated_at = "pending_review", None, None, now
         said = f": {note.strip()}" if note and note.strip() else ""
         note_on(session, row, actor_id, f"Un-ignored by {who} on {now.date().isoformat()} (was {was}), back for review{said}", "note", now)
         await session.execute(
             update(tasks).where(tasks.c.system_key == _REVISIT_KEY.format(row.id), tasks.c.status == "open").values(status="completed", completed_at=now, updated_at=now)
         )
+        await back_for_review(session, row, now)
         outcome.changed += 1
     await session.commit()
     return outcome
