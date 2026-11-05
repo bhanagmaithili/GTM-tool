@@ -106,11 +106,12 @@ async def list_backlog(session: AsyncSession, section: str, view: BacklogView, s
 
 
 def _pair(suggester: owner_suggestions.Suggester | None, row: SourcingAccountRecord) -> tuple[PersonRef | None, PersonRef | None]:
-    """The suggested AE and SDR. Whoever's chosen already is shown as chosen, so nothing's suggested in their place."""
+    """The suggested AE and SDR. Whoever's chosen already is shown as chosen, so nothing's suggested in their place. The SDR goes by where the
+    account's prospects are (owner_suggestions.backlog_sdr_for)."""
     if suggester is None:
         return None, None
     ae = None if row.assigned_ae_id else suggester.next_for(row)
-    sdr = None if row.assigned_sdr_id else suggester.sdr_for(row.company_id, ae)
+    sdr = None if row.assigned_sdr_id else suggester.backlog_sdr_for(row.company_id)
     return ae, sdr
 
 

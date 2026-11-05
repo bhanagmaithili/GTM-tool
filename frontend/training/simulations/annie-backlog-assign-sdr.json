@@ -26,12 +26,12 @@
       "id": "s1",
       "route": "/sales-sourcing?tab=backlog",
       "target": "backlog-assign-sdr-0",
-      "text": "Assign SDR is next to Assign to AE. Its list starts with the suggested SDR: the account's own, else the SDR its AE works with most, else whoever has the fewest accounts.",
+      "text": "Assign SDR is next to Assign to AE. An account leaves Unassigned only when it has both, in either order. Until then it stays listed with who's chosen. The SDR suggested is the account's own, else the international SDR when most of its prospects with a known country are outside the US, else the other SDRs in turn.",
       "action": "next"
     },
     {
       "id": "s2",
-      "text": "It changes only the SDR, never the AE or where the account is in the backlog. The account takes them within a minute of there being an account, its prospects follow, and they get a bell. Tick several accounts to assign one SDR to all of them.",
+      "text": "Assign SDR changes only the SDR, never the AE. The AE is written and told as soon as they're picked, without waiting for the SDR; once both are set, the account moves to Assigned.",
       "action": "next"
     }
   ]

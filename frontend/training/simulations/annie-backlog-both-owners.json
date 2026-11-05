@@ -1,0 +1,39 @@
+{
+ "id": "annie-backlog-both-owners",
+ "title": "An account leaves Unassigned with an AE and an SDR",
+ "personas": [
+  "annie",
+  "admin"
+ ],
+ "feature": "account_backlog",
+ "spec_sections": [
+  "6"
+ ],
+ "release": "v4.44-bothowners",
+ "version": "v4.44-bothowners",
+ "duration_min": 1,
+ "sandbox": "backlog_v1",
+ "routes": [
+  "/sales-sourcing"
+ ],
+ "summary": "Assigning an AE no longer takes the account out of Unassigned: it waits for its SDR, and the SDR suggested goes by where its prospects are.",
+ "learned": [
+  "Why an account with only an AE is still listed",
+  "Who is suggested as its SDR"
+ ],
+ "steps": [
+  {
+   "id": "s1",
+   "route": "/sales-sourcing?tab=backlog",
+   "target": "backlog-assign-sdr-0",
+   "text": "Pick the AE and the account stays here, showing who's chosen, until it has an SDR too, in either order. The AE is written and told at once; the account moves to Assigned when the SDR is set.",
+   "action": "next"
+  },
+  {
+   "id": "s2",
+   "target": "backlog-assign-sdr-0",
+   "text": "The SDR suggested depends on where its prospects are. If more than half of those with a known country are outside the US it's Dyuthith; otherwise one of the other SDRs in turn. It's only a suggestion: you choose.",
+   "action": "next"
+  }
+ ]
+}
