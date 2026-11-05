@@ -1,0 +1,38 @@
+{
+  "id": "rep-held-clears",
+  "title": "Held steps clear once you pause",
+  "personas": [
+    "ae",
+    "sdr"
+  ],
+  "feature": "my_day",
+  "spec_sections": [
+    "5 Nov"
+  ],
+  "release": "v4.47-held-gone",
+  "version": "v4.47-held-gone",
+  "duration_min": 1,
+  "sandbox": "narrated_v1",
+  "routes": [
+    "/my-day"
+  ],
+  "summary": "A held step stops showing in Needs you and Up next once you pause its campaign or account, and Sort it out takes you to it.",
+  "learned": [
+    "What Sort it out does",
+    "When a held step leaves My day"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/my-day",
+      "target": "what-went-out",
+      "text": "When a step can't go because the account is Not a fit, the person has a finance title or the account was deleted, it shows in Needs you and Up next. \"Sort it out\" now takes you to that step's own row, which has Pause campaign and Pause account.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "Once you pause the campaign or the account, the step leaves both lists. If you resume the campaign while it's still held, it comes back. A send that failed stays until you've dealt with it.",
+      "action": "next"
+    }
+  ]
+}

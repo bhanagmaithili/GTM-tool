@@ -322,3 +322,45 @@ async def test_a_held_step_leaves_my_day_once_its_campaign_is_paused_and_comes_b
     await pauses.resume(db_session, rep, pause.id, ResumeBody(comment="Back on, they're a fit again."), moment())
     # Resumed with the account still Not a fit: it's the rep's again.
     assert await listed() == (True, 1)
+
+
+@pytest.mark.parametrize("hold", ["finance title", "deleted account", "rejected person"])
+async def test_every_kind_of_hold_leaves_my_day_when_the_account_is_paused_and_a_failed_send_stays(db_session, gmail, hold):
+    from gtm.modules.outreach import deliveries, pauses
+    from gtm.modules.outreach.schemas import PauseBody
+
+    rep, contact, enrollment = await scene(db_session)
+    draft = await approved(db_session, rep, contact, moment())
+    person = await db_session.get(ProspectRecord, contact)
+    if hold == "finance title":
+        person.title = "CFO"
+    elif hold == "rejected person":
+        person.prospect_status = "rejected"
+    await db_session.flush()
+    if hold == "deleted account":
+        # A gone account's work is hidden outright (accounts.gone); its hold is still set at send time.
+        (await _account_of(db_session, contact)).deleted_at = moment()
+        await db_session.flush()
+    await tick(db_session, gmail, moment())
+    board = await deliveries.build(db_session, rep, None, "UTC", None, None, moment())
+    listed = draft.id in {item.id for item in board.items}
+    # A deleted account's step never shows at all; the others show until the campaign is paused.
+    assert listed is (hold != "deleted account")
+    company = (await db_session.get(ProspectRecord, contact)).company_id
+    await pauses.pause_account(db_session, rep, company, PauseBody(reason="other", comment="Company: nothing to do here, paused."), moment())
+    board = await deliveries.build(db_session, rep, None, "UTC", None, None, moment())
+    assert draft.id not in {item.id for item in board.items} and board.counts.needs_you == 0
+
+
+async def test_a_failed_send_keeps_showing_after_the_campaign_is_paused(db_session, gmail):
+    from gtm.modules.outreach import deliveries, pauses
+    from gtm.modules.outreach.schemas import PauseBody
+
+    rep, contact, enrollment = await scene(db_session)
+    draft = await approved(db_session, rep, contact, moment())
+    delivery.mark(draft, delivery.NEEDS_YOU, "gmail_failed", "Gmail didn't accept it.", moment())
+    draft.status = "failed"
+    await db_session.flush()
+    await pauses.pause_one(db_session, rep, enrollment.id, PauseBody(reason="other", comment="Company: something else, paused."), moment())
+    board = await deliveries.build(db_session, rep, None, "UTC", None, None, moment())
+    assert draft.id in {item.id for item in board.items}

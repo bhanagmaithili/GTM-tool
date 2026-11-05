@@ -25,9 +25,9 @@ vi.mock("@/shared/api/generated/outreach/outreach", () => ({
 const item = (fields: Partial<DeliveryItem> = {}): DeliveryItem => ({ kind: "step", id: "s1", contact_id: "c1", name: "Michael Harnum", account: "ESG", channel: "linkedin_connect", channel_label: "LinkedIn connect", state: "needs_you", reason: "LinkedIn shows no Connect for this person (Follow only). Message them another way, or skip.", at: null, next_attempt_at: null, attempt: 1, attempts_max: 3, inbox_email: null, subject: null, body: "Hi Michael", email: "m@esg.example", linkedin_url: "https://www.linkedin.com/in/michael", timezone: null, from_go_live: false, earlier: false, reason_code: "no_connect", ...fields }) as DeliveryItem;
 const board = (items: DeliveryItem[], fields: Partial<Deliveries> = {}): Deliveries => ({ rep: { id: "u1", name: "Jacob" }, can_choose_rep: false, counts: { sent: items.filter((one) => one.state === "sent").length, queued: items.filter((one) => one.state === "queued").length, retrying: 0, needs_you: items.filter((one) => one.state === "needs_you").length }, items, email_lines: [{ email: "jacob@beaconli.com", sent: 9, cap: 15, next_at: "2026-11-03T14:05:00Z" }], no_inbox: false, ...fields }) as Deliveries;
 
-function show() {
+function show(at = "/") {
   render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[at]}>
       <TooltipProvider>
         <WhatWentOut />
       </TooltipProvider>
@@ -132,5 +132,21 @@ describe("What went out today", () => {
     const card = show();
     expect(card).toHaveTextContent("No outreach inbox can send today");
     expect(within(card).getByRole("link", { name: /Connect one/ })).toHaveAttribute("href", "/settings/inboxes");
+  });
+
+  it("lights up the item Sort it out came for, and says how many more need them", () => {
+    api.data = board([item({ id: "s1", name: "Jeff Harling" }), item({ id: "s2", name: "Dale Murphy" })]);
+    const card = show("/my-day#delivery-step-s1");
+
+    expect(within(card).getByText("1 more need you below.")).toBeTruthy();
+    expect(card.querySelector("#delivery-step-s1")).toBeTruthy();
+    expect(card.querySelector("#delivery-step-s2")).toBeTruthy();
+  });
+
+  it("says nothing extra when it's the only one", () => {
+    api.data = board([item({ id: "s1" })]);
+    const card = show("/my-day#delivery-step-s1");
+
+    expect(within(card).queryByText(/more need you/)).toBeNull();
   });
 });
