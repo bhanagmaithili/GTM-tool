@@ -36,7 +36,7 @@
     },
     {
       "id": "s3",
-      "text": "On their Outreach tab, a step that was skipped no longer also says \"Going now\": each step shows one state.",
+      "text": "On their Outreach tab, each step shows one state. A cancelled step says \"Cancelled: nothing was sent.\", and \"Going now\" shows only after someone pressed Send now.",
       "action": "next"
     }
   ]

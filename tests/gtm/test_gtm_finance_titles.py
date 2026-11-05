@@ -196,3 +196,25 @@ async def test_a_skipped_step_doesnt_still_say_going_now(db_session, gmail):
     await db_session.flush()
     [step] = [s for s in (await deliveries.for_contact(db_session, contact)).steps if s.id == draft.id]
     assert (step.state, step.reason) == (delivery.SKIPPED, None)
+    # Ended with the campaign: cancelled, and nothing went.
+    draft.status = "discarded"
+    await db_session.flush()
+    [step] = [s for s in (await deliveries.for_contact(db_session, contact)).steps if s.id == draft.id]
+    assert (step.state, step.reason) == (delivery.SKIPPED, deliveries.CANCELLED)
+
+
+async def test_going_now_only_while_a_send_now_stands(db_session, gmail):
+    from gtm.modules.outreach import delivery, deliveries
+
+    rep, contact, _ = await scene(db_session)
+    draft = await approved(db_session, rep, contact, moment())
+    # The words are there, but nobody's Send now is: an approval waiting on the inbox's limit.
+    delivery.mark(draft, delivery.QUEUED, "send_now", "Going now: Bhavya pressed Send now.", moment())
+    draft.send_now_at, draft.send_note = None, "Today's limit on this inbox is used up."
+    await db_session.flush()
+    [step] = [s for s in (await deliveries.for_contact(db_session, contact)).steps if s.id == draft.id]
+    assert step.reason == "Today's limit on this inbox is used up."
+    draft.send_now_at = moment()
+    await db_session.flush()
+    [step] = [s for s in (await deliveries.for_contact(db_session, contact)).steps if s.id == draft.id]
+    assert step.reason == "Going now: Bhavya pressed Send now."
