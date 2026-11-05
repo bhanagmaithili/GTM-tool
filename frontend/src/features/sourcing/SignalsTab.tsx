@@ -18,10 +18,11 @@ const OWNER_STATE: Record<NonNullable<TriageRow["owner_state"]>, string> = {
   no_ae: "No AE",
   ae_left: "AE has left",
   has_ae: "Has an AE, being sent",
+  partner_ae: "Partnerships only, going to its partner AE",
 };
 const EMPTY: Record<ListSignalTriageWhich, { title: string; description: string }> = {
   candidate: { title: "No new account candidates", description: "People Signado hears from, at companies nobody's watching yet, show up here. They never go to research by themselves." },
-  unmatched: { title: "Nothing unmatched", description: "Sales Navigator alerts at an account with no AE, or a company we don't have, wait here. Ones at an account with an AE go straight to its AE and SDR." },
+  unmatched: { title: "Nothing unmatched", description: "Sales Navigator alerts at an account with no AE, or a company we don't have, wait here. Ones at an account with an AE go straight to its AE and SDR, and ones only Partnerships works to its partner AE." },
   sent: { title: "Nothing sent this week", description: "Signals at accounts with an AE show here for 7 days, so you can nudge them." },
 };
 

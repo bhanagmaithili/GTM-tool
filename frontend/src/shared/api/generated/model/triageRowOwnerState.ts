@@ -6,6 +6,6 @@
  */
 
 /**
- * Waiting rows: not_in_crm (no account matches), no_owner, no_ae (an SDR only), ae_left (its AE was deactivated), has_ae (the re-match will send it on).
+ * Waiting rows: not_in_crm (no account matches), no_owner, no_ae (an SDR only), ae_left (its AE was deactivated), has_ae (the re-match will send it on), partner_ae (only Partnerships works it: the re-match sends it to its partner AE).
  */
-export type TriageRowOwnerState = 'not_in_crm' | 'no_owner' | 'no_ae' | 'ae_left' | 'has_ae' | null;
+export type TriageRowOwnerState = 'not_in_crm' | 'no_owner' | 'no_ae' | 'ae_left' | 'has_ae' | 'partner_ae' | null;

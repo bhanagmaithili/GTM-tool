@@ -12,7 +12,8 @@ import uuid
 from dataclasses import dataclass, field, replace
 from urllib.parse import unquote
 
-from sqlalchemy import select
+from sqlalchemy import column, select, table
+from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
@@ -20,6 +21,7 @@ from gtm.modules.sourcing.names import normalize_name, root_domain
 from gtm.platform.identity import UserRecord
 
 _COMPANY_PAGE = re.compile(r"linkedin\.com/company/([^/?#\s]+)", re.IGNORECASE)
+_partner = table("company_workspace", column("company_id", UUID), column("workspace"), column("ae_id", UUID))
 # Kept in a key's slot when a second account has it too.
 SHARED = None
 
@@ -32,6 +34,8 @@ class AccountHit:
     has_ae: bool = False  # an active AE: only that takes a signal off Unmatched (Rakesh, 5 Nov)
     ae_left: bool = False  # its AE has left (deactivated): it waits for Annie like one with no AE
     by_name: bool = False
+    # Only Partnerships works it: no sales AE or SDR assigned, and an active partner AE. Its signals go to them (Rakesh, 5 Nov).
+    partner_ae: uuid.UUID | None = None
 
 
 @dataclass
@@ -79,11 +83,13 @@ async def load_accounts(session: AsyncSession) -> Accounts:
         .where(AccountRecord.deleted_at.is_(None))
     )).all()  # fmt: skip
     gone = set((await session.scalars(select(UserRecord.id).where(UserRecord.is_active.is_(False)))).all())
+    partner_aes = dict((await session.execute(select(_partner.c.company_id, _partner.c.ae_id).where(_partner.c.workspace == "partner", _partner.c.ae_id.is_not(None)))).tuples().all())
     accounts = Accounts()
     for row in rows:
         ae = row.assigned_to_id if row.assigned_to_id not in gone else None
         sdr = row.sdr_id if row.sdr_id not in gone else None
-        hit = AccountHit(row.id, root_domain(row.domain), owned=bool(ae or sdr), has_ae=ae is not None, ae_left=row.assigned_to_id is not None and ae is None)
+        partner_ae = partner_aes.get(row.id) if row.assigned_to_id is None and row.sdr_id is None and partner_aes.get(row.id) not in gone else None
+        hit = AccountHit(row.id, root_domain(row.domain), owned=bool(ae or sdr), has_ae=ae is not None, ae_left=row.assigned_to_id is not None and ae is None, partner_ae=partner_ae)
         for domain in {hit.domain, *(root_domain(alias) for alias in _aliases(row.additional_domains))}:
             _put(accounts.by_domain, domain, hit)
         # An alternative name counts as a name, in the shared-name rule too (CRM Agent, 5 Nov).
