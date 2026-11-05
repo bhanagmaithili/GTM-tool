@@ -28704,6 +28704,13 @@
             },
             "title": "Missing Notes",
             "type": "array"
+          },
+          "to_move": {
+            "items": {
+              "$ref": "#/components/schemas/MyMoveAsk"
+            },
+            "title": "To Move",
+            "type": "array"
           }
         },
         "required": [
@@ -28941,6 +28948,60 @@
           "scheduled_at"
         ],
         "title": "MyMissingNotes",
+        "type": "object"
+      },
+      "MyMoveAsk": {
+        "description": "A deal whose demo was held while it's still in Demo scheduled: My day asks its AE to move it (P1 \"MEDDPICC nudges\", 5 Nov).",
+        "properties": {
+          "deal_id": {
+            "format": "uuid",
+            "title": "Deal Id",
+            "type": "string"
+          },
+          "deal_name": {
+            "title": "Deal Name",
+            "type": "string"
+          },
+          "held_at": {
+            "description": "When it was held (its start).",
+            "format": "date-time",
+            "title": "Held At",
+            "type": "string"
+          },
+          "meeting_id": {
+            "description": "The held meeting; Not yet puts the ask away for it.",
+            "format": "uuid",
+            "title": "Meeting Id",
+            "type": "string"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          },
+          "stage_label": {
+            "title": "Stage Label",
+            "type": "string"
+          },
+          "to_stage": {
+            "title": "To Stage",
+            "type": "string"
+          },
+          "to_stage_label": {
+            "title": "To Stage Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "deal_id",
+          "deal_name",
+          "meeting_id",
+          "held_at",
+          "stage",
+          "stage_label",
+          "to_stage",
+          "to_stage_label"
+        ],
+        "title": "MyMoveAsk",
         "type": "object"
       },
       "NamedCount": {

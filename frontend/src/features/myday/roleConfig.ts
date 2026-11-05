@@ -23,7 +23,7 @@ export function showsReviewerRows(persona: DayPersona, isMe: boolean, canSales: 
 }
 
 // SDRs own Reprospect and Cold: deal hygiene isn't theirs, and SDR pay doesn't depend on it.
-const DEAL_WORK: QueueKind[] = ["deal_move", "cooling", "close_date", "qualify", "missing_notes", "meddpicc"];
+const DEAL_WORK: QueueKind[] = ["deal_move", "cooling", "close_date", "qualify", "missing_notes", "meddpicc", "move_ask"];
 const LEADS_ONLY: QueueKind[] = ["pricing", "escalation"];
 const SELLING: QueueKind[] = [...DEAL_WORK, ...LEADS_ONLY, "needs_you", "deal_drafts", "campaign_steps", "reply", "suggestion", "new_lead", "intent", "update_asked", "log_outcome", "link_account"];
 

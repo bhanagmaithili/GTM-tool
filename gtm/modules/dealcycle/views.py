@@ -13,9 +13,9 @@ from gtm.modules.dealcycle import acknowledge, contract, emails, momentum, quali
 from gtm.modules.dealcycle.senders import sender_for
 from gtm.modules.dealcycle.models import CommitmentRecord, DealDocumentRecord, DealDraftRecord, DealStateRecord, MeetingStateRecord
 from gtm.modules.dealcycle.schemas import (
-    CommitmentView, CycleAttachment, CycleCard, CyclePage, DealCycleView, EmailProof, MeetingView, MyDeal, MyDealCycle, MyDecision, MyMeddpicc, MyMeeting, MyMissingNotes, SuggestedUpdate,
+    CommitmentView, CycleAttachment, CycleCard, CyclePage, DealCycleView, EmailProof, MeetingView, MyDeal, MyDealCycle, MyDecision, MyMeddpicc, MyMeeting, MyMoveAsk, MyMissingNotes, SuggestedUpdate,
 )  # fmt: skip
-from gtm.modules.dealcycle.vocabulary import ACTIVE_RUN_STATES, DOC_FAILED, DOC_PENDING, DOC_READY, EMAIL, MISSING, OPEN, OPEN_DRAFTS, PUSH_TAGS, SENT, SENT_GMAIL, UNLISTED_PROMPTS, WHOLE_SLOTS, slot_for
+from gtm.modules.dealcycle.vocabulary import ACTIVE_RUN_STATES, DOC_FAILED, DOC_PENDING, DOC_READY, EMAIL, FIRST_DEAL_STAGE, HELD_STAGE, MISSING, OPEN, OPEN_DRAFTS, PUSH_TAGS, SENT, SENT_GMAIL, UNLISTED_PROMPTS, WHOLE_SLOTS, slot_for
 from gtm.modules.deals import stages as pipeline_settings
 from gtm.modules.meetings.work import hidden_ids, hold_ids
 from gtm.modules.deals.models import DealRecord
@@ -35,6 +35,7 @@ _d = DealDraftRecord
 _doc = DealDocumentRecord
 SHOW_SENT = 15
 MEDDPICC_SHOWN = 30
+MOVE_ASKS_SHOWN = 10
 DOC_OPEN = (DOC_PENDING, DOC_READY, DOC_FAILED)
 
 
@@ -197,6 +198,20 @@ def _next_action(note: dict[str, Any] | None) -> str | None:
     return str(note.get("next_action") or note.get("next_best_action") or "") or None if note else None
 
 
+async def _move_asks(session: AsyncSession, deals: list[DealRecord], now: datetime) -> list[tuple[DealRecord, uuid.UUID, datetime]]:
+    """The AE's deals still in Demo scheduled with a meeting marked held that's ended: the demo happened, so My day asks to move it.
+    The move itself is the usual one, with its MEDDPICC check. The latest held meeting each, most recent first."""
+    waiting = {deal.id: deal for deal in deals if deal.stage == FIRST_DEAL_STAGE}
+    if not waiting:
+        return []
+    rows = (await session.execute(
+        select(meetings.c.deal_id, meetings.c.id, meetings.c.scheduled_at).distinct(meetings.c.deal_id)
+        .where(meetings.c.deal_id.in_(list(waiting)), meetings.c.status == "completed", meetings.c.is_internal.is_not(True), meetings.c.scheduled_at < now, func.coalesce(meetings.c.ends_at, meetings.c.scheduled_at) <= now)
+        .order_by(meetings.c.deal_id, meetings.c.scheduled_at.desc())
+    )).all()  # fmt: skip
+    return sorted(((waiting[row.deal_id], row.id, row.scheduled_at) for row in rows), key=lambda ask: ask[2], reverse=True)[:MOVE_ASKS_SHOWN]
+
+
 async def mine(session: AsyncSession, actor: Actor, now: datetime) -> MyDealCycle:
     """For My day: briefs for what's coming up, notes it's waiting on, decisions due, and buyers to re-engage."""
     s = MeetingStateRecord
@@ -215,6 +230,7 @@ async def mine(session: AsyncSession, actor: Actor, now: datetime) -> MyDealCycl
     theirs = [deal for deal in my_deals if deal.assigned_to_id == actor.user_id]  # MEDDPICC is the AE's to keep, not the SDR's.
     gates = await readiness.load(session)
     weak = sorted(((deal, short) for deal in theirs if (short := readiness.pending(deal.qualification, gates, deal.stage))), key=lambda row: (-gates.order.index(row[0].stage), row[0].name.lower()))
+    asks = await _move_asks(session, theirs, now)
     return MyDealCycle(
         briefs=[MyMeeting(meeting_id=row.meeting_id, deal_id=row.deal_id, deal_name=name, title=title, scheduled_at=row.scheduled_at, highlights=highlights, brief_ready=bool(brief)) for row, name, title, highlights, brief in upcoming],
         missing_notes=[MyMissingNotes(meeting_id=row.meeting_id, deal_id=row.deal_id, deal_name=name, title=title, scheduled_at=row.scheduled_at) for row, name, title in missing],
@@ -222,4 +238,5 @@ async def mine(session: AsyncSession, actor: Actor, now: datetime) -> MyDealCycl
         deals=[MyDeal(deal_id=deal.id, deal_name=deal.name, engagement=readings[deal.id].engagement, next_action=_next_action(notes.get(deal.id))) for deal in to_push],
         meddpicc=[MyMeddpicc(deal_id=deal.id, deal_name=deal.name, stage_label=gates.label(deal.stage), happened=f"Moved to {gates.label(deal.stage)}", at=deal.stage_entered_at or deal.created_at,
                              looked_at=qualification.last_looked(deal.qualification), gaps=[item.problem() for item in short]) for deal, short in weak[:MEDDPICC_SHOWN]],
+        to_move=[MyMoveAsk(deal_id=deal.id, deal_name=deal.name, meeting_id=meeting_id, held_at=held_at, stage=deal.stage, stage_label=gates.label(deal.stage), to_stage=HELD_STAGE, to_stage_label=gates.label(HELD_STAGE)) for deal, meeting_id, held_at in asks],
     )  # fmt: skip

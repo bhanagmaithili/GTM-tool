@@ -1,7 +1,7 @@
-import { Briefcase, ClipboardCheck } from "lucide-react";
+import { ArrowRightLeft, Briefcase, ClipboardCheck } from "lucide-react";
 
 import { formatDay, formatRelative } from "@/shared/lib/format";
-import { MenuItem, Tooltip } from "@/shared/ui";
+import { Button, MenuItem, Tooltip } from "@/shared/ui";
 import { dealReason } from "../dealRows";
 import type { DealRow, ItemOf } from "../types";
 import { CloseDateButton, NextStepButton } from "./DealInputs";
@@ -75,7 +75,33 @@ function meddpiccParts(item: ItemOf<"meddpicc">, ctx: RowContext): RowParts {
   };
 }
 
-export function dealParts(item: ItemOf<"deal_move" | "cooling" | "close_date" | "meddpicc">, ctx: RowContext): RowParts {
+/** The demo was held and the deal's still in Demo scheduled: Move opens the usual stage move, MEDDPICC check and all. */
+function moveAskParts(item: ItemOf<"move_ask">, ctx: RowContext): RowParts {
+  const row = item.source;
+  const title = `Move ${row.deal_name} to ${row.to_stage_label}?`;
+  return {
+    kind: "move_ask",
+    mark: <ArrowRightLeft />,
+    title,
+    href: dealHref(row.deal_id),
+    subtitle: `Demo held ${formatDay(row.held_at)} · still in ${row.stage_label}`,
+    primary: (ink) => (
+      <Button size="sm" variant={ink} onClick={() => ctx.openMove(row.deal_id, row.to_stage)} data-tour="myday-move-ask">
+        Move
+      </Button>
+    ),
+    menu: (
+      <>
+        <MenuItem onSelect={() => ctx.skipMoveAsk(row.meeting_id)}>Not yet</MenuItem>
+        <MenuLink to={dealHref(row.deal_id)}>Open deal</MenuLink>
+      </>
+    ),
+    label: title,
+  };
+}
+
+export function dealParts(item: ItemOf<"deal_move" | "cooling" | "close_date" | "meddpicc" | "move_ask">, ctx: RowContext): RowParts {
   if (item.kind === "meddpicc") return meddpiccParts(item, ctx);
+  if (item.kind === "move_ask") return moveAskParts(item, ctx);
   return item.kind === "close_date" ? closeDateParts(item, ctx) : dealRowParts(item.kind, item.source);
 }

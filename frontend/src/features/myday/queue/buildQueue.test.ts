@@ -170,6 +170,15 @@ describe("what a persona sees", () => {
     expect(groupQueue(many).map((entry) => (entry.type === "group" ? entry.title : entry.id))).toEqual(["4 deals with MEDDPICC to update"]);
   });
 
+  it("asks an AE to move a deal whose demo was held, until they say Not yet for that meeting", () => {
+    const ask = { deal_id: "d4", deal_name: "D4", meeting_id: "m4", held_at: earlier(20), stage: "demo_scheduled", stage_label: "Demo scheduled", to_stage: "demo_done", to_stage_label: "Demo done" };
+    const asking = emptyCycle({ to_move: [ask] });
+    const items = buildQueue({ day: emptyDay(), cycle: asking }, "ae", NOW).filter((item) => item.kind === "move_ask");
+    expect(items.map((item) => [item.id, item.bucket, item.dealId, item.meetingId])).toEqual([["move_ask:d4", 3, "d4", "m4"]]);
+    expect(buildQueue({ day: emptyDay(), cycle: asking, moveAsksSkipped: ["m4"] }, "ae", NOW).some((item) => item.kind === "move_ask")).toBe(false);
+    expect(buildQueue({ day: emptyDay(), cycle: asking }, "sdr", NOW).some((item) => item.kind === "move_ask")).toBe(false);
+  });
+
   it("shows marketing only what's assigned to them, and their own follow-ups", () => {
     const kinds = new Set(buildQueue({ day, cycle, review: { campaign: 4, deal: 1 } }, "marketing", NOW).map((item) => item.kind));
     expect([...kinds].sort()).toEqual(["callback", "task"]);

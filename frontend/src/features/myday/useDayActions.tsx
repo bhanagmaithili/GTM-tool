@@ -25,6 +25,7 @@ import type { RowContext } from "./queue/kinds/shared";
 import type { DealRow, QualifyRow } from "./queue/types";
 import { BriefSheet } from "./sheets/BriefSheet";
 import { IntentSheet } from "./sheets/IntentSheet";
+import { MoveDealDialog } from "./sheets/MoveDealDialog";
 import { CloseDatesSheet, DealsSheet } from "./sheets/ListSheets";
 import { QualifyDialog } from "./sheets/QualifyDialog";
 
@@ -36,6 +37,7 @@ type Open =
   | { window: "deals"; rows: DealRow[]; title: string }
   | { window: "close"; deals: CloseDate[] }
   | { window: "review"; prospectId: string; taskId: string }
+  | { window: "move"; dealId: string; to: string }
   | { window: "all_done"; tasks: TaskItem[] };
 
 interface Options {
@@ -45,10 +47,11 @@ interface Options {
   onOpenTask: (task: TaskItem) => void;
   onOpenSteps: (tasks: TaskItem[]) => void;
   onSkipCloseDates: () => void;
+  onSkipMoveAsk: (meetingId: string) => void;
 }
 
 /** Everything a row can do, and the side windows it opens, kept in one place so rows stay plain. */
-export function useDayActions({ now, canAct, morningHour, onOpenTask, onOpenSteps, onSkipCloseDates }: Options) {
+export function useDayActions({ now, canAct, morningHour, onOpenTask, onOpenSteps, onSkipCloseDates, onSkipMoveAsk }: Options) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const actions = useTaskActions();
@@ -158,6 +161,8 @@ export function useDayActions({ now, canAct, morningHour, onOpenTask, onOpenStep
         .catch((error: unknown) => toast.error(error instanceof Error ? error.message : "That didn't work"));
     },
     skipCloseDatesThisWeek: onSkipCloseDates,
+    openMove: (dealId, to) => setOpen({ window: "move", dealId, to }),
+    skipMoveAsk: onSkipMoveAsk,
     clearCloseDate: (deal) => {
       void updateDeal(deal.id, { close_date: null })
         .then(() => {
@@ -189,6 +194,9 @@ export function useDayActions({ now, canAct, morningHour, onOpenTask, onOpenStep
     if (open.window === "intent") return <IntentSheet alerts={open.alerts} canAct={canAct} onClose={close} />;
     if (open.window === "deals") return <DealsSheet rows={open.rows} title={open.title} onClose={close} />;
     if (open.window === "close") return <CloseDatesSheet deals={open.deals} canAct={canAct} onClose={close} />;
+    if (open.window === "move") {
+      return <MoveDealDialog dealId={open.dealId} to={open.to} onClose={() => { close(); void queryClient.invalidateQueries({ queryKey: getGetMyDealCycleQueryKey() }); }} />;
+    }
     if (open.window === "review") {
       return (
         <ReviewEmailDialog

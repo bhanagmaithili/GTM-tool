@@ -203,12 +203,26 @@ class MyMeddpicc(BaseModel):
     gaps: list[str] = Field(description='What the stage asks that it doesn\'t have: "Champion: Validated needed, you have Identified".')
 
 
+class MyMoveAsk(BaseModel):
+    """A deal whose demo was held while it's still in Demo scheduled: My day asks its AE to move it (P1 "MEDDPICC nudges", 5 Nov)."""
+
+    deal_id: uuid.UUID
+    deal_name: str
+    meeting_id: uuid.UUID = Field(description="The held meeting; Not yet puts the ask away for it.")
+    held_at: UtcDatetime = Field(description="When it was held (its start).")
+    stage: str
+    stage_label: str
+    to_stage: str
+    to_stage_label: str
+
+
 class MyDealCycle(BaseModel):
     briefs: list[MyMeeting]
     missing_notes: list[MyMissingNotes]
     decisions: list[MyDecision]
     deals: list[MyDeal]
     meddpicc: list[MyMeddpicc]
+    to_move: list[MyMoveAsk] = Field(default_factory=list)
 
 
 class ReviewDeal(BaseModel):

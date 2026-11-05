@@ -18,6 +18,8 @@ export interface QueueInput {
   needsYou?: DeliveryItem[];
   /** "Not this week" on the close dates. */
   closeDatesSnoozed?: boolean;
+  /** The held meetings whose ask to move the deal the AE answered Not yet. */
+  moveAsksSkipped?: string[];
 }
 
 const VERBS: Record<QueueKind, QueueVerb> = {
@@ -51,6 +53,7 @@ const VERBS: Record<QueueKind, QueueVerb> = {
   cooling: "do",
   close_date: "do",
   meddpicc: "do",
+  move_ask: "do",
   inbox: "do",
 };
 
@@ -161,6 +164,7 @@ function deals(input: QueueInput, now: Date): QueueItem[] {
     ...quiet.map((row) => make("cooling", row.id, row, now, {}, { dealId: row.id, value: row.value ?? 0, groupKey: "cooling" })),
     ...(input.closeDatesSnoozed ? [] : input.day.close_dates.map((deal) => make("close_date", deal.id, deal, now, {}, { dealId: deal.id, value: deal.value ?? 0, groupKey: "close_dates" }))),
     ...(input.cycle?.meddpicc ?? []).map((row) => make("meddpicc", row.deal_id, row, now, {}, { dealId: row.deal_id, groupKey: "meddpicc" })),
+    ...(input.cycle?.to_move ?? []).filter((row) => !input.moveAsksSkipped?.includes(row.meeting_id)).map((row) => make("move_ask", row.deal_id, row, now, {}, { dealId: row.deal_id, meetingId: row.meeting_id })),
   ];
 }
 

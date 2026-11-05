@@ -65,6 +65,10 @@ export interface RowContext {
   acceptSuggestion: (notificationId: string, hasOpenDeal: boolean) => void;
   dismissSuggestion: (notificationId: string) => void;
   skipCloseDatesThisWeek: () => void;
+  /** The usual stage move for a deal, with its MEDDPICC check. */
+  openMove: (dealId: string, to: string) => void;
+  /** Not yet on the ask to move a deal after its demo: put away for that meeting. */
+  skipMoveAsk: (meetingId: string) => void;
   clearCloseDate: (deal: CloseDate) => void;
   /** A sequence step that isn't a call or a touch; it moves the sequence on, so there's no undo. */
   completeStep: (taskId: string) => void;

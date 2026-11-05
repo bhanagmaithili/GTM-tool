@@ -1,0 +1,36 @@
+{
+  "id": "move-after-demo",
+  "title": "Move a deal once its demo is held",
+  "personas": [
+    "ae"
+  ],
+  "feature": "pipeline",
+  "spec_sections": [],
+  "release": "v4.41-move-ask",
+  "version": "v4.41-move-ask",
+  "duration_min": 1,
+  "sandbox": "move_after_demo_v1",
+  "routes": [
+    "/my-day"
+  ],
+  "summary": "When a demo's been held and its deal is still in Demo scheduled, My day asks you to move it. Move opens the usual stage move with its MEDDPICC check.",
+  "learned": [
+    "Where My day asks you to move a deal after its demo",
+    "What Move opens, and Not yet"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/my-day",
+      "target": "myday-queue",
+      "text": "Acme's demo was held yesterday, but the deal is still in Demo scheduled. My day asks you: Move Acme - Beacon to Demo done?",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "myday-move-ask",
+      "text": "Move opens the same stage move as the deal page, with the MEDDPICC check Demo done asks for. If it's short, fix it there or ask the Head of Sales. Not yet, in the row's menu, puts the ask away for this meeting. Once the deal moves, the row goes.",
+      "action": "next"
+    }
+  ]
+}
