@@ -21724,6 +21724,12 @@
             "title": "Can Edit",
             "type": "boolean"
           },
+          "check_failing": {
+            "default": 0,
+            "description": "Accounts whose last check came back without a result.",
+            "title": "Check Failing",
+            "type": "integer"
+          },
           "last_planned_on": {
             "anyOf": [
               {
@@ -21751,10 +21757,24 @@
           "settings": {
             "$ref": "#/components/schemas/IntentSettings"
           },
+          "stale_flags": {
+            "default": 0,
+            "description": "Flags older than a week: still on the account until a check clears them, not counted for the queue.",
+            "title": "Stale Flags",
+            "type": "integer"
+          },
           "triggered": {
-            "description": "Accounts waiting for a check tonight because something happened.",
+            "description": "Accounts waiting for a check because something happened in the last 7 days. Older flags have stopped counting.",
             "title": "Triggered",
             "type": "integer"
+          },
+          "triggered_by": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "The same, by what happened: recotap, crm_engagement, approved, entered_stage and so on.",
+            "title": "Triggered By",
+            "type": "object"
           }
         },
         "required": [

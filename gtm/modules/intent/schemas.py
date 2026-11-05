@@ -99,5 +99,8 @@ class IntentOverview(BaseModel):
     schedule_allowed: bool = Field(description="Nightly runs can fire here: production, or a non-production environment that opted in.")
     settings: IntentSettings
     segments: dict[str, int] = Field(description="Accounts on the watchlist, per segment.")
-    triggered: int = Field(description="Accounts waiting for a check tonight because something happened.")
+    triggered: int = Field(description="Accounts waiting for a check because something happened in the last 7 days. Older flags have stopped counting.")
+    triggered_by: dict[str, int] = Field(default_factory=dict, description="The same, by what happened: recotap, crm_engagement, approved, entered_stage and so on.")
+    stale_flags: int = Field(0, description="Flags older than a week: still on the account until a check clears them, not counted for the queue.")
+    check_failing: int = Field(0, description="Accounts whose last check came back without a result.")
     last_planned_on: str | None

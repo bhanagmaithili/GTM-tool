@@ -77,7 +77,7 @@ async def _updated(session: AsyncSession, run: StudioRunRecord, event: dict[str,
     if row is not None:
         row.intent, row.intent_trend = score, trend
     if watch is not None:
-        watch.last_checked_at, watch.last_score, watch.trigger_reason, watch.triggered_at, watch.updated_at = now, score, None, None, now
+        watch.last_checked_at, watch.last_score, watch.trigger_reason, watch.triggered_at, watch.failed_checks, watch.updated_at = now, score, None, None, 0, now
     return True
 
 

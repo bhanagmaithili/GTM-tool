@@ -21,6 +21,27 @@ const SEGMENTS: [string, string][] = [
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 /** When intent tracking checks accounts, and how much it may do in a night. */
+// What set each flag off, in words.
+const REASONS: Record<string, string> = {
+  recotap: "Recotap",
+  crm_engagement: "email or meeting",
+  approved: "approved to the backlog",
+  entered_stage: "stage moved",
+  mql_gate: "new MQL",
+  salesnav: "Sales Navigator",
+  signado: "Signado",
+  linkedin_post: "LinkedIn post",
+  events: "event",
+  champion_moved: "champion moved",
+  manual: "Check now",
+};
+
+function reasons(counts: Record<string, number> | undefined): string[] {
+  return Object.entries(counts ?? {})
+    .sort((a, b) => b[1] - a[1])
+    .map(([reason, count]) => `${formatNumber(count)} ${REASONS[reason] ?? reason.replace(/_/g, " ")}`);
+}
+
 export function IntentCard() {
   const queryClient = useQueryClient();
   const query = useGetIntentSettings();
@@ -55,7 +76,12 @@ export function IntentCard() {
             {label} {formatNumber(view.segments[key] ?? 0)}
           </Tag>
         ))}
-        <span className="ml-1">{formatNumber(view.triggered)} waiting because something happened</span>
+        <span className="ml-1">
+          {formatNumber(view.triggered)} waiting because something happened in the last week
+          {reasons(view.triggered_by).length ? `: ${reasons(view.triggered_by).join(", ")}` : ""}
+        </span>
+        {view.stale_flags ? <span className="ml-1">· {formatNumber(view.stale_flags)} flags older than a week, not counted</span> : null}
+        {view.check_failing ? <Tag className="ml-1 tabular-nums">{formatNumber(view.check_failing)} check failing</Tag> : null}
       </div>
       <SettingRow label="Nightly run">
         <Switch checked={draft.enabled} disabled={!editable} label={draft.enabled ? "On" : "Off"} onChange={(enabled) => patch({ enabled })} />

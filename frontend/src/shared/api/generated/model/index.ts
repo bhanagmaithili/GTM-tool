@@ -1393,6 +1393,7 @@ export * from './intentAlertNoteWhyNow';
 export * from './intentOverview';
 export * from './intentOverviewLastPlannedOn';
 export * from './intentOverviewSegments';
+export * from './intentOverviewTriggeredBy';
 export * from './intentSettings';
 export * from './intentSettingsChange';
 export * from './intentSettingsChangeActiveWeekdays';
