@@ -1,7 +1,7 @@
 """What's new: Sales Navigator signals on accounts only Partnerships works go to the partner AE (5 Nov).
 
 Revision ID: 314
-Revises: 310
+Revises: 313
 Create Date: 2026-11-05
 
 No schema change: a What's new row only.
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "314"
-down_revision = "310"
+down_revision = "313"
 branch_labels = None
 depends_on = None
 
