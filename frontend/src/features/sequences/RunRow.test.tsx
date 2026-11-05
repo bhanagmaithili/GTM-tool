@@ -31,4 +31,12 @@ describe("RunRow", () => {
 
     expect(screen.getByRole("button", { name: /Skip/ })).toBeInTheDocument();
   });
+
+  it("has no Skip on a held step, and says why it won't send", () => {
+    const why = "Not sent: finance titles aren't targeted. End the campaign.";
+    show(run({ held: why }));
+
+    expect(screen.getByText(why)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Skip/ })).not.toBeInTheDocument();
+  });
 });

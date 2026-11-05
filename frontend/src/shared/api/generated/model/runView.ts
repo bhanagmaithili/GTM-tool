@@ -8,6 +8,7 @@ import type { RunViewAttention } from './runViewAttention';
 import type { RunViewBody } from './runViewBody';
 import type { RunViewDoneAt } from './runViewDoneAt';
 import type { RunViewDueAt } from './runViewDueAt';
+import type { RunViewHeld } from './runViewHeld';
 import type { RunViewId } from './runViewId';
 import type { RunViewOutcome } from './runViewOutcome';
 import type { RunViewSubject } from './runViewSubject';
@@ -24,6 +25,8 @@ export interface RunView {
   can_send: boolean;
   done_at: RunViewDoneAt;
   due_at: RunViewDueAt;
+  /** Why this open step won't be sent (Not a fit, a rejected person, a finance title, a deleted account). It can't be skipped: the rep pauses or ends the campaign. */
+  held?: RunViewHeld;
   /** None for a step not reached yet. */
   id: RunViewId;
   kind: string;

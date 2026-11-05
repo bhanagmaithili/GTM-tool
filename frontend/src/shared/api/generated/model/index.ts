@@ -2619,6 +2619,7 @@ export * from './runViewAttention';
 export * from './runViewBody';
 export * from './runViewDoneAt';
 export * from './runViewDueAt';
+export * from './runViewHeld';
 export * from './runViewId';
 export * from './runViewOutcome';
 export * from './runViewSubject';
