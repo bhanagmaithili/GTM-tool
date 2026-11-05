@@ -78,7 +78,8 @@ FAILED = "Beacon AI didn't answer. Try again in a minute."
 UNFINISHED = "Beacon AI didn't finish reading. Check the notes again."
 NOTHING = "There's nothing written on this deal yet."
 MAX_TOKENS = 8_000
-MOST_ASKED_AGAIN = 2  # items left out of an answer that are asked for again on their own, rather than failing the read
+MOST_CALLS = 4  # AI calls one read may make, all of them in the daily cap: the whole, then what it left out (ABBYY, 5 Nov)
+GROUP = 3  # items asked for together once asking for all of what's left out hasn't worked
 
 
 def _part(header: str, text: Any) -> str | None:
@@ -155,22 +156,58 @@ async def definitions(session: AsyncSession) -> str:
     return "\n".join(lines)
 
 
-def _clean(said: Any) -> dict[str, dict[str, Any]]:
-    items = said.get("items") if isinstance(said, dict) else None
-    if isinstance(items, str):  # a model sometimes sends a nested object as JSON text
+def _json(value: Any) -> Any:
+    """A nested object a model sent as JSON text, read; anything else as it is."""
+    if isinstance(value, str) and value.strip()[:1] in ("{", "["):
         try:
-            items = json.loads(items)
+            return json.loads(value)
         except ValueError:
-            items = None
+            return value
+    return value
+
+
+def _letters(value: Any) -> str:
+    return "".join(ch for ch in str(value).lower() if ch.isalnum())
+
+
+# Each item by its key, or by its label ("Identified Pain"), however spaced or cased (ABBYY, 5 Nov).
+_NAMES = {**{_letters(field): field for field in GATED_FIELDS}, **{_letters(LABELS[field]): field for field in GATED_FIELDS}}
+
+
+def _items_of(said: Any) -> dict[Any, Any]:
+    """The answer's items by name, whatever shape they came in: {"items": {field: {...}}}, the same as JSON text, the items at
+    the top, items nested once more, or a list of {"field" (or "name", "key", "item"): ..., "supports": ...}."""
+    found = _json(said)
+    for _ in range(3):
+        if isinstance(found, dict) and "items" in found and not any(_letters(key) in _NAMES for key in found):
+            found = _json(found["items"])
+    if isinstance(found, list):
+        listed = {}
+        for entry in found:
+            entry = _json(entry)
+            if isinstance(entry, dict) and (name := next((entry[key] for key in ("field", "name", "key", "item", "dimension") if entry.get(key)), None)):
+                listed[name] = entry
+        return listed
+    return found if isinstance(found, dict) else {}
+
+
+def shape(said: Any) -> str:
+    """What an answer looked like, without what it said: its top-level keys and the type of its items."""
+    said = _json(said)
+    keys = sorted(str(key) for key in said)[:6] if isinstance(said, dict) else []
+    items = said.get("items") if isinstance(said, dict) else said
+    return f"keys {keys}, items {type(items).__name__}"
+
+
+def _clean(said: Any) -> dict[str, dict[str, Any]]:
     out: dict[str, dict[str, Any]] = {}
-    for field in GATED_FIELDS:
-        item = items.get(field) if isinstance(items, dict) else None
-        if not isinstance(item, dict):
+    for name, item in _items_of(said).items():
+        field, item = _NAMES.get(_letters(name)), _json(item)
+        if field is None or not isinstance(item, dict):
             continue
-        supports = item.get("supports")
-        level = max(0, min(3, supports)) if isinstance(supports, int) and not isinstance(supports, bool) else 0
-        sources = [" ".join(str(source).split())[:80] for source in item.get("sources") or [] if str(source).strip()][:4]
-        out[field] = {"supports": level, "why": " ".join(str(item.get("why") or "").split())[:WHY_CHARS], "sources": sources}
+        level = meddpicc.level(item.get("supports", item.get("level")))  # "1" and 1.0 are 1, as a stored level is read
+        sources = [" ".join(str(source).split())[:80] for source in _json(item.get("sources")) or [] if str(source).strip()][:3] if isinstance(_json(item.get("sources")), list) else []
+        out[field] = {"supports": level, "why": " ".join(str(item.get("why") or item.get("reason") or "").split())[:WHY_CHARS], "sources": sources}
     return out
 
 
@@ -202,6 +239,17 @@ async def save(session: AsyncSession, deal_id: uuid.UUID, read: dict[str, Any]) 
     await session.execute(_SAVE, {"id": deal_id, "key": EVIDENCE_KEY, "read": json.dumps(read)})
 
 
+def _then(missing: tuple[str, ...], stop: str | None, stage: int) -> list[tuple[tuple[str, ...], int]]:
+    """What to ask next for the items an answer left out: when it was cut off, them in two halves; after the whole read, all of
+    them once more; after that, three at a time. ``stage`` 0 is the whole read, 1 the first asking again, 2 anything later."""
+    if stop == "max_tokens" and len(missing) > 1:
+        half = (len(missing) + 1) // 2
+        return [(missing[:half], 2), (missing[half:], 2)]
+    if stage == 0:
+        return [(missing, 1)]
+    return [(missing[i : i + GROUP], 2) for i in range(0, len(missing), GROUP)]
+
+
 async def read(session: AsyncSession, deal: DealRecord, now: datetime, *, user_id: uuid.UUID | None, wait: float = 45.0, force: bool = False, text: str | None = None) -> str | None:
     """Read the deal's notes and keep what they back. Returns why it couldn't, or None when it read (or nothing had changed).
     Never raises. ``text`` is what ``inputs`` gave, when the caller has it already. The caller commits, so the read and its
@@ -227,17 +275,19 @@ async def read(session: AsyncSession, deal: DealRecord, now: datetime, *, user_i
     system = SYSTEM.replace("{definitions}", await definitions(session))
     content = f"The deal: {deal.name}\n\n{text}"
     items: dict[str, dict[str, Any]] = {}
-    for fields in (GATED_FIELDS, None):  # everything; then, once, only what the first answer left out
-        if fields is None:
-            fields = tuple(field for field in GATED_FIELDS if field not in items)
-            if not fields or len(fields) > MOST_ASKED_AGAIN:
-                break
+    asks: list[tuple[tuple[str, ...], int]] = [(tuple(GATED_FIELDS), 0)]
+    calls = 0
+    while asks and calls < MOST_CALLS:
+        if calls and await _used_today(session) >= DAILY_CAP:
+            break
+        fields, stage = asks.pop(0)
+        calls += 1
         started = time.monotonic()
         tool = _tool(fields)
         try:
             reply = await asyncio.wait_for(
                 client.messages.create(model=model, max_tokens=MAX_TOKENS, system=system, tools=[tool], tool_choice={"type": "tool", "name": tool["name"]},
-                                       messages=[{"role": "user", "content": content if fields == GATED_FIELDS else f"{content}\n\nSay only: {', '.join(fields)}."}]),
+                                       messages=[{"role": "user", "content": content if stage == 0 else f"{content}\n\nSay only: {', '.join(fields)}."}]),
                 timeout=wait,
             )  # fmt: skip
         except TimeoutError:
@@ -252,10 +302,11 @@ async def read(session: AsyncSession, deal: DealRecord, now: datetime, *, user_i
         missing = [field for field in fields if field not in items]
         stop = getattr(reply, "stop_reason", None)
         # Which items were left out, and why it stopped, so a short answer can be seen in AI usage.
-        note = f"left out: {', '.join(missing)}; stopped: {stop}" if missing else None
+        note = f"left out: {', '.join(missing)}; stopped: {stop}; {shape(said)}" if missing else None
         ai.log_call(session, user_id=user_id, feature=FEATURE, model=model, usage=reply.usage, latency_ms=int((time.monotonic() - started) * 1000), outcome="incomplete" if missing else "ok", error=note)
         if missing:
             log.warning("MEDDPICC read of %s: %s", deal.id, note)
+            asks = _then(tuple(missing), stop, stage) + asks
     if set(items) != set(GATED_FIELDS):
         # Still short: never kept, or a missing item would read as "the notes back Not started" (ABBYY, 4 Nov).
         return UNFINISHED

@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 
 import { getGetDealReadinessQueryKey, useGetDealReadiness, useReadDealNotes } from "@/shared/api/generated/meddpicc/meddpicc";
+import { getGetDealQueryKey } from "@/shared/api/generated/deals/deals";
 import type { DealOptions, ItemCheck } from "@/shared/api/generated/model";
 
 export const LEVEL_NAMES = ["Not started", "Identified", "Validated", "Confirmed"] as const;
@@ -42,7 +43,15 @@ export function useReadiness(dealId: string, stage: string | undefined, enabled 
   const queryClient = useQueryClient();
   const params = stage ? { stage } : undefined;
   const query = useGetDealReadiness(dealId, params, { query: { enabled: enabled && Boolean(dealId) } });
-  const read = useReadDealNotes({ mutation: { onSuccess: (fresh) => queryClient.setQueryData(getGetDealReadinessQueryKey(dealId, params), fresh) } });
+  const read = useReadDealNotes({
+    mutation: {
+      onSuccess: (fresh) => {
+        queryClient.setQueryData(getGetDealReadinessQueryKey(dealId, params), fresh);
+        // The MEDDPICC cards read the deal itself: without this they keep "hasn't read this item" after a good read (5 Nov).
+        void queryClient.invalidateQueries({ queryKey: getGetDealQueryKey(dealId) });
+      },
+    },
+  });
   const asked = useRef<string | null>(null);
   const unread = Boolean(query.data?.items.some((item) => item.state === "unread"));
   useEffect(() => {
