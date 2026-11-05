@@ -18,7 +18,7 @@ down_revision = "310"
 branch_labels = None
 depends_on = None
 
-VERSION = "v4.45-engage-line"
+VERSION = "v4.45-engage"
 _REP = "On My day's Engage on LinkedIn, \"The post is a competitor's, so don't engage on it\" now shows only on a post by a competitor on the watch list. Your prospects' own posts and new roles no longer carry it."
 _NOTES = {"ae": _REP, "sdr": _REP}
 _SIMULATIONS = {"rep-engage-competitor-line": ["ae", "sdr"]}
