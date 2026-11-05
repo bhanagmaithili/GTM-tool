@@ -42,6 +42,7 @@ BOTH_READS = {
 
 # Raw SQL on a scoped table, which no listener rewrites, and why each is right as it is.
 RAW_SQL = {
+    "gtm/modules/meddpicc/evidence.py": "saves one deal's MEDDPICC read by its id, which is in one workspace",
     "app/api/v1/endpoints/events.py": "renames an event's label on every deal that carries it, in both workspaces",
     "app/services/event_options.py": "renames an event's label on every deal that carries it, in both workspaces",
     "gtm/modules/assistant/knowledge_reads.py": "filters by the request's workspace by hand",
