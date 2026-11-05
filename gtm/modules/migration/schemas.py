@@ -6,6 +6,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
+from gtm.modules.sourcing.queue_schemas import ReturnTag
 from gtm.platform.schemas import PersonRef
 from gtm.platform.types import UtcDatetime
 
@@ -287,6 +288,7 @@ class OlderAccount(BaseModel):
     high_intent: bool = False
     intent_title: str | None = None
     signals: list[str] = Field(default_factory=list)
+    requalify: ReturnTag | None = Field(default=None, description="Re-qualified on today's criteria (sourcing/returning.py): being checked, or its verdict.")
     note: str | None = Field(default=None, description='Why it is here, when it came another way: "Owned by Agency; assign an AE and SDR".')
 
 

@@ -75,6 +75,11 @@ async def approve(session: AsyncSession, actor_id: uuid.UUID, allowed: set[str],
         row.status, row.backlog_at = "approved", now
         _mark_reviewed(row, actor_id, now)
         outcome.changed += 1
+        if row.company_id:
+            # A returning account the qualifier said Needs review: Annie's approval qualifies it (sourcing/returning.py).
+            from gtm.modules.sourcing import returning
+
+            await returning.annie_approved(session, [row.company_id], actor_id, now)
     await session.commit()
     return outcome
 

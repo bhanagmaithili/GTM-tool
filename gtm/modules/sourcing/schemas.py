@@ -7,7 +7,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from gtm.modules.sourcing.queue_schemas import FacetOption, GateDelivery, QueueFacets, QueuePage, QueueRow, QueueSort, ReviewComment, SourcedAccountDetail  # noqa: F401
+from gtm.modules.sourcing.queue_schemas import ReturnTag, FacetOption, GateDelivery, QueueFacets, QueuePage, QueueRow, QueueSort, ReviewComment, SourcedAccountDetail  # noqa: F401
 from gtm.modules.sourcing.vocabulary import IgnoreReason, Motion, Section
 from gtm.platform.schemas import PersonRef
 from gtm.platform.types import UtcDatetime
@@ -258,6 +258,7 @@ class BacklogRow(BaseModel):
     contacts_thin: bool = False
     contacts_state: Literal["waiting", "finding", "done", "failed"] = "waiting"
     prospecting_underway: BacklogUnderway | None = Field(default=None, description="Set while an approved older account's prospecting runs.")
+    requalify: ReturnTag | None = None
 
 
 class BacklogPage(BaseModel):

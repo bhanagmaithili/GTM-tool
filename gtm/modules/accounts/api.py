@@ -317,7 +317,14 @@ async def set_account_icp(account_id: uuid.UUID, body: IcpVerdictIn, session: Db
     and rejects its prospects with the reason."""
     _may_judge_fit(actor)
     account = await _live_account(session, account_id)
-    await icp_verdict.set_verdict(session, account, body.verdict, motion=body.motion, tier=body.tier, reason=body.reason, by=actor.user_id, now=utc_now_naive())
+    from gtm.modules.sourcing import returning
+
+    now = utc_now_naive()
+    # A returning account's verdict set by hand counts as its re-qualification; its Non-target is only recorded (Rakesh, 5 Nov).
+    back = await returning.is_returning(session, account.id)
+    await icp_verdict.set_verdict(session, account, body.verdict, motion=body.motion, tier=body.tier, reason=body.reason, by=actor.user_id, now=now, park=not back)
+    if back:
+        await returning.decided(session, account.id, body.verdict, body.reason, now)
     await session.commit()
     return await _icp_state(session, account)
 
