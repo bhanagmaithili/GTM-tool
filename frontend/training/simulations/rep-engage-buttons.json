@@ -1,0 +1,38 @@
+{
+  "id": "rep-engage-buttons",
+  "title": "Engage: Open link and Open profile",
+  "personas": [
+    "ae",
+    "sdr"
+  ],
+  "feature": "my_day",
+  "spec_sections": [
+    "5 Nov"
+  ],
+  "release": "v4.51-engage-btn",
+  "version": "v4.51-engage-btn",
+  "duration_min": 1,
+  "sandbox": "narrated_v1",
+  "routes": [
+    "/my-day"
+  ],
+  "summary": "Engage on LinkedIn cards have Open link, which goes to the post or the Sales Navigator page, and Open profile, which goes to the person's own LinkedIn page.",
+  "learned": [
+    "What Open link opens",
+    "What Open profile opens"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/my-day",
+      "target": "engage-row-0",
+      "text": "Open link goes to the post when there is one, otherwise the Sales Navigator page, as before. Open profile goes to the person's own LinkedIn page, so you can message them without Sales Navigator.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "Open profile only shows when we know their LinkedIn page. A company alert has Open company when its LinkedIn page is known.",
+      "action": "next"
+    }
+  ]
+}
