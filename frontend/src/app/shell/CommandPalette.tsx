@@ -79,6 +79,10 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
   const visible = navFor((capability) => Boolean(me && (me.is_admin || me.capabilities.includes(capability))), workspace);
   const pages = [...visible.flatMap((group) => group.items), ...MORE_PAGES].filter((item) => matches(item.label, q));
   const creates = createActionsFor(Boolean(me?.is_admin)).filter((action) => matches(`New ${action.label}`, q));
+  // Searching until the answer for what's typed has arrived: while the pause after typing runs, while a request is out, and
+  // after a failed one nothing is claimed either way. "Nothing matches" only follows an answer (P0, 5 Nov: it showed beside
+  // "Searching…" for ten seconds).
+  const waiting = q.length >= 2 && (term !== q || search.isFetching);
   const sections = term.length >= 2 ? (search.data?.sections ?? []).filter((section) => section.items.length) : [];
 
   return (
@@ -90,8 +94,9 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
         trailing={search.isFetching ? <Spinner className="size-3.5" /> : <Kbd>Esc</Kbd>}
       />
       <CommandList>
-        {q.length >= 2 && search.isLoading ? <CommandLoading className="px-3 py-2 text-sm text-fg-muted">Searching…</CommandLoading> : null}
-        <CommandEmpty>{q ? `Nothing matches “${q}”` : "Type to search"}</CommandEmpty>
+        {waiting ? <CommandLoading className="px-3 py-2 text-sm text-fg-muted">Searching…</CommandLoading> : null}
+        {!waiting && search.isError ? <p className="px-3 py-2 text-sm text-fg-muted">The search didn’t answer. Type again to retry.</p> : null}
+        {waiting || search.isError ? null : <CommandEmpty>{q ? `Nothing matches “${q}”` : "Type to search"}</CommandEmpty>}
         {sections.map((section) => (
           <CommandGroup key={section.key} heading={section.label}>
             {section.items.slice(0, 6).map((hit) => {
