@@ -180,3 +180,19 @@ async def test_a_marketing_slot_moves_the_marketing_owner_and_marketing_prospect
     with pytest.raises(reassign_owner.Stop, match="its MARKETING AE isn't Shahruk Khan"):
         await reassign_owner.run(db_session, source="Shahruk Khan", to=[], map_path=path)
     assert bhavya
+
+
+async def test_the_shahruk_marketing_map_moves_each_marketing_ae(db_session):
+    """Rakesh, 5 Nov: Shahruk's marketing AE on 5 accounts goes to each account's sales AE."""
+    from pathlib import Path
+
+    shahruk, _, pravalika, sandeep = await _people(db_session)
+    path = Path("gtm/tools/maps/shahruk_marketing_2026-11-05.csv")
+    rows = reassign_owner.read_map(path)
+    sales = {"Pravalika Jamalpur": pravalika, "Sandeep Sinha": sandeep}
+    for row in rows:
+        await make_account(db_session, name=row.account, assigned_to_id=sales[row.to_user], marketing_ae_id=shahruk, marketing_shared_at=NOW)
+    await db_session.commit()
+    lines = await reassign_owner.run(db_session, source="Shahruk Khan", to=[], map_path=path)
+    assert "5 accounts" in lines[0] and all(row.slot == "marketing_ae" for row in rows)
+    assert "SS&C Technologies | move | MARKETING AE: Shahruk Khan -> Pravalika Jamalpur" in "\n".join(lines)

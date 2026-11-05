@@ -115,3 +115,23 @@ async def test_the_repair_lists_then_lines_up_every_prospect(db_session):
     await sync_prospect_owners.run(db_session, apply=True)
     assert await _owners(db_session, empty, overridden, replaced, alone, follows_departed) == [(ae, None), (ae, None), (ae, None), (other, None), (left_acct, None)]
     assert (await db_session.scalars(select(ProspectRecord.id).where(ProspectRecord.assigned_to_id == other))).all() == [alone]
+
+
+async def test_the_repair_leaves_agency_accounts_and_test_people_alone_by_default(db_session):
+    ae = await make_user(db_session, role="ae", name="Account Ae")
+    other = await make_user(db_session, role="ae", name="Other Ae")
+    agency = await make_user(db_session, role="agency", name="Agency")
+    account = await make_account(db_session, name="Acme", assigned_to_id=ae)
+    real = await make_prospect(db_session, account, first_name="Kim", assigned_to_id=other)
+    test_person = await make_prospect(db_session, account, first_name="TEST", last_name="Prospect", assigned_to_id=other)
+    agency_account = await make_account(db_session, name="Agency Co", assigned_to_id=ae, sdr_id=agency)
+    at_agency = await make_prospect(db_session, agency_account, first_name="Ann", assigned_to_id=other)
+    await db_session.commit()
+
+    lines = await sync_prospect_owners.run(db_session, apply=False)
+    await db_session.rollback()
+    assert "Left out of this run: 1 prospects at an account Agency owns, 1 prospects named TEST…" in "\n".join(lines)
+    await sync_prospect_owners.run(db_session, apply=True)
+    assert await _owners(db_session, real, test_person, at_agency) == [(ae, None), (other, None), (other, None)]
+    included = await sync_prospect_owners.run(db_session, apply=False, skip_agency=False, skip_test=False)
+    assert "Left out of this run" not in "\n".join(included)

@@ -29545,6 +29545,18 @@
             "title": "Mode",
             "type": "string"
           },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it is here, when it came another way: \"Owned by Agency; assign an AE and SDR\".",
+            "title": "Note"
+          },
           "recent_date": {
             "anyOf": [
               {

@@ -287,6 +287,7 @@ class OlderAccount(BaseModel):
     high_intent: bool = False
     intent_title: str | None = None
     signals: list[str] = Field(default_factory=list)
+    note: str | None = Field(default=None, description='Why it is here, when it came another way: "Owned by Agency; assign an AE and SDR".')
 
 
 class OlderAccounts(BaseModel):
