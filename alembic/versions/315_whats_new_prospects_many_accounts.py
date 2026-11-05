@@ -18,7 +18,7 @@ down_revision = "310"
 branch_labels = None
 depends_on = None
 
-VERSION = "v4.40-multisearch"
+VERSION = "v4.40-multisrch"
 _REP = (
     "Prospects search now takes several accounts at once: separate them with commas, semicolons or new lines (Coupa, Docebo, LabVantage). "
     "You get everyone at all of them, with a chip for each that you can take out, and the link keeps the search. Start calling goes down "

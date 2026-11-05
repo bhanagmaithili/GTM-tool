@@ -9,8 +9,8 @@
   "spec_sections": [
     "P0"
   ],
-  "release": "v4.40-multisearch",
-  "version": "v4.40-multisearch",
+  "release": "v4.40-multisrch",
+  "version": "v4.40-multisrch",
   "duration_min": 1,
   "sandbox": "prospects_v1",
   "routes": [
