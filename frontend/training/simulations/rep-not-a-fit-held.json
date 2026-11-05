@@ -10,8 +10,8 @@
   "spec_sections": [
     "51"
   ],
-  "release": "v4.31-fit-hold",
-  "version": "v4.31-fit-hold",
+  "release": "v4.37-held",
+  "version": "v4.37-held",
   "duration_min": 1,
   "sandbox": "not_a_fit_hold_v1",
   "routes": [
