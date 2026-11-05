@@ -1,6 +1,7 @@
 import { ArrowRight, SkipForward } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { EditDetailsLink } from "./EditDetailsLink";
 
 import { LogTouchDialog, type TouchChannel } from "@/features/sequences/LogTouchDialog";
 import { canEditProspect } from "@/features/prospects/access";
@@ -247,6 +248,7 @@ function CalleeLine({ prospect: p, options, now }: { prospect: ProspectDetail; o
       {p.timezone ? <LocalTime timezone={p.timezone} source={p.timezone_source} now={now} /> : null}
       {p.status ? <OptionTag options={options?.statuses} value={p.status} dot /> : null}
       <span className="text-xs">{p.calls ? `${p.calls} ${p.calls === 1 ? "call" : "calls"} so far` : "First call"}</span>
+      <EditDetailsLink prospectId={p.id} tour="call-edit-details" />
     </span>
   );
 }

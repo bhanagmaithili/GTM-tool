@@ -36,6 +36,7 @@ from gtm.modules.plan.api import router as plan_router
 from gtm.modules.prospecting.api import router as prospecting_router
 from gtm.modules.prospecting.people_api import router as people_router
 from gtm.modules.prospects.api import router as prospects_router
+from gtm.modules.prospects.contact_edits_api import router as contact_edits_router
 from gtm.modules.reports.api import router as reports_router
 from gtm.modules.linkedin_send.api import router as linkedin_send_router
 from gtm.modules.linkedin_watch.api import router as linkedin_watch_router
@@ -71,6 +72,7 @@ MODULE_ROUTERS: tuple[APIRouter, ...] = (
     rep_not_a_fit_router,
     accounts_router,
     partner_accounts_router,
+    contact_edits_router,
     prospects_router,
     deals_router,
     meddpicc_router,

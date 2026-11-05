@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { Activity, AlertTriangle, PhoneCall, BarChart2, BellRing, BookOpen, Bot, BrainCircuit, Radar, Cable, Database, GraduationCap, CalendarDays, Clock, Inbox, Layers, PenLine, ListChecks, MessageSquare, Plug, Repeat, Route, ScrollText, Send, ShieldCheck, Target, Trash2, Users, BadgeCheck, Library, MessagesSquare } from "lucide-react";
+import { Activity, AlertTriangle, BadgeCheck, BarChart2, BellRing, BookOpen, Bot, BrainCircuit, Cable, CalendarDays, Clock, Database, GraduationCap, Inbox, Layers, Library, ListChecks, MessageSquare, MessagesSquare, PenLine, PencilLine, PhoneCall, Plug, Radar, Repeat, Route, ScrollText, Send, ShieldCheck, Target, Trash2, Users } from "lucide-react";
 
 export type SectionKey =
   | "email"
@@ -31,6 +31,7 @@ export type SectionKey =
   | "health"
   | "trash"
   | "audit"
+  | "contact_edits"
   | "migration"
   | "training"
   | "danger";
@@ -289,6 +290,7 @@ export const SECTIONS: SectionInfo[] = [
     access: "admin",
     capability: "view_audit_log",
   },
+  { key: "contact_edits", label: "Contact edits", group: "Team & access", icon: PencilLine, summary: "Every change reps made to prospects' phone numbers, emails and LinkedIn: who, when, from what to what.", keywords: "contact edits phone email linkedin changed corrected review prospect details", access: "admin" },
   { key: "training", label: "Training", group: "Admin tools", icon: GraduationCap, summary: "Who's completed which simulation, by person and release, and where people stumble.", keywords: "training simulations walkthrough onboarding completion release whats new", access: "admin" },
   { key: "migration", label: "Migration", group: "Admin tools", icon: Database, summary: "The move to the new dashboard: each job from M0 to M10, what it did, and undoing a batch.", keywords: "migration import go live rep sheets dedupe merge instantly history suppression prospecting eligibility snapshot undo batch studio credits", access: "admin" },
   { key: "danger", label: "Danger zone", group: "Admin tools", icon: AlertTriangle, summary: "Permanent, team-wide data wipes.", keywords: "reset wipe clear delete all", access: "admin" },

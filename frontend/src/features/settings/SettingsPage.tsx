@@ -10,6 +10,7 @@ import { MigrationSection } from "./admin/MigrationSection";
 import { TrainingSection } from "./admin/TrainingSection";
 import { HealthSection } from "./admin/HealthSection";
 import { AccessLogSection } from "./admin/AccessLogSection";
+import { ContactEditsSection } from "./admin/ContactEditsSection";
 import { AiUsageSection } from "./admin/AiUsageSection";
 import { FeatureUseSection } from "./admin/FeatureUseSection";
 import { TrashSection } from "./admin/TrashSection";
@@ -71,6 +72,7 @@ const PAGES: Record<SectionKey, ComponentType<SectionProps>> = {
   health: HealthSection,
   trash: TrashSection,
   audit: AccessLogSection,
+  contact_edits: ContactEditsSection,
   migration: MigrationSection,
   training: TrainingSection,
   danger: DangerZoneSection,

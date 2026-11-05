@@ -9705,6 +9705,85 @@
         "title": "ContactDeliveries",
         "type": "object"
       },
+      "ContactEdit": {
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account"
+          },
+          "actor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "after": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After"
+          },
+          "before": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before"
+          },
+          "field": {
+            "description": "email, phone, additional_phones or linkedin_url",
+            "title": "Field",
+            "type": "string"
+          },
+          "field_label": {
+            "title": "Field Label",
+            "type": "string"
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "title": "Occurred At",
+            "type": "string"
+          },
+          "prospect": {
+            "title": "Prospect",
+            "type": "string"
+          },
+          "prospect_id": {
+            "format": "uuid",
+            "title": "Prospect Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "occurred_at",
+          "actor",
+          "prospect_id",
+          "prospect",
+          "account",
+          "field",
+          "field_label",
+          "before",
+          "after"
+        ],
+        "title": "ContactEdit",
+        "type": "object"
+      },
       "ContactReview": {
         "properties": {
           "buying_role": {
@@ -72476,6 +72555,56 @@
         ]
       }
     },
+    "/api/v2/prospects/contact-edits": {
+      "get": {
+        "description": "Who changed which prospect's phone, email or LinkedIn, from what to what, newest first. Admins only.",
+        "operationId": "list_contact_edits",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 365,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ContactEdit"
+                  },
+                  "title": "Response List Contact Edits",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Contact Edits",
+        "tags": [
+          "prospects"
+        ]
+      }
+    },
     "/api/v2/prospects/deleted": {
       "get": {
         "description": "Prospects deleted for good, newest first: who deleted each, and when (admins, for Settings \u2192 Trash).",
@@ -73749,6 +73878,7 @@
         ]
       },
       "patch": {
+        "description": "Phone, email and LinkedIn: any rep who sees the prospect (Rakesh, 5 Nov). Anything else: their AE or SDR, or an admin.",
         "operationId": "update_prospect",
         "parameters": [
           {

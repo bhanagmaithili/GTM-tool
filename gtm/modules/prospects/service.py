@@ -189,6 +189,25 @@ def may_edit(actor: Actor, assigned_to_id: uuid.UUID | None, sdr_id: uuid.UUID |
     return actor.is_admin or (is_marketing_role(actor) and lead_origin == MARKETING) or actor.user_id in (assigned_to_id, sdr_id)
 
 
+CONTACT_FIELDS = frozenset({"email", "phone", "additional_phones", "linkedin_url"})
+_REPS = ("ae", "sdr")
+
+
+def may_edit_contact(actor: Actor, assigned_to_id: uuid.UUID | None, sdr_id: uuid.UUID | None, lead_origin: str | None) -> bool:
+    """Phone, email and LinkedIn (Rakesh, 5 Nov): any rep who sees the prospect fixes them, as they find them wrong on a call. Every change is logged."""
+    return actor.role in _REPS or may_edit(actor, assigned_to_id, sdr_id, lead_origin)
+
+
+async def ensure_can_edit_fields(session: AsyncSession, actor: Actor, prospect_id: uuid.UUID, fields: set[str]) -> ProspectRecord:
+    """Contact fields alone: any rep. Anything else: the prospect's AE or SDR, or an admin."""
+    if fields and fields <= CONTACT_FIELDS:
+        prospect = await load(session, prospect_id)
+        if not may_edit_contact(actor, prospect.assigned_to_id, prospect.sdr_id, prospect.lead_origin):
+            raise Forbidden("Only a rep or an admin can change a prospect's phone, email or LinkedIn.")
+        return prospect
+    return await ensure_can_edit(session, actor, prospect_id)
+
+
 async def ensure_can_edit(session: AsyncSession, actor: Actor, prospect_id: uuid.UUID) -> ProspectRecord:
     prospect = await load(session, prospect_id)
     if not may_edit(actor, prospect.assigned_to_id, prospect.sdr_id, prospect.lead_origin):

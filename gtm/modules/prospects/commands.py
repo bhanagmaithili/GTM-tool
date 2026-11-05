@@ -33,6 +33,8 @@ from gtm.platform.identity import UserRecord
 from gtm.platform.types import utc_now_naive
 
 _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+# A person's profile, as a rep types it on the prospect page; other paths keep the looser check (Sales Navigator links).
+_PROFILE = re.compile(r"linkedin\.com/in/[^/?#\s]+", re.IGNORECASE)
 _LINKEDIN = re.compile(r"^(https?://)?([a-z0-9-]+\.)*linkedin\.com/\S+$", re.IGNORECASE)
 # Fields whose source (manual, a provider) the record page shows.
 TRACKED = ("first_name", "last_name", "title", "seniority", "email", "phone", "linkedin_url", "timezone")
@@ -118,6 +120,8 @@ async def _clean(session: AsyncSession, prospect_id: uuid.UUID, data: dict[str, 
                 raise Unprocessable("Another prospect already has this email.")
         if field == "linkedin_url":
             text = normalize_linkedin(text)
+            if text and not _PROFILE.search(text):
+                raise Unprocessable("Enter a linkedin.com/in/ profile link.")
         if field == "timezone" and text and text not in available_timezones():
             raise Unprocessable("Choose a time zone from the list.")
         cleaned[field] = "" if field == "last_name" and not text else (text or None)
@@ -143,7 +147,10 @@ async def update_prospect(session: AsyncSession, actor: Actor, prospect_id: uuid
             # Set by hand: verified, and no repair or new number changes it (53.6).
             p.timezone_source = zone_trust.VERIFIED if p.timezone else None
         if "email" in changed:
+            # A new address hasn't bounced: the mark was the old one's.
             p.email_verified = False
+            if (p.email_status or "").lower() == "bounced":
+                p.email_status = "unknown"
         refresh_derived(p, account, changed, explicit_timezone="timezone" in cleaned)
         mark_provenance(p, sorted(changed & set(TRACKED)), "manual", actor.user_id)
         p.updated_at = utc_now_naive()

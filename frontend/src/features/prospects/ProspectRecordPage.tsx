@@ -14,7 +14,7 @@ import { EnrollDialog } from "@/features/sequences/EnrollDialog";
 import { useReach } from "@/features/reach/reach";
 import { LogTouchDialog, type TouchChannel } from "@/features/sequences/LogTouchDialog";
 import { RecordTasks } from "@/features/tasks/RecordTasks";
-import { canAskForContacts, canAssignProspect, canDeleteProspect, canEditProspect, canLogCall, canReview, isRep } from "./access";
+import { canAskForContacts, canAssignProspect, canDeleteProspect, canEditProspect, canEditProspectContact, canLogCall, canReview, isRep } from "./access";
 import { ActivityTab } from "./ActivityTab";
 import { AskForContacts } from "./AskForContacts";
 import { ConvertToDeal } from "./ConvertToDeal";
@@ -73,6 +73,7 @@ function ProspectRecord({ prospect, options, team, me, back }: RecordProps) {
   const actions = useProspectActions(prospect, { onNewDeal: () => setConverting(true), back: back.to });
 
   const canEdit = canEditProspect(me, prospect);
+  const canEditContact = canEditProspectContact(me, prospect);
   const accountHref = prospect.account ? `/accounts/${prospect.account.id}` : null;
   const tabParam = params.get("tab");
   const tab = tabOf(tabParam);
@@ -165,6 +166,7 @@ function ProspectRecord({ prospect, options, team, me, back }: RecordProps) {
             options={options}
             team={team}
             canEdit={canEdit}
+            canEditContact={canEditContact}
             canAssign={canAssignProspect(me, prospect)}
             now={now}
             save={save}

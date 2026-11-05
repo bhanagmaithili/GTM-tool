@@ -51,13 +51,15 @@ interface Props {
   options: ProspectOptions | undefined;
   team: TeamMember[] | undefined;
   canEdit: boolean;
+  /** Phone, email and LinkedIn: any rep, not only the prospect's own. */
+  canEditContact?: boolean;
   canAssign: boolean;
   now: Date;
   save: SaveProspect;
 }
 
 /** Owners, how to reach them (editable in place, with sources), what prospecting found, past outreach and profile. */
-export function ProspectDetailsPanel({ prospect: p, options, team, canEdit, canAssign, now, save }: Props) {
+export function ProspectDetailsPanel({ prospect: p, options, team, canEdit, canEditContact = canEdit, canAssign, now, save }: Props) {
   const queryClient = useQueryClient();
   const [editingPhones, setEditingPhones] = useState(false);
   const [more, setMore] = usePreference<boolean>("prospect.more_details", false);
@@ -93,7 +95,7 @@ export function ProspectDetailsPanel({ prospect: p, options, team, canEdit, canA
           <InlineEdit
             label="Email"
             value={p.email}
-            readOnly={!canEdit}
+            readOnly={!canEditContact}
             onSave={(value) => save("email", value)}
           />
           <div className="flex flex-wrap items-center gap-1.5">
@@ -128,7 +130,7 @@ export function ProspectDetailsPanel({ prospect: p, options, team, canEdit, canA
                 </span>
               ) : undefined
             }
-            readOnly={!canEdit}
+            readOnly={!canEditContact}
             onSave={(value) => save("phone", value)}
           />
           <SourceNote mark={p.provenance.phone} />
@@ -141,7 +143,7 @@ export function ProspectDetailsPanel({ prospect: p, options, team, canEdit, canA
                 {phone.label ? <span className="text-fg-subtle"> · {humanize(phone.label)}</span> : null}
               </button>
             ))}
-            {canEdit ? (
+            {canEditContact ? (
               <Button size="xs" variant="ghost" className="-ml-2" onClick={() => setEditingPhones(true)}>
                 <Pencil /> {p.additional_phones.length ? "Edit numbers" : "Add a number"}
               </Button>
@@ -162,7 +164,7 @@ export function ProspectDetailsPanel({ prospect: p, options, team, canEdit, canA
                 </a>
               ) : undefined
             }
-            readOnly={!canEdit}
+            readOnly={!canEditContact}
             onSave={(value) => save("linkedin_url", value)}
           />
           <SourceNote mark={p.provenance.linkedin_url} />
