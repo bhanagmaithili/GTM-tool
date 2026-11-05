@@ -1,0 +1,39 @@
+{
+ "id": "annie-account-alerts",
+ "title": "Account alerts match their accounts",
+ "personas": [
+  "annie",
+  "admin"
+ ],
+ "feature": "signado",
+ "spec_sections": [
+  "14.2"
+ ],
+ "release": "v4.42-acctalerts",
+ "version": "v4.42-acctalerts",
+ "duration_min": 1,
+ "sandbox": "annie_signals_assign_v1",
+ "routes": [
+  "/sales-sourcing"
+ ],
+ "summary": "Sales Navigator account alerts (a company posted, or is preparing for growth) now go to the account they name instead of waiting in Unmatched.",
+ "learned": [
+  "Why fewer alerts wait in Unmatched",
+  "What's still left for you"
+ ],
+ "steps": [
+  {
+   "id": "s1",
+   "route": "/sales-sourcing?tab=signals",
+   "target": "signals-assign-0",
+   "text": "Account alerts such as \"Aareon Group posted a new photo\" used to wait here with the company in the person column. Now the CRM reads the company from them and matches it to its account, so they go straight to its AE and SDR.",
+   "action": "next"
+  },
+  {
+   "id": "s2",
+   "target": "signals-assign-0",
+   "text": "One still waits here only if no account has that name, nobody owns it, or two accounts share the name. Assign it as before.",
+   "action": "next"
+  }
+ ]
+}

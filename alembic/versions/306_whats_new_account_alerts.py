@@ -22,6 +22,7 @@ VERSION = "v4.42-acctalerts"
 _REP = "Sales Navigator alerts about one of your accounts, like it posted or is preparing for growth, now reach you in My day as \"<Account> has news on LinkedIn\"."
 _ANNIE = "Sales Navigator account alerts (a company posted, or is preparing for growth) now match the account they name, so they no longer wait in Signals > Unmatched with the company in the person column."
 _NOTES = {"ae": _REP, "sdr": _REP, "annie": _ANNIE, "admin": _ANNIE}
+_SIMULATIONS = {"rep-account-news": ["ae", "sdr"], "annie-account-alerts": ["annie", "admin"]}
 
 
 def upgrade() -> None:
@@ -30,7 +31,7 @@ def upgrade() -> None:
             "INSERT INTO release (id, version, released_at, title, notes_by_persona, simulation_ids, simulation_personas, required) "
             "VALUES (:id, :version, :at, 'Account alerts reach their owners', CAST(:notes AS jsonb), CAST(:ids AS jsonb), CAST(:personas AS jsonb), false) ON CONFLICT DO NOTHING"
         ),
-        {"id": uuid.uuid4(), "version": VERSION, "at": datetime(2026, 11, 6), "notes": json.dumps(_NOTES), "ids": json.dumps([]), "personas": json.dumps({})},
+        {"id": uuid.uuid4(), "version": VERSION, "at": datetime(2026, 11, 6), "notes": json.dumps(_NOTES), "ids": json.dumps(list(_SIMULATIONS)), "personas": json.dumps(_SIMULATIONS)},
     )
 
 

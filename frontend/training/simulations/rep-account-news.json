@@ -1,0 +1,39 @@
+{
+ "id": "rep-account-news",
+ "title": "Account news from Sales Navigator in My day",
+ "personas": [
+  "ae",
+  "sdr"
+ ],
+ "feature": "my_day",
+ "spec_sections": [
+  "48"
+ ],
+ "release": "v4.42-acctalerts",
+ "version": "v4.42-acctalerts",
+ "duration_min": 1,
+ "sandbox": "my_day_v1",
+ "routes": [
+  "/my-day"
+ ],
+ "summary": "A Sales Navigator alert about one of your accounts, like it posted or is preparing for growth, comes to you in My day.",
+ "learned": [
+  "Where account news shows up",
+  "What to do with it"
+ ],
+ "steps": [
+  {
+   "id": "s1",
+   "route": "/my-day",
+   "target": "myday-queue",
+   "text": "When Sales Navigator says one of your accounts posted something or is preparing for growth, a task shows up here: \"<Account> has news on LinkedIn. Reach out while it's fresh.\"",
+   "action": "next"
+  },
+  {
+   "id": "s2",
+   "target": "myday-queue",
+   "text": "Open it to see the account and what it posted, and use it as a reason to reach out. It's one task per account while it's open, for both the AE and the SDR.",
+   "action": "next"
+  }
+ ]
+}
