@@ -63,6 +63,12 @@ describe("Committee", () => {
     expect(screen.getByRole("button", { name: /See all 12 people/ })).toBeInTheDocument();
   });
 
+  it("counts everyone the People tab lists, and says how many are rejected", () => {
+    engagement = { ...base, prospects: 8, rejected: 8, committee: [] };
+    show();
+    expect(screen.getByRole("button", { name: "See all 8 people (8 rejected) →" })).toBeInTheDocument();
+  });
+
   it("shares the 8 across roles, so a big role leaves no other role empty", () => {
     const openTab = vi.fn();
     const buyers = Array.from({ length: 10 }, (_, index) => person(`b${index}`, `Buyer ${index}`, "VP"));

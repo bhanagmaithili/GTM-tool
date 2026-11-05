@@ -161,7 +161,8 @@ async def test_the_committee_reads_prospecting_1s_role_first_and_leaves_out_who_
 
     roles = {role["persona"]: [person["name"] for person in role["people"]] for role in body["committee"]}
     assert roles == {"economic_buyer": [], "champion": ["Agent Picked"], "technical_evaluator": ["Old Persona"], "second_budget": ["Second Budget"], "unknown": []}
-    assert body["missing_roles"] == ["economic_buyer"] and body["prospects"] == 3
+    # The count is everyone the People tab lists; the one turned down is counted as rejected, not in the committee.
+    assert body["missing_roles"] == ["economic_buyer"] and (body["prospects"], body["rejected"]) == (4, 1)
 
 
 async def test_the_export_names_where_each_score_came_from(api, db_session):

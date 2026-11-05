@@ -885,7 +885,14 @@
             "type": "array"
           },
           "prospects": {
+            "description": "Everyone at the account, as the People tab lists them, rejected people included.",
             "title": "Prospects",
+            "type": "integer"
+          },
+          "rejected": {
+            "default": 0,
+            "description": "Of those, the ones rejected or suppressed: they aren't in the committee.",
+            "title": "Rejected",
             "type": "integer"
           },
           "relationships": {

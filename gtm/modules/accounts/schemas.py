@@ -201,7 +201,8 @@ class AccountEngagement(BaseModel):
     engagement: EngagementDetail = Field(description="How it's going: the same model as the board and the deal.")
     committee: list[CommitteeRole]
     missing_roles: list[str] = Field(description="The roles every account needs, an economic buyer and a champion, with nobody in them yet.")
-    prospects: int
+    prospects: int = Field(description="Everyone at the account, as the People tab lists them, rejected people included.")
+    rejected: int = Field(default=0, description="Of those, the ones rejected or suppressed: they aren't in the committee.")
     untouched: int = Field(description="Prospects nobody on our side has emailed, called, messaged or met yet.")
     relationships: list[Relationship]
 
