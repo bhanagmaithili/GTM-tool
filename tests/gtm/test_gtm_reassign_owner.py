@@ -100,3 +100,37 @@ async def test_without_a_map_it_keeps_partner_accounts_and_late_or_won_deals(db_
     assert "VitalEdge | kept: a deal at Qualified Lead" in text_ and "Zluri | kept: a deal at Churned" in text_
     assert "Partner Co" not in text_ and "Cendyn | round_robin | AE ->" in text_ and "1 accounts" in lines[0]
     assert plain
+
+
+async def test_the_shahruk_map_finds_every_account_whatever_the_case(db_session):
+    """Every row of the real map against accounts named in other cases and with stray spaces, as the CRM has some ("zywave")."""
+    from pathlib import Path
+
+    shahruk, bhavya, pravalika, sandeep = await _people(db_session)
+    await make_user(db_session, role="ae", name="John Demko")
+    path = Path("gtm/tools/maps/shahruk_2026-11-04.csv")
+    rows = reassign_owner.read_map(path)
+    for index, row in enumerate(rows):
+        name = f"  {row.account.lower()} " if index % 2 else row.account.upper()
+        if row.action == "deal_only":
+            account = await make_account(db_session, name=name, assigned_to_id=sandeep)
+            await make_deal(db_session, account, name=f"{row.account} - Reprospect", stage="reprospect", assigned_to_id=shahruk)
+        elif row.action == "to_partnerships":
+            account = await make_account(db_session, name=name, sdr_id=shahruk)
+            await make_deal(db_session, account, name=f"{row.account} - Cold", stage="cold", assigned_to_id=pravalika, value=100000)
+        elif row.slot == "sdr":
+            await make_account(db_session, name=name, assigned_to_id=bhavya, sdr_id=shahruk)
+        else:
+            await make_account(db_session, name=name, assigned_to_id=shahruk)
+    await db_session.commit()
+
+    lines = await reassign_owner.run(db_session, source="Shahruk Khan", to=["Pravalika", "Bhavya", "Sandeep"], map_path=path)
+    assert f"{len(rows)} accounts" in lines[0] and len(rows) == 56
+    assert "John Demko" in "\n".join(lines)
+
+
+async def test_one_run_names_every_row_that_doesnt_match(db_session, tmp_path):
+    await _people(db_session)
+    await db_session.commit()
+    with pytest.raises(reassign_owner.Stop, match="2 map rows don't match one account: 'Nowhere' matches 0 accounts.*'Elsewhere' matches 0"):
+        await reassign_owner.run(db_session, source="Shahruk Khan", to=[], map_path=_map(tmp_path, ("Nowhere", "ae", "Bhavya", "move"), ("Elsewhere", "ae", "Bhavya", "move")))
