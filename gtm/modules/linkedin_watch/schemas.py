@@ -172,7 +172,7 @@ class EngagedBy(BaseModel):
 
 class EngageRow(BaseModel):
     id: uuid.UUID
-    kind: Literal["post", "profile"]
+    kind: Literal["post", "profile", "account"] = Field(description="account: an account-level Sales Navigator alert with no post to comment on; its link is the company.")
     route: str
     high_intent: bool
     deal_risk: bool

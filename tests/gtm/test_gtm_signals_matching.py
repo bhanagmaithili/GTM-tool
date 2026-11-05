@@ -334,6 +334,25 @@ async def test_an_account_alert_goes_to_the_account_it_names(db_session):
     assert task.title == "Aareon Group has news on LinkedIn. Reach out while it's fresh."
 
 
+
+async def test_an_account_alert_shows_in_engage_on_linkedin_for_its_owners(db_session):
+    """Verify, rev 368: My day's tasks from signals are system tasks, hidden in production, so account news goes where person signals do."""
+    from gtm.modules.linkedin_watch import engage
+
+    ae, sdr = await make_user(db_session, role="ae"), await make_user(db_session, role="sdr")
+    await make_account(db_session, name="Aareon Group", domain="aareon.com", assigned_to_id=ae, sdr_id=sdr)
+
+    await sent(db_session, account_alert(key="aa1"), account_alert(key="aa2", post_url="https://www.linkedin.com/feed/update/urn:li:activity:1", headline="Aareon Group posted an update."))
+
+    assert await items_for(db_session, ae) == 2 and await items_for(db_session, sdr) == 2
+    rows = {row.kind: row for row in (await engage.mine(db_session, ae, NOW)).engage}
+    news = rows["account"]
+    assert (news.person_name, news.person_url, news.account.name) == (None, "https://www.linkedin.com/sales/company/66703", "Aareon Group")
+    assert news.why.startswith("Aareon Group has news on LinkedIn.")
+    assert rows["post"].post_url == "https://www.linkedin.com/feed/update/urn:li:activity:1"  # a company post: comment on it
+    assert all(check.kind != "account" for check in (await engage.checks_for(db_session, ae, NOW)).items)  # closed by hand
+
+
 async def test_the_refile_tool_files_waiting_account_alerts_only_when_applied(db_session):
     from gtm.tools import refile_account_alerts as refile
 
@@ -344,6 +363,7 @@ async def test_the_refile_tool_files_waiting_account_alerts_only_when_applied(db
     # As they came in before the rule: the company in the person field, nothing matched.
     await db_session.execute(update(IntentSignalRecord).values(triage="unmatched", company_id=None, domain=None, company_name=None))
     await db_session.execute(update(IntentSignalRecord).where(IntentSignalRecord.signal_key == "e1").values(person="ECI Software Solutions"))
+    await db_session.execute(text("DELETE FROM engage_item"))
     await db_session.commit()
 
     lines = await refile.run(db_session, apply_it=False)
@@ -356,4 +376,5 @@ async def test_the_refile_tool_files_waiting_account_alerts_only_when_applied(db
 
     rows = {row.signal_key: row for row in (await db_session.scalars(select(IntentSignalRecord).execution_options(populate_existing=True))).all()}
     assert (rows["e1"].triage, rows["e1"].company_id, rows["e1"].company_name, rows["e1"].person) == (None, account, "ECI Software Solutions", None)
+    assert await items_for(db_session, ae) == 1  # it reaches Engage on LinkedIn too
     assert (rows["l1"].triage, rows["l1"].person) == ("unmatched", "Adam Berry")  # a person's alert is left alone

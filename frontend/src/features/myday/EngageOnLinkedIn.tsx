@@ -46,7 +46,8 @@ function Row({ row, index, ownList, onDone }: { row: EngageRow; index: number; o
         ) : profile ? (
           <Button asChild size="sm" variant="secondary">
             <a href={profile} target="_blank" rel="noreferrer noopener">
-              Open profile
+              {/* An account alert's link is the company, not a person (5 Nov). */}
+              {row.person_name ? "Open profile" : "Open company"}
             </a>
           </Button>
         ) : null}

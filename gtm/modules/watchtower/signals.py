@@ -66,6 +66,7 @@ async def take_in(session: AsyncSession, user_id: uuid.UUID, body: SignalsBody, 
         # Its key from the alert as sent, so a resent one is still the same alert.
         key = _key_of(sent)
         signal = as_account_alert(sent)
+        alerted = signal is not sent
         hit: ContactHit | None = contacts.get(person_key(signal.person_url) or "")
         if hit is not None and hit.company_id in excluded:
             result.ignored += 1
@@ -107,7 +108,7 @@ async def take_in(session: AsyncSession, user_id: uuid.UUID, body: SignalsBody, 
         if company_id is not None:
             await salesnav_items.make(
                 session, signal_id=values["id"], signal_type=signal_type, company_id=company_id, person=values["person"], person_url=values["person_url"],
-                post_url=values["source_url"], detail=detail, strength=strength, now=now,
+                post_url=values["source_url"], detail=detail, strength=strength, now=now, account_alert=alerted, company_url=values["company_url"],
             )  # fmt: skip
             if triage is None or (account is not None and account.owned):
                 await nudges.nudge(session, company_id, signal_id=values["id"], signal_type=signal_type, person=values["person"], detail=detail, strength=strength, now=now)

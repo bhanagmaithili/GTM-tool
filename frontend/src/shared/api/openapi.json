@@ -14914,9 +14914,11 @@
             "type": "string"
           },
           "kind": {
+            "description": "account: an account-level Sales Navigator alert with no post to comment on; its link is the company.",
             "enum": [
               "post",
-              "profile"
+              "profile",
+              "account"
             ],
             "title": "Kind",
             "type": "string"

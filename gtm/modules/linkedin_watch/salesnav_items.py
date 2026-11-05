@@ -23,6 +23,8 @@ ENGAGEABLE = {
     "job_change": ("started a new role", "Congratulate them, and ask what they want to get done first."),
     "promotion": ("was promoted", "Congratulate them, and ask what changes with the new role."),
 }
+# An account-level alert (the company posted, or is preparing for growth) has nobody to engage: the company is the news (5 Nov).
+ACCOUNT_NEWS = ("has news on LinkedIn", "Like or comment on what the company shared, or use it as a reason to reach out to your contacts there.")
 # Sales Navigator news goes stale: an item stays on the list a week.
 LASTS = timedelta(days=7)
 
@@ -33,20 +35,26 @@ def engageable(signal_type: str) -> bool:
 
 async def make(
     session: AsyncSession, *, signal_id: uuid.UUID, signal_type: str, company_id: uuid.UUID, person: str | None, person_url: str | None,
-    post_url: str | None, detail: str | None, strength: str, now: datetime,
+    post_url: str | None, detail: str | None, strength: str, now: datetime, account_alert: bool = False, company_url: str | None = None,
 ) -> int:  # fmt: skip
-    """One item each for the account's AE and SDR, as they are now. Returns how many were made."""
-    if not engageable(signal_type):
+    """One item each for the account's AE and SDR, as they are now. Returns how many were made. An account alert makes one too, linked to
+    the company's post if there is one, else to the company on LinkedIn."""
+    if not (engageable(signal_type) or account_alert):
         return 0
     account = await session.get(AccountRecord, company_id)
     owners = list(dict.fromkeys(owner for owner in (account.assigned_to_id, account.sdr_id) if owner)) if account is not None else []
-    did, angle = ENGAGEABLE[signal_type]
-    who = person or "Someone"
-    why = f"{who} at {account.name} {did}." if account is not None else f"{who} {did}."
+    did, angle = ACCOUNT_NEWS if account_alert else ENGAGEABLE[signal_type]
+    if account_alert:
+        why = f"{account.name} {did}." if account is not None else f"The company {did}."
+        kind, person, person_url = ("post" if post_url else "account"), None, company_url
+    else:
+        who = person or "Someone"
+        why = f"{who} at {account.name} {did}." if account is not None else f"{who} {did}."
+        kind = "post" if post_url and signal_type in ("post", "comment") else "profile"
     made = 0
     for owner in owners:
         values = dict(
-            id=uuid.uuid4(), post_ref=None, signal_ref=signal_id, company_id=company_id, user_id=owner, route=ROUTE, kind="post" if post_url and signal_type in ("post", "comment") else "profile",
+            id=uuid.uuid4(), post_ref=None, signal_ref=signal_id, company_id=company_id, user_id=owner, route=ROUTE, kind=kind,
             category="high_intent" if strength == "strong" else None, sub_type=signal_type, high_intent=strength == "strong", deal_risk=False, priority=2 if strength == "strong" else 3,
             why=f"{why} {detail[:500]}" if detail else why, engage_angle=angle, person_name=person, person_url=person_url, created_at=now, expires_at=now + LASTS, is_test=False,
         )  # fmt: skip
