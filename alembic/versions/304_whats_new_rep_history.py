@@ -21,12 +21,13 @@ depends_on = None
 VERSION = "v4.40-history"
 _REP = (
     "Activity history shows everything you've done in one place: emails, calls, LinkedIn, meetings, notes and stage moves, newest "
-    "first, each with its account, prospect and deal. Filter by type or by date. Open it from My day > History, or Insights > "
-    "Activity history."
+    "first, each with its account, prospect and deal. Search it (a person's name answers \"did I send them a request?\"), narrow it "
+    "to one account or one type, and pick Today, Last 3 days, 1 week or All time. Open it from My day > ••• > Activity history, or "
+    "Insights > Activity history."
 )
 _ADMIN = (
-    _REP + " As an admin you can pick any rep, current or former, from the list at the top. Private mail and meetings stay private: "
-    "you see a rep's only where it's clearly an account's or you were on it."
+    _REP + " As a leader you can pick any rep, current or former, at the top. Private mail and meetings stay private: you see a rep's "
+    "only where it's clearly an account's or you were on it. The whole story of one account, across every rep, is still its Activity tab."
 )
 _NOTES = {"ae": _REP, "sdr": _REP, "partner": _REP, "admin": _ADMIN, "annie": _ADMIN}
 _SIMULATIONS = {"rep-history": ["ae", "sdr", "partner"], "admin-rep-history": ["admin", "annie"]}

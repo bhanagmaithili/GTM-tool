@@ -1,15 +1,18 @@
 // Days are the workspace's (Pacific), as the server reads them.
 const ZONE = "America/Los_Angeles";
 
-export type Range = "today" | "7d" | "30d" | "quarter" | "custom";
+export type Range = "today" | "3d" | "7d" | "all" | "custom";
 
+// Rakesh's list: Today by default, Last 3 days, 1 week, All time.
 export const RANGES: { value: Range; label: string }[] = [
   { value: "today", label: "Today" },
-  { value: "7d", label: "Last 7 days" },
-  { value: "30d", label: "Last 30 days" },
-  { value: "quarter", label: "This quarter" },
+  { value: "3d", label: "Last 3 days" },
+  { value: "7d", label: "1 week" },
+  { value: "all", label: "All time" },
   { value: "custom", label: "Custom" },
 ];
+
+export const DEFAULT_RANGE: Range = "today";
 
 /** YYYY-MM-DD of a moment, in the workspace's zone. */
 export function dayOf(moment: Date): string {
@@ -24,13 +27,9 @@ function back(day: string, days: number): string {
 /** The first and last day a range covers; open-ended at the end, so today's latest shows. */
 export function rangeDays(range: Range, from: string | null, to: string | null, now: Date = new Date()): { from: string | null; to: string | null } {
   const today = dayOf(now);
-  if (range === "today") return { from: today, to: null };
+  if (range === "3d") return { from: back(today, 2), to: null };
   if (range === "7d") return { from: back(today, 6), to: null };
-  if (range === "quarter") {
-    const [year, month] = today.split("-").map(Number);
-    const first = Math.floor((month - 1) / 3) * 3 + 1;
-    return { from: `${year}-${String(first).padStart(2, "0")}-01`, to: null };
-  }
+  if (range === "all") return { from: null, to: null };
   if (range === "custom") return { from: from || null, to: to || null };
-  return { from: back(today, 29), to: null };
+  return { from: today, to: null };
 }

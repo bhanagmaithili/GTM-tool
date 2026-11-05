@@ -80476,6 +80476,44 @@
               "description": "Last day, in the workspace's timezone.",
               "title": "To"
             }
+          },
+          {
+            "description": "Words in the person's name or email, the account, a subject, or the text.",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Words in the person's name or email, the account, a subject, or the text.",
+              "title": "Q"
+            }
+          },
+          {
+            "description": "Only what was on this account.",
+            "in": "query",
+            "name": "account_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only what was on this account.",
+              "title": "Account Id"
+            }
           }
         ],
         "responses": {

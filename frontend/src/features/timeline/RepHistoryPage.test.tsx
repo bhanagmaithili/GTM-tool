@@ -74,8 +74,26 @@ describe("Activity history", () => {
     expect(screen.getByText(/John's emails, calls/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Calls" }));
     await waitFor(() => expect(location).toContain("kind=call"));
-    await userEvent.click(screen.getByRole("radio", { name: "Last 7 days" }));
+    await userEvent.click(screen.getByRole("radio", { name: "1 week" }));
     await waitFor(() => expect(location).toContain("range=7d"));
+  });
+
+  it("starts on today, and searches what's typed once typing pauses", async () => {
+    renderPage();
+    await screen.findByText("Call · answered");
+    expect(screen.getByRole("radio", { name: "Today" })).toHaveAttribute("aria-checked", "true");
+    expect(getRepTimeline.mock.calls[0][1]).toMatchObject({ from: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) });
+    await userEvent.type(screen.getByLabelText("Search history"), "Priya");
+    await waitFor(() => expect(getRepTimeline).toHaveBeenLastCalledWith("me-1", expect.objectContaining({ q: "Priya" }), expect.anything()));
+    await waitFor(() => expect(location).toContain("q=Priya"));
+  });
+
+  it("narrows to the account in the address, and clears it", async () => {
+    renderPage("/activity-history?account=acc-1&account_name=Acme&range=all");
+    await screen.findByText("Call · answered");
+    expect(getRepTimeline.mock.calls[0][1]).toMatchObject({ account_id: "acc-1", from: undefined });
+    await userEvent.click(screen.getByRole("button", { name: "All accounts" }));
+    await waitFor(() => expect(location).not.toContain("account="));
   });
 });
 
@@ -84,9 +102,9 @@ describe("rangeDays", () => {
   const now = new Date("2026-11-05T06:00:00Z");
   it("counts days in Pacific", () => {
     expect(rangeDays("today", null, null, now)).toEqual({ from: "2026-11-04", to: null });
+    expect(rangeDays("3d", null, null, now)).toEqual({ from: "2026-11-02", to: null });
     expect(rangeDays("7d", null, null, now)).toEqual({ from: "2026-10-29", to: null });
-    expect(rangeDays("30d", null, null, now)).toEqual({ from: "2026-10-06", to: null });
-    expect(rangeDays("quarter", null, null, now)).toEqual({ from: "2026-10-01", to: null });
+    expect(rangeDays("all", null, null, now)).toEqual({ from: null, to: null });
     expect(rangeDays("custom", "2026-09-01", "2026-09-30", now)).toEqual({ from: "2026-09-01", to: "2026-09-30" });
   });
 });

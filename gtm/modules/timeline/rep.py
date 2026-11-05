@@ -11,7 +11,7 @@ from datetime import date, timedelta
 
 from fastapi import APIRouter, Query
 from pydantic import BaseModel
-from sqlalchemy import String, and_, column, func, or_, select, table
+from sqlalchemy import String, and_, cast, column, func, or_, select, table
 from sqlalchemy.dialects.postgresql import UUID
 
 from gtm.modules.analytics import window
@@ -31,6 +31,12 @@ class RepOption(BaseModel):
     name: str
     role: str | None
     active: bool
+
+
+def _like(text: str):
+    """A case-blind contains-match for what someone typed, their % and _ taken literally."""
+    escaped = text.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return lambda col: func.coalesce(col, "").ilike(f"%{escaped}%", escape="\\")
 
 
 def _named(query, company_id):
@@ -58,6 +64,8 @@ async def get_rep_timeline(
     kind: KindFilter = [],
     from_date: date | None = Query(None, alias="from", description="First day, in the workspace's timezone."),
     to_date: date | None = Query(None, alias="to", description="Last day, in the workspace's timezone."),
+    q: str | None = Query(None, max_length=200, description="Words in the person's name or email, the account, a subject, or the text."),
+    account_id: uuid.UUID | None = Query(None, description="Only what was on this account."),
 ) -> TimelinePage:
     """Everything the rep did: activities they made (their own mailbox's mail too, which its sync files as theirs), Aircall
     calls nobody made in the CRM that Aircall puts them on, and meetings they own or brought in from their calendar."""
@@ -72,18 +80,26 @@ async def get_rep_timeline(
     a, m = _activities, _meetings
     meetings_at = func.coalesce(m.c.scheduled_at, m.c.created_at)
     tz = window.zone(await window.analytics_settings(session))
-    in_range_a, in_range_m = [], []
+    only_a, only_m = [], []
     if from_date:
-        in_range_a.append(a.c.created_at >= window.midnight(from_date, tz))
-        in_range_m.append(meetings_at >= window.midnight(from_date, tz))
+        only_a.append(a.c.created_at >= window.midnight(from_date, tz))
+        only_m.append(meetings_at >= window.midnight(from_date, tz))
     if to_date:
-        in_range_a.append(a.c.created_at < window.midnight(to_date + timedelta(days=1), tz))
-        in_range_m.append(meetings_at < window.midnight(to_date + timedelta(days=1), tz))
+        only_a.append(a.c.created_at < window.midnight(to_date + timedelta(days=1), tz))
+        only_m.append(meetings_at < window.midnight(to_date + timedelta(days=1), tz))
 
     on = func.coalesce(_deals.c.company_id, _contacts.c.company_id)
-    branches = [_named(_activities_query(and_(a.c.created_by_id == user_id, *in_range_a)), on)]
+    if account_id:
+        only_a.append(on == account_id)
+        only_m.append(m.c.company_id == account_id)
+    if q and q.strip():
+        like = _like(q)
+        person = func.concat_ws(" ", _contacts.c.first_name, _contacts.c.last_name)
+        only_a.append(or_(*(like(col) for col in (a.c.email_subject, a.c.content, a.c.email_from, a.c.email_to, person, _contacts.c.email, _accounts.c.name))))
+        only_m.append(or_(like(m.c.title), like(cast(m.c.attendees, String)), like(_accounts.c.name)))
+    branches = [_named(_activities_query(and_(a.c.created_by_id == user_id, *only_a)), on)]
     if (rep.name or "").strip():
-        aircall = and_(a.c.created_by_id.is_(None), a.c.type == "call", func.lower(a.c.aircall_user_name) == rep.name.strip().lower(), *in_range_a)
+        aircall = and_(a.c.created_by_id.is_(None), a.c.type == "call", func.lower(a.c.aircall_user_name) == rep.name.strip().lower(), *only_a)
         branches.append(_named(_activities_query(aircall), on))
-    meets = _named(select(m, meetings_at.label("at")).where(or_(m.c.owner_user_id == user_id, m.c.synced_by_user_id == user_id), *in_range_m), m.c.company_id)
+    meets = _named(select(m, meetings_at.label("at")).where(or_(m.c.owner_user_id == user_id, m.c.synced_by_user_id == user_id), *only_m), m.c.company_id)
     return await _page(session, branches, meets, cursor, limit, kinds=kind, viewer=actor.user_id)

@@ -52,6 +52,8 @@ async def test_a_reps_history_is_their_own_work_of_every_kind_newest_first(api, 
 
     titles = _titles(await _history(api, p, "john", "john"))
     assert titles == ["Call · answered", "Pilot dates", "Linkedin message", "Note", "Stage change", "Call · voicemail", "Acme demo"]
+    assert _titles(await _history(api, p, "john", "john", q="acme demo")) == ["Acme demo"]  # a meeting by its title, once
+    assert _titles(await _history(api, p, "john", "john", q="acme", kind="meeting")) == ["Acme demo"]  # and by its account
     first = (await _history(api, p, "john", "john")).json()["items"][0]
     assert first["account"] == {"id": str(p["account"]), "name": "Acme"} and first["prospect"]["name"].startswith("Dana")
 
@@ -111,3 +113,22 @@ async def test_an_admin_sees_a_reps_private_mail_and_calendar_only_where_the_rul
     admins = _titles(await _history(api, p, "annie", "john"))
     assert "Pilot dates" in admins and "Note" in admins
     assert "Soren investments" not in admins and "Dentist" not in admins
+
+
+async def test_search_and_account_answer_did_i_send_this_person_a_request(api, db_session):
+    p = await _people(db_session)
+    other = await make_account(db_session, name="Globex", domain="globex.example")
+    sam = await make_prospect(db_session, other, first_name="Sam", last_name="Lowe", email="sam@globex.example")
+    mine = {"created_by_id": p["john"]}
+    await add_activity(db_session, type="linkedin_connection_request", contact_id=p["dana"], content="Hi Dana, let's connect", **mine)
+    await add_activity(db_session, type="email", contact_id=sam, email_subject="Pricing", email_to="sam@globex.example", **mine)
+    await add_activity(db_session, type="email", contact_id=sam, email_subject="100%_sure", email_to="sam@globex.example", **mine)
+    await add_activity(db_session, type="note", contact_id=sam, content="Dana mentioned them", **mine)
+    await db_session.commit()
+
+    assert _titles(await _history(api, p, "john", "john", q="dana ace")) == []  # no such person
+    assert set(_titles(await _history(api, p, "john", "john", q="Dana"))) == {"Linkedin connection request", "Note"}  # her name, and a note naming her
+    assert _titles(await _history(api, p, "john", "john", q="globex", kind="email")) == ["100%_sure", "Pricing"]
+    assert _titles(await _history(api, p, "john", "john", q="%_")) == ["100%_sure"]  # typed literally
+    assert _titles(await _history(api, p, "john", "john", account_id=str(p["account"]))) == ["Linkedin connection request"]
+    assert set(_titles(await _history(api, p, "john", "john", account_id=str(other)))) == {"Pricing", "100%_sure", "Note"}

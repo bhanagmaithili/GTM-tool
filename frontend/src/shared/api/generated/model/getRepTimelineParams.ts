@@ -25,4 +25,12 @@ from?: string | null;
  * Last day, in the workspace's timezone.
  */
 to?: string | null;
+/**
+ * Words in the person's name or email, the account, a subject, or the text.
+ */
+q?: string | null;
+/**
+ * Only what was on this account.
+ */
+account_id?: string | null;
 };

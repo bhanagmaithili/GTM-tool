@@ -14,11 +14,11 @@
   "routes": [
     "/activity-history"
   ],
-  "summary": "Pick any rep, current or former, and see what they did by type and date. Private mail and meetings stay private.",
+  "summary": "Pick any rep, current or former, then search, narrow and date their history. Private mail and meetings stay private.",
   "learned": [
     "Picking a rep",
     "What stays private",
-    "Filtering by type and date"
+    "Searching and filtering"
   ],
   "steps": [
     {
@@ -36,8 +36,8 @@
     },
     {
       "id": "s3",
-      "target": "rep-history-filters",
-      "text": "Narrow it by dates here, and by type with the chips. The link keeps the rep and filters, so you can share it.",
+      "target": "rep-history-search",
+      "text": "Search by a person, account, subject or words, and narrow to one account next to it. The dates start on Today; All time looks back through everything. The link keeps the rep and filters, so you can share it.",
       "action": "next"
     }
   ]
