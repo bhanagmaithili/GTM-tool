@@ -53,9 +53,9 @@ export function RunRow({ run, prospectId, live, focused = false, onReview, onSki
         </div>
         {run.subject ? <p className="mt-1 truncate text-sm font-medium text-fg">{run.subject}</p> : null}
         {run.body ? <p className="mt-0.5 line-clamp-2 text-sm whitespace-pre-wrap text-fg-muted">{run.body}</p> : null}
-        {run.attention ? (
+        {run.attention || run.held ? (
           <p className="mt-1.5 flex items-start gap-1.5 text-xs text-warning">
-            <AlertTriangle aria-hidden className="mt-px size-3.5 shrink-0" /> {run.attention}
+            <AlertTriangle aria-hidden className="mt-px size-3.5 shrink-0" /> {run.attention ?? run.held}
           </p>
         ) : null}
         {live && id ? (
@@ -79,7 +79,8 @@ export function RunRow({ run, prospectId, live, focused = false, onReview, onSki
               </Button>
             ) : null}
             {/* These sit beside the campaign: a manual LinkedIn step ends with its task and a message comes back when they accept, so skipping one mustn't move the campaign on. */}
-            {OPEN.includes(run.status) && !BESIDE_THE_CAMPAIGN.includes(run.outcome ?? "") ? (
+            {/* A held step (Not a fit, finance title, deleted account) never sends, so it isn't skipped either: the rep pauses or ends the campaign. */}
+            {OPEN.includes(run.status) && !BESIDE_THE_CAMPAIGN.includes(run.outcome ?? "") && !run.held ? (
               <Button size="xs" variant="ghost" onClick={() => onSkip(id)}>
                 <SkipForward /> Skip
               </Button>

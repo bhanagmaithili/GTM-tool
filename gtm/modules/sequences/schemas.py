@@ -194,6 +194,7 @@ class RunView(BaseModel):
     can_edit: bool = Field(description="An email not sent yet: its words can change for this person.")
     can_send: bool = Field(description="An email waiting for review, or one needing a fix that's now ready.")
     can_draft: bool = Field(description="A step Zippy writes, not drafted yet.")
+    held: str | None = Field(None, description="Why this open step won't be sent (Not a fit, a rejected person, a finance title, a deleted account). It can't be skipped: the rep pauses or ends the campaign.")
 
 
 class EnrollmentView(BaseModel):

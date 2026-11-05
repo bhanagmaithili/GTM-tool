@@ -1,0 +1,37 @@
+{
+  "id": "rep-held-no-skip",
+  "title": "Held steps show why, with no Skip",
+  "personas": [
+    "ae",
+    "sdr"
+  ],
+  "feature": "prospects",
+  "spec_sections": [
+    "5 Nov"
+  ],
+  "release": "v4.42-held-skip",
+  "version": "v4.42-held-skip",
+  "duration_min": 1,
+  "sandbox": "prospects_v1",
+  "routes": [
+    "/prospects"
+  ],
+  "summary": "On a prospect's Outreach tab, a step that's held shows why instead of a Skip button.",
+  "learned": [
+    "Why a held step has no Skip"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/prospects",
+      "target": "prospects-views",
+      "text": "Open a prospect and their Outreach tab. A step that's held because the account is Not a fit, the title is a finance title or the account was deleted shows why it won't send, instead of a Skip button.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "It never sends, so there's nothing to skip. Pause the account or end the campaign.",
+      "action": "next"
+    }
+  ]
+}

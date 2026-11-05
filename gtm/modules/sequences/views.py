@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts import gone
 from gtm.modules.accounts.models import AccountRecord
+from gtm.modules.outreach import fit_hold
 from gtm.modules.outreach.linkedin_rules import CONNECTED_OR_LATER, WAITING_ACCEPT
 from gtm.modules.outreach.models import ContactLinkedInLinkRecord, OutreachDraftRecord
 from gtm.modules.outreach.pause_models import CampaignPauseRecord
@@ -115,6 +116,9 @@ async def enrollment_view(session: AsyncSession, enrollment: EnrollmentRecord) -
     if enrollment.status == "paused":
         # Nothing's due while it waits, whatever date a step still carries, and its tasks have gone.
         views = [view.model_copy(update={"status_label": "On hold", "due_at": None, "task_id": None}) if view.status in OPEN_RUN else view for view in views]
+    # A step that won't send has no Skip on the prospect's page either (the no-Skip rule, 4 Nov; 5 Nov for finance titles and deleted accounts).
+    if open_ and (note := fit_hold.current(await fit_hold.note_of(session, enrollment.id))):
+        views = [view.model_copy(update={"held": note}) if view.status in (*OPEN_RUN, "attention", "planned") else view for view in views]
     return EnrollmentView(
         id=enrollment.id, sequence_id=enrollment.sequence_id, sequence_name=sequence.name if sequence else "Sequence", version=version.number if version else None,
         status=enrollment.status, status_label=ENROLLMENT_STATUSES.get(enrollment.status, enrollment.status), stop_reason=enrollment.stop_reason,

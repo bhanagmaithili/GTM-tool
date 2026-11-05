@@ -170,3 +170,16 @@ async def test_a_linkedin_step_on_a_deleted_account_isnt_served_to_watchtower(db
     assert await queue.next_items(db_session, rep.user_id, 10, WORKING) == []
     await fresh(db_session, draft)
     assert draft.status == "held" and draft.reason_text == fit_hold.GONE_NOTE
+
+
+async def test_a_held_step_says_why_and_has_no_skip_on_the_prospects_page(db_session):
+    from gtm.modules.sequences import views
+
+    rep = await rep_actor(db_session)
+    draft = await linkedin_approved(db_session, rep)
+    enrollment = await db_session.get(EnrollmentRecord, draft.enrollment_id)
+    assert not any(run.held for run in (await views.enrollment_view(db_session, enrollment)).runs)
+    await _retitle(db_session, draft.contact_id, "CFO")
+    shown = (await views.enrollment_view(db_session, enrollment)).runs
+    assert any(run.held == fit_hold.FINANCE_NOTE for run in shown)
+    assert all(run.held is None for run in shown if run.status in ("done", "sent", "skipped"))
