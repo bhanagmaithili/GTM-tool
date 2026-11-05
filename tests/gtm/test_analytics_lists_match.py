@@ -21,6 +21,7 @@ from gtm.modules.analytics.facts import deal_facts
 from gtm.modules.analytics.meeting_counts import counts as meeting_number
 from gtm.modules.analytics.vocabulary import load_stages
 from gtm.modules.analytics.window import resolve
+from gtm.modules.reports import mail
 from gtm.platform.types import utc_now_naive
 from tests.gtm.factories import add_activity, insert_row, make_account, make_deal, make_prospect, make_user
 
@@ -277,3 +278,6 @@ async def test_an_email_counts_and_is_listed_only_when_its_clearly_an_accounts(d
     listed = await _drill(db_session, "emails", w["ae"])
     assert _row(board, w["ae"]).emails == listed.returned_count == 1
     assert [row.subject for row in listed.rows] == ["Pilot"]
+    # The rebuilt reports count by the same rule.
+    now = utc_now_naive()
+    assert (await mail.counts(db_session, now - timedelta(days=1), now))[w["ae"]].sent == 1
