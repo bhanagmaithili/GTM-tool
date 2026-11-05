@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from typing import Any
 
 from pydantic import BaseModel
 from sqlalchemy import func, select, text
@@ -30,6 +31,7 @@ from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import PersonRef
 
 UNDERWAY = (eligibility.APPROVED, eligibility.QUEUED, eligibility.RUNNING)
+WAITING = ("backlog", "approved", "snoozed")  # the backlog row of an approved older account while it waits
 OWNERS_KEY = "owners_on_done"
 NOTE = "Approved from Older accounts to review"
 ASSIGNED_TITLE = "A new account has been assigned to you"
@@ -40,6 +42,20 @@ _WORKED = text(
     "SELECT co.company_id, u.id, u.role, count(*) AS touches FROM activities a JOIN contacts co ON co.id = a.contact_id JOIN users u ON u.id = a.created_by_id "
     "WHERE co.company_id = ANY(:ids) AND u.is_active AND u.role IN ('ae', 'sdr') GROUP BY co.company_id, u.id, u.role ORDER BY touches DESC"
 )
+
+
+def stopped() -> Any:
+    """Accounts whose approved prospecting mustn't run (CRM Agent, 5 Nov: nothing set aside spends credits): deleted, or whose
+    latest sales backlog row was dismissed or set aside. Checked when prospecting picks, with eligibility.set_aside."""
+    latest = (
+        select(_a.company_id, _a.status).where(_a.section == "sales", _a.is_test.is_(False), _a.company_id.is_not(None))
+        .distinct(_a.company_id).order_by(_a.company_id, _a.updated_at.desc())
+    ).subquery()  # fmt: skip
+    return select(latest.c.company_id).where(latest.c.status.in_(("dismissed", "ignored"))).union(select(AccountRecord.id).where(AccountRecord.deleted_at.is_not(None)))
+
+
+async def underway_ids(session: AsyncSession, company_ids: list[uuid.UUID]) -> set[uuid.UUID]:
+    return set((await session.scalars(select(_p.company_id).where(_p.company_id.in_(company_ids), _p.status.in_(UNDERWAY)))).all()) if company_ids else set()
 
 
 class OwnersAfterProspecting(BaseModel):

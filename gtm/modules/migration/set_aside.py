@@ -8,7 +8,7 @@ from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
-from gtm.modules.migration import agency
+from gtm.modules.migration import agency, older_backlog
 from gtm.modules.sourcing import review
 from gtm.modules.sourcing.models import SourcingAccountRecord
 from gtm.modules.sourcing.names import root_domain
@@ -37,8 +37,11 @@ async def do_not_target(session: AsyncSession, company_ids: list[uuid.UUID], now
     return marked
 
 
-def _why_not(row: SourcingAccountRecord) -> str | None:
+def _why_not(row: SourcingAccountRecord, *, underway: bool = False) -> str | None:
     if row.status in _CAN_SET_ASIDE or (row.status == "ignored" and row.ignore_reason == _REVIEW_LATER):
+        return None
+    # An older account Annie approved waits in the backlog while its prospecting runs; setting it aside stops that run.
+    if underway and row.status in older_backlog.WAITING:
         return None
     if row.status == "ignored":
         return f"already ignored as {(row.ignore_reason or 'other').replace('_', ' ')}"
@@ -57,7 +60,7 @@ async def review_later(session: AsyncSession, actor_id: uuid.UUID, company_ids: 
             skipped.append(f"{company.name}: it has no domain")
             continue
         row = await session.scalar(select(_a).where(_a.section == section, _a.domain == domain, _a.is_test.is_(False)))
-        reason = _why_not(row) if row is not None else None
+        reason = _why_not(row, underway=company.id in await older_backlog.underway_ids(session, [company.id])) if row is not None else None
         if reason:
             skipped.append(f"{company.name}: {reason}")
             continue
