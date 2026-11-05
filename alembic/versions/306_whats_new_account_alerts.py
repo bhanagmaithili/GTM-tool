@@ -1,6 +1,6 @@
 """What's new: Sales Navigator account alerts (a company posted, or is preparing for growth) reach the account's owners (Rakesh, 5 Nov).
 
-Revision ID: 303
+Revision ID: 306
 Revises: 298
 Create Date: 2026-11-06
 
@@ -13,7 +13,7 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "303"
+revision = "306"
 down_revision = "298"
 branch_labels = None
 depends_on = None
