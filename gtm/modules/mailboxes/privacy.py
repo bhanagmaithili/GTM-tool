@@ -147,7 +147,9 @@ def _col(a: Any, name: str) -> Any:
 
 
 def _synced_by(meta: Any) -> ColumnElement:
-    return func.coalesce(meta["synced_by_user_id"].as_string(), "")
+    """Only the one key, never the whole payload (the dashboard reads no activity payloads: test_sales_dashboard_loading).
+    activities.metadata is jsonb in the database, whatever a module's table() calls it."""
+    return func.coalesce(func.jsonb_extract_path_text(meta, "synced_by_user_id"), "")
 
 
 def _is_email(a: Any) -> ColumnElement:
@@ -315,6 +317,7 @@ def sees_meeting(v: Viewer, row: Any, mapped: Iterable[Any] = ()) -> bool:
 _activity_rows = table(
     "activities", column("id", UUID(as_uuid=True)), column("contact_id", UUID(as_uuid=True)), column("deal_id", UUID(as_uuid=True)),
     column("email_from", String), column("email_to", String), column("email_cc", String), column("email_bcc", String),
+    column("type", String), column("medium", String), column("metadata", JSONB),
 )  # fmt: skip
 _meeting_rows = table("meetings", column("id", UUID(as_uuid=True)), column("company_id", UUID(as_uuid=True)), column("deal_id", UUID(as_uuid=True)), column("attendees", JSONB))
 
@@ -326,6 +329,16 @@ async def mapped_emails(session: AsyncSession, ids: Iterable[Any]) -> set[Any]:
         return set()
     a = _activity_rows
     return set((await session.scalars(select(a.c.id).where(a.c.id.in_(wanted), email_mapped(a)))).all())
+
+
+async def unmapped_emails(session: AsyncSession, ids: Iterable[Any]) -> set[Any]:
+    """Which of these activities are emails someone could be on (addresses or a mailbox) that aren't clearly mapped: read
+    from the table itself, so a caller that selected only a few columns still gets the right answer."""
+    wanted = [i for i in ids if i is not None]
+    if not wanted:
+        return set()
+    a = _activity_rows
+    return set((await session.scalars(select(a.c.id).where(a.c.id.in_(wanted), _is_email(a), ~email_mapped(a)))).all())
 
 
 async def mapped_meetings(session: AsyncSession, ids: Iterable[Any]) -> set[Any]:

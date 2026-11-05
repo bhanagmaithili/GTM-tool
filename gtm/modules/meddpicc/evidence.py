@@ -107,10 +107,8 @@ async def _from_unmapped_mail(session: AsyncSession, notes: dict[str, dict[str, 
             continue
     if not by_item:
         return set()
-    found = await session.execute(select(_activities.c.id, _activities.c.type).where(_activities.c.id.in_(list(by_item.values()))))
-    emails = {row.id for row in found if privacy.is_email(row._asdict())}
-    mapped = await privacy.mapped_emails(session, emails)
-    return {field for field, activity in by_item.items() if activity in emails and activity not in mapped}
+    hidden = await privacy.unmapped_emails(session, by_item.values())
+    return {field for field, activity in by_item.items() if activity in hidden}
 
 
 async def inputs(session: AsyncSession, deal: DealRecord, now: datetime) -> str:
