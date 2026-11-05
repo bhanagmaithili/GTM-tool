@@ -378,3 +378,30 @@ async def test_the_refile_tool_files_waiting_account_alerts_only_when_applied(db
     assert (rows["e1"].triage, rows["e1"].company_id, rows["e1"].company_name, rows["e1"].person) == (None, account, "ECI Software Solutions", None)
     assert await items_for(db_session, ae) == 1  # it reaches Engage on LinkedIn too
     assert (rows["l1"].triage, rows["l1"].person) == ("unmatched", "Adam Berry")  # a person's alert is left alone
+
+
+async def test_the_backfill_makes_the_missing_items_once_for_the_last_week_only(db_session):
+    """Alerts that reached owners before account news came to Engage on LinkedIn (5 Nov): a dry run first, items for the AE and SDR when applied."""
+    from gtm.tools import backfill_account_alert_items as backfill
+
+    ae, sdr = await make_user(db_session, role="ae", name="Bhavya"), await make_user(db_session, role="sdr", name="Sandeep")
+    await make_account(db_session, name="Aareon Group", domain="aareon.com", assigned_to_id=ae, sdr_id=sdr)
+    await make_account(db_session, name="Unowned", domain="unowned.com")
+    await sent(
+        db_session, account_alert(key="new"), account_alert(key="old", person="Aareon Group", headline="Aareon Group posted an update."),
+        account_alert(key="none", person="Unowned", headline="Unowned posted an update."), alert(key="lead", salesnav_type="LEAD_SHARED_UPDATE", company="Aareon Group", type="job_change"),
+    )  # fmt: skip
+    old = await db_session.scalar(select(IntentSignalRecord).where(IntentSignalRecord.signal_key == "old"))
+    old.captured_at = NOW - timedelta(days=9)
+    await db_session.execute(text("DELETE FROM engage_item"))
+    await db_session.commit()
+
+    lines = await backfill.run(db_session, apply_it=False, now=NOW)
+    assert lines[0] == "Account alerts from the last 7 days (dry run, nothing changed): 2 on an account; 1 need items, 2 items to make"
+    assert "    Aareon Group: for Bhavya, Sandeep" in lines and "    Bhavya: 1" in lines and "    Sandeep: 1" in lines
+    assert await items_for(db_session, ae) == 0
+
+    await backfill.run(db_session, apply_it=True, now=NOW)
+    assert await items_for(db_session, ae) == 1 and await items_for(db_session, sdr) == 1  # the 9-day-old and the unowned ones get none
+    again = await backfill.run(db_session, apply_it=True, now=NOW)
+    assert again[0].endswith("0 need items, 0 items made") and await items_for(db_session, ae) == 1
