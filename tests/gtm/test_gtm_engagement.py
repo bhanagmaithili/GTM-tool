@@ -382,3 +382,16 @@ async def test_a_contact_filed_under_another_account_still_counts_on_the_account
     found = await store.deal(db_session, deal, now)
 
     assert [(e.side, e.kind, e.contact_id) for e in found.events] == [("client", "reply", renamed)]
+
+
+async def test_the_people_count_is_everyone_the_people_tab_lists_and_says_who_is_rejected(api, db_session):
+    """Verify, 5 Nov: the overview said "See all 0 people" and opened a People tab of 8, all rejected."""
+    ae = await make_user(db_session, role="ae")
+    account = await make_account(db_session, name="Fitch Solutions", assigned_to_id=ae)
+    await make_prospect(db_session, account, first_name="Rae", prospect_status="rejected")
+    await make_prospect(db_session, account, first_name="Sue", prospect_status="suppressed")
+    await make_prospect(db_session, account, first_name="Kay", prospect_status="ready")
+    await db_session.commit()
+    body = await _get(api, token_for(ae, "ae"), f"/api/v2/accounts/{account}/engagement")
+    assert (body["prospects"], body["rejected"]) == (3, 2)
+    assert [person["name"] for role in body["committee"] for person in role["people"]] == ["Kay Lee"]

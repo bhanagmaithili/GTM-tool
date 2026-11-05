@@ -10,7 +10,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime, timedelta
 
-from sqlalchemy import CompoundSelect, String, column, func, or_, select, table, union
+from sqlalchemy import CompoundSelect, String, column, func, select, table, union
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -75,15 +75,14 @@ def last_touch_subquery(account_column):
     return func.greatest(by_people, by_deals)
 
 
-async def _committee(session: AsyncSession, account_id: uuid.UUID, people: dict[uuid.UUID, service.Tally]) -> tuple[list[CommitteeRole], int]:
+async def _committee(session: AsyncSession, account_id: uuid.UUID, people: dict[uuid.UUID, service.Tally]) -> tuple[list[CommitteeRole], int, int]:
     """The account's prospects under their buying roles, most engaged first: the role Prospecting 1 gave them, else their persona."""
     roles = {p.value: CommitteeRole(persona=p.value, label=p.label, hint=p.hint, people=[]) for p in await options(session, PROSPECT, "persona")}
     for value, (label, hint) in AGENT_ROLES.items():
         roles.setdefault(value, CommitteeRole(persona=value, label=label, hint=hint, people=[]))
     roles.setdefault(UNKNOWN, CommitteeRole(persona=UNKNOWN, label="Unknown", hint=None, people=[]))
-    found = (await session.execute(
-        select(_contacts).where(_contacts.c.company_id == account_id, or_(_contacts.c.prospect_status.is_(None), _contacts.c.prospect_status.not_in(_NOT_IN_COMMITTEE)))
-    )).all()  # fmt: skip
+    everyone = (await session.execute(select(_contacts).where(_contacts.c.company_id == account_id))).all()
+    found = [person for person in everyone if person.prospect_status not in _NOT_IN_COMMITTEE]
     for person in found:
         seen = people.get(person.id, service.Tally())
         roles.get(person.buying_role or person.persona or UNKNOWN, roles[UNKNOWN]).people.append(
@@ -95,7 +94,8 @@ async def _committee(session: AsyncSession, account_id: uuid.UUID, people: dict[
         )
     for role in roles.values():
         role.people.sort(key=lambda member: (-member.responses, -member.rep_touches, member.name))
-    return [role for role in roles.values() if role.people or role.persona in (*REQUIRED_ROLES, UNKNOWN)], len(found)
+    # The count is everyone, as the People tab lists them (Verify, 5 Nov: "See all 0 people" opened a tab of 8 rejected).
+    return [role for role in roles.values() if role.people or role.persona in (*REQUIRED_ROLES, UNKNOWN)], len(everyone), len(everyone) - len(found)
 
 
 async def _relationships(session: AsyncSession, events: list[Event], now: datetime) -> list[Relationship]:
@@ -123,12 +123,13 @@ async def account_engagement(session: AsyncSession, account_id: uuid.UUID) -> Ac
         raise NotFound("This account doesn't exist or was deleted.")
     now = utc_now_naive()
     found = await store.account(session, account_id, now)
-    committee, prospects = await _committee(session, account_id, service.tally(found.events, now))
+    committee, prospects, rejected = await _committee(session, account_id, service.tally(found.events, now))
     return AccountEngagement(
         engagement=await service.detail(session, found, now),
         committee=committee,
         missing_roles=[role.persona for role in committee if role.persona in REQUIRED_ROLES and not role.people],
         prospects=prospects,
+        rejected=rejected,
         untouched=sum(1 for role in committee for member in role.people if not member.rep_touches),
         relationships=await _relationships(session, found.events, now),
     )

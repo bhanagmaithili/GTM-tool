@@ -14,7 +14,10 @@ export interface AccountEngagement {
   engagement: EngagementDetail;
   /** The roles every account needs, an economic buyer and a champion, with nobody in them yet. */
   missing_roles: string[];
+  /** Everyone at the account, as the People tab lists them, rejected people included. */
   prospects: number;
+  /** Of those, the ones rejected or suppressed: they aren't in the committee. */
+  rejected?: number;
   relationships: Relationship[];
   /** Prospects nobody on our side has emailed, called, messaged or met yet. */
   untouched: number;

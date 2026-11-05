@@ -136,7 +136,8 @@ export function Committee({ account, openTab }: { account: { id: string; name: s
           <span className="text-fg-subtle">Nobody on the team has worked it in 90 days</span>
         )}
         <button type="button" className="ml-auto text-xs text-accent hover:underline" onClick={() => openTab("prospects")}>
-          See all {e.prospects} people →
+          See all {e.prospects} {e.prospects === 1 ? "person" : "people"}
+          {e.rejected ? ` (${e.rejected} rejected)` : ""} →
         </button>
       </div>
     </section>
