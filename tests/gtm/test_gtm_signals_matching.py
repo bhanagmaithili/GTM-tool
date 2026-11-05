@@ -295,7 +295,10 @@ async def test_confirmed_links_place_signals_and_become_alternative_names(db_ses
     assert account.alternative_names == ["Coupa"]
     assert (await db_session.get(AccountRecord, dfin, populate_existing=True)).alternative_names == ["Donnelley Financial Solutions (DFIN)"]
 
-    # From now on, a new signal by that name finds Bhavya's account by itself.
-    await sent(db_session, alert(key="c3", company="Coupa Software", person="Mo", person_url="https://www.linkedin.com/in/mo"))
-    newest = await db_session.scalar(select(IntentSignalRecord).where(IntentSignalRecord.signal_key == "c3"))
-    assert (newest.triage, newest.company_id) == (None, coupa)
+    # From now on, a new signal by a saved name finds the account by itself. One another account also goes by still waits for a person.
+    await sent(
+        db_session, alert(key="d2", company="Donnelley Financial Solutions (DFIN)", person="Mo", person_url="https://www.linkedin.com/in/mo"),
+        alert(key="c3", company="Coupa Software", person="Al", person_url="https://www.linkedin.com/in/al"),
+    )  # fmt: skip
+    newest = {row.signal_key: row for row in (await db_session.scalars(select(IntentSignalRecord).where(IntentSignalRecord.signal_key.in_(("d2", "c3"))))).all()}
+    assert (newest["d2"].company_id, newest["c3"].triage, newest["c3"].company_id) == (dfin, "unmatched", None)

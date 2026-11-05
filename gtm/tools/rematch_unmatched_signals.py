@@ -20,8 +20,8 @@ Which: every signal still in Unmatched. Each comes out as one of:
 
 --links FILE: a CSV with signal_company and account_id, the matches a person confirmed (Rakesh's cross-check, 5 Nov). A signal whose
 company is listed goes to that account, ahead of every other rule (two accounts sharing a name included), then comes out as one of the
-outcomes above. --apply also saves the signal's company name on the account as an alternative name, so later signals with that name
-match it by themselves. A row with no account_id is skipped; a link to an account that's gone is reported and not used.
+outcomes above. --apply also saves the signal's company name on the account as an alternative name, which matching treats like the
+account's name, so later signals with that name match it by themselves (unless another account has that name too). A row with no account_id is skipped; a link to an account that's gone is reported and not used.
 
     python -m gtm.tools.rematch_unmatched_signals --dry-run                # the report, changing nothing (the default)
     python -m gtm.tools.rematch_unmatched_signals --links links.csv        # the same, with the confirmed links

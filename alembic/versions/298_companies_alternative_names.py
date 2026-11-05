@@ -5,7 +5,8 @@ Revises: 297
 Create Date: 2026-11-05
 
 companies.alternative_names (JSONB list, nullable, like additional_domains). Filled by the re-match tool's --links on --apply, and read
-by watchtower/accounts_match.py, which matches them after the domain and before the name. No backfill.
+by watchtower/accounts_match.py, which matches them like the account's name, in the shared-name rule too. No backfill; nothing is shown
+on screen, so no What's new.
 """
 import sqlalchemy as sa
 from alembic import op

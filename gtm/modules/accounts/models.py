@@ -20,7 +20,7 @@ class AccountRecord(Base):
     name: Mapped[str] = mapped_column(String)
     domain: Mapped[str] = mapped_column(String)
     additional_domains: Mapped[list[str] | None] = mapped_column(JSONB)
-    # Other names signals call it by, confirmed by a person (the re-match tool's --links): matched before the name (watchtower/accounts_match.py).
+    # Other names signals call it by, confirmed by a person (the re-match tool's --links): matched like its name (watchtower/accounts_match.py).
     alternative_names: Mapped[list[str] | None] = mapped_column(JSONB)
 
     industry: Mapped[str | None] = mapped_column(String)
