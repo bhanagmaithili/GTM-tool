@@ -11,7 +11,16 @@ import { reportError } from "./useRefreshSourcing";
 
 const PAGE = 50;
 const MOTIONS: Record<string, string> = { M1: "M1 Enterprise", M2: "M2 Mid-market & SMB", M4: "M4 Support automation" };
-const REASONS: Record<string, string> = { not_a_fit: "Not a fit", review_later: "Review later", duplicate: "Duplicate", other: "Other" };
+const REASONS: Record<string, string> = {
+  not_a_fit: "Not a fit",
+  review_later: "Review later",
+  duplicate: "Duplicate",
+  agency_low_fit: "Agency, low fit",
+  routed_to_partnerships: "Routed to Partnerships",
+  other: "Other",
+};
+// Partner sourcing has these now: they're reviewed there, not un-ignored here.
+const WITH_PARTNERSHIPS = "routed_to_partnerships";
 type Params = ListIgnoredSourcedAccountsParams;
 const COMES_BACK: Record<NonNullable<Params["comes_back"]>, string> = { passed: "Date passed", soon: "Within 30 days", later: "Later", never: "Never" };
 const SORTS: Record<ListIgnoredSourcedAccountsSort, string> = { comes_back: "Comes back soonest", recent: "Recently ignored", company: "Company" };
@@ -98,24 +107,27 @@ export function IgnoredAccounts() {
     {
       id: "actions",
       header: "",
-      cell: ({ row: { original: row, index } }) => (
-        <Button
-          size="sm"
-          variant="secondary"
-          data-tour={`ignored-unignore-${index}`}
-          onClick={(event) => {
-            event.stopPropagation();
-            setRestoring([row]);
-          }}
-        >
-          Un-ignore
-        </Button>
-      ),
+      cell: ({ row: { original: row, index } }) =>
+        row.reason === WITH_PARTNERSHIPS ? (
+          <span className="text-xs whitespace-nowrap text-fg-muted">In Partner sourcing</span>
+        ) : (
+          <Button
+            size="sm"
+            variant="secondary"
+            data-tour={`ignored-unignore-${index}`}
+            onClick={(event) => {
+              event.stopPropagation();
+              setRestoring([row]);
+            }}
+          >
+            Un-ignore
+          </Button>
+        ),
     },
   ];
 
   const counts = page?.counts;
-  const chosen = (rows ?? []).filter((row) => selected.has(row.id));
+  const chosen = (rows ?? []).filter((row) => selected.has(row.id) && row.reason !== WITH_PARTNERSHIPS);
   return (
     <>
       <Toolbar className="flex-wrap gap-2 px-4 md:px-6" data-tour="ignored-filters">

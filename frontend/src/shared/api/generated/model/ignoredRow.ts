@@ -22,7 +22,7 @@ export interface IgnoredRow {
   /** The latest written note on its thread: usually why it was set aside. */
   note?: IgnoredRowNote;
   note_by?: IgnoredRowNoteBy;
-  /** not_a_fit, review_later, duplicate or other. */
+  /** not_a_fit, review_later, duplicate, agency_low_fit, routed_to_partnerships, or other (anything else, or none). */
   reason: string;
   /** When it comes back to research by itself; none for duplicate and other. */
   review_after?: IgnoredRowReviewAfter;

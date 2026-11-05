@@ -10,7 +10,7 @@ import type { ListIgnoredSourcedAccountsSort } from './listIgnoredSourcedAccount
 export type ListIgnoredSourcedAccountsParams = {
 section: ListIgnoredSourcedAccountsSection;
 motion?: 'M1' | 'M2' | 'M3' | 'M4' | 'M5' | null;
-reason?: 'not_a_fit' | 'review_later' | 'duplicate' | 'other' | null;
+reason?: 'not_a_fit' | 'review_later' | 'duplicate' | 'agency_low_fit' | 'routed_to_partnerships' | 'other' | null;
 comes_back?: 'passed' | 'soon' | 'later' | 'never' | null;
 by?: string | null;
 q?: string | null;

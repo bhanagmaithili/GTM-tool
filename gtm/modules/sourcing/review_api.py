@@ -11,7 +11,7 @@ from gtm.modules.sourcing import ignored, review
 from gtm.modules.sourcing.ignored_schemas import IgnoredPage, UnignoreAccounts
 from gtm.modules.sourcing.models import CommentAudioRecord, ReviewCommentRecord, SourcingAccountRecord
 from gtm.modules.sourcing.schemas import AccountIds, CommentOnAccounts, IgnoreAccounts, ReviewResult, SkippedAccount
-from gtm.modules.sourcing.vocabulary import REVIEW_CAPABILITY, IgnoreReason, Motion, Section, may_review
+from gtm.modules.sourcing.vocabulary import REVIEW_CAPABILITY, Motion, Section, may_review
 from gtm.platform import workspace
 from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.db import DbSession
@@ -52,7 +52,7 @@ async def ignore_sourced_accounts(body: IgnoreAccounts, session: DbSession, acto
 
 @router.get("/ignored", response_model=IgnoredPage)
 async def list_ignored_sourced_accounts(
-    section: Section, session: DbSession, actor: CurrentActor, paging: Paging, motion: Motion | None = None, reason: IgnoreReason | None = None,
+    section: Section, session: DbSession, actor: CurrentActor, paging: Paging, motion: Motion | None = None, reason: ignored.IgnoredReason | None = None,
     comes_back: ignored.ComesBack | None = None, by: uuid.UUID | None = None, q: str | None = None, sort: ignored.IgnoredSort = "comes_back",
 ) -> IgnoredPage:  # fmt: skip
     """Account Research's Ignored view: every ignored or set-aside account in the section, across the motions."""
