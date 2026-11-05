@@ -5,8 +5,9 @@ Revises: 294
 Create Date: 2026-11-05
 
 users.takes_new_accounts (default on): off means no new-account suggestion picks them (sourcing/owner_suggestions.py,
-accounts/suggest.py). What they own stays theirs. Rakesh asked for it off for Yashveer Singh only, matched by his user record: one
-row by name, and nothing if the name matches none or several. His role and active status are unchanged. Plus a What's new row.
+accounts/suggest.py). What they own stays theirs. Rakesh asked for it off for Yashveer Singh only, matched by his user record: his id,
+which Data read from production on 5 Nov (the one user named Yashveer Singh); nothing elsewhere. His role and active status are
+unchanged. Plus a What's new row. The downgrade drops the column, and his setting with it.
 """
 import json
 import uuid
@@ -21,7 +22,7 @@ branch_labels = None
 depends_on = None
 
 VERSION = "v4.40-takes-new"
-_NAME = "yashveer singh"
+_YASHVEER = "b40b4ed3-4f42-4b3e-bd25-bf14e05beae2"
 _ADMIN = (
     "Settings > Team has a New accounts switch for each AE and SDR, on unless you turn it off. Someone with it off is never suggested "
     "for a new account in the Account Backlog, Signals or Older accounts, while what they own stays theirs. Yashveer's is off. "
@@ -35,8 +36,8 @@ def upgrade() -> None:
     op.add_column("users", sa.Column("takes_new_accounts", sa.Boolean(), nullable=False, server_default=sa.true()))
     bind = op.get_bind()
     bind.execute(
-        sa.text("UPDATE users SET takes_new_accounts = false WHERE lower(trim(name)) = :name AND (SELECT count(*) FROM users WHERE lower(trim(name)) = :name) = 1"),
-        {"name": _NAME},
+        sa.text("UPDATE users SET takes_new_accounts = false WHERE id = CAST(:id AS uuid)"),
+        {"id": _YASHVEER},
     )
     bind.execute(
         sa.text(
