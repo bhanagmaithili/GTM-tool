@@ -1,7 +1,7 @@
 """What's new: Sales Navigator account alerts (a company posted, or is preparing for growth) reach the account's owners (Rakesh, 5 Nov).
 
 Revision ID: 306
-Revises: 298
+Revises: 301
 Create Date: 2026-11-06
 
 No schema change: a What's new row only. The rule is watchtower/account_alerts.py.
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "306"
-down_revision = "298"
+down_revision = "301"
 branch_labels = None
 depends_on = None
 

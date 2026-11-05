@@ -1,7 +1,7 @@
 """What's new: Account Research's Ignored tab, every ignored or set-aside account across the motions, with Un-ignore (Annie's card, P1 5 Nov).
 
 Revision ID: 302
-Revises: 298
+Revises: 300
 Create Date: 2026-11-06
 
 No schema change: a What's new row only. The view is sourcing/ignored.py.
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "302"
-down_revision = "298"
+down_revision = "300"
 branch_labels = None
 depends_on = None
 

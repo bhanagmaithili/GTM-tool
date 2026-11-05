@@ -1,7 +1,7 @@
 """What's new: My day asks an AE to move a deal whose demo was held while it's still in Demo scheduled (P1 "MEDDPICC nudges", 5 Nov).
 
 Revision ID: 301
-Revises: 298
+Revises: 305
 Create Date: 2026-11-05
 
 No schema change: a What's new row only. The ask is gtm/modules/dealcycle/views.py's _move_asks; Not yet is a preference.
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "301"
-down_revision = "298"
+down_revision = "305"
 branch_labels = None
 depends_on = None
 
