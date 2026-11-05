@@ -302,3 +302,58 @@ async def test_confirmed_links_place_signals_and_become_alternative_names(db_ses
     )  # fmt: skip
     newest = {row.signal_key: row for row in (await db_session.scalars(select(IntentSignalRecord).where(IntentSignalRecord.signal_key.in_(("d2", "c3"))))).all()}
     assert (newest["d2"].company_id, newest["c3"].triage, newest["c3"].company_id) == (dfin, "unmatched", None)
+
+
+def account_alert(**fields: Any) -> IncomingSignal:
+    """As Sales Navigator sends an account-level alert: the company where the person goes, a /sales/company/ address, no company."""
+    return alert(**{"type": "other", "salesnav_type": "ACCOUNT_SHARED_UPDATE", "kind": "alert", "person": "Aareon Group", "person_url": None, "company": None,
+                    "company_url": "https://www.linkedin.com/sales/company/66703", "headline": "Aareon Group posted a new photo.", **fields})  # fmt: skip
+
+
+def test_an_account_alerts_company_comes_from_its_person_or_headline():
+    from gtm.modules.watchtower.account_alerts import as_account_alert, company_named
+
+    suggested = as_account_alert(account_alert(person="Suggested account: Cornerstone OnDemand", salesnav_type="ACCOUNT_PREPARING_FOR_GROWTH"))
+    assert (suggested.company, suggested.person, suggested.person_url) == ("Cornerstone OnDemand", None, None)
+    assert company_named(None, "Suggested account: Cornerstone OnDemand is preparing for growth, job openings have accelerated.") == "Cornerstone OnDemand"
+    assert company_named("", "Tipalti posted an update.") == "Tipalti"
+    lead = alert(salesnav_type="LEAD_SHARED_UPDATE", company=None)
+    assert as_account_alert(lead) is lead  # a person's alert is left as it came
+
+
+async def test_an_account_alert_goes_to_the_account_it_names(db_session):
+    ae = await make_user(db_session, role="ae")
+    account = await make_account(db_session, name="Aareon Group", domain="aareon.com", assigned_to_id=ae)
+
+    await sent(db_session, account_alert(key="aa1"), account_alert(key="cs1", person="Suggested account: Cornerstone OnDemand", headline="Suggested account: Cornerstone OnDemand is preparing for growth."))
+
+    rows = {row.signal_key: row for row in (await db_session.scalars(select(IntentSignalRecord).execution_options(populate_existing=True))).all()}
+    assert (rows["aa1"].triage, rows["aa1"].company_id, rows["aa1"].company_name, rows["aa1"].person) == (None, account, "Aareon Group", None)
+    assert (rows["cs1"].triage, rows["cs1"].company_name, rows["cs1"].person) == ("unmatched", "Cornerstone OnDemand", None)  # not in the CRM: waits, named right
+    [task] = await nudge_tasks(db_session, account)
+    assert task.title == "Aareon Group has news on LinkedIn. Reach out while it's fresh."
+
+
+async def test_the_refile_tool_files_waiting_account_alerts_only_when_applied(db_session):
+    from gtm.tools import refile_account_alerts as refile
+
+    ae = await make_user(db_session, role="ae", name="Bhavya")
+    account = await make_account(db_session, name="ECI Software Solutions", domain="ecisolutions.com", assigned_to_id=ae)
+    await sent(db_session, account_alert(key="e1", person="ECI Software Solutions", headline="ECI Software Solutions posted a new photo."),
+               alert(key="l1", salesnav_type="LEAD_SHARED_UPDATE", company=None, person="Adam Berry", person_url="https://www.linkedin.com/in/adam"))  # fmt: skip
+    # As they came in before the rule: the company in the person field, nothing matched.
+    await db_session.execute(update(IntentSignalRecord).values(triage="unmatched", company_id=None, domain=None, company_name=None))
+    await db_session.execute(update(IntentSignalRecord).where(IntentSignalRecord.signal_key == "e1").values(person="ECI Software Solutions"))
+    await db_session.commit()
+
+    lines = await refile.run(db_session, apply_it=False)
+    assert lines[0] == "Account alerts waiting in Unmatched (dry run, nothing changed): 1 of 2"
+    assert "    ECI Software Solutions → ECI Software Solutions: to owners (ECI Software Solutions)" in lines and "  to owners: 1" in lines
+    await db_session.rollback()
+    assert (await db_session.scalar(select(IntentSignalRecord).where(IntentSignalRecord.signal_key == "e1"))).person == "ECI Software Solutions"
+
+    await refile.run(db_session, apply_it=True)
+
+    rows = {row.signal_key: row for row in (await db_session.scalars(select(IntentSignalRecord).execution_options(populate_existing=True))).all()}
+    assert (rows["e1"].triage, rows["e1"].company_id, rows["e1"].company_name, rows["e1"].person) == (None, account, "ECI Software Solutions", None)
+    assert (rows["l1"].triage, rows["l1"].person) == ("unmatched", "Adam Berry")  # a person's alert is left alone
