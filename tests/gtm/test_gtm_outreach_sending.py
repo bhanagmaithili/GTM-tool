@@ -182,7 +182,7 @@ async def test_connecting_keeps_the_token_sealed_and_a_link_works_once(db_sessio
     target = await inboxes.finish_connect(db_session, gmail, "code", state, None, None, moment())
     assert target.endswith("/settings/inboxes?outreach_inbox=connected&email=ada%40trybeacon.co")
     inbox, = await inboxes_of(db_session, rep)
-    assert inbox.status == "warming" and inbox.domain == "trybeacon.co" and inbox.signature == "Ada Rep\nBeacon" and inbox.history_id == "100"
+    assert inbox.status == "active" and inbox.domain == "trybeacon.co" and inbox.signature == "Ada Rep\nBeacon" and inbox.history_id == "100"
     assert inbox.oauth_refresh_token != "refresh-1" and inbox.oauth_refresh_token.startswith("fernet:") and unseal(inbox.oauth_refresh_token) == "refresh-1"
     assert "outreach_inbox=expired" in await inboxes.finish_connect(db_session, gmail, "code", state, None, None, moment())
     view = (await inboxes.overview(db_session, rep, moment())).inboxes[0]
@@ -202,14 +202,16 @@ async def test_an_inbox_on_an_already_warmed_domain_sends_from_today_and_still_r
     assert inbox_limits.cap_today(inbox, outreach, moment()) == outreach["ramp_week_1"]  # The normal ramp, from today.
 
 
-async def test_an_inbox_on_any_other_domain_still_warms_up_and_one_already_connected_is_left_alone(db_session, gmail):
+async def test_every_outreach_domain_counts_as_warmed_and_one_already_connected_is_left_alone(db_session, gmail):
+    """Rakesh, 4 Nov: "assume all the outreach domains are already warmed". A settings row that never saved a warmed list counts too."""
     rep = await rep_actor(db_session, inboxes=0)
-    outreach = outreach_settings(await engine.settings(db_session))
+    outreach = {key: value for key, value in outreach_settings(await engine.settings(db_session)).items() if key != "warmed_domains"}
     await _store(db_session, rep, {"outreach": {**outreach, "domains": ["trybeacon.co", "beaconli.com"]}})
     url, _ = await inboxes.start_connect(db_session, rep, gmail, moment())
     await inboxes.finish_connect(db_session, gmail, "code", url.rpartition("=")[2], None, None, moment())
     inbox, = await inboxes_of(db_session, rep)
-    assert inbox.status == "warming" and inbox.warmup_waived_at is None
+    assert inbox.status == "active" and inbox.warmup_waived_at == moment()  # trybeacon.co was never on the old warmed list
+    assert inbox_limits.cap_today(inbox, outreach_settings(await engine.settings(db_session)), moment()) == outreach["ramp_week_1"]  # still ramps
     other = await rep_actor(db_session, inboxes=0)
     await make_inbox(db_session, other, "bo@beaconli.com")
     gmail.address = "bo@beaconli.com"

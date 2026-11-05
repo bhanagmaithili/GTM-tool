@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.outreach import inbox_limits as limits
 from gtm.modules.outreach.alias_schemas import FromChoice
 from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord
-from gtm.modules.outreach.vocabulary import EMAIL_CHANNELS, INBOX_ACTIVE, INBOX_DISCONNECTED, REPLY_EMAIL
+from gtm.modules.outreach.vocabulary import EMAIL_CHANNELS, INBOX_ACTIVE, NOT_IN_USE, REPLY_EMAIL
 from gtm.modules.sequences import engine
 from gtm.modules.sequences.models import EnrollmentRecord
 from gtm.modules.sequences.vocabulary import outreach_settings
@@ -30,7 +30,7 @@ async def choices(session: AsyncSession, drafts: list[tuple[OutreachDraftRecord,
     if not open_ones:
         return {}
     senders = {enrollment.sender_id for _, enrollment in open_ones}
-    rows = (await session.scalars(select(_i).where(_i.user_id.in_(senders), _i.status != INBOX_DISCONNECTED).order_by(_i.email))).all()
+    rows = (await session.scalars(select(_i).where(_i.user_id.in_(senders), _i.status.not_in(NOT_IN_USE)).order_by(_i.email))).all()
     aliases = [inbox for inbox in rows if limits.is_alias(inbox)]
     conf = await engine.settings(session)
     outreach, today = outreach_settings(conf), limits.today_of(conf, now)

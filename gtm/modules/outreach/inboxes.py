@@ -17,7 +17,7 @@ from gtm.modules.outreach import inbox_limits as limits, own_mailbox
 from gtm.modules.outreach.models import InboxConnectRecord, OutreachInboxRecord
 from gtm.modules.outreach.schemas import InboxChange, InboxesOverview, InboxSignature, InboxView, TestMailSent
 from gtm.modules.outreach.settings import PROTECTED_DOMAIN
-from gtm.modules.outreach.vocabulary import INBOX_ACTIVE, INBOX_DISCONNECTED, INBOX_PAUSED, INBOX_WARMING
+from gtm.modules.outreach.vocabulary import INBOX_ACTIVE, INBOX_DISCONNECTED, INBOX_PAUSED, INBOX_WARMING, NOT_IN_USE
 from gtm.modules.sequences import engine
 from gtm.modules.sequences.vocabulary import outreach_settings
 from gtm.modules.sourcing.names import root_domain
@@ -93,17 +93,17 @@ async def overview(session: AsyncSession, actor: Actor, now: datetime) -> Inboxe
     if not actor.is_admin:
         query = query.where(_i.user_id == actor.user_id)
     rows = (await session.execute(query)).all()
-    mine = sum(1 for inbox, _ in rows if inbox.user_id == actor.user_id and inbox.status != INBOX_DISCONNECTED)
+    mine = sum(1 for inbox, _ in rows if inbox.user_id == actor.user_id and inbox.status not in NOT_IN_USE)
     mains = await own_mailbox.main_addresses(session, [inbox.user_id for inbox, _ in rows if limits.is_alias(inbox)])
     return InboxesOverview(
-        connect_blocked=blocked_reason(actor, outreach, mine), max_inboxes=int(outreach["inboxes_per_rep"]), default_cap=int(outreach["inbox_cap"]), domains=list(outreach["domains"]), warmed_domains=list(outreach.get("warmed_domains") or []), is_admin=actor.is_admin, inboxes=[_view(inbox, owner, actor, outreach, now, today, mains) for inbox, owner in rows],
+        connect_blocked=blocked_reason(actor, outreach, mine), max_inboxes=int(outreach["inboxes_per_rep"]), default_cap=int(outreach["inbox_cap"]), domains=list(outreach["domains"]), warmed_domains=list(outreach.get("domains") or []), is_admin=actor.is_admin, inboxes=[_view(inbox, owner, actor, outreach, now, today, mains) for inbox, owner in rows],
     )  # fmt: skip
 
 
 async def start_connect(session: AsyncSession, actor: Actor, gmail: Gmail, now: datetime) -> tuple[str, str | None]:
     """The consent link, and what to put in the browser's cookie. The state is random and kept only as a digest, so it can be used once and only by this click."""
     conf = await engine.settings(session)
-    mine = await session.scalar(select(func.count()).select_from(_i).where(_i.user_id == actor.user_id, _i.status != INBOX_DISCONNECTED)) or 0
+    mine = await session.scalar(select(func.count()).select_from(_i).where(_i.user_id == actor.user_id, _i.status.not_in(NOT_IN_USE))) or 0
     if reason := blocked_reason(actor, outreach_settings(conf), mine):
         raise Conflict(reason)
     await session.execute(delete(_c).where(_c.created_at < now - STATE_TTL))
@@ -147,7 +147,7 @@ async def finish_connect(session: AsyncSession, gmail: Gmail, code: str | None, 
     inbox = await session.scalar(select(_i).where(func.lower(_i.email) == email))
     if inbox is not None and inbox.user_id != row.user_id:
         return _back(outreach_inbox="taken")
-    mine = await session.scalar(select(func.count()).select_from(_i).where(_i.user_id == row.user_id, _i.status != INBOX_DISCONNECTED, func.lower(_i.email) != email)) or 0
+    mine = await session.scalar(select(func.count()).select_from(_i).where(_i.user_id == row.user_id, _i.status.not_in(NOT_IN_USE), func.lower(_i.email) != email)) or 0
     if mine >= int(outreach["inboxes_per_rep"]):
         return _back(outreach_inbox="limit")
     # Google only hands out a refresh token with fresh consent. Reconnecting without one keeps nothing working.
@@ -173,7 +173,9 @@ async def finish_connect(session: AsyncSession, gmail: Gmail, code: str | None, 
 
 
 def already_warmed(domain: str, outreach: dict[str, Any]) -> bool:
-    listed = {str(item).lower() for item in outreach.get("warmed_domains") or []}
+    """Every outreach domain counts as warmed (Rakesh, 4 Nov: "assume all the outreach domains are already warmed"): a new inbox or
+    alias on one sends from day one, and still climbs the ramp to its cap."""
+    listed = {str(item).lower() for item in outreach.get("domains") or []}
     return domain.lower() in listed or (root_domain(domain) or "") in listed
 
 

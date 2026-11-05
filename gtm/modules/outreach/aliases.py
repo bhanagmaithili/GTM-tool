@@ -19,7 +19,7 @@ from gtm.modules.outreach.inboxes import already_warmed, blocked_reason, overvie
 from gtm.modules.outreach.models import OutreachInboxRecord
 from gtm.modules.outreach.schemas import InboxesOverview
 from gtm.modules.outreach.settings import PROTECTED_DOMAIN
-from gtm.modules.outreach.vocabulary import INBOX_ACTIVE, INBOX_DISCONNECTED, INBOX_PAUSED, INBOX_WARMING
+from gtm.modules.outreach.vocabulary import INBOX_ACTIVE, INBOX_DISCONNECTED, INBOX_FOUND, INBOX_PAUSED, INBOX_WARMING, NOT_IN_USE
 from gtm.modules.sequences import engine
 from gtm.modules.sequences.vocabulary import outreach_settings
 from gtm.modules.sourcing.names import root_domain
@@ -60,7 +60,7 @@ def _why_not(address: str, verified: bool, primary: bool, main: str, listed: set
 
 
 async def _mine(session: AsyncSession, user_id: uuid.UUID) -> int:
-    return await session.scalar(select(func.count()).select_from(_i).where(_i.user_id == user_id, _i.status != INBOX_DISCONNECTED)) or 0
+    return await session.scalar(select(func.count()).select_from(_i).where(_i.user_id == user_id, _i.status.not_in(NOT_IN_USE))) or 0
 
 
 async def _read(session: AsyncSession, actor: Actor, gmail: Gmail, now: datetime) -> tuple[AliasOptions, dict[str, dict[str, Any]], main_mailbox.MainMailbox | None]:
@@ -85,7 +85,8 @@ async def _read(session: AsyncSession, actor: Actor, gmail: Gmail, now: datetime
         raise Unprocessable(str(error)) from None
     await session.commit()
     listed = {str(item).lower() for item in outreach["domains"]}
-    taken = {email.lower() for email in (await session.scalars(select(_i.email).where(_i.status != INBOX_DISCONNECTED))).all()}
+    # One found for this rep is theirs to turn on, not taken.
+    taken = {email.lower() for email in (await session.scalars(select(_i.email).where(_i.status != INBOX_DISCONNECTED, ~((_i.user_id == actor.user_id) & (_i.status == INBOX_FOUND))))).all()}
     options, by_address = [], {}
     for item in found:
         address = str(item.get("sendAsEmail") or "").strip().lower()
@@ -121,11 +122,14 @@ async def add(session: AsyncSession, actor: Actor, gmail: Gmail, address: str, n
     outreach = outreach_settings(await engine.settings(session))
     domain = address.rpartition("@")[2]
     inbox = await session.scalar(select(_i).where(func.lower(_i.email) == address, _i.user_id == actor.user_id))
-    if inbox is None:
-        inbox = _i(id=uuid.uuid4(), user_id=actor.user_id, email=address, domain=domain, status=INBOX_WARMING, warmup_started_at=now, created_at=now, scopes=[])
+    if inbox is None or inbox.status == INBOX_FOUND:
+        # New, or found in Gmail and turned on now: its warm-up (if any) starts from this click.
+        if inbox is None:
+            inbox = _i(id=uuid.uuid4(), user_id=actor.user_id, email=address, domain=domain, created_at=now, scopes=[])
+            session.add(inbox)
+        inbox.status, inbox.warmup_started_at, inbox.warmup_waived_at = INBOX_WARMING, now, None
         if already_warmed(domain, outreach):
             inbox.status, inbox.warmup_waived_at = INBOX_ACTIVE, now
-        session.add(inbox)
     else:
         # Added again after a disconnect: a pause stays until an admin lifts it.
         inbox.status = INBOX_PAUSED if inbox.paused_reason else INBOX_ACTIVE if now >= limits.ready_from(inbox) else INBOX_WARMING

@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.integrations.gmail import MailMessage
 from gtm.modules.outreach import inbox_sync
 from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord
-from gtm.modules.outreach.vocabulary import INBOX_DISCONNECTED
+from gtm.modules.outreach.vocabulary import NOT_IN_USE
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences import engine, inbound
 
@@ -51,7 +51,7 @@ async def _by_sender(session: AsyncSession, aliases: dict[uuid.UUID, _i], sender
 
 async def route(session: AsyncSession, user_id: uuid.UUID, message: MailMessage) -> _i | None:
     """Which of this person's aliases the message belongs to, if any."""
-    rows = (await session.scalars(select(_i).where(_i.user_id == user_id, _i.kind == "alias", _i.status != INBOX_DISCONNECTED))).all()
+    rows = (await session.scalars(select(_i).where(_i.user_id == user_id, _i.kind == "alias", _i.status.not_in(NOT_IN_USE)))).all()
     if not rows:
         return None
     aliases = {row.id: row for row in rows}

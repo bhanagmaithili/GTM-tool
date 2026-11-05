@@ -13,6 +13,7 @@ celery_app = Celery(
         "app.tasks.tldv_sync",
         "app.tasks.personal_email_sync",
         "app.tasks.deal_documents",
+        "app.tasks.outreach_aliases",
         "app.tasks.alert_rules",
         "app.tasks.meeting_outcomes",
         "app.tasks.account_upkeep",
@@ -115,6 +116,11 @@ celery_app.conf.update(
         "offload-old-deal-email-attachments": {
             "task": "app.tasks.deal_documents.offload_old_email_attachments",
             "schedule": crontab(hour=3, minute=45),
+        },
+        # Reps' Gmail aliases on outreach domains, listed as found until the rep turns one on (gtm.modules.outreach.alias_find).
+        "find-outreach-aliases-daily": {
+            "task": "app.tasks.outreach_aliases.find_aliases",
+            "schedule": crontab(hour=3, minute=15),
         },
         "purge-expired-zippy-documents": {
             "task": "app.tasks.zippy_documents.purge_expired_zippy_documents",
