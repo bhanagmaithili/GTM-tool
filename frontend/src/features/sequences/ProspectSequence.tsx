@@ -64,7 +64,7 @@ export function ProspectSequence({ prospect, now, onCallStep, onTouchStep }: Pro
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed border-line px-4 py-3 text-sm">
             <span className="text-fg-muted">
-              {o.blocked ? "They can't join a sequence." : o.can_enroll ? "Not in a sequence right now." : "Not in a sequence. Their SDR, AE or an admin can add them."}
+              {o.blocked ? `They can't join a sequence. ${o.blocked}` : o.can_enroll ? "Not in a sequence right now." : "Not in a sequence. Their SDR, AE or an admin can add them."}
             </span>
             {o.can_enroll ? (
               <Button size="sm" variant="primary" onClick={() => setEnrolling(true)}>

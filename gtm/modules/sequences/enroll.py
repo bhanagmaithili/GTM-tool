@@ -18,7 +18,7 @@ from gtm.modules.outreach import capacity
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences import engine, rules, timing
 from gtm.modules.sequences.models import EnrollmentRecord, SequenceRecord, StepRecord
-from gtm.modules.sequences.schemas import EnrollCheck, EnrollIn, EnrollResult
+from gtm.modules.sequences.schemas import EnrollCheck, EnrollIn, EnrollResult, LeftOut
 from gtm.modules.sequences.service import closed_to_new, get
 from gtm.platform import access_log
 from gtm.platform.auth import Actor
@@ -48,6 +48,12 @@ async def check(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, pro
                                emails=emails, settings=conf, send_as=send_as, reviewed=sequence.reviewed, everyone=everyone, role=actor.role, overriding=overriding)  # fmt: skip
     return [EnrollCheck(prospect_id=c.prospect_id, name=c.name, ok=c.ok, reason=c.reason, note=c.note, blockers=c.blockers, also=c.also,
                         can_override=c.can_override and not actor.impersonated_by, overridden=c.overridden) for c in found]  # fmt: skip
+
+
+async def left_out(session: AsyncSession, prospect_ids: list[uuid.UUID]) -> list[LeftOut]:
+    """Who can never join any sequence (rules.never), before one is picked: a finance title, or an account that's gone."""
+    rows = (await session.execute(select(ProspectRecord, AccountRecord).outerjoin(AccountRecord, AccountRecord.id == ProspectRecord.company_id).where(ProspectRecord.id.in_(prospect_ids)))).all()
+    return [LeftOut(prospect_id=contact.id, name=" ".join(p for p in (contact.first_name, contact.last_name) if p) or contact.email or "Prospect", reason=reason) for contact, account in rows if (reason := rules.never(contact, account))]
 
 
 async def _record_override(session: AsyncSession, actor: Actor, sequence: SequenceRecord, enrollment: EnrollmentRecord, item: EnrollCheck, why: str) -> None:

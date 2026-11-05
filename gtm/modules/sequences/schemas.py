@@ -146,6 +146,18 @@ class EnrollCheckIn(BaseModel):
     everyone: bool = Field(False, description="Everyone at an account at once: people on its open deals stay out, so a campaign never cuts across a live conversation.")
 
 
+class LeftOutIn(BaseModel):
+    prospect_ids: list[uuid.UUID] = Field(min_length=1, max_length=500)
+
+
+class LeftOut(BaseModel):
+    """Someone nobody can add to any sequence, shown before a sequence is picked."""
+
+    prospect_id: uuid.UUID
+    name: str
+    reason: str
+
+
 class EnrollCheck(BaseModel):
     prospect_id: uuid.UUID
     name: str

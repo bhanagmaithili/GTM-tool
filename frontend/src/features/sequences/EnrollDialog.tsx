@@ -3,7 +3,7 @@ import { X } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 
 import { listProspects } from "@/shared/api/generated/prospects/prospects";
-import { useCheckEnrollment, useEnrollPeople, useListSequences } from "@/shared/api/generated/sequences/sequences";
+import { enrollLeftOut, useCheckEnrollment, useEnrollPeople, useListSequences } from "@/shared/api/generated/sequences/sequences";
 import { isApiError } from "@/shared/api/http";
 import { useDebounced } from "@/shared/lib/useDebounced";
 import { useMe } from "@/shared/session/me";
@@ -64,6 +64,8 @@ export function EnrollDialog({ sequence, prospectIds, resolve, account, onClose,
     retry: false,
   });
   const ids = prospectIds ?? (picking ? picked.map((p) => p.id) : loaded.data);
+  // Who no sequence can take (a finance title, a deleted account), listed before one is picked (5 Nov 2026).
+  const leftOut = useQuery({ queryKey: ["enroll-left-out", ids?.join(",")], queryFn: () => enrollLeftOut({ prospect_ids: ids ?? [] }), enabled: Boolean(ids?.length && ids.length <= MAX), staleTime: 60_000 });
   const sequences = useListSequences(undefined, { query: { enabled: !sequence, staleTime: 60_000 } });
   const live = (sequences.data ?? []).filter((s) => s.status === "active" && s.version);
   const chosenSequence = sequence ?? live.find((s) => s.id === sequenceId);
@@ -160,6 +162,18 @@ export function EnrollDialog({ sequence, prospectIds, resolve, account, onClose,
         ) : null}
         {loaded.isError ? <p className="text-danger">Couldn&apos;t read who&apos;s selected. Close this and try again.</p> : null}
         {ids && ids.length > MAX ? <p className="text-danger">Add at most {MAX} at a time; narrow the list first.</p> : null}
+        {!fresh && leftOut.data?.length ? (
+          <div className="flex flex-col gap-1" data-tour="enroll-left-out">
+            <p className="text-fg">Left out, whichever sequence you pick:</p>
+            <ul className="flex flex-col gap-0.5 text-xs text-fg-muted">
+              {leftOut.data.map((row) => (
+                <li key={row.prospect_id}>
+                  {row.name}: {row.reason}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
         {checking && !fresh ? (
           <p className="flex items-center gap-2 text-fg-muted">
             <Spinner className="size-3.5" /> Checking who can join…

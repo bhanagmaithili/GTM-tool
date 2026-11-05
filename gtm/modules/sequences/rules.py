@@ -53,6 +53,12 @@ COOLDOWN = "cooldown"
 ACCOUNT_DND = "dnd"
 # Beacon doesn't target finance (Rakesh, 5 Nov 2026): nobody can add them, automatically or past an override.
 FINANCE = "Finance titles aren't targeted."
+GONE = "Their account was deleted."
+
+
+def never(contact: Any, account: Any) -> str | None:
+    """Why nobody can ever add this person to a campaign, past any override: a finance title, or an account that's gone."""
+    return FINANCE if is_finance_title(contact.title) else GONE if gone.is_gone(account) else None
 
 
 def contact_stop(row: Any) -> str | None:
@@ -316,10 +322,8 @@ async def checks(session: AsyncSession, *, actor_id: uuid.UUID, is_admin: bool, 
             reason = {"do_not_contact": "Marked do not contact.", "unsubscribed": "Opted out of email.", "bounced": "Their email bounced.",
                       "meeting_booked": "A meeting is already booked.", "not_interested": "Marked not interested.",
                       "replied": "They've already replied."}[stop]  # fmt: skip
-        elif is_finance_title(contact.title):
-            reason = FINANCE
-        elif gone.is_gone(account):
-            reason = "Their account was deleted."
+        elif lasting := never(contact, account):
+            reason = lasting
         elif emails and not (contact.email or "").strip():
             reason = "No email address, and this sequence sends email."
         elif (contact.instantly_status or "").lower() == "pushed":

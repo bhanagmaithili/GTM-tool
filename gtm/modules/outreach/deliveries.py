@@ -50,10 +50,20 @@ async def _latest_items(session: AsyncSession, draft_ids: list[uuid.UUID]) -> di
     return {row.draft_id: row for row in rows}
 
 
+SEND_NOW_CODES = ("send_now", "send_now_after_hours")
+CANCELLED = "Cancelled: nothing was sent."
+
+
 def _reason(draft: OutreachDraftRecord, state: str) -> str | None:
     if state == delivery.BOUNCED:
         return "Bounced. Validate the email before trying again."
-    return fit_hold.current(draft.reason_text) or (draft.send_note if state in (delivery.QUEUED, delivery.RETRYING) else None) or (draft.error if state == delivery.NEEDS_YOU else None)
+    # One state per row (5 Nov 2026): a step that's over says only how it ended, and "Going now" needs a Send now still standing.
+    if state == delivery.SKIPPED:
+        return draft.reason_text if draft.delivery_state == delivery.SKIPPED else CANCELLED if draft.status == "discarded" else None
+    stored = fit_hold.current(draft.reason_text)
+    if draft.reason_code in SEND_NOW_CODES and draft.send_now_at is None and state not in (delivery.SENT, delivery.DONE_BY_HAND):
+        stored = None
+    return stored or (draft.send_note if state in (delivery.QUEUED, delivery.RETRYING) else None) or (draft.error if state == delivery.NEEDS_YOU else None)
 
 
 def _when(draft: OutreachDraftRecord, item: LinkedInSendItemRecord | None, state: str) -> datetime | None:

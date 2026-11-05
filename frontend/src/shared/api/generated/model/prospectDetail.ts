@@ -30,6 +30,7 @@ import type { ProspectDetailLinkedinStatus } from './prospectDetailLinkedinStatu
 import type { ProspectDetailLinkedinUrl } from './prospectDetailLinkedinUrl';
 import type { ProspectDetailLocation } from './prospectDetailLocation';
 import type { ProspectDetailMarketingChannel } from './prospectDetailMarketingChannel';
+import type { ProspectDetailNeverEnrolled } from './prospectDetailNeverEnrolled';
 import type { ProspectDetailNextFollowupAt } from './prospectDetailNextFollowupAt';
 import type { ProspectNote } from './prospectNote';
 import type { ProspectDetailOutreachLane } from './prospectDetailOutreachLane';
@@ -110,6 +111,8 @@ export interface ProspectDetail {
   /** The marketing channel they came from, as stored: a key, or key:option. */
   marketing_channel: ProspectDetailMarketingChannel;
   name: string;
+  /** Why nobody can add them to a sequence, past any override: a finance title, or a deleted or merged account. */
+  never_enrolled?: ProspectDetailNeverEnrolled;
   next_followup_at: ProspectDetailNextFollowupAt;
   /** Notes kept on the classic prospect page, newest first. */
   notes: ProspectNote[];

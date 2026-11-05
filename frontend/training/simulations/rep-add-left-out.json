@@ -1,0 +1,43 @@
+{
+  "id": "rep-add-left-out",
+  "title": "Who can't be added, before you pick",
+  "personas": [
+    "ae",
+    "sdr"
+  ],
+  "feature": "prospects",
+  "spec_sections": [
+    "5 Nov"
+  ],
+  "release": "v4.43-left-out",
+  "version": "v4.43-left-out",
+  "duration_min": 1,
+  "sandbox": "prospects_v1",
+  "routes": [
+    "/prospects"
+  ],
+  "summary": "Add to a sequence is off for a finance title or someone on a deleted account, and the add window lists them as left out before you pick a sequence.",
+  "learned": [
+    "Why Add to a sequence is greyed out",
+    "Who the add window leaves out"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/prospects",
+      "target": "prospects-views",
+      "text": "On a prospect with a finance title, or whose account was deleted, Add to a sequence is greyed out. Hover it to see why.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "When you add a selection or everyone at an account, the window lists who's left out, and why, before you pick a sequence.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "text": "On their Outreach tab, each step shows one state. A cancelled step says \"Cancelled: nothing was sent.\", and \"Going now\" shows only after someone pressed Send now.",
+      "action": "next"
+    }
+  ]
+}

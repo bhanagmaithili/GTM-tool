@@ -148,6 +148,7 @@ class TheirTime(BaseModel):
 
 
 class ProspectDetail(ProspectListItem):
+    never_enrolled: str | None = Field(None, description="Why nobody can add them to a sequence, past any override: a finance title, or a deleted or merged account.")
     their_timezone: str | None = Field(None, description="The zone their time is shown in: their own, else where they are, their phone or their company's HQ (spec 41.3).")
     first_name: str
     last_name: str

@@ -31,7 +31,7 @@ from gtm.modules.prospects.schemas import (
     ProspectSummary,
 )
 from gtm.modules.prospects.vocabulary import ENTITY
-from gtm.modules.sequences.rules import can_be_emailed
+from gtm.modules.sequences.rules import can_be_emailed, never
 from gtm.platform import picklists
 from gtm.platform.account_check import host, real_domains, same_company
 from gtm.platform.auth import Actor
@@ -248,6 +248,7 @@ async def get_prospect(session: AsyncSession, prospect_id: uuid.UUID) -> Prospec
         fields["next_followup_at"] = None if met else p.next_followup_at
     return ProspectDetail(
         **fields,
+        never_enrolled=never(p, a),
         their_timezone=their_zone(p, a),
         first_name=p.first_name,
         last_name=p.last_name,
