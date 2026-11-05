@@ -1,0 +1,32 @@
+{
+  "id": "rep-engage-competitor-line",
+  "title": "Engage on LinkedIn: the competitor warning",
+  "personas": [
+    "ae",
+    "sdr"
+  ],
+  "feature": "my_day",
+  "spec_sections": [
+    "5 Nov"
+  ],
+  "release": "v4.45-engage-line",
+  "version": "v4.45-engage-line",
+  "duration_min": 1,
+  "sandbox": "narrated_v1",
+  "routes": [
+    "/my-day"
+  ],
+  "summary": "Engage on LinkedIn only says a post is a competitor's when its author, or their company, is on the competitor watch list.",
+  "learned": [
+    "When a row warns that the post is a competitor's"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/my-day",
+      "target": "engage-row-0",
+      "text": "On Engage on LinkedIn, a row says \"The post is a competitor's, so don't engage on it\" only when the post was written by a competitor on the watch list, or someone at their company. Your prospects' own posts and new roles no longer carry it.",
+      "action": "next"
+    }
+  ]
+}

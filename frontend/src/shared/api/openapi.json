@@ -14877,6 +14877,12 @@
             ],
             "description": "The account it's on, as an id and a name."
           },
+          "competitor_post": {
+            "default": false,
+            "description": "The post's author, or their company, is an active competitor on the watch list: engage on this person's own posts instead.",
+            "title": "Competitor Post",
+            "type": "boolean"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
