@@ -21,21 +21,23 @@ class FakeAi:
     """Claude's messages.create, saying what the notes back on the items asked for, and keeping what it was asked.
     ``left_out``: items the first answer leaves out (as a cut-off or careless answer would)."""
 
-    def __init__(self, items: dict | None = None, *, every_item: bool = True, left_out: tuple[str, ...] = (), stop_reason: str = "tool_use"):
+    def __init__(self, items: dict | None = None, *, every_item: bool = True, left_out: tuple[str, ...] = (), stop_reason: str = "tool_use",
+                 then: list[tuple[tuple[str, ...], str]] | None = None):  # fmt: skip
         self.calls: list[dict] = []
         said = items or {"identify_pain": {"supports": 2, "why": "Dana said onboarding takes 90 days and costs them two hires.", "sources": ["Call, 2026-10-30"]}}
         # A real answer has every item (the schema requires it); the rest say nothing backs them.
         self.items = {**({field: {"supports": 0, "why": "Nothing shows it."} for field in GATED_FIELDS} if every_item else {}), **said}
-        self.left_out, self.stop_reason = left_out, stop_reason
+        # Per call: what it leaves out and why it stops; ``then`` for the calls after the first, and all is said after that.
+        self.script = [(left_out, stop_reason), *(then or [])]
         self.messages = self
 
     async def create(self, **request):
         self.calls.append(request)
         asked = request["tools"][0]["input_schema"]["properties"]["items"]["required"]
-        skip = self.left_out if len(self.calls) == 1 else ()
+        skip, stop = self.script[len(self.calls) - 1] if len(self.calls) <= len(self.script) else ((), "tool_use")
         usage = SimpleNamespace(input_tokens=900, output_tokens=120, cache_read_input_tokens=0, cache_creation_input_tokens=0)
         answer = {field: item for field, item in self.items.items() if field in asked and field not in skip}
-        return SimpleNamespace(content=[SimpleNamespace(type="tool_use", input={"items": answer})], usage=usage, stop_reason=self.stop_reason if skip else "tool_use")
+        return SimpleNamespace(content=[SimpleNamespace(type="tool_use", input={"items": answer})], usage=usage, stop_reason=stop)
 
 
 async def _scene(session):
@@ -193,14 +195,16 @@ async def test_a_cut_off_or_incomplete_answer_is_never_kept_and_says_so(monkeypa
     ae, _, account = await _scene(db_session)
     noted = {"meddpicc": {"identify_pain": 1}, "meddpicc_details": {"identify_pain": {"notes": "Loosing deals to competiors because of long imple cycles", "updated_at": ago(hours=4).isoformat()}}}
     deal_id = await make_deal(db_session, account, name="ABBYY", stage="demo_scheduled", assigned_to_id=ae, qualification=noted)
-    for fake in (FakeAi(left_out=("champion", "competition", "identify_pain"), stop_reason="max_tokens"), FakeAi({"metrics": {"supports": 1, "why": "Shown."}}, every_item=False)):
+    never = (("identify_pain",), "tool_use")
+    for fake in (FakeAi(left_out=("identify_pain",), then=[never] * 9), FakeAi({"metrics": {"supports": 1, "why": "Shown."}}, every_item=False)):
         monkeypatch.setattr(ai, "claude_client", lambda fake=fake: fake)
         deal = await db_session.get(DealRecord, deal_id, populate_existing=True)
         assert await evidence.read(db_session, deal, ago(), user_id=ae) == evidence.UNFINISHED
         await db_session.commit()
         deal = await db_session.get(DealRecord, deal_id, populate_existing=True)
         assert readiness.read_of(deal.qualification)[0] is None  # nothing kept
-    assert await db_session.scalar(text("SELECT count(*) FROM ai_calls WHERE feature = 'meddpicc.evidence' AND outcome = 'incomplete'")) == 2
+    # Each read stops at its four calls, every one logged as incomplete.
+    assert await db_session.scalar(text("SELECT count(*) FROM ai_calls WHERE feature = 'meddpicc.evidence' AND outcome = 'incomplete'")) == 8
     # A complete answer is kept, with a reason on every item.
     monkeypatch.setattr(ai, "claude_client", lambda: FakeAi({"identify_pain": {"supports": 1, "why": "They lose deals to long implementations.", "sources": ["Rep's note"]}}))
     assert await evidence.read(db_session, await db_session.get(DealRecord, deal_id, populate_existing=True), ago(), user_id=ae) is None
@@ -263,7 +267,7 @@ async def test_one_or_two_items_left_out_are_asked_for_again_on_their_own_and_lo
     ae, _, account = await _scene(db_session)
     noted = {"meddpicc": {"identify_pain": 1}, "meddpicc_details": {"identify_pain": {"notes": "Loosing deals to competiors because of long imple cycles", "updated_at": ago(hours=4).isoformat()}}}
     deal_id = await make_deal(db_session, account, name="ABBYY again", stage="demo_done", assigned_to_id=ae, qualification=noted)
-    fake = FakeAi({"identify_pain": {"supports": 1, "why": "They lose deals to long implementations."}}, left_out=("identify_pain", "champion"), stop_reason="max_tokens")
+    fake = FakeAi({"identify_pain": {"supports": 1, "why": "They lose deals to long implementations."}}, left_out=("identify_pain", "champion"))
     monkeypatch.setattr(ai, "claude_client", lambda: fake)
     assert await evidence.read(db_session, await db_session.get(DealRecord, deal_id), ago(), user_id=ae) is None
     await db_session.commit()
@@ -273,7 +277,7 @@ async def test_one_or_two_items_left_out_are_asked_for_again_on_their_own_and_lo
     [pain] = readiness.check(deal.qualification, {"identify_pain": 1})
     assert pain.ok and pain.why == "They lose deals to long implementations."
     logged = (await db_session.execute(text("SELECT outcome, error FROM ai_calls WHERE feature = 'meddpicc.evidence' ORDER BY created_at"))).all()
-    assert [row.outcome for row in logged][-2:] == ["incomplete", "ok"] and "identify_pain" in logged[-2].error and "max_tokens" in logged[-2].error
+    assert [row.outcome for row in logged][-2:] == ["incomplete", "ok"] and "identify_pain" in logged[-2].error and "tool_use" in logged[-2].error
 
 
 async def test_a_json_null_qualification_is_read_into_an_object_and_an_array_one_reads_as_it_was(monkeypatch, db_session):
@@ -298,3 +302,105 @@ async def test_a_json_null_qualification_is_read_into_an_object_and_an_array_one
     healed = await db_session.scalar(text("SELECT qualification FROM deals WHERE id = :id"), {"id": broken})
     assert isinstance(healed, dict) and healed["meddpicc"] == {"identify_pain": 1} and healed["meddpicc_evidence"]["key"] == "b"
     assert healed["meddpicc_details"]["identify_pain"]["notes"] == "Long go-lives."
+
+
+
+def _asked(fake) -> list[list[str]]:
+    return [call["tools"][0]["input_schema"]["properties"]["items"]["required"] for call in fake.calls]
+
+
+async def _abbyy(db_session, name):
+    ae, _, account = await _scene(db_session)
+    noted = {"meddpicc": {"identify_pain": 1}, "meddpicc_details": {"identify_pain": {"notes": "Loosing deals to competiors because of long imple cycles", "updated_at": ago(hours=4).isoformat()}}}
+    return ae, await make_deal(db_session, account, name=name, stage="demo_done", assigned_to_id=ae, qualification=noted)
+
+
+async def test_many_items_skipped_are_asked_for_again_all_then_three_at_a_time(monkeypatch, db_session):
+    ae, deal_id = await _abbyy(db_session, "Skips six")
+    six = tuple(GATED_FIELDS[:6])
+    fake = FakeAi(left_out=six, then=[(six[:4], "tool_use")])  # all six again: four still missing; then three, then one
+    monkeypatch.setattr(ai, "claude_client", lambda: fake)
+    assert await evidence.read(db_session, await db_session.get(DealRecord, deal_id), ago(), user_id=ae) is None
+    assert _asked(fake) == [list(GATED_FIELDS), list(six), list(six[:3]), [six[3]]]
+
+
+async def test_an_answer_cut_off_is_asked_for_in_halves(monkeypatch, db_session):
+    ae, deal_id = await _abbyy(db_session, "Cut off")
+    six = tuple(GATED_FIELDS[4:])
+    fake = FakeAi(left_out=six, stop_reason="max_tokens")
+    monkeypatch.setattr(ai, "claude_client", lambda: fake)
+    assert await evidence.read(db_session, await db_session.get(DealRecord, deal_id), ago(), user_id=ae) is None
+    half = (len(six) + 1) // 2
+    assert _asked(fake) == [list(GATED_FIELDS), list(six[:half]), list(six[half:])]
+
+
+async def test_a_read_makes_at_most_four_calls_and_stops_at_the_daily_cap(monkeypatch, db_session):
+    ae, deal_id = await _abbyy(db_session, "Never")
+    fake = FakeAi(left_out=("identify_pain",), then=[(("identify_pain",), "tool_use")] * 9)
+    monkeypatch.setattr(ai, "claude_client", lambda: fake)
+    assert await evidence.read(db_session, await db_session.get(DealRecord, deal_id), ago(), user_id=ae) == evidence.UNFINISHED
+    assert len(fake.calls) == evidence.MOST_CALLS == 4
+    capped = FakeAi(left_out=("identify_pain",), then=[(("identify_pain",), "tool_use")] * 9)
+    monkeypatch.setattr(ai, "claude_client", lambda: capped)
+    used = iter([0, evidence.DAILY_CAP])  # under the cap as the read starts, at it after its first call
+
+    async def used_today(session):
+        return next(used)
+
+    monkeypatch.setattr(evidence, "_used_today", used_today)
+    assert await evidence.read(db_session, await db_session.get(DealRecord, deal_id), ago(), user_id=ae) == evidence.UNFINISHED
+    assert len(capped.calls) == 1  # the cap reached after its first call: no more
+
+
+def test_the_answer_is_read_whatever_shape_the_items_come_in():
+    """ABBYY, 5 Nov: Haiku answered all ten items (791 tokens, stopped normally) and none were read: a shape the parser
+    didn't know. Every shape a model sends is read now."""
+    import json as _json
+
+    pain = {"supports": 1, "why": "They lose deals to long implementations.", "sources": ["Rep's note", "Call", "Email", "Extra"]}
+    shapes = {
+        "keyed": {"items": {"identify_pain": pain}},
+        "json text": {"items": _json.dumps({"identify_pain": pain})},
+        "a list": {"items": [{"field": "identify_pain", **pain}]},
+        "a list by name": {"items": [{"name": "Identified Pain", **pain}]},
+        "labels": {"items": {"Identified Pain": pain}},
+        "at the top": {"identify_pain": pain},
+        "nested twice": {"items": {"items": {"identify_pain": pain}}},
+        "item as text": {"items": {"identify_pain": _json.dumps(pain)}},
+        "level as text": {"items": {"identify_pain": {**pain, "supports": "1"}}},
+    }
+    for name, said in shapes.items():
+        got = evidence._clean(said)
+        assert got.get("identify_pain", {}).get("supports") == 1, name
+        assert got["identify_pain"]["why"] == pain["why"] and len(got["identify_pain"]["sources"]) == 3, name
+    assert evidence._clean({"answer": "Pain is identified."}) == {}
+    assert evidence.shape({"answer": "x"}) == "keys ['answer'], items NoneType"
+
+
+async def test_a_list_shaped_answer_is_kept_in_one_call_and_an_unknown_shape_is_logged(monkeypatch, db_session):
+    ae, deal_id = await _abbyy(db_session, "List shape")
+
+    class ListAi(FakeAi):
+        async def create(self, **request):
+            reply = await super().create(**request)
+            items = reply.content[0].input["items"]
+            reply.content[0].input = {"items": [{"field": field, **item} for field, item in items.items()]}
+            return reply
+
+    fake = ListAi({"identify_pain": {"supports": 1, "why": "They lose deals to long implementations."}})
+    monkeypatch.setattr(ai, "claude_client", lambda: fake)
+    assert await evidence.read(db_session, await db_session.get(DealRecord, deal_id), ago(), user_id=ae) is None and len(fake.calls) == 1
+
+    class Odd(FakeAi):
+        async def create(self, **request):
+            reply = await super().create(**request)
+            reply.content[0].input = {"verdict": "fine"}
+            return reply
+
+    monkeypatch.setattr(ai, "claude_client", lambda: Odd())
+    deal = await db_session.get(DealRecord, deal_id, populate_existing=True)
+    deal.qualification = {**deal.qualification, "meddpicc_details": {"identify_pain": {"notes": "Changed.", "updated_at": ago().isoformat()}}}
+    await db_session.commit()
+    assert await evidence.read(db_session, await db_session.get(DealRecord, deal_id, populate_existing=True), ago(), user_id=ae) == evidence.UNFINISHED
+    errors = (await db_session.scalars(text("SELECT error FROM ai_calls WHERE feature = 'meddpicc.evidence' AND outcome = 'incomplete'"))).all()
+    assert errors and all("keys ['verdict']" in error and "stopped: tool_use" in error and "fine" not in error for error in errors)  # the shape, never what it said
