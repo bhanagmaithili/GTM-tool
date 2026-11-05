@@ -1,7 +1,7 @@
 """Watchtower diagnostics: the events a rep's Watchtower reports, and the version it runs (Rakesh, 5 Nov: the next pause must be explainable).
 
 Revision ID: 324
-Revises: 320
+Revises: 322
 Create Date: 2026-11-05
 
 Only the page type, a result word and a short detail are kept, never message or post content; 30 days, purged by the nightly job.
@@ -11,7 +11,7 @@ from alembic import op
 from sqlalchemy.dialects.postgresql import UUID
 
 revision = "324"
-down_revision = "320"
+down_revision = "322"
 branch_labels = None
 depends_on = None
 
