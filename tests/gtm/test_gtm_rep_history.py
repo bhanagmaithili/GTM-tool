@@ -147,3 +147,16 @@ async def test_the_reps_index_is_093s_alone(db_session):
     ))).scalars().all()  # fmt: skip
     assert rows == ["ix_activities_created_by_created"]
     assert (await db_session.execute(text("SELECT count(*) FROM pg_indexes WHERE indexname = 'ix_activities_aircall_agent_created_at'"))).scalar_one() == 1
+
+
+async def test_history_stops_at_now_so_a_recurring_meetings_next_instances_stay_off(api, db_session):
+    p = await _people(db_session)
+    now = utc_now_naive()
+    meeting = {"company_id": p["account"], "owner_user_id": p["john"], "attendees": [{"email": "dana@acme.example"}], "status": "scheduled", "manually_linked": False}
+    await insert_row(db_session, "meetings", title="Daily syncup", scheduled_at=now - timedelta(hours=1), created_at=now, updated_at=now, **meeting)
+    await insert_row(db_session, "meetings", title="Daily syncup tomorrow", scheduled_at=now + timedelta(days=1), created_at=now, updated_at=now, **meeting)
+    await insert_row(db_session, "meetings", title="Next month's syncup", scheduled_at=now + timedelta(days=30), created_at=now, updated_at=now, **meeting)
+    await add_activity(db_session, type="note", content="Dated ahead by a bad import", created_by_id=p["john"], created_at=now + timedelta(days=2))
+    await db_session.commit()
+    for params in ({}, {"last_days": 1}, {"q": "syncup"}, {"to": (now + timedelta(days=40)).date().isoformat()}):
+        assert _titles(await _history(api, p, "john", "john", **params)) == ["Daily syncup"], params

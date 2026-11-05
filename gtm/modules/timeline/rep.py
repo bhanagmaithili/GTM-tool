@@ -82,9 +82,11 @@ async def get_rep_timeline(
     a, m = _activities, _meetings
     meetings_at = func.coalesce(m.c.scheduled_at, m.c.created_at)
     tz = window.zone(await window.analytics_settings(session))
+    # History is what happened: nothing dated after now, so a recurring meeting's next instances stay off it.
+    now = utc_now_naive()
     if last_days and not from_date:
-        from_date = utc_now_naive().replace(tzinfo=timezone.utc).astimezone(tz).date() - timedelta(days=last_days - 1)
-    only_a, only_m = [], []
+        from_date = now.replace(tzinfo=timezone.utc).astimezone(tz).date() - timedelta(days=last_days - 1)
+    only_a, only_m = [a.c.created_at <= now], [meetings_at <= now]
     if from_date:
         only_a.append(a.c.created_at >= window.midnight(from_date, tz))
         only_m.append(meetings_at >= window.midnight(from_date, tz))
