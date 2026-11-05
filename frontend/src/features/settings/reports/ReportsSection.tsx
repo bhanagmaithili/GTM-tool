@@ -68,7 +68,7 @@ function StageAlertsCard({ canEdit }: { canEdit: boolean }) {
 
 /** Every automatic report in one place: when each goes out, who gets it, and a way to check it first. */
 export function ReportsSection({ me, canEdit }: SectionProps) {
-  const isAdmin = me.is_admin && !me.impersonated_by;
+  const isAdmin = me.is_admin && !me.view_only;
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-fg-muted">

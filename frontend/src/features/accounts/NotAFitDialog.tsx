@@ -9,7 +9,7 @@ import { Button, Dialog, Field, Textarea, toast } from "@/shared/ui";
 
 /** Spec 51.5: admins and Annie (sales sourcing reviewers). */
 export function canMarkNotAFit(me: MeRead | undefined): boolean {
-  return Boolean(me && !me.impersonated_by && (me.is_admin || me.capabilities.includes("review_sales_sourcing")));
+  return Boolean(me && !me.view_only && (me.is_admin || me.capabilities.includes("review_sales_sourcing")));
 }
 
 interface Props {

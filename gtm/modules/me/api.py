@@ -13,6 +13,7 @@ from gtm.platform.db import DbSession
 from gtm.platform.errors import Unprocessable
 from gtm.platform.flags import enabled_flags
 from gtm.platform.identity import personal
+from gtm.platform import view_as
 from gtm.platform.preferences import KEY_PATTERN, MAX_BYTES, get_preference, set_preference
 from gtm.platform.workspace import CAPABILITY, home_workspace, workspaces_of
 
@@ -33,6 +34,7 @@ async def get_me(actor: CurrentActor, session: DbSession) -> MeRead:
         role=actor.role,
         is_admin=actor.is_admin,
         impersonated_by=actor.impersonated_by,
+        view_only=actor.impersonated_by is not None and not await view_as.may_write(session, actor.impersonated_by),
         capabilities=sorted(actor.capabilities),
         personal_capabilities=granted,
         flags=await enabled_flags(session, actor),

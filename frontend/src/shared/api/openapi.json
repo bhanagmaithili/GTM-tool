@@ -25238,6 +25238,12 @@
             "title": "Role",
             "type": "string"
           },
+          "view_only": {
+            "default": false,
+            "description": "Viewing as someone without leave to change things as them: every write is refused.",
+            "title": "View Only",
+            "type": "boolean"
+          },
           "workspaces": {
             "description": "Where you can work: sales, and partner with Partnerships (spec 46.1).",
             "items": {

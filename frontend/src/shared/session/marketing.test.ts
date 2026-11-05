@@ -21,7 +21,7 @@ describe("the marketing role's admin-level rights stay in Marketing Inbound", ()
     expect(adminHere(me(), false)).toBe(false);
     expect(adminHere(me({ role: "sdr" }), true)).toBe(false);
     expect(adminHere(me({ role: "admin", is_admin: true }), false)).toBe(true);
-    expect(adminHere(me({ impersonated_by: "admin-1" }), true)).toBe(false);
+    expect(adminHere(me({ impersonated_by: "admin-1", view_only: true }), true)).toBe(false);
   });
 
   it("edits marketing-only and shared accounts, sets their marketing owners, and deletes only marketing-only ones", () => {

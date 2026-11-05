@@ -6,6 +6,7 @@ This single import point makes it trivial to swap the DB backend, add auth,
 rate-limiting, or request-scoped tracing in one place later.
 """
 from typing import Annotated, Any, Optional
+from uuid import UUID
 
 from fastapi import Depends, Header, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -65,7 +66,8 @@ async def get_current_user(
     # their data but never write/act as them. The `imp_by` claim marks such a
     # token; block any mutating method. (Safe reads are GET/HEAD/OPTIONS.)
     impersonator_id = payload.get("imp_by")
-    if impersonator_id and request.method not in ("GET", "HEAD", "OPTIONS"):
+    # ...unless the admin behind it holds view_as_write (Rakesh only; gtm.platform.view_as logs every change).
+    if impersonator_id and request.method not in ("GET", "HEAD", "OPTIONS") and not await _may_write_as_viewed(session, impersonator_id):
         raise ForbiddenError(
             "Read-only: you're viewing as another user. Switch back to your own account to make changes."
         )
@@ -103,6 +105,15 @@ async def get_current_user(
     via = "extension" if request.headers.get("x-beacon-client") == "extension" else via_from_path(request.method, request.url.path)
     set_audit_actor(user, via)
     return user
+
+
+async def _may_write_as_viewed(session, impersonator_id) -> bool:
+    from gtm.platform import view_as
+
+    try:
+        return isinstance(session, AsyncSession) and await view_as.may_write(session, UUID(str(impersonator_id)))
+    except ValueError:
+        return False
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]

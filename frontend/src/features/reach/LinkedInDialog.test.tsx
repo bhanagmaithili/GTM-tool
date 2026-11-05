@@ -141,7 +141,7 @@ describe("LinkedInDialog", () => {
   });
 
   it("is read-only while viewing as someone", () => {
-    state.me = { id: "u1", impersonated_by: "admin" };
+    state.me = { id: "u1", impersonated_by: "admin", view_only: true };
     show();
     expect(screen.queryByRole("button", { name: "Mark sent" })).toBeNull();
     expect(screen.queryByRole("link", { name: /LinkedIn/ })).toBeNull();

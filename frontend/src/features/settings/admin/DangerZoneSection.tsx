@@ -71,7 +71,7 @@ function Wipe({ scope, title, phrase, removes, allowed }: (typeof WIPES)[number]
 
 /** Team-wide, permanent wipes: superadmins only, each with its phrase typed exactly, and each one logged. */
 export function DangerZoneSection({ me }: SectionProps) {
-  const allowed = isOwner(me.role) && !me.impersonated_by;
+  const allowed = isOwner(me.role) && !me.view_only;
   return (
     <SettingsCard
       title="Danger zone"

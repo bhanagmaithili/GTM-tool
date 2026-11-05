@@ -18,6 +18,7 @@ from gtm.platform.db import Base
 
 ACTIONS = {
     "view_as": "Viewed as someone",
+    "view_as_write": "Made a change while viewing as someone",
     "role_permissions": "Changed a role's permissions",
     "personal_permission": "Changed someone's permissions",
     "user_created": "Added a teammate",

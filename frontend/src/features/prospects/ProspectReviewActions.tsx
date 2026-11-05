@@ -19,7 +19,7 @@ export function ProspectReviewActions({ prospectId, sdrId, ownerId }: Props) {
   const { data: me } = useMe();
   const [busy, setBusy] = useState<ProspectReviewDecision | null>(null);
   const [replacing, setReplacing] = useState(false);
-  if (!me || me.impersonated_by) return null;
+  if (!me || me.view_only) return null;
   const reviewer = me.is_admin || me.capabilities.includes("review_sales_sourcing") || me.capabilities.includes("review_partner_sourcing");
   // The rows listed for review are already the ones this person decides (spec 51.4); elsewhere it's the AE, else the SDR.
   if (!reviewer && me.id !== (ownerId ?? sdrId)) return null;

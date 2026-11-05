@@ -50,7 +50,7 @@ function MeetingRecord({ meeting: m }: { meeting: MeetingDetail }) {
   const [deleting, setDeleting] = useState(false);
   const [outcomeFocus, setOutcomeFocus] = useState(0);
   // The whole team works every meeting; view-as is read-only. The fallback prep needs its own permission.
-  const canEdit = Boolean(me && !me.impersonated_by);
+  const canEdit = Boolean(me && !me.view_only);
   const canIntel = useCan("run_pre_meeting_intel") && canEdit;
   const back = backFrom(location.state);
   const stageLabel = m.deal?.stage ? (dealOptions?.stages.find((s) => s.id === m.deal?.stage)?.label ?? humanize(m.deal.stage)) : null;

@@ -55,7 +55,7 @@ function AccountRecord({ account, options, team, me, backTo }: RecordProps) {
   const [evidence, setEvidence] = useState(false);
   const save = useAccountPatch(account);
 
-  const isAdmin = Boolean(me?.is_admin && !me.impersonated_by);
+  const isAdmin = Boolean(me?.is_admin && !me.view_only);
   // The server's rules (access.ts): its owners or an admin edit it, and the marketing role works Marketing Inbound's accounts.
   const canEdit = canEditAccount(me, account);
   const owners = ownerRights(me, account);
@@ -108,7 +108,7 @@ function AccountRecord({ account, options, team, me, backTo }: RecordProps) {
                 canEdit={canEdit}
                 canAssign={owners.own}
                 isOwner={Boolean(me && (account.owner?.id === me.id || account.sdr?.id === me.id))}
-                canWriteBrief={Boolean(me && !me.impersonated_by)}
+                canWriteBrief={Boolean(me && !me.view_only)}
                 save={save}
                 openTab={openTab}
                 onEvidence={() => setEvidence(true)}
@@ -125,7 +125,7 @@ function AccountRecord({ account, options, team, me, backTo }: RecordProps) {
               <AccountDeals account={{ id: account.id, name: account.name }} />
             </TabsContent>
             <TabsContent value="tasks" className="py-5">
-              <RecordTasks entityType="company" entityId={account.id} name={account.name} team={team} meId={me?.id} canEdit={Boolean(me && !me.impersonated_by)} />
+              <RecordTasks entityType="company" entityId={account.id} name={account.name} team={team} meId={me?.id} canEdit={Boolean(me && !me.view_only)} />
             </TabsContent>
           </Tabs>
         </div>

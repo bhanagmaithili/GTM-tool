@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.integrations.google_workspace import file_id_of
+from gtm.integrations.google_workspace import checkable, file_id_of
 from gtm.modules.sales_library import parsing, sync
 from gtm.modules.sales_library.models import BeaconFactsRecord, LibraryItemRecord, LibraryLogRecord, ProofPointRecord, RoiInputRecord
 from gtm.platform.auth import Actor
@@ -131,8 +131,13 @@ class FactsPage(BaseModel):
     versions: list[FactsVersion]
 
 
+def _ok(link_ok: bool | None, url: str | None) -> bool | None:
+    """What the last check found, unless the link can't be checked from here (a published Google Form): then nothing's known."""
+    return link_ok if checkable(url) else None
+
+
 def usable(row: LibraryItemRecord) -> bool:
-    return row.removed_at is None and bool(row.link) and parsing.is_live(row.status) and row.link_ok is not False
+    return row.removed_at is None and bool(row.link) and parsing.is_live(row.status) and _ok(row.link_ok, row.link) is not False
 
 
 async def _people(session: AsyncSession, ids: set[Any]) -> dict[Any, str]:
@@ -147,11 +152,11 @@ def _ref(user_id: Any, names: dict[Any, str]) -> PersonRef | None:
 
 
 def _row(row: LibraryItemRecord) -> LibraryRow:
-    return LibraryRow(id=str(row.id), motion=row.motion, tab=row.tab, name=row.name, use=row.use, package=row.package, status=row.status, link=row.link, audience=row.audience, link_ok=row.link_ok, link_checked_at=row.link_checked_at, removed_at=row.removed_at, usable=usable(row))
+    return LibraryRow(id=str(row.id), motion=row.motion, tab=row.tab, name=row.name, use=row.use, package=row.package, status=row.status, link=row.link, audience=row.audience, link_ok=_ok(row.link_ok, row.link), link_checked_at=row.link_checked_at, removed_at=row.removed_at, usable=usable(row))
 
 
 def _proof(row: ProofPointRecord) -> ProofRow:
-    return ProofRow(id=str(row.id), industry=row.industry, client=row.client, use_case=row.use_case, metric=row.metric, impact=row.impact, video_name=row.video_name, video_link=row.video_link, link_ok=row.link_ok, link_checked_at=row.link_checked_at)
+    return ProofRow(id=str(row.id), industry=row.industry, client=row.client, use_case=row.use_case, metric=row.metric, impact=row.impact, video_name=row.video_name, video_link=row.video_link, link_ok=_ok(row.link_ok, row.video_link), link_checked_at=row.link_checked_at)
 
 
 async def page(session: AsyncSession, actor: Actor) -> LibraryPage:
@@ -165,7 +170,7 @@ async def page(session: AsyncSession, actor: Actor) -> LibraryPage:
         can_edit=can_edit(actor), master_link=settings.master_link, templates_doc=settings.templates_doc, reader=_ref(settings.reader_id, names), sync_pending=settings.sync_requested_at is not None,
         last_sync_at=settings.last_sync_at, last_sync_by=_ref(settings.last_sync_by_id, names), last_summary=settings.last_summary or {}, last_error=settings.last_error, last_checked_at=settings.last_checked_at,
         last_link_check_at=settings.last_link_check_at, templates_exported_at=settings.templates_exported_at, items=[_row(row) for row in live], proof_points=[_proof(row) for row in proof],
-        roi_inputs=await session.scalar(select(func.count()).select_from(RoiInputRecord)) or 0, broken=[_row(row) for row in live if row.link_ok is False], broken_proof=[_proof(row) for row in proof if row.link_ok is False],
+        roi_inputs=await session.scalar(select(func.count()).select_from(RoiInputRecord)) or 0, broken=[_row(row) for row in live if _ok(row.link_ok, row.link) is False], broken_proof=[_proof(row) for row in proof if _ok(row.link_ok, row.video_link) is False],
         log=[LibraryLog(id=str(row.id), kind=row.kind, by=_ref(row.by_id, names), old_link=row.old_link, new_link=row.new_link, summary=row.summary or {}, at=row.created_at) for row in log],
     )  # fmt: skip
 
@@ -224,7 +229,7 @@ async def partner_for_run(session: AsyncSession) -> dict[str, Any]:
 
 async def proof_for_run(session: AsyncSession) -> list[dict[str, Any]]:
     rows = (await session.scalars(select(_p).where(_p.removed_at.is_(None)))).all()
-    return [{"industry": row.industry, "client": row.client, "use_case": row.use_case, "metric": row.metric, "impact": row.impact, "video_name": row.video_name, "video_link": row.video_link} for row in rows if row.link_ok is not False]
+    return [{"industry": row.industry, "client": row.client, "use_case": row.use_case, "metric": row.metric, "impact": row.impact, "video_name": row.video_name, "video_link": row.video_link} for row in rows if _ok(row.link_ok, row.video_link) is not False]
 
 
 async def known_links(session: AsyncSession) -> tuple[dict[str, LibraryItemRecord], dict[str, ProofPointRecord]]:

@@ -9,7 +9,7 @@ import type { PicklistOption } from "@/shared/api/generated/model";
 import { ChannelFields } from "./ChannelFields";
 
 const me = vi.hoisted(() => ({ viewingAs: false }));
-vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: { is_admin: false, impersonated_by: me.viewingAs ? "an-admin" : null } }) }));
+vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: { is_admin: false, impersonated_by: me.viewingAs ? "an-admin" : null, view_only: Boolean(me.viewingAs) } }) }));
 
 const CHANNELS: PicklistOption[] = [
   { value: "linkedin_ads", label: "LinkedIn Ads", items: ["Q4 Lead Gen", "Webinar"] },

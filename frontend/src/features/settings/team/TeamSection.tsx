@@ -25,7 +25,7 @@ const ROLE_FILTERS = [
 /** The team: who's on it, what they can do, and who counts in Sales Analytics. Managers change roles and status here. */
 export function TeamSection({ me, canEdit }: SectionProps) {
   const queryClient = useQueryClient();
-  const isAdmin = me.is_admin && !me.impersonated_by;
+  const isAdmin = me.is_admin && !me.view_only;
   // "See team mailboxes" is its own permission (the server checks it), apart from managing teammates.
   const seesMailboxes = me.is_admin || me.capabilities.includes("view_team_mailboxes");
   const users = useQuery({ queryKey: ["settings-team", canEdit], queryFn: canEdit ? listUsers : listActiveUsers });
@@ -189,7 +189,7 @@ export function TeamSection({ me, canEdit }: SectionProps) {
       </Card>
       {seesMailboxes ? <TeamMailboxesCard /> : null}
       {/* The card asks the server whether this person keeps the list for everyone; viewing as someone changes nothing. */}
-      <NeverLogCard everyone canEdit={!me.impersonated_by} />
+      <NeverLogCard everyone canEdit={!me.view_only} />
       {adding ? <AddMemberDialog isAdmin={isAdmin} onClose={() => setAdding(false)} onAdded={refresh} /> : null}
     </div>
   );

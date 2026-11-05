@@ -18,9 +18,9 @@ const FOUNDER = [
 export function DealCreditRows({ deal, canEdit }: { deal: DealDetail; canEdit: boolean }) {
   const queryClient = useQueryClient();
   const { data: me } = useMe();
-  const manager = Boolean(me && !me.impersonated_by && (me.is_admin || me.capabilities.includes("manage_plan")));
+  const manager = Boolean(me && !me.view_only && (me.is_admin || me.capabilities.includes("manage_plan")));
   // The AE sets their own deal's first-year ACV while it's open; once won, the Head of Sales does.
-  const owner = Boolean(me && !me.impersonated_by && deal.owner?.id === me.id && deal.stage !== "closed_won");
+  const owner = Boolean(me && !me.view_only && deal.owner?.id === me.id && deal.stage !== "closed_won");
   const save = async (change: { first_year_acv?: number | null; founder_role?: DealCreditFounderRole }) => {
     try {
       await setDealCredit(deal.id, { first_year_acv: deal.first_year_acv ?? null, founder_role: deal.founder_role ?? null, ...change });

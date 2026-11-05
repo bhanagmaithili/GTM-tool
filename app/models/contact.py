@@ -350,3 +350,9 @@ class ContactUpdate(SQLModel):
                 f"account_status must be one of {sorted(CONTACT_STATUS_VALUES)} or empty"
             )
         return normalized
+
+
+# Numbers go in E.164 as they're saved, from either app (gtm.modules.prospects.phones).
+from gtm.modules.prospects import phones as _phones  # noqa: E402
+
+_phones.listen(Contact)

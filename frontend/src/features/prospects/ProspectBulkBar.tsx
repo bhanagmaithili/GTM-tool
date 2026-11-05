@@ -46,11 +46,11 @@ export function ProspectBulkBar({ selection, options, team, me, marketing = fals
   const [enrolling, setEnrolling] = useState(false);
   if (selection.count === 0) return null;
 
-  const isAdmin = Boolean(me?.is_admin && !me.impersonated_by);
+  const isAdmin = Boolean(me?.is_admin && !me.view_only);
   // The server skips prospects the marketing role may not edit (those without the marketing mark).
   const assigns = adminHere(me, marketing);
   // Reps claim open slots for themselves; only admins hand prospects to others.
-  const claimRole = !isAdmin && !me?.impersonated_by && (me?.role === "sdr" || me?.role === "ae") ? me.role : null;
+  const claimRole = !isAdmin && !me?.view_only && (me?.role === "sdr" || me?.role === "ae") ? me.role : null;
 
   const run = async (kind: Busy, action: () => Promise<void>) => {
     setBusy(kind);
@@ -111,7 +111,7 @@ export function ProspectBulkBar({ selection, options, team, me, marketing = fals
       className="fixed bottom-5 left-1/2 z-[250] flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-1 overflow-x-auto rounded-xl border border-line bg-surface p-1.5 pl-3 font-ui text-sm text-fg shadow-pop"
     >
       <span className="mr-1.5 font-medium whitespace-nowrap tabular-nums">{label} selected</span>
-      {me?.impersonated_by ? null : (
+      {me?.view_only ? null : (
         <Button size="sm" onClick={() => setEnrolling(true)}>
           <ListPlus /> Add to a sequence
         </Button>

@@ -28,7 +28,7 @@ vi.mock("@/features/settings/mailboxes/NeverLogCard", () => ({
 }));
 
 const me = (capabilities: string[], impersonated_by: string | null = null): MeRead => ({
-  id: "u1", email: "john@beacon.li", name: "John Sales", role: "ae", is_admin: false, impersonated_by, capabilities, flags: [],
+  id: "u1", email: "john@beacon.li", name: "John Sales", role: "ae", is_admin: false, impersonated_by, view_only: Boolean(impersonated_by), capabilities, flags: [],
 });
 
 function show(viewer: MeRead, canEdit: boolean) {

@@ -11,7 +11,7 @@ import { useMe } from "@/shared/session/me";
  */
 export function useInboxAccess(inbox: Inbox | undefined) {
   const { data: me } = useMe();
-  return { admin: Boolean(me && !me.impersonated_by && me.is_admin), addsMarketingLeads: adminHere(me, true), triage: Boolean(inbox?.can_approve) };
+  return { admin: Boolean(me && !me.view_only && me.is_admin), addsMarketingLeads: adminHere(me, true), triage: Boolean(inbox?.can_approve) };
 }
 
 /** After a decision or an import: the inbox, its counts and marketing's numbers. */

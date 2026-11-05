@@ -101,9 +101,9 @@ export function ProspectsPage() {
     });
   // Marketing Inbound leads are added and uploaded by admins and the marketing role, whose admin-level rights stay in Marketing Inbound.
   const marketing = state.origin === "marketing" ? ("marketing" as const) : undefined;
-  const isAdmin = Boolean(me?.is_admin && !me.impersonated_by);
+  const isAdmin = Boolean(me?.is_admin && !me.view_only);
   const manages = adminHere(me, Boolean(marketing));
-  const canAdd = Boolean(me && !me.impersonated_by) && (!marketing || manages);
+  const canAdd = Boolean(me && !me.view_only) && (!marketing || manages);
   const canUpload = canAdd && Boolean(me && (marketing ? manages : me.capabilities.includes("prospect_migration")));
   // A run of calls leaves out anyone marked do not contact, a number we know is wrong, and people nobody has given a title yet.
   const callable = useMemo(() => prospects.data?.items.filter((p) => !p.do_not_contact && p.phone_status !== "invalid" && p.phone && p.title), [prospects.data?.items]);
@@ -209,7 +209,7 @@ export function ProspectsPage() {
         }
       />
       <ViewTabs views={views} counts={counts} active={state.view} edited={edited} onPick={pickView} onReset={resetView}>
-        <ProspectSavedViews views={saved.views} activeId={savedActiveId} onOpen={openSaved} onSave={saveCurrent} onDelete={saved.remove} offerSave={offerSave} readOnly={Boolean(me?.impersonated_by)} />
+        <ProspectSavedViews views={saved.views} activeId={savedActiveId} onOpen={openSaved} onSave={saveCurrent} onDelete={saved.remove} offerSave={offerSave} readOnly={Boolean(me?.view_only)} />
       </ViewTabs>
       <ProspectsToolbar state={state} update={update} reset={resetView} hasFilters={edited} options={options} team={team} marketing={persona === "marketing"} view={currentView} zones={zoneCounts.data} />
       <ProspectStats
@@ -249,7 +249,7 @@ export function ProspectsPage() {
       ) : null}
       {/* A failed or empty list says so in the table. */}
       {grouped && !prospects.error && prospects.data?.items.length !== 0 ? (
-        <AccountGroups rows={prospects.data?.items} options={options} now={now} linkState={{ from: location.search }} onCall={calls ? (p) => openCall(p.id, p.phone) : undefined} review={waitingView} canEnroll={Boolean(me && !me.impersonated_by && (me.is_admin || rep))} />
+        <AccountGroups rows={prospects.data?.items} options={options} now={now} linkState={{ from: location.search }} onCall={calls ? (p) => openCall(p.id, p.phone) : undefined} review={waitingView} canEnroll={Boolean(me && !me.view_only && (me.is_admin || rep))} />
       ) : (
         <DataTable
           className="flex-1"

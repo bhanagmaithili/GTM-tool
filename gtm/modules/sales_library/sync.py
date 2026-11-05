@@ -8,7 +8,7 @@ from typing import Any
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.integrations.google_workspace import GoogleError, Workspace, file_id_of
+from gtm.integrations.google_workspace import GoogleError, Workspace, checkable, file_id_of
 from gtm.modules.sales_library import parsing
 from gtm.modules.sales_library.models import LibraryItemRecord, LibraryLogRecord, LibrarySettingsRecord, ProofPointRecord, RoiInputRecord
 
@@ -97,7 +97,7 @@ async def _check_links(google: Workspace, user_id: Any, rows: list[Any], now: da
     broken = 0
     for row in rows:
         url = getattr(row, field)
-        if not url:
+        if not url or not checkable(url):
             continue
         try:
             row.link_ok = await google.link_opens(user_id, url)

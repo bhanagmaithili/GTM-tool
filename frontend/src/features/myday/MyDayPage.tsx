@@ -60,7 +60,7 @@ export function MyDayPage() {
   const person = me?.is_admin && !me.impersonated_by ? params.get("person") : null;
   const data = useDayData(person, team?.find((member) => member.id === person)?.role);
   const { day, isMe, persona, config } = data;
-  const canAct = isMe && !me?.impersonated_by;
+  const canAct = isMe && !me?.view_only;
   const [morningHour] = usePreference("tasks.morning_hour", 9);
   const [closeDatesSnoozed, snoozeCloseDates] = usePreference<string | null>("myday.close_dates_snoozed", null);
   const [openId, setOpenId] = useState<string | null>(null);

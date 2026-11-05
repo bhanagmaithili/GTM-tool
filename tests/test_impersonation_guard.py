@@ -124,3 +124,17 @@ def test_google_credential_routes_refuse_view_as_tokens(client, path):
     finally:
         client.app.dependency_overrides.pop(dependencies.get_current_user, None)
     assert resp.status_code == 403, resp.text
+
+
+async def test_only_whoever_holds_view_as_write_changes_things_as_the_teammate(users, monkeypatch):
+    rakesh, other, target = _add(users, _user("admin")), _add(users, _user("admin")), _add(users, _user("sdr"))
+
+    async def may_write(_session, admin_id):
+        return str(admin_id) == str(rakesh.id)
+
+    monkeypatch.setattr(dependencies, "_may_write_as_viewed", may_write)
+    request = _request("POST")
+    token = create_impersonation_token(target.id, target.role, rakesh.id)
+    assert await dependencies.get_current_user(request, session=None, authorization=f"Bearer {token}") is target
+    with pytest.raises(ForbiddenError):
+        await dependencies.get_current_user(_request("POST"), session=None, authorization=f"Bearer {create_impersonation_token(target.id, target.role, other.id)}")

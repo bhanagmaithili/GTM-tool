@@ -156,7 +156,7 @@ describe("EmailDialog", () => {
   });
 
   it("is read-only while viewing as someone", async () => {
-    state.me = { id: "u1", impersonated_by: "admin" };
+    state.me = { id: "u1", impersonated_by: "admin", view_only: true };
     show();
     expect(await screen.findByText(/read-only/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Send" })).toBeNull();

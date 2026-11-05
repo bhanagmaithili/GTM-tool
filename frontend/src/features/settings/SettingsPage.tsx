@@ -113,9 +113,9 @@ export function SettingsPage() {
   if (isLoading) return <Skeleton className="m-6 h-96" />;
   if (error || !me) return <ErrorState title="Couldn't load your settings" />;
   // Viewing as someone else, you see what they see and change nothing.
-  const isAdmin = me.is_admin && !me.impersonated_by;
+  const isAdmin = me.is_admin && !me.view_only;
   // While viewing as someone, their permissions decide what you see, never what you can change.
-  const canChange = me.impersonated_by ? [] : me.capabilities;
+  const canChange = me.view_only ? [] : me.capabilities;
   const visible = SECTIONS.filter((section) => shownTo(section, isAdmin, me.capabilities));
   if (MOVED[raw]) return <Navigate to={`/settings/${MOVED[raw]}`} replace />;
   const current = visible.find((section) => section.key === raw);
