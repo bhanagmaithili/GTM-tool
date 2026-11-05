@@ -106,9 +106,11 @@ async def test_a_rep_can_open_the_account_of_a_lead_they_can_see(api, db_session
     token = token_for(p.other, "sdr")
     opened = await api.get(f"/api/v2/accounts/{p.marketing_account}", headers=bearer(token))
     assert opened.status_code == 200 and opened.json()["lead_origin"] == "marketing"
-    # It's still kept out of the Accounts list, as before.
+    # The default Accounts list shows every account, whatever its source (Rakesh, 5 Nov: "Yes, show them"); Source: Sales leaves it out, as the list did before.
     listed = (await api.get("/api/v2/accounts?limit=200", headers=bearer(token))).json()
-    assert str(p.marketing_account) not in {item["id"] for item in listed["items"]}
+    assert str(p.marketing_account) in {item["id"] for item in listed["items"]}
+    sales = (await api.get("/api/v2/accounts?limit=200&origin=sales", headers=bearer(token))).json()
+    assert str(p.marketing_account) not in {item["id"] for item in sales["items"]}
 
 
 # The classic app's list and global search use the same rule

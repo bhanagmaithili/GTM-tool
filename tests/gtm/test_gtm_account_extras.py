@@ -78,8 +78,9 @@ async def test_the_export_follows_the_list_and_keeps_each_files_own_columns(api,
     rows = _rows(await api.post("/api/v2/accounts/export", params=params, json={}, headers=bearer(token)))
 
     listed = (await api.get("/api/v2/accounts", params=params, headers=bearer(token))).json()["items"]
-    assert [row["Account"] for row in rows] == [item["name"] for item in listed] == ["Export Imported", "Export Other"]
-    first, second = rows
+    # Every account, whatever its source (Rakesh, 5 Nov: "Yes, show them"), the marketing-only one too.
+    assert [row["Account"] for row in rows] == [item["name"] for item in listed] == ["Export Elsewhere", "Export Imported", "Export Other"]
+    _, first, second = rows
     assert (first["File: Region owner"], first["File: Tier (marketing)"], first["File: Campaign"]) == ("Dana", "A", "")
     assert second["File: Campaign"] == "Q4 webinar" and second["Domain"] == ""
     assert first["Industry"] == "'=HYPERLINK(1)"  # never runs as a spreadsheet formula
