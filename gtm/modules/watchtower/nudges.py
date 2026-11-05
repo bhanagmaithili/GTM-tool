@@ -49,10 +49,11 @@ async def nudge(
         return False
     if await session.scalar(select(tasks.c.id).where(tasks.c.system_key.like(f"{KEY}:{account_id}:%"), tasks.c.status == "open").limit(1)):
         return False
-    who = person or "Someone"
     did = ENGAGEABLE[signal_type][0] if signal_type in ENGAGEABLE else f"showed a {(signal_type or 'signal').replace('_', ' ')} signal"
+    # An account-level alert (the company posted, or is hiring) has nobody to name (account_alerts.py).
+    title = f"{person} at {account.name} {did}. Reach out while it's fresh." if person else f"{account.name} has news on LinkedIn. Reach out while it's fresh."
     await session.execute(tasks.insert().values(
-        id=uuid.uuid4(), entity_type="company", entity_id=account_id, task_type="system", title=f"{who} at {account.name} {did}. Reach out while it's fresh."[:500],
+        id=uuid.uuid4(), entity_type="company", entity_id=account_id, task_type="system", title=title[:500],
         description=(detail or "")[:2000] or None, status="open", priority="high" if strength == "strong" else "medium", source=SOURCE, recommended_action=None,
         system_key=f"{KEY}:{account_id}:{signal_id}", due_at=now, assigned_to_id=owner, created_at=now, updated_at=now,
     ))  # fmt: skip

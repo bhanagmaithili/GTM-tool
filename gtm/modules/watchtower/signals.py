@@ -14,6 +14,7 @@ from gtm.modules.intent.models import IntentSignalRecord, IntentWatchRecord
 from gtm.modules.linkedin_watch import salesnav_items
 from gtm.modules.watchtower.accounts_match import Accounts, load_accounts
 from gtm.modules.watchtower import nudges
+from gtm.modules.watchtower.account_alerts import as_account_alert
 from gtm.modules.watchtower.config import ensure_person, is_enabled_for
 from gtm.modules.watchtower.matching import ContactHit, clip, contacts_by_person, excluded_companies, load_watched, person_key, trigger_watch, web_url, when
 from gtm.modules.watchtower.models import SalesNavRunRecord
@@ -61,7 +62,10 @@ async def take_in(session: AsyncSession, user_id: uuid.UUID, body: SignalsBody, 
     watched = await load_watched(session)
     excluded = await excluded_companies(session, {hit.company_id for hit in contacts.values()})
     accounts: Accounts | None = None
-    for signal in body.signals:
+    for sent in body.signals:
+        # Its key from the alert as sent, so a resent one is still the same alert.
+        key = _key_of(sent)
+        signal = as_account_alert(sent)
         hit: ContactHit | None = contacts.get(person_key(signal.person_url) or "")
         if hit is not None and hit.company_id in excluded:
             result.ignored += 1
@@ -84,7 +88,6 @@ async def take_in(session: AsyncSession, user_id: uuid.UUID, body: SignalsBody, 
         strength = strength_of(signal_type, " ".join(part for part in (signal.detail, signal.headline) if part))
         reason = trigger_for(watch, signal_type, strength, hit.id if hit else None)
         captured = when(signal.captured_at, now)
-        key = _key_of(signal)
         # The SDR and the AE may both have read it: the account's timeline has it once (spec 48.6).
         if company_id is not None and await session.scalar(select(_s.id).where(_s.source == "salesnav", _s.signal_key == key, _s.company_id == company_id).limit(1)):
             result.duplicates += 1

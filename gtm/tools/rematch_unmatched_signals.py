@@ -76,8 +76,10 @@ def read_links(path: str) -> dict[str, uuid.UUID]:
     return {normalize_name(row["signal_company"]): uuid.UUID(row["account_id"].strip()) for row in rows if (row.get("signal_company") or "").strip() and (row.get("account_id") or "").strip()}
 
 
-async def find(session: Any, links: dict[str, uuid.UUID] | None = None) -> list[Match]:
-    waiting = list((await session.scalars(select(_s).where(_s.triage == "unmatched", _s.source == "salesnav").order_by(_s.created_at))).all())
+async def find(session: Any, links: dict[str, uuid.UUID] | None = None, only: set[uuid.UUID] | None = None) -> list[Match]:
+    """Every waiting signal's outcome, or just those in ``only`` (refile_account_alerts.py)."""
+    picked = (_s.id.in_(only),) if only is not None else ()
+    waiting = list((await session.scalars(select(_s).where(_s.triage == "unmatched", _s.source == "salesnav", *picked).order_by(_s.created_at))).all())
     accounts = await load_accounts(session)
     shared_domains = {key for key, hit in accounts.by_domain.items() if hit is None}
     shared_names = {key for key, hit in accounts.by_name.items() if hit is None}
