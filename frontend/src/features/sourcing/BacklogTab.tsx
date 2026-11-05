@@ -165,7 +165,7 @@ export function BacklogTab({ section }: { section: ListSourcingBacklogSection })
           onRetry={() => list.refetch()}
           onRowClick={(row) => setOpen(row.id)}
           selection={workable ? { selected, onChange: setSelected } : undefined}
-          empty={<EmptyState title="Nothing here" description={view === "unassigned" ? "Approved accounts wait here for an AE." : "Accounts move here as they're worked."} />}
+          empty={<EmptyState title="Nothing here" description={view === "unassigned" ? "Approved accounts wait here for an AE and an SDR." : "Accounts move here as they're worked."} />}
         />
       </div>
       <Pagination total={list.data?.total ?? 0} limit={PAGE} offset={offset} onOffsetChange={setOffset} />

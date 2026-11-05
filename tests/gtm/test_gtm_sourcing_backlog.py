@@ -120,7 +120,8 @@ async def test_assigning_creates_or_links_the_company_and_the_tick_writes_the_ow
     outcome = await backlog.assign(db_session, actor_for(annie), SALES, [fresh.id, linked.id, skipped.id], ae, NOW)
 
     assert outcome.changed == 2 and outcome.skipped == [{"company": "Dismissed", "reason": "Already dismissed"}]
-    assert (fresh.status, fresh.assigned_ae_id, fresh.assigned_at, fresh.assign_synced_at) == ("assigned", ae, NOW, None)
+    # Annie, 5 Nov: with an AE and no SDR yet, an account stays in Unassigned, its AE chosen and written all the same.
+    assert (fresh.status, fresh.assigned_ae_id, fresh.assigned_at, fresh.assign_synced_at) == ("approved", ae, NOW, None)
     assert linked.company_id == existing
     created = await db_session.get(AccountRecord, fresh.company_id)
     assert (created.name, created.domain) == ("Fresh Co", "freshco.com")

@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.sourcing.models import SourcingAccountRecord
+from gtm.modules.sourcing.vocabulary import UNASSIGNED_STATUSES
 from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import PersonRef
 
@@ -60,7 +61,7 @@ async def suggester(session: AsyncSession, company_ids: Iterable[uuid.UUID | Non
     active = (await session.execute(select(UserRecord.id, UserRecord.name, UserRecord.role).where(UserRecord.is_active.is_(True), UserRecord.takes_new_accounts.is_(True), UserRecord.role.in_(("ae", "sdr"))))).all()
     people = {row.id: row.name for row in active if row.role == "ae"}
     sdrs = {row.id: row.name for row in active if row.role == "sdr"}
-    load = dict((await session.execute(select(_a.assigned_ae_id, func.count()).where(_a.status == "assigned", _a.assigned_ae_id.is_not(None)).group_by(_a.assigned_ae_id))).tuples().all())
+    load = dict((await session.execute(select(_a.assigned_ae_id, func.count()).where(_a.status.in_(("assigned", *UNASSIGNED_STATUSES)), _a.assigned_ae_id.is_not(None)).group_by(_a.assigned_ae_id))).tuples().all())
     live = AccountRecord.deleted_at.is_(None)
     sdr_load = dict((await session.execute(select(AccountRecord.sdr_id, func.count()).where(live, AccountRecord.sdr_id.is_not(None)).group_by(AccountRecord.sdr_id))).tuples().all())
     together = Counter({(row.assigned_to_id, row.sdr_id): row.n for row in (await session.execute(

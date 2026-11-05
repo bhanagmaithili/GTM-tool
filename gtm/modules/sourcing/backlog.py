@@ -106,10 +106,12 @@ async def list_backlog(session: AsyncSession, section: str, view: BacklogView, s
 
 
 def _pair(suggester: owner_suggestions.Suggester | None, row: SourcingAccountRecord) -> tuple[PersonRef | None, PersonRef | None]:
+    """The suggested AE and SDR. Whoever's chosen already is shown as chosen, so nothing's suggested in their place."""
     if suggester is None:
         return None, None
-    ae = suggester.next_for(row)
-    return ae, suggester.sdr_for(row.company_id, ae)
+    ae = None if row.assigned_ae_id else suggester.next_for(row)
+    sdr = None if row.assigned_sdr_id else suggester.sdr_for(row.company_id, ae)
+    return ae, sdr
 
 
 def _evidence_url(payload: dict[str, Any]) -> str | None:
@@ -122,7 +124,7 @@ def _evidence_url(payload: dict[str, Any]) -> str | None:
 
 
 def _needs_owner(section: str) -> Any:
-    return (*_listed(section, UNASSIGNED_STATUSES), _a.high_intent.is_(True))
+    return (*_listed(section, UNASSIGNED_STATUSES), _a.high_intent.is_(True), _a.assigned_ae_id.is_(None))
 
 
 async def action_items(session: AsyncSession, section: str, today: date) -> list[ActionItem]:
@@ -149,7 +151,7 @@ async def action_items(session: AsyncSession, section: str, today: date) -> list
 async def thin_accounts(session: AsyncSession, section: str) -> list[ThinAccount]:
     """Looked for, and short of what a rep needs. They stay here until someone's approved or added enough people (spec 20.6)."""
     rows = list((await session.scalars(
-        select(_a).join(AccountRecord, AccountRecord.id == _a.company_id).where(*_listed(section, UNASSIGNED_STATUSES), AccountRecord.prospected_at.is_not(None)).order_by(rank_expression().desc(), func.lower(_a.company_name))
+        select(_a).join(AccountRecord, AccountRecord.id == _a.company_id).where(*_listed(section, UNASSIGNED_STATUSES), _a.assigned_ae_id.is_(None), AccountRecord.prospected_at.is_not(None)).order_by(rank_expression().desc(), func.lower(_a.company_name))
     )).all())  # fmt: skip
     states = await prospect_readiness.for_companies(session, [row.company_id for row in rows])
     return [
@@ -201,6 +203,14 @@ async def still_waiting(session: AsyncSession, company_ids: list[uuid.UUID]) -> 
     return int(await session.scalar(select(func.count()).select_from(ProspectRecord).where(ProspectRecord.company_id.in_(company_ids), ProspectRecord.prospect_status == "pending_review")) or 0)
 
 
+def _after_ae(row: SourcingAccountRecord) -> str:
+    """An account leaves Unassigned only with both an AE and an SDR, in either order (Annie, 5 Nov). Until then it stays listed with who's
+    chosen, and its AE is written and told as soon as they're picked. A partner account has no SDR."""
+    if row.section == "partner" or row.assigned_sdr_id:
+        return "assigned"
+    return row.status if row.status in UNASSIGNED_STATUSES else "backlog"
+
+
 async def assign(session: AsyncSession, actor: Actor, allowed: set[str], ids: list[uuid.UUID], ae_id: uuid.UUID, now: datetime, *, anyway: bool = False) -> Outcome:
     ae = await session.get(UserRecord, ae_id)
     if ae is None or not ae.is_active:
@@ -226,7 +236,7 @@ async def assign(session: AsyncSession, actor: Actor, allowed: set[str], ids: li
             outcome.skipped.append({"company": row.company_name, "reason": "Prospecting is underway: pick its AE and SDR on the row, and it goes to them when it finishes."})
             continue
         row.company_id = row.company_id or companies.get(row.domain.lower())
-        row.status, row.assigned_ae_id, row.assigned_at, row.assign_synced_at, row.snoozed_until, row.updated_at = "assigned", ae_id, now, None, None, now
+        row.status, row.assigned_ae_id, row.assigned_at, row.assign_synced_at, row.snoozed_until, row.updated_at = _after_ae(row), ae_id, now, None, None, now
         if row.section == "partner" and row.company_id:
             # Partnerships' own owner, never the sales AE or sales outreach (spec 46.4). Nothing is left for the sales sync.
             await partner_sourcing.own(session, row.company_id, ae_id, row.research, row.motion, row.tier, actor.user_id, now)
@@ -252,6 +262,8 @@ async def assign_sdr(session: AsyncSession, allowed: set[str], ids: list[uuid.UU
             outcome.skipped.append({"company": row.company_name, "reason": "Partner accounts have their own owners" if row.section == "partner" else "Dismissed"})
             continue
         row.assigned_sdr_id, row.sdr_synced_at, row.updated_at = sdr_id, None, now
+        if row.assigned_ae_id and row.status in UNASSIGNED_STATUSES:
+            row.status = "assigned"  # the AE was picked first: with an SDR too, it leaves Unassigned
         outcome.changed += 1
     await session.commit()
     return outcome
@@ -264,6 +276,9 @@ async def snooze(session: AsyncSession, allowed: set[str], ids: list[uuid.UUID],
     for row in await locked_rows(session, allowed, ids):
         if row.status not in (*UNASSIGNED_STATUSES, "snoozed"):
             outcome.skipped.append({"company": row.company_name, "reason": f"Already {row.status.replace('_', ' ')}"})
+            continue
+        if row.assigned_ae_id:
+            outcome.skipped.append({"company": row.company_name, "reason": "It has an AE: pick its SDR to finish assigning it"})
             continue
         row.status, row.snoozed_until, row.updated_at = "snoozed", until, now
         outcome.changed += 1
@@ -279,6 +294,9 @@ async def dismiss(session: AsyncSession, allowed: set[str], ids: list[uuid.UUID]
     for row in await locked_rows(session, allowed, ids):
         if row.status not in (*UNASSIGNED_STATUSES, "snoozed"):
             outcome.skipped.append({"company": row.company_name, "reason": f"Already {row.status.replace('_', ' ')}"})
+            continue
+        if row.assigned_ae_id:
+            outcome.skipped.append({"company": row.company_name, "reason": "It has an AE: pick its SDR to finish assigning it"})
             continue
         row.status, row.dismissed_reason, row.snoozed_until, row.updated_at = "dismissed", cleaned, None, now
         outcome.changed += 1
@@ -300,13 +318,14 @@ async def wake_snoozed(session: AsyncSession, today: date) -> int:
 
 
 async def pending_assignments(session: AsyncSession, limit: int = 50) -> list[SourcingAccountRecord]:
-    """Assigned sales rows whose account owner the classic app hasn't written yet.
+    """Sales rows with an AE whose account owner the classic app hasn't written yet. That's an assigned row, or one still in Unassigned
+    waiting for its SDR (the AE is written as soon as they're picked).
 
     A partner row is left out: writing it would put the assignee on the company's sales AE and start sales outreach (spec 46.4).
     It waits, assigned and unsynced, until Partnerships writes its own owner.
     """
     return list((await session.scalars(
-        select(_a).where(_a.status == "assigned", _a.section != "partner", _a.assign_synced_at.is_(None), _a.company_id.is_not(None), _a.assigned_ae_id.is_not(None)).order_by(_a.assigned_at).limit(limit).with_for_update(skip_locked=True)
+        select(_a).where(_a.status.in_(("assigned", *UNASSIGNED_STATUSES)), _a.section != "partner", _a.assign_synced_at.is_(None), _a.company_id.is_not(None), _a.assigned_ae_id.is_not(None)).order_by(_a.assigned_at).limit(limit).with_for_update(skip_locked=True)
     )).all())  # fmt: skip
 
 
