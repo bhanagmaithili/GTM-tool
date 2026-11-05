@@ -127,7 +127,8 @@ async def test_a_decline_waits_for_the_calendar_and_a_draft_that_promised_a_time
 
 
 async def test_an_answer_with_no_subject_takes_the_threads_and_answers_the_last_message(db_session):
-    _, _, _, deal = await scene(db_session)
+    _, _, company, deal = await scene(db_session)
+    await make_prospect(db_session, company, first_name="Dana", last_name="Lee", email="dana@acme.example")  # the prospect who wrote
     await db_session.execute(text("INSERT INTO activities (id, deal_id, type, source, email_from, email_subject, email_message_id, created_at) VALUES (:id, :deal, 'email', 'personal_email_sync', 'dana@acme.example', 'Your intro', '<dana-1@acme.example>', :at)"), {"id": uuid.uuid4(), "deal": deal.id, "at": NOW})
     reply = {"classification": "other", "drafts": [{"prompt_key": "deal.reply", "to": ["dana@acme.example"], "subject": None, "thread_reply": True, "body": "Thanks Dana."}]}
     await finish(db_session, await fake_run(db_session, deal, event=REPLY), {"reply": reply})
@@ -138,7 +139,8 @@ async def test_an_answer_with_no_subject_takes_the_threads_and_answers_the_last_
 
 @pytest.mark.parametrize("last", ["Your intro", "Re: Your intro", "RE: re: Your intro"])
 async def test_a_threads_subject_only_ever_gets_one_re(db_session, last):
-    _, _, _, deal = await scene(db_session)
+    _, _, company, deal = await scene(db_session)
+    await make_prospect(db_session, company, first_name="Dana", last_name="Lee", email="dana@acme.example")  # the prospect who wrote
     await db_session.execute(text("INSERT INTO activities (id, deal_id, type, source, email_from, email_subject, created_at) VALUES (:id, :deal, 'email', 'personal_email_sync', 'dana@acme.example', :subject, :at)"), {"id": uuid.uuid4(), "deal": deal.id, "subject": last, "at": NOW})
     reply = {"classification": "other", "drafts": [{"prompt_key": "deal.reply", "to": ["dana@acme.example"], "body": "Thanks Dana."}]}
     await finish(db_session, await fake_run(db_session, deal, event=REPLY), {"reply": reply})

@@ -21,6 +21,7 @@ from gtm.modules.analytics.facts import deal_facts
 from gtm.modules.analytics.meeting_counts import counts as meeting_number
 from gtm.modules.analytics.vocabulary import load_stages
 from gtm.modules.analytics.window import resolve
+from gtm.modules.reports import mail
 from gtm.platform.types import utc_now_naive
 from tests.gtm.factories import add_activity, insert_row, make_account, make_deal, make_prospect, make_user
 
@@ -261,3 +262,22 @@ async def test_work_on_a_test_address_is_on_no_list(db_session):
     await add_activity(db_session, **call, contact_id=tested)
 
     assert (await _drill(db_session, "calls", w["sdr"])).returned_count == 1
+
+
+async def test_an_email_counts_and_is_listed_only_when_its_clearly_an_accounts(db_session):
+    """One rule for the number and the list (gtm.modules.mailboxes.privacy): an email filed on a prospect by a guess, with nobody
+    from the account on it, is in neither."""
+    w = await _people(db_session)
+    account = await make_account(db_session, name="Mail Co", domain="mailco.example")
+    dana = await make_prospect(db_session, account, email=f"dana.{w['tag']}@mailco.example", assigned_to_id=w["ae"])
+    sent = dict(type="email", medium="email", source="personal_email_sync", created_at=utc_now_naive() - timedelta(hours=2), created_by_id=w["ae"], contact_id=dana)
+    await add_activity(db_session, **sent, email_from=f"ae.{w['tag']}@beacon.li", email_to=f"dana.{w['tag']}@mailco.example", email_subject="Pilot")
+    await add_activity(db_session, **sent, email_from=f"ae.{w['tag']}@beacon.li", email_to="partner@vc.example", email_subject="Fund")
+
+    board = await _dashboard(db_session)
+    listed = await _drill(db_session, "emails", w["ae"])
+    assert _row(board, w["ae"]).emails == listed.returned_count == 1
+    assert [row.subject for row in listed.rows] == ["Pilot"]
+    # The rebuilt reports count by the same rule.
+    now = utc_now_naive()
+    assert (await mail.counts(db_session, now - timedelta(days=1), now))[w["ae"]].sent == 1

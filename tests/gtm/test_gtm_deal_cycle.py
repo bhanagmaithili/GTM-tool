@@ -34,6 +34,7 @@ from gtm.platform.config import get_settings
 from gtm.platform.errors import Conflict, Forbidden, Unprocessable
 from gtm.platform.identity import UserRecord
 from tests.gtm.deal_cycle_helpers import FakeTokens, FakeWorkspace, full_google
+from gtm.modules.mailboxes import privacy
 from tests.gtm.factories import add_activity, insert_row, link_stakeholder, make_account, make_deal, make_prospect, make_user
 from tests.gtm.test_gtm_outreach_sending import FakeGmail
 
@@ -376,6 +377,7 @@ async def test_one_run_per_deal_at_a_time(db_session):
 
 async def test_the_payload_carries_what_studios_connectors_cant_read(db_session):
     ae, sdr, company, deal = await scene(db_session)
+    await make_prospect(db_session, company, first_name="Dana", last_name="Lee", email="dana@acme.example")  # the prospect on the invite and the mail
     google = full_google()
     annie = await person(db_session, "admin", "Annie")
     await library_sync.sync(db_session, google, NOW, by_id=annie.user_id)
@@ -515,10 +517,12 @@ def test_money_per_year_still_is(line):
 
 
 async def test_the_agent_gets_meeting_times_on_the_invites_clock(db_session):
-    _, _, _, deal = await scene(db_session)
-    await _meeting_row(db_session, title="Acme", deal_id=deal.id, scheduled_at=datetime(2026, 11, 2, 10, 30), ends_at=datetime(2026, 11, 2, 11, 15), time_zone="Asia/Kolkata", status="scheduled", attendees=[], created_at=NOW)
-    await _meeting_row(db_session, title="No zone", deal_id=deal.id, scheduled_at=datetime(2026, 11, 1, 10, 30), ends_at=None, status="scheduled", attendees=[], created_at=NOW)
-    india, no_zone = await payload._meetings(db_session, deal, (await account_check.load(db_session, [deal.id]))[deal.id])
+    _, _, company, deal = await scene(db_session)
+    await make_prospect(db_session, company, first_name="Dana", last_name="Lee", email="dana@acme.example")  # the prospect on the invite and the mail
+    dana = json.dumps([{"email": "dana@acme.example"}])
+    await _meeting_row(db_session, title="Acme", deal_id=deal.id, scheduled_at=datetime(2026, 11, 2, 10, 30), ends_at=datetime(2026, 11, 2, 11, 15), time_zone="Asia/Kolkata", status="scheduled", attendees=dana, created_at=NOW)
+    await _meeting_row(db_session, title="No zone", deal_id=deal.id, scheduled_at=datetime(2026, 11, 1, 10, 30), ends_at=None, status="scheduled", attendees=dana, created_at=NOW)
+    india, no_zone = await payload._meetings(db_session, deal, (await account_check.load(db_session, [deal.id]))[deal.id], privacy.NOBODY)
     assert india["start"] == "2026-11-02T10:30:00Z" and india["end"] == "2026-11-02T11:15:00Z" and india["time_zone"] == "Asia/Kolkata"
     assert india["start_local"] == "2026-11-02T16:00:00+05:30" and india["end_local"] == "2026-11-02T16:45:00+05:30"
     assert no_zone["start"] == "2026-11-01T10:30:00Z" and no_zone["end"] is None and no_zone["start_local"] is None and no_zone["end_local"] is None
@@ -526,7 +530,8 @@ async def test_the_agent_gets_meeting_times_on_the_invites_clock(db_session):
 
 async def test_everything_timed_in_the_payload_says_its_utc(db_session):
     _, _, company, deal = await scene(db_session)
-    await _meeting_row(db_session, title="Acme", company_id=company, deal_id=deal.id, scheduled_at=NOW + timedelta(days=2), ends_at=NOW + timedelta(days=2, hours=1), time_zone="Europe/London", status="scheduled", attendees=[], created_at=NOW)
+    await make_prospect(db_session, company, first_name="Dana", last_name="Lee", email="dana@acme.example")  # the prospect on the invite and the mail
+    await _meeting_row(db_session, title="Acme", company_id=company, deal_id=deal.id, scheduled_at=NOW + timedelta(days=2), ends_at=NOW + timedelta(days=2, hours=1), time_zone="Europe/London", status="scheduled", attendees=json.dumps([{"email": "dana@acme.example"}]), created_at=NOW)
     await add_activity(db_session, deal_id=deal.id, type="email", email_from="dana@acme.example", content="Hello", created_at=NOW)
     await add_activity(db_session, deal_id=deal.id, type="note", content="A note", created_at=NOW)
     db_session.add(CommitmentRecord(id=uuid.uuid4(), deal_id=deal.id, owner_side="prospect", text="Send the deck", due_at=NOW, status="open", created_at=NOW, updated_at=NOW))
@@ -2140,7 +2145,8 @@ async def test_the_agent_sees_the_contacts_history_from_before_the_deal_and_on_o
 
 
 async def test_the_agent_is_told_times_and_who_is_who_plainly(db_session):
-    ae, _sdr, _company, deal = await scene(db_session)
+    ae, _sdr, company, deal = await scene(db_session)
+    await make_prospect(db_session, company, first_name="Dana", last_name="Lee", email="dana@acme.example")  # the prospect on the invite and the mail
     deal.sdr_id = deal.assigned_to_id
     await _meeting_row(db_session, title="Acme and Beacon", company_id=deal.company_id, deal_id=deal.id, scheduled_at=NOW + timedelta(days=2), status="scheduled", attendees=json.dumps([{"email": "dana@acme.example"}]), external_source="google_calendar", time_zone="Asia/Kolkata", synced_by_user_id=ae.user_id)
     await meetings.scan_booked(db_session, NOW)

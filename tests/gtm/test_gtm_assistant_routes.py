@@ -40,13 +40,13 @@ async def _meeting(session, title, at, **columns):
 async def _calendar(session, rep):
     """A demo to come and an intro held on Acme, an internal planning call, a call with no account (hidden), and someone else's demo on Globex."""
     acme = await make_account(session, name="Acme")
-    globex = await make_account(session, name="Globex")
+    globex = await make_account(session, name="Globex", domain="globex.example")
     tomorrow = utc_now_naive() + timedelta(days=1)
     demo = await _meeting(session, "Acme demo", tomorrow, company_id=acme, owner_user_id=rep)
     await _meeting(session, "Acme intro", utc_now_naive() - timedelta(days=7), company_id=acme, owner_user_id=rep, status="completed")
     await _meeting(session, "Acme planning", tomorrow + timedelta(hours=1), company_id=acme, owner_user_id=rep, is_internal=True)
     await _meeting(session, "Acme catch-up", tomorrow, owner_user_id=rep)
-    await _meeting(session, "Globex demo", tomorrow, company_id=globex, owner_user_id=await make_user(session))
+    await _meeting(session, "Globex demo", tomorrow, company_id=globex, owner_user_id=await make_user(session), attendees=[{"email": "kim@globex.example"}])
     return demo
 
 

@@ -18,8 +18,8 @@ from datetime import datetime, timedelta
 from typing import Any
 
 import anthropic
-from sqlalchemy import column, func, select, table, text
-from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy import String, column, func, select, table, text
+from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.context import service as context
@@ -34,7 +34,7 @@ from gtm.platform.config import get_settings
 from gtm.platform.picklists import options
 
 log = logging.getLogger(__name__)
-_activities = table("activities", column("id", UUID(as_uuid=True)), column("metadata", JSONB))
+_activities = table("activities", column("id", UUID(as_uuid=True)), column("type", String))
 
 FEATURE = "meddpicc.evidence"
 DAILY_CAP = 300  # What the workspace may spend reads on in a day, so nothing runs up a bill. Past it, moves wait for the Head of Sales.
@@ -97,8 +97,8 @@ def _filled(detail: dict[str, Any]) -> str | None:
     return " ".join(part for part in said if part) or None
 
 
-async def _from_private_mail(session: AsyncSession, notes: dict[str, dict[str, Any]]) -> set[str]:
-    """Items the CRM filled in from an email a private mailbox logged: no AI reads what that email said (mailboxes.privacy)."""
+async def _from_unmapped_mail(session: AsyncSession, notes: dict[str, dict[str, Any]]) -> set[str]:
+    """Items the CRM filled in from an email that isn't clearly the account's: no shared AI reads what it said (mailboxes.privacy)."""
     by_item = {}
     for field, detail in notes.items():
         try:
@@ -107,11 +107,10 @@ async def _from_private_mail(session: AsyncSession, notes: dict[str, dict[str, A
             continue
     if not by_item:
         return set()
-    private = await privacy.private_users(session)
-    if not private:
-        return set()
-    meta = dict((await session.execute(select(_activities.c.id, _activities.c.metadata).where(_activities.c.id.in_(list(by_item.values()))))).tuples().all())
-    return {field for field, activity in by_item.items() if privacy.stubbed(meta.get(activity), private, None)}
+    found = await session.execute(select(_activities.c.id, _activities.c.type).where(_activities.c.id.in_(list(by_item.values()))))
+    emails = {row.id for row in found if privacy.is_email(row._asdict())}
+    mapped = await privacy.mapped_emails(session, emails)
+    return {field for field, activity in by_item.items() if activity in emails and activity not in mapped}
 
 
 async def inputs(session: AsyncSession, deal: DealRecord, now: datetime) -> str:
@@ -120,7 +119,7 @@ async def inputs(session: AsyncSession, deal: DealRecord, now: datetime) -> str:
     parts: list[str | None] = []
     notes = notes_of(deal.qualification)
     parts += [_part(f"Rep's note on {LABELS[field]}, {str(detail.get('updated_at') or '')[:10]}", detail.get("notes")) for field, detail in notes.items()]
-    hidden = await _from_private_mail(session, notes)
+    hidden = await _from_unmapped_mail(session, notes)
     parts += [_part(f"Filled in by the CRM from a call or email, on {LABELS[field]}, {str(detail.get('updated_at') or '')[:10]}", filled) for field, detail in notes.items() if field not in hidden and (filled := _filled(detail))]
     state = await session.get(DealStateRecord, deal.id)
     if state is not None:

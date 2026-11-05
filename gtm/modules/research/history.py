@@ -26,14 +26,15 @@ ACTIVITIES = _activities = table(
     "activities", column("id", UUID), column("contact_id", UUID), column("deal_id", UUID), column("type", String), column("source", String),
     column("created_at"), column("content", Text), column("ai_summary", Text), column("email_subject", String), column("email_from", String),
     column("call_outcome", String), column("call_duration"), column("metadata", JSON), column("created_by_id", UUID),
-    column("external_source_id", String),
+    column("external_source_id", String), column("medium", String), column("email_to", Text), column("email_cc", Text), column("email_bcc", Text),
 )  # fmt: skip
 _recordings = table("call_recordings", column("id", UUID), column("contact_id", UUID), column("created_at"), column("transcript", Text),
                     column("ai_summary", Text), column("ai_disposition", String), column("status", String), column("deleted_at"))  # fmt: skip
 _meetings = table("meetings", column("id", UUID), column("title", String), column("scheduled_at"), column("status", String), column("ai_summary", Text),
                   column("raw_notes", Text), column("next_steps", Text), column("attendees", JSON), column("is_internal"), column("company_id", UUID),
-                  column("external_source", String))  # fmt: skip
+                  column("external_source", String), column("owner_user_id", UUID), column("synced_by_user_id", UUID), column("deal_id", UUID))  # fmt: skip
 
+_owners = table("contacts", column("id", UUID), column("assigned_to_id", UUID), column("sdr_id", UUID))
 LIMIT = 12
 EXCERPT = 900  # characters of a note or summary
 TRANSCRIPT = 2500  # characters of a transcript
@@ -83,11 +84,14 @@ async def for_prospect(session: AsyncSession, prospect_id: uuid.UUID, email: str
     a = _activities
     history = History()
     ref = {"type": "prospect", "id": str(prospect_id)}
+    # Briefs are stored on the prospect: only clearly mapped mail and meetings reach them (gtm.modules.mailboxes.privacy).
+    owners = (await session.execute(select(_owners.c.assigned_to_id, _owners.c.sdr_id).where(_owners.c.id == prospect_id))).first()
+    seen_by = await privacy.for_record(session, *(owners or (None, None)))
     rows = (await session.execute(
         # tl;dv's own "meeting" and "transcript" activities repeat the meeting row below, which carries the recording.
         select(a).where(a.c.contact_id == prospect_id, a.c.type.in_(("call", "transcript", "email", "note", "linkedin", "whatsapp")),
                         or_(a.c.external_source_id.is_(None), ~a.c.external_source_id.like("tldv:%")),
-                        await privacy.content_kept(session, a.c.metadata))  # a private mailbox's mail never reaches the AI
+                        privacy.emails_seen(a, seen_by))
         .order_by(a.c.created_at.desc()).limit(limit * 3)
     )).all()  # fmt: skip
     calls: dict[str, dict] = {}
@@ -133,7 +137,7 @@ async def for_prospect(session: AsyncSession, prospect_id: uuid.UUID, email: str
     if email:
         attending.append(func.lower(_meetings.c.attendees.cast(String)).contains(email.strip().lower()))
     found = (await session.execute(
-        select(_meetings).where(or_(*attending), _meetings.c.is_internal.is_not(True), _meetings.c.scheduled_at.is_not(None))
+        select(_meetings).where(or_(*attending), _meetings.c.is_internal.is_not(True), _meetings.c.scheduled_at.is_not(None), privacy.meetings_seen(_meetings, seen_by))
         .order_by(_meetings.c.scheduled_at.desc()).limit(8)
     )).all()  # fmt: skip
     # A call tl;dv recorded is two rows (the calendar's and tl;dv's): list it once, as the calendar meeting with what was said.

@@ -50,13 +50,14 @@ _meetings = table(
     column("id", UUID), column("title", String), column("company_id", UUID), column("deal_id", UUID), column("scheduled_at"),
     column("status", String), column("meeting_type", String), column("call_level", String), column("meeting_url", Text),
     column("owner_user_id", UUID), column("is_internal", Boolean), column("external_source", String), column("workspace", String),
+    column("synced_by_user_id", UUID), column("attendees", JSONB),
 )  # fmt: skip
 _deal_state = table("deal_cycle_state", column("deal_id", UUID), column("brief", Text))
 _activities = table(
     "activities",
     column("id", UUID), column("contact_id", UUID), column("deal_id", UUID), column("type", String), column("source", String),
     column("content", Text), column("email_subject", String), column("email_from", String), column("email_message_id", String), column("created_by_id", UUID),
-    column("created_at"), column("metadata", JSONB),
+    column("created_at"), column("metadata", JSONB), column("medium", String), column("email_to", Text), column("email_cc", Text), column("email_bcc", Text),
 )  # fmt: skip
 _assignments = table(
     "marketing_assignment_reminders",
@@ -180,9 +181,14 @@ def _mine(me: uuid.UUID):
     return or_(_meetings.c.owner_user_id == me, _meetings.c.deal_id.in_(my_deal_ids(me)))
 
 
+async def _in_it(session: AsyncSession, me: uuid.UUID):
+    """Only meetings you're in, though they're on your deal (gtm.modules.mailboxes.privacy)."""
+    return privacy.meetings_seen(_meetings, await privacy.viewer(session, me))
+
+
 async def meetings(session: AsyncSession, me: uuid.UUID, day: LocalDay) -> list[Meeting]:
     m = _meetings
-    query = _meeting_rows(m.c.scheduled_at >= day.start, m.c.scheduled_at < day.end, func.coalesce(m.c.status, "").not_in(NOT_HAPPENING), _mine(me))
+    query = _meeting_rows(m.c.scheduled_at >= day.start, m.c.scheduled_at < day.end, func.coalesce(m.c.status, "").not_in(NOT_HAPPENING), _mine(me), await _in_it(session, me))
     return [_to_meeting(r) for r in (await session.execute(query.order_by(m.c.scheduled_at))).all()]
 
 
@@ -190,7 +196,7 @@ async def to_close(session: AsyncSession, me: uuid.UUID, day: LocalDay) -> list[
     """Your meetings from the last few days that ended with nothing logged: say what happened while it's fresh."""
     m = _meetings
     window = (m.c.scheduled_at >= day.now - CLOSE_WINDOW, m.c.scheduled_at < day.now - ENDED)
-    query = _meeting_rows(*window, func.coalesce(m.c.status, "scheduled") == "scheduled", _mine(me), m.c.id.not_in(hold_ids()))
+    query = _meeting_rows(*window, func.coalesce(m.c.status, "scheduled") == "scheduled", _mine(me), m.c.id.not_in(hold_ids()), await _in_it(session, me))
     return [_to_meeting(r) for r in (await session.execute(query.order_by(m.c.scheduled_at.desc()).limit(10))).all()]
 
 
@@ -198,7 +204,7 @@ async def to_link(session: AsyncSession, me: uuid.UUID, day: LocalDay) -> list[M
     """On your calendar, this week or from the last two, with no account, and its title sounds like a sale: link it, rather than saying what happened."""
     m = _meetings
     window = (m.c.scheduled_at >= day.now - LINK_BEHIND, m.c.scheduled_at < day.now + LINK_AHEAD)
-    query = _meeting_rows(*window, func.coalesce(m.c.status, "scheduled") == "scheduled", _mine(me), m.c.id.in_(to_link_ids()), m.c.id.not_in(hold_ids()), work_only=False)
+    query = _meeting_rows(*window, func.coalesce(m.c.status, "scheduled") == "scheduled", _mine(me), m.c.id.in_(to_link_ids()), m.c.id.not_in(hold_ids()), await _in_it(session, me), work_only=False)
     return [_to_meeting(r) for r in (await session.execute(query.order_by(m.c.scheduled_at).limit(10))).all()]
 
 
@@ -253,11 +259,11 @@ async def replies(session: AsyncSession, me: uuid.UUID, day: LocalDay) -> list[R
     event = func.coalesce(act.c.metadata["event_type"].astext, act.c.metadata["event"].astext)
     rows = (
         await session.execute(
-            # A reply a private mailbox logged is still a reply, but only its owner sees what it says (gtm.modules.mailboxes.privacy).
-            select(contacts, act.c.id.label("activity_id"), (await privacy.masked(session, act.c.metadata, act.c.email_subject, me)).label("email_subject"), act.c.email_message_id,
-                   (await privacy.masked(session, act.c.metadata, act.c.content, me)).label("content"), act.c.created_at.label("replied_at"), act.c.metadata.label("said"))
+            select(contacts, act.c.id.label("activity_id"), act.c.email_subject, act.c.email_message_id, act.c.content, act.c.created_at.label("replied_at"), act.c.metadata.label("said"))
             .join(contacts, contacts.c.id == act.c.contact_id)
-            .where(owned_by(me), act.c.created_at >= day.now - REPLY_WINDOW, event == "reply_received", contacts.c.do_not_contact.is_not(True))
+            # Only replies on email you're on (gtm.modules.mailboxes.privacy).
+            .where(owned_by(me), act.c.created_at >= day.now - REPLY_WINDOW, event == "reply_received", contacts.c.do_not_contact.is_not(True),
+                   privacy.emails_seen(act, await privacy.viewer(session, me)))
             .order_by(act.c.created_at.desc())
             .limit(40)
         )

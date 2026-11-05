@@ -159,27 +159,43 @@ async def test_live_sync_clears_the_draft_an_email_from_gmail_did(db_session, mo
     assert draft.status == SENT_GMAIL and draft.cleared_by_activity_id is not None
 
 
-async def test_a_private_mailboxs_email_clears_a_draft_but_no_ai_reads_it_and_others_see_the_stub(db_session):
-    """Privacy (migration 284): a private mailbox maps, so its email still clears what it did; nobody's AI reads it, and the
-    proof is its stub to anyone but its owner."""
-    import json
 
-    from sqlalchemy import text
-
-    from gtm.modules.mailboxes import privacy
-
-    owner, deal = await _deal(db_session, "private.example")
-    await db_session.execute(text("UPDATE private_mailboxes SET user_ids = CAST(:ids AS jsonb) WHERE id = 1"), {"ids": json.dumps([str(owner)])})
-    draft = await _draft(db_session, deal, ["dana@private.example"])
-    db_session.add(CommitmentRecord(deal_id=deal, owner_side=BEACON, text="Send the pricing", status=OPEN, created_at=NOW - timedelta(days=4), updated_at=NOW - timedelta(days=4)))
-    sent = await add_activity(db_session, type="email", source="personal_email_sync", deal_id=deal, email_from="rakesh@beacon.li", email_to="dana@private.example",
-                              email_subject="Our pricing, privately", content="Pricing attached.", created_at=NOW - timedelta(hours=1), metadata={"synced_by_user_id": str(owner)})  # fmt: skip
-    assert [item.kind for item in await emails.on_email(db_session, sent, NOW, check=never)] == ["draft"]  # `never` would raise if asked
+async def test_an_email_not_clearly_the_accounts_clears_a_draft_but_no_ai_reads_it_and_only_people_on_it_see_its_subject(db_session):
+    """Privacy (train 19): mail not clearly mapped to the account still clears what it did (that's mapping); no AI reads it for
+    a commitment, and its subject is shown only to the people on it."""
+    owner, deal = await _deal(db_session, "unmapped.example")
+    other = await make_user(db_session, role="ae", name="Bea", email=f"bea-{uuid.uuid4().hex[:6]}@beacon.li")
+    draft = await _draft(db_session, deal, ["pat@investor.example"])
+    db_session.add(CommitmentRecord(deal_id=deal, owner_side=BEACON, text="Send the numbers", status=OPEN, created_at=NOW - timedelta(days=4), updated_at=NOW - timedelta(days=4)))
+    sent = await add_activity(db_session, type="email", source="personal_email_sync", deal_id=deal, email_from="ada@beacon.li", email_to="pat@investor.example",
+                              email_subject="Board numbers", content="Numbers attached.", created_by_id=owner, created_at=NOW - timedelta(hours=1),
+                              metadata={"synced_by_user_id": str(owner)})  # fmt: skip
+    assert [item.kind for item in await emails.on_email(db_session, sent, NOW, check=never)] == ["draft"]  # `never` raises if asked
     await db_session.commit()
     await db_session.refresh(draft)
     assert draft.status == SENT_GMAIL
-    assert (await emails.proofs(db_session, {sent}, owner))[sent].subject == "Our pricing, privately"
-    assert (await emails.proofs(db_session, {sent}, uuid.uuid4()))[sent].subject == privacy.STUB
-    assert (await emails.proofs(db_session, {sent}, None))[sent].subject == privacy.STUB
+    assert (await emails.proofs(db_session, {sent}, owner))[sent].subject == "Board numbers"  # theirs: on it
+    assert (await emails.proofs(db_session, {sent}, other))[sent].subject is None  # not on it: no subject
+    assert (await emails.proofs(db_session, {sent}, None))[sent].subject is None
     found, _ = await clear_done_by_email.sweep(db_session, NOW, apply=False)
-    assert all(proof.subject == privacy.STUB for _, proof in found if proof.activity_id == sent)
+    assert all(proof.subject is None for _, proof in found if proof.activity_id == sent)
+
+
+async def test_a_clearly_mapped_email_from_johns_mailbox_is_shared_and_read_for_the_commitment(db_session):
+    _, deal = await _deal(db_session, "mapped.example")
+    john = await make_user(db_session, role="admin", name="John", email=f"john-{uuid.uuid4().hex[:6]}@beacon.li")
+    other = await make_user(db_session, role="ae", name="Bea", email=f"bea-{uuid.uuid4().hex[:6]}@beacon.li")
+    promise = CommitmentRecord(deal_id=deal, owner_side=BEACON, text="Send the security pack", status=OPEN, created_at=NOW - timedelta(days=4), updated_at=NOW - timedelta(days=4))
+    db_session.add(promise)
+    sent = await add_activity(db_session, type="email", source="personal_email_sync", deal_id=deal, email_from="john@beacon.li", email_to="dana@mapped.example",
+                              email_subject="Security pack", content="Attached: the security pack.", created_by_id=john, created_at=NOW - timedelta(hours=1),
+                              metadata={"synced_by_user_id": str(john)})  # fmt: skip
+    asked: list[str] = []
+
+    async def yes(session, promise, email, **_):
+        asked.append(email)
+        return True
+
+    assert [item.kind for item in await emails.on_email(db_session, sent, NOW, check=yes)] == ["commitment"]
+    assert "security pack" in asked[0] and promise.status == "done"
+    assert (await emails.proofs(db_session, {sent}, other))[sent].subject == "Security pack"  # the account's own domain: shared

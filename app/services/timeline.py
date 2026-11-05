@@ -14,7 +14,7 @@ from __future__ import annotations
 from typing import Any, Optional
 from uuid import UUID
 
-from sqlalchemy import or_, select
+from sqlalchemy import and_, or_, select
 
 from app.models.activity import Activity
 from app.models.contact import Contact
@@ -22,7 +22,7 @@ from app.models.deal import Deal, DealContact
 from app.models.meeting import Meeting
 from app.models.user import User
 from app.services.deal_activity import deal_activity_condition
-from app.services.task_signals import ROUTING_METADATA_KEYS
+from app.services.task_signals import ACTIVITIES, mapped_email_ids, sees_activity
 from gtm.modules.mailboxes import privacy
 
 TimelineEvent = dict[str, Any]
@@ -102,33 +102,70 @@ def _activity_to_event(a: Activity) -> TimelineEvent:
     }
 
 
-def _stub(event: TimelineEvent) -> TimelineEvent:
-    # Private mailboxes' mail shows to others only as a stub (gtm.modules.mailboxes.privacy).
-    event["title"] = privacy.STUB
-    event["subtitle"] = None
-    for key in ("ai_summary", "email_subject", "email_from", "email_to", "recording_url"):
-        event["payload"][key] = None
-    return event
+def _meeting_ref(a: Any) -> tuple[str, str] | None:
+    """The meeting a tl;dv or meeting-notes activity came from: ("tldv", its tl;dv id) or ("crm", the meeting's id)."""
+    if (getattr(a, "type", None) or "").lower() not in {"meeting", "transcript"} or not isinstance(a.event_metadata, dict):
+        return None
+    ref = str(a.event_metadata.get("meeting_id") or "").strip()
+    if not ref:
+        return None
+    return ("tldv", ref) if str(getattr(a, "external_source_id", None) or "").startswith("tldv:") else ("crm", ref)
 
 
-def stub_activity_read(read: Any, private: set[UUID], viewer_id: UUID | None) -> Any:
-    """An ActivityRead as this viewer may see it: others' private mailboxes' mail only as a stub
-    (gtm.modules.mailboxes.privacy). Works on the response copy; the row itself is never rewritten."""
-    if privacy.stubbed(read.event_metadata, private, viewer_id):
-        read.email_subject = privacy.STUB
-        read.content = read.ai_summary = read.recording_url = None
-        read.email_from = read.email_to = read.email_cc = read.email_bcc = None
-        meta = read.event_metadata if isinstance(read.event_metadata, dict) else {}
-        read.event_metadata = {key: meta[key] for key in ROUTING_METADATA_KEYS if key in meta}
-    return read
+async def visible_activities(session, activities, viewer: privacy.Viewer) -> list:
+    """The activities this viewer may see: emails clearly mapped to their account or deal, or that the viewer is on; tl;dv
+    and meeting-notes rows when their meeting is clearly mapped or the viewer is in it (gtm.modules.mailboxes.privacy).
+    Works on ORM rows or ActivityRead copies; two lookups per call, never one per row."""
+    # Only the people on an email or in a meeting see it, unless it's clearly an account's (gtm.modules.mailboxes.privacy).
+    activities = list(activities)
+    mapped = await mapped_email_ids(session, activities)
+    kept = [a for a in activities if sees_activity(viewer, a, mapped)]
+    refs = {r for a in kept if (r := _meeting_ref(a))}
+    if not refs:
+        return kept
+    tldv_ids = [ref for kind, ref in refs if kind == "tldv"]
+    crm_ids = []
+    for kind, ref in refs:
+        if kind == "crm":
+            try:
+                crm_ids.append(UUID(ref))
+            except ValueError:
+                continue
+    conds = []
+    if tldv_ids:
+        conds.append(and_(Meeting.external_source == "tldv", Meeting.external_source_id.in_(tldv_ids)))
+    if crm_ids:
+        conds.append(Meeting.id.in_(crm_ids))
+    seen: dict[tuple[str, str], bool] = {}
+    if conds:
+        meetings = (await session.execute(select(Meeting).where(or_(*conds)))).scalars().all()
+        mapped_meetings = await privacy.mapped_meetings(session, [m.id for m in meetings])
+        for m in meetings:
+            ok = privacy.sees_meeting(viewer, m, mapped_meetings)
+            seen[("crm", str(m.id))] = ok
+            if m.external_source == "tldv" and m.external_source_id:
+                seen[("tldv", str(m.external_source_id))] = ok
+
+    def _in_meeting(a: Any) -> bool:
+        ref = _meeting_ref(a)
+        if ref is None:
+            return True
+        if ref in seen:
+            return seen[ref]
+        # No meeting row to map: the tl;dv attendees on the activity, and the rep it was logged for.
+        attendees = a.event_metadata.get("attendees") if isinstance(a.event_metadata, dict) else None
+        return privacy.sees_meeting(viewer, {"owner_user_id": getattr(a, "created_by_id", None), "attendees": attendees})
+
+    return [a for a in kept if _in_meeting(a)]
 
 
-async def _activity_events(session, activities, viewer_id: UUID | None) -> list[TimelineEvent]:
-    private = await privacy.private_users(session)
-    return [
-        _stub(_activity_to_event(a)) if privacy.stubbed(a.event_metadata, private, viewer_id) else _activity_to_event(a)
-        for a in activities
-    ]
+async def _activity_events(session, activities, viewer: privacy.Viewer) -> list[TimelineEvent]:
+    return [_activity_to_event(a) for a in await visible_activities(session, activities, viewer)]
+
+
+async def _visible_meetings(session, where, viewer: privacy.Viewer) -> list[Meeting]:
+    # Only the people in a meeting see it (gtm.modules.mailboxes.privacy).
+    return list((await session.execute(select(Meeting).where(where, privacy.meetings_seen(Meeting, viewer)))).scalars().all())
 
 
 def _meeting_title(m: Meeting) -> str:
@@ -202,9 +239,11 @@ async def build_contact_timeline(
     Includes the contact's activities and meetings tied to deals on which
     the contact is the primary contact_id.
     """
+    # Only the people on an email or in a meeting see it (gtm.modules.mailboxes.privacy).
+    viewer = await privacy.viewer(session, viewer_id)
     activities_result = await session.execute(
         select(Activity)
-        .where(Activity.contact_id == contact_id)
+        .where(Activity.contact_id == contact_id, privacy.emails_seen(ACTIVITIES, viewer))
         .order_by(Activity.created_at.desc())
         .limit(limit)
     )
@@ -218,12 +257,9 @@ async def build_contact_timeline(
     deal_ids = [row[0] for row in deal_ids_result.all()]
     meetings: list[Meeting] = []
     if deal_ids:
-        meetings_result = await session.execute(
-            select(Meeting).where(Meeting.deal_id.in_(deal_ids))
-        )
-        meetings = list(meetings_result.scalars().all())
+        meetings = await _visible_meetings(session, Meeting.deal_id.in_(deal_ids), viewer)
 
-    events: list[TimelineEvent] = await _activity_events(session, activities, viewer_id)
+    events: list[TimelineEvent] = await _activity_events(session, activities, viewer)
     events.extend(_meeting_to_event(m) for m in meetings)
     events.sort(key=lambda e: e["occurred_at"] or "", reverse=True)
     return await _attach_actor_names(session, events[:limit])
@@ -240,20 +276,19 @@ async def build_deal_timeline(
     call missing — build_company_timeline below already ORs the contact arm; this
     applies the same rule one level down.
     """
+    # Only the people on an email or in a meeting see it (gtm.modules.mailboxes.privacy).
+    viewer = await privacy.viewer(session, viewer_id)
     activities_result = await session.execute(
         select(Activity)
-        .where(deal_activity_condition(deal_id))
+        .where(deal_activity_condition(deal_id), privacy.emails_seen(ACTIVITIES, viewer))
         .order_by(Activity.created_at.desc())
         .limit(limit)
     )
     activities = activities_result.scalars().all()
 
-    meetings_result = await session.execute(
-        select(Meeting).where(Meeting.deal_id == deal_id)
-    )
-    meetings = list(meetings_result.scalars().all())
+    meetings = await _visible_meetings(session, Meeting.deal_id == deal_id, viewer)
 
-    events: list[TimelineEvent] = await _activity_events(session, activities, viewer_id)
+    events: list[TimelineEvent] = await _activity_events(session, activities, viewer)
     events.extend(_meeting_to_event(m) for m in meetings)
     events.sort(key=lambda e: e["occurred_at"] or "", reverse=True)
     return await _attach_actor_names(session, events[:limit])
@@ -287,21 +322,21 @@ async def build_company_timeline(
     if deal_ids:
         conds.append(Activity.deal_id.in_(deal_ids))
 
+    # Only the people on an email or in a meeting see it (gtm.modules.mailboxes.privacy).
+    viewer = await privacy.viewer(session, viewer_id)
     activities = []
     if conds:
         activities = (
             await session.execute(
-                select(Activity).where(or_(*conds)).order_by(Activity.created_at.desc()).limit(limit)
+                select(Activity).where(or_(*conds), privacy.emails_seen(ACTIVITIES, viewer)).order_by(Activity.created_at.desc()).limit(limit)
             )
         ).scalars().all()
 
     meetings: list[Meeting] = []
     if deal_ids:
-        meetings = list(
-            (await session.execute(select(Meeting).where(Meeting.deal_id.in_(deal_ids)))).scalars().all()
-        )
+        meetings = await _visible_meetings(session, Meeting.deal_id.in_(deal_ids), viewer)
 
-    events: list[TimelineEvent] = await _activity_events(session, activities, viewer_id)
+    events: list[TimelineEvent] = await _activity_events(session, activities, viewer)
     events.extend(_meeting_to_event(m) for m in meetings)
     events.sort(key=lambda e: e["occurred_at"] or "", reverse=True)
     return await _attach_actor_names(session, events[:limit])

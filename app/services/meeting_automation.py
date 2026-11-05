@@ -25,6 +25,7 @@ from app.models.user_email_connection import UserEmailConnection
 from app.services.gmail_oauth import GMAIL_SEND_SCOPE
 from app.services.internal_domains import get_internal_domains, is_internal_only
 from app.services.pre_meeting_intelligence import generate_meeting_demo_strategy, run_pre_meeting_intelligence
+from gtm.modules.mailboxes import privacy
 
 
 async def _personal_send_token_for_user(
@@ -248,15 +249,21 @@ async def _collect_recipient_ids(session: AsyncSession, meeting: Meeting) -> lis
             recipient_ids.append(value)
 
     deal = await session.get(Deal, meeting.deal_id) if meeting.deal_id else None
+    # An unmapped meeting's intel goes to the account's rep only if they're in it (gtm.modules.mailboxes.privacy).
+    mapped = await privacy.mapped_meetings(session, [meeting.id])
+
+    async def push_owner(value: UUID | None) -> None:
+        if value and privacy.sees_meeting(await privacy.viewer(session, value), meeting, mapped):
+            push(value)
 
     if deal and deal.assigned_to_id:
         # Primary: the AE/rep assigned to this specific deal
-        push(deal.assigned_to_id)
+        await push_owner(deal.assigned_to_id)
     elif meeting.company_id:
         # Fallback: company assigned rep (only if no deal assigned)
         company = await session.get(Company, meeting.company_id)
         if company:
-            push(company.assigned_to_id)
+            await push_owner(company.assigned_to_id)
 
     push(meeting.owner_user_id)
     push(meeting.synced_by_user_id)

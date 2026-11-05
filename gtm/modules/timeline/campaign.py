@@ -6,7 +6,7 @@ from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import String, Text, column, func, select, table
+from sqlalchemy import String, Text, case, column, func, select, table
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -36,6 +36,7 @@ _a = table(
     "activities",
     column("id", UUID(as_uuid=True)), column("contact_id", UUID(as_uuid=True)), column("type", String), column("source", String), column("created_at"), column("created_by_id", UUID(as_uuid=True)),
     column("content", Text), column("email_subject", String), column("email_from", String), column("metadata", JSONB),
+    column("medium", String), column("email_to", Text), column("email_cc", Text), column("email_bcc", Text),
 )  # fmt: skip
 _l = ContactLinkedInLinkRecord
 _e = EnrollmentRecord
@@ -127,16 +128,18 @@ def _latest_enrollments(rows: list[EnrollmentRecord]) -> dict[uuid.UUID, Enrollm
     return found
 
 
-async def read(session: AsyncSession, people: list[ProspectRecord]) -> list[tuple[ProspectRecord, builder.PersonRow]]:
+async def read(session: AsyncSession, people: list[ProspectRecord], viewer: uuid.UUID | None = None) -> list[tuple[ProspectRecord, builder.PersonRow]]:
+    """``viewer``: whose drawer it is, so only the emails they're on are in it. Without one (the counts above a list), every touch
+    counts but no email says anything (gtm.modules.mailboxes.privacy)."""
     ids = [person.id for person in people]
     if not ids:
         return []
     activities: dict[uuid.UUID, list[Any]] = {}
+    seen = privacy.emails_seen(_a, await privacy.viewer(session, viewer))
     for row in await session.execute(
-        # A private mailbox's email counts as a touch here, without what it says (gtm.modules.mailboxes.privacy).
-        select(_a.c.id, _a.c.contact_id, _a.c.type, _a.c.source, _a.c.created_at, _a.c.created_by_id, (await privacy.masked(session, _a.c.metadata, func.left(_a.c.content, 200))).label("content"),
-               (await privacy.masked(session, _a.c.metadata, _a.c.email_subject)).label("email_subject"), _a.c.email_from, _a.c.metadata)
-        .where(_a.c.contact_id.in_(ids), _a.c.type.in_(_TOUCH_TYPES))
+        select(_a.c.id, _a.c.contact_id, _a.c.type, _a.c.source, _a.c.created_at, _a.c.created_by_id, case((seen, func.left(_a.c.content, 200))).label("content"),
+               case((seen, _a.c.email_subject)).label("email_subject"), _a.c.email_from, _a.c.metadata)
+        .where(_a.c.contact_id.in_(ids), _a.c.type.in_(_TOUCH_TYPES), *([seen] if viewer is not None else []))
     ):  # fmt: skip
         activities.setdefault(row.contact_id, []).append(row)
     enrollments = _latest_enrollments(list((await session.scalars(select(_e).where(_e.contact_id.in_(ids)))).all()))
@@ -195,8 +198,8 @@ def _touch_out(touch: builder.Touch, number: int) -> TouchOut:
     return TouchOut(number=number, channel=touch.channel, state=touch.state, at=touch.at, step_name=touch.step_name, by=touch.by, first_line=touch.first_line, reply_label=touch.reply_label, reply_summary=touch.reply_summary, activity_id=touch.activity_id)  # type: ignore[arg-type]
 
 
-async def timeline_for(session: AsyncSession, people: list[ProspectRecord]) -> CampaignTimeline:
-    built = await read(session, people)
+async def timeline_for(session: AsyncSession, people: list[ProspectRecord], viewer: uuid.UUID | None = None) -> CampaignTimeline:
+    built = await read(session, people, viewer)
     rows = [
         PersonTouches(
             prospect_id=person.id, name=person.name, title=person.title, earlier=row.earlier,
@@ -218,11 +221,11 @@ async def get_campaign_timeline_summaries(session: DbSession, _actor: CurrentAct
 @router.get("", response_model=CampaignTimeline)
 async def get_campaign_timeline(
     session: DbSession,
-    _actor: CurrentActor,
+    actor: CurrentActor,
     account_id: uuid.UUID | None = None,
     prospect_id: Annotated[list[uuid.UUID], Query(description="These people, in place of an account. Up to a page of a list at once.", max_length=200)] = [],
 ) -> CampaignTimeline:
     """Every touch per person, oldest first, for everyone at an account or for the people named."""
     if not account_id and not prospect_id:
         raise BadRequest("Name an account or some people.")
-    return await timeline_for(session, await _people(session, account_id, prospect_id))
+    return await timeline_for(session, await _people(session, account_id, prospect_id), actor.user_id)

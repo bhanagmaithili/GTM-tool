@@ -7,10 +7,10 @@ A rep who answers from Gmail shouldn't be reminded about it. On every email sent
   again since.
 - Theirs: "gone quiet" and "nobody has started" are answered.
 - Either side: an open commitment on the sender's side ("We said: send the security pack") is done when a yes/no AI read
-  (``kept``) says the email does it. When the read can't run, it stays open. A private mailbox's email is never read for it.
+  (``kept``) says the email does it. When the read can't run, it stays open. Only clearly mapped mail is read for it.
 
-Each cleared reminder keeps the email (``resolved_by_activity_id``), and its bells are dismissed. The email shown as proof is a
-private mailbox's stub to anyone but its owner. Nothing is sent. With
+Each cleared reminder keeps the email (``resolved_by_activity_id``), and its bells are dismissed. The email shown as proof
+follows mailboxes.privacy: mail not clearly an account's shows its subject only to the people on it. Nothing is sent. With
 ``apply=False`` it only says what it would clear: the tool for what was already open (gtm/tools/clear_done_by_email.py) uses that.
 """
 from __future__ import annotations
@@ -53,12 +53,14 @@ class Proof:
 
 
 async def proofs(session: AsyncSession, ids: set[uuid.UUID], viewer_id: uuid.UUID | None) -> dict[uuid.UUID, Proof]:
-    """Each email as ``viewer_id`` may see it: a private mailbox's shows its stub to anyone but its owner (no viewer: to everyone)."""
+    """Each email as ``viewer_id`` may see it (mailboxes.privacy): clearly mapped mail shows to everyone, the rest only to the
+    people on it. To anyone else it's there with its date, and no subject. No viewer sees only the clearly mapped."""
     if not ids:
         return {}
-    private = await privacy.private_users(session)
-    rows = await session.execute(select(activities.c.id, activities.c.email_subject, activities.c.created_at, activities.c.metadata).where(activities.c.id.in_(list(ids))))
-    return {row.id: Proof(row.id, privacy.STUB if privacy.stubbed(row.metadata, private, viewer_id) else row.email_subject, row.created_at) for row in rows}
+    v, mapped = await privacy.viewer(session, viewer_id), await privacy.mapped_emails(session, ids)
+    a = activities.c
+    rows = await session.execute(select(a.id, a.type, a.email_subject, a.created_at, a.created_by_id, a.metadata, a.email_from, a.email_to, a.email_cc, a.email_bcc).where(a.id.in_(list(ids))))
+    return {row.id: Proof(row.id, row.email_subject if privacy.sees_email(v, row._asdict(), mapped) else None, row.created_at) for row in rows}
 
 
 @dataclass(frozen=True)
@@ -136,7 +138,7 @@ async def on_email(session: AsyncSession, activity_id: uuid.UUID, now: datetime,
     if side is None:
         return []
     out = await _drafts(session, row, now, apply) if side == "rep" else []
-    # A private mailbox's email still maps (drafts, the answered tags), but no AI reads what it says (mailboxes.privacy).
-    if not privacy.stubbed(row.metadata, await privacy.private_users(session), None):
+    # Mail not clearly an account's still maps (drafts, the answered tags), but no AI reads what it says (mailboxes.privacy).
+    if row.id in await privacy.mapped_emails(session, [row.id]):
         out += await _commitments(session, row, side, now, check, apply)
     return out + await _answered(session, row, side, now, apply)
