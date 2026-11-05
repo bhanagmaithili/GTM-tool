@@ -58,6 +58,8 @@ from app.services.assignment_upload import (
     summarize,
 )
 from app.services.sdr_reassignment import (
+    OWNERS_FROM_ACCOUNT,
+    owner_set_by_account,
     reset_contact_outreach_progress,
     set_company_slot,
     sync_company_ae_assignment_to_contacts,
@@ -414,6 +416,10 @@ async def assign_contact(
     if not (_can_assign_team(actor) or has_marketing_authority(actor, contact)):
         raise ForbiddenError("You do not have permission to assign contact owners.")
     previous_name = contact.sdr_name if is_sdr else contact.assigned_rep_email
+    # The account's owners are always its prospects' (Rakesh, 4 Nov): one the account sets is changed on the account.
+    governing = await owner_set_by_account(session, contact, is_sdr=is_sdr)
+    if governing is not None and governing != body.user_id:
+        raise ValidationError(OWNERS_FROM_ACCOUNT)
 
     if body.user_id:
         user = (await session.execute(select(User).where(User.id == body.user_id))).scalar_one_or_none()
@@ -666,6 +672,11 @@ async def bulk_assign_contacts(
         ):
             skipped += 1
             continue
+        # The account's owners are always its prospects' (Rakesh, 4 Nov): one the account sets is changed on the account.
+        governing = await owner_set_by_account(session, contact, is_sdr=is_sdr)
+        if governing is not None and governing != body.user_id:
+            skipped += 1
+            continue
         if await _apply_contact_assignment(
             session, contact, user, is_sdr=is_sdr,
             current_assigned_id=current_assigned_id, company_cache=company_cache, actor=actor,
@@ -785,6 +796,11 @@ async def bulk_assign_contacts_by_filter(
             current_assigned_id=current_assigned_id,
             role=role_key,
         ):
+            skipped += 1
+            continue
+        # The account's owners are always its prospects' (Rakesh, 4 Nov): one the account sets is changed on the account.
+        governing = await owner_set_by_account(session, contact, is_sdr=is_sdr)
+        if governing is not None and governing != body.user_id:
             skipped += 1
             continue
         if await _apply_contact_assignment(

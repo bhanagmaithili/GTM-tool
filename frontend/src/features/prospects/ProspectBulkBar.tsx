@@ -75,7 +75,7 @@ export function ProspectBulkBar({ selection, options, team, me, marketing = fals
       }
       const slot = role === "ae" ? "AE" : "SDR";
       toast.success(kind === "claim" ? `You're now the ${slot} on ${plural(updated, "prospect")}` : `${slot} ${userId ? "set" : "cleared"} on ${plural(updated, "prospect")}`, {
-        description: skipped ? `${formatNumber(skipped)} skipped: ${kind === "claim" ? "someone else already holds the slot" : "you can't edit them"}.` : undefined,
+        description: skipped ? `${formatNumber(skipped)} skipped: ${kind === "claim" ? "someone else already holds the slot" : "you can't edit them"}, or their account sets it (owners come from the account; change them there).` : undefined,
       });
       selection.clear();
       refresh();

@@ -28,6 +28,7 @@ export function PausedCampaigns({ paused, onChanged }: { paused: PauseView[]; on
                 {item.reason_label}: {item.comment}
               </span>
               {item.resume_on ? <span className="block text-xs text-fg-muted">Back to you on {formatDate(item.resume_on)}</span> : null}
+              {item.review_status === "pending" ? <span className="block text-xs text-fg-muted">Waiting for Annie&apos;s review</span> : item.review_status === "approved" ? <span className="block text-xs text-fg-muted">Approved{item.review_note ? `: ${item.review_note}` : ""}</span> : null}
             </span>
             <Button size="sm" data-tour={`resume-${index}`} onClick={() => setResuming(item)}>
               <Play aria-hidden className="size-3.5" /> Resume

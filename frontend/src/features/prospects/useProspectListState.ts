@@ -28,6 +28,8 @@ export interface ProspectListState extends Record<ListField, string[]> {
   campaign: "" | "in";
   /** On a live deal someone is working. */
   open_deal: boolean;
+  /** Their title says CEO or Chief Executive. */
+  ceo: boolean;
   /** A weekday, 08:00 to 17:30 where they are. */
   working_now: boolean;
   /** The view this state started from (views.ts). */
@@ -70,6 +72,7 @@ function parse(params: URLSearchParams, defaultMine: boolean): ProspectListState
     needs_data: params.get("needs_data") === "1",
     campaign: oneOf(params.get("campaign"), ["in"] as const),
     open_deal: params.get("open_deal") === "1",
+    ceo: params.get("ceo") === "1",
     working_now: params.get("working_now") === "1",
     view: params.get("view") ?? "",
     sort: (params.get("sort") as ProspectSort | null) ?? DEFAULT_SORT,
@@ -87,6 +90,7 @@ function serialize(state: ProspectListState, defaultMine: boolean): URLSearchPar
   if (state.needs_data) params.set("needs_data", "1");
   if (state.campaign) params.set("campaign", state.campaign);
   if (state.open_deal) params.set("open_deal", "1");
+  if (state.ceo) params.set("ceo", "1");
   if (state.working_now) params.set("working_now", "1");
   if (state.view) params.set("view", state.view);
   for (const field of LIST_FIELDS) state[field].forEach((value) => params.append(field, value));
@@ -110,6 +114,7 @@ export function toQuery(state: ProspectListState, withPaging = true): ListProspe
     ...(state.needs_data ? { needs_data: true } : {}),
     ...(state.campaign ? { campaign: state.campaign } : {}),
     ...(state.open_deal ? { open_deal: true } : {}),
+    ...(state.ceo ? { ceo: true } : {}),
     ...(state.working_now ? { working_now: true } : {}),
     tz: TIME_ZONE,
     ...(withPaging ? { sort: state.sort, limit: PAGE_SIZE, offset: state.page * PAGE_SIZE } : {}),
@@ -163,6 +168,7 @@ export function useProspectListState({ defaultMine }: { defaultMine: boolean }) 
     [state.origin, state.followup, state.calls, state.phone, state.campaign].filter(Boolean).length +
     (state.meetings ? 1 : 0) +
     (state.open_deal ? 1 : 0) +
+    (state.ceo ? 1 : 0) +
     (state.working_now ? 1 : 0);
   const query = useMemo(() => toQuery(state), [state]);
   const filters = useMemo(() => toQuery(state, false), [state]);

@@ -6,9 +6,10 @@ import uuid
 
 from fastapi import APIRouter, File, Form, Query, UploadFile
 
-from gtm.modules.migration import agency, older_review, service, sheet_service
+from gtm.modules.migration import agency, older_backlog, older_review, service, sheet_service
 from gtm.modules.migration.schemas import ApproveOlderAccounts, ExistingFolder, ExistingImport, LinkedInSetup, MapRow, MigrationOverview, MigrationSettingsChange, OlderAccounts, OlderAccountsApproved, ProspectingEstimate, RevisitAgencyAccount, SheetPreview, SheetResult, SnapshotConfirm, StartRun
 from gtm.modules.migration.sheets import MAX_BYTES
+from gtm.modules.sourcing.schemas import BacklogUnderway
 from gtm.platform.errors import Unprocessable
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
@@ -178,3 +179,15 @@ async def import_existing_data_folder(body: ExistingImport, session: DbSession, 
 async def stop_all_migration_jobs(session: DbSession, actor: CurrentActor) -> MigrationOverview:
     """The first step of a rollback. Each job can be resumed on its own afterwards."""
     return await service.stop_all(session, actor, utc_now_naive())
+
+
+@router.post("/older-accounts/{company_id}/nudge", response_model=older_backlog.OwnersNudged)
+async def nudge_older_account_owners(company_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> older_backlog.OwnersNudged:
+    """Annie's Nudge: the account's current AE and SDR are told to look again, with its signal. Owners don't change; one who has left is named."""
+    return await older_review.nudge(session, actor, company_id, utc_now_naive())
+
+
+@router.post("/older-accounts/backlog/{backlog_id}/owners", response_model=BacklogUnderway)
+async def choose_owners_after_prospecting(backlog_id: uuid.UUID, body: older_backlog.OwnersAfterProspecting, session: DbSession, actor: CurrentActor) -> BacklogUnderway:
+    """While an approved older account's prospecting runs: who it goes to when it finishes. Nothing moves yet."""
+    return await older_backlog.choose(session, actor, backlog_id, body, utc_now_naive())

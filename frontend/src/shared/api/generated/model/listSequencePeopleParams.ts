@@ -8,4 +8,14 @@
 export type ListSequencePeopleParams = {
 status?: string | null;
 q?: string | null;
+/**
+ * Only people I'm the AE, SDR or sender of.
+ */
+mine?: boolean;
+ae?: string[] | null;
+sdr?: string[] | null;
+/**
+ * The rep sending.
+ */
+rep?: string[] | null;
 };

@@ -1,0 +1,57 @@
+account,slot,to_user,action
+GEP,ae,Bhavya,move
+OpenGov Inc.,ae,Pravalika,move
+Totvs,ae,Bhavya,move
+PTC Windchill,ae,Sandeep,move
+Unit4,ae,Sandeep,move
+Workhuman,ae,Bhavya,move
+Deltek,ae,Bhavya,move
+Zywave,ae,Pravalika,move
+Guidewire,ae,John Demko,move
+iBase-t,ae,Pravalika,move
+Agilysys,ae,Bhavya,move
+Solera Holdings,ae,Sandeep,move
+Aptean,ae,Bhavya,move
+Conga,ae,Pravalika,deal_only
+Aderant,sdr,Bhavya,move
+PWC,,,to_partnerships
+Cendyn,ae,,round_robin
+Symplr,ae,,round_robin
+Frontline Education,ae,,round_robin
+Powerschool,ae,,round_robin
+Mastercontrol,ae,,round_robin
+Cority,ae,,round_robin
+Intelex,ae,,round_robin
+Entrata,ae,,round_robin
+Proactis,ae,,round_robin
+Workforce Software,ae,,round_robin
+Legion Technologies,ae,,round_robin
+CaptivateIQ,ae,,round_robin
+Clinisys,ae,,round_robin
+PROS,ae,,round_robin
+JAMIS Prime Software,ae,,round_robin
+McLeod Software,ae,,round_robin
+Origami Risk,ae,,round_robin
+Baker Hill,ae,,round_robin
+Turvo,ae,,round_robin
+Briq,ae,,round_robin
+Gotransverse,ae,,round_robin
+SurePoint Technologies,ae,,round_robin
+Privia Health,ae,,round_robin
+Docebo,ae,,round_robin
+SPS Commerce,ae,,round_robin
+Lawson Software,ae,,round_robin
+Charles River Development,ae,,round_robin
+Quorum,ae,,round_robin
+Murex,ae,,round_robin
+Acquity HR,ae,,round_robin
+SS&C Technologies,ae,,round_robin
+Togetherwork,ae,,round_robin
+PeopleStrategy,ae,,round_robin
+EPAY Systems,ae,,round_robin
+Sure,ae,,round_robin
+Fourth,ae,,round_robin
+PrismHR,ae,,round_robin
+Athenahealth,ae,,round_robin
+OnShift,ae,,round_robin
+ADP,ae,,round_robin

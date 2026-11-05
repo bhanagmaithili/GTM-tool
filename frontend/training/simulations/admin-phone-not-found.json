@@ -1,0 +1,43 @@
+{
+  "id": "admin-phone-not-found",
+  "title": "The Phone number not found queue",
+  "personas": [
+    "admin",
+    "annie"
+  ],
+  "feature": "prospects",
+  "spec_sections": [
+    "P0 4 Nov"
+  ],
+  "release": "v4.35-p0-calls",
+  "version": "v4.35-p0-calls",
+  "duration_min": 1,
+  "sandbox": "prospects_v1",
+  "routes": [
+    "/prospects"
+  ],
+  "summary": "Everyone a rep's Re-enrich found no number for, in one queue, so you can add numbers by hand.",
+  "learned": [
+    "Where the queue is",
+    "What it lists",
+    "Adding a number"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/prospects",
+      "text": "Reps' call queues now skip anyone with no number and offer Re-enrich, which spends one credit a person, only on their click.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "If Re-enrich finds no number, the person goes to Phone number not found, linked from the top of Prospects. It shows the account, the AE and SDR, and when it was looked up and by whom.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "text": "Add a number there and they're back in their rep's call queue. Anyone marked do not contact isn't listed.",
+      "action": "next"
+    }
+  ]
+}

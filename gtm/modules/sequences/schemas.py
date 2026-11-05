@@ -152,7 +152,7 @@ class EnrollCheck(BaseModel):
     ok: bool
     reason: str | None
     note: str | None = None
-    blockers: list[str] = Field(default_factory=list, description="Every judgement call holding them back, the first being the one in reason: cooldown, replied_well, set_aside, on_deal, customer, below_director, late_deal, open_deal or teammate. Empty for what nobody can override.")
+    blockers: list[str] = Field(default_factory=list, description="Every judgement call holding them back, the first being the one in reason: cooldown, replied_well, set_aside, on_deal, customer, below_director, ceo, late_deal, open_deal or teammate. Empty for what nobody can override.")
     also: list[str] = Field(default_factory=list, description="The reasons after the first, which an override lets them past too.")
     can_override: bool = Field(False, description="You may let them past it: an admin, or an AE on them or their account.")
     overridden: str | None = Field(None, description="What they were let past.")

@@ -72,7 +72,7 @@ from app.services.contact_access import (
     get_visible_contact_ids,
 )
 from app.services.icp_scorer import score_company
-from app.services.sdr_reassignment import sync_company_sdr_assignment_to_contacts
+from app.services.sdr_reassignment import sync_company_sdr_assignment_to_contacts, take_account_slots
 from app.models.recotap import RECOTAP_ENGAGEMENT_LEVELS, RECOTAP_JOURNEY_STAGES, RecotapAccount
 from app.services.recotap import (
     effective_journey_stage_sql as recotap_effective_stage_sql,
@@ -1427,6 +1427,8 @@ async def _process_uploaded_rows(
                     # An unmapped existing row gets linked to the sheet's account.
                     if existing_contact.company_id is None:
                         existing_contact.company_id = company.id
+                        # It takes the account's owners: they're always its prospects' (Rakesh, 4 Nov).
+                        take_account_slots(existing_contact, company)
                     for key, value in contact_fields.items():
                         if value and not getattr(existing_contact, key, None):
                             setattr(existing_contact, key, value)
@@ -2446,6 +2448,22 @@ async def push_recotap_activities(
     are reported under ``unsendable`` rather than silently dropped.
     """
     return await recotap_push_activities(session, limit=limit, dry_run=dry_run)
+
+
+@router.post("/companies/{company_id}/instantly-removal")
+async def remove_not_a_fit_from_instantly(company_id: UUID, current_user: CurrentUser, session: DBSession = None):
+    """After a rep's Not a fit in the rebuilt app: its prospects come out of Instantly, which sends outside the CRM's hold.
+    Only for an account that is Not a fit; nothing else changes, and Reassign never puts them back."""
+    from app.services.account_status import remove_account_from_instantly
+
+    company = await CompanyRepository(session).get_or_raise(company_id)
+    if not can_see_company(company, current_user):
+        raise HTTPException(status_code=404, detail="Company not found")
+    if company.account_status != "not_a_fit":
+        raise HTTPException(status_code=409, detail="Only a Not a fit account's prospects come out of Instantly here.")
+    removed = await remove_account_from_instantly(session, company, reason="account_status=not_a_fit")
+    await session.commit()
+    return {"removed": removed}
 
 
 @router.put("/companies/{company_id}", response_model=CompanyRead)

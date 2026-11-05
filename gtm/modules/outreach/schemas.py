@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from gtm.modules.outreach.alias_schemas import FromChoice
 from gtm.modules.outreach.meeting_note import MeetingNote
+from gtm.modules.outreach.start_schemas import FinishedChoice, StartCampaign, StartResult  # noqa: F401  kept importable from here
 from gtm.modules.prospect_runs.email_schemas import EmailCheck
 from gtm.platform.schemas import PersonRef
 from gtm.platform.types import UtcDatetime
@@ -99,6 +100,7 @@ class DraftCard(BaseModel):
     bounced: bool = False
     watchtower: str | None = Field(None, description="Where Watchtower has got with a LinkedIn step: Waiting, Sent, Accepted or Failed.")
     watchtower_detail: str | None = Field(None, description="Why it failed.")
+    watchtower_planned_at: UtcDatetime | None = Field(None, description="Waiting for Watchtower: when it's next due to go, inside the rep's working hours. An estimate, as it needs their browser open.")
     delivery_state: str | None = Field(None, description="needs_review, queued, sending, sent, done_by_hand, retrying, needs_you, bounced or skipped (spec 40.2).")
     delivery_reason: str | None = Field(None, description="Why, in words for a rep.")
     reason_code: str | None = Field(None, description="What kind of reason, so a card can offer to edit the words when they're the problem.")
@@ -215,6 +217,8 @@ class PauseView(BaseModel):
     created_at: UtcDatetime
     resumed_at: UtcDatetime | None
     resume_comment: str | None
+    review_status: str | None = Field(None, description="pending, approved, sent_back or withdrawn: Annie's review of a rep's pause.")
+    review_note: str | None = None
 
 
 class PauseAllResult(BaseModel):
@@ -359,21 +363,6 @@ class BulkResult(BaseModel):
     skipped: list[BulkSkipped]
 
 
-class StartCampaign(BaseModel):
-    contact_ids: list[uuid.UUID] = Field(min_length=1, max_length=50)
-    sequence_id: uuid.UUID | None = None
-
-
-class StartResult(BaseModel):
-    enrolled: int
-    queued: int
-    skipped: list[str]
-
-
-class FinishedChoice(BaseModel):
-    choice: Literal["nurture", "close"]
-
-
 class OutreachSettings(BaseModel):
     domains: list[str] = Field(default_factory=list, max_length=50)
     warmed_domains: list[str] = Field(default_factory=lambda: ["beaconli.com", "beaconli.co"], max_length=50, description="Already warmed (spec 49.8): a new outreach inbox on one of these starts active, with warm-up waived and the normal cap and ramp.")
@@ -397,4 +386,3 @@ class OutreachSettingsView(OutreachSettings):
     can_edit: bool
     templates: list[TemplateOption]
     stages: list[StageOption]
-

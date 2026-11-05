@@ -185,7 +185,8 @@ async def plan(session: AsyncSession, now: datetime) -> int:
                 warming = any(inbox.user_id == enrollment.sender_id and inbox.status == limits.INBOX_ACTIVE for inbox in inboxes.values())
                 _wait(draft, WARMING if warming else NO_INBOX, now, full=warming)
                 continue
-        best = max(choices, key=lambda item: book.room(item, now))
+        # Most room first; on a tie, the inbox that can send soonest, never the database's row order (it once picked the one still in its gap).
+        best = max(choices, key=lambda item: (book.room(item, now), -max(item.next_send_at or now, now).timestamp()))
         full_today = book.room(best, now) <= 0
         earliest = max(now, best.next_send_at or now, run.due_at if run is not None and run.due_at else now)
         slot = book.next_slot(best, earliest, *_clock(enrollment, sequence, conf))

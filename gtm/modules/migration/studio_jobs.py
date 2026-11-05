@@ -13,7 +13,7 @@ from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.intent import schedule as intent_schedule
 from gtm.modules.intent.models import IntentWatchRecord
 from gtm.modules.intent.vocabulary import SLOT as INTENT_SLOT
-from gtm.modules.migration import agency, eligibility, guards, journal, older_review, starts, unknown_domains
+from gtm.modules.migration import agency, eligibility, guards, journal, older_backlog, older_review, starts, unknown_domains
 from gtm.modules.migration.models import MigrationAccountPlanRecord, MigrationBatchRecord, MigrationJobRecord, MigrationSettingsRecord
 from gtm.modules.migration.vocabulary import DONE, DRY_RUN_DONE, M1, M5, M6, M7, M8, INTENT_RUNS_AT_ONCE, MAX_RUNS_AT_ONCE, NOT_STARTED, PAUSED_BUDGET, PROSPECT_BATCH, PROSPECT_RUNS_AT_ONCE, RUNNING, STOPPED
 from gtm.modules.notifications import service as notifications
@@ -95,6 +95,8 @@ async def _settle_prospecting(session: AsyncSession, run: StudioRunRecord, now: 
             row.status, row.error = eligibility.DONE, None
         else:
             row.status, row.error = eligibility.FAILED, str(failed.get(company) or run.error or "No result.")[:500]
+        # An older account Annie approved goes to the AE and SDR she picked, now its prospecting is over.
+        await older_backlog.finish(session, row, now)
 
 
 async def _settle_intent(session: AsyncSession, job: MigrationJobRecord, run: StudioRunRecord, now: datetime) -> None:

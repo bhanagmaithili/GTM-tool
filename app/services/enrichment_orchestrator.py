@@ -162,6 +162,11 @@ async def _create_contacts_from_hunter(
             title=c.get("title"),
             linkedin_url=safe_web_url_or_none(c.get("linkedin_url")),
             company_id=company.id,
+            # The account's owners are always its prospects' (Rakesh, 4 Nov).
+            assigned_to_id=company.assigned_to_id,
+            assigned_rep_email=company.assigned_rep_email,
+            sdr_id=company.sdr_id,
+            sdr_name=company.sdr_name,
         )
         contact.persona = classify_persona(contact)
         session.add(contact)

@@ -12,6 +12,7 @@ from sqlalchemy import String, column, func, or_, select, table, text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.accounts import handover
 from gtm.modules.accounts.lifecycle import BOOKED_MEETING, NOT_OPEN, deals, external, meetings
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.accounts.vocabulary import DECISION_STATUSES, REVIEW_STATUS_ACTION, STATUS_LABELS
@@ -109,8 +110,9 @@ async def _fill_owners(session: AsyncSession, now: datetime) -> int:
         filled += await _fill(session, "UPDATE companies SET assigned_to_id = :who, assigned_rep = :name, assigned_rep_name = :name, assigned_rep_email = :email, updated_at = :now WHERE id = :company AND assigned_to_id IS NULL AND deleted_at IS NULL", row.company_id, people.get(row.assigned_to_id), now)
         filled += await _fill(session, "UPDATE companies SET sdr_id = :who, sdr_name = :name, sdr_email = :email, sdr_assigned_at = :now, updated_at = :now WHERE id = :company AND sdr_id IS NULL AND deleted_at IS NULL", row.company_id, people.get(row.sdr_id), now)
         if filled > before:
-            # The account's other deals with nobody on them follow it (spec 45).
+            # The account's other deals with nobody on them follow it (spec 45), and its prospects take its owners (Rakesh, 4 Nov).
             await owners.follow_account(session, row.company_id, now)
+            await handover.align_prospects(session, row.company_id, now)
     return filled
 
 

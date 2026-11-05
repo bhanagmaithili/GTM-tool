@@ -25,6 +25,7 @@ import type {
 
 import type {
   ApproveOlderAccounts,
+  BacklogUnderway,
   BodyImportRepSheet,
   BodyPreviewRepSheet,
   ExistingFolder,
@@ -37,6 +38,8 @@ import type {
   MigrationSettingsChange,
   OlderAccounts,
   OlderAccountsApproved,
+  OwnersAfterProspecting,
+  OwnersNudged,
   ProspectingEstimate,
   RevisitAgencyAccount,
   SheetPreview,
@@ -1144,6 +1147,79 @@ export const useApproveOlderAccounts = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * While an approved older account's prospecting runs: who it goes to when it finishes. Nothing moves yet.
+ * @summary Choose Owners After Prospecting
+ */
+export const getChooseOwnersAfterProspectingUrl = (backlogId: string,) => {
+
+
+  
+
+  return `/api/v2/migration/older-accounts/backlog/${backlogId}/owners`
+}
+
+export const chooseOwnersAfterProspecting = async (backlogId: string,
+    ownersAfterProspecting: OwnersAfterProspecting, options?: RequestInit): Promise<BacklogUnderway> => {
+  
+  return apiFetch<BacklogUnderway>(getChooseOwnersAfterProspectingUrl(backlogId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      ownersAfterProspecting,)
+  }
+);}
+
+
+
+
+export const getChooseOwnersAfterProspectingMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof chooseOwnersAfterProspecting>>, TError,{backlogId: string;data: OwnersAfterProspecting}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof chooseOwnersAfterProspecting>>, TError,{backlogId: string;data: OwnersAfterProspecting}, TContext> => {
+
+const mutationKey = ['chooseOwnersAfterProspecting'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof chooseOwnersAfterProspecting>>, {backlogId: string;data: OwnersAfterProspecting}> = (props) => {
+          const {backlogId,data} = props ?? {};
+
+          return  chooseOwnersAfterProspecting(backlogId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChooseOwnersAfterProspectingMutationResult = NonNullable<Awaited<ReturnType<typeof chooseOwnersAfterProspecting>>>
+    export type ChooseOwnersAfterProspectingMutationBody = OwnersAfterProspecting
+    export type ChooseOwnersAfterProspectingMutationError = HTTPValidationError
+
+    /**
+ * @summary Choose Owners After Prospecting
+ */
+export const useChooseOwnersAfterProspecting = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof chooseOwnersAfterProspecting>>, TError,{backlogId: string;data: OwnersAfterProspecting}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof chooseOwnersAfterProspecting>>,
+        TError,
+        {backlogId: string;data: OwnersAfterProspecting},
+        TContext
+      > => {
+
+      const mutationOptions = getChooseOwnersAfterProspectingMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary Drop Older Account
  */
 export const getDropOlderAccountUrl = (companyId: string,) => {
@@ -1282,6 +1358,77 @@ export const useOlderAccountNotNow = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getOlderAccountNotNowMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Annie's Nudge: the account's current AE and SDR are told to look again, with its signal. Owners don't change; one who has left is named.
+ * @summary Nudge Older Account Owners
+ */
+export const getNudgeOlderAccountOwnersUrl = (companyId: string,) => {
+
+
+  
+
+  return `/api/v2/migration/older-accounts/${companyId}/nudge`
+}
+
+export const nudgeOlderAccountOwners = async (companyId: string, options?: RequestInit): Promise<OwnersNudged> => {
+  
+  return apiFetch<OwnersNudged>(getNudgeOlderAccountOwnersUrl(companyId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getNudgeOlderAccountOwnersMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof nudgeOlderAccountOwners>>, TError,{companyId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof nudgeOlderAccountOwners>>, TError,{companyId: string}, TContext> => {
+
+const mutationKey = ['nudgeOlderAccountOwners'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof nudgeOlderAccountOwners>>, {companyId: string}> = (props) => {
+          const {companyId} = props ?? {};
+
+          return  nudgeOlderAccountOwners(companyId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type NudgeOlderAccountOwnersMutationResult = NonNullable<Awaited<ReturnType<typeof nudgeOlderAccountOwners>>>
+    
+    export type NudgeOlderAccountOwnersMutationError = HTTPValidationError
+
+    /**
+ * @summary Nudge Older Account Owners
+ */
+export const useNudgeOlderAccountOwners = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof nudgeOlderAccountOwners>>, TError,{companyId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof nudgeOlderAccountOwners>>,
+        TError,
+        {companyId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getNudgeOlderAccountOwnersMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

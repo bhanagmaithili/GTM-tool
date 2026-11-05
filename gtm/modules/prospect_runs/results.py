@@ -140,6 +140,15 @@ async def _new_contact(session: AsyncSession, company: AccountRecord, item: dict
     return contact
 
 
+async def _take_owners(session: AsyncSession, contact: ProspectRecord, company: AccountRecord, now: datetime) -> None:
+    """The account's owners become theirs; a slot the account has empty leaves theirs as it is."""
+    owners = {user.id: user for user in (await session.scalars(select(UserRecord).where(UserRecord.id.in_([i for i in (company.assigned_to_id, company.sdr_id) if i])))).all()}
+    if company.assigned_to_id in owners and contact.assigned_to_id != company.assigned_to_id:
+        contact.assigned_to_id, contact.assigned_rep_email = company.assigned_to_id, owners[company.assigned_to_id].email
+    if company.sdr_id in owners and contact.sdr_id != company.sdr_id:
+        contact.sdr_id, contact.sdr_name, contact.sdr_assigned_at = company.sdr_id, owners[company.sdr_id].name, now
+
+
 class _Fields:
     """One person's fields as this run writes them, keeping count of what a person has already set."""
 
@@ -281,6 +290,9 @@ async def apply(session: AsyncSession, run: StudioRunRecord, company: AccountRec
         if contact is None:
             tally.skipped.append({"person": label, "reason": "No name"})
             continue
+        if not created and contact.company_id != company.id:
+            # Someone found here who wasn't linked to this account yet: they take its owners (Rakesh, 4 Nov).
+            await _take_owners(session, contact, company, now)
         contact.company_id = company.id
         fields = _Fields(contact, run.id, now)
         if item.get("action") != "keep" or created:

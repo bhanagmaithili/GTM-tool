@@ -16,6 +16,7 @@ from gtm.modules.migration.vocabulary import DONE, DRAFTS_AT, DRY_RUN_DONE, M4, 
 from gtm.modules.outreach import capacity
 from gtm.modules.outreach import settings as outreach_settings_module
 from gtm.modules.prospect_runs.vocabulary import SENDABLE_GRADES
+from gtm.modules.prospects.ceo import is_ceo
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences import engine, rules, timing
 from gtm.modules.sequences.models import EnrollmentRecord, SequenceRecord
@@ -43,7 +44,7 @@ async def _candidates(session: AsyncSession) -> dict[uuid.UUID, list[ProspectRec
     )).all()  # fmt: skip
     found: dict[uuid.UUID, list[ProspectRecord]] = {}
     for contact, owner in rows:
-        if rules.can_be_emailed(contact) and rules.senior_enough(contact):
+        if rules.can_be_emailed(contact) and rules.senior_enough(contact) and not is_ceo(contact.title):
             found.setdefault(owner, []).append(contact)
     return found
 

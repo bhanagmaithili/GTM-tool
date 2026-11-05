@@ -25,7 +25,7 @@ const WORDS_PROBLEM = new Set(["note_too_long", "note_limit"]);
 const NOT_TO_SEND = "not_a_fit";
 
 /** Retry, Do it by hand or Skip (spec 40.6). Retry and by hand are sending, so an out-of-date Watchtower stops them. */
-export function NeedsYouActions({ step, onDone }: { step: NeedsYouStep; onDone: () => void }) {
+export function NeedsYouActions({ step, onDone, skip = true }: { step: NeedsYouStep; onDone: () => void; /** Off on Review & send's cards (4 Nov 2026), where Pause takes its place. */ skip?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
@@ -74,9 +74,11 @@ export function NeedsYouActions({ step, onDone }: { step: NeedsYouStep; onDone: 
           </Button>
         </>
       )}
-      <Button size="sm" variant="ghost" disabled={busy} onClick={() => void act(() => (task ? skipOutreachTask(step.id) : skipOutreachStep(step.id)), "It wasn't skipped")}>
-        <SkipForward aria-hidden className="size-3.5" /> Skip
-      </Button>
+      {skip ? (
+        <Button size="sm" variant="ghost" disabled={busy} onClick={() => void act(() => (task ? skipOutreachTask(step.id) : skipOutreachStep(step.id)), "It wasn't skipped")}>
+          <SkipForward aria-hidden className="size-3.5" /> Skip
+        </Button>
+      ) : null}
       {editing !== null ? (
         <Dialog
           open

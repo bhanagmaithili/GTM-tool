@@ -13,11 +13,12 @@ import {
   useResumeEnrollment,
   useListSequencePeople,
 } from "@/shared/api/generated/sequences/sequences";
+import { useListTeamMembers } from "@/shared/api/generated/team/team";
 import { isApiError } from "@/shared/api/http";
 import { formatDateTime, formatNumber, formatRelative } from "@/shared/lib/format";
 import { useDebounced } from "@/shared/lib/useDebounced";
 import { useNow } from "@/shared/lib/useNow";
-import { Button, DataTable, EmptyState, Menu, MenuContent, MenuItem, MenuTrigger, Person, SearchInput, Segmented, Tag, toast } from "@/shared/ui";
+import { Button, DataTable, EmptyState, Menu, MenuContent, MenuItem, MenuTrigger, MultiSelect, Person, SearchInput, Segmented, Tag, toast } from "@/shared/ui";
 import { ENROLLMENT_COLOR, toneOf } from "./labels";
 import { ValidateFlagged } from "./ValidateFlagged";
 
@@ -70,7 +71,14 @@ export function PeopleTab({ detail, onEnroll }: { detail: SequenceDetail; onEnro
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
   const search = useDebounced(query.trim(), 300);
-  const params = { status: filter === "all" ? undefined : filter, q: search || undefined };
+  const [whose, setWhose] = useState<"all" | "mine">("all");
+  const [ae, setAe] = useState<string[]>([]);
+  const [sdr, setSdr] = useState<string[]>([]);
+  const [rep, setRep] = useState<string[]>([]);
+  const team = useListTeamMembers({ query: { staleTime: 5 * 60_000 } }).data ?? [];
+  // The Head of Sales can be an account's AE too; anyone can be the rep sending.
+  const options = (roles: string[] | null) => team.filter((member) => !roles || roles.includes(member.role)).map((member) => ({ value: member.id, label: member.name }));
+  const params = { status: filter === "all" ? undefined : filter, q: search || undefined, ...(whose === "mine" ? { mine: true } : {}), ...(ae.length ? { ae } : {}), ...(sdr.length ? { sdr } : {}), ...(rep.length ? { rep } : {}) };
   const people = useListSequencePeople(detail.id, params);
   const refresh = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: getListSequencePeopleQueryKey(detail.id) });
@@ -148,6 +156,10 @@ export function PeopleTab({ detail, onEnroll }: { detail: SequenceDetail; onEnro
             options={FILTERS.map((option) => ({ value: option.value, label: `${option.label} ${formatNumber(countOf(option.value))}` }))}
           />
         </div>
+        <Segmented label="Whose" options={[{ value: "all", label: "All" }, { value: "mine", label: "Mine" }]} value={whose} onChange={setWhose} />
+        <MultiSelect label="AE" options={options(["ae", "sales_head"])} value={ae} onChange={setAe} />
+        <MultiSelect label="SDR" options={options(["sdr"])} value={sdr} onChange={setSdr} />
+        <MultiSelect label="Rep" options={options(null)} value={rep} onChange={setRep} />
         <SearchInput value={query} onChange={setQuery} placeholder="Search people or companies" aria-label="Search people" className="w-full sm:w-64" />
         <ValidateFlagged sequenceId={detail.id} />
       </div>

@@ -58,8 +58,8 @@ async def test_assigning_from_marketing_inbound_writes_the_marketing_pair_and_mo
     assert (record["marketing_owner"]["name"], record["marketing_sdr"]["name"]) == ("Marketing AE", "New SDR")
     [row] = (await api.get("/api/v2/accounts", params={"origin": "marketing"}, headers=bearer(token))).json()["items"]
     assert (row["owner"]["name"], row["sdr"]["name"]) == ("Marketing AE", "New SDR")
-    # Marketing prospects that held the old marketing SDR, or nobody, follow; the sourcing prospect and a third rep's stay.
-    assert await _sdr_owners(db_session, shared) == {sourcing: sourcing_sdr, follows: new, unowned: new, kept: third}
+    # Every marketing prospect follows, a third rep's too (Rakesh, 4 Nov: the account's owners are always theirs); the sourcing prospect keeps the sales SDR.
+    assert await _sdr_owners(db_session, shared) == {sourcing: sourcing_sdr, follows: new, unowned: new, kept: new}
     # The no-touch reminder clock follows the marketing pair.
     queued = await db_session.execute(text("SELECT user_id, role FROM marketing_assignment_reminders WHERE company_id = :a ORDER BY role"), {"a": shared})
     assert [(r.user_id, r.role) for r in queued] == [(m_ae, "ae"), (new, "sdr")]
@@ -67,7 +67,7 @@ async def test_assigning_from_marketing_inbound_writes_the_marketing_pair_and_mo
     # Assigning from Accounts writes the sourcing pair, and its cascade leaves the marketing prospects alone.
     await assign_company(company_id=shared, body=AssignRequest(user_id=third, role="sdr"), session=db_session, actor=actor,
                          background_tasks=BackgroundTasks(), origin=None)  # fmt: skip
-    assert await _sdr_owners(db_session, shared) == {sourcing: third, follows: new, unowned: new, kept: third}
+    assert await _sdr_owners(db_session, shared) == {sourcing: third, follows: new, unowned: new, kept: new}
     db_session.expire_all()
     record = (await api.get(f"/api/v2/accounts/{shared}", headers=bearer(token))).json()
     assert (record["sdr"]["name"], record["marketing_sdr"]["name"]) == ("Third SDR", "New SDR")

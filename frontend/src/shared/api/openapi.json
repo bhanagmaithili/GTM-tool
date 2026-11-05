@@ -6075,6 +6075,17 @@
             "title": "Motion",
             "type": "string"
           },
+          "prospecting_underway": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BacklogUnderway"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set while an approved older account's prospecting runs."
+          },
           "returning": {
             "title": "Returning",
             "type": "boolean"
@@ -6158,6 +6169,53 @@
           "returning"
         ],
         "title": "BacklogRow",
+        "type": "object"
+      },
+      "BacklogUnderway": {
+        "description": "An older account Annie approved, while its prospecting runs: it goes to the picked AE and SDR when it finishes.",
+        "properties": {
+          "chosen_ae": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "chosen_sdr": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "suggested_ae": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "suggested_sdr": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "BacklogUnderway",
         "type": "object"
       },
       "BatchView": {
@@ -9785,6 +9843,19 @@
               }
             ],
             "title": "Account"
+          },
+          "account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The deal's account, for Mark not fit.",
+            "title": "Account Id"
           },
           "acknowledge_only": {
             "default": false,
@@ -13942,6 +14013,19 @@
             ],
             "description": "Why it failed.",
             "title": "Watchtower Detail"
+          },
+          "watchtower_planned_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Waiting for Watchtower: when it's next due to go, inside the rep's working hours. An estimate, as it needs their browser open.",
+            "title": "Watchtower Planned At"
           }
         },
         "required": [
@@ -15627,7 +15711,7 @@
             "type": "array"
           },
           "blockers": {
-            "description": "Every judgement call holding them back, the first being the one in reason: cooldown, replied_well, set_aside, on_deal, customer, below_director, late_deal, open_deal or teammate. Empty for what nobody can override.",
+            "description": "Every judgement call holding them back, the first being the one in reason: cooldown, replied_well, set_aside, on_deal, customer, below_director, ceo, late_deal, open_deal or teammate. Empty for what nobody can override.",
             "items": {
               "type": "string"
             },
@@ -24865,6 +24949,19 @@
         "title": "MarkSent",
         "type": "object"
       },
+      "Marked": {
+        "properties": {
+          "prospects_rejected": {
+            "title": "Prospects Rejected",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "prospects_rejected"
+        ],
+        "title": "Marked",
+        "type": "object"
+      },
       "MarketingAccount": {
         "properties": {
           "added_at": {
@@ -30108,6 +30205,60 @@
         "title": "OwnerChoice",
         "type": "object"
       },
+      "OwnersAfterProspecting": {
+        "properties": {
+          "ae_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ae Id"
+          },
+          "sdr_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sdr Id"
+          }
+        },
+        "title": "OwnersAfterProspecting",
+        "type": "object"
+      },
+      "OwnersNudged": {
+        "properties": {
+          "left": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Left",
+            "type": "array"
+          },
+          "told": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Told",
+            "type": "array"
+          }
+        },
+        "required": [
+          "told",
+          "left"
+        ],
+        "title": "OwnersNudged",
+        "type": "object"
+      },
       "PaceStep": {
         "properties": {
           "draft_id": {
@@ -31151,6 +31302,251 @@
         "title": "PauseBody",
         "type": "object"
       },
+      "PauseReviewBody": {
+        "description": "One or several accounts, or one person's campaigns.",
+        "properties": {
+          "comment": {
+            "description": "What exactly happened. It goes on the timeline and to the agents.",
+            "maxLength": 2000,
+            "minLength": 15,
+            "title": "Comment",
+            "type": "string"
+          },
+          "company_ids": {
+            "description": "For the whole account: every open campaign there. The Accounts list sends up to 200.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "title": "Company Ids",
+            "type": "array"
+          },
+          "enrollment_ids": {
+            "description": "For this prospect: their campaign.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Enrollment Ids",
+            "type": "array"
+          },
+          "reason": {
+            "enum": [
+              "replied_handling_personally",
+              "replied_not_now",
+              "replied_not_interested",
+              "meeting_booked",
+              "in_active_conversation_elsewhere",
+              "wrong_person",
+              "referred_to_someone_else",
+              "contact_left_company",
+              "account_on_hold",
+              "do_not_contact",
+              "other"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "resume_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resume On"
+          },
+          "scope": {
+            "default": "person",
+            "enum": [
+              "person",
+              "account"
+            ],
+            "title": "Scope",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "comment"
+        ],
+        "title": "PauseReviewBody",
+        "type": "object"
+      },
+      "PauseReviewResult": {
+        "properties": {
+          "accounts": {
+            "title": "Accounts",
+            "type": "integer"
+          },
+          "batch_id": {
+            "format": "uuid",
+            "title": "Batch Id",
+            "type": "string"
+          },
+          "paused": {
+            "title": "Paused",
+            "type": "integer"
+          },
+          "review_status": {
+            "description": "pending, or approved when an admin or the Head of Sales paused it themselves.",
+            "title": "Review Status",
+            "type": "string"
+          },
+          "skipped": {
+            "items": {
+              "$ref": "#/components/schemas/PauseSkipped"
+            },
+            "title": "Skipped",
+            "type": "array"
+          }
+        },
+        "required": [
+          "batch_id",
+          "review_status",
+          "paused",
+          "accounts",
+          "skipped"
+        ],
+        "title": "PauseReviewResult",
+        "type": "object"
+      },
+      "PauseSkipped": {
+        "properties": {
+          "company_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Id"
+          },
+          "enrollment_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enrollment Id"
+          },
+          "why": {
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "why"
+        ],
+        "title": "PauseSkipped",
+        "type": "object"
+      },
+      "PauseToReview": {
+        "description": "One rep's pause, everyone it paused at once.",
+        "properties": {
+          "accounts": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Accounts",
+            "type": "array"
+          },
+          "batch_id": {
+            "format": "uuid",
+            "title": "Batch Id",
+            "type": "string"
+          },
+          "comment": {
+            "title": "Comment",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/PausedPerson"
+            },
+            "title": "People",
+            "type": "array"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "reason_label": {
+            "title": "Reason Label",
+            "type": "string"
+          },
+          "rep_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rep Id"
+          },
+          "rep_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rep Name"
+          },
+          "resume_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resume On"
+          },
+          "scope": {
+            "title": "Scope",
+            "type": "string"
+          }
+        },
+        "required": [
+          "batch_id",
+          "scope",
+          "rep_id",
+          "rep_name",
+          "reason",
+          "reason_label",
+          "comment",
+          "resume_on",
+          "created_at",
+          "accounts",
+          "people"
+        ],
+        "title": "PauseToReview",
+        "type": "object"
+      },
       "PauseView": {
         "properties": {
           "comment": {
@@ -31257,6 +31653,29 @@
               }
             ],
             "title": "Resumed At"
+          },
+          "review_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Note"
+          },
+          "review_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "pending, approved, sent_back or withdrawn: Annie's review of a rep's pause.",
+            "title": "Review Status"
           }
         },
         "required": [
@@ -31276,6 +31695,43 @@
           "resume_comment"
         ],
         "title": "PauseView",
+        "type": "object"
+      },
+      "PausedPerson": {
+        "properties": {
+          "campaign": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign"
+          },
+          "contact_id": {
+            "format": "uuid",
+            "title": "Contact Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "pause_id": {
+            "format": "uuid",
+            "title": "Pause Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pause_id",
+          "contact_id",
+          "name",
+          "campaign"
+        ],
+        "title": "PausedPerson",
         "type": "object"
       },
       "PendingDeal": {
@@ -32297,6 +32753,171 @@
           "allowed"
         ],
         "title": "PersonalUpdate",
+        "type": "object"
+      },
+      "PhoneLookup": {
+        "description": "Someone a call queue skips because they have no number, and what their last lookup found.",
+        "properties": {
+          "looked_up_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Looked Up At"
+          },
+          "prospect_id": {
+            "format": "uuid",
+            "title": "Prospect Id",
+            "type": "string"
+          },
+          "state": {
+            "description": "never: not looked up. looking: a lookup is under way. not_found: the last one found no number. failed: it didn't run.",
+            "enum": [
+              "never",
+              "looking",
+              "not_found",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "prospect_id",
+          "state"
+        ],
+        "title": "PhoneLookup",
+        "type": "object"
+      },
+      "PhoneLookupsRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "prospect_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Prospect Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "prospect_ids"
+        ],
+        "title": "PhoneLookupsRequest",
+        "type": "object"
+      },
+      "PhoneNotFound": {
+        "description": "One row of the \"Phone number not found\" queue, for admins and the Head of Sales.",
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account"
+          },
+          "account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
+          },
+          "ae": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ae"
+          },
+          "looked_up_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Looked Up At"
+          },
+          "looked_up_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Looked Up By"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "prospect_id": {
+            "format": "uuid",
+            "title": "Prospect Id",
+            "type": "string"
+          },
+          "sdr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sdr"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "prospect_id",
+          "name",
+          "title",
+          "account_id",
+          "account",
+          "ae",
+          "sdr",
+          "looked_up_at",
+          "looked_up_by"
+        ],
+        "title": "PhoneNotFound",
         "type": "object"
       },
       "PhoneNumber": {
@@ -37524,6 +38145,62 @@
         "title": "Readiness",
         "type": "object"
       },
+      "ReassignIn": {
+        "properties": {
+          "ae_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ae Id"
+          },
+          "sdr_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sdr Id"
+          }
+        },
+        "title": "ReassignIn",
+        "type": "object"
+      },
+      "Reassigned": {
+        "properties": {
+          "prospects_back": {
+            "title": "Prospects Back",
+            "type": "integer"
+          },
+          "prospects_moved": {
+            "title": "Prospects Moved",
+            "type": "integer"
+          },
+          "told": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Told",
+            "type": "array"
+          }
+        },
+        "required": [
+          "prospects_back",
+          "prospects_moved",
+          "told"
+        ],
+        "title": "Reassigned",
+        "type": "object"
+      },
       "RecordLink": {
         "properties": {
           "id": {
@@ -38461,6 +39138,180 @@
           "won"
         ],
         "title": "RepFunnel",
+        "type": "object"
+      },
+      "RepNotAFitIn": {
+        "properties": {
+          "reason": {
+            "maxLength": 500,
+            "minLength": 5,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "RepNotAFitIn",
+        "type": "object"
+      },
+      "RepNotAFitItem": {
+        "properties": {
+          "company": {
+            "title": "Company",
+            "type": "string"
+          },
+          "company_id": {
+            "format": "uuid",
+            "title": "Company Id",
+            "type": "string"
+          },
+          "domain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Domain"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "marked_at": {
+            "format": "date-time",
+            "title": "Marked At",
+            "type": "string"
+          },
+          "marked_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Marked By"
+          },
+          "prospects_rejected": {
+            "title": "Prospects Rejected",
+            "type": "integer"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "suggested_ae": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "suggested_sdr": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "was_ae": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The AE when it was marked; '(left)' after a name means they've left.",
+            "title": "Was Ae"
+          },
+          "was_sdr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Was Sdr"
+          }
+        },
+        "required": [
+          "id",
+          "company_id",
+          "company",
+          "domain",
+          "reason",
+          "marked_by",
+          "marked_at",
+          "prospects_rejected",
+          "was_ae",
+          "was_sdr",
+          "suggested_ae",
+          "suggested_sdr"
+        ],
+        "title": "RepNotAFitItem",
+        "type": "object"
+      },
+      "RepNotAFitManyIn": {
+        "properties": {
+          "ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Ids",
+            "type": "array"
+          },
+          "reason": {
+            "maxLength": 500,
+            "minLength": 5,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "ids"
+        ],
+        "title": "RepNotAFitManyIn",
+        "type": "object"
+      },
+      "RepNotAFitPreview": {
+        "description": "What marking the whole account would touch, for the rep's confirmation.",
+        "properties": {
+          "in_instantly": {
+            "description": "Of its prospects, those pushed to Instantly, who come out of it too.",
+            "title": "In Instantly",
+            "type": "integer"
+          },
+          "people": {
+            "description": "Prospects it would reject (the ones not rejected already).",
+            "title": "People",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "people",
+          "in_instantly"
+        ],
+        "title": "RepNotAFitPreview",
         "type": "object"
       },
       "RepSheets": {
@@ -39637,6 +40488,25 @@
           "update_answer"
         ],
         "title": "ReviewDeal",
+        "type": "object"
+      },
+      "ReviewDecision": {
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Sent to the rep with a send-back.",
+            "title": "Note"
+          }
+        },
+        "title": "ReviewDecision",
         "type": "object"
       },
       "ReviewItem": {
@@ -52561,6 +53431,160 @@
         ]
       }
     },
+    "/api/v2/accounts/rep-not-a-fit": {
+      "get": {
+        "operationId": "list_rep_not_a_fit",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RepNotAFitItem"
+                  },
+                  "title": "Response List Rep Not A Fit",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Rep Not A Fit",
+        "tags": [
+          "accounts"
+        ]
+      },
+      "post": {
+        "description": "The Accounts list's \"Mark not fit\" for the picked accounts, each with the same rules as one: their own AE or SDR or a reviewer, never one with a live deal.",
+        "operationId": "mark_accounts_not_a_fit_by_rep",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RepNotAFitManyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotAFitResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mark Accounts Not A Fit By Rep",
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
+    "/api/v2/accounts/rep-not-a-fit/{row_id}/drop": {
+      "post": {
+        "operationId": "drop_rep_not_a_fit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "row_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Row Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Drop Rep Not A Fit",
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
+    "/api/v2/accounts/rep-not-a-fit/{row_id}/reassign": {
+      "post": {
+        "operationId": "reassign_rep_not_a_fit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "row_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Row Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReassignIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reassigned"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reassign Rep Not A Fit",
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
     "/api/v2/accounts/summary": {
       "get": {
         "operationId": "get_account_summary",
@@ -53433,6 +54457,102 @@
           }
         },
         "summary": "Undo Account Not A Fit",
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
+    "/api/v2/accounts/{account_id}/rep-not-a-fit": {
+      "get": {
+        "description": "How many people it would reject, and how many also come out of Instantly.",
+        "operationId": "preview_account_not_a_fit_by_rep",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepNotAFitPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Account Not A Fit By Rep",
+        "tags": [
+          "accounts"
+        ]
+      },
+      "post": {
+        "description": "The account's AE or SDR says the whole account isn't a fit: its people are rejected and their steps held, no campaign ends, and it waits for Annie.",
+        "operationId": "mark_account_not_a_fit_by_rep",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RepNotAFitIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Marked"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mark Account Not A Fit By Rep",
         "tags": [
           "accounts"
         ]
@@ -65199,6 +66319,60 @@
         ]
       }
     },
+    "/api/v2/migration/older-accounts/backlog/{backlog_id}/owners": {
+      "post": {
+        "description": "While an approved older account's prospecting runs: who it goes to when it finishes. Nothing moves yet.",
+        "operationId": "choose_owners_after_prospecting",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "backlog_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Backlog Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnersAfterProspecting"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BacklogUnderway"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Choose Owners After Prospecting",
+        "tags": [
+          "migration"
+        ]
+      }
+    },
     "/api/v2/migration/older-accounts/{company_id}/drop": {
       "post": {
         "operationId": "drop_older_account",
@@ -65276,6 +66450,50 @@
           }
         },
         "summary": "Older Account Not Now",
+        "tags": [
+          "migration"
+        ]
+      }
+    },
+    "/api/v2/migration/older-accounts/{company_id}/nudge": {
+      "post": {
+        "description": "Annie's Nudge: the account's current AE and SDR are told to look again, with its signal. Owners don't change; one who has left is named.",
+        "operationId": "nudge_older_account_owners",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Company Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnersNudged"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Nudge Older Account Owners",
         "tags": [
           "migration"
         ]
@@ -67204,6 +68422,43 @@
         ]
       }
     },
+    "/api/v2/outreach/drafts/{draft_id}/send-linkedin-by-hand": {
+      "post": {
+        "description": "Send manually: the rep sends this LinkedIn step from their own LinkedIn, so Watchtower doesn't. Mark sent finishes it.",
+        "operationId": "send_outreach_linkedin_by_hand",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draft_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Draft Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send Outreach Linkedin By Hand",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
     "/api/v2/outreach/drafts/{draft_id}/send-manually": {
       "post": {
         "description": "Open Gmail with it filled in, when the inboxes are full today. The copy that leaves the inbox is linked back to it.",
@@ -67974,6 +69229,165 @@
           }
         },
         "summary": "Read Message Tone",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/pause-reviews": {
+      "get": {
+        "description": "Pauses to review, for admins and the Head of Sales.",
+        "operationId": "list_pauses_to_review",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PauseToReview"
+                  },
+                  "title": "Response List Pauses To Review",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Pauses To Review",
+        "tags": [
+          "outreach"
+        ]
+      },
+      "post": {
+        "description": "A rep's Pause: this prospect, or every running campaign at one or several accounts. It's paused now, and waits for Annie's review.",
+        "operationId": "pause_for_review",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PauseReviewBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PauseReviewResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pause For Review",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/pause-reviews/{batch_id}/approve": {
+      "post": {
+        "operationId": "approve_pause",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Batch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve Pause",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/pause-reviews/{batch_id}/send-back": {
+      "post": {
+        "description": "The campaign carries on, and the rep gets a bell.",
+        "operationId": "send_pause_back",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Batch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send Pause Back",
         "tags": [
           "outreach"
         ]
@@ -70192,6 +71606,78 @@
         ]
       }
     },
+    "/api/v2/prospecting/phone-lookups": {
+      "post": {
+        "description": "For the people a call queue skips for having no number: whether each was looked up, and what came of it. Reads only.",
+        "operationId": "phone_lookups",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhoneLookupsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PhoneLookup"
+                  },
+                  "title": "Response Phone Lookups",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Phone Lookups",
+        "tags": [
+          "prospecting"
+        ]
+      }
+    },
+    "/api/v2/prospecting/phone-not-found": {
+      "get": {
+        "description": "The Phone number not found queue: everyone whose last lookup found no number. Admins and the Head of Sales.",
+        "operationId": "phone_not_found",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PhoneNotFound"
+                  },
+                  "title": "Response Phone Not Found",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Phone Not Found",
+        "tags": [
+          "prospecting"
+        ]
+      }
+    },
     "/api/v2/prospecting/prospect-enrichment-runs": {
       "post": {
         "description": "Enrich a selection: every prospect you may edit that isn't already enriching.",
@@ -70683,6 +72169,18 @@
               "default": false,
               "description": "On a live deal someone is working now; Reprospect doesn't count.",
               "title": "Open Deal",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Their title says CEO or Chief Executive. Nothing adds them to a campaign by itself.",
+            "in": "query",
+            "name": "ceo",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Their title says CEO or Chief Executive. Nothing adds them to a campaign by itself.",
+              "title": "Ceo",
               "type": "boolean"
             }
           },
@@ -71528,6 +73026,18 @@
             }
           },
           {
+            "description": "Their title says CEO or Chief Executive. Nothing adds them to a campaign by itself.",
+            "in": "query",
+            "name": "ceo",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Their title says CEO or Chief Executive. Nothing adds them to a campaign by itself.",
+              "title": "Ceo",
+              "type": "boolean"
+            }
+          },
+          {
             "in": "query",
             "name": "emails_opened",
             "required": false,
@@ -72050,6 +73560,18 @@
               "default": false,
               "description": "On a live deal someone is working now; Reprospect doesn't count.",
               "title": "Open Deal",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Their title says CEO or Chief Executive. Nothing adds them to a campaign by itself.",
+            "in": "query",
+            "name": "ceo",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Their title says CEO or Chief Executive. Nothing adds them to a campaign by itself.",
+              "title": "Ceo",
               "type": "boolean"
             }
           },
@@ -74188,6 +75710,7 @@
     },
     "/api/v2/sequences/{sequence_id}/people": {
       "get": {
+        "description": "Everyone in the campaign, and how many at each state, for the people picked: all, mine, or by AE, SDR or rep.",
         "operationId": "list_sequence_people",
         "parameters": [
           {
@@ -74231,6 +75754,80 @@
                 }
               ],
               "title": "Q"
+            }
+          },
+          {
+            "description": "Only people I'm the AE, SDR or sender of.",
+            "in": "query",
+            "name": "mine",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Only people I'm the AE, SDR or sender of.",
+              "title": "Mine",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ae",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ae"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sdr",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sdr"
+            }
+          },
+          {
+            "description": "The rep sending.",
+            "in": "query",
+            "name": "rep",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The rep sending.",
+              "title": "Rep"
             }
           }
         ],

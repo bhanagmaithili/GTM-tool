@@ -133,7 +133,11 @@ def next_working_morning(rep: LinkedInSendRepRecord | None, limits: dict[str, An
 
 def next_try(rep: LinkedInSendRepRecord | None, limits: dict[str, Any], now: datetime) -> datetime:
     """When a failed send goes again: at least half an hour on, and inside their working hours (spec 40.6)."""
-    soon = now + RETRY_AFTER
+    return first_in_hours(rep, limits, now + RETRY_AFTER)
+
+
+def first_in_hours(rep: LinkedInSendRepRecord | None, limits: dict[str, Any], soon: datetime) -> datetime:
+    """The first moment from ``soon`` inside the rep's working hours."""
     if in_hours(limits, rep, soon):
         return soon
     local = soon.replace(tzinfo=timing.UTC).astimezone(zone_of(rep))

@@ -5,7 +5,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends
 
-from gtm.modules.prospecting import people
+from gtm.modules.prospecting import people, phones
 from gtm.modules.prospecting.people_sources import PeopleSource, get_people_source
 from gtm.modules.prospecting.schemas import (
     AddPeopleRequest,
@@ -15,6 +15,9 @@ from gtm.modules.prospecting.schemas import (
     EnrichmentRunRead,
     PeopleSearchRequest,
     PeopleSearchResult,
+    PhoneLookup,
+    PhoneLookupsRequest,
+    PhoneNotFound,
 )
 from gtm.modules.prospecting.service import run_read
 from gtm.platform.auth import Actor, CurrentActor
@@ -83,3 +86,15 @@ async def enrich_prospects(
     if runs:
         background.add_task(people.run_prospect_batch, sessions, [run.id for run in runs], source)
     return BulkEnrichResult(queued=len(runs), skipped=skipped, run_ids=[run.id for run in runs])
+
+
+@router.post("/phone-lookups", response_model=list[PhoneLookup])
+async def phone_lookups(request: PhoneLookupsRequest, session: DbSession, _actor: CurrentActor) -> list[PhoneLookup]:
+    """For the people a call queue skips for having no number: whether each was looked up, and what came of it. Reads only."""
+    return await phones.lookups(session, request.prospect_ids)
+
+
+@router.get("/phone-not-found", response_model=list[PhoneNotFound])
+async def phone_not_found(session: DbSession, actor: CurrentActor) -> list[PhoneNotFound]:
+    """The Phone number not found queue: everyone whose last lookup found no number. Admins and the Head of Sales."""
+    return await phones.not_found(session, actor)

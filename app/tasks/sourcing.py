@@ -14,6 +14,7 @@ from uuid import UUID
 
 from app.celery_app import celery_app
 from app.tasks._runner import run_async_task as _run_async_task
+from sqlalchemy import text
 
 logger = logging.getLogger(__name__)
 # A spoken comment is a few sentences; anything this long was left recording by mistake.
@@ -88,6 +89,11 @@ async def _write_ae(session, company, ae) -> None:
     if was_sdr is not None and was_sdr.role == "agency":
         company.sdr_id, company.sdr_name = None, None
         await sync_company_sdr_assignment_to_contacts(session, company, was_sdr.id)
+        # An empty account slot leaves prospects' own, but Agency comes off them too: nobody chose it for them.
+        await session.execute(
+            text("UPDATE contacts SET sdr_id = NULL, sdr_name = NULL, updated_at = :now WHERE company_id = :company AND sdr_id = :agency"),
+            {"now": utc_now_naive(), "company": company.id, "agency": was_sdr.id},
+        )
 
 
 async def _write_sdr(session, company, sdr) -> bool:

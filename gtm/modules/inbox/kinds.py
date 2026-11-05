@@ -28,6 +28,7 @@ KINDS: dict[str, Kind] = {
     "salesnav_calibration": Kind("Calibration to review", "action"),  # app/api/v1/endpoints/salesnav.py
     "event_pre_alert": Kind("Event coming up", "action"),  # app/tasks/sourcing.py
     "next_step_due": Kind("Next step due", "action"),  # app/services/deal_reminders.py
+    "account_nudge": Kind("Account for you", "action"),  # gtm/modules/accounts/nudge.py
     # app/services/disposition_effects.py and the Instantly reply webhook.
     "meeting_booked_suggest_deal": Kind("Create the deal?", "action"),
     # The alert rules (gtm/modules/alerts/catalog.py), delivered by app/tasks/alert_rules.py.
@@ -56,6 +57,7 @@ KINDS: dict[str, Kind] = {
     "meddpicc_request_answered": Kind("Move answered", "updates"),
     "feedback_received": Kind("Feedback", "action"),  # gtm/modules/feedback/tell.py
     "feedback_needs_you": Kind("Feedback to approve", "action", "urgent"),
+    "pause_sent_back": Kind("Pause sent back", "action"),  # gtm/modules/outreach/pause_review.py
     # News.
     "plan_milestone": Kind("Milestone", "updates", "fyi"),  # an alert rule
     "records_added": Kind("Records added", "updates", "fyi"),  # app/services/notifications.py, on an add or import

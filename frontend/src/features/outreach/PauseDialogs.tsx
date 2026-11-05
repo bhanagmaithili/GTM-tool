@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { pauseAllCampaigns, pauseCampaign, resumeCampaign } from "@/shared/api/generated/outreach/outreach";
+import { pauseForReview, resumeCampaign } from "@/shared/api/generated/outreach/outreach";
 import type { PauseBody, PauseBodyReason } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
 import { Button, Dialog, Field, Input, Select, Textarea, toast } from "@/shared/ui";
@@ -21,32 +21,41 @@ const REASONS: { value: PauseBodyReason; label: string }[] = [
 const MIN_COMMENT = 15;
 
 interface PauseProps {
-  /** One person's campaign, or every running campaign on an account. */
-  target: { enrollmentId: string; name: string } | { companyId: string; name: string };
+  /** One person's campaign, every running campaign on an account, or on several accounts picked on the Accounts list. */
+  target: { enrollmentId: string; name: string; account?: { id: string; name: string } | null } | { companyId: string; name: string } | { companyIds: string[]; name: string };
+  /** From a card's Pause account: the whole account is chosen to start with. */
+  scope?: Scope;
   onClose: () => void;
   onDone: (reason: PauseBodyReason) => void;
 }
 
-/** Both fields are required, so the button waits for them (spec 30.2). */
-export function PauseCampaignDialog({ target, onClose, onDone }: PauseProps) {
+type Scope = "person" | "account";
+
+/**
+ * Both fields are required, so the button waits for them (spec 30.2). From a card, it's this prospect or the whole account. Every pause
+ * stops at once and goes to Annie's review (4 Nov 2026): approved, it stays paused; sent back, it carries on.
+ */
+export function PauseCampaignDialog({ target, scope: initialScope = "person", onClose, onDone }: PauseProps) {
+  const account = "enrollmentId" in target ? target.account : null;
+  const [scope, setScope] = useState<Scope>(account ? initialScope : "person");
   const [reason, setReason] = useState<PauseBodyReason | "">("");
   const [comment, setComment] = useState("");
   const [resumeOn, setResumeOn] = useState("");
   const [busy, setBusy] = useState(false);
   const left = MIN_COMMENT - comment.trim().length;
-  const whole = "companyId" in target;
+  const whole = "companyId" in target || "companyIds" in target || scope === "account";
+  const name = scope === "account" && account ? account.name : target.name;
   const submit = async () => {
     if (!reason) return;
     const body: PauseBody = { reason, comment: comment.trim(), ...(resumeOn ? { resume_on: resumeOn } : {}) };
     setBusy(true);
     try {
-      if ("companyId" in target) {
-        const result = await pauseAllCampaigns(target.companyId, body);
-        toast.success(result.paused === 1 ? "1 campaign paused" : `${result.paused} campaigns paused`);
-      } else {
-        await pauseCampaign(target.enrollmentId, body);
-        toast.success("Campaign paused");
-      }
+      const companyIds = "companyIds" in target ? target.companyIds : "companyId" in target ? [target.companyId] : scope === "account" && account ? [account.id] : [];
+      const result = await pauseForReview(companyIds.length ? { ...body, scope: "account", company_ids: companyIds } : { ...body, scope: "person", enrollment_ids: "enrollmentId" in target ? [target.enrollmentId] : [] });
+      const paused = result.paused === 1 ? "1 campaign paused" : `${result.paused} campaigns paused`;
+      const where = result.accounts > 1 ? ` at ${result.accounts} accounts` : "";
+      const left = result.skipped.length ? `. ${result.skipped.length} left as they were.` : "";
+      toast.success(`${paused}${where}${left}`, { description: result.review_status === "pending" ? "It goes to Annie to review. Nothing goes meanwhile." : undefined });
       onDone(reason);
     } catch (error) {
       toast.error(isApiError(error) ? error.message : "That didn't pause");
@@ -58,8 +67,8 @@ export function PauseCampaignDialog({ target, onClose, onDone }: PauseProps) {
     <Dialog
       open
       onOpenChange={(open) => !open && !busy && onClose()}
-      title={whole ? `Pause all campaigns at ${target.name}?` : `Pause the campaign for ${target.name}?`}
-      description="Nothing goes to them on any channel until it's resumed."
+      title={whole ? `Pause all campaigns at ${name}?` : `Pause the campaign for ${name}?`}
+      description="Nothing goes to them on any channel until it's resumed. Annie reviews every pause."
       footer={
         <>
           <Button variant="ghost" disabled={busy} onClick={onClose}>
@@ -72,6 +81,14 @@ export function PauseCampaignDialog({ target, onClose, onDone }: PauseProps) {
       }
     >
       <div className="flex flex-col gap-3">
+        {account ? (
+          <Field label="Pause for">
+            <Select data-tour="pause-scope" value={scope} onChange={(event) => setScope(event.target.value as Scope)}>
+              <option value="person">Pause for this prospect</option>
+              <option value="account">Pause for the whole account ({account.name})</option>
+            </Select>
+          </Field>
+        ) : null}
         <Field label="Reason">
           <Select data-tour="pause-reason" value={reason} onChange={(event) => setReason(event.target.value as PauseBodyReason | "")}>
             <option value="">Choose a reason</option>

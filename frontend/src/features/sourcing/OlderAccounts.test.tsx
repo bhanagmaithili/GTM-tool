@@ -113,7 +113,7 @@ describe("OlderAccounts", () => {
     show();
     fireEvent.click(screen.getAllByRole("button", { name: "Approve" })[0]);
     await waitFor(() => expect(state.approve).toHaveBeenCalledWith({ company_ids: ["hot"] }));
-    await waitFor(() => expect(state.toastInfo).toHaveBeenCalledWith("One has nothing missing, so there's nothing to run."));
+    await waitFor(() => expect(state.toastInfo).toHaveBeenCalledWith("One has nothing missing, so there's nothing to run. It's in the Account Backlog to assign."));
     expect(state.invalidate).toHaveBeenCalled();
   });
 
@@ -127,7 +127,7 @@ describe("OlderAccounts", () => {
     expect(within(dialog).getByText(/normal prospecting/)).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole("button", { name: "Approve" }));
     await waitFor(() => expect(state.approve).toHaveBeenCalledWith({ company_ids: ["hot", "later"] }));
-    await waitFor(() => expect(state.toastSuccess).toHaveBeenCalledWith("2 approved. Prospecting will pick them up."));
+    await waitFor(() => expect(state.toastSuccess).toHaveBeenCalledWith('2 approved. They\'re in the Account Backlog as "Prospecting underway": pick the AE and SDR there, and they go to them when prospecting finishes.'));
   });
 
   it("sets Not now with a date", async () => {

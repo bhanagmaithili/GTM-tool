@@ -30,6 +30,7 @@ const VERBS: Record<QueueKind, QueueVerb> = {
   backlog: "approve",
   agency: "approve",
   older: "approve",
+  pauses_review: "approve",
   prospects_review: "approve",
   to_fix: "do",
   missing_notes: "decide",
@@ -84,6 +85,7 @@ function approvals({ review, reviewer, prospectsToReview }: QueueInput, now: Dat
   if (reviewer?.backlog?.unassigned) out.push(make("backlog", "sales", reviewer.backlog, now));
   if (reviewer?.agency) out.push(make("agency", "sales", { count: reviewer.agency, withComments: reviewer.agencyComments ?? 0 }, now));
   if (reviewer?.older) out.push(make("older", "sales", { count: reviewer.older }, now));
+  if (reviewer?.pauses) out.push(make("pauses_review", "sales", { count: reviewer.pauses }, now));
   if (prospectsToReview?.count) out.push(make("prospects_review", prospectsToReview.mine ? "mine" : "team", prospectsToReview, now));
   for (const fix of reviewer?.toFix ?? []) out.push(make("to_fix", fix.key, fix, now));
   return out;
@@ -202,7 +204,7 @@ export function buildQueue(input: QueueInput, persona: DayPersona, now: Date): Q
   return rank([...shown, ...bells(input, shown, hides, now)]);
 }
 
-const DUE_KINDS = new Set<QueueKind>(["callback", "step", "commitment", "task"]);
+export const DUE_KINDS = new Set<QueueKind>(["callback", "step", "commitment", "task"]);
 
 /** The queue's side of the sidebar badge: what's due by tonight, each grouped row's members counted one by one. */
 export function dueCount(items: QueueItem[], now: Date): number {
@@ -234,4 +236,14 @@ export function dialList(items: QueueItem[], now: Date = new Date()): Dial[] {
     return [dial];
   });
   return hoursFirst(dials, (dial) => dial, now);
+}
+
+/** The calls "Start calling" skips for having no number to dial: call steps and callbacks, each person once. */
+export function noNumberList(items: QueueItem[]): { id: string; name: string }[] {
+  const seen = new Map<string, string>();
+  for (const item of items) {
+    const person = item.kind === "step" && item.source.step?.type === "call" ? item.source.prospect : item.kind === "callback" ? item.source.prospect : null;
+    if (person && !person.phone && !seen.has(person.id)) seen.set(person.id, person.name);
+  }
+  return [...seen].map(([id, name]) => ({ id, name }));
 }

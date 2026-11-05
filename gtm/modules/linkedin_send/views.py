@@ -133,19 +133,31 @@ class Sending(NamedTuple):
     why: str | None = None
     status: str | None = None
     attempts: int = 0
+    planned_at: datetime | None = None
 
 
-async def statuses_for(session: AsyncSession, draft_ids: list[uuid.UUID]) -> dict[uuid.UUID, Sending]:
-    """Each draft's latest queue item, as Review & send's chip: Waiting, Sent or Failed, and why."""
+def planned(limits: dict, rep: LinkedInSendRepRecord | None, not_before: datetime | None, now: datetime) -> datetime:
+    """When Watchtower is next due to send it: not before its own time or the rep's pause, inside the rep's working hours.
+    An estimate: it also needs their browser open, and room under the day's limits."""
+    paused = rep.paused_until if rep is not None else None
+    return send_settings.first_in_hours(rep, limits, max(at for at in (now, not_before, paused) if at is not None))
+
+
+async def statuses_for(session: AsyncSession, draft_ids: list[uuid.UUID], now: datetime | None = None) -> dict[uuid.UUID, Sending]:
+    """Each draft's latest queue item, as Review & send's chip: Waiting, Sent or Failed, and why; with ``now``, when a waiting one is due to go."""
     if not draft_ids:
         return {}
     link = ContactLinkedInLinkRecord
     rows = (await session.execute(
-        select(_q.draft_id, _q.status, _q.detail, _q.kind, _q.attempts, link.status.label("link")).outerjoin(link, (link.contact_id == _q.contact_id) & (link.user_id == _q.rep_user_id))
+        select(_q.draft_id, _q.status, _q.detail, _q.kind, _q.attempts, _q.not_before, _q.rep_user_id, link.status.label("link")).outerjoin(link, (link.contact_id == _q.contact_id) & (link.user_id == _q.rep_user_id))
         .where(_q.draft_id.in_(draft_ids), _q.status != "cancelled").order_by(_q.approved_at)
     )).all()  # fmt: skip
+    waiting = {row.rep_user_id for row in rows if row.status == APPROVED and row.rep_user_id}
+    limits = await send_settings.load(session) if waiting and now is not None else {}
+    reps = {rep.user_id: rep for rep in (await session.scalars(select(LinkedInSendRepRecord).where(LinkedInSendRepRecord.user_id.in_(waiting)))).all()} if limits else {}
     found: dict[uuid.UUID, Sending] = {}
     for row in rows:
         accepted = row.status == SENT and row.kind == "connect" and row.link in ("connected", "messaged", "replied")
-        found[row.draft_id] = Sending("Accepted" if accepted else chip(row.status), row.detail if row.status not in (*OPEN, SENT) else None, row.status, row.attempts)
+        when = planned(limits, reps.get(row.rep_user_id), row.not_before, now) if limits and now is not None and row.status == APPROVED else None
+        found[row.draft_id] = Sending("Accepted" if accepted else chip(row.status), row.detail if row.status not in (*OPEN, SENT) else None, row.status, row.attempts, when)
     return found

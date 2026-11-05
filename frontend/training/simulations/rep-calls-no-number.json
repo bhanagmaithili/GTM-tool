@@ -1,0 +1,50 @@
+{
+  "id": "rep-calls-no-number",
+  "title": "Calls with no number, and My day's counts",
+  "personas": [
+    "ae",
+    "sdr"
+  ],
+  "feature": "my_day",
+  "spec_sections": [
+    "P0 4 Nov"
+  ],
+  "release": "v4.35-p0-calls",
+  "version": "v4.35-p0-calls",
+  "duration_min": 2,
+  "sandbox": "my_day_v1",
+  "routes": [
+    "/my-day"
+  ],
+  "summary": "Start calling skips anyone with no number and offers Re-enrich. Overdue, Today and To approve now filter your queue.",
+  "learned": [
+    "Overdue, Today and To approve filter the queue",
+    "Re-enrich for calls with no number",
+    "Adding a number by hand"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/my-day",
+      "target": "myday-counts",
+      "text": "Click Overdue, Today or To approve. The queue scrolls into view showing exactly those. Clear the chip to see everything again.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "myday-queue",
+      "text": "A call with no phone number is skipped by Start calling. Its row shows Re-enrich instead of Call.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "text": "Above the queue, a line says how many calls were skipped for no number. Re-enrich looks them up: one credit each, and only when you click it.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "text": "If a number is found, they're back in your call queue. If not, they show \"number not found\", and admins see them in the Phone number not found queue. You can always add a number by hand from the Who list.",
+      "action": "next"
+    }
+  ]
+}

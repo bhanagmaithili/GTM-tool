@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.accounts.engagement import last_touch_subquery
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.intent.models import IntentAlertRecord, IntentSignalRecord, IntentWatchRecord
-from gtm.modules.migration import eligibility, guards, starts
+from gtm.modules.migration import eligibility, guards, older_backlog, starts
 from gtm.modules.migration.models import MigrationAccountPlanRecord, MigrationJobRecord, MigrationSettingsRecord
 from gtm.modules.migration.schemas import OlderAccount, OlderAccounts, OlderAccountsApproved, OlderDeal
 from gtm.modules.migration.vocabulary import M7, PROSPECT_BATCH, PROSPECT_RUNS_AT_ONCE, STOPPED
@@ -67,7 +67,8 @@ async def listing(session: AsyncSession, actor: Actor, today: date) -> OlderAcco
         select(_p, AccountRecord.name, AccountRecord.domain, AccountRecord.assigned_to_id, AccountRecord.sdr_id, last_touch_subquery(AccountRecord.id))
         .join(AccountRecord, AccountRecord.id == _p.company_id).where(_p.status.in_(eligibility.OLDER_WAITING), AccountRecord.deleted_at.is_(None), _p.company_id.not_in(eligibility.set_aside(today)))
     )).all()  # fmt: skip
-    names = {row.id: row.name for row in (await session.execute(select(UserRecord.id, UserRecord.name))).all()}
+    # Someone who has left is named so, so Annie sees the account needs someone new.
+    names = {row.id: row.name if row.is_active else f"{row.name} (left)" for row in (await session.execute(select(UserRecord.id, UserRecord.name, UserRecord.is_active))).all()}
     deals: dict[uuid.UUID, list[OlderDeal]] = {}
     for row in (await session.execute(_DEALS, {"ids": [row[0].company_id for row in rows]})).all():
         deals.setdefault(row.company_id, []).append(OlderDeal(name=row.name, stage=row.stage))
@@ -98,11 +99,15 @@ async def approve(session: AsyncSession, actor: Actor, company_ids: list[uuid.UU
     if not rows:
         raise NotFound("Those accounts aren't waiting for review any more.")
     going = 0
+    companies = {company.id: company for company in (await session.scalars(select(AccountRecord).where(AccountRecord.id.in_([row.company_id for row in rows])))).all()}
     for row in rows:
         runs = eligibility.resting_status(row.mode, row.detail or {}) == eligibility.PLANNED
         row.status = eligibility.APPROVED if runs else eligibility.DONE
         going += runs
         _reviewed(row, actor, now)
+        # It stays in sight: in the Account Backlog, "Prospecting underway" while it runs, with its AE and SDR picked there (Rakesh, 4 Nov).
+        if row.company_id in companies:
+            await older_backlog.place(session, companies[row.company_id], actor, now)
     await session.commit()
     return OlderAccountsApproved(approved=going, nothing_to_do=len(rows) - going)
 
@@ -165,3 +170,14 @@ async def run_approved(session: AsyncSession, state: MigrationSettingsRecord, no
                 row.status, row.run_id, row.updated_at = eligibility.QUEUED, run.id, now
             active += 1
     await session.commit()
+
+
+async def nudge(session: AsyncSession, actor: Actor, company_id: uuid.UUID, now: datetime) -> older_backlog.OwnersNudged:
+    """Annie's Nudge: the account's current AE and SDR are told to look again, with its signal. Nothing else changes."""
+    _require(actor)
+    company = await session.get(AccountRecord, company_id)
+    if company is None:
+        raise NotFound("That account isn't in the CRM any more.")
+    root = root_domain(company.domain) or ""
+    _, alerts, signals = await _intent_of(session, [root]) if root else ({}, {}, {})
+    return await older_backlog.nudge_owners(session, actor, company_id, alerts.get(root), signals.get(root, []), now)

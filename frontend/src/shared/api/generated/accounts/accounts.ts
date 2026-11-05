@@ -41,11 +41,18 @@ import type {
   IcpState,
   IcpVerdictIn,
   ListAccountsParams,
+  Marked,
   NotAFitIn,
   NotAFitResult,
   NotAFitUndone,
   PageAccountListItem,
+  ReassignIn,
+  Reassigned,
   RecordMeetings,
+  RepNotAFitIn,
+  RepNotAFitItem,
+  RepNotAFitManyIn,
+  RepNotAFitPreview,
   ReviewLaterIn,
   ReviewLaterView,
   UpdateAccountParams
@@ -435,6 +442,320 @@ export function useGetAccountOptions<TData = Awaited<ReturnType<typeof getAccoun
 
 
 /**
+ * @summary List Rep Not A Fit
+ */
+export const getListRepNotAFitUrl = () => {
+
+
+  
+
+  return `/api/v2/accounts/rep-not-a-fit`
+}
+
+export const listRepNotAFit = async ( options?: RequestInit): Promise<RepNotAFitItem[]> => {
+  
+  return apiFetch<RepNotAFitItem[]>(getListRepNotAFitUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getListRepNotAFitQueryKey = () => {
+    return [
+    `/api/v2/accounts/rep-not-a-fit`
+    ] as const;
+    }
+
+    
+export const getListRepNotAFitQueryOptions = <TData = Awaited<ReturnType<typeof listRepNotAFit>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRepNotAFit>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListRepNotAFitQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listRepNotAFit>>> = ({ signal }) => listRepNotAFit({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listRepNotAFit>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListRepNotAFitQueryResult = NonNullable<Awaited<ReturnType<typeof listRepNotAFit>>>
+export type ListRepNotAFitQueryError = unknown
+
+
+export function useListRepNotAFit<TData = Awaited<ReturnType<typeof listRepNotAFit>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRepNotAFit>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listRepNotAFit>>,
+          TError,
+          Awaited<ReturnType<typeof listRepNotAFit>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListRepNotAFit<TData = Awaited<ReturnType<typeof listRepNotAFit>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRepNotAFit>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listRepNotAFit>>,
+          TError,
+          Awaited<ReturnType<typeof listRepNotAFit>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListRepNotAFit<TData = Awaited<ReturnType<typeof listRepNotAFit>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRepNotAFit>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Rep Not A Fit
+ */
+
+export function useListRepNotAFit<TData = Awaited<ReturnType<typeof listRepNotAFit>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRepNotAFit>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListRepNotAFitQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * The Accounts list's "Mark not fit" for the picked accounts, each with the same rules as one: their own AE or SDR or a reviewer, never one with a live deal.
+ * @summary Mark Accounts Not A Fit By Rep
+ */
+export const getMarkAccountsNotAFitByRepUrl = () => {
+
+
+  
+
+  return `/api/v2/accounts/rep-not-a-fit`
+}
+
+export const markAccountsNotAFitByRep = async (repNotAFitManyIn: RepNotAFitManyIn, options?: RequestInit): Promise<NotAFitResult> => {
+  
+  return apiFetch<NotAFitResult>(getMarkAccountsNotAFitByRepUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      repNotAFitManyIn,)
+  }
+);}
+
+
+
+
+export const getMarkAccountsNotAFitByRepMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markAccountsNotAFitByRep>>, TError,{data: RepNotAFitManyIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof markAccountsNotAFitByRep>>, TError,{data: RepNotAFitManyIn}, TContext> => {
+
+const mutationKey = ['markAccountsNotAFitByRep'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markAccountsNotAFitByRep>>, {data: RepNotAFitManyIn}> = (props) => {
+          const {data} = props ?? {};
+
+          return  markAccountsNotAFitByRep(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MarkAccountsNotAFitByRepMutationResult = NonNullable<Awaited<ReturnType<typeof markAccountsNotAFitByRep>>>
+    export type MarkAccountsNotAFitByRepMutationBody = RepNotAFitManyIn
+    export type MarkAccountsNotAFitByRepMutationError = HTTPValidationError
+
+    /**
+ * @summary Mark Accounts Not A Fit By Rep
+ */
+export const useMarkAccountsNotAFitByRep = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markAccountsNotAFitByRep>>, TError,{data: RepNotAFitManyIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof markAccountsNotAFitByRep>>,
+        TError,
+        {data: RepNotAFitManyIn},
+        TContext
+      > => {
+
+      const mutationOptions = getMarkAccountsNotAFitByRepMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Drop Rep Not A Fit
+ */
+export const getDropRepNotAFitUrl = (rowId: string,) => {
+
+
+  
+
+  return `/api/v2/accounts/rep-not-a-fit/${rowId}/drop`
+}
+
+export const dropRepNotAFit = async (rowId: string, options?: RequestInit): Promise<void> => {
+  
+  return apiFetch<void>(getDropRepNotAFitUrl(rowId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getDropRepNotAFitMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof dropRepNotAFit>>, TError,{rowId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof dropRepNotAFit>>, TError,{rowId: string}, TContext> => {
+
+const mutationKey = ['dropRepNotAFit'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof dropRepNotAFit>>, {rowId: string}> = (props) => {
+          const {rowId} = props ?? {};
+
+          return  dropRepNotAFit(rowId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DropRepNotAFitMutationResult = NonNullable<Awaited<ReturnType<typeof dropRepNotAFit>>>
+    
+    export type DropRepNotAFitMutationError = HTTPValidationError
+
+    /**
+ * @summary Drop Rep Not A Fit
+ */
+export const useDropRepNotAFit = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof dropRepNotAFit>>, TError,{rowId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof dropRepNotAFit>>,
+        TError,
+        {rowId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getDropRepNotAFitMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Reassign Rep Not A Fit
+ */
+export const getReassignRepNotAFitUrl = (rowId: string,) => {
+
+
+  
+
+  return `/api/v2/accounts/rep-not-a-fit/${rowId}/reassign`
+}
+
+export const reassignRepNotAFit = async (rowId: string,
+    reassignIn: ReassignIn, options?: RequestInit): Promise<Reassigned> => {
+  
+  return apiFetch<Reassigned>(getReassignRepNotAFitUrl(rowId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      reassignIn,)
+  }
+);}
+
+
+
+
+export const getReassignRepNotAFitMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reassignRepNotAFit>>, TError,{rowId: string;data: ReassignIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reassignRepNotAFit>>, TError,{rowId: string;data: ReassignIn}, TContext> => {
+
+const mutationKey = ['reassignRepNotAFit'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reassignRepNotAFit>>, {rowId: string;data: ReassignIn}> = (props) => {
+          const {rowId,data} = props ?? {};
+
+          return  reassignRepNotAFit(rowId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReassignRepNotAFitMutationResult = NonNullable<Awaited<ReturnType<typeof reassignRepNotAFit>>>
+    export type ReassignRepNotAFitMutationBody = ReassignIn
+    export type ReassignRepNotAFitMutationError = HTTPValidationError
+
+    /**
+ * @summary Reassign Rep Not A Fit
+ */
+export const useReassignRepNotAFit = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reassignRepNotAFit>>, TError,{rowId: string;data: ReassignIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof reassignRepNotAFit>>,
+        TError,
+        {rowId: string;data: ReassignIn},
+        TContext
+      > => {
+
+      const mutationOptions = getReassignRepNotAFitMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary Get Account Summary
  */
 export const getGetAccountSummaryUrl = (params?: GetAccountSummaryParams,) => {
@@ -1277,6 +1598,180 @@ export const useUndoAccountNotAFit = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getUndoAccountNotAFitMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * How many people it would reject, and how many also come out of Instantly.
+ * @summary Preview Account Not A Fit By Rep
+ */
+export const getPreviewAccountNotAFitByRepUrl = (accountId: string,) => {
+
+
+  
+
+  return `/api/v2/accounts/${accountId}/rep-not-a-fit`
+}
+
+export const previewAccountNotAFitByRep = async (accountId: string, options?: RequestInit): Promise<RepNotAFitPreview> => {
+  
+  return apiFetch<RepNotAFitPreview>(getPreviewAccountNotAFitByRepUrl(accountId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getPreviewAccountNotAFitByRepQueryKey = (accountId?: string,) => {
+    return [
+    `/api/v2/accounts/${accountId}/rep-not-a-fit`
+    ] as const;
+    }
+
+    
+export const getPreviewAccountNotAFitByRepQueryOptions = <TData = Awaited<ReturnType<typeof previewAccountNotAFitByRep>>, TError = HTTPValidationError>(accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewAccountNotAFitByRep>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getPreviewAccountNotAFitByRepQueryKey(accountId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof previewAccountNotAFitByRep>>> = ({ signal }) => previewAccountNotAFitByRep(accountId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(accountId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof previewAccountNotAFitByRep>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type PreviewAccountNotAFitByRepQueryResult = NonNullable<Awaited<ReturnType<typeof previewAccountNotAFitByRep>>>
+export type PreviewAccountNotAFitByRepQueryError = HTTPValidationError
+
+
+export function usePreviewAccountNotAFitByRep<TData = Awaited<ReturnType<typeof previewAccountNotAFitByRep>>, TError = HTTPValidationError>(
+ accountId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewAccountNotAFitByRep>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof previewAccountNotAFitByRep>>,
+          TError,
+          Awaited<ReturnType<typeof previewAccountNotAFitByRep>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function usePreviewAccountNotAFitByRep<TData = Awaited<ReturnType<typeof previewAccountNotAFitByRep>>, TError = HTTPValidationError>(
+ accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewAccountNotAFitByRep>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof previewAccountNotAFitByRep>>,
+          TError,
+          Awaited<ReturnType<typeof previewAccountNotAFitByRep>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function usePreviewAccountNotAFitByRep<TData = Awaited<ReturnType<typeof previewAccountNotAFitByRep>>, TError = HTTPValidationError>(
+ accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewAccountNotAFitByRep>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Preview Account Not A Fit By Rep
+ */
+
+export function usePreviewAccountNotAFitByRep<TData = Awaited<ReturnType<typeof previewAccountNotAFitByRep>>, TError = HTTPValidationError>(
+ accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewAccountNotAFitByRep>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getPreviewAccountNotAFitByRepQueryOptions(accountId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * The account's AE or SDR says the whole account isn't a fit: its people are rejected and their steps held, no campaign ends, and it waits for Annie.
+ * @summary Mark Account Not A Fit By Rep
+ */
+export const getMarkAccountNotAFitByRepUrl = (accountId: string,) => {
+
+
+  
+
+  return `/api/v2/accounts/${accountId}/rep-not-a-fit`
+}
+
+export const markAccountNotAFitByRep = async (accountId: string,
+    repNotAFitIn: RepNotAFitIn, options?: RequestInit): Promise<Marked> => {
+  
+  return apiFetch<Marked>(getMarkAccountNotAFitByRepUrl(accountId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      repNotAFitIn,)
+  }
+);}
+
+
+
+
+export const getMarkAccountNotAFitByRepMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markAccountNotAFitByRep>>, TError,{accountId: string;data: RepNotAFitIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof markAccountNotAFitByRep>>, TError,{accountId: string;data: RepNotAFitIn}, TContext> => {
+
+const mutationKey = ['markAccountNotAFitByRep'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markAccountNotAFitByRep>>, {accountId: string;data: RepNotAFitIn}> = (props) => {
+          const {accountId,data} = props ?? {};
+
+          return  markAccountNotAFitByRep(accountId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MarkAccountNotAFitByRepMutationResult = NonNullable<Awaited<ReturnType<typeof markAccountNotAFitByRep>>>
+    export type MarkAccountNotAFitByRepMutationBody = RepNotAFitIn
+    export type MarkAccountNotAFitByRepMutationError = HTTPValidationError
+
+    /**
+ * @summary Mark Account Not A Fit By Rep
+ */
+export const useMarkAccountNotAFitByRep = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markAccountNotAFitByRep>>, TError,{accountId: string;data: RepNotAFitIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof markAccountNotAFitByRep>>,
+        TError,
+        {accountId: string;data: RepNotAFitIn},
+        TContext
+      > => {
+
+      const mutationOptions = getMarkAccountNotAFitByRepMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

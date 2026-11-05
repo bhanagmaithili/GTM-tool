@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 
 import { cn } from "@/shared/lib/cn";
 import { Button, Menu, MenuContent, MenuItem, MenuTrigger, Tooltip } from "@/shared/ui";
+import type { DayFilter } from "../queue/dayFilter";
 import { Greyed } from "../queue/QueueRow";
 
 export interface HeaderPrimary {
@@ -24,7 +25,8 @@ interface Props {
   tasksHref: string;
   canAct: boolean;
   alert: ReactNode;
-  onShowTab: (tab: "do" | "approve") => void;
+  /** Filter the queue to what a count counts, and scroll to it. */
+  onFilter: (filter: DayFilter) => void;
   onNewTask: () => void;
   onSteps: () => void;
   onDial: () => void;
@@ -65,7 +67,7 @@ function Count({ children, onClick, to, danger }: { children: ReactNode; onClick
 }
 
 /** Whose day, how much of it there is, and the one thing to start with. */
-export function DayHeader({ title, date, counts, primary, dialCount, stepCount, tasksHref, canAct, alert, onShowTab, onNewTask, onSteps, onDial, onShortcuts }: Props) {
+export function DayHeader({ title, date, counts, primary, dialCount, stepCount, tasksHref, canAct, alert, onFilter, onNewTask, onSteps, onDial, onShortcuts }: Props) {
   const showDialInMenu = canAct && dialCount > 0 && !primary?.label.startsWith("Start calling");
   return (
     <header className="flex flex-col gap-1">
@@ -118,19 +120,19 @@ export function DayHeader({ title, date, counts, primary, dialCount, stepCount, 
           </Menu>
         </div>
       </div>
-      <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-fg-subtle">
-        <Count danger={counts.overdue > 0} onClick={() => onShowTab("do")}>
+      <p data-tour="myday-counts" className="flex flex-wrap items-center gap-x-1.5 text-xs text-fg-subtle">
+        <Count danger={counts.overdue > 0} onClick={() => onFilter("overdue")}>
           {counts.overdue} overdue
         </Count>
         ·
-        <Count onClick={() => onShowTab("do")}>{counts.today} today</Count>
+        <Count onClick={() => onFilter("today")}>{counts.today} today</Count>
         ·
         <Count to="/meetings">
           {counts.meetings} {counts.meetings === 1 ? "meeting" : "meetings"}
         </Count>
         {counts.toApprove !== null ? (
           <>
-            ·<Count onClick={() => onShowTab("approve")}>{counts.toApprove} to approve</Count>
+            ·<Count onClick={() => onFilter("approve")}>{counts.toApprove} to approve</Count>
           </>
         ) : null}
       </p>

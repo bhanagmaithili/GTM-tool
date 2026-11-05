@@ -1,6 +1,7 @@
 import { CircleCheck, Linkedin, Mail, MessageCircle, Phone, Sparkles } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { ReEnrichOne } from "@/features/calls/NoNumber";
 import { LocalTime } from "@/features/prospects/ProspectCells";
 import { linkedinOutcome } from "@/features/sequences/stepOutcome";
 import { CAMPAIGN_ACTIONS, dueLabel, recordHref } from "@/features/tasks/taskDue";
@@ -110,6 +111,7 @@ function stepPrimary(task: TaskItem, ink: Ink, ctx: RowContext): ReactNode {
     );
   }
   if (!person || !step) return null;
+  if (step.type === "call" && !person.phone) return <ReEnrichOne prospectId={person.id} variant={ink} />;
   if (step.type === "call") {
     return (
       <Button size="sm" variant={ink} onClick={() => ctx.call({ prospectId: person.id, name: person.name, phone: person.phone ?? null, cadenceTaskId: task.id })}>

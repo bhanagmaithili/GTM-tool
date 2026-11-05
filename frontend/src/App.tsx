@@ -38,6 +38,7 @@ const NeedsReviewPage = lazy(
   () => import("@/features/accounts/review/NeedsReviewPage"),
 );
 const ProspectsPage = lazy(() => import("@/features/prospects/ProspectsPage"));
+const PhoneNotFoundPage = lazy(() => import("@/features/calls/PhoneNotFoundPage"));
 const ProspectRecordPage = lazy(
   () => import("@/features/prospects/ProspectRecordPage"),
 );
@@ -156,6 +157,7 @@ export default function App() {
                       element={<AccountRecordPage />}
                     />
                     <Route path="prospects" element={<SalesPage><ProspectsPage key="sales" /></SalesPage>} />
+                    <Route path="prospects/phone-not-found" element={<SalesPage><PhoneNotFoundPage /></SalesPage>} />
                     <Route path="prospects/:id" element={<SalesPage><ProspectRecordPage key="sales" /></SalesPage>} />
                     <Route path="contacts" element={<ProspectsRedirect />} />
                     <Route path="prospecting" element={<ProspectsRedirect />} />

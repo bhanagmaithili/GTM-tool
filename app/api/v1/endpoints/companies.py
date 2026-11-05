@@ -17,9 +17,7 @@ from app.repositories.company import CompanyRepository, can_see_company, company
 from app.repositories.deal import DealRepository
 from app.schemas.common import PaginatedResponse
 from app.services.icp_scorer import score_company
-from app.services.sdr_reassignment import sync_company_sdr_assignment_to_contacts
-from gtm.modules.deals import owners as deal_owners
-from gtm.modules.tasks import handover as task_handover
+from app.services.sdr_reassignment import sync_company_ae_assignment_to_contacts, sync_company_sdr_assignment_to_contacts
 
 router = APIRouter(prefix="/companies", tags=["companies"])
 
@@ -63,10 +61,9 @@ async def _apply_company_update(session, company: Company, update_data: dict, ch
     if sdr_update_requested:
         await sync_company_sdr_assignment_to_contacts(session, company, previous_sdr_id)
     if "assigned_to_id" in update_data:
-        # Its deals with no owner take the new AE, and its live deals the same AE (spec 45 and 45.5).
-        await deal_owners.follow_account(session, company.id, datetime.utcnow(), changed_by_id, sync_live=True)
-        # The open tasks the last AE had on it go too (spec 53.4).
-        await task_handover.follow_account_owner(session, company.id, previous_ae_id, company.assigned_to_id, datetime.utcnow())
+        # Its prospects take the new AE, as the account's owners are always theirs (Rakesh, 4 Nov). That also moves the open
+        # tasks the last AE had on it (spec 53.4), and its deals with no owner and its live deals take the same AE (spec 45 and 45.5).
+        await sync_company_ae_assignment_to_contacts(session, company, previous_ae_id)
     # Keep the disable cascade identical to the account-sourcing update path:
     # both routes can park an account, so both must stop its outreach.
     if (

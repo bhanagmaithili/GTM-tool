@@ -14,6 +14,7 @@ import { ActionItemsCard, AssignButton, AssignSdrButton, BacklogRowActions, SetA
 import { ContactsCell, ThinAccountsCard } from "./BacklogContacts";
 import { LinkedText } from "./LinkedText";
 import { tierColor } from "./runLabels";
+import { UnderwayOwners } from "./UnderwayOwners";
 
 const PAGE = 50;
 type View = NonNullable<ListSourcingBacklogParams["view"]>;
@@ -31,6 +32,7 @@ const COLUMNS: ColumnDef<BacklogRow, unknown>[] = [
         <span className="mt-0.5 flex flex-wrap gap-1 empty:hidden">
           {row.original.high_intent ? <Badge tone="danger">High intent</Badge> : null}
           {row.original.returning ? <Tag color="teal">Returning</Tag> : null}
+          {row.original.prospecting_underway ? <Tag color="blue">Prospecting underway</Tag> : null}
         </span>
       </div>
     ),
@@ -59,7 +61,8 @@ const COLUMNS: ColumnDef<BacklogRow, unknown>[] = [
   {
     id: "owner",
     header: "AE",
-    cell: ({ row }) => row.original.assigned_ae?.name ?? (row.original.suggested_ae ? <span className="text-fg-muted">Suggested: {row.original.suggested_ae.name}</span> : NONE),
+    cell: ({ row }) =>
+      row.original.prospecting_underway ? <UnderwayOwners row={row.original} /> : row.original.assigned_ae?.name ?? (row.original.suggested_ae ? <span className="text-fg-muted">Suggested: {row.original.suggested_ae.name}</span> : NONE),
   },
   {
     id: "sdr",

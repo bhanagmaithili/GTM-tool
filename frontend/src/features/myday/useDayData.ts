@@ -4,7 +4,7 @@ import { useGetMyIntentAlerts } from "@/shared/api/generated/intent/intent";
 import { useGetMarketingSummary } from "@/shared/api/generated/marketing/marketing";
 import { useListOlderAccounts } from "@/shared/api/generated/migration/migration";
 import { useGetMyDay } from "@/shared/api/generated/my-day/my-day";
-import { useGetDeliveries, useGetReviewCount } from "@/shared/api/generated/outreach/outreach";
+import { useGetDeliveries, useGetReviewCount, useListPausesToReview } from "@/shared/api/generated/outreach/outreach";
 import { useGetTeamMailboxes } from "@/shared/api/generated/mailboxes/mailboxes";
 import type { LibraryPage, TeamMailboxes, TrainingReport } from "@/shared/api/generated/model";
 import { useListProspects } from "@/shared/api/generated/prospects/prospects";
@@ -73,6 +73,7 @@ export function useDayData(person: string | null, viewedRole: string | null | un
   const training = useGetTrainingReport({ query: { enabled: reviewer, staleTime: FIVE_MINUTES, retry: false } });
   const mailboxes = useGetTeamMailboxes({ query: { enabled: reviewer, staleTime: FIVE_MINUTES, retry: false } });
   const older = useListOlderAccounts({ query: { enabled: sourcing, staleTime: 60_000 } });
+  const pauses = useListPausesToReview({ query: { enabled: reviewer && Boolean(me?.is_admin && !me.impersonated_by), staleTime: 60_000 } });
 
   const motions = salesOverview.data?.motions ?? [];
   const reviewerCounts: ReviewerCounts | undefined = reviewer
@@ -89,6 +90,7 @@ export function useDayData(person: string | null, viewedRole: string | null | un
         agency: agency.data?.total,
         agencyComments: agency.data?.items.filter((row) => row.comments).length,
         older: older.data?.items.length,
+        pauses: pauses.data?.length,
         toFix: toFixFor(library.data, training.data, mailboxes.data),
       }
     : undefined;

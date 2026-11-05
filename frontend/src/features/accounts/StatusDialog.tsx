@@ -14,13 +14,15 @@ import type { AccountDetail, AccountOptions } from "@/shared/api/generated/model
 import { isApiError } from "@/shared/api/http";
 import { setAccountStatus } from "@/shared/api/legacy";
 import { Button, Dialog, Field, Input, Select, Textarea, toast } from "@/shared/ui";
+import { RepNotAFitDialog } from "./RepNotAFitDialog";
 import { DECISION_STATUSES, PARKED_STATUSES, REASON_MIN_LENGTH, REASON_REQUIRED_STATUSES, labelFor } from "./labels";
 
 const REVISIT_IN = [3, 6];
 const REACH_OUT_LATER = "reach_out_later";
+const NOT_A_FIT = "not_a_fit";
 
 interface Props {
-  account: Pick<AccountDetail, "id" | "account_status">;
+  account: Pick<AccountDetail, "id" | "account_status"> & { name?: string | null };
   options: AccountOptions | undefined;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -28,7 +30,8 @@ interface Props {
 
 /**
  * A person only decides four statuses; the rest are worked out from deals, meetings and touches.
- * Status changes still run through the legacy endpoint: parking an account also stops its prospects' sequences and removes them from Instantly.
+ * Status changes still run through the legacy endpoint: DND also stops its prospects' sequences and removes them from Instantly.
+ * Not a fit is the rep's Not a fit (RepNotAFitDialog): people rejected and steps held, no campaign ended unless they stop it.
  */
 export function StatusDialog({ account, options, open, onOpenChange }: Props) {
   const queryClient = useQueryClient();
@@ -77,6 +80,10 @@ export function StatusDialog({ account, options, open, onOpenChange }: Props) {
     },
     onError: (error) => toast.error(isApiError(error) ? error.message : "Couldn't change the status"),
   });
+
+  if (open && status === NOT_A_FIT && decided !== NOT_A_FIT) {
+    return <RepNotAFitDialog account={{ id: account.id, name: account.name }} onClose={() => onOpenChange(false)} />;
+  }
 
   return (
     <Dialog

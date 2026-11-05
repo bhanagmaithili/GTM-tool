@@ -155,10 +155,19 @@ async def prospect(session: AsyncSession, actor: Actor, prospect_id: uuid.UUID) 
     )  # fmt: skip
 
 
-async def people(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, status: str | None, q: str | None) -> PeoplePage:
+def whose(actor: Actor, *, mine: bool = False, ae: list[uuid.UUID] | None = None, sdr: list[uuid.UUID] | None = None, rep: list[uuid.UUID] | None = None) -> list[Any]:
+    """A campaign's people narrowed to someone's (4 Nov 2026): mine (I'm their AE, SDR or sender), or by AE, SDR or the rep sending."""
+    p, e = ProspectRecord, EnrollmentRecord
+    return [
+        *((or_(p.assigned_to_id == actor.user_id, p.sdr_id == actor.user_id, e.sender_id == actor.user_id),) if mine else ()),
+        *((p.assigned_to_id.in_(ae),) if ae else ()), *((p.sdr_id.in_(sdr),) if sdr else ()), *((e.sender_id.in_(rep),) if rep else ()),
+    ]
+
+
+async def people(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, status: str | None, q: str | None, who: list[Any] | None = None) -> PeoplePage:
     sequence = await get(session, actor, sequence_id)
     base = select(EnrollmentRecord, ProspectRecord, AccountRecord).join(ProspectRecord, ProspectRecord.id == EnrollmentRecord.contact_id) \
-        .outerjoin(AccountRecord, AccountRecord.id == ProspectRecord.company_id).where(EnrollmentRecord.sequence_id == sequence.id)  # fmt: skip
+        .outerjoin(AccountRecord, AccountRecord.id == ProspectRecord.company_id).where(EnrollmentRecord.sequence_id == sequence.id, *(who or ()))  # fmt: skip
     if status:
         base = base.where(EnrollmentRecord.status == status)
     if q and q.strip():
@@ -173,7 +182,7 @@ async def people(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, st
     totals = dict((await session.execute(select(StepRecord.version_id, func.count()).where(
         StepRecord.version_id.in_({e.version_id for e, _c, _a in rows if e.version_id})).group_by(StepRecord.version_id))).all()) if rows else {}  # fmt: skip
     senders = dict((await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_({e.sender_id for e, _c, _a in rows if e.sender_id})))).all()) if rows else {}
-    counts = PeopleCounts(**{k: v for k, v in (await _tally(session, sequence.id)).items() if k in PeopleCounts.model_fields})
+    counts = PeopleCounts(**{k: v for k, v in (await _tally(session, sequence.id, who)).items() if k in PeopleCounts.model_fields})
     items = []
     for enrollment, contact, account in rows:
         nxt = upcoming.get(enrollment.id)
@@ -188,9 +197,11 @@ async def people(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, st
     return PeoplePage(items=items, counts=counts)
 
 
-async def _tally(session: AsyncSession, sequence_id: uuid.UUID) -> dict[str, int]:
-    return dict((await session.execute(select(EnrollmentRecord.status, func.count()).where(EnrollmentRecord.sequence_id == sequence_id)
-                                       .group_by(EnrollmentRecord.status))).all())  # fmt: skip
+async def _tally(session: AsyncSession, sequence_id: uuid.UUID, who: list[Any] | None = None) -> dict[str, int]:
+    query = select(EnrollmentRecord.status, func.count()).where(EnrollmentRecord.sequence_id == sequence_id)
+    if who:
+        query = query.join(ProspectRecord, ProspectRecord.id == EnrollmentRecord.contact_id).where(*who)
+    return dict((await session.execute(query.group_by(EnrollmentRecord.status))).all())
 
 
 async def results(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID) -> Results:

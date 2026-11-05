@@ -3,11 +3,12 @@ import { CheckCheck, Download, Flame, History } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
-import { approveOlderAccounts, dropOlderAccount, getListOlderAccountsQueryKey, olderAccountNotNow, useListOlderAccounts } from "@/shared/api/generated/migration/migration";
+import { approveOlderAccounts, dropOlderAccount, getListOlderAccountsQueryKey, nudgeOlderAccountOwners, olderAccountNotNow, useListOlderAccounts } from "@/shared/api/generated/migration/migration";
 import type { OlderAccount } from "@/shared/api/generated/model";
 import { datedFilename, downloadCsv, toCsv } from "@/shared/lib/csv";
 import { formatDay, formatRelative, humanize } from "@/shared/lib/format";
 import { Badge, Button, Dialog, EmptyState, ErrorState, Field, Input, Skeleton, Tag, toast } from "@/shared/ui";
+import { NudgeDialog } from "./NudgeDialog";
 import { useOlderFilters } from "./OlderFilters";
 import { reportError } from "./useRefreshSourcing";
 
@@ -19,8 +20,8 @@ const inAMonth = () => {
   return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
 };
 const approvedToast = (approved: number, nothing: number) => {
-  if (approved) toast.success(`${approved === 1 ? "Approved" : `${approved} approved`}. Prospecting will pick ${approved === 1 ? "it" : "them"} up.`);
-  if (nothing) toast.info(`${nothing === 1 ? "One has" : `${nothing} have`} nothing missing, so there's nothing to run.`);
+  if (approved) toast.success(`${approved === 1 ? "Approved" : `${approved} approved`}. ${approved === 1 ? "It's" : "They're"} in the Account Backlog as "Prospecting underway": pick the AE and SDR there, and ${approved === 1 ? "it goes" : "they go"} to them when prospecting finishes.`);
+  if (nothing) toast.info(`${nothing === 1 ? "One has" : `${nothing} have`} nothing missing, so there's nothing to run. ${nothing === 1 ? "It's" : "They're"} in the Account Backlog to assign.`);
 };
 
 function owners(account: OlderAccount): string {
@@ -49,7 +50,7 @@ function exportRows(rows: OlderAccount[]): string {
   return toCsv([header, ...lines]);
 }
 
-function Row({ account, index, chosen, onChoose, busy, decide, onNotNow, onDrop }: { account: OlderAccount; index: number; chosen: boolean; onChoose: (on: boolean) => void; busy: boolean; decide: () => void; onNotNow: () => void; onDrop: () => void }) {
+function Row({ account, index, chosen, onChoose, busy, decide, onNotNow, onDrop, onNudge }: { account: OlderAccount; index: number; chosen: boolean; onChoose: (on: boolean) => void; busy: boolean; decide: () => void; onNotNow: () => void; onDrop: () => void; onNudge: () => void }) {
   const deals = account.deals ?? [];
   const signals = account.signals ?? [];
   return (
@@ -103,6 +104,9 @@ function Row({ account, index, chosen, onChoose, busy, decide, onNotNow, onDrop 
           <Button size="sm" variant="ghost" disabled={busy} onClick={onDrop}>
             Drop
           </Button>
+          <Button size="sm" variant="ghost" disabled={busy || (!account.ae && !account.sdr)} onClick={onNudge}>
+            Nudge
+          </Button>
         </div>
       </div>
     </li>
@@ -119,6 +123,7 @@ export function OlderAccounts() {
   const [notNow, setNotNow] = useState<OlderAccount | null>(null);
   const [on, setOn] = useState("");
   const [dropping, setDropping] = useState<OlderAccount | null>(null);
+  const [nudging, setNudging] = useState<OlderAccount | null>(null);
   const rows = useMemo(() => query.data?.items ?? [], [query.data]);
   const { visible, bar, clear } = useOlderFilters(rows);
 
@@ -135,6 +140,7 @@ export function OlderAccounts() {
       setBulk(false);
       setNotNow(null);
       setDropping(null);
+      setNudging(null);
       void queryClient.invalidateQueries({ queryKey: getListOlderAccountsQueryKey() });
     } catch (error) {
       reportError(error, failed);
@@ -165,7 +171,7 @@ export function OlderAccounts() {
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
       <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2 md:px-6">
-        <p className="min-w-0 flex-1 basis-64 text-xs text-fg-muted">Assigned before September with no live deal, so they aren't in the migration run. Check with the reps. Approve starts normal prospecting; Not now and Drop spend nothing.</p>
+        <p className="min-w-0 flex-1 basis-64 text-xs text-fg-muted">Assigned before September with no live deal, so they aren't in the migration run. Check with the reps. Approve starts normal prospecting and puts it in the Account Backlog, where you pick its AE and SDR; Nudge tells its current owners; Not now and Drop spend nothing.</p>
         <label className="flex items-center gap-1.5 text-xs text-fg">
           <input type="checkbox" className="size-3.5 accent-accent" checked={visible.length > 0 && picked.length === visible.length} onChange={(event) => setChosen(event.target.checked ? new Set(visible.map((row) => row.company_id)) : new Set())} />
           All {visible.length}
@@ -198,6 +204,7 @@ export function OlderAccounts() {
               setNotNow(row);
             }}
             onDrop={() => setDropping(row)}
+            onNudge={() => setNudging(row)}
           />
         ))}
       </ul>
@@ -276,6 +283,21 @@ export function OlderAccounts() {
       >
         <p className="text-sm text-fg">This is the rep's call. It comes off the list of {dropping ? owners(dropping) : "its rep"}, with the contacts who followed them on it. The account stays in the CRM, and nothing is spent on it.</p>
       </Dialog>
+      {nudging ? (
+        <NudgeDialog
+          account={nudging}
+          busy={busy}
+          onClose={() => setNudging(null)}
+          onNudge={() =>
+            void run(async () => {
+              const done = await nudgeOlderAccountOwners(nudging.company_id);
+              if (done.told.length) toast.success(`${done.told.join(" and ")} ${done.told.length === 1 ? "was" : "were"} nudged.`);
+              else toast.info("Nobody new to nudge: they've been told today already, or have left.");
+              if (done.left.length) toast.info(`Not told, as they've left: ${done.left.join(" and ")}.`);
+            }, "That didn't nudge")
+          }
+        />
+      ) : null}
     </div>
   );
 }

@@ -16,6 +16,11 @@ export function setAccountStatus(accountId: string, status: string | null, reaso
   });
 }
 
+/** After a rep's Not a fit: its prospects come out of Instantly, which sends outside the CRM's hold. Only for a Not a fit account. */
+export function removeNotAFitFromInstantly(accountId: string) {
+  return apiFetch<{ removed: number }>(`/api/v1/account-sourcing/companies/${accountId}/instantly-removal`, { method: "POST" });
+}
+
 /**
  * From Marketing Inbound (`origin` "marketing") this sets a shared account's marketing AE or SDR and moves only its
  * marketing prospects; anywhere else it sets the account's own owner, and that cascade leaves marketing prospects alone.

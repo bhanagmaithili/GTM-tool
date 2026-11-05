@@ -93,7 +93,7 @@ export function AccountGroups({ rows, options, now, linkState, onCall, review = 
                   )}
                   <span className="whitespace-nowrap max-md:hidden">{p.call_disposition ? <OptionTag options={options?.call_outcomes} value={p.call_disposition} /> : <span className="text-fg-subtle">Not called</span>}</span>
                   {review ? (
-                    <span className="flex justify-end max-md:hidden">{p.prospect_status === "pending_review" ? <ProspectReviewActions prospectId={p.id} sdrId={p.sdr?.id} ownerId={p.owner?.id} /> : p.prospect_status === "rejected" ? <RestoreProspect prospectId={p.id} name={p.name} /> : null}</span>
+                    <span className="flex justify-end max-md:hidden">{p.prospect_status === "pending_review" ? <ProspectReviewActions prospectId={p.id} sdrId={p.sdr?.id} ownerId={p.owner?.id} name={p.name} account={p.account ? { id: p.account.id, name: p.account.name } : null} /> : p.prospect_status === "rejected" ? <RestoreProspect prospectId={p.id} name={p.name} /> : null}</span>
                   ) : (
                     <span className="whitespace-nowrap text-fg-muted max-md:hidden">{p.last_touch_at ? formatRelative(p.last_touch_at, now) : "Never"}</span>
                   )}

@@ -15,6 +15,7 @@ import type { BacklogRowIcpFit } from './backlogRowIcpFit';
 import type { BacklogRowIntent } from './backlogRowIntent';
 import type { BacklogRowIntentTrend } from './backlogRowIntentTrend';
 import type { BacklogRowMotion } from './backlogRowMotion';
+import type { BacklogRowProspectingUnderway } from './backlogRowProspectingUnderway';
 import type { BacklogRowSection } from './backlogRowSection';
 import type { BacklogRowSnoozedUntil } from './backlogRowSnoozedUntil';
 import type { BacklogRowSuggestedAe } from './backlogRowSuggestedAe';
@@ -41,6 +42,8 @@ export interface BacklogRow {
   intent_trend: BacklogRowIntentTrend;
   latest_signals: string[];
   motion: BacklogRowMotion;
+  /** Set while an approved older account's prospecting runs. */
+  prospecting_underway?: BacklogRowProspectingUnderway;
   returning: boolean;
   section: BacklogRowSection;
   snoozed_until: BacklogRowSnoozedUntil;
