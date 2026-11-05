@@ -83,7 +83,10 @@ describe("Activity history", () => {
     await screen.findByText("Call · answered");
     expect(screen.getByRole("radio", { name: "Today" })).toHaveAttribute("aria-checked", "true");
     expect(getRepTimeline.mock.calls[0][1]).toMatchObject({ last_days: 1 });
-    await userEvent.type(screen.getByLabelText("Search history"), "Priya");
+    await userEvent.type(screen.getByLabelText("Search history"), "P");
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(getRepTimeline).not.toHaveBeenCalledWith("me-1", expect.objectContaining({ q: "P" }), expect.anything());
+    await userEvent.type(screen.getByLabelText("Search history"), "riya");
     await waitFor(() => expect(getRepTimeline).toHaveBeenLastCalledWith("me-1", expect.objectContaining({ q: "Priya" }), expect.anything()));
     await waitFor(() => expect(location).toContain("q=Priya"));
   });

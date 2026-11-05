@@ -160,3 +160,36 @@ async def test_history_stops_at_now_so_a_recurring_meetings_next_instances_stay_
     await db_session.commit()
     for params in ({}, {"last_days": 1}, {"q": "syncup"}, {"to": (now + timedelta(days=40)).date().isoformat()}):
         assert _titles(await _history(api, p, "john", "john", **params)) == ["Daily syncup"], params
+
+
+async def test_a_search_finds_its_words_before_it_checks_privacy(api, db_session, monkeypatch):
+    """Data's EXPLAIN on 5 Nov: checking privacy on all of a rep's activities before the words took 6.5 s to find 2. The
+    words now go first, and privacy is checked on the matches alone."""
+    from sqlalchemy.dialects import postgresql
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    p = await _people(db_session)
+    for index in range(5):
+        await add_activity(db_session, type="call", call_outcome="answered", created_by_id=p["john"], contact_id=p["dana"], content=f"Call {index}")
+    await add_activity(db_session, type="note", content="Pricing for Globex", created_by_id=p["john"])
+    await db_session.commit()
+    real, sent = AsyncSession.execute, []
+
+    async def spy(self, statement, *args, **kwargs):
+        sent.append(str(statement.compile(dialect=postgresql.dialect())))
+        return await real(self, statement, *args, **kwargs)
+
+    monkeypatch.setattr(AsyncSession, "execute", spy)
+    assert _titles(await _history(api, p, "annie", "john", q="globex")) == ["Note"]
+    words = [sql for sql in sent if "ILIKE" in sql and "FROM activities" in sql]
+    assert len(words) == 1 and "privacy_person" not in words[0]  # the words alone, no privacy check
+    feed = next(sql for sql in sent if "privacy_person" in sql and "FROM activities" in sql)
+    assert "ILIKE" not in feed and "activities.id IN" in feed  # privacy on the matches only
+    assert _titles(await _history(api, p, "annie", "john", q="g")) != []  # one letter isn't a search
+    seen, cursor = [], None
+    while True:  # a search pages like the rest, every match once
+        page = (await _history(api, p, "annie", "john", q="call ", limit=2, **({"cursor": cursor} if cursor else {}))).json()
+        seen += [item["body"] for item in page["items"]]
+        if not (cursor := page["next_cursor"]):
+            break
+    assert seen == [f"Call {index}" for index in reversed(range(5))]

@@ -25,6 +25,8 @@ export function RepHistoryPage() {
   const account = accountId ? { id: accountId, name: params.get("account_name") || "This account" } : null;
   const [typed, setTyped] = useState(params.get("q") ?? "");
   const words = useDebounced(typed.trim(), 300);
+  // A single letter matches nearly everything, so a search starts at two.
+  const searched = words.length >= 2 ? words : "";
 
   const update = (changes: Record<string, string | string[] | null>) => {
     setParams(
@@ -110,11 +112,11 @@ export function RepHistoryPage() {
         {rep ? (
           <Timeline
             key={rep}
-            queryKey={[...getGetRepTimelineQueryKey(rep), days, accountId, words]}
+            queryKey={[...getGetRepTimelineQueryKey(rep), days, accountId, searched]}
             fetchPage={(cursor, picked, signal) =>
               getRepTimeline(
                 rep,
-                { cursor, kind: picked.length ? picked : undefined, ...days, q: words || undefined, account_id: accountId ?? undefined },
+                { cursor, kind: picked.length ? picked : undefined, ...days, q: searched || undefined, account_id: accountId ?? undefined },
                 { signal },
               )
             }
@@ -122,7 +124,7 @@ export function RepHistoryPage() {
             onKindsChange={(picked) => update({ kind: picked })}
             linkRecords
             empty={
-              words || account
+              searched || account
                 ? { title: "Nothing matches", description: "Try other words, another account, or All time to look back through everything." }
                 : { title: "Nothing in these dates", description: "Emails, calls, LinkedIn touches, meetings, notes and stage moves show up here as they happen. Try a longer time." }
             }
