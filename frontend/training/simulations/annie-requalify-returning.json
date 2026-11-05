@@ -1,0 +1,49 @@
+{
+  "id": "annie-requalify-returning",
+  "title": "Accounts that come back are re-qualified",
+  "personas": [
+    "annie",
+    "admin"
+  ],
+  "feature": "sourcing",
+  "spec_sections": [
+    "P0"
+  ],
+  "release": "v4.39-requalify",
+  "version": "v4.39-requalify",
+  "duration_min": 2,
+  "sandbox": "older_accounts_v1",
+  "routes": [
+    "/sales-sourcing"
+  ],
+  "summary": "An account that comes back (an older account, a snooze ending, an un-ignore, a review date passing) is re-qualified on today's criteria first. Only a qualified one goes back into Account Research and gets an intent watch.",
+  "learned": [
+    "What re-qualifying does",
+    "What each verdict means",
+    "Why Needs review waits for you"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sales-sourcing",
+      "target": "older-accounts-tab",
+      "text": "An account that comes back is now checked against today's criteria before anything is spent on it. You'll see Re-qualifying on its row while it's out.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "Target: it goes back into Account Research, and gets an intent check to see if it can be warmed up, cold and DND accounts too. Non-target: the verdict is recorded and it stays where it was, with no intent check. It is not marked Not a fit; that's yours to do or ignore.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "text": "Needs review: it comes back to your queue with the verdict and the reason, and gets no intent check until you approve it. Approving it in Account Research, or in the backlog, qualifies it.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "text": "Until it has a verdict its prospecting waits, so nothing is spent on an account that doesn't qualify. At most 50 accounts a day are sent to be checked.",
+      "action": "next"
+    }
+  ]
+}

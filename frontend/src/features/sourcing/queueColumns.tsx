@@ -7,6 +7,7 @@ import type { ColumnOption } from "@/shared/lib/columns";
 import { Badge, Tag, Tooltip } from "@/shared/ui";
 import { moneyLine, negativeLabel, ownershipLine, revenueLine, scoreColor } from "./evidence";
 import { PossibleDuplicate } from "./PossibleDuplicate";
+import { RequalifyTag } from "./RequalifyTag";
 import { LinkedText } from "./LinkedText";
 import { QueueRowActions, type IgnoreChoice, type ReviewAction } from "./QueueRowActions";
 import { tierColor, verdictTone } from "./runLabels";
@@ -89,6 +90,7 @@ export function queueColumns({ openId, onToggle, onAction, onIgnore, onRoute }: 
               {row.comments ? <Tag className="tabular-nums">{row.comments} {row.comments === 1 ? "comment" : "comments"}</Tag> : null}
               {row.is_test ? <Tag color="purple">Test</Tag> : null}
               {row.returning ? <Tag color="teal">Returning</Tag> : null}
+              <RequalifyTag tag={row.requalify} />
               {row.possible_duplicate ? <PossibleDuplicate row={row} /> : null}
             </span>
           </div>

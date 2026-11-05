@@ -6093,6 +6093,16 @@
             ],
             "description": "Set while an approved older account's prospecting runs."
           },
+          "requalify": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReturnTag"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "returning": {
             "title": "Returning",
             "type": "boolean"
@@ -29846,6 +29856,17 @@
             ],
             "title": "Recent Date"
           },
+          "requalify": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReturnTag"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Re-qualified on today's criteria (sourcing/returning.py): being checked, or its verdict."
+          },
           "revisit_on": {
             "anyOf": [
               {
@@ -38287,6 +38308,16 @@
             ],
             "title": "Region"
           },
+          "requalify": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReturnTag"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "returning": {
             "title": "Returning",
             "type": "boolean"
@@ -40811,6 +40842,55 @@
           "allowed"
         ],
         "title": "RetryState",
+        "type": "object"
+      },
+      "ReturnTag": {
+        "description": "An account that came back (sourcing/returning.py): being re-qualified, or its verdict and why, as the lists show it.",
+        "properties": {
+          "approved": {
+            "default": false,
+            "description": "Qualified: Target, or Needs review Annie approved. It has an intent watch.",
+            "title": "Approved",
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "status": {
+            "description": "queued or checking while it's re-qualified; decided or failed after.",
+            "title": "Status",
+            "type": "string"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verdict"
+          },
+          "why": {
+            "description": "older_review, snooze_woke, unignored or review_date_passed",
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "why"
+        ],
+        "title": "ReturnTag",
         "type": "object"
       },
       "ReviewComment": {
@@ -46395,6 +46475,16 @@
               }
             ],
             "title": "Region"
+          },
+          "requalify": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReturnTag"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "research": {
             "additionalProperties": true,

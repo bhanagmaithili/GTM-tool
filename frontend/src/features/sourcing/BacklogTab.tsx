@@ -14,6 +14,7 @@ import { ActionItemsCard, AssignButton, AssignSdrButton, BacklogRowActions, SetA
 import { ContactsCell, ThinAccountsCard } from "./BacklogContacts";
 import { LinkedText } from "./LinkedText";
 import { tierColor } from "./runLabels";
+import { RequalifyTag } from "./RequalifyTag";
 import { UnderwayOwners } from "./UnderwayOwners";
 
 const PAGE = 50;
@@ -33,6 +34,7 @@ const COLUMNS: ColumnDef<BacklogRow, unknown>[] = [
           {row.original.high_intent ? <Badge tone="danger">High intent</Badge> : null}
           {row.original.returning ? <Tag color="teal">Returning</Tag> : null}
           {row.original.prospecting_underway ? <Tag color="blue">Prospecting underway</Tag> : null}
+          <RequalifyTag tag={row.original.requalify} />
         </span>
       </div>
     ),
