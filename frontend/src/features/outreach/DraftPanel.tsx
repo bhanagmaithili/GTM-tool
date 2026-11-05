@@ -24,6 +24,7 @@ import { Context, Regenerate } from "./DraftContext";
 import { FromPicker } from "./FromPicker";
 import { MeetingNote } from "./MeetingNote";
 import { PauseCampaignButton } from "./PauseCampaignButton";
+import { isHeld } from "./held";
 import { OpenLink } from "./OpenLink";
 import { SendManually } from "./SendManually";
 import { useDraftTone } from "./useDraftTone";
@@ -50,7 +51,7 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
   const [busy, setBusy] = useState(false);
   const [notFit, setNotFit] = useState(false);
   // Not a fit account or a rejected person (fit_hold): nothing can go, so only Pause is offered. Approving one used to hold it again at once.
-  const fitHeld = card.status === "held" || card.reason_code === "not_a_fit";
+  const fitHeld = isHeld(card);
   const editable = !readOnly && card.status === "draft" && !fitHeld && card.channel !== "call_task" && !card.drafting;
   const dirty = subject !== (card.subject ?? "") || body !== (card.body ?? "");
   // What's typed but not saved yet is checked when it's saved, and again by the server at Approve.

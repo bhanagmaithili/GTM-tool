@@ -117,6 +117,13 @@ describe("a row waiting for Watchtower", () => {
     expect(screen.queryByText("After their hours")).toBeNull(); // 10:00 in New York.
   });
 
+  it("shows Held on every step held for Not a fit or a rejected person, by the card's own rule", () => {
+    // A draft the page marks before approval (a rejected person, or a LinkedIn step not yet checked at send time) has status "draft".
+    row(card({ reason_code: "not_a_fit", delivery_state: "needs_you" }));
+    expect(screen.getByText("Held")).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+  });
+
   it("flags a planned time after their working hours", () => {
     row(waiting({ watchtower_planned_at: "2026-11-04T01:00:00Z" })); // 20:00 in New York.
     expect(screen.getByText("After their hours")).toBeInTheDocument();

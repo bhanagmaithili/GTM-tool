@@ -8,6 +8,7 @@ import { useNow } from "@/shared/lib/useNow";
 import { theirClock } from "@/shared/lib/zones";
 import { Badge, Tag, Tooltip } from "@/shared/ui";
 import { DraftPanel } from "./DraftPanel";
+import { isHeld } from "./held";
 import { clockTime, goesOut, plannedWhen } from "./goesOut";
 
 const ICON: Record<string, typeof Mail> = { email: Mail, reply_email: Mail, linkedin_connect: Linkedin, linkedin_message: Linkedin, reply_linkedin: Linkedin, call_task: Phone };
@@ -49,7 +50,7 @@ export function DraftRow({ card, open, focused = false, selected, readOnly, onTo
     if (focused) row.current?.scrollIntoView?.({ block: "start" });
   }, [focused]);
   // A step held for Not a fit or a rejected person can't be approved, alone or together (4 Nov 2026).
-  const fitHeld = card.reason_code === "not_a_fit";
+  const fitHeld = isHeld(card);
   const canTick = !readOnly && card.status === "draft" && !fitHeld && card.channel !== "call_task" && card.opened && !card.drafting && card.body !== null;
   return (
     <li ref={row}>
@@ -73,7 +74,7 @@ export function DraftRow({ card, open, focused = false, selected, readOnly, onTo
             {card.drafting ? <Badge tone="info">Being written</Badge> : null}
             {card.status === "draft" && card.channel !== "call_task" && card.body === null && !card.drafting ? <Badge tone="neutral">No draft yet</Badge> : null}
             {card.bounced ? <Badge tone="danger">Bounced</Badge> : card.error ? <Badge tone="warning">Needs you</Badge> : null}
-            {card.status === "held" ? <Badge tone="warning">Held</Badge> : null}
+            {fitHeld ? <Badge tone="warning">Held</Badge> : null}
             {card.contact.email_check?.doubts?.length ? (
               <Tooltip content={card.contact.email_check.doubts.join(" ")}>
                 <span>
