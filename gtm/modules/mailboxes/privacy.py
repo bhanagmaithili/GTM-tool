@@ -39,6 +39,7 @@ from gtm.platform.identity import UserRecord
 
 REPLY_ALERT = "reply_received"
 REPLY_KEY = "alert:reply:"  # gtm.modules.alerts.replies: the key is this plus the reply's Message-ID.
+CALENDAR = "google_calendar"  # app.services.calendar_sync
 _EDGE = "[^a-z0-9._%+'-]"  # nothing that can be part of an address may touch a match either side
 
 _activities = table(
@@ -244,14 +245,17 @@ def emails_seen(a: Any, v: Viewer) -> ColumnElement:
 
 def meeting_mapped(m: Any) -> ColumnElement:
     """For a meetings query: one of the account's people, or someone on its domain, is among the attendees. A meeting filed
-    on an account or deal with no attendee list was put there by a person (calendars file by attendees), so it's the team's."""
+    on an account or deal with no attendee list was put there by a person (notetakers file by attendees), so it's the team's. One
+    from someone's Google calendar never is: a calendar files a slot with nobody else on it by its title."""
     attendees = _col(m, "attendees")
     if attendees is None:
         return false()
     filed = [c.is_not(None) for c in (_col(m, "company_id"), _col(m, "deal_id")) if c is not None]
     as_json = func.cast(attendees, JSONB)
     nobody_listed = func.coalesce(func.jsonb_array_length(case((func.jsonb_typeof(as_json) == "array", as_json))), 0) == 0
-    by_hand = and_(nobody_listed, or_(*filed)) if filed else false()
+    source = _col(m, "external_source")
+    from_a_calendar = func.lower(func.coalesce(source, "")) == CALENDAR if source is not None else false()
+    by_hand = and_(nobody_listed, or_(*filed), ~from_a_calendar) if filed else false()
     return or_(by_hand, _mapped(func.lower(func.cast(attendees, String)), _account_of(None, _col(m, "deal_id"), _col(m, "company_id")), None, _col(m, "deal_id")))
 
 
@@ -305,7 +309,8 @@ def sees_email(v: Viewer, row: Any, mapped: Iterable[Any] = ()) -> bool:
 def sees_meeting(v: Viewer, row: Any, mapped: Iterable[Any] = ()) -> bool:
     """For a meeting already read: clearly mapped (its id in ``mapped``, from ``mapped_meetings``) or the viewer is in it."""
     attendees = _get(row, "attendees")
-    if _get(row, "id") in set(mapped) or (not attendees and (_get(row, "company_id") or _get(row, "deal_id"))):
+    by_hand = not attendees and str(_get(row, "external_source") or "").lower() != CALENDAR
+    if _get(row, "id") in set(mapped) or (by_hand and (_get(row, "company_id") or _get(row, "deal_id"))):
         return True
     if v.user_id is None:
         return False
@@ -319,7 +324,10 @@ _activity_rows = table(
     column("email_from", String), column("email_to", String), column("email_cc", String), column("email_bcc", String),
     column("type", String), column("medium", String), column("metadata", JSONB),
 )  # fmt: skip
-_meeting_rows = table("meetings", column("id", UUID(as_uuid=True)), column("company_id", UUID(as_uuid=True)), column("deal_id", UUID(as_uuid=True)), column("attendees", JSONB))
+_meeting_rows = table(
+    "meetings", column("id", UUID(as_uuid=True)), column("company_id", UUID(as_uuid=True)), column("deal_id", UUID(as_uuid=True)), column("attendees", JSONB),
+    column("external_source", String),
+)  # fmt: skip
 
 
 async def mapped_emails(session: AsyncSession, ids: Iterable[Any]) -> set[Any]:

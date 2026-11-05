@@ -161,3 +161,21 @@ async def test_a_deals_stakeholder_maps_mail_to_the_deal_wherever_they_work(api,
                        email_to="john@beacon.test", **_johns(by=str(p["john"])))  # fmt: skip
     await db_session.commit()
     assert await _sees(api, p, "annie", f"/api/v2/timeline/accounts/{p['account']}", "Joint plan")
+
+
+async def test_a_calendar_slot_filed_by_its_title_stays_its_owners(api, db_session):
+    """A Google calendar meeting with nobody listed, filed on a deal by its title, is someone's calendar, not the team's. One
+    logged in the CRM, or brought by a notetaker, with no attendee list, still is."""
+    p = await _people(db_session)
+    now = utc_now_naive()
+    base = {"deal_id": p["deal"], "scheduled_at": now, "manually_linked": False, "created_at": now, "updated_at": now, "attendees": []}
+    slot = await insert_row(db_session, "meetings", title="Acme prep", external_source="google_calendar", synced_by_user_id=p["bhavya"], owner_user_id=p["bhavya"], **base)
+    logged = await insert_row(db_session, "meetings", title="Logged by hand", **base)
+    recorded = await insert_row(db_session, "meetings", title="Recorded call", external_source="tldv", **base)
+    await db_session.commit()
+    assert await privacy.mapped_meetings(db_session, [slot, logged, recorded]) == {logged, recorded}
+
+    async def record(who: str, meeting) -> int:
+        return (await api.get(f"/api/v2/meetings/{meeting}", headers=bearer(token_for(p[who], ROLES[who])))).status_code
+
+    assert (await record("annie", slot), await record("annie", logged), await record("bhavya", slot)) == (404, 200, 200)
