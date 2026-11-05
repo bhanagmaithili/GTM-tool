@@ -179,3 +179,66 @@ async def test_a_calendar_slot_filed_by_its_title_stays_its_owners(api, db_sessi
         return (await api.get(f"/api/v2/meetings/{meeting}", headers=bearer(token_for(p[who], ROLES[who])))).status_code
 
     assert (await record("annie", slot), await record("annie", logged), await record("bhavya", slot)) == (404, 200, 200)
+
+
+async def test_what_a_not_synced_mailbox_or_calendar_brought_is_never_the_accounts(api, db_session):
+    """Verify on 5 Nov: Rakesh's board thread, a finance thread with an adviser, and a held meeting from his calendar were
+    readable in full by the prospect's AE, who wasn't on any of them. Synced before 352, they are private to the people on
+    them whoever's address is on the thread. Mail from a mailbox that still syncs (John's) is shared as before."""
+    p = await _people(db_session)
+    now = utc_now_naive()
+    rakesh = {"type": "email", "source": "personal_email_sync", "created_by_id": p["rakesh"], "contact_id": p["dana"], "deal_id": p["deal"],
+              "metadata": {"synced_by_user_id": str(p["rakesh"]), "synced_by_email": "rakesh@beacon.test"}}  # fmt: skip
+    await add_activity(db_session, email_subject="Board Meeting and AGM Documents", content="Papers attached.", email_from="dana@acme.example", email_to="rakesh@beacon.test", **rakesh)
+    await add_activity(db_session, email_subject="Scope of Support finance", content="Fees.", email_from="adviser@knav.example", email_to="dana@acme.example, rakesh@beacon.test",
+                       email_cc="annie@beacon.test", **rakesh)  # fmt: skip
+    await add_activity(db_session, email_subject="IBS onboarding", content="Hello.", email_from="dana@acme.example", email_to="bhavya@beacon.test, rakesh@beacon.test", **rakesh)
+    await add_activity(db_session, **{**rakesh, "metadata": {**rakesh["metadata"], "event_type": "reply_received"}}, email_subject="Re: Intro to the board", content="Yes.",
+                       email_from="dana@acme.example", email_to="rakesh@beacon.test")  # fmt: skip
+    await add_activity(db_session, email_subject="Pilot dates", content="Tuesday.", email_from="dana@acme.example", email_to="john@beacon.test", **_johns(by=str(p["john"]), contact_id=p["dana"], deal_id=p["deal"]))
+    common = {"company_id": p["account"], "deal_id": p["deal"], "status": "completed", "meeting_type": "discovery", "manually_linked": False, "created_at": now, "updated_at": now,
+              "scheduled_at": now - timedelta(hours=3), "attendees": [{"email": "dana@acme.example"}, {"email": "rakesh@beacon.test"}]}  # fmt: skip
+    held = await insert_row(db_session, "meetings", title="Scope of Support held", external_source="google_calendar", synced_by_user_id=p["rakesh"], owner_user_id=p["rakesh"], **common)
+    johns = await insert_row(db_session, "meetings", title="Acme kickoff", external_source="google_calendar", synced_by_user_id=p["john"], owner_user_id=p["john"], **common)
+    await db_session.commit()
+
+    async def reads(who: str) -> str:
+        urls = [f"/api/v2/timeline/accounts/{p['account']}", f"/api/v2/timeline/prospects/{p['dana']}", f"/api/v2/timeline/deals/{p['deal']}", "/api/v2/meetings?scope=team",
+                f"/api/v2/timeline/reps/{p['rakesh']}", "/api/v2/my-day?tz=UTC"]  # fmt: skip
+        out = []
+        for url in urls:
+            response = await api.get(url, headers=bearer(token_for(p[who], ROLES[who])))
+            out.append(response.text if response.status_code == 200 else "")
+        return " ".join(out)
+
+    private = ("Board Meeting and AGM Documents", "Scope of Support finance", "Re: Intro to the board", "Scope of Support held")
+    for who in ("pravalika", "bhavya", "sam"):  # the prospect's AE and SDR, and a rep with no part in it
+        said = await reads(who)
+        assert not any(words in said for words in private), who
+        assert "Pilot dates" in said and "Acme kickoff" in said, who  # John's mailbox and calendar are shared as before
+    assert "IBS onboarding" in await reads("bhavya") and "IBS onboarding" not in await reads("pravalika")  # on it, or not
+    assert "Scope of Support finance" in await reads("annie")  # copied on it
+    assert (await api.get(f"/api/v2/meetings/{held}", headers=bearer(token_for(p["bhavya"], "sdr")))).status_code == 404
+    assert (await api.get(f"/api/v2/meetings/{johns}", headers=bearer(token_for(p["bhavya"], "sdr")))).status_code == 200
+    mine = await reads("rakesh")
+    assert all(words in mine for words in private[:3]) and "Scope of Support held" in mine  # his own, on his own history
+    assert len(await privacy.mapped_emails(db_session, [i for (i,) in (await db_session.execute(text("select id from activities where email_subject like 'Board%'"))).all()])) == 0
+
+
+async def test_first_meetings_leave_out_a_not_synced_persons_calendar(db_session):
+    """The plan's first-meeting list, My day and the alerts read it: a held meeting off Rakesh's calendar is no one's first meeting."""
+    from datetime import UTC, datetime
+
+    from gtm.modules.plan import first_meetings
+    from gtm.modules.plan.schemas import PlanSettings
+
+    p = await _people(db_session)
+    now = utc_now_naive()
+    common = {"company_id": p["account"], "deal_id": p["deal"], "status": "completed", "meeting_type": "discovery", "manually_linked": False, "created_at": now, "updated_at": now,
+              "scheduled_at": now - timedelta(hours=2), "attendees": [{"email": "dana@acme.example"}], "external_source": "google_calendar"}  # fmt: skip
+    mine = await insert_row(db_session, "meetings", title="Rakesh and Dana", synced_by_user_id=p["rakesh"], owner_user_id=p["rakesh"], **common)
+    theirs = await insert_row(db_session, "meetings", title="Pravalika and Dana", synced_by_user_id=p["pravalika"], owner_user_id=p["pravalika"], **common)
+    await db_session.commit()
+    ctx = first_meetings.Context(settings=PlanSettings(), tz=UTC, today=datetime.now(UTC).date())
+    found = {m.meeting_id for m in await first_meetings.load(db_session, ctx, now - timedelta(days=2))}
+    assert theirs in found and mine not in found
