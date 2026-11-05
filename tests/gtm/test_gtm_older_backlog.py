@@ -99,3 +99,18 @@ async def test_an_approved_account_dismissed_from_the_backlog_doesnt_run(db_sess
     assert outcome.changed == 1
     await tick(db_session)
     assert await queued_runs(db_session) == [] and (await plan_of(db_session, company)).status == eligibility.APPROVED
+
+
+@pytest.mark.usefixtures("automatic")
+async def test_the_backlog_planner_doesnt_start_a_second_run_for_an_approved_account(db_session):
+    from gtm.modules.prospect_runs import planning
+
+    admin = await _ready(db_session)
+    company, _ = await _older(db_session, "Once Co")
+    await db_session.commit()
+    await tick(db_session)
+    await older_review.approve(db_session, admin, [company], NOW)
+    assert (await _backlog_row(db_session, company)).prospect_requested_at is not None
+    assert await planning.plan_backlogged(db_session, NOW, allowed=True) == 0
+    await tick(db_session)
+    assert len(await queued_runs(db_session)) == 1
