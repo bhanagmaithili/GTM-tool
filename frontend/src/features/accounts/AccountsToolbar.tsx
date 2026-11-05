@@ -11,10 +11,11 @@ import { ProspectCountFilter } from "./ProspectCountFilter";
 import { OUTREACH_FILTERS, SET_ASIDE_FILTERS } from "./outreach";
 import type { AccountListState } from "./useAccountListState";
 
+// Every source by default (Rakesh, 5 Nov); Marketing or Sales narrows it.
 const SOURCES = [
-  { value: "", label: "Sales" },
+  { value: "", label: "Everything" },
   { value: "marketing", label: "Marketing" },
-  { value: "all", label: "Everything" },
+  { value: "sales", label: "Sales" },
 ];
 const RECOTAP = [...coloured(Object.entries(INTENT_LABELS).map(([value, label]) => ({ value, label })), intentColor), { value: "__empty__", label: "Not scored" }];
 const FITS = [
@@ -66,7 +67,7 @@ export function AccountsToolbar({ state, update, reset, hasFilters, options, sum
       options={channelFilterOptions(channels, options?.events)}
       value={state.channel}
       // Channels are marketing's, so picking one from the Sales view widens it to everything.
-      onChange={(next) => update({ channel: next, ...(next.length && !state.origin ? { origin: "all" } : {}) })}
+      onChange={(next) => update({ channel: next, ...(next.length && state.origin === "sales" ? { origin: "" as const } : {}) })}
     />
   );
   const source = <SelectChip label="Source" options={SOURCES} value={state.origin} onChange={(origin) => update({ origin: origin as AccountListState["origin"] })} />;
@@ -106,7 +107,7 @@ export function AccountsToolbar({ state, update, reset, hasFilters, options, sum
   const chips: { key: string; label: string; clear: Partial<AccountListState> }[] = [
     ...MORE_KEYS.filter((key) => state[key].length).map((key) => ({ key, label: `${MORE_LABELS[key]}: ${state[key].length}`, clear: { [key]: [] } })),
     ...(!marketing && state.channel.length ? [{ key: "channel", label: `Channel: ${state.channel.length}`, clear: { channel: [] } }] : []),
-    ...(!marketing && state.origin ? [{ key: "origin", label: `Source: ${SOURCES.find((option) => option.value === state.origin)?.label ?? state.origin}`, clear: { origin: "" as const } }] : []),
+    ...(!marketing && state.origin && state.origin !== "all" ? [{ key: "origin", label: `Source: ${SOURCES.find((option) => option.value === state.origin)?.label ?? state.origin}`, clear: { origin: "" as const } }] : []),
     ...(state.outreach && state.view !== "late" ? [{ key: "outreach", label: `Outreach: ${OUTREACH_FILTERS.find((option) => option.value === state.outreach)?.label}`, clear: { outreach: "" as const } }] : []),
     ...(state.set_aside ? [{ key: "set_aside", label: `Set aside: ${SET_ASIDE_FILTERS.find((option) => option.value === state.set_aside)?.label}`, clear: { set_aside: "" as const } }] : []),
     ...((state.pmin || state.pmax) && state.view !== "thin" ? [{ key: "people", label: `Prospects: ${state.pmin || 0} to ${state.pmax || "any"}`, clear: { pmin: "", pmax: "" } }] : []),

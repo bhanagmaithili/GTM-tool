@@ -40,13 +40,15 @@ async def test_the_account_lists_split_marketing_accounts_as_main_does(api, db_s
     unmoved = await make_account(db_session, name="Old Unmoved", lead_origin="marketing", created_at=OLD, sdr_id=sdr)
     recent = await make_account(db_session, name="New Moved", lead_origin="marketing", marketing_moved_at=NEW, created_at=NEW, sdr_id=sdr)
 
-    default = set(await _rows(api, token))
+    sales = set(await _rows(api, token, origin="sales"))
     inbound = set(await _rows(api, token, origin="marketing"))
     everything = set(await _rows(api, token, origin="all"))
+    default = set(await _rows(api, token))
 
-    assert default == _ids(regular, shared, worked, by_prospect, by_call)
+    # Source Sales is what the default list was until 5 Nov; the default now lists every account (Rakesh: "Yes, show them").
+    assert sales == _ids(regular, shared, worked, by_prospect, by_call)
     assert inbound == _ids(shared, fresh, worked, by_prospect, by_call, idle, unmoved, recent)
-    assert everything == default | inbound
+    assert everything == sales | inbound and default == everything
     counts = (await api.get("/api/v2/accounts/summary", params={"origin": "marketing"}, headers=bearer(token))).json()
     assert counts["total"] == 8
 

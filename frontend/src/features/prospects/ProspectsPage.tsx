@@ -115,7 +115,7 @@ export function ProspectsPage() {
   const openCall = block.open;
   const calls = Boolean(me && canLogCall(me, { owner: null, sdr: null }));
 
-  const offered = useMemo(() => columnsFor(columnsForPersona(persona), state.origin), [persona, state.origin]);
+  const offered = useMemo(() => columnsFor(columnsForPersona(persona), state.origin || "sales"), [persona, state.origin]);
   const resolved = useMemo(() => resolveColumns(offered, layout), [layout, offered]);
   const channelLabel = useChannelLabel();
   const columns = useMemo(() => {

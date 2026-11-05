@@ -25,11 +25,11 @@ describe("AccountsToolbar", () => {
   });
 
   it("gives Channel, Source and the prospect range chips too", () => {
-    toolbar({ channel: ["events"], origin: "all", pmin: "3" });
+    toolbar({ channel: ["events"], origin: "marketing", pmin: "3" });
 
     expect(screen.getByRole("button", { name: "More (3)" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Clear Channel: 1" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^Clear Source: / })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Clear Source: Marketing" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Clear Prospects: 3 to any" })).toBeInTheDocument();
   });
 
