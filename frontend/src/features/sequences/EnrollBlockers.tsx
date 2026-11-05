@@ -82,7 +82,7 @@ export function EnrollBlockers({ rows, overrides, onOverride, onUndo }: Props) {
                 </Button>
               ) : null}
             </div>
-            {anyone ? null : <p className="text-xs text-fg-muted">Only their AE or an admin can override this.</p>}
+            {anyone ? null : <p className="text-xs text-fg-muted">Only their AE, their SDR or an admin can override this.</p>}
             <ul className="mt-1">
               {group.map((row) => {
                 const why = row.can_override ? overrides[row.prospect_id] : undefined;

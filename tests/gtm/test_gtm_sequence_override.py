@@ -66,7 +66,7 @@ async def test_an_ae_overrides_with_a_reason_and_it_goes_on_the_timeline_and_in_
     # Nothing is overridden by default.
     held = await check_one(api, sequence, person, ae)
     plain = (await api.post(f"/api/v2/sequences/{sequence}/enroll", json={"prospect_ids": [str(person)]}, headers=ae)).json()
-    assert held["ok"] is False and held["blockers"] == ["teammate"] and held["can_override"] is True and held["reason"].startswith("Sam Rivera contacted them on")
+    assert held["ok"] is False and held["blockers"] == ["teammate"] and held["can_override"] is True and held["reason"].startswith("Sam Rivera emailed them on")
     assert plain["enrolled"] == 0 and plain["skipped"][0]["reason"] == held["reason"]
 
     result = await add(api, sequence, person, ae)
@@ -98,19 +98,32 @@ async def test_an_override_needs_a_real_reason(api, db_session):
     assert await db_session.scalar(select(EnrollmentRecord.id).where(EnrollmentRecord.contact_id == person)) is None
 
 
-async def test_an_sdr_cant_override_even_in_the_aes_slot_and_it_is_checked_on_the_server(api, db_session):
-    sdr_id = await make_user(db_session, role="sdr")
+async def test_an_sdr_overrides_for_their_own_prospects_but_not_from_the_aes_slot_and_it_is_checked_on_the_server(api, db_session):
+    sdr_id = await make_user(db_session, role="sdr", name="Sasha Dunn")
     sdr = bearer(token_for(sdr_id, "sdr"))
     admin = await admin_headers(db_session)
     sequence = await live(api, admin)
     theirs = await touched_by_a_teammate(db_session, sdr_id=sdr_id)
     in_the_slot = await touched_by_a_teammate(db_session, assigned_to_id=sdr_id)
-    for person in (theirs, in_the_slot):
-        held = await check_one(api, sequence, person, sdr)
-        result = await add(api, sequence, person, sdr)
-        assert held["blockers"] == ["teammate"] and held["can_override"] is False
-        assert result["enrolled"] == 0 and result["skipped"][0]["reason"] == held["reason"]
-    assert (await api.get(f"/api/v2/access/log?action={rules.OVERRIDE}", headers=admin)).json()["items"] == []
+    # Not their prospect at all: the SDR is only the account's.
+    account_sdr = await make_prospect(db_session, await make_account(db_session, name="Theirs", sdr_id=sdr_id))
+    sam = await make_user(db_session, role="sdr", name="Sam Rivera")
+    await add_activity(db_session, contact_id=account_sdr, type="email", created_by_id=sam)
+    held = await check_one(api, sequence, in_the_slot, sdr)
+    assert held["blockers"] == ["teammate"] and held["can_override"] is False
+    assert (await add(api, sequence, in_the_slot, sdr))["enrolled"] == 0
+    for person in (theirs, account_sdr):
+        assert (await check_one(api, sequence, person, sdr))["can_override"] is True
+        assert (await add(api, sequence, person, sdr))["enrolled"] == 1
+    # Logged like the AE's: the reason on the timeline and in the access log, under the SDR's name.
+    entries = (await api.get(f"/api/v2/access/log?action={rules.OVERRIDE}", headers=admin)).json()["items"]
+    assert len(entries) == 2 and {entry["actor"]["name"] for entry in entries} == {"Sasha Dunn"} and all(WHY in entry["summary"] for entry in entries)
+    timeline = (await api.get(f"/api/v2/timeline/prospects/{theirs}", headers=admin)).json()["items"]
+    assert any(item["kind"] == rules.OVERRIDE and item["actor"]["name"] == "Sasha Dunn" for item in timeline)
+    # And one of them is still a person nobody can override.
+    cfo = await make_prospect(db_session, await make_account(db_session, name="Fin", sdr_id=sdr_id), sdr_id=sdr_id, title="CFO")
+    stopped = await check_one(api, sequence, cfo, sdr)
+    assert stopped["can_override"] is False and stopped["blockers"] == []
 
 
 async def test_an_ae_not_on_the_record_cant_override_but_an_admin_can(api, db_session):
@@ -166,7 +179,7 @@ async def test_a_late_stage_deal_can_be_overridden(db_session):
     assert let_past.ok is True and let_past.overridden == "Their account has a deal in a late stage (Late - Beacon)."
 
 
-async def test_a_cool_down_and_a_good_reply_can_be_overridden_by_an_ae_but_not_an_sdr(api, db_session):
+async def test_a_cool_down_and_a_good_reply_can_be_overridden_by_the_ae_or_the_sdr(api, db_session):
     ae_id = await make_user(db_session, role="ae")
     sdr_id = await make_user(db_session, role="sdr")
     ae, sdr = bearer(token_for(ae_id, "ae")), bearer(token_for(sdr_id, "sdr"))
@@ -174,12 +187,11 @@ async def test_a_cool_down_and_a_good_reply_can_be_overridden_by_an_ae_but_not_a
     account = await make_account(db_session, name="History", assigned_to_id=ae_id, sdr_id=sdr_id)
     cooling = await make_prospect(db_session, account, assigned_to_id=ae_id, sdr_id=sdr_id, cooldown_until=date.today() + timedelta(days=10))
     warm = await make_prospect(db_session, account, assigned_to_id=ae_id, sdr_id=sdr_id, history_outcome="replied_positive", last_touched_at=datetime.utcnow() - timedelta(days=10))
-    for person, blocker, words in ((cooling, "cooldown", "In cool-down until"), (warm, "replied_well", "They replied well recently")):
+    for who, (person, blocker, words) in zip((sdr, ae), ((cooling, "cooldown", "In cool-down until"), (warm, "replied_well", "They replied well recently")), strict=True):
         held = await check_one(api, sequence, person, ae)
         assert held["blockers"] == [blocker] and held["can_override"] is True and held["reason"].startswith(words)
-        assert (await check_one(api, sequence, person, sdr))["can_override"] is False
-        assert (await add(api, sequence, person, sdr))["enrolled"] == 0
-        assert (await add(api, sequence, person, ae))["enrolled"] == 1
+        assert (await check_one(api, sequence, person, sdr))["can_override"] is True
+        assert (await add(api, sequence, person, who))["enrolled"] == 1
 
 
 async def test_a_cool_down_cant_stand_in_front_of_what_nobody_can_override(api, db_session):
@@ -294,3 +306,53 @@ async def test_viewing_as_someone_offers_no_override(api, db_session):
     actor = Actor(user_id=ae_id, email="a@example.test", name="Alex", role="ae", impersonated_by=admin_id)
     found, = await enroll_module.check(db_session, actor, uuid.UUID(sequence), [person])
     assert found.blockers == ["teammate"] and found.can_override is False
+
+
+async def test_only_real_outreach_by_someone_else_blocks_and_the_reason_says_what_they_did(api, db_session):
+    """5 Nov 2026: LabVantage's AE logged 56 "No Answer" calls in half an hour, and each blocked its prospect."""
+    sdr_id = await make_user(db_session, role="sdr")
+    sdr = bearer(token_for(sdr_id, "sdr"))
+    sequence = await live(api, await admin_headers(db_session))
+    pravalika = await make_user(db_session, role="ae", name="Pravalika Jamalpur")
+    sam = await make_user(db_session, role="sdr", name="Sam Rivera")
+    account = await make_account(db_session, name="LabVantage", assigned_to_id=pravalika, sdr_id=sdr_id)
+    attempts = {
+        "no answer": dict(type="call", source="manual", call_outcome="attempted", content="No Answer/Busy Signal", metadata={"event_type": "manual_call_logged"}),
+        "wrong number": dict(type="call", source="manual", call_outcome="attempted", content="Invalid Number/Wrong Number"),
+        "missed": dict(type="call", source="aircall", call_outcome="missed", call_duration=0),
+        "an import": dict(type="email", external_source="instantly_history", created_by_id=sam),
+        "an open": dict(type="email", metadata={"event_type": "email_opened"}, created_by_id=sam),
+        "a draft logged unsent": dict(type="email", metadata={"event_type": "manual_email_logged", "email_status": "draft"}, created_by_id=sam),
+    }
+    for what, fields in attempts.items():
+        person = await make_prospect(db_session, account, sdr_id=sdr_id)
+        await add_activity(db_session, contact_id=person, **{"created_by_id": sam, **fields})
+        assert (await check_one(api, sequence, person, sdr))["ok"] is True, what
+    reached = {
+        "emailed them": dict(type="email", created_by_id=sam),
+        "spoke to them": dict(type="call", source="aircall", call_outcome="connected", created_by_id=sam),
+        "spoke to them ": dict(type="call", source="manual", call_outcome="attempted", content="Connected - Not Interested: wasn't ready", created_by_id=sam),
+        "left them a voicemail": dict(type="call", source="aircall", call_outcome="voicemail", created_by_id=sam),
+        "messaged them on LinkedIn": dict(type="linkedin", created_by_id=sam),
+        "had a reply from them": dict(type="email", metadata={"event_type": "reply_received"}, created_by_id=sam),
+    }
+    for verb, fields in reached.items():
+        person = await make_prospect(db_session, account, sdr_id=sdr_id)
+        await add_activity(db_session, contact_id=person, **fields)
+        held = await check_one(api, sequence, person, sdr)
+        assert held["ok"] is False and held["reason"].startswith(f"Sam Rivera {verb.strip()} on "), verb
+
+
+async def test_the_prospects_own_ae_and_sdr_working_it_are_not_a_teammate_cutting_across(api, db_session):
+    ae_id = await make_user(db_session, role="ae", name="Alex Chen")
+    sdr_id = await make_user(db_session, role="sdr", name="Sasha Dunn")
+    admin = await admin_headers(db_session)
+    sequence = await live(api, admin)
+    account = await make_account(db_session, name="Owned", assigned_to_id=ae_id, sdr_id=sdr_id)
+    person = await make_prospect(db_session, account)
+    await add_activity(db_session, contact_id=person, type="email", created_by_id=ae_id)
+    # The SDR adding them isn't blocked by their own AE's email; a stranger's email still blocks.
+    assert (await check_one(api, sequence, person, bearer(token_for(sdr_id, "sdr"))))["ok"] is True
+    stranger = await make_user(db_session, role="sdr", name="Sam Rivera")
+    await add_activity(db_session, contact_id=person, type="email", created_by_id=stranger)
+    assert (await check_one(api, sequence, person, bearer(token_for(sdr_id, "sdr"))))["reason"].startswith("Sam Rivera emailed them on")

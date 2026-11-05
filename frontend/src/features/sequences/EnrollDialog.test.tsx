@@ -165,7 +165,7 @@ describe("EnrollDialog", () => {
     await openOn([held("p1", "Jordan Vale", false), FINE]);
 
     expect(screen.getByText("· Sam Rivera contacted them on 12 Oct.")).toBeInTheDocument();
-    expect(screen.getByText("Only their AE or an admin can override this.")).toBeInTheDocument();
+    expect(screen.getByText("Only their AE, their SDR or an admin can override this.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Override/ })).not.toBeInTheDocument();
   });
 
@@ -174,6 +174,6 @@ describe("EnrollDialog", () => {
 
     expect(screen.getByRole("region", { name: "Can't be added" })).toHaveTextContent("Jordan Vale · Marked do not contact.");
     expect(screen.queryByRole("button", { name: /^Override/ })).not.toBeInTheDocument();
-    expect(screen.queryByText("Only their AE or an admin can override this.")).not.toBeInTheDocument();
+    expect(screen.queryByText("Only their AE, their SDR or an admin can override this.")).not.toBeInTheDocument();
   });
 });

@@ -24,6 +24,7 @@ from gtm.modules.prospect_runs import email_doubts
 from gtm.modules.prospects.ceo import NOT_BY_ITSELF, is_ceo
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.prospects.persona import is_finance_title
+from gtm.modules.sequences import touches
 from gtm.modules.sequences.models import EnrollmentRecord, SequenceRecord
 from gtm.modules.sequences.vocabulary import OPEN_ENROLLMENT, outreach_settings
 from gtm.platform.access_log import AccessEventRecord
@@ -241,8 +242,10 @@ def may_enroll(actor_id: uuid.UUID, is_admin: bool, contact: ProspectRecord, acc
 
 
 def may_override(actor_id: uuid.UUID, is_admin: bool, role: str | None, contact: ProspectRecord, account: AccountRecord | None) -> bool:
-    """Admins, or an AE on the prospect or its account: it's their judgement. An SDR can't, even one sitting in the AE's slot."""
-    return is_admin or (role == "ae" and actor_id in {contact.assigned_to_id, account.assigned_to_id if account else None})
+    """Admins, an AE on the prospect or its account, or its SDR: it's their judgement (Rakesh, 5 Nov 2026). The slot has to match the role,
+    so an SDR sitting in the AE's slot can't, nor an AE in the SDR's."""
+    return is_admin or (role == "ae" and actor_id in {contact.assigned_to_id, account.assigned_to_id if account else None}) or (
+        role == "sdr" and actor_id in {contact.sdr_id, account.sdr_id if account else None})
 
 
 async def checks(session: AsyncSession, *, actor_id: uuid.UUID, is_admin: bool, prospect_ids: list[uuid.UUID], emails: bool, settings: dict, send_as: str | None = None,
@@ -279,14 +282,7 @@ async def checks(session: AsyncSession, *, actor_id: uuid.UUID, is_admin: bool, 
     days = int(settings.get("recent_contact_days") or 0)
     recent: dict[uuid.UUID, list[Any]] = {}
     if days > 0:
-        since = datetime.utcnow() - timedelta(days=days)
-        rows = (await session.execute(
-            select(_activities.c.contact_id, _activities.c.created_by_id, func.max(_activities.c.created_at).label("at"))
-            .where(_activities.c.contact_id.in_(prospect_ids), _activities.c.created_at > since, _activities.c.type.in_(TOUCHES),
-                   _activities.c.created_by_id.is_not(None), _activities.c.created_by_id != actor_id)
-            .group_by(_activities.c.contact_id, _activities.c.created_by_id)
-        )).all()  # fmt: skip
-        for row in rows:
+        for row in (await session.execute(touches.by_others(prospect_ids, datetime.utcnow() - timedelta(days=days), actor_id))).all():
             recent.setdefault(row.contact_id, []).append(row)
     names = dict((await session.execute(select(UserRecord.id, UserRecord.name).where(
         UserRecord.id.in_({r.created_by_id for touches in recent.values() for r in touches})))).all()) if recent else {}  # fmt: skip
@@ -302,7 +298,11 @@ async def checks(session: AsyncSession, *, actor_id: uuid.UUID, is_admin: bool, 
         deals = deals_by_account.get(contact.company_id, []) if contact.company_id else []
         who = (NOBODY, partners.get(contact.company_id, NOBODY)) if here == workspace.PARTNER else (contact, account)
         sender = sender_for(actor_id, is_admin, send_as, *who)
-        touched = sorted((r for r in recent.get(prospect_id, []) if r.created_by_id != sender), key=lambda r: r.at, reverse=True)
+        # Their own AE and SDR working their own prospect are one team: when the sender is one of them too, the other's outreach isn't someone
+        # cutting across it (5 Nov 2026). Someone outside the team sending as themselves still is cutting across it.
+        team = set(owners_of(*who))
+        team = team if sender in team else set()
+        touched = sorted((r for r in recent.get(prospect_id, []) if r.created_by_id != sender and r.created_by_id not in team), key=lambda r: r.at, reverse=True)
         reason = note = None
         judged: list[tuple[str, str]] = []
         stop = contact_stop(contact)
@@ -349,7 +349,7 @@ async def checks(session: AsyncSession, *, actor_id: uuid.UUID, is_admin: bool, 
             elif prospect_id not in on_open_deal and deals and not any(d.assigned_to_id == actor_id for d in deals):
                 judged.append(("open_deal", f"Their account has an open deal ({deal_label(deals[0], here)})."))
             if touched:
-                judged.append(("teammate", f"{names.get(touched[0].created_by_id, 'A teammate')} contacted them on {touched[0].at:%d %b}."))
+                judged.append(("teammate", f"{names.get(touched[0].created_by_id, 'A teammate')} {touches.VERBS[touched[0].kind]} on {touched[0].at:%d %b}."))
             reason = judged[0][1] if judged else None
         blockers = [key for key, _ in judged]
         also = [words for _, words in judged[1:]]

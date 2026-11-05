@@ -3,6 +3,7 @@
   "title": "Override a sequence blocker",
   "personas": [
     "ae",
+    "sdr",
     "admin"
   ],
   "feature": "prospects",
@@ -30,12 +31,12 @@
     },
     {
       "id": "s2",
-      "text": "You can override: a teammate contacted them recently, an open or late deal on the account, an account set aside as not a fit, a cool-down, and a recent good reply.",
+      "text": "You can override: a teammate emailed, spoke to or messaged them recently (an unanswered call doesn't count), an open or late deal on the account, an account set aside as not a fit, a cool-down, and a recent good reply.",
       "action": "next"
     },
     {
       "id": "s3",
-      "text": "Nobody can override do not contact, opted out, bounced, an account marked DND, not interested, a booked meeting, an existing reply or a finance title. An SDR sees the reasons and no button.",
+      "text": "Nobody can override do not contact, opted out, bounced, an account marked DND, not interested, a booked meeting, an existing reply or a finance title. Someone who isn't their AE, their SDR or an admin sees the reasons and no button.",
       "action": "next"
     },
     {
