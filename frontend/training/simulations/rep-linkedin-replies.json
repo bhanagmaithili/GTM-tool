@@ -1,0 +1,37 @@
+{
+  "id": "rep-linkedin-replies",
+  "title": "LinkedIn messages and replies on the timeline",
+  "personas": [
+    "ae",
+    "sdr"
+  ],
+  "feature": "review_send",
+  "spec_sections": [
+    "P0 5 Nov"
+  ],
+  "release": "v4.49-li-replies",
+  "version": "v4.49-li-replies",
+  "duration_min": 1,
+  "sandbox": "linkedin_verify_v1",
+  "routes": [
+    "/review-send"
+  ],
+  "summary": "Watchtower 0.3.9 reads your conversations with prospects: what you sent and what they replied land on their timeline, and a recent reply stops the sequence.",
+  "learned": [
+    "What Watchtower reads and keeps",
+    "When a reply stops a sequence"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/review-send",
+      "text": "With the message monitor on, Watchtower reads your LinkedIn conversations. For prospects only, what you sent and what they replied appear on their timeline. Everyone else is dropped and never stored.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "A reply from the last 30 days stops the sequence and shows you, as an email reply does, unless the person is marked do not contact or you've paused the campaign. Older ones are history only. Prospects with no LinkedIn address on file are matched by name and company, and their address is saved.",
+      "action": "next"
+    }
+  ]
+}

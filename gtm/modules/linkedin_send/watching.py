@@ -17,7 +17,7 @@ from datetime import datetime, time, timedelta
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.linkedin_send import backfill, confirmations, events, labels, queue, settings as send_settings, verify
+from gtm.modules.linkedin_send import backfill, confirmations, conversation as conversation_messages, events, labels, queue, settings as send_settings, verify
 from gtm.modules.linkedin_send.matcher import Matcher
 from gtm.modules.linkedin_send.models import LinkedInSendRepRecord
 from gtm.modules.linkedin_send.read_schemas import ConnectionRow, ConnectionsBody, ConnectionsResult, MonitorBody, MonitorResult, ObservedBody, ObservedResult, SweepBody, SweepResult
@@ -154,11 +154,7 @@ async def monitor(session: AsyncSession, rep_id: uuid.UUID, body: MonitorBody, n
             contact.linkedin_thread_url, contact.linkedin_thread_rep_id = conversation.thread_url.strip(), rep_id
         if any((text or "").strip() for text in conversation.new_sent) and await confirm_step(session, rep_id, found, "message", "monitor", when(conversation.observed_at, now), now):
             result.cleared += 1
-        # What the rep sent by hand: a touch on the day each label gives, once however often it is read. The text is only hashed.
-        seen = when(conversation.observed_at, now)
-        for message in conversation.messages:
-            if (message.direction or "").lower() == "sent" and (message.text or "").strip():
-                key = backfill.key_of(rep_id, found, "sent", message.sent_label, message.text)
-                await backfill.touch(session, rep, found, "message", labels.day_of(message.sent_label, seen), key, now)
+        # What the rep sent and what they replied, once each however often it is read; a reply is handled like any other (conversation.py).
+        await conversation_messages.take(session, rep, found, conversation, when(conversation.observed_at, now), now)
     await session.commit()
     return result

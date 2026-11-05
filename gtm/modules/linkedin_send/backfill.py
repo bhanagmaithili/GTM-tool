@@ -20,6 +20,7 @@ from gtm.modules.prospects.models import ProspectRecord
 
 _k = LinkedInObservedKeyRecord
 HOW_FAR = timedelta(days=14)
+MAX_TEXT = 2000
 WORDS = {"connect": "Sent a LinkedIn connection request (read by Watchtower; the day is approximate)", "message": "Sent a LinkedIn message (read by Watchtower; the day is approximate)"}
 
 
@@ -28,12 +29,17 @@ def key_of(rep_id: uuid.UUID, contact_id: uuid.UUID, direction: str, label: str 
     return hashlib.sha256("|".join((str(rep_id), str(contact_id), direction, " ".join((label or "").lower().split()), " ".join((text or "").split()))).encode()).hexdigest()
 
 
-async def touch(session: AsyncSession, rep: LinkedInSendRepRecord, contact_id: uuid.UUID, kind: str, day: date | None, key: str, now: datetime) -> bool:
-    """True when it added a touch."""
+async def first_time(session: AsyncSession, rep_id: uuid.UUID, contact_id: uuid.UUID, key: str, now: datetime) -> bool:
+    """True the first time this key is seen for the rep; reading the same thing again is False."""
+    added = await session.execute(insert(_k).values(id=uuid.uuid4(), rep_user_id=rep_id, contact_id=contact_id, key=key, created_at=now).on_conflict_do_nothing(index_elements=["rep_user_id", "key"]))
+    return bool(added.rowcount)
+
+
+async def touch(session: AsyncSession, rep: LinkedInSendRepRecord, contact_id: uuid.UUID, kind: str, day: date | None, key: str, now: datetime, *, words: str | None = None) -> bool:
+    """True when it added a touch. ``words``: the rep's own message, kept as the activity's text (a prospect's only, Rakesh 5 Nov)."""
     if day is None or day > now.date() or now - datetime.combine(day, time(12)) > HOW_FAR:
         return False
-    added = await session.execute(insert(_k).values(id=uuid.uuid4(), rep_user_id=rep.user_id, contact_id=contact_id, key=key, created_at=now).on_conflict_do_nothing(index_elements=["rep_user_id", "key"]))
-    if not added.rowcount:
+    if not await first_time(session, rep.user_id, contact_id, key, now):
         return False  # read before
     at = datetime.combine(day, time(12))
     near = await session.scalar(
@@ -43,7 +49,7 @@ async def touch(session: AsyncSession, rep: LinkedInSendRepRecord, contact_id: u
     )  # fmt: skip
     if near is not None:
         return False
-    await linkedin_touch.log(session, contact_id, rep.user_id, WORDS[kind], {"event": "linkedin_connect" if kind == "connect" else "linkedin_message", "via": "watchtower", "marked": "backfilled", "backfilled": True, "approximate": True}, at)
+    await linkedin_touch.log(session, contact_id, rep.user_id, (words or "").strip()[:MAX_TEXT] or WORDS[kind], {"event": "linkedin_connect" if kind == "connect" else "linkedin_message", "via": "watchtower", "marked": "backfilled", "backfilled": True, "approximate": True}, at)
     contact = await session.get(ProspectRecord, contact_id)
     if contact is not None:
         contact.linkedin_last_at = max(contact.linkedin_last_at, at) if contact.linkedin_last_at else at

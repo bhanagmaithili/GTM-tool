@@ -249,7 +249,7 @@ async def _activities(session, contact_id) -> list[tuple[str, dict]]:
     return [(row.content, row.metadata) for row in (await session.execute(text("SELECT content, metadata FROM activities WHERE contact_id = :id AND type = 'linkedin' ORDER BY created_at"), {"id": contact_id})).all()]
 
 
-async def test_the_monitor_backfills_what_the_rep_sent_by_hand_once_on_the_labels_day_and_stores_no_text(db_session):
+async def test_the_monitor_keeps_what_the_rep_sent_by_hand_and_the_reply_once_on_the_labels_day(db_session):
     from gtm.modules.linkedin_send import labels
 
     rep = await rep_actor(db_session)
@@ -263,19 +263,16 @@ async def test_the_monitor_backfills_what_the_rep_sent_by_hand_once_on_the_label
     for _ in range(3):  # a rep reopens it, a catch-up sends it again
         await watching.monitor(db_session, rep.user_id, MonitorBody(conversations=[conversation]), seen)
 
-    [(words, meta)] = await _activities(db_session, contact.id)
-    assert words == backfill_words("message") and meta["approximate"] is True and meta["backfilled"] is True
+    kept = {meta["event"]: (words, meta) for words, meta in await _activities(db_session, contact.id)}
+    assert set(kept) == {"linkedin_message", "reply_received"}  # what the rep sent, and what they replied (handled like any reply)
+    words, meta = kept["linkedin_message"]
+    assert words == typed and meta["approximate"] is True and meta["backfilled"] is True  # a prospect's own message is kept as the text (Rakesh, 5 Nov)
+    assert kept["reply_received"][0] == "Great, thanks"
     day = labels.day_of("Mon", seen)
-    assert (await db_session.scalar(text("SELECT created_at::date FROM activities WHERE contact_id = :id"), {"id": contact.id})) == day  # Oct 1 is past 14 days, the received one isn't ours
+    assert (await db_session.scalar(text("SELECT created_at::date FROM activities WHERE contact_id = :id AND metadata->>'event' = 'linkedin_message'"), {"id": contact.id})) == day  # Oct 1 is past 14 days
     keys = (await db_session.execute(text("SELECT key FROM linkedin_observed_key"))).scalars().all()
-    assert len(keys) == 1 and typed not in " ".join(keys) and len(keys[0]) == 64  # only a hash
-    assert (await send_settings.rep_of(db_session, rep.user_id)).backfilled == 1
-
-
-def backfill_words(kind: str) -> str:
-    from gtm.modules.linkedin_send.backfill import WORDS
-
-    return WORDS[kind]
+    assert len(keys) == 2 and typed not in " ".join(keys) and all(len(key) == 64 for key in keys)  # the key table holds only hashes
+    assert (await send_settings.rep_of(db_session, rep.user_id)).backfilled == 2
 
 
 async def test_a_pending_invitation_with_no_step_is_a_connect_touch_on_its_day_once_and_never_beside_the_crms_own(db_session):
@@ -453,3 +450,80 @@ async def test_the_backlog_clears_by_itself_for_what_matches_and_the_rest_stays_
     assert (done.invitations_received, done.invitations_matched, done.invitations_dropped) == (2, 1, 1)
     assert (done.connections_received, done.connections_matched, done.connections_dropped) == (1, 1, 0)
     assert (done.conversations_received, done.conversations_matched, done.conversations_dropped) == (2, 1, 1)
+
+
+async def _conversation(contact, *messages) -> MonitorBody:
+    return MonitorBody(conversations=[MonitorConversation(thread_url=THREAD, person_url=contact.linkedin_url, observed_at=WORKING.replace(hour=15).isoformat(), messages=list(messages))])
+
+
+async def test_a_matched_reply_within_30_days_is_kept_with_its_text_and_stops_the_sequence_once_however_often_it_is_read(db_session):
+    from gtm.modules.linkedin_send import conversation as replies_in
+
+    rep = await rep_actor(db_session)
+    draft = await _campaign_step(db_session, rep)
+    contact = await _contact(db_session, draft)
+    assert replies_in.REPLY_FRESH_DAYS == 30  # one line to bring it down to 14 later
+    reply = {"direction": "received", "sent_label": "Nov 1", "text": "Thanks, not now. Try me in Q2."}
+
+    for _ in range(3):
+        await watching.monitor(db_session, rep.user_id, await _conversation(contact, reply), WORKING.replace(hour=15))
+
+    activities = await _activities(db_session, contact.id)
+    assert [(words, meta["event"]) for words, meta in activities] == [("Thanks, not now. Try me in Q2.", "reply_received")]  # once, with its text
+    assert (await db_session.get(ProspectRecord, contact.id, populate_existing=True)).linkedin_status == "follow_up"
+    enrollment = (await db_session.execute(text("SELECT status FROM enrollments WHERE contact_id = :id"), {"id": contact.id})).scalar_one()
+    assert enrollment != "active"  # the sequence stopped, as an email reply stops it
+
+
+async def test_a_reply_older_than_the_window_is_only_history_and_changes_nothing(db_session):
+    rep = await rep_actor(db_session)
+    draft = await _campaign_step(db_session, rep)
+    contact = await _contact(db_session, draft)
+    old = {"direction": "received", "sent_label": "Sep 20", "text": "An old answer"}
+
+    await watching.monitor(db_session, rep.user_id, await _conversation(contact, old), WORKING.replace(hour=15))
+
+    assert [words for words, _ in await _activities(db_session, contact.id)] == ["An old answer"]
+    assert (await db_session.get(ProspectRecord, contact.id, populate_existing=True)).linkedin_status in (None, "none")
+    assert (await db_session.execute(text("SELECT status FROM enrollments WHERE contact_id = :id"), {"id": contact.id})).scalar_one() == "active"
+
+
+async def test_one_alert_per_prospect_per_read_and_none_where_a_person_has_decided(db_session, monkeypatch):
+    from gtm.modules.linkedin_send import events
+
+    calls = []
+    original = events._reply
+
+    async def spy(*args, **kwargs):
+        calls.append(args[1].id)
+        return await original(*args, **kwargs)
+
+    monkeypatch.setattr(events, "_reply", spy)
+    rep = await rep_actor(db_session)
+    live, blocked, paused = await _campaign_step(db_session, rep, "Dana"), await _campaign_step(db_session, rep, "Omar"), await _campaign_step(db_session, rep, "Eve")
+    people = [await _contact(db_session, step) for step in (live, blocked, paused)]
+    people[1].do_not_contact = True
+    await db_session.execute(text("UPDATE enrollments SET status = 'paused' WHERE contact_id = :id"), {"id": people[2].id})
+    three = [{"direction": "received", "sent_label": label, "text": f"Reply {label}"} for label in ("Nov 1", "Nov 2", "Nov 3")]
+
+    for person in people:
+        await watching.monitor(db_session, rep.user_id, await _conversation(person, *three), WORKING.replace(hour=15))
+
+    assert calls == [people[0].id]  # three new replies to Dana, one handler call; nothing for the one marked do not contact or the paused campaign
+    for person in people:
+        assert len(await _activities(db_session, person.id)) == 3  # all kept as activities
+    assert (await db_session.get(ProspectRecord, people[1].id, populate_existing=True)).linkedin_status in (None, "none")
+    assert (await db_session.execute(text("SELECT status FROM enrollments WHERE contact_id = :id"), {"id": people[2].id})).scalar_one() == "paused"
+
+
+async def test_what_an_unmatched_person_replied_is_dropped_before_any_write(db_session):
+    rep = await rep_actor(db_session)
+    await _contact(db_session, await _campaign_step(db_session, rep))
+    secret = "Please don't tell anyone about the layoffs"
+    stranger = MonitorConversation(person_url="https://www.linkedin.com/in/cousin", messages=[{"direction": "received", "sent_label": "Today", "text": secret}, {"direction": "sent", "sent_label": "Today", "text": secret}])
+
+    done = await watching.monitor(db_session, rep.user_id, MonitorBody(conversations=[stranger]), WORKING.replace(hour=15))
+
+    assert (done.matched, done.dropped) == (0, 1)
+    dumped = (await db_session.execute(text("SELECT activities::text FROM activities UNION ALL SELECT linkedin_observed_key::text FROM linkedin_observed_key"))).scalars().all()
+    assert not any(secret in row or "cousin" in row for row in dumped)
