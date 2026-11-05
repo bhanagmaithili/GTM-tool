@@ -4,6 +4,7 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { LinkedinCatchUpConnectionsLastAt } from './linkedinCatchUpConnectionsLastAt';
 import type { LinkedinCatchUpConversationsLastAt } from './linkedinCatchUpConversationsLastAt';
 import type { LinkedinCatchUpInvitationsLastAt } from './linkedinCatchUpInvitationsLastAt';
 import type { LinkedinCatchUpMonitorLastAt } from './linkedinCatchUpMonitorLastAt';
@@ -12,12 +13,25 @@ import type { LinkedinCatchUpVersion } from './linkedinCatchUpVersion';
 export interface LinkedinCatchUp {
   /** Touches added to prospects from what they did on LinkedIn outside the CRM. */
   backfilled?: number;
+  /** The rest: dropped, not stored. */
+  connections_dropped?: number;
+  connections_last_at?: LinkedinCatchUpConnectionsLastAt;
+  /** Of those, prospects: each is marked connected. */
+  connections_matched?: number;
+  /** People on its last Connections read. */
+  connections_received?: number;
+  /** Conversations with anyone who isn't a prospect: dropped before anything was written. */
+  conversations_dropped?: number;
   conversations_last_at?: LinkedinCatchUpConversationsLastAt;
   /** Of those, with someone in the CRM: the rest were dropped, not stored. */
   conversations_matched?: number;
   /** Conversations it has sent, in all. */
   conversations_received?: number;
+  /** The rest: dropped, not stored. */
+  invitations_dropped?: number;
   invitations_last_at?: LinkedinCatchUpInvitationsLastAt;
+  /** Of those, prospects (by address, or by name and company). */
+  invitations_matched?: number;
   /** Invitations on its last Sent invitations read. */
   invitations_received?: number;
   min_version?: string;

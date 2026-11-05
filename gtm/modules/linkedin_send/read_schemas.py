@@ -17,6 +17,8 @@ class _Lenient(BaseModel):
 class ObservedEvent(_Lenient):
     kind: str | None = Field(None, description="connect_pending: the Pending flip on the rep's profile tab. Anything else is counted and ignored.")
     linkedin_url: str | None = None
+    person_name: str | None = Field(None, description="Used only to match a prospect with no usable /in/ address, with their company in the headline. Never stored.")
+    headline: str | None = Field(None, description="Never stored.")
     observed_at: str | None = None
     source: str | None = None
 
@@ -33,6 +35,8 @@ class ObservedResult(BaseModel):
 
 class SweepInvite(_Lenient):
     linkedin_url: str | None = None
+    person_name: str | None = Field(None, description="Matching only, never stored.")
+    headline: str | None = Field(None, description="Matching only, never stored.")
     sent_days_ago: int | None = None
 
 
@@ -48,6 +52,30 @@ class SweepResult(BaseModel):
     received: int
     confirmed: int = 0
     ignored: int = Field(0, description="Nobody in the CRM, or no open connect step: dropped, only counted.")
+    matched: int = Field(0, description="Rows that were a prospect, by address or by name and company.")
+    dropped: int = Field(0, description="Rows that were nobody in the CRM: dropped before anything was written.")
+
+
+class ConnectionRow(_Lenient):
+    linkedin_url: str | None = None
+    person_name: str | None = Field(None, description="Matching only, never stored.")
+    headline: str | None = Field(None, description="Matching only, never stored.")
+    connected_label: str | None = Field(None, description="'connected 3 days ago' and the like: gives the day, approximately.")
+
+
+class ConnectionsBody(_Lenient):
+    read_at: str | None = None
+    total: int | None = Field(None, ge=0)
+    read_count: int | None = Field(None, ge=0)
+    connections: list[ConnectionRow] = Field(default_factory=list, max_length=2000)
+    source: str | None = None
+
+
+class ConnectionsResult(BaseModel):
+    received: int
+    matched: int = Field(0, description="Connections that are prospects: each is marked connected.")
+    confirmed: int = Field(0, description="Open connect steps cleared by it: a connection is proof the request was sent.")
+    dropped: int = Field(0, description="Everyone else: dropped before anything was written.")
 
 
 class MonitorMessage(_Lenient):
@@ -59,6 +87,7 @@ class MonitorMessage(_Lenient):
 class MonitorConversation(_Lenient):
     thread_url: str | None = None
     person_name: str | None = Field(None, description="Never stored.")
+    headline: str | None = Field(None, description="Never stored.")
     person_url: str | None = Field(None, description="The only thing a conversation is matched on.")
     messages: list[MonitorMessage] = Field(default_factory=list, max_length=30)
     new_sent: list[str] = Field(default_factory=list, max_length=30, description="Messages that appeared since the rep opened it: the 'message sent' signal. Only whether there is any is used.")

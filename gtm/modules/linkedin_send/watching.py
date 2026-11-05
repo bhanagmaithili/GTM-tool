@@ -12,19 +12,20 @@ from __future__ import annotations
 
 import re
 import uuid
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.linkedin_send import backfill, confirmations, labels, queue, settings as send_settings, verify
+from gtm.modules.linkedin_send import backfill, confirmations, events, labels, queue, settings as send_settings, verify
+from gtm.modules.linkedin_send.matcher import Matcher
 from gtm.modules.linkedin_send.models import LinkedInSendRepRecord
-from gtm.modules.linkedin_send.read_schemas import MonitorBody, MonitorResult, ObservedBody, ObservedResult, SweepBody, SweepResult
+from gtm.modules.linkedin_send.read_schemas import ConnectionRow, ConnectionsBody, ConnectionsResult, MonitorBody, MonitorResult, ObservedBody, ObservedResult, SweepBody, SweepResult
 from gtm.modules.outreach import delivery, fit_hold, linkedin_touch
 from gtm.modules.outreach.models import OutreachDraftRecord
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences.models import EnrollmentRecord
-from gtm.modules.watchtower.matching import contacts_by_person, person_key, when
+from gtm.modules.watchtower.matching import when
 
 _d = OutreachDraftRecord
 OPEN_STATES = ("checking", "draft", "held", "approved")
@@ -63,14 +64,14 @@ async def confirm_step(session: AsyncSession, rep_id: uuid.UUID, contact_id: uui
 
 async def observed(session: AsyncSession, rep_id: uuid.UUID, body: ObservedBody, now: datetime) -> ObservedResult:
     await heard(session, rep_id, now)
-    keys = {key for event in body.events if event.kind == "connect_pending" and (key := person_key(event.linkedin_url))}
-    people = await contacts_by_person(session, keys)
+    matcher = Matcher(session, rep_id)
+    await matcher.prime([event.linkedin_url for event in body.events if event.kind == "connect_pending"])
     result = ObservedResult(received=len(body.events))
     for event in body.events:
-        hit = people.get(person_key(event.linkedin_url) or "") if event.kind == "connect_pending" else None
-        if hit is None:
+        found = await matcher.find(event.linkedin_url, event.person_name, event.headline) if event.kind == "connect_pending" else None
+        if found is None:
             result.ignored += 1
-        elif await confirm_step(session, rep_id, hit.id, "connect", "observed", when(event.observed_at, now), now):
+        elif await confirm_step(session, rep_id, found, "connect", "observed", when(event.observed_at, now), now):
             result.confirmed += 1
     await session.commit()
     return result
@@ -78,22 +79,57 @@ async def observed(session: AsyncSession, rep_id: uuid.UUID, body: ObservedBody,
 
 async def sweep(session: AsyncSession, rep_id: uuid.UUID, body: SweepBody, now: datetime) -> SweepResult:
     """Only the time and the counts are kept of the list itself."""
+    if (body.source or "") == "connections":  # a Connections read sent here: the same as the route made for it
+        done = await connections(session, rep_id, ConnectionsBody(read_at=body.read_at, total=body.total, read_count=body.read_count, source=body.source, connections=[
+            ConnectionRow(linkedin_url=invite.linkedin_url, person_name=invite.person_name, headline=invite.headline) for invite in body.invites]), now)  # fmt: skip
+        return SweepResult(received=done.received, confirmed=done.confirmed, matched=done.matched, dropped=done.dropped, ignored=done.dropped)
     rep = await heard(session, rep_id, now)
     read_at = when(body.read_at, now)
     rep.sweep_last_at, rep.sweep_total, rep.sweep_read_count, rep.sweep_received = read_at, body.total, body.read_count, len(body.invites)
-    people = await contacts_by_person(session, {key for invite in body.invites if (key := person_key(invite.linkedin_url))})
+    matcher = Matcher(session, rep_id)
+    await matcher.prime([invite.linkedin_url for invite in body.invites])
     result = SweepResult(received=len(body.invites))
     for invite in body.invites:
-        hit = people.get(person_key(invite.linkedin_url) or "")
-        if hit is None:
+        found = await matcher.find(invite.linkedin_url, invite.person_name, invite.headline)
+        if found is None:
             result.ignored += 1
-        elif await confirm_step(session, rep_id, hit.id, "connect", "sweep", read_at, now):
+            result.dropped += 1
+            continue
+        result.matched += 1
+        if await confirm_step(session, rep_id, found, "connect", "sweep", read_at, now):
             result.confirmed += 1
         else:
             # Pending on LinkedIn, and the CRM has no open step for it: the rep sent it by hand. A touch on the day it was sent, once.
             day = (read_at - timedelta(days=invite.sent_days_ago)).date() if invite.sent_days_ago is not None else None
-            await backfill.touch(session, rep, hit.id, "connect", day, backfill.key_of(rep_id, hit.id, "invite", None), now)
+            await backfill.touch(session, rep, found, "connect", day, backfill.key_of(rep_id, found, "invite", None), now)
             result.ignored += 1
+    rep.sweep_matched, rep.sweep_dropped = result.matched, result.dropped
+    await session.commit()
+    return result
+
+
+async def connections(session: AsyncSession, rep_id: uuid.UUID, body: ConnectionsBody, now: datetime) -> ConnectionsResult:
+    """The Connections page is proof: the request was sent and accepted. The open connect step is confirmed and the prospect is marked connected, which
+    makes their next message due, as an accepted event does. Only the counts are kept of the list."""
+    rep = await heard(session, rep_id, now)
+    read_at = when(body.read_at, now)
+    matcher = Matcher(session, rep_id)
+    await matcher.prime([row.linkedin_url for row in body.connections])
+    result = ConnectionsResult(received=len(body.connections))
+    for row in body.connections:
+        found = await matcher.find(row.linkedin_url, row.person_name, row.headline)
+        if found is None:
+            result.dropped += 1
+            continue
+        result.matched += 1
+        day = labels.day_of(row.connected_label, read_at)
+        at = datetime.combine(day, time(12)) if day is not None and day <= read_at.date() else read_at
+        if await confirm_step(session, rep_id, found, "connect", "connections", at, now):
+            result.confirmed += 1
+        contact = await session.get(ProspectRecord, found)
+        if contact is not None:
+            await events._accepted(session, contact, rep_id, at, now)
+    rep.connections_last_at, rep.connections_received, rep.connections_matched, rep.connections_dropped = read_at, result.received, result.matched, result.dropped
     await session.commit()
     return result
 
@@ -102,25 +138,27 @@ async def monitor(session: AsyncSession, rep_id: uuid.UUID, body: MonitorBody, n
     rep = await heard(session, rep_id, now)
     rep.monitor_last_at = now
     rep.monitor_conversations = (rep.monitor_conversations or 0) + len(body.conversations)
-    people = await contacts_by_person(session, {key for conversation in body.conversations if (key := person_key(conversation.person_url))})
+    matcher = Matcher(session, rep_id)
+    await matcher.prime([conversation.person_url for conversation in body.conversations])
     result = MonitorResult(received=len(body.conversations))
     for conversation in body.conversations:
-        hit = people.get(person_key(conversation.person_url) or "")
-        if hit is None:
+        found = await matcher.find(conversation.person_url, conversation.person_name, conversation.headline)
+        if found is None:
             result.dropped += 1  # Not a prospect: nothing of it is written, kept or logged.
+            rep.monitor_dropped = (rep.monitor_dropped or 0) + 1
             continue
         result.matched += 1
         rep.monitor_matched = (rep.monitor_matched or 0) + 1
-        contact = await session.get(ProspectRecord, hit.id)
+        contact = await session.get(ProspectRecord, found)
         if contact is not None and conversation.thread_url and _THREAD.match(conversation.thread_url.strip()):
             contact.linkedin_thread_url, contact.linkedin_thread_rep_id = conversation.thread_url.strip(), rep_id
-        if any((text or "").strip() for text in conversation.new_sent) and await confirm_step(session, rep_id, hit.id, "message", "monitor", when(conversation.observed_at, now), now):
+        if any((text or "").strip() for text in conversation.new_sent) and await confirm_step(session, rep_id, found, "message", "monitor", when(conversation.observed_at, now), now):
             result.cleared += 1
         # What the rep sent by hand: a touch on the day each label gives, once however often it is read. The text is only hashed.
         seen = when(conversation.observed_at, now)
         for message in conversation.messages:
             if (message.direction or "").lower() == "sent" and (message.text or "").strip():
-                key = backfill.key_of(rep_id, hit.id, "sent", message.sent_label, message.text)
-                await backfill.touch(session, rep, hit.id, "message", labels.day_of(message.sent_label, seen), key, now)
+                key = backfill.key_of(rep_id, found, "sent", message.sent_label, message.text)
+                await backfill.touch(session, rep, found, "message", labels.day_of(message.sent_label, seen), key, now)
     await session.commit()
     return result

@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse
 from app.core.dependencies import DBSession, DirectUser
 from app.core.exceptions import UnauthorizedError
 from gtm.modules.linkedin_send import diag, events, health, queue, tokens, verify, views, watching
-from gtm.modules.linkedin_send.read_schemas import MonitorBody, MonitorResult, ObservedBody, ObservedResult, SweepBody, SweepResult
+from gtm.modules.linkedin_send.read_schemas import ConnectionsBody, ConnectionsResult, MonitorBody, MonitorResult, ObservedBody, ObservedResult, SweepBody, SweepResult
 from gtm.modules.linkedin_send.schemas import DiagBody, DiagResult, SendAck, SendConfig, SendEvents, SendEventsResult, SendHealth, SendQueue, SendToken
 from gtm.modules.linkedin_history import runs as history
 from gtm.modules.linkedin_history.schemas import HistoryBatch, HistoryBatchResult, HistoryConfig, HistoryError
@@ -129,6 +129,12 @@ async def linkedin_observed(body: ObservedBody, session: DBSession, rep_id: RepI
 async def linkedin_sweep_sent(body: SweepBody, session: DBSession, rep_id: RepId) -> SweepResult:
     """The rep's Sent invitations page: presence means pending, so those steps are confirmed. Absence proves nothing."""
     return await watching.sweep(session, rep_id, body, utc_now_naive())
+
+
+@router.post("/linkedin/sweep-connections", response_model=ConnectionsResult)
+async def linkedin_sweep_connections(body: ConnectionsBody, session: DBSession, rep_id: RepId) -> ConnectionsResult:
+    """The rep's Connections page: each prospect on it is marked connected and the open connect step with them is confirmed (a connection is proof the request was sent)."""
+    return await watching.connections(session, rep_id, body, utc_now_naive())
 
 
 @router.post("/linkedin/monitor", response_model=MonitorResult)

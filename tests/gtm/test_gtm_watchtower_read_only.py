@@ -12,7 +12,7 @@ from gtm.modules.linkedin_send.read_schemas import MonitorBody, MonitorConversat
 from gtm.modules.outreach import actions, page
 from gtm.modules.outreach.models import OutreachDraftRecord
 from gtm.modules.prospects.models import ProspectRecord
-from tests.gtm.test_gtm_linkedin_send import WORKING, _campaign_step, reachable  # noqa: F401  (reachable: outside production the queue only reaches listed addresses)
+from tests.gtm.test_gtm_linkedin_send import WORKING, _approved, _campaign_step, reachable  # noqa: F401  (reachable: outside production the queue only reaches listed addresses)
 from tests.gtm.test_gtm_outreach import rep_actor
 
 pytestmark = pytest.mark.asyncio
@@ -362,3 +362,94 @@ async def test_the_prospects_delivery_list_carries_the_same_linkedin_state(db_se
     await watching.observed(db_session, rep.user_id, ObservedBody(events=[ObservedEvent(kind="connect_pending", linkedin_url=contact.linkedin_url)]), WORKING)
     [done] = (await deliveries.for_contact(db_session, contact.id)).steps
     assert (done.linkedin_state, done.linkedin_running, done.state) == ("confirmed", True, "done_by_hand")
+
+
+async def _no_address(session, draft, *, address: str | None) -> ProspectRecord:
+    """A prospect with no usable /in/ address: none at all, or a Sales Navigator one."""
+    contact = await _contact(session, draft)
+    contact.first_name, contact.last_name, contact.linkedin_url = "Dana", "Lee", address
+    await session.flush()
+    return contact
+
+
+def _acme(session, draft_contact: ProspectRecord):
+    return session.execute(text("UPDATE companies SET name = 'Acme Payroll' WHERE id = :id"), {"id": draft_contact.company_id})
+
+
+async def test_a_prospect_with_no_usable_address_is_matched_by_exact_name_and_company_and_the_address_is_saved(db_session):
+    rep = await rep_actor(db_session)
+    first = await _campaign_step(db_session, rep, "Dana")
+    contact = await _no_address(db_session, first, address="https://www.linkedin.com/sales/lead/ACwAAB123,NAME_SEARCH,xyz")
+    await _acme(db_session, contact)
+    sweep_row = SweepInvite(linkedin_url="https://www.linkedin.com/in/dana-lee-123", person_name="Dana  Lée", headline="VP Services at Acme Payroll", sent_days_ago=2)
+
+    done = await watching.sweep(db_session, rep.user_id, SweepBody(read_at=WORKING.isoformat(), total=1, read_count=1, invites=[sweep_row]), WORKING)
+
+    assert (done.matched, done.confirmed, done.dropped) == (1, 1, 0) and await _status(db_session, first.id) == "sent"
+    saved = await db_session.get(ProspectRecord, contact.id, populate_existing=True)
+    assert saved.linkedin_url == "https://www.linkedin.com/in/dana-lee-123"  # so it matches by address from now on
+    assert (await send_settings.rep_of(db_session, rep.user_id)).sweep_matched == 1
+
+
+async def test_a_name_match_needs_the_company_and_to_be_the_only_one_and_never_touches_a_prospect_with_an_address(db_session):
+    rep = await rep_actor(db_session)
+    one, two, other = await _campaign_step(db_session, rep, "Dana"), await _campaign_step(db_session, rep, "Dana"), await _campaign_step(db_session, rep, "Omar")
+    first, second = await _no_address(db_session, one, address=None), await _no_address(db_session, two, address=None)
+    await _acme(db_session, first)
+    await _acme(db_session, second)  # two Danas at Acme Payroll with open steps: ambiguous
+    kept = (await _contact(db_session, other)).linkedin_url
+    seen = [SweepInvite(linkedin_url="https://www.linkedin.com/in/dana-lee-123", person_name="Dana Lee", headline="at Acme Payroll"), SweepInvite(linkedin_url="https://www.linkedin.com/in/omar", person_name="Omar Lee", headline="at Elsewhere")]
+
+    done = await watching.sweep(db_session, rep.user_id, SweepBody(read_at=WORKING.isoformat(), invites=seen), WORKING)
+
+    assert (done.matched, done.dropped) == (0, 2)  # ambiguous, and the right name at the wrong company: a wrong person is worse than none
+    assert (await _status(db_session, one.id), await _status(db_session, two.id)) == ("draft", "draft")
+    assert (await db_session.get(ProspectRecord, first.id, populate_existing=True)).linkedin_url is None
+    assert (await db_session.get(ProspectRecord, (await _contact(db_session, other)).id, populate_existing=True)).linkedin_url == kept
+
+
+async def test_the_connections_page_confirms_the_connect_step_marks_the_prospect_connected_and_makes_the_message_due(db_session):
+    from gtm.modules.linkedin_send.read_schemas import ConnectionRow, ConnectionsBody
+
+    rep = await rep_actor(db_session)
+    draft = await _campaign_step(db_session, rep, "Dana")
+    contact = await _contact(db_session, draft)
+    stranger = ConnectionRow(linkedin_url="https://www.linkedin.com/in/nobody", person_name="No Body", headline="somewhere", connected_label="Mon")
+
+    done = await watching.connections(db_session, rep.user_id, ConnectionsBody(read_at=WORKING.isoformat(), total=2, read_count=2, connections=[
+        ConnectionRow(linkedin_url=contact.linkedin_url, person_name="Dana Lee", connected_label="3 days ago"), stranger]), WORKING)  # fmt: skip
+
+    assert (done.received, done.matched, done.confirmed, done.dropped) == (2, 1, 1, 1)
+    assert await _status(db_session, draft.id) == "sent" and await _confirmations(db_session) == [("connect", "connections")]
+    saved = await db_session.get(ProspectRecord, contact.id, populate_existing=True)
+    assert saved.linkedin_status == "accepted"  # connected, as an accepted event would
+    stored = await send_settings.rep_of(db_session, rep.user_id)
+    assert (stored.connections_received, stored.connections_matched, stored.connections_dropped) == (2, 1, 1)
+    assert "nobody" not in " ".join((await db_session.execute(text("SELECT contacts::text FROM contacts UNION ALL SELECT activities::text FROM activities"))).scalars().all())  # the stranger isn't written anywhere
+
+
+async def test_a_connections_read_sent_to_sweep_sent_with_that_source_does_the_same(db_session):
+    rep = await rep_actor(db_session)
+    draft = await _campaign_step(db_session, rep, "Dana")
+    contact = await _contact(db_session, draft)
+    done = await watching.sweep(db_session, rep.user_id, SweepBody(read_at=WORKING.isoformat(), source="connections", invites=[SweepInvite(linkedin_url=contact.linkedin_url)]), WORKING)
+    assert (done.matched, done.confirmed) == (1, 1) and await _confirmations(db_session) == [("connect", "connections")]
+
+
+async def test_the_backlog_clears_by_itself_for_what_matches_and_the_rest_stays_waiting_and_the_counts_say_so(db_session):
+    from gtm.modules.linkedin_send import catch_up
+    from gtm.modules.linkedin_send.read_schemas import ConnectionRow, ConnectionsBody
+
+    rep = await rep_actor(db_session)
+    steps = [await _approved(db_session, rep, name) for name in ("Dana", "Omar", "Eve")]  # approved before 0.3.9: waiting on the old queue
+    contacts = [await _contact(db_session, step) for step in steps]
+    invites = [SweepInvite(linkedin_url=contacts[0].linkedin_url), SweepInvite(linkedin_url="https://www.linkedin.com/in/x")]
+    await watching.sweep(db_session, rep.user_id, SweepBody(read_at=WORKING.isoformat(), total=2, read_count=2, invites=invites), WORKING)
+    await watching.connections(db_session, rep.user_id, ConnectionsBody(read_at=WORKING.isoformat(), connections=[ConnectionRow(linkedin_url=contacts[1].linkedin_url)]), WORKING)
+    await watching.monitor(db_session, rep.user_id, MonitorBody(conversations=[MonitorConversation(person_url="https://www.linkedin.com/in/stranger"), MonitorConversation(person_url=contacts[0].linkedin_url)]), WORKING)
+
+    assert [await _status(db_session, step.id) for step in steps] == ["sent", "sent", "approved"]  # matched ones left Waiting for Watchtower; nothing was sent back
+    done = await catch_up.status(db_session, rep.user_id, WORKING)
+    assert (done.invitations_received, done.invitations_matched, done.invitations_dropped) == (2, 1, 1)
+    assert (done.connections_received, done.connections_matched, done.connections_dropped) == (1, 1, 0)
+    assert (done.conversations_received, done.conversations_matched, done.conversations_dropped) == (2, 1, 1)

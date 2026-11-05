@@ -73,6 +73,13 @@ class LinkedInSendRepRecord(Base):
     # The catch-up status: what its reads brought in.
     sweep_received: Mapped[int | None] = mapped_column(Integer)
     monitor_conversations: Mapped[int] = mapped_column(Integer, default=0)
+    monitor_dropped: Mapped[int] = mapped_column(Integer, default=0)
+    sweep_matched: Mapped[int | None] = mapped_column(Integer)
+    sweep_dropped: Mapped[int | None] = mapped_column(Integer)
+    connections_last_at: Mapped[datetime | None] = mapped_column(DateTime)
+    connections_received: Mapped[int | None] = mapped_column(Integer)
+    connections_matched: Mapped[int | None] = mapped_column(Integer)
+    connections_dropped: Mapped[int | None] = mapped_column(Integer)
     monitor_matched: Mapped[int] = mapped_column(Integer, default=0)
     backfilled: Mapped[int] = mapped_column(Integer, default=0)
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

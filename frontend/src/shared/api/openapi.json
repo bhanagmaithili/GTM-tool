@@ -25251,6 +25251,42 @@
             "title": "Backfilled",
             "type": "integer"
           },
+          "connections_dropped": {
+            "default": 0,
+            "description": "The rest: dropped, not stored.",
+            "title": "Connections Dropped",
+            "type": "integer"
+          },
+          "connections_last_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connections Last At"
+          },
+          "connections_matched": {
+            "default": 0,
+            "description": "Of those, prospects: each is marked connected.",
+            "title": "Connections Matched",
+            "type": "integer"
+          },
+          "connections_received": {
+            "default": 0,
+            "description": "People on its last Connections read.",
+            "title": "Connections Received",
+            "type": "integer"
+          },
+          "conversations_dropped": {
+            "default": 0,
+            "description": "Conversations with anyone who isn't a prospect: dropped before anything was written.",
+            "title": "Conversations Dropped",
+            "type": "integer"
+          },
           "conversations_last_at": {
             "anyOf": [
               {
@@ -25275,6 +25311,12 @@
             "title": "Conversations Received",
             "type": "integer"
           },
+          "invitations_dropped": {
+            "default": 0,
+            "description": "The rest: dropped, not stored.",
+            "title": "Invitations Dropped",
+            "type": "integer"
+          },
           "invitations_last_at": {
             "anyOf": [
               {
@@ -25286,6 +25328,12 @@
               }
             ],
             "title": "Invitations Last At"
+          },
+          "invitations_matched": {
+            "default": 0,
+            "description": "Of those, prospects (by address, or by name and company).",
+            "title": "Invitations Matched",
+            "type": "integer"
           },
           "invitations_received": {
             "default": 0,

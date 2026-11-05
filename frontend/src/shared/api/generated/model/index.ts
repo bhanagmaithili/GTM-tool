@@ -1619,6 +1619,7 @@ export * from './linkedInSetup';
 export * from './linkedInSetupApiKey';
 export * from './linkedInSetupSenders';
 export * from './linkedinCatchUp';
+export * from './linkedinCatchUpConnectionsLastAt';
 export * from './linkedinCatchUpConversationsLastAt';
 export * from './linkedinCatchUpInvitationsLastAt';
 export * from './linkedinCatchUpMonitorLastAt';

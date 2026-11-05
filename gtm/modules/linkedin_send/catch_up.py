@@ -38,8 +38,15 @@ class LinkedinCatchUp(BaseModel):
     monitor_last_at: UtcDatetime | None = None
     invitations_received: int = Field(0, description="Invitations on its last Sent invitations read.")
     invitations_last_at: UtcDatetime | None = None
+    invitations_matched: int = Field(0, description="Of those, prospects (by address, or by name and company).")
+    invitations_dropped: int = Field(0, description="The rest: dropped, not stored.")
+    connections_received: int = Field(0, description="People on its last Connections read.")
+    connections_matched: int = Field(0, description="Of those, prospects: each is marked connected.")
+    connections_dropped: int = Field(0, description="The rest: dropped, not stored.")
+    connections_last_at: UtcDatetime | None = None
     conversations_received: int = Field(0, description="Conversations it has sent, in all.")
     conversations_matched: int = Field(0, description="Of those, with someone in the CRM: the rest were dropped, not stored.")
+    conversations_dropped: int = Field(0, description="Conversations with anyone who isn't a prospect: dropped before anything was written.")
     conversations_last_at: UtcDatetime | None = None
     backfilled: int = Field(0, description="Touches added to prospects from what they did on LinkedIn outside the CRM.")
 
@@ -67,8 +74,9 @@ async def status(session: AsyncSession, rep_id: uuid.UUID, now: datetime) -> Lin
     return LinkedinCatchUp(
         reported=True, version=versions.number_of(client), running=versions.running_read_only(rep.watchtower_seen_at, client, now),
         monitor_on=rep.monitor_last_at is not None and now - rep.monitor_last_at <= MONITOR_ON_FOR, monitor_last_at=rep.monitor_last_at,
-        invitations_received=rep.sweep_received or 0, invitations_last_at=rep.sweep_last_at,
-        conversations_received=rep.monitor_conversations or 0, conversations_matched=rep.monitor_matched or 0, conversations_last_at=rep.monitor_last_at, backfilled=rep.backfilled or 0,
+        invitations_received=rep.sweep_received or 0, invitations_last_at=rep.sweep_last_at, invitations_matched=rep.sweep_matched or 0, invitations_dropped=rep.sweep_dropped or 0,
+        connections_received=rep.connections_received or 0, connections_matched=rep.connections_matched or 0, connections_dropped=rep.connections_dropped or 0, connections_last_at=rep.connections_last_at,
+        conversations_received=rep.monitor_conversations or 0, conversations_matched=rep.monitor_matched or 0, conversations_dropped=rep.monitor_dropped or 0, conversations_last_at=rep.monitor_last_at, backfilled=rep.backfilled or 0,
     )  # fmt: skip
 
 
