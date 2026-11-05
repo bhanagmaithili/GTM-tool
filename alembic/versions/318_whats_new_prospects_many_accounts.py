@@ -1,7 +1,7 @@
 """What's new: the Prospects search takes several accounts at once (Rakesh, 5 Nov).
 
 Revision ID: 318
-Revises: 310 (Deploy re-chains it behind the other open migrations)
+Revises: 314
 Create Date: 2026-11-05
 
 No schema change: a What's new row only. The rule is prospects/search.py (terms_of) and Start calling over the whole result.
