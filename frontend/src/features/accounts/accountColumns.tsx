@@ -56,6 +56,11 @@ export function columnsForPersona(persona: AccountsPersona): ColumnOption[] {
 
 const DESK = { className: "max-md:hidden" };
 
+/** Marketing-sourced: a marketing-only account, a sales account marketing also works (shared), or one with a marketing channel. Its row says so in every list. */
+export function isMarketing(account: Pick<AccountListItem, "lead_origin" | "shared" | "marketing_channel">): boolean {
+  return account.lead_origin === "marketing" || Boolean(account.shared) || Boolean(account.marketing_channel);
+}
+
 /** A phone row has room for the word and the count; with no campaign, when it was last touched. */
 function phoneOutreach(account: AccountListItem): string {
   const outreach = outreachOf(account);
@@ -136,7 +141,7 @@ export function accountColumns(ctx: ColumnContext): ColumnDef<AccountListItem, u
       header: "Signals",
       meta: DESK,
       cell: ({ row: { original: a } }) => {
-        const tags = [...(a.high_intent_title ? [a.high_intent_title] : []), ...a.events, ...(a.priority_tag ? [a.priority_tag] : []), ...(a.lead_origin === "marketing" ? ["Marketing"] : [])];
+        const tags = [...(a.high_intent_title ? [a.high_intent_title] : []), ...a.events, ...(a.priority_tag ? [a.priority_tag] : []), ...(isMarketing(a) ? ["Marketing"] : [])];
         if (!tags.length) return <span className="text-fg-subtle">—</span>;
         return (
           <Tooltip content={tags.join(" · ")}>
