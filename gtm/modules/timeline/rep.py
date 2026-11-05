@@ -11,11 +11,11 @@ from datetime import date, timedelta, timezone
 
 from fastapi import APIRouter, Query
 from pydantic import BaseModel
-from sqlalchemy import String, and_, cast, column, func, or_, select, table
+from sqlalchemy import String, and_, cast, column, func, or_, select, table, tuple_
 from sqlalchemy.dialects.postgresql import UUID
 
 from gtm.modules.analytics import window
-from gtm.modules.timeline.api import KindFilter, TimelinePage, _activities, _activities_query, _contacts, _deals, _meetings, _page
+from gtm.modules.timeline.api import KindFilter, TimelinePage, _activities, _activities_query, _contacts, _decode, _deals, _meetings, _only, _page
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Forbidden, NotFound, Unprocessable
@@ -25,6 +25,11 @@ from gtm.platform.types import utc_now_naive
 router = APIRouter(prefix="/timeline", tags=["timeline"])
 
 _accounts = table("companies", column("id", UUID), column("name", String))
+# A search finds its words first and only then checks who may see each match, so the privacy check runs on the matches, not
+# on a rep's whole history (Data's EXPLAIN on 5 Nov: 6.5 s on Bhavya's 2,205 activities to find 2). Up to this many matches
+# a page; a page whose matches the viewer may not see past this ends there.
+SEARCH_MATCHES = 500
+MIN_SEARCH = 2
 
 
 class RepOption(BaseModel):
@@ -98,14 +103,25 @@ async def get_rep_timeline(
     if account_id:
         only_a.append(on == account_id)
         only_m.append(m.c.company_id == account_id)
-    if q and q.strip():
+    searching = bool(q and len(q.strip()) >= MIN_SEARCH)
+    if searching:
         like = _like(q)
         person = func.concat_ws(" ", _contacts.c.first_name, _contacts.c.last_name)
         only_a.append(or_(*(like(col) for col in (a.c.email_subject, a.c.content, a.c.email_from, a.c.email_to, person, _contacts.c.email, _accounts.c.name))))
         only_m.append(or_(like(m.c.title), like(cast(m.c.attendees, String)), like(_accounts.c.name)))
-    branches = [_named(_activities_query(and_(a.c.created_by_id == user_id, *only_a)), on)]
+    mine = [a.c.created_by_id == user_id]
     if (rep.name or "").strip():
-        aircall = and_(a.c.created_by_id.is_(None), a.c.type == "call", func.lower(a.c.aircall_user_name) == rep.name.strip().lower(), *only_a)
-        branches.append(_named(_activities_query(aircall), on))
+        mine.append(and_(a.c.created_by_id.is_(None), a.c.type == "call", func.lower(a.c.aircall_user_name) == rep.name.strip().lower()))
+    if searching:
+        found = select(a.c.id).select_from(
+            a.outerjoin(_contacts, _contacts.c.id == a.c.contact_id).outerjoin(_deals, _deals.c.id == a.c.deal_id).outerjoin(_accounts, _accounts.c.id == on)
+        ).where(or_(*mine), *only_a)  # fmt: skip
+        if cursor:
+            at, key = _decode(cursor)
+            found = found.where(tuple_(a.c.created_at, func.cast(a.c.id, String)) < (at, key))
+        found = _only(found, kind).order_by(a.c.created_at.desc(), a.c.id.desc()).limit(SEARCH_MATCHES)
+        branches = [_named(_activities_query(a.c.id.in_((await session.scalars(found)).all())), on)]
+    else:
+        branches = [_named(_activities_query(and_(rule, *only_a)), on) for rule in mine]
     meets = _named(select(m, meetings_at.label("at")).where(or_(m.c.owner_user_id == user_id, m.c.synced_by_user_id == user_id), *only_m), m.c.company_id)
     return await _page(session, branches, meets, cursor, limit, kinds=kind, viewer=actor.user_id)
