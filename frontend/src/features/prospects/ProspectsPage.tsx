@@ -24,10 +24,11 @@ import { useListKeys } from "@/features/accounts/useListKeys";
 import { CallScreen } from "@/features/calls/CallScreen";
 import { NoNumber } from "@/features/calls/NoNumber";
 import { useChannelLabel } from "@/features/marketing/useChannels";
-import { useCallBlock } from "@/features/calls/useCallBlock";
 import { canAssignProspect, canEditProspect, canLogCall } from "./access";
 import { AccountGroups } from "./AccountGroups";
 import { AddProspectDialog } from "./AddProspectDialog";
+import { ConfirmCallRun } from "./ConfirmCallRun";
+import { useCallRun } from "./useCallRun";
 import { prospectsCsv } from "./exportCsv";
 import { UploadProspectsDialog } from "./UploadProspectsDialog";
 import { columnsForPersona, prospectColumns } from "./prospectColumns";
@@ -107,9 +108,8 @@ export function ProspectsPage() {
   const manages = adminHere(me, Boolean(marketing));
   const canAdd = Boolean(me && !me.view_only) && (!marketing || manages);
   const canUpload = canAdd && Boolean(me && (marketing ? manages : me.capabilities.includes("prospect_migration")));
-  // A run of calls leaves out anyone marked do not contact, a number we know is wrong, and people nobody has given a title yet.
-  const callable = useMemo(() => prospects.data?.items.filter((p) => !p.do_not_contact && p.phone_status !== "invalid" && p.phone && p.title), [prospects.data?.items]);
-  const block = useCallBlock(callable, options?.statuses);
+  const run = useCallRun(prospects.data, filters, state.sort, options?.statuses);
+  const block = run.block;
   // Skipped for having no number to dial: Re-enrich is offered for them (4 Nov 2026).
   const noNumber = useMemo(() => (prospects.data?.items ?? []).filter((p) => !p.do_not_contact && p.title && (!p.phone || p.phone_status === "invalid") && !hasFlag(options?.statuses, p.status, "no_calls")).map((p) => ({ id: p.id, name: p.name })), [prospects.data?.items, options?.statuses]);
   const openCall = block.open;
@@ -207,7 +207,7 @@ export function ProspectsPage() {
             canUpload={canUpload}
             onAdd={() => setAdding(true)}
             onUpload={() => setUploading(true)}
-            onStartCalling={rep && calls ? () => block.first && block.open(block.first.id, block.first.phone) : undefined}
+            onStartCalling={rep && calls ? () => void run.start() : undefined}
             callingDisabled={!block.first}
           />
         }
@@ -289,6 +289,7 @@ export function ProspectsPage() {
       <ProspectBulkBar selection={selection} options={options} team={team} me={me} marketing={Boolean(marketing)} reviewing={waitingView} fixing={state.view === "needs_data"} />
       {statusFor ? <ProspectStatusDialog prospect={statusFor} options={options?.statuses} open onOpenChange={(open) => !open && setStatusFor(null)} /> : null}
       <CallScreen target={block.target} onClose={block.close} next={block.next} onAdvance={block.advance} />
+      {run.confirm ? <ConfirmCallRun run={run.confirm} onCancel={run.cancel} onStart={run.confirmed} /> : null}
       {adding && canAdd ? <AddProspectDialog origin={marketing} onClose={() => setAdding(false)} /> : null}
       {uploading ? <UploadProspectsDialog origin={marketing} isAdmin={isAdmin} onClose={() => setUploading(false)} /> : null}
       {showKeys ? <ListKeysHelp onClose={() => setShowKeys(false)} /> : null}

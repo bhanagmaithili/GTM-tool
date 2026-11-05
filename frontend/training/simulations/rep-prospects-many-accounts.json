@@ -1,0 +1,44 @@
+{
+  "id": "rep-prospects-many-accounts",
+  "title": "Search several accounts at once",
+  "personas": [
+    "ae",
+    "sdr"
+  ],
+  "feature": "prospects",
+  "spec_sections": [
+    "P0"
+  ],
+  "release": "v4.40-multisrch",
+  "version": "v4.40-multisrch",
+  "duration_min": 1,
+  "sandbox": "prospects_v1",
+  "routes": [
+    "/prospects"
+  ],
+  "summary": "The Prospects search takes several accounts at once, separated by commas. The result is everyone at all of them, and Start calling and Export use the whole result.",
+  "learned": [
+    "Search many accounts at once",
+    "Call down all of them",
+    "Share the link"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/prospects",
+      "target": "prospects-filters",
+      "text": "Type or paste several accounts into the search, separated by commas, semicolons or one per line: Coupa, Docebo, LabVantage. Each is searched as before, by name or domain, and you get everyone at all of them.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "Each account shows as a chip under the box. Take one out with its x. The link keeps the list, so you can share the search.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "text": "Your view, sort and the counts follow the same search. Start calling goes down everyone it found, not just this page, and Export and select all use it too.",
+      "action": "next"
+    }
+  ]
+}

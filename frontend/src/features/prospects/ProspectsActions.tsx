@@ -58,7 +58,7 @@ export function ProspectsActions({ marketing, exporting, canExport, onExport, re
         </Button>
       ) : null}
       {onStartCalling ? (
-        <Button size="sm" variant="primary" data-tour="prospects-start-calling" disabled={callingDisabled} onClick={onStartCalling} title="Call down this page, one prospect after another" aria-label="Start calling">
+        <Button size="sm" variant="primary" data-tour="prospects-start-calling" disabled={callingDisabled} onClick={onStartCalling} title="Call down everyone this list shows, one prospect after another" aria-label="Start calling">
           <PhoneCall /> <span className="max-sm:hidden">Start calling</span>
         </Button>
       ) : null}

@@ -9,8 +9,28 @@ from gtm.modules.accounts.models import AccountRecord as A
 from gtm.modules.prospects.models import ProspectRecord as P
 
 
+MAX_TERMS = 50
+_SEPARATORS = re.compile(r"[,;\n\r]+")
+
+
+def terms_of(q: str) -> list[str]:
+    """Several accounts at once (Rakesh, 5 Nov): "LabVantage, Coupa; Docebo" is three searches. A comma, semicolon or new line
+    separates them; spaces inside one stay (a name is a name). Duplicates count once."""
+    found = [" ".join(part.split()) for part in _SEPARATORS.split(q)]
+    return list(dict.fromkeys(term for term in found if term))[:MAX_TERMS]
+
+
 def search(q: str):
-    """What matches, and how well."""
+    """What matches, and how well. Each term matches as one search does; the result is the union, ranked by its best match."""
+    terms = terms_of(q) or [q]
+    if len(terms) == 1:
+        return _one(terms[0])
+    parts = [_one(term) for term in terms]
+    return or_(*[matches for matches, _ in parts]), func.least(*[rank for _, rank in parts])
+
+
+def _one(q: str):
+    """One term: what matches, and how well."""
     lowered = " ".join(q.lower().split())
     escaped = lowered.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
     digits = re.sub(r"\D+", "", q)
@@ -31,7 +51,10 @@ def search(q: str):
         and_(first.like(f"{tokens[0]}%"), last.like(f"{tokens[-1]}%")) if len(tokens) >= 2 else false()
     )
     every_token = and_(*[blob.like(f"%{t}%") for t in tokens]) if tokens else false()
-    matches = or_(exact_name, email_exact, phone_match, first_last, email_prefix, every_token)
+    # A term that looks like a domain also finds the people at that account (Rakesh, 5 Nov), whoever's email it is.
+    domain = func.lower(func.coalesce(A.domain, ""))
+    at_domain = domain == lowered if "." in lowered and " " not in lowered and "@" not in lowered else false()
+    matches = or_(exact_name, email_exact, phone_match, first_last, email_prefix, every_token, at_domain)
     rank = case(
         (exact_name, 0),
         (email_exact, 1),

@@ -4,6 +4,8 @@ import { useState } from "react";
 import type { ProspectOptions, TeamMember, ZoneCount } from "@/shared/api/generated/model";
 import { channelFilterOptions } from "@/shared/lib/channels";
 import { filterOptions } from "@/shared/lib/picklists";
+import { SearchTerms } from "./SearchTerms";
+import { termsOf } from "./searchTerms";
 import { useSearchDraft } from "@/shared/lib/useSearchDraft";
 import { Button, Dialog, MultiSelect, Popover, PopoverContent, PopoverTrigger, SearchInput, SelectChip, Toolbar } from "@/shared/ui";
 import { useMarketingChannels } from "@/features/marketing/useChannels";
@@ -151,7 +153,22 @@ export function ProspectsToolbar({ state, update, reset, hasFilters, options, te
 
   return (
     <Toolbar className="gap-y-2" data-tour="prospects-filters">
-      <SearchInput value={search} onChange={onSearch} placeholder="Search name, email, title, account…" className="w-full sm:w-64" aria-label="Search prospects" />
+      <div className="flex w-full flex-col gap-1 sm:w-96">
+        <SearchInput
+          value={search}
+          onChange={onSearch}
+          placeholder="Search name, email, title, or several accounts: Coupa, Docebo…"
+          aria-label="Search prospects"
+          onPaste={(event) => {
+            // A list pasted one per line would be joined into one word by a single-line box.
+            const pasted = event.clipboardData.getData("text");
+            if (!/[\r\n]/.test(pasted)) return;
+            event.preventDefault();
+            onSearch([search, ...termsOf(pasted)].filter(Boolean).join(", "));
+          }}
+        />
+        <SearchTerms value={search} onChange={onSearch} />
+      </div>
       <div className="hidden flex-wrap items-center gap-2 md:flex">
         {visible}
         <Popover>
