@@ -34,7 +34,7 @@ def _meddpicc(qualification: Any) -> Meddpicc:
     matrix = meddpicc.flag_matrix(qualification, now=now)
     levels, notes = readiness.levels_of(qualification), readiness.notes_of(qualification)
     read_at, read = readiness.read_of(qualification)
-    data = qualification if isinstance(qualification, dict) else {}
+    data = meddpicc.as_object(qualification)
     ai = (data.get("meddpicc_ai") or {}).get("dimensions") if isinstance(data.get("meddpicc_ai"), dict) else {}
     dimensions = []
     for key in GATED_FIELDS:
@@ -112,7 +112,7 @@ async def get_deal(session: AsyncSession, deal_id: uuid.UUID) -> DealDetail:
     card = cards[0]
     await attach_engagement(session, [card])
     d = card.deal
-    qualification = d.qualification if isinstance(d.qualification, dict) else {}
+    qualification = meddpicc.as_object(d.qualification)
     return DealDetail(
         **to_card(card),
         description=d.description, qualification_reason=d.qualification_reason,

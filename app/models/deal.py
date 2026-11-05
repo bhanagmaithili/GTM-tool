@@ -3,7 +3,8 @@ from typing import Any, Optional
 from uuid import UUID, uuid4
 
 from pydantic import field_validator
-from sqlalchemy import Column, Numeric, String, Text
+from sqlalchemy import Column, Numeric, String, Text, event
+from sqlalchemy.orm.attributes import set_committed_value
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlmodel import Field, SQLModel
 
@@ -101,6 +102,18 @@ def validate_qualification_payload(value: Any) -> Any:
     return {**value, "meddpicc": cleaned}
 
 
+def qualification_as_object(qualification: Any) -> dict:
+    """A qualification as one object: an array (the MEDDPICC read's old writer on a JSON-null one) merged in order, last
+    winning; anything else empty. Same rule as gtm.modules.deals.meddpicc.as_object."""
+    if isinstance(qualification, dict):
+        return qualification
+    merged: dict = {}
+    for part in qualification if isinstance(qualification, list) else []:
+        if isinstance(part, dict):
+            merged.update(part)
+    return merged
+
+
 def compute_meddpicc_score(qualification: dict | None) -> int | None:
     """Compute MEDDPICC score (0-100) from qualification.meddpicc dict.
 
@@ -113,6 +126,7 @@ def compute_meddpicc_score(qualification: dict | None) -> int | None:
     level-only score used to (100% score while still "Best Case", not
     "Commit"). Total 0-24, scaled to 0-100.
     """
+    qualification = qualification_as_object(qualification)
     if not qualification:
         return None
     meddpicc = qualification.get("meddpicc")
@@ -419,3 +433,12 @@ class DealContactRead(SQLModel):
     email: Optional[str] = None
     title: Optional[str] = None
     persona: Optional[str] = None
+
+
+@event.listens_for(Deal, "load")
+def _qualification_as_object(deal: Deal, _context: object) -> None:
+    """An array qualification loads as one object, so the classic paths (PATCH, tasks, flags) see the deal as it was and the
+    next save writes an object back. Nothing here writes."""
+    if isinstance(deal.qualification, list):
+        set_committed_value(deal, "qualification", qualification_as_object(deal.qualification))
+

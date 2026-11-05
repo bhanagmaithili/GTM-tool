@@ -18,20 +18,24 @@ def ago(**delta) -> datetime:
 
 
 class FakeAi:
-    """Claude's messages.create, saying what the notes back and keeping what it was asked."""
+    """Claude's messages.create, saying what the notes back on the items asked for, and keeping what it was asked.
+    ``left_out``: items the first answer leaves out (as a cut-off or careless answer would)."""
 
-    def __init__(self, items: dict | None = None, *, every_item: bool = True, stop_reason: str = "tool_use"):
+    def __init__(self, items: dict | None = None, *, every_item: bool = True, left_out: tuple[str, ...] = (), stop_reason: str = "tool_use"):
         self.calls: list[dict] = []
         said = items or {"identify_pain": {"supports": 2, "why": "Dana said onboarding takes 90 days and costs them two hires.", "sources": ["Call, 2026-10-30"]}}
         # A real answer has every item (the schema requires it); the rest say nothing backs them.
         self.items = {**({field: {"supports": 0, "why": "Nothing shows it."} for field in GATED_FIELDS} if every_item else {}), **said}
-        self.stop_reason = stop_reason
+        self.left_out, self.stop_reason = left_out, stop_reason
         self.messages = self
 
     async def create(self, **request):
         self.calls.append(request)
+        asked = request["tools"][0]["input_schema"]["properties"]["items"]["required"]
+        skip = self.left_out if len(self.calls) == 1 else ()
         usage = SimpleNamespace(input_tokens=900, output_tokens=120, cache_read_input_tokens=0, cache_creation_input_tokens=0)
-        return SimpleNamespace(content=[SimpleNamespace(type="tool_use", input={"items": self.items})], usage=usage, stop_reason=self.stop_reason)
+        answer = {field: item for field, item in self.items.items() if field in asked and field not in skip}
+        return SimpleNamespace(content=[SimpleNamespace(type="tool_use", input={"items": answer})], usage=usage, stop_reason=self.stop_reason if skip else "tool_use")
 
 
 async def _scene(session):
@@ -189,7 +193,7 @@ async def test_a_cut_off_or_incomplete_answer_is_never_kept_and_says_so(monkeypa
     ae, _, account = await _scene(db_session)
     noted = {"meddpicc": {"identify_pain": 1}, "meddpicc_details": {"identify_pain": {"notes": "Loosing deals to competiors because of long imple cycles", "updated_at": ago(hours=4).isoformat()}}}
     deal_id = await make_deal(db_session, account, name="ABBYY", stage="demo_scheduled", assigned_to_id=ae, qualification=noted)
-    for fake in (FakeAi(stop_reason="max_tokens"), FakeAi({"metrics": {"supports": 1, "why": "Shown."}}, every_item=False)):
+    for fake in (FakeAi(left_out=("champion", "competition", "identify_pain"), stop_reason="max_tokens"), FakeAi({"metrics": {"supports": 1, "why": "Shown."}}, every_item=False)):
         monkeypatch.setattr(ai, "claude_client", lambda fake=fake: fake)
         deal = await db_session.get(DealRecord, deal_id, populate_existing=True)
         assert await evidence.read(db_session, deal, ago(), user_id=ae) == evidence.UNFINISHED
@@ -251,3 +255,46 @@ async def test_what_the_crm_filled_in_from_a_private_mailboxs_email_is_never_rea
     deal_id = await make_deal(db_session, account, name="Private", stage="demo_scheduled", assigned_to_id=ae, qualification={"meddpicc_details": details})
     sent = await evidence.inputs(db_session, await db_session.get(DealRecord, deal_id), ago())
     assert "Dana pushes it internally." in sent and "lose a quarter" not in sent
+
+
+
+async def test_one_or_two_items_left_out_are_asked_for_again_on_their_own_and_logged(monkeypatch, db_session):
+    """ABBYY, 5 Nov: rather than failing the read, the items an answer left out are asked for once more, alone."""
+    ae, _, account = await _scene(db_session)
+    noted = {"meddpicc": {"identify_pain": 1}, "meddpicc_details": {"identify_pain": {"notes": "Loosing deals to competiors because of long imple cycles", "updated_at": ago(hours=4).isoformat()}}}
+    deal_id = await make_deal(db_session, account, name="ABBYY again", stage="demo_done", assigned_to_id=ae, qualification=noted)
+    fake = FakeAi({"identify_pain": {"supports": 1, "why": "They lose deals to long implementations."}}, left_out=("identify_pain", "champion"), stop_reason="max_tokens")
+    monkeypatch.setattr(ai, "claude_client", lambda: fake)
+    assert await evidence.read(db_session, await db_session.get(DealRecord, deal_id), ago(), user_id=ae) is None
+    await db_session.commit()
+    assert len(fake.calls) == 2 and fake.calls[1]["tools"][0]["input_schema"]["properties"]["items"]["required"] == ["identify_pain", "champion"]
+    assert fake.calls[0]["max_tokens"] == evidence.MAX_TOKENS == 8_000
+    deal = await db_session.get(DealRecord, deal_id, populate_existing=True)
+    [pain] = readiness.check(deal.qualification, {"identify_pain": 1})
+    assert pain.ok and pain.why == "They lose deals to long implementations."
+    logged = (await db_session.execute(text("SELECT outcome, error FROM ai_calls WHERE feature = 'meddpicc.evidence' ORDER BY created_at"))).all()
+    assert [row.outcome for row in logged][-2:] == ["incomplete", "ok"] and "identify_pain" in logged[-2].error and "max_tokens" in logged[-2].error
+
+
+async def test_a_json_null_qualification_is_read_into_an_object_and_an_array_one_reads_as_it_was(monkeypatch, db_session):
+    """5 Nov: the read's writer turned a JSON-null qualification into an array and appended to it on each read. It always
+    writes an object now, and an array left behind reads as its objects merged, the last winning."""
+    ae, _, account = await _scene(db_session)
+    blank = await make_deal(db_session, account, name="Null", stage="demo_done", assigned_to_id=ae)
+    await db_session.execute(text("UPDATE deals SET qualification = 'null'::jsonb WHERE id = :id"), {"id": blank})
+    monkeypatch.setattr(ai, "claude_client", lambda: FakeAi())
+    for _ in range(2):
+        await evidence.save(db_session, blank, {"read_at": ago().isoformat(), "key": "k", "items": {}})
+    assert await db_session.scalar(text("SELECT jsonb_typeof(qualification) FROM deals WHERE id = :id"), {"id": blank}) == "object"
+
+    broken = await make_deal(db_session, account, name="Array", stage="demo_done", assigned_to_id=ae)
+    old = [None, {"meddpicc": {"identify_pain": 1}}, {"meddpicc_details": {"identify_pain": {"notes": "Long go-lives.", "updated_at": ago(hours=3).isoformat()}}}, {"meddpicc_evidence": {"read_at": ago(hours=2).isoformat(), "key": "a"}}]
+    await db_session.execute(text("UPDATE deals SET qualification = CAST(:q AS jsonb) WHERE id = :id"), {"q": __import__("json").dumps(old), "id": broken})
+    await db_session.commit()
+    deal = await db_session.get(DealRecord, broken, populate_existing=True)
+    assert deal.qualification["meddpicc"] == {"identify_pain": 1} and readiness.levels_of(deal.qualification)["identify_pain"] == 1
+    await evidence.save(db_session, broken, {"read_at": ago().isoformat(), "key": "b", "items": {}})
+    await db_session.commit()
+    healed = await db_session.scalar(text("SELECT qualification FROM deals WHERE id = :id"), {"id": broken})
+    assert isinstance(healed, dict) and healed["meddpicc"] == {"identify_pain": 1} and healed["meddpicc_evidence"]["key"] == "b"
+    assert healed["meddpicc_details"]["identify_pain"]["notes"] == "Long go-lives."

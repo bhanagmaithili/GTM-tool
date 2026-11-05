@@ -107,20 +107,20 @@ def exempt(gates: Gates, from_stage: str | None, to_stage: str) -> bool:
 
 
 def levels_of(qualification: Any) -> dict[str, int]:
-    data = qualification if isinstance(qualification, dict) else {}
+    data = meddpicc.as_object(qualification)
     stored = data.get("meddpicc") if isinstance(data.get("meddpicc"), dict) else {}
     return {field: meddpicc.level(stored.get(field)) for field in GATED_FIELDS}
 
 
 def notes_of(qualification: Any) -> dict[str, dict[str, Any]]:
-    data = qualification if isinstance(qualification, dict) else {}
+    data = meddpicc.as_object(qualification)
     stored = data.get("meddpicc_details") if isinstance(data.get("meddpicc_details"), dict) else {}
     return {field: dict(stored[field]) for field in GATED_FIELDS if isinstance(stored.get(field), dict)}
 
 
 def read_of(qualification: Any) -> tuple[datetime | None, dict[str, dict[str, Any]]]:
     """Beacon AI's latest read of the notes: when it ran, and per item the level they back and why."""
-    data = qualification if isinstance(qualification, dict) else {}
+    data = meddpicc.as_object(qualification)
     stored = data.get(EVIDENCE_KEY) if isinstance(data.get(EVIDENCE_KEY), dict) else {}
     items = stored.get("items") if isinstance(stored.get("items"), dict) else {}
     return meddpicc.evidence_updated_at({"updated_at": stored.get("read_at")}), {key: value for key, value in items.items() if isinstance(value, dict)}

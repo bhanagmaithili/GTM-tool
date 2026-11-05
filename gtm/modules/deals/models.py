@@ -5,9 +5,10 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, Numeric, String, Text
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, Numeric, String, Text, event
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm.attributes import set_committed_value
 
 from gtm.platform.db import Base
 
@@ -109,3 +110,14 @@ class StageHistoryRecord(Base):
     changed_at: Mapped[datetime] = mapped_column(DateTime)
     reason: Mapped[str | None] = mapped_column(Text)
     source: Mapped[str | None] = mapped_column(String)
+
+
+@event.listens_for(DealRecord, "load")
+def _qualification_as_object(deal: DealRecord, _context: object) -> None:
+    """An array qualification (the old MEDDPICC read's writer, until 5 Nov) loads as one object, so every reader and the next
+    save see the deal as it was. It's written back as an object only when the deal is next saved: nothing here writes."""
+    if isinstance(deal.qualification, list):
+        from gtm.modules.deals.meddpicc import as_object
+
+        set_committed_value(deal, "qualification", as_object(deal.qualification))
+

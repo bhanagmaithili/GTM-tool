@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.alerts import rules as alert_rules
 from gtm.modules.dealcycle import store, tell
 from gtm.modules.dealcycle.vocabulary import DAILY_WATCH_HOUR, FIRST_DEAL_STAGE, WATCH_TIMEZONE
+from gtm.modules.deals.meddpicc import as_object
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.meddpicc import evidence, readiness
 from gtm.platform.clock import zone_for
@@ -61,7 +62,7 @@ async def refresh(session: AsyncSession, gates: readiness.Gates, now: datetime) 
         if read >= MOST_READS:
             break
         text = await evidence.inputs(session, deal, now)
-        stored = (deal.qualification or {}).get(readiness.EVIDENCE_KEY) if isinstance(deal.qualification, dict) else None
+        stored = as_object(deal.qualification).get(readiness.EVIDENCE_KEY)
         if isinstance(stored, dict) and stored.get("key") == evidence.key_of(text) and not readiness.stale(deal.qualification):
             continue
         if await evidence.read(session, deal, now, user_id=None, wait=READ_WAIT, text=text) is None:

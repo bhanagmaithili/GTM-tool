@@ -27,6 +27,18 @@ LABELS = {
 }  # fmt: skip
 
 
+def as_object(qualification: Any) -> dict[str, Any]:
+    """A deal's qualification as one object. An array (left by the MEDDPICC read's writer on a JSON-null qualification, until
+    5 Nov) is its objects merged in order, the last winning; anything else is empty. Every reader goes through this."""
+    if isinstance(qualification, dict):
+        return qualification
+    merged: dict[str, Any] = {}
+    for part in qualification if isinstance(qualification, list) else []:
+        if isinstance(part, dict):
+            merged.update(part)
+    return merged
+
+
 def level(value: Any) -> int:
     """A stored level as 0-3, whatever shape it was saved in; anything unreadable is 0."""
     if isinstance(value, bool):
@@ -43,13 +55,13 @@ def level(value: Any) -> int:
 
 
 def levels(qualification: Any) -> dict[str, int]:
-    data = qualification if isinstance(qualification, dict) else {}
+    data = as_object(qualification)
     stored = data.get("meddpicc") if isinstance(data.get("meddpicc"), dict) else {}
     return {name: level(stored.get(name)) for name in MEDDPICC_FIELDS}
 
 
 def details(qualification: Any) -> dict[str, dict[str, Any]]:
-    data = qualification if isinstance(qualification, dict) else {}
+    data = as_object(qualification)
     stored = data.get("meddpicc_details")
     if not isinstance(stored, dict):
         return {}
@@ -84,7 +96,8 @@ def evidence_updated_at(detail: dict[str, Any] | None) -> datetime | None:
 
 def score(qualification: Any) -> int | None:
     """0-100 from evidenced levels only; None when nothing is evidenced."""
-    if not isinstance(qualification, dict) or not isinstance(qualification.get("meddpicc"), dict):
+    qualification = as_object(qualification)
+    if not isinstance(qualification.get("meddpicc"), dict):
         return None
     current, notes = levels(qualification), details(qualification)
     counted = [current[name] for name in MEDDPICC_FIELDS if current[name] > 0 and has_evidence(notes.get(name))]
