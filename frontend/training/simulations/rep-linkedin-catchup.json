@@ -1,0 +1,37 @@
+{
+  "id": "rep-linkedin-catchup",
+  "title": "Catch up with Watchtower on LinkedIn",
+  "personas": [
+    "ae",
+    "sdr"
+  ],
+  "sandbox": "catchup_rep_v1",
+  "routes": [
+    "/settings/email"
+  ],
+  "summary": "After updating Watchtower, see what has reached the CRM and which LinkedIn steps it still hasn't seen: mark the ones you did, redo the rest.",
+  "learned": [
+    "What the catch-up status shows",
+    "I did this on LinkedIn and Redo"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings/email",
+      "target": "catchup-status",
+      "text": "Open LinkedIn's Sent invitations page and scroll to the bottom, and click through your newest conversations. This shows what Watchtower has told the CRM: how many invitations and conversations, and when. Only counts are kept.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "catchup-step-actions",
+      "text": "Steps Watchtower still hasn't seen are listed with the reason. I did this on LinkedIn is only for one you know you sent. Redo puts it back in Review & send to send again.",
+      "action": "next"
+    }
+  ],
+  "feature": "watchtower",
+  "spec_sections": [],
+  "release": "v4.50-catchup",
+  "version": "v4.50-catchup",
+  "duration_min": 1
+}

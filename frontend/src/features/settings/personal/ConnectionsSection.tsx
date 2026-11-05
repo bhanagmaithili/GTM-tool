@@ -7,6 +7,7 @@ import { useGetMyMailboxes } from "@/shared/api/generated/mailboxes/mailboxes";
 import { listPushDevices } from "@/shared/lib/push";
 import { Skeleton } from "@/shared/ui";
 import { NeverLogCard } from "@/features/settings/mailboxes/NeverLogCard";
+import { CatchUpCard } from "@/features/settings/watchtower/CatchUpCard";
 import { LinkedInHistoryCard } from "@/features/settings/watchtower/LinkedInHistoryCard";
 import type { SectionProps } from "../sectionProps";
 import { SettingsCard } from "../ui/SettingsCard";
@@ -77,6 +78,7 @@ export function ConnectionsSection({ me }: SectionProps) {
           ))}
         </ul>
       </SettingsCard>
+      <CatchUpCard />
       <MyCallingCard />
       <LinkedInHistoryCard mineOnly={me.id} />
       <NeverLogCard everyone={false} canEdit />

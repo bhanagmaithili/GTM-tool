@@ -1,0 +1,80 @@
+{
+  "me": {
+    "role": "ae",
+    "is_admin": false,
+    "capabilities": [
+      "manage_own_pipeline"
+    ]
+  },
+  "reads": {
+    "/api/v2/outreach/inboxes": {
+      "inboxes": [
+        {
+          "id": "00000000-0000-4000-8000-000000000101",
+          "email": "ada@trybeacon.co",
+          "domain": "trybeacon.co",
+          "status": "warming",
+          "owner": {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "Ada Rep"
+          },
+          "warmup_started_at": "2026-10-20T00:00:00Z",
+          "can_send_from": "2026-11-10",
+          "cap_today": 0,
+          "sent_today": 0
+        }
+      ],
+      "most_per_rep": 3,
+      "domains": [
+        "trybeacon.co"
+      ]
+    },
+    "/api/v2/watchtower/settings": {
+      "enabled": true,
+      "daily_save_limit": 25,
+      "list_name": "Beacon Watch"
+    },
+    "/api/v2/linkedin-send/card": {
+      "state": "running",
+      "version": "0.3.9",
+      "min_version": "0.3.9",
+      "checked_in_at": "2030-01-08T16:05:00Z",
+      "hours": "8 am to 6 pm US Eastern",
+      "connects_today": 0,
+      "connect_cap": 15,
+      "off_reason": null,
+      "download_url": "#training-download",
+      "latest_version": "0.3.4",
+      "whats_new": "Makes the Beacon Watch list for you if it is missing.",
+      "update_available": false,
+      "salesnav": null
+    },
+    "/api/v2/linkedin-send/catch-up": {
+      "reported": true,
+      "invitations": 42,
+      "invitations_at": "2030-01-08T16:00:00Z",
+      "conversations": 9,
+      "conversations_at": "2030-01-08T16:05:00Z",
+      "version": "0.3.9",
+      "min_version": "0.3.9",
+      "monitor_on": true,
+      "monitor_last_at": "2030-01-08T16:05:00Z",
+      "open_steps": [
+        {
+          "id": "00000000-0000-4000-8000-0000000000e1",
+          "prospect_name": "Dana Reyes",
+          "channel": "connect",
+          "approved_at": "2030-01-06T17:00:00Z",
+          "reason": "Watchtower hasn't seen this invitation on your Sent invitations page."
+        },
+        {
+          "id": "00000000-0000-4000-8000-0000000000e2",
+          "prospect_name": "Lee Park",
+          "channel": "message",
+          "approved_at": "2030-01-07T15:00:00Z",
+          "reason": "No message to Lee Park showed in the conversations you opened."
+        }
+      ]
+    }
+  }
+}
