@@ -82,7 +82,7 @@ async def listing(session: AsyncSession, actor: Actor, today: date) -> OlderAcco
             company_id=plan.company_id, company=name, domain=domain, ae=names.get(ae), sdr=names.get(sdr), recent_date=detail.get("recent_date"), status=plan.status, revisit_on=plan.revisit_on, mode=plan.mode,
             contacts=int(detail.get("contacts") or 0), missing_emails=int(detail.get("missing_emails") or 0), missing_phones=int(detail.get("missing_phones") or 0), missing_linkedin=int(detail.get("missing_linkedin") or 0),
             last_activity_at=last_touch, deals=deals.get(plan.company_id, []), intent_score=watch.last_score if watch else None, intent_checked_at=watch.last_checked_at if watch else None,
-            high_intent=root in alerts, intent_title=alerts.get(root), signals=signals.get(root, []),
+            high_intent=root in alerts, intent_title=alerts.get(root), signals=signals.get(root, []), note=detail.get("note"),
         ))  # fmt: skip
     items.sort(key=lambda item: (item.status == eligibility.NOT_NOW and item.revisit_on is not None and item.revisit_on > today, not item.high_intent, -(item.intent_score if item.intent_score is not None else -1), item.company.lower()))
     return OlderAccounts(items=items)

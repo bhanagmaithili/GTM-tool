@@ -1886,6 +1886,7 @@ export * from './olderAccountIntentCheckedAt';
 export * from './olderAccountIntentScore';
 export * from './olderAccountIntentTitle';
 export * from './olderAccountLastActivityAt';
+export * from './olderAccountNote';
 export * from './olderAccountRecentDate';
 export * from './olderAccountRevisitOn';
 export * from './olderAccountSdr';

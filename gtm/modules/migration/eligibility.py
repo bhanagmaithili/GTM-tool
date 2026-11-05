@@ -30,6 +30,8 @@ SKIP_LATE, SKIP_PAST, SKIP_UNASSIGNED, REVIEW_LATER = "skip_late_stage", "skip_p
 OLDER, NOT_NOW, DROPPED, APPROVED = "older_review", "not_now", "dropped", "approved"
 OLDER_WAITING = (OLDER, NOT_NOW)
 OLDER_NOT_RUN = (*OLDER_WAITING, DROPPED)
+# Agency's accounts put in Annie's queue by gtm/tools/send_agency_to_older_review.py: planning leaves Agency out, so it mustn't drop them.
+AGENCY_REVIEW = "agency_review"
 RECENT_FROM = date(2026, 9, 1)
 REP_ROLES = frozenset({"ae", "sdr"})
 ELIGIBLE_STAGES = frozenset({"demo_scheduled", "demo_done", "qualified_lead", MQL_STAGE})
@@ -254,7 +256,7 @@ async def save(session: AsyncSession, batch: MigrationBatchRecord, plan: Plan, n
         if row.company_id in wanted:
             if row.status in (NOT_NOW, DROPPED):
                 decided[row.company_id] = row.status
-        elif row.status != DROPPED:
+        elif row.status != DROPPED and not (row.detail or {}).get(AGENCY_REVIEW):
             await session.delete(row)
     for account in keep:
         for contact_id, match, role in account.classify:

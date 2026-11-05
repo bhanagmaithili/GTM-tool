@@ -67,6 +67,7 @@ function Row({ account, index, chosen, onChoose, busy, decide, onNotNow, onDrop,
               <Flame aria-hidden className="size-3" /> High intent
             </Badge>
           ) : null}
+          {account.note ? <Tag color="amber">{account.note}</Tag> : null}
           {account.status === "not_now" ? <Tag>Not now{account.revisit_on ? `, revisit ${formatDay(account.revisit_on)}` : ""}</Tag> : null}
         </div>
         <dl className="grid grid-cols-1 gap-x-4 gap-y-1 text-xs sm:grid-cols-2 lg:grid-cols-3">
