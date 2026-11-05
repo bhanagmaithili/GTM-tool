@@ -22,7 +22,7 @@ from gtm.modules.outreach import making as outreach_making
 from gtm.modules.outreach import system_tasks
 from gtm.modules.outreach.vocabulary import FINISHED_ACTION
 from gtm.modules.prospects.models import ProspectRecord
-from gtm.modules.sequences import rules, timing
+from gtm.modules.sequences import rules, stops, timing
 from gtm.modules.sequences.merge import render, values_for
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, SequenceRecord, SettingsRecord, StepRecord
 from gtm.modules.sequences.vocabulary import DEFAULT_SETTINGS, KINDS, LINKEDIN_CONNECTED, MANUAL_KINDS, MANUAL_TASK, OPEN_ENROLLMENT, OPEN_RUN, outreach_settings
@@ -131,9 +131,10 @@ async def schedule_next(session: AsyncSession, enrollment: EnrollmentRecord, *, 
     window = window_of(conf, sequence, enrollment.timezone)
     reviewed = bool(sequence and sequence.reviewed)
     now = now_utc()
+    past = enrollment.id in await stops.past_optout(session, [enrollment.id])
     for index in range(after, len(steps)):
         step, number = steps[index], index + 1
-        no_email = reviewed and contact is not None and step.kind == "email" and not rules.can_be_emailed(contact)
+        no_email = reviewed and contact is not None and step.kind == "email" and not rules.can_be_emailed(contact, past)
         linkedin = await linkedin_rules.decide(session, step, contact.id, enrollment.sender_id, logged_status=contact.linkedin_status) if reviewed and contact is not None and step.kind == "linkedin" else None
         by_hand = linkedin == linkedin_rules.MANUAL
         # What's known about the connection decides a campaign's LinkedIn steps, rather than the step's own condition.

@@ -31,17 +31,17 @@
     },
     {
       "id": "s2",
-      "text": "You can override: a teammate emailed, spoke to or messaged them recently (an unanswered call doesn't count), an open or late deal on the account, an account set aside as not a fit, a cool-down, and a recent good reply.",
+      "text": "You can override: an open or late deal on the account, an account set aside as not a fit, a cool-down, a recent good reply, and a teammate who emailed, spoke to or messaged them recently (an unanswered call doesn't count). The account's own AE and SDR aren't held back by a teammate at all, unless a deal there is at demo done or later.",
       "action": "next"
     },
     {
       "id": "s3",
-      "text": "Nobody can override do not contact, opted out, bounced, an account marked DND, not interested, a booked meeting, an existing reply or a finance title. Someone who isn't their AE, their SDR or an admin sees the reasons and no button.",
+      "text": "Nobody can override a bounced address, a finance title or an account that was deleted. For anything else that's a no (do not contact, an opt-out, not interested, already replied, a booked meeting, an account marked do not contact), only the account's own AE or SDR, or an admin, can go past it. Someone else sees the reasons and no button.",
       "action": "next"
     },
     {
       "id": "s4",
-      "text": "Override asks why, and your reason goes on their timeline and in the access log with your name. It only lets them join. Every email still waits for a rep's approval, and the beacon.li rule still applies.",
+      "text": "Override asks why, and your reason goes on their timeline and in the access log with your name, and what they opted out of. It only lets them join a reviewed campaign: every email still waits for a rep's approval, and the beacon.li rule still applies.",
       "action": "next"
     }
   ]

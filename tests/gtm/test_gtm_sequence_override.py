@@ -106,9 +106,7 @@ async def test_an_sdr_overrides_for_their_own_prospects_but_not_from_the_aes_slo
     theirs = await touched_by_a_teammate(db_session, sdr_id=sdr_id)
     in_the_slot = await touched_by_a_teammate(db_session, assigned_to_id=sdr_id)
     # Not their prospect at all: the SDR is only the account's.
-    account_sdr = await make_prospect(db_session, await make_account(db_session, name="Theirs", sdr_id=sdr_id))
-    sam = await make_user(db_session, role="sdr", name="Sam Rivera")
-    await add_activity(db_session, contact_id=account_sdr, type="email", created_by_id=sam)
+    account_sdr = await make_prospect(db_session, await make_account(db_session, name="Theirs", sdr_id=sdr_id), cooldown_until=date.today() + timedelta(days=10))
     held = await check_one(api, sequence, in_the_slot, sdr)
     assert held["blockers"] == ["teammate"] and held["can_override"] is False
     assert (await add(api, sequence, in_the_slot, sdr))["enrolled"] == 0
@@ -315,7 +313,8 @@ async def test_only_real_outreach_by_someone_else_blocks_and_the_reason_says_wha
     sequence = await live(api, await admin_headers(db_session))
     pravalika = await make_user(db_session, role="ae", name="Pravalika Jamalpur")
     sam = await make_user(db_session, role="sdr", name="Sam Rivera")
-    account = await make_account(db_session, name="LabVantage", assigned_to_id=pravalika, sdr_id=sdr_id)
+    # The SDR is on the prospects, not the account: the account's own AE and SDR aren't held back by a teammate at all (test_gtm_stop_override).
+    account = await make_account(db_session, name="LabVantage", assigned_to_id=pravalika)
     attempts = {
         "no answer": dict(type="call", source="manual", call_outcome="attempted", content="No Answer/Busy Signal", metadata={"event_type": "manual_call_logged"}),
         "wrong number": dict(type="call", source="manual", call_outcome="attempted", content="Invalid Number/Wrong Number"),
@@ -348,8 +347,8 @@ async def test_the_prospects_own_ae_and_sdr_working_it_are_not_a_teammate_cuttin
     sdr_id = await make_user(db_session, role="sdr", name="Sasha Dunn")
     admin = await admin_headers(db_session)
     sequence = await live(api, admin)
-    account = await make_account(db_session, name="Owned", assigned_to_id=ae_id, sdr_id=sdr_id)
-    person = await make_prospect(db_session, account)
+    account = await make_account(db_session, name="Owned")
+    person = await make_prospect(db_session, account, assigned_to_id=ae_id, sdr_id=sdr_id)
     await add_activity(db_session, contact_id=person, type="email", created_by_id=ae_id)
     # The SDR adding them isn't blocked by their own AE's email; a stranger's email still blocks.
     assert (await check_one(api, sequence, person, bearer(token_for(sdr_id, "sdr"))))["ok"] is True

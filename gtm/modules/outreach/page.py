@@ -21,7 +21,7 @@ from gtm.modules.prospect_runs import email_views
 from gtm.modules.prospect_runs.email_schemas import EmailCheck
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.prospects.timezones import their_zone
-from gtm.modules.sequences import engine, rules, timing
+from gtm.modules.sequences import engine, rules, stops, timing
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, SequenceRecord, StepRecord
 from gtm.platform import workspace
 from gtm.platform.auth import Actor
@@ -100,7 +100,9 @@ async def card_of(session: AsyncSession, draft_id: uuid.UUID) -> DraftCard:
         raise NotFound("That draft isn't there any more.")
     now = utc_now_naive()
     notes = await meeting_note.for_cards(session, [(row[2], row[3])], now)
-    return _card(row, await _totals(session, [row]), await linkedin_views.statuses_for(session, [draft_id], now), await _email_checks(session, [row], row[1].sender_id, now), await _how_it_goes(session, [row], now), notes)
+    card = _card(row, await _totals(session, [row]), await linkedin_views.statuses_for(session, [draft_id], now), await _email_checks(session, [row], row[1].sender_id, now), await _how_it_goes(session, [row], now), notes)
+    card.contact.email_sendable = rules.can_be_emailed(row[2], row[1].id in await stops.past_optout(session, [row[1].id]))
+    return card
 
 
 async def detail_of(session: AsyncSession, draft_id: uuid.UUID, now: datetime) -> DraftDetail:
@@ -140,9 +142,11 @@ async def build(session: AsyncSession, actor: Actor, rep_id: uuid.UUID | None, t
     notes = await meeting_note.for_cards(session, [(row[2], row[3]) for row in rows], now)
     # Steps to a Not a fit account or a rejected person never go (fit_hold), so the rep closes them from Needs you, before or after approving.
     held = await fit_hold.notes_for(session, {row[1].id for row in rows if row[0].channel not in REPLY_CHANNELS})
+    past_optout = await stops.past_optout(session, {row[1].id for row in rows})
     groups: dict[str, list[DraftCard]] = {"replies": [], "due_today": [], "overdue": [], "approved": [], "upcoming": [], "watchtower": [], "needs_you": []}
     for row in rows:
         card = _card(row, totals, sends, checks, going, notes)
+        card.contact.email_sendable = rules.can_be_emailed(row[2], row[1].id in past_optout)
         if (note := held.get(row[1].id)) and card.channel not in REPLY_CHANNELS and card.status != "checking" and card.delivery_state != delivery.NEEDS_YOU:
             card.delivery_state, card.delivery_reason, card.reason_code = delivery.NEEDS_YOU, note, fit_hold.CODE
         due = row[4].due_at if row[4] is not None else row[0].created_at

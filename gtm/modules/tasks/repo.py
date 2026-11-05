@@ -31,6 +31,7 @@ tasks = table(
     column("created_by_id", UUID), column("completed_at"), column("created_at"), column("updated_at"),
     column("enrollment_id", UUID), column("step_id", UUID), column("system_key", String), column("workspace", String),
 )  # fmt: skip
+_events = table("access_events", column("action", String), column("target_id", String), column("detail", JSONB))
 comments = table("task_comments", column("id", UUID), column("task_id", UUID), column("body", Text), column("created_by_id", UUID), column("created_at"))
 _contacts = table(
     "contacts",
@@ -80,9 +81,13 @@ def listed():
 
 
 def workable():
-    """A sequence step on someone marked do not contact, or on a deleted or merged account, isn't work, even if their sequence hasn't ended."""
-    off_limits = select(_contacts.c.id).where(or_(_contacts.c.do_not_contact.is_(True), _contacts.c.company_id.in_(gone.accounts())))
-    return or_(tasks.c.source.is_distinct_from("cadence"), tasks.c.entity_type != "contact", tasks.c.entity_id.not_in(off_limits))
+    """A sequence step on someone marked do not contact, or on a deleted or merged account, isn't work, even if their sequence hasn't ended.
+    A campaign started past a do not contact by the account's AE or SDR (sequences/stops.py) carries on, and its steps are work."""
+    dnc = select(_contacts.c.id).where(_contacts.c.do_not_contact.is_(True))
+    gone_people = select(_contacts.c.id).where(_contacts.c.company_id.in_(gone.accounts()))
+    past = select(_events.c.target_id).where(_events.c.action == "sequence_override", _events.c.detail["blockers"].contains(["do_not_contact"]))
+    past_it = tasks.c.enrollment_id.is_not(None) & func.cast(tasks.c.enrollment_id, Text).in_(past)
+    return or_(tasks.c.source.is_distinct_from("cadence"), tasks.c.entity_type != "contact", and_(tasks.c.entity_id.not_in(gone_people), or_(tasks.c.entity_id.not_in(dnc), past_it)))
 
 
 def kind_of(row: Any) -> str:
