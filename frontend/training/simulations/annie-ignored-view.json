@@ -1,0 +1,46 @@
+{
+ "id": "annie-ignored-view",
+ "title": "Look at ignored accounts again, and un-ignore one",
+ "personas": [
+  "annie",
+  "admin"
+ ],
+ "feature": "account_research",
+ "spec_sections": [
+  "31"
+ ],
+ "release": "v4.41-ignored",
+ "version": "v4.41-ignored",
+ "duration_min": 2,
+ "sandbox": "annie_ignored_v1",
+ "routes": [
+  "/sales-sourcing"
+ ],
+ "summary": "Account Research's Ignored tab lists every ignored or set-aside account across the motions, with who, when, why and when it comes back. Un-ignore puts one back in its queue.",
+ "learned": [
+  "Finding ignored accounts across the motions",
+  "Why and when each comes back",
+  "Un-ignoring one"
+ ],
+ "steps": [
+  {
+   "id": "s1",
+   "route": "/sales-sourcing?motion=ignored",
+   "target": "ignored-tab",
+   "text": "Ignored sits next to the motion tabs. It lists every account ignored or set aside in Account Research, across M1, M2 and M4, including the ones set aside in the 5 Nov cleanup.",
+   "action": "next"
+  },
+  {
+   "id": "s2",
+   "target": "ignored-filters",
+   "text": "Filter by motion, reason, or when it comes back, and search by company. Each row shows who ignored it, when, the reason, the date it comes back by itself, and the latest note.",
+   "action": "next"
+  },
+  {
+   "id": "s3",
+   "target": "ignored-unignore-0",
+   "text": "Un-ignore puts it back in its motion's Account Research queue for a fresh review. Its thread notes who did it and when, and any revisit task for it closes. Select several rows to un-ignore them together.",
+   "action": "next"
+  }
+ ]
+}

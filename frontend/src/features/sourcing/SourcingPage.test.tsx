@@ -28,6 +28,7 @@ vi.mock("@/shared/api/generated/sourcing/sourcing", () => ({
   getGetSourcingOverviewQueryKey: () => ["overview"],
   getListSourcingRunsQueryKey: () => ["runs"],
   startSourcingRun: vi.fn(),
+  useListIgnoredSourcedAccounts: () => ({ data: undefined }),
   exportSourcingQueue: state.exportCsv,
   getExportSourcingQueueXlsxUrl: (params: { category?: string[] }) => `/xlsx?category=${(params.category ?? []).join("|")}`,
 }));

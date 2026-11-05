@@ -1,0 +1,85 @@
+{
+  "me": {
+    "role": "admin",
+    "is_admin": true
+  },
+  "reads": {
+    "/api/v2/sourcing/overview": {
+      "section": "sales",
+      "label": "Sales Account Sourcing",
+      "can_run": false,
+      "can_set_up": false,
+      "connected": true,
+      "motions": [
+        {
+          "motion": "M1",
+          "label": "M1 Enterprise",
+          "pending_review": 2,
+          "resubmitted": 0
+        },
+        {
+          "motion": "M2",
+          "label": "M2 Mid-market & SMB",
+          "pending_review": 1,
+          "resubmitted": 0
+        },
+        {
+          "motion": "M4",
+          "label": "M4 Support automation",
+          "pending_review": 1,
+          "resubmitted": 0
+        }
+      ]
+    },
+    "/api/v2/sourcing/ignored": {
+      "items": [
+        {
+          "id": "40000000-0000-4000-8000-000000000001",
+          "company_id": "40000000-0000-4000-8000-000000000101",
+          "company_name": "Northwind Payroll",
+          "domain": "northwind-payroll.example",
+          "motion": "M1",
+          "reason": "review_later",
+          "ignored_by": {
+            "id": "40000000-0000-4000-8000-000000000051",
+            "name": "Rakesh"
+          },
+          "ignored_at": "2026-11-05T04:16:31",
+          "review_after": "2027-02-05",
+          "note": "Set aside by Rakesh (5 Nov cleanup, cold); comes back on 2027-02-05 for a fresh qualification.",
+          "note_by": "Rakesh"
+        },
+        {
+          "id": "40000000-0000-4000-8000-000000000002",
+          "company_id": "40000000-0000-4000-8000-000000000102",
+          "company_name": "Fernhill Analytics",
+          "domain": "fernhill.example",
+          "motion": "M2",
+          "reason": "not_a_fit",
+          "ignored_by": {
+            "id": "40000000-0000-4000-8000-000000000052",
+            "name": "Annie"
+          },
+          "ignored_at": "2026-10-20T10:00:00",
+          "review_after": "2027-04-20",
+          "note": "Too small for implementation work.",
+          "note_by": "Annie"
+        }
+      ],
+      "total": 2,
+      "limit": 50,
+      "offset": 0,
+      "counts": {
+        "by_reason": {
+          "review_later": 1,
+          "not_a_fit": 1
+        },
+        "by_motion": {
+          "M1": 1,
+          "M2": 1
+        },
+        "all": 2
+      }
+    }
+  }
+}
