@@ -1,47 +1,71 @@
 """P0 settings batch (Rakesh, 4 Nov): numbers in E.164, no CFO persona, and view as that only Rakesh can write through."""
 from __future__ import annotations
 
+import csv
+import io
+
 from sqlalchemy import text
 
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.prospects.persona import classify_persona
-from gtm.modules.prospects.phones import to_e164
+from gtm.modules.prospects.phones import Decision, decide, normalised, to_e164
 from gtm.tools import normalise_phones
 from tests.gtm.factories import bearer, make_account, make_prospect, make_user, token_for
 
 
-def test_a_number_takes_its_country_from_itself_else_where_they_are_and_is_never_guessed():
-    assert to_e164("+91 98765 43210") == "+919876543210"
-    assert to_e164("0091 98765 43210") == "+919876543210"
-    assert to_e164("(415) 555-2671", "Austin, TX") == "+14155552671"
-    assert to_e164("098765 43210", None, "Bengaluru, India") == "+919876543210"
-    assert to_e164("919876543210", "India") == "+919876543210"  # the country code typed without its +
-    assert to_e164("(415) 555-2671") is None  # no country to read: left as typed
-    assert to_e164("12345", "India") is None  # not a real number there
-    assert to_e164("") is None and to_e164(None) is None
+def test_a_number_takes_a_typed_code_or_a_confirmed_country_and_anything_unclear_is_left_as_typed():
+    """Rakesh, 5 Nov: "a lot of India numbers are also 10 digits … be careful in mapping these countries"."""
+    assert decide("+91 98765 43210") == Decision("+919876543210", "IN", "typed +code", "would change")
+    assert decide("0091 98765 43210").proposed == "+919876543210"
+    assert decide("+19789061195").flag == "already E.164"
+    assert decide("(415) 555-2671", "Austin, TX") == Decision("+14155552671", "US", "prospect country", "would change")
+    assert decide("098765 43210", None, "Bengaluru, India") == Decision("+919876543210", "IN", "account HQ", "would change")
+    assert decide("020 7946 0123", "London, United Kingdom").proposed == "+442079460123"
+    # Vijitha (Sendbird, a US HQ): 978 is a US area code, but 97890… is also an Indian mobile. Left as typed.
+    assert decide("9789061195", None, "San Mateo, CA") == Decision(None, "US", "account HQ", "ambiguous")
+    # Marius (a Norwegian HQ): a leading 47 is never read as Norway's code.
+    assert decide("4792494998", None, "Oslo, Norway").flag == "ambiguous"
+    assert decide("919876543210", "India").flag == "ambiguous"  # nor a leading 91 as India's
+    # Never a guess: no confirmed country, or not a real number there.
+    assert decide("(415) 555-2671") == Decision(None, None, "", "no country")
+    assert decide("12345", "India").flag == "invalid"
+    assert to_e164("9789061195", None, "San Mateo, CA") is None and normalised("9789061195", None, "San Mateo, CA") == "9789061195"
+    assert decide("").flag == "empty" and to_e164(None) is None
 
 
-async def test_a_saved_number_goes_in_e164_and_the_tool_counts_then_rewrites_old_ones(db_session):
-    account = await make_account(db_session, name="Appian", headquarters="Reston, VA")
-    dana = await make_prospect(db_session, account, first_name="Dana", phone="(703) 555-0100")
+async def test_the_review_sheet_lists_every_number_and_apply_writes_only_the_certain_ones(db_session):
+    account = await make_account(db_session, name="Sendbird", headquarters="San Mateo, CA")
+    dana = await make_prospect(db_session, account, first_name="Dana", phone="(415) 555-0100")
+    vijitha = await make_prospect(db_session, account, first_name="Vijitha", phone="9789061195")
     nowhere = await make_prospect(db_session, None, first_name="Lee", phone="555 0100")
     ravi = await make_prospect(db_session, account, first_name="Ravi", phone="+91 98765 43210", additional_phones=[{"number": "+91-80-4567-8901", "label": "office"}])
     await db_session.commit()
 
-    tally = await normalise_phones.run(db_session, apply=False)
-    assert (tally.counts["would_change"], tally.counts["cant_tell"]) == (3, 1)
-    assert (await db_session.execute(text("select phone from contacts where id = :id"), {"id": dana})).scalar_one() == "(703) 555-0100"  # dry run: untouched
+    review = await normalise_phones.run(db_session, apply=False)
+    sheet = io.StringIO()
+    normalise_phones.write_csv(review, sheet)
+    rows = {(row["contact_id"], row["raw"]): row for row in csv.DictReader(io.StringIO(sheet.getvalue()))}
+    assert list(next(csv.reader(io.StringIO(sheet.getvalue())))) == list(normalise_phones.COLUMNS)
+    row = rows[(str(dana), "(415) 555-0100")]
+    assert (row["proposed"], row["account_hq_country"], row["country_used"], row["how_decided"], row["flag"]) == ("+14155550100", "US", "US", "account HQ", "would change")
+    assert (rows[(str(vijitha), "9789061195")]["flag"], rows[(str(vijitha), "9789061195")]["proposed"]) == ("ambiguous", "")
+    assert rows[(str(nowhere), "555 0100")]["flag"] == "no country"
+    assert rows[(str(ravi), "+91-80-4567-8901")]["proposed"] == "+918045678901"
+    assert (await db_session.execute(text("select phone from contacts where id = :id"), {"id": dana})).scalar_one() == "(415) 555-0100"  # dry run: untouched
 
     await normalise_phones.run(db_session, apply=True)
-    rows = {r.id: r for r in (await db_session.execute(text("select id, phone, additional_phones from contacts where id = any(:ids)"), {"ids": [dana, nowhere, ravi]}))}
-    assert rows[dana].phone == "+17035550100" and rows[nowhere].phone == "555 0100"
-    assert rows[ravi].phone == "+919876543210" and rows[ravi].additional_phones == [{"number": "+918045678901", "label": "office"}]
+    saved = {r.id: r for r in (await db_session.execute(text("select id, phone, additional_phones from contacts where id = any(:ids)"), {"ids": [dana, vijitha, nowhere, ravi]}))}
+    assert (saved[dana].phone, saved[vijitha].phone, saved[nowhere].phone) == ("+14155550100", "9789061195", "555 0100")
+    assert saved[ravi].phone == "+919876543210" and saved[ravi].additional_phones == [{"number": "+918045678901", "label": "office"}]
 
-    # A number saved through either app's model goes in E.164 at once.
+    # Saving through either app's model follows the same rule: a rep's edit never turns an Indian mobile into +1.
     record = await db_session.get(ProspectRecord, nowhere)
-    record.phone, record.company_id = "(703) 555-0199", account
+    record.phone, record.company_id = "9789061195", account
     await db_session.commit()
-    assert (await db_session.execute(text("select phone from contacts where id = :id"), {"id": nowhere})).scalar_one() == "+17035550199"
+    assert (await db_session.execute(text("select phone from contacts where id = :id"), {"id": nowhere})).scalar_one() == "9789061195"
+    record.phone = "(415) 555-0199"
+    await db_session.commit()
+    assert (await db_session.execute(text("select phone from contacts where id = :id"), {"id": nowhere})).scalar_one() == "+14155550199"
 
 
 def test_finance_is_not_a_persona_whatever_the_seniority():
