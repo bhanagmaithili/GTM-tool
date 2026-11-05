@@ -29908,27 +29908,45 @@
         "title": "Outcomes",
         "type": "object"
       },
-      "OutreachSettings": {
+      "OutreachSettingsChange": {
+        "description": "What a save changes: only the fields sent are stored, so a value nobody edited (a cap, the ramp) is never written or\npinned to today's default. Each has OutreachSettings' own limits.",
         "properties": {
           "alias_mailbox_cap": {
-            "default": 40,
-            "description": "The most outreach a main mailbox sends in a day across all its aliases (spec 49.4). Mail the rep writes never counts.",
-            "maximum": 500.0,
-            "minimum": 1.0,
-            "title": "Alias Mailbox Cap",
-            "type": "integer"
+            "anyOf": [
+              {
+                "maximum": 500.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alias Mailbox Cap"
           },
           "aliases_in_partnerships": {
-            "default": false,
-            "description": "Partnerships can use send-as aliases too. Off until Rakesh says.",
-            "title": "Aliases In Partnerships",
-            "type": "boolean"
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aliases In Partnerships"
           },
           "bounce_pause_rate": {
-            "exclusiveMinimum": 0.0,
-            "maximum": 1.0,
-            "title": "Bounce Pause Rate",
-            "type": "number"
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 1.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bounce Pause Rate"
           },
           "default_sequence_id": {
             "anyOf": [
@@ -29943,34 +29961,59 @@
             "title": "Default Sequence Id"
           },
           "domains": {
-            "items": {
-              "type": "string"
-            },
-            "maxItems": 50,
-            "title": "Domains",
-            "type": "array"
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Domains"
           },
           "email_checks_per_day": {
-            "default": 40,
-            "description": "How many emails a rep can check in a day. Each one is a MoltSets lookup.",
-            "maximum": 500.0,
-            "minimum": 0.0,
-            "title": "Email Checks Per Day",
-            "type": "integer"
+            "anyOf": [
+              {
+                "maximum": 500.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Checks Per Day"
           },
           "inbox_cap": {
-            "maximum": 200.0,
-            "minimum": 1.0,
-            "title": "Inbox Cap",
-            "type": "integer"
+            "anyOf": [
+              {
+                "maximum": 200.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inbox Cap"
           },
           "late_stages": {
-            "description": "Someone whose account has an open deal in one of these can't join a campaign.",
-            "items": {
-              "type": "string"
-            },
-            "title": "Late Stages",
-            "type": "array"
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Late Stages"
           },
           "new_per_day": {
             "anyOf": [
@@ -29983,60 +30026,96 @@
                 "type": "null"
               }
             ],
-            "description": "The most new people a rep starts in a day. Empty: whatever their inboxes can carry.",
             "title": "New Per Day"
           },
           "ps_line": {
-            "maxLength": 500,
-            "title": "Ps Line",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ps Line"
           },
           "ramp_week_1": {
-            "maximum": 200.0,
-            "minimum": 1.0,
-            "title": "Ramp Week 1",
-            "type": "integer"
+            "anyOf": [
+              {
+                "maximum": 200.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ramp Week 1"
           },
           "ramp_week_2": {
-            "maximum": 200.0,
-            "minimum": 1.0,
-            "title": "Ramp Week 2",
-            "type": "integer"
+            "anyOf": [
+              {
+                "maximum": 200.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ramp Week 2"
           },
           "send_now_outside_hours": {
-            "default": true,
-            "description": "Reps can send now outside the person's hours (spec 43.3).",
-            "title": "Send Now Outside Hours",
-            "type": "boolean"
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Send Now Outside Hours"
           },
           "warmed_domains": {
-            "description": "Already warmed (spec 49.8): a new outreach inbox on one of these starts active, with warm-up waived and the normal cap and ramp.",
-            "items": {
-              "type": "string"
-            },
-            "maxItems": 50,
-            "title": "Warmed Domains",
-            "type": "array"
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warmed Domains"
           },
           "window_end": {
-            "title": "Window End",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window End"
           },
           "window_start": {
-            "title": "Window Start",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window Start"
           }
         },
-        "required": [
-          "ps_line",
-          "window_start",
-          "window_end",
-          "inbox_cap",
-          "ramp_week_1",
-          "ramp_week_2",
-          "bounce_pause_rate"
-        ],
-        "title": "OutreachSettings",
+        "title": "OutreachSettingsChange",
         "type": "object"
       },
       "OutreachSettingsView": {
@@ -69754,12 +69833,13 @@
         ]
       },
       "put": {
+        "description": "Only the fields sent are stored (gtm.modules.outreach.settings.save).",
         "operationId": "save_outreach_settings",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/OutreachSettings"
+                "$ref": "#/components/schemas/OutreachSettingsChange"
               }
             }
           },

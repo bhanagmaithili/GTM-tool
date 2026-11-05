@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Inbox, PenLine, Send } from "lucide-react";
 import { useState } from "react";
 
-import type { OutreachSettings } from "@/shared/api/generated/model";
+import type { OutreachSettingsView } from "@/shared/api/generated/model";
 import { getGetOutreachSettingsQueryKey, saveOutreachSettings, useGetOutreachSettings } from "@/shared/api/generated/outreach/outreach";
 import { isApiError } from "@/shared/api/http";
 import { ErrorState, Input, MultiSelect, Select, Skeleton, Switch, toast } from "@/shared/ui";
@@ -10,26 +10,25 @@ import type { SectionProps } from "@/features/settings/sectionProps";
 import { NumberField } from "@/features/settings/ui/fields";
 import { SettingRow, SettingsCard } from "@/features/settings/ui/SettingsCard";
 import { useDraft } from "@/features/settings/useDraft";
+import { CARD_FIELDS, changedFields, type Field } from "./outreachFields";
 
 const toList = (text: string) => text.split(/[\s,;]+/).map((part) => part.trim()).filter(Boolean); // prettier-ignore
-
 /** Campaigns' own rules: where they send from, when, how fast, and what every cold email ends with. */
 export function OutreachSection({ canEdit }: SectionProps) {
   const queryClient = useQueryClient();
   const query = useGetOutreachSettings();
-  const { draft, patch, dirty, discard } = useDraft<OutreachSettings>(query.data);
+  const { draft, patch } = useDraft<OutreachSettingsView>(query.data);
   const [domains, setDomains] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   if (query.isLoading) return <Skeleton className="h-96" />;
   if (query.error || !query.data || !draft) return <ErrorState title="Outreach settings didn't load" />;
   const view = query.data;
   const editable = canEdit && view.can_edit;
-  const save = async () => {
+  const save = async (fields: readonly Field[]) => {
     setSaving(true);
     try {
-      const { can_edit: _canEdit, templates: _templates, stages: _stages, ...body } = draft as typeof view;
-      queryClient.setQueryData(getGetOutreachSettingsQueryKey(), await saveOutreachSettings(body));
-      setDomains(null);
+      queryClient.setQueryData(getGetOutreachSettingsQueryKey(), await saveOutreachSettings(changedFields(view, draft, fields)));
+      if (fields.includes("domains")) setDomains(null);
       toast.success("Outreach saved");
     } catch (error) {
       toast.error(isApiError(error) ? error.message : "Couldn't save that");
@@ -37,10 +36,21 @@ export function OutreachSection({ canEdit }: SectionProps) {
       setSaving(false);
     }
   };
-  const saveBar = editable ? { dirty, saving, onSave: save, onDiscard: discard } : undefined;
+  const barFor = (fields: readonly Field[]) =>
+    editable
+      ? {
+          dirty: Object.keys(changedFields(view, draft, fields)).length > 0,
+          saving,
+          onSave: () => void save(fields),
+          onDiscard: () => {
+            patch(Object.fromEntries(fields.map((key) => [key, view[key]])) as Partial<OutreachSettingsView>);
+            if (fields.includes("domains")) setDomains(null);
+          },
+        }
+      : undefined;
   return (
     <div className="flex flex-col gap-4">
-      <SettingsCard title="Campaigns" icon={<PenLine aria-hidden className="size-4 text-fg-muted" />} description="What a new campaign starts from, and who it leaves alone." save={saveBar}>
+      <SettingsCard title="Campaigns" icon={<PenLine aria-hidden className="size-4 text-fg-muted" />} description="What a new campaign starts from, and who it leaves alone." save={barFor(CARD_FIELDS.campaigns)}>
         <SettingRow label="Default template" description="What an assigned account's campaign starts from.">
           <Select aria-label="Default template" value={draft.default_sequence_id ?? ""} disabled={!editable} onChange={(event) => patch({ default_sequence_id: event.target.value || null })} className="w-full sm:w-64">
             {view.templates.map((template) => (
@@ -57,7 +67,7 @@ export function OutreachSection({ canEdit }: SectionProps) {
           <MultiSelect label="Stages" options={view.stages.map((stage) => ({ value: stage.id, label: stage.label }))} value={draft.late_stages ?? []} onChange={(late_stages) => patch({ late_stages })} />
         </SettingRow>
       </SettingsCard>
-      <SettingsCard title="Sending" icon={<Send aria-hidden className="size-4 text-fg-muted" />} description="When campaign emails go, in each contact's own time zone." save={saveBar}>
+      <SettingsCard title="Sending" icon={<Send aria-hidden className="size-4 text-fg-muted" />} description="When campaign emails go, in each contact's own time zone." save={barFor(CARD_FIELDS.sending)}>
         <SettingRow label="Send window" description="Monday to Friday.">
           <span className="flex items-center gap-2 text-sm text-fg">
             <Input type="time" aria-label="Send window start" value={draft.window_start} disabled={!editable} onChange={(event) => patch({ window_start: event.target.value })} className="w-28" />
@@ -75,7 +85,7 @@ export function OutreachSection({ canEdit }: SectionProps) {
           <Input type="number" min={0} max={500} aria-label="Email checks a day, per rep" value={draft.email_checks_per_day ?? 40} disabled={!editable} onChange={(event) => patch({ email_checks_per_day: Number(event.target.value) })} className="w-24" />
         </SettingRow>
       </SettingsCard>
-      <SettingsCard title="Outreach inboxes" icon={<Inbox aria-hidden className="size-4 text-fg-muted" />} description="The domains reps' outreach inboxes live on, and how hard each one works." save={saveBar}>
+      <SettingsCard title="Outreach inboxes" icon={<Inbox aria-hidden className="size-4 text-fg-muted" />} description="The domains reps' outreach inboxes live on, and how hard each one works." save={barFor(CARD_FIELDS.inboxes)}>
         <SettingRow label="Outreach domains" description="Counted as warmed: a new inbox or alias on one sends from day one, climbing the ramp to its cap. Never beacon.li." stacked>
           <Input aria-label="Outreach domains" placeholder="getbeacon.io, trybeacon.co" value={domains ?? (draft.domains ?? []).join(", ")} disabled={!editable} onChange={(event) => { setDomains(event.target.value); patch({ domains: toList(event.target.value) }); }} /> {/* prettier-ignore */}
         </SettingRow>

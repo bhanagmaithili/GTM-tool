@@ -14,14 +14,15 @@ from gtm.modules.linkedin_send import settings as linkedin_settings
 from gtm.modules.outreach import actions, campaign, capacity, drafter, page, signals
 from gtm.modules.outreach import settings as outreach_settings
 from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord
-from gtm.modules.outreach.schemas import BulkApprove, DraftEdit, OutreachSettings, RegenerateDraft, StartCampaign
+from gtm.modules.outreach.schemas import BulkApprove, DraftEdit, RegenerateDraft, StartCampaign
+from gtm.modules.outreach.settings_change import OutreachSettingsChange
 from gtm.modules.outreach.system_tasks import tasks
 from gtm.modules.intent.models import IntentSignalRecord
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences import actions as sequence_actions
 from gtm.modules.sequences import engine, enroll, sending, service, templates
 from gtm.modules.sequences.manage import _store
-from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, SequenceRecord, StepRecord
+from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, SequenceRecord, SettingsRecord, StepRecord
 from gtm.modules.sequences.schemas import EnrollIn, EnrollOverride, StepIn
 from gtm.modules.sourcing import runs
 from gtm.modules.sourcing.models import SourcingAccountRecord, StudioJobSlotRecord, StudioRunRecord
@@ -929,14 +930,40 @@ async def test_outreach_settings_say_whats_wrong(db_session):
     admin = await admin_actor(db_session)
     rep = await rep_actor(db_session, role="sdr")
     good = {"domains": ["try-acme.com"], "ps_line": "P.S.", "window_start": "08:00", "window_end": "17:30", "inbox_cap": 30, "ramp_week_1": 15, "ramp_week_2": 25, "bounce_pause_rate": 0.02, "late_stages": ["poc_wip"]}
-    view = await outreach_settings.save(db_session, admin, OutreachSettings(**good))
+    view = await outreach_settings.save(db_session, admin, OutreachSettingsChange(**good))
     assert view.domains == ["try-acme.com"] and view.ps_line == "P.S." and any(stage.id == "poc_wip" for stage in view.stages) and view.templates
-    assert view.warmed_domains == ["beaconli.co", "beaconli.com"]  # Already warmed (49.8), until an admin changes it.
+    assert view.warmed_domains == ["beaconli.com", "beaconli.co"]  # the default, not sent, so not stored
     with pytest.raises(Forbidden):
-        await outreach_settings.save(db_session, rep, OutreachSettings(**good))
+        await outreach_settings.save(db_session, rep, OutreachSettingsChange(**good))
     for change, problem in (({"domains": ["beacon.li"]}, "beacon.li"), ({"domains": ["nope"]}, "isn't a domain"), ({"window_end": "07:00"}, "send window"), ({"ramp_week_1": 26}, "ramp"), ({"ramp_week_2": 31}, "ramp"), ({"default_sequence_id": uuid.uuid4()}, "live, reviewed"), ({"warmed_domains": ["beacon.li"]}, "beacon.li"), ({"warmed_domains": ["nope"]}, "isn't a domain")):
         with pytest.raises(Unprocessable, match=problem):
-            await outreach_settings.save(db_session, admin, OutreachSettings(**{**good, **change}))
+            await outreach_settings.save(db_session, admin, OutreachSettingsChange(**{**good, **change}))
+
+
+async def test_a_save_stores_only_what_was_sent_and_never_pins_a_default(db_session):
+    """Verify's save of the inboxes card (5 Nov) sent the whole form: a cap nobody edited must never be written."""
+    admin = await admin_actor(db_session)
+
+    async def stored() -> dict:
+        row = await db_session.get(SettingsRecord, 1, populate_existing=True)
+        return dict(((row.settings or {}) if row is not None else {}).get("outreach") or {})
+
+    def changed(before: dict, after: dict) -> set[str]:
+        return {key for key in before.keys() | after.keys() if before.get(key) != after.get(key)}
+
+    await outreach_settings.view(db_session, admin)  # the first look seeds the default template, and only that
+    assert set(await stored()) <= {"default_sequence_id"}
+    before = await stored()
+    view = await outreach_settings.save(db_session, admin, OutreachSettingsChange(domains=["beaconli.com", "beaconli.mx"]))
+    assert view.domains == ["beaconli.com", "beaconli.mx"]
+    assert changed(before, await stored()) == {"domains"}  # caps, ramp, window and the rest aren't written or pinned
+    before = await stored()
+    await outreach_settings.save(db_session, admin, OutreachSettingsChange(ps_line="P.S. no thanks"))
+    assert changed(before, await stored()) == {"ps_line"}
+    # The whole result still has to make sense: a ramp past the cap it climbs to is refused, defaults included.
+    with pytest.raises(Unprocessable, match="ramp"):
+        await outreach_settings.save(db_session, admin, OutreachSettingsChange(ramp_week_2=view.inbox_cap + 1))
+    assert changed(before, await stored()) == {"ps_line"}  # refused, so nothing written
 
 
 def test_the_new_template_says_what_each_step_is_for():

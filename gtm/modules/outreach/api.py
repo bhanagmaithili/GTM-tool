@@ -9,8 +9,9 @@ from fastapi import APIRouter, status
 from gtm.modules.outreach import actions, campaign, draft_check, draft_now, from_choice, own_mailbox, page, replies, tone_read
 from gtm.modules.outreach.alias_schemas import FromChange
 from gtm.modules.outreach import settings as outreach_settings_module
+from gtm.modules.outreach.settings_change import OutreachSettingsChange
 from gtm.modules.outreach.schemas import (
-    BulkApprove, BulkResult, DraftCard, DraftDetail, DraftEdit, DraftNow, FinishedChoice, MessageCheck, MessageToCheck, ToneReadResult, ReplyChoice, OutreachSettings, OutreachSettingsView, ManualSend, RegenerateDraft, ReviewCount, ReviewPage, StartCampaign, StartResult,
+    BulkApprove, BulkResult, DraftCard, DraftDetail, DraftEdit, DraftNow, FinishedChoice, MessageCheck, MessageToCheck, ToneReadResult, ReplyChoice, OutreachSettingsView, ManualSend, RegenerateDraft, ReviewCount, ReviewPage, StartCampaign, StartResult,
 )  # fmt: skip
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.platform.auth import CurrentActor
@@ -157,7 +158,8 @@ async def get_outreach_settings(session: DbSession, actor: CurrentActor) -> Outr
 
 
 @router.put("/settings", response_model=OutreachSettingsView)
-async def save_outreach_settings(body: OutreachSettings, session: DbSession, actor: CurrentActor) -> OutreachSettingsView:
+async def save_outreach_settings(body: OutreachSettingsChange, session: DbSession, actor: CurrentActor) -> OutreachSettingsView:
+    """Only the fields sent are stored (gtm.modules.outreach.settings.save)."""
     return await outreach_settings_module.save(session, actor, body)
 
 

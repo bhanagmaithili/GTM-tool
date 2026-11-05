@@ -29,13 +29,33 @@ describe("Settings: Outreach", () => {
     render(<OutreachSection canEdit me={{} as MeRead} />);
     fireEvent.change(screen.getByLabelText("P.S. line"), { target: { value: "P.S. reply no" } });
     fireEvent.change(screen.getByLabelText("Outreach domains"), { target: { value: "one.co, two.co" } });
-    fireEvent.click(screen.getAllByRole("button", { name: /Save/ })[0]);
-    await waitFor(() => expect(api.save).toHaveBeenCalled());
-    const sent = api.save.mock.calls[0][0];
-    expect(sent.ps_line).toBe("P.S. reply no");
-    expect(sent.domains).toEqual(["one.co", "two.co"]);
-    expect(sent).not.toHaveProperty("templates");
-    expect(sent).not.toHaveProperty("can_edit");
+    // Each card saves its own edits, and only those: no cap, ramp or shown-only field goes with them.
+    const saves = screen.getAllByRole("button", { name: /Save/ });
+    expect(saves).toHaveLength(2);
+    fireEvent.click(saves[0]);
+    await waitFor(() => expect(api.save).toHaveBeenCalledWith({ ps_line: "P.S. reply no" }));
+    fireEvent.click(saves[1]);
+    await waitFor(() => expect(api.save).toHaveBeenCalledWith({ domains: ["one.co", "two.co"] }));
+  });
+
+  it("marks and saves only the card that was edited (Verify, 5 Nov: editing domains marked the Sending card too)", async () => {
+    render(<OutreachSection canEdit me={{} as MeRead} />);
+    fireEvent.change(screen.getByLabelText("Outreach domains"), { target: { value: "trybeacon.co, beaconli.mx" } });
+    fireEvent.blur(screen.getByLabelText("Emails a day, per inbox"));
+    expect(screen.getAllByText("Unsaved changes")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: /Save/ }));
+    await waitFor(() => expect(api.save).toHaveBeenCalledWith({ domains: ["trybeacon.co", "beaconli.mx"] }));
+  });
+
+  it("is clean on load, and clicking through a box without changing it leaves it clean, even with a stored value out of range", () => {
+    api.data = view({ inbox_cap: 250, ramp_week_2: 25 });
+    render(<OutreachSection canEdit me={{} as MeRead} />);
+    expect(screen.queryByText("Unsaved changes")).toBeNull();
+    const cap = screen.getByLabelText("Emails a day, per inbox");
+    fireEvent.focus(cap);
+    fireEvent.blur(cap);
+    fireEvent.blur(screen.getByLabelText("Pause an inbox at"));
+    expect(screen.queryByText("Unsaved changes")).toBeNull();
   });
 
   it("shows the bounce line as a percent and saves it as a rate", async () => {

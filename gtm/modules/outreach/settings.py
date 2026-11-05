@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.deals import stages
 from gtm.modules.outreach.schemas import OutreachSettings, OutreachSettingsView, StageOption, TemplateOption
+from gtm.modules.outreach.settings_change import OutreachSettingsChange
 from gtm.modules.sequences import engine, service
 from gtm.modules.sequences.manage import _store
 from gtm.modules.sequences.models import SequenceRecord, SettingsRecord
@@ -39,6 +40,14 @@ async def save_state(session: AsyncSession, changes: dict[str, Any]) -> None:
         row = SettingsRecord(id=1, settings={}, updated_at=utc_now_naive())
         session.add(row)
     row.settings = {**(row.settings or {}), STATE_KEY: {**((row.settings or {}).get(STATE_KEY) or {}), **changes}}
+
+
+async def store_outreach(session: AsyncSession, actor: Actor, changes: dict[str, Any]) -> None:
+    """Writes these outreach settings over what's actually stored, never over the defaults engine.settings merges in, so a
+    default nobody chose (a cap, the ramp) is never pinned."""
+    row = await session.get(SettingsRecord, 1)
+    stored = (row.settings or {}).get("outreach") if row is not None and isinstance(row.settings, dict) else None
+    await _store(session, actor, {"outreach": {**(stored if isinstance(stored, dict) else {}), **changes}})
 
 
 async def _seeded_by(session: AsyncSession, actor: Actor) -> Actor:
@@ -71,7 +80,7 @@ async def default_sequence(session: AsyncSession, actor: Actor) -> SequenceRecor
         made = await service.create(session, owner, name=name, template=BEACON_19_DAY, description=None, shared=True)
         await service.publish(session, owner, made.id, "Seeded")
         sequence = await session.get(SequenceRecord, made.id)
-    await _store(session, actor, {"outreach": {**outreach, key: str(sequence.id)}})
+    await store_outreach(session, actor, {key: str(sequence.id)})
     return sequence
 
 
@@ -102,19 +111,26 @@ def _domains_of(values: list[str]) -> list[str]:
     return domains
 
 
-async def save(session: AsyncSession, actor: Actor, body: OutreachSettings) -> OutreachSettingsView:
+async def save(session: AsyncSession, actor: Actor, body: OutreachSettingsChange) -> OutreachSettingsView:
+    """Stores only the fields sent, over what's stored: a default nobody edited stays a default, and a cap or ramp nobody
+    touched isn't written. The whole result, defaults included, has to make sense before anything is stored."""
     if not actor.can("manage_sequences"):
         raise Forbidden("Only someone who manages sequences can change this.")
-    domains, warmed = _domains_of(body.domains), _domains_of(body.warmed_domains)
-    if not _TIME.fullmatch(body.window_start) or not _TIME.fullmatch(body.window_end) or body.window_start >= body.window_end:
+    conf = await engine.settings(session)
+    changes = body.model_dump(mode="json", include=body.model_fields_set)
+    if "domains" in changes:
+        changes["domains"] = sorted(set(_domains_of(body.domains or [])))
+    if "warmed_domains" in changes:
+        changes["warmed_domains"] = sorted(set(_domains_of(body.warmed_domains or [])))
+    after = OutreachSettings(**{**outreach_settings(conf), **changes})
+    if not _TIME.fullmatch(after.window_start) or not _TIME.fullmatch(after.window_end) or after.window_start >= after.window_end:
         raise Unprocessable("The send window needs a start before its end, like 08:00 to 17:30.")
-    if body.ramp_week_1 > body.ramp_week_2 or body.ramp_week_2 > body.inbox_cap:
+    if after.ramp_week_1 > after.ramp_week_2 or after.ramp_week_2 > after.inbox_cap:
         raise Unprocessable("The ramp should climb to the inbox cap: week 1, then week 2, then the cap.")
-    if body.default_sequence_id:
-        chosen = await session.get(SequenceRecord, body.default_sequence_id)
+    if "default_sequence_id" in changes and after.default_sequence_id:
+        chosen = await session.get(SequenceRecord, after.default_sequence_id)
         if chosen is None or not chosen.reviewed or chosen.status != "active":
             raise Unprocessable("The default template has to be a live, reviewed sequence.")
-    data = body.model_dump(mode="json")
-    current = outreach_settings(await engine.settings(session))
-    await _store(session, actor, {"outreach": {**current, **data, "domains": sorted(set(domains)), "warmed_domains": sorted(set(warmed))}})
+    if changes:
+        await store_outreach(session, actor, changes)
     return await view(session, actor)
