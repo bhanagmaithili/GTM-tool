@@ -102,6 +102,7 @@ async def _steps(session: AsyncSession, rep: uuid.UUID, start: datetime, end: da
         linkedin = draft.channel in LINKEDIN_CHANNELS
         link_state, clicked, confirmed = linkedin_states.state_of(draft) if linkedin else (None, None, None)
         out.append(DeliveryItem(linkedin_state=link_state, linkedin_clicked_at=clicked, linkedin_confirmed_at=confirmed, linkedin_running=linkedin and running,
+            linkedin_thread_url=contact.linkedin_thread_url if linkedin and draft.channel != "linkedin_connect" and contact.linkedin_thread_rep_id == rep else None,
             kind="step", id=draft.id, contact_id=contact.id, enrollment_id=draft.enrollment_id, account_id=contact.company_id, name=contact.name or "Someone", account=account, channel=draft.channel, channel_label=CHANNEL_LABELS.get(draft.channel, draft.channel), state=state, reason=_reason(draft, state), reason_code=draft.reason_code, at=_when(draft, item, state), next_attempt_at=draft.next_attempt_at,
             attempt=(item.attempts if item is not None else 0) if linkedin else draft.send_attempts, attempts_max=delivery.MAX_ATTEMPTS, inbox_email=inbox, subject=draft.subject, body=draft.body, email=contact.email, linkedin_url=contact.linkedin_url, timezone=_enrollment.timezone or contact.timezone,
             from_go_live=state == delivery.NEEDS_YOU and _go_live(draft.approved_at), earlier=state == delivery.NEEDS_YOU and draft.updated_at < start,

@@ -13177,6 +13177,18 @@
             "description": "A LinkedIn step: waiting_for_linkedin once the rep has opened it, confirmed when Watchtower saw it sent.",
             "title": "Linkedin State"
           },
+          "linkedin_thread_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A message step: the LinkedIn conversation with them, from the rep's Watchtower monitor.",
+            "title": "Linkedin Thread Url"
+          },
           "linkedin_url": {
             "anyOf": [
               {
@@ -25207,6 +25219,108 @@
         "title": "LinkedInSetup",
         "type": "object"
       },
+      "LinkedinCatchUp": {
+        "properties": {
+          "backfilled": {
+            "default": 0,
+            "description": "Touches added to prospects from what they did on LinkedIn outside the CRM.",
+            "title": "Backfilled",
+            "type": "integer"
+          },
+          "conversations_last_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conversations Last At"
+          },
+          "conversations_matched": {
+            "default": 0,
+            "description": "Of those, with someone in the CRM: the rest were dropped, not stored.",
+            "title": "Conversations Matched",
+            "type": "integer"
+          },
+          "conversations_received": {
+            "default": 0,
+            "description": "Conversations it has sent, in all.",
+            "title": "Conversations Received",
+            "type": "integer"
+          },
+          "invitations_last_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invitations Last At"
+          },
+          "invitations_received": {
+            "default": 0,
+            "description": "Invitations on its last Sent invitations read.",
+            "title": "Invitations Received",
+            "type": "integer"
+          },
+          "min_version": {
+            "default": "0.3.9",
+            "title": "Min Version",
+            "type": "string"
+          },
+          "monitor_last_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monitor Last At"
+          },
+          "monitor_on": {
+            "description": "Its message monitor reported in the last 3 days.",
+            "title": "Monitor On",
+            "type": "boolean"
+          },
+          "reported": {
+            "description": "Their Watchtower has called the CRM at least once. False: show the catching-up empty state.",
+            "title": "Reported",
+            "type": "boolean"
+          },
+          "running": {
+            "description": "0.3.9 or later and heard from in the last 3 days.",
+            "title": "Running",
+            "type": "boolean"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "reported",
+          "running",
+          "monitor_on"
+        ],
+        "title": "LinkedinCatchUp",
+        "type": "object"
+      },
       "LiveDeal": {
         "properties": {
           "id": {
@@ -30204,6 +30318,108 @@
           "skipped"
         ],
         "title": "OlderWaiting",
+        "type": "object"
+      },
+      "OpenStep": {
+        "properties": {
+          "approved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
+          },
+          "channel": {
+            "enum": [
+              "connect",
+              "message"
+            ],
+            "title": "Channel",
+            "type": "string"
+          },
+          "contact_id": {
+            "format": "uuid",
+            "title": "Contact Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "reason": {
+            "description": "marked_sent_not_seen: they pressed Mark sent and Watchtower hasn't seen it. opened_not_seen: they pressed Open link and it hasn't. approved_not_sent: approved, never opened.",
+            "enum": [
+              "marked_sent_not_seen",
+              "opened_not_seen",
+              "approved_not_sent"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "sent_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent At"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it started waiting: the click, or Mark sent, or its approval.",
+            "title": "Since"
+          },
+          "step_id": {
+            "description": "The draft's id.",
+            "format": "uuid",
+            "title": "Step Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "step_id",
+          "contact_id",
+          "name",
+          "channel",
+          "approved_at",
+          "sent_at",
+          "since",
+          "reason"
+        ],
+        "title": "OpenStep",
+        "type": "object"
+      },
+      "OpenSteps": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OpenStep"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "OpenSteps",
         "type": "object"
       },
       "OptOutReview": {
@@ -64876,6 +65092,124 @@
           }
         },
         "summary": "Get My Watchtower Card",
+        "tags": [
+          "linkedin-send"
+        ]
+      }
+    },
+    "/api/v2/linkedin-send/catch-up": {
+      "get": {
+        "description": "What the rep's Watchtower 0.3.9 has read so far: counts and times only, no message text and no unmatched people.",
+        "operationId": "get_linkedin_catch_up",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkedinCatchUp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Linkedin Catch Up",
+        "tags": [
+          "linkedin-send"
+        ]
+      }
+    },
+    "/api/v2/linkedin-send/catch-up/open": {
+      "get": {
+        "description": "The rep's LinkedIn steps Watchtower hasn't confirmed: marked sent, opened, or approved and not yet sent.",
+        "operationId": "get_linkedin_catch_up_open",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenSteps"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Linkedin Catch Up Open",
+        "tags": [
+          "linkedin-send"
+        ]
+      }
+    },
+    "/api/v2/linkedin-send/catch-up/{step_id}/mark-sent": {
+      "post": {
+        "description": "The rep says they sent it: done on their word and logged as such, and the campaign moves on.",
+        "operationId": "mark_linkedin_catch_up_sent",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "step_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Step Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mark Linkedin Catch Up Sent",
+        "tags": [
+          "linkedin-send"
+        ]
+      }
+    },
+    "/api/v2/linkedin-send/catch-up/{step_id}/redo": {
+      "post": {
+        "description": "Put the step back as it was before Mark sent or Open link.",
+        "operationId": "redo_linkedin_catch_up",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "step_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Step Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Redo Linkedin Catch Up",
         "tags": [
           "linkedin-send"
         ]

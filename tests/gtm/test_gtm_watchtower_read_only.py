@@ -243,3 +243,104 @@ async def test_verify_checks_answer_with_an_empty_list_and_fast_when_nothing_is_
     empty = await verify.checks_for(db_session, rep.user_id, "watchtower/0.3.9", WORKING)
     assert empty.items == [] and time.perf_counter() - started < 0.5
     assert (await send_settings.rep_of(db_session, rep.user_id)).watchtower_seen_at == WORKING  # and it counts as heard from
+
+
+async def _activities(session, contact_id) -> list[tuple[str, dict]]:
+    return [(row.content, row.metadata) for row in (await session.execute(text("SELECT content, metadata FROM activities WHERE contact_id = :id AND type = 'linkedin' ORDER BY created_at"), {"id": contact_id})).all()]
+
+
+async def test_the_monitor_backfills_what_the_rep_sent_by_hand_once_on_the_labels_day_and_stores_no_text(db_session):
+    from gtm.modules.linkedin_send import labels
+
+    rep = await rep_actor(db_session)
+    contact = await _contact(db_session, await _campaign_step(db_session, rep))
+    typed = "Thanks for the intro, Dana: here is the pricing sheet we discussed"
+    seen = WORKING.replace(hour=15)
+    conversation = MonitorConversation(thread_url=THREAD, person_url=contact.linkedin_url, observed_at=seen.isoformat(), messages=[
+        {"direction": "sent", "sent_label": "Mon", "text": typed}, {"direction": "received", "sent_label": "Mon", "text": "Great, thanks"}, {"direction": "sent", "sent_label": "Oct 1", "text": "old"},
+    ])  # fmt: skip
+
+    for _ in range(3):  # a rep reopens it, a catch-up sends it again
+        await watching.monitor(db_session, rep.user_id, MonitorBody(conversations=[conversation]), seen)
+
+    [(words, meta)] = await _activities(db_session, contact.id)
+    assert words == backfill_words("message") and meta["approximate"] is True and meta["backfilled"] is True
+    day = labels.day_of("Mon", seen)
+    assert (await db_session.scalar(text("SELECT created_at::date FROM activities WHERE contact_id = :id"), {"id": contact.id})) == day  # Oct 1 is past 14 days, the received one isn't ours
+    keys = (await db_session.execute(text("SELECT key FROM linkedin_observed_key"))).scalars().all()
+    assert len(keys) == 1 and typed not in " ".join(keys) and len(keys[0]) == 64  # only a hash
+    assert (await send_settings.rep_of(db_session, rep.user_id)).backfilled == 1
+
+
+def backfill_words(kind: str) -> str:
+    from gtm.modules.linkedin_send.backfill import WORDS
+
+    return WORDS[kind]
+
+
+async def test_a_pending_invitation_with_no_step_is_a_connect_touch_on_its_day_once_and_never_beside_the_crms_own(db_session):
+    rep = await rep_actor(db_session)
+    by_hand, ours = await _campaign_step(db_session, rep, "Dana"), await _campaign_step(db_session, rep, "Omar")
+    hand_contact, our_contact = await _contact(db_session, by_hand), await _contact(db_session, ours)
+    await db_session.execute(text("DELETE FROM outreach_draft WHERE id = :id"), {"id": by_hand.id})  # no step for Dana: she was invited by hand
+    await watching.observed(db_session, rep.user_id, ObservedBody(events=[ObservedEvent(kind="connect_pending", linkedin_url=our_contact.linkedin_url)]), WORKING)
+
+    body = SweepBody(read_at=WORKING.isoformat(), total=2, read_count=2, invites=[SweepInvite(linkedin_url=hand_contact.linkedin_url, sent_days_ago=3), SweepInvite(linkedin_url=our_contact.linkedin_url, sent_days_ago=0)])
+    for _ in range(2):
+        await watching.sweep(db_session, rep.user_id, body, WORKING)
+
+    [(_, hand)] = await _activities(db_session, hand_contact.id)
+    assert hand["approximate"] is True and (await db_session.scalar(text("SELECT created_at::date FROM activities WHERE contact_id = :id"), {"id": hand_contact.id})) == (WORKING - timedelta(days=3)).date()
+    assert len(await _activities(db_session, our_contact.id)) == 1  # the CRM's own confirmed step is the one touch
+    assert (await send_settings.rep_of(db_session, rep.user_id)).sweep_received == 2
+
+
+def test_labels_give_the_day_they_name():
+    from datetime import date, datetime
+
+    from gtm.modules.linkedin_send.labels import day_of
+
+    thursday = datetime(2026, 11, 5, 10, 0)
+    assert [day_of(label, thursday) for label in ("Today", "Yesterday", "Mon", "Thu", "Nov 3", "Dec 25", "3 days ago", "2 hours ago", "1 week ago", "", "soon")] == [
+        date(2026, 11, 5), date(2026, 11, 4), date(2026, 11, 2), date(2026, 10, 29), date(2026, 11, 3), date(2025, 12, 25), date(2026, 11, 2), date(2026, 11, 5), date(2026, 10, 29), None, None,
+    ]  # fmt: skip
+
+
+async def test_the_catch_up_status_counts_what_has_come_in_and_says_when_nothing_has(db_session):
+    from gtm.modules.linkedin_send import catch_up
+
+    rep = await rep_actor(db_session)
+    contact = await _contact(db_session, await _campaign_step(db_session, rep))
+    assert (await catch_up.status(db_session, rep.user_id, WORKING)).reported is False  # the empty state
+    await watching.sweep(db_session, rep.user_id, SweepBody(read_at=WORKING.isoformat(), total=9, read_count=9, invites=[SweepInvite(linkedin_url=contact.linkedin_url, sent_days_ago=1)]), WORKING)
+    await watching.monitor(db_session, rep.user_id, MonitorBody(conversations=[MonitorConversation(person_url=contact.linkedin_url), MonitorConversation(person_url="https://www.linkedin.com/in/stranger")]), WORKING)
+    (await send_settings.rep_of(db_session, rep.user_id)).watchtower_version = "0.3.9"
+
+    done = await catch_up.status(db_session, rep.user_id, WORKING + timedelta(hours=1))
+    assert (done.reported, done.version, done.running, done.monitor_on, done.invitations_received, done.conversations_received, done.conversations_matched) == (True, "0.3.9", True, True, 1, 2, 1)
+    assert (await catch_up.status(db_session, rep.user_id, WORKING + timedelta(days=4))).monitor_on is False
+
+
+async def test_the_open_steps_are_the_reps_own_unconfirmed_ones_and_mark_sent_and_redo_settle_or_put_back(db_session):
+    from gtm.modules.linkedin_send import catch_up
+    from gtm.platform.errors import NotFound, Unprocessable
+
+    row = await send_settings.row_of(db_session)
+    row.settings = {**(row.settings or {}), "verify_mark_sent": True}
+    rep, other = await rep_actor(db_session), await rep_actor(db_session)
+    marked, opened, theirs = await _campaign_step(db_session, rep, "Dana"), await _campaign_step(db_session, rep, "Omar"), await _campaign_step(db_session, other, "Eve")
+    await actions.mark_sent(db_session, rep, marked.id, WORKING)
+    await actions.linkedin_opened(db_session, rep, opened.id, WORKING)
+
+    items = {item.step_id: item.reason for item in (await catch_up.open_steps(db_session, rep.user_id)).items}
+    assert items == {marked.id: "marked_sent_not_seen", opened.id: "opened_not_seen"}  # not the other rep's
+
+    await catch_up.redo(db_session, rep.user_id, marked.id, WORKING)
+    assert (await _status(db_session, marked.id)) == "draft"  # back as before Mark sent
+    await catch_up.mark_sent(db_session, rep.user_id, opened.id, "Ada Rep", WORKING)
+    assert await _status(db_session, opened.id) == "sent" and "Marked sent by Ada Rep; not seen by Watchtower" in await _logged(db_session, (await _contact(db_session, opened)).id)
+    assert [item.step_id for item in (await catch_up.open_steps(db_session, rep.user_id)).items] == []
+    with pytest.raises(NotFound):
+        await catch_up.mark_sent(db_session, rep.user_id, theirs.id, "Ada Rep", WORKING)
+    with pytest.raises(Unprocessable):
+        await catch_up.redo(db_session, rep.user_id, opened.id, WORKING)

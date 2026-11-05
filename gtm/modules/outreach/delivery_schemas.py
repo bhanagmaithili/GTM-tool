@@ -37,6 +37,7 @@ class DeliveryItem(BaseModel):
     linkedin_clicked_at: UtcDatetime | None = None
     linkedin_confirmed_at: UtcDatetime | None = None
     linkedin_running: bool = Field(False, description="The rep's Watchtower is 0.3.9 or later and heard from in the last 3 days, so it confirms the step itself.")
+    linkedin_thread_url: str | None = Field(None, description="A message step: the LinkedIn conversation with them, from the rep's Watchtower monitor.")
     from_go_live: bool = Field(False, description="Part of the one-time group of what go-live day left for this rep.")
     earlier: bool = Field(False, description="It's been waiting on them since before today.")
 

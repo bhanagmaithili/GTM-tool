@@ -70,6 +70,11 @@ class LinkedInSendRepRecord(Base):
     sweep_last_at: Mapped[datetime | None] = mapped_column(DateTime)
     sweep_total: Mapped[int | None] = mapped_column(Integer)
     sweep_read_count: Mapped[int | None] = mapped_column(Integer)
+    # The catch-up status: what its reads brought in.
+    sweep_received: Mapped[int | None] = mapped_column(Integer)
+    monitor_conversations: Mapped[int] = mapped_column(Integer, default=0)
+    monitor_matched: Mapped[int] = mapped_column(Integer, default=0)
+    backfilled: Mapped[int] = mapped_column(Integer, default=0)
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 
@@ -137,3 +142,15 @@ class LinkedInConfirmationRecord(Base):
     kind: Mapped[str] = mapped_column(String(10))
     source: Mapped[str] = mapped_column(String(12))
     at: Mapped[datetime] = mapped_column(DateTime)
+
+
+class LinkedInObservedKeyRecord(Base):
+    """A hash of one thing a rep's Watchtower reported (rep, person, direction, label, text), so reading it again adds nothing. Never the text."""
+
+    __tablename__ = "linkedin_observed_key"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    rep_user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    contact_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    key: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

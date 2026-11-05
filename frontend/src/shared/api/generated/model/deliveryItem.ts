@@ -15,6 +15,7 @@ import type { DeliveryItemKind } from './deliveryItemKind';
 import type { DeliveryItemLinkedinClickedAt } from './deliveryItemLinkedinClickedAt';
 import type { DeliveryItemLinkedinConfirmedAt } from './deliveryItemLinkedinConfirmedAt';
 import type { DeliveryItemLinkedinState } from './deliveryItemLinkedinState';
+import type { DeliveryItemLinkedinThreadUrl } from './deliveryItemLinkedinThreadUrl';
 import type { DeliveryItemLinkedinUrl } from './deliveryItemLinkedinUrl';
 import type { DeliveryItemNextAttemptAt } from './deliveryItemNextAttemptAt';
 import type { DeliveryItemReason } from './deliveryItemReason';
@@ -50,6 +51,8 @@ export interface DeliveryItem {
   linkedin_running?: boolean;
   /** A LinkedIn step: waiting_for_linkedin once the rep has opened it, confirmed when Watchtower saw it sent. */
   linkedin_state?: DeliveryItemLinkedinState;
+  /** A message step: the LinkedIn conversation with them, from the rep's Watchtower monitor. */
+  linkedin_thread_url?: DeliveryItemLinkedinThreadUrl;
   linkedin_url?: DeliveryItemLinkedinUrl;
   name: string;
   next_attempt_at?: DeliveryItemNextAttemptAt;

@@ -12,12 +12,12 @@ from __future__ import annotations
 
 import re
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.linkedin_send import confirmations, queue, settings as send_settings, verify
+from gtm.modules.linkedin_send import backfill, confirmations, labels, queue, settings as send_settings, verify
 from gtm.modules.linkedin_send.models import LinkedInSendRepRecord
 from gtm.modules.linkedin_send.read_schemas import MonitorBody, MonitorResult, ObservedBody, ObservedResult, SweepBody, SweepResult
 from gtm.modules.outreach import delivery, fit_hold, linkedin_touch
@@ -80,7 +80,7 @@ async def sweep(session: AsyncSession, rep_id: uuid.UUID, body: SweepBody, now: 
     """Only the time and the counts are kept of the list itself."""
     rep = await heard(session, rep_id, now)
     read_at = when(body.read_at, now)
-    rep.sweep_last_at, rep.sweep_total, rep.sweep_read_count = read_at, body.total, body.read_count
+    rep.sweep_last_at, rep.sweep_total, rep.sweep_read_count, rep.sweep_received = read_at, body.total, body.read_count, len(body.invites)
     people = await contacts_by_person(session, {key for invite in body.invites if (key := person_key(invite.linkedin_url))})
     result = SweepResult(received=len(body.invites))
     for invite in body.invites:
@@ -90,6 +90,9 @@ async def sweep(session: AsyncSession, rep_id: uuid.UUID, body: SweepBody, now: 
         elif await confirm_step(session, rep_id, hit.id, "connect", "sweep", read_at, now):
             result.confirmed += 1
         else:
+            # Pending on LinkedIn, and the CRM has no open step for it: the rep sent it by hand. A touch on the day it was sent, once.
+            day = (read_at - timedelta(days=invite.sent_days_ago)).date() if invite.sent_days_ago is not None else None
+            await backfill.touch(session, rep, hit.id, "connect", day, backfill.key_of(rep_id, hit.id, "invite", None), now)
             result.ignored += 1
     await session.commit()
     return result
@@ -98,6 +101,7 @@ async def sweep(session: AsyncSession, rep_id: uuid.UUID, body: SweepBody, now: 
 async def monitor(session: AsyncSession, rep_id: uuid.UUID, body: MonitorBody, now: datetime) -> MonitorResult:
     rep = await heard(session, rep_id, now)
     rep.monitor_last_at = now
+    rep.monitor_conversations = (rep.monitor_conversations or 0) + len(body.conversations)
     people = await contacts_by_person(session, {key for conversation in body.conversations if (key := person_key(conversation.person_url))})
     result = MonitorResult(received=len(body.conversations))
     for conversation in body.conversations:
@@ -106,10 +110,17 @@ async def monitor(session: AsyncSession, rep_id: uuid.UUID, body: MonitorBody, n
             result.dropped += 1  # Not a prospect: nothing of it is written, kept or logged.
             continue
         result.matched += 1
+        rep.monitor_matched = (rep.monitor_matched or 0) + 1
         contact = await session.get(ProspectRecord, hit.id)
         if contact is not None and conversation.thread_url and _THREAD.match(conversation.thread_url.strip()):
             contact.linkedin_thread_url, contact.linkedin_thread_rep_id = conversation.thread_url.strip(), rep_id
         if any((text or "").strip() for text in conversation.new_sent) and await confirm_step(session, rep_id, hit.id, "message", "monitor", when(conversation.observed_at, now), now):
             result.cleared += 1
+        # What the rep sent by hand: a touch on the day each label gives, once however often it is read. The text is only hashed.
+        seen = when(conversation.observed_at, now)
+        for message in conversation.messages:
+            if (message.direction or "").lower() == "sent" and (message.text or "").strip():
+                key = backfill.key_of(rep_id, hit.id, "sent", message.sent_label, message.text)
+                await backfill.touch(session, rep, hit.id, "message", labels.day_of(message.sent_label, seen), key, now)
     await session.commit()
     return result

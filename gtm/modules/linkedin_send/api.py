@@ -3,9 +3,9 @@ from __future__ import annotations
 
 import uuid
 
-from fastapi import APIRouter
+from fastapi import APIRouter, status
 
-from gtm.modules.linkedin_send import card, health, settings as send_settings, typed, views
+from gtm.modules.linkedin_send import card, catch_up, health, settings as send_settings, typed, views
 from gtm.modules.linkedin_send.schemas import SendForContact, SendForMe, SendLimits, SendOverview, SendRepChange, SendTyped, SentTyped, WatchtowerCard
 from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.db import DbSession
@@ -22,6 +22,30 @@ def _require_set_up(actor: Actor) -> None:
 
 async def _overview(session: DbSession, actor: Actor) -> SendOverview:
     return await views.overview(session, can_edit=actor.can("manage_sourcing"), now=utc_now_naive())
+
+
+@router.get("/catch-up", response_model=catch_up.LinkedinCatchUp)
+async def get_linkedin_catch_up(session: DbSession, actor: CurrentActor) -> catch_up.LinkedinCatchUp:
+    """What the rep's Watchtower 0.3.9 has read so far: counts and times only, no message text and no unmatched people."""
+    return await catch_up.status(session, actor.user_id, utc_now_naive())
+
+
+@router.get("/catch-up/open", response_model=catch_up.OpenSteps)
+async def get_linkedin_catch_up_open(session: DbSession, actor: CurrentActor) -> catch_up.OpenSteps:
+    """The rep's LinkedIn steps Watchtower hasn't confirmed: marked sent, opened, or approved and not yet sent."""
+    return await catch_up.open_steps(session, actor.user_id)
+
+
+@router.post("/catch-up/{step_id}/mark-sent", status_code=status.HTTP_204_NO_CONTENT)
+async def mark_linkedin_catch_up_sent(step_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> None:
+    """The rep says they sent it: done on their word and logged as such, and the campaign moves on."""
+    await catch_up.mark_sent(session, actor.user_id, step_id, actor.name, utc_now_naive())
+
+
+@router.post("/catch-up/{step_id}/redo", status_code=status.HTTP_204_NO_CONTENT)
+async def redo_linkedin_catch_up(step_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> None:
+    """Put the step back as it was before Mark sent or Open link."""
+    await catch_up.redo(session, actor.user_id, step_id, utc_now_naive())
 
 
 @router.get("/settings", response_model=SendOverview)

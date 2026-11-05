@@ -25,6 +25,8 @@ import type {
 
 import type {
   HTTPValidationError,
+  LinkedinCatchUp,
+  OpenSteps,
   SendForContact,
   SendForMe,
   SendLimits,
@@ -144,6 +146,350 @@ export function useGetMyWatchtowerCard<TData = Awaited<ReturnType<typeof getMyWa
 
 
 /**
+ * What the rep's Watchtower 0.3.9 has read so far: counts and times only, no message text and no unmatched people.
+ * @summary Get Linkedin Catch Up
+ */
+export const getGetLinkedinCatchUpUrl = () => {
+
+
+  
+
+  return `/api/v2/linkedin-send/catch-up`
+}
+
+export const getLinkedinCatchUp = async ( options?: RequestInit): Promise<LinkedinCatchUp> => {
+  
+  return apiFetch<LinkedinCatchUp>(getGetLinkedinCatchUpUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetLinkedinCatchUpQueryKey = () => {
+    return [
+    `/api/v2/linkedin-send/catch-up`
+    ] as const;
+    }
+
+    
+export const getGetLinkedinCatchUpQueryOptions = <TData = Awaited<ReturnType<typeof getLinkedinCatchUp>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLinkedinCatchUp>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetLinkedinCatchUpQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getLinkedinCatchUp>>> = ({ signal }) => getLinkedinCatchUp({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getLinkedinCatchUp>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetLinkedinCatchUpQueryResult = NonNullable<Awaited<ReturnType<typeof getLinkedinCatchUp>>>
+export type GetLinkedinCatchUpQueryError = unknown
+
+
+export function useGetLinkedinCatchUp<TData = Awaited<ReturnType<typeof getLinkedinCatchUp>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLinkedinCatchUp>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLinkedinCatchUp>>,
+          TError,
+          Awaited<ReturnType<typeof getLinkedinCatchUp>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetLinkedinCatchUp<TData = Awaited<ReturnType<typeof getLinkedinCatchUp>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLinkedinCatchUp>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLinkedinCatchUp>>,
+          TError,
+          Awaited<ReturnType<typeof getLinkedinCatchUp>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetLinkedinCatchUp<TData = Awaited<ReturnType<typeof getLinkedinCatchUp>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLinkedinCatchUp>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Linkedin Catch Up
+ */
+
+export function useGetLinkedinCatchUp<TData = Awaited<ReturnType<typeof getLinkedinCatchUp>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLinkedinCatchUp>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetLinkedinCatchUpQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * The rep's LinkedIn steps Watchtower hasn't confirmed: marked sent, opened, or approved and not yet sent.
+ * @summary Get Linkedin Catch Up Open
+ */
+export const getGetLinkedinCatchUpOpenUrl = () => {
+
+
+  
+
+  return `/api/v2/linkedin-send/catch-up/open`
+}
+
+export const getLinkedinCatchUpOpen = async ( options?: RequestInit): Promise<OpenSteps> => {
+  
+  return apiFetch<OpenSteps>(getGetLinkedinCatchUpOpenUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetLinkedinCatchUpOpenQueryKey = () => {
+    return [
+    `/api/v2/linkedin-send/catch-up/open`
+    ] as const;
+    }
+
+    
+export const getGetLinkedinCatchUpOpenQueryOptions = <TData = Awaited<ReturnType<typeof getLinkedinCatchUpOpen>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLinkedinCatchUpOpen>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetLinkedinCatchUpOpenQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getLinkedinCatchUpOpen>>> = ({ signal }) => getLinkedinCatchUpOpen({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getLinkedinCatchUpOpen>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetLinkedinCatchUpOpenQueryResult = NonNullable<Awaited<ReturnType<typeof getLinkedinCatchUpOpen>>>
+export type GetLinkedinCatchUpOpenQueryError = unknown
+
+
+export function useGetLinkedinCatchUpOpen<TData = Awaited<ReturnType<typeof getLinkedinCatchUpOpen>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLinkedinCatchUpOpen>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLinkedinCatchUpOpen>>,
+          TError,
+          Awaited<ReturnType<typeof getLinkedinCatchUpOpen>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetLinkedinCatchUpOpen<TData = Awaited<ReturnType<typeof getLinkedinCatchUpOpen>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLinkedinCatchUpOpen>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLinkedinCatchUpOpen>>,
+          TError,
+          Awaited<ReturnType<typeof getLinkedinCatchUpOpen>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetLinkedinCatchUpOpen<TData = Awaited<ReturnType<typeof getLinkedinCatchUpOpen>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLinkedinCatchUpOpen>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Linkedin Catch Up Open
+ */
+
+export function useGetLinkedinCatchUpOpen<TData = Awaited<ReturnType<typeof getLinkedinCatchUpOpen>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLinkedinCatchUpOpen>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetLinkedinCatchUpOpenQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * The rep says they sent it: done on their word and logged as such, and the campaign moves on.
+ * @summary Mark Linkedin Catch Up Sent
+ */
+export const getMarkLinkedinCatchUpSentUrl = (stepId: string,) => {
+
+
+  
+
+  return `/api/v2/linkedin-send/catch-up/${stepId}/mark-sent`
+}
+
+export const markLinkedinCatchUpSent = async (stepId: string, options?: RequestInit): Promise<void> => {
+  
+  return apiFetch<void>(getMarkLinkedinCatchUpSentUrl(stepId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getMarkLinkedinCatchUpSentMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markLinkedinCatchUpSent>>, TError,{stepId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof markLinkedinCatchUpSent>>, TError,{stepId: string}, TContext> => {
+
+const mutationKey = ['markLinkedinCatchUpSent'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markLinkedinCatchUpSent>>, {stepId: string}> = (props) => {
+          const {stepId} = props ?? {};
+
+          return  markLinkedinCatchUpSent(stepId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MarkLinkedinCatchUpSentMutationResult = NonNullable<Awaited<ReturnType<typeof markLinkedinCatchUpSent>>>
+    
+    export type MarkLinkedinCatchUpSentMutationError = HTTPValidationError
+
+    /**
+ * @summary Mark Linkedin Catch Up Sent
+ */
+export const useMarkLinkedinCatchUpSent = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markLinkedinCatchUpSent>>, TError,{stepId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof markLinkedinCatchUpSent>>,
+        TError,
+        {stepId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getMarkLinkedinCatchUpSentMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Put the step back as it was before Mark sent or Open link.
+ * @summary Redo Linkedin Catch Up
+ */
+export const getRedoLinkedinCatchUpUrl = (stepId: string,) => {
+
+
+  
+
+  return `/api/v2/linkedin-send/catch-up/${stepId}/redo`
+}
+
+export const redoLinkedinCatchUp = async (stepId: string, options?: RequestInit): Promise<void> => {
+  
+  return apiFetch<void>(getRedoLinkedinCatchUpUrl(stepId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getRedoLinkedinCatchUpMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof redoLinkedinCatchUp>>, TError,{stepId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof redoLinkedinCatchUp>>, TError,{stepId: string}, TContext> => {
+
+const mutationKey = ['redoLinkedinCatchUp'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof redoLinkedinCatchUp>>, {stepId: string}> = (props) => {
+          const {stepId} = props ?? {};
+
+          return  redoLinkedinCatchUp(stepId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RedoLinkedinCatchUpMutationResult = NonNullable<Awaited<ReturnType<typeof redoLinkedinCatchUp>>>
+    
+    export type RedoLinkedinCatchUpMutationError = HTTPValidationError
+
+    /**
+ * @summary Redo Linkedin Catch Up
+ */
+export const useRedoLinkedinCatchUp = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof redoLinkedinCatchUp>>, TError,{stepId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof redoLinkedinCatchUp>>,
+        TError,
+        {stepId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getRedoLinkedinCatchUpMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary Get Contact Linkedin Send
  */
 export const getGetContactLinkedinSendUrl = (contactId: string,) => {
