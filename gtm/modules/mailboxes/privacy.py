@@ -160,6 +160,12 @@ def _from_unsynced(who: ColumnElement) -> ColumnElement:
     return exists(select(literal(1)).select_from(listed).where(listed.c.id == 1, listed.c.user_ids.contains(func.jsonb_build_array(who)))).correlate_except(listed)
 
 
+def unsynced_email(a: Any) -> ColumnElement:
+    """For an activities query: the row was synced from the mailbox of someone on the not-synced list."""
+    meta = _col(a, "metadata")
+    return _from_unsynced(_synced_by(meta)) if meta is not None else false()
+
+
 def _is_email(a: Any) -> ColumnElement:
     """Mail someone could be on: an email with addresses, or one a mailbox logged. One a rep logged by hand, with neither,
     is the team's own note of it, like a call they logged."""
@@ -245,7 +251,7 @@ def email_mapped(a: Any) -> ColumnElement:
     mapped = _mapped(func.lower(func.concat_ws(",", *fields)), _account_of(contact_id, deal_id), contact_id, deal_id)
     # Mail from a mailbox on the not-synced list is never the account's, whoever's address is on it: it was synced before
     # 352 and stays private to the people on it and the mailbox's owner (Rakesh, 5 Nov).
-    return and_(mapped, ~_from_unsynced(_synced_by(meta))) if (meta := _col(a, "metadata")) is not None else mapped
+    return and_(mapped, ~unsynced_email(a))
 
 
 def emails_seen(a: Any, v: Viewer) -> ColumnElement:

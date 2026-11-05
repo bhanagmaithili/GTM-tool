@@ -242,3 +242,37 @@ async def test_first_meetings_leave_out_a_not_synced_persons_calendar(db_session
     ctx = first_meetings.Context(settings=PlanSettings(), tz=UTC, today=datetime.now(UTC).date())
     found = {m.meeting_id for m in await first_meetings.load(db_session, ctx, now - timedelta(days=2))}
     assert theirs in found and mine not in found
+
+
+async def test_counts_previews_who_knows_them_and_the_outreach_tab_follow_the_same_rule(api, db_session):
+    """Verify on 5 Nov, as the prospect's SDR: "Rakesh Vaddadi 50" under Who knows them, 16 from us and 37 from them, an email
+    preview, and Abhishek's Outreach tab all still carried the hidden mail. What's private counts for no one and says nothing."""
+    p = await _people(db_session)
+    now = utc_now_naive()
+    for hours in range(1, 6):
+        await add_activity(db_session, type="email", source="personal_email_sync", created_by_id=p["rakesh"], contact_id=p["dana"], deal_id=p["deal"], email_subject=f"Board thread {hours}",
+                           content="requests revised attendance registers", email_from="dana@acme.example", email_to="rakesh@beacon.test", created_at=now - timedelta(hours=hours),
+                           metadata={"synced_by_user_id": str(p["rakesh"])})  # fmt: skip
+    # Private mail from a mailbox that still syncs: it still counts as before, but what it says is not shown to the team.
+    await add_activity(db_session, contact_id=p["dana"], deal_id=p["deal"], email_subject=INVESTOR, content="Our fund's numbers.", email_from="partner@vc.example", email_to="john@beacon.test",
+                       created_at=now - timedelta(hours=7), **_johns(by=str(p["john"])))  # fmt: skip
+    await add_activity(db_session, contact_id=p["dana"], deal_id=p["deal"], email_subject="Pilot dates", content="Tuesday works.", email_from="dana@acme.example", email_to="john@beacon.test",
+                       created_at=now - timedelta(hours=8), **_johns(by=str(p["john"])))  # fmt: skip
+    await insert_row(db_session, "meetings", title="Scope of Support held", company_id=p["account"], deal_id=p["deal"], status="completed", scheduled_at=now - timedelta(hours=3), manually_linked=False,
+                     created_at=now, updated_at=now, attendees=[{"email": "dana@acme.example"}, {"email": "rakesh@beacon.test"}], external_source="google_calendar",
+                     synced_by_user_id=p["rakesh"], owner_user_id=p["rakesh"])  # fmt: skip
+    await db_session.commit()
+
+    async def get(url: str, who: str = "bhavya") -> str:
+        response = await api.get(url, headers=bearer(token_for(p[who], ROLES[who])))
+        assert response.status_code == 200, url
+        return response.text
+
+    pages = [f"/api/v2/accounts/{p['account']}/engagement", f"/api/v2/prospects/{p['dana']}/engagement", f"/api/v2/deals/{p['deal']}/engagement",
+             f"/api/v2/campaign-timeline?prospect_id={p['dana']}", f"/api/v2/campaign-timeline?account_id={p['account']}"]  # fmt: skip
+    said = " ".join([await get(url) for url in pages])
+    assert "Rakesh" not in said and "Board thread" not in said and "attendance registers" not in said and "Scope of Support" not in said
+    assert INVESTOR not in said and "fund" not in said  # private mail from a mailbox still syncing says nothing either
+    assert "Pilot dates" in said or "Tuesday" in said or '"rep_touches"' in said  # John's shared mail still counts and shows
+    mine = " ".join([await get(url, "rakesh") for url in pages[:1]])
+    assert "Rakesh" not in mine  # his own mail counts for no one's engagement, his included: nothing of it was read
