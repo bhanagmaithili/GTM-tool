@@ -1,0 +1,38 @@
+{
+  "id": "partner-signals",
+  "title": "Sales Navigator signals on your partner accounts",
+  "personas": [
+    "partner"
+  ],
+  "feature": "partnerships",
+  "spec_sections": [
+    "46.8"
+  ],
+  "release": "v4.44-p-signals",
+  "version": "v4.44-p-signals",
+  "duration_min": 1,
+  "sandbox": "partner_my_day_v1",
+  "routes": [
+    "/partners/my-day"
+  ],
+  "summary": "A Sales Navigator signal on an account only Partnerships works comes to its partner AE in My day.",
+  "learned": [
+    "Where partner account signals show up",
+    "Which accounts they come from"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/partners/my-day",
+      "target": "myday-queue",
+      "text": "When Sales Navigator has news about someone at an account you're the partner AE of, and Sales has no owner on it, a task shows up here: \"<Person> at <Account> started a new role. Reach out while it's fresh.\"",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "myday-queue",
+      "text": "Open it to see who it is and what changed, and use it as a reason to reach out. It's one task per account while it's open. If Sales owns the account, its sales owners get it instead.",
+      "action": "next"
+    }
+  ]
+}

@@ -140,7 +140,7 @@ class Calibration(BaseModel):
     payload: Any = None
 
 
-OwnerState = Literal["not_in_crm", "no_owner", "no_ae", "ae_left", "has_ae"]
+OwnerState = Literal["not_in_crm", "no_owner", "no_ae", "ae_left", "has_ae", "partner_ae"]
 
 
 class TriageRow(BaseModel):
@@ -165,7 +165,7 @@ class TriageRow(BaseModel):
     suggested_ae: PersonRef | None = Field(None, description="Waiting rows only: the account's own AE, or who'd get it from the backlog.")
     suggested_sdr: PersonRef | None = None
     owner_state: OwnerState | None = Field(
-        None, description="Waiting rows: not_in_crm (no account matches), no_owner, no_ae (an SDR only), ae_left (its AE was deactivated), has_ae (the re-match will send it on)."
+        None, description="Waiting rows: not_in_crm (no account matches), no_owner, no_ae (an SDR only), ae_left (its AE was deactivated), has_ae (the re-match will send it on), partner_ae (only Partnerships works it: the re-match sends it to its partner AE)."
     )
     sdr_left: bool = Field(False, description="The account's SDR was deactivated: the SDR slot needs someone too.")
 

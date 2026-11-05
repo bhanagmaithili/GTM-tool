@@ -75,7 +75,7 @@ async def take_in(session: AsyncSession, user_id: uuid.UUID, body: SignalsBody, 
         account = None
         if hit is None and watch is None:
             # Any account we have: one with an AE goes to its AE and SDR. One with no AE waits on the list with its account named, for
-            # Annie to assign one (Rakesh, 5 Nov); an SDR it has still gets the My day nudge.
+            # Annie to assign one (Rakesh, 5 Nov); an SDR it has still gets the My day nudge. One only Partnerships works goes to its partner AE.
             accounts = accounts or await load_accounts(session)
             account = accounts.find(company_url=signal.company_url, name=signal.company)
             if account is not None and await excluded_companies(session, {account.id}):
@@ -83,7 +83,8 @@ async def take_in(session: AsyncSession, user_id: uuid.UUID, body: SignalsBody, 
                 continue
         domain = (hit.domain if hit else None) or (watch.domain if watch else None) or (account.domain if account else None)
         company_id = hit.company_id if hit else (watch.company_id if watch else None) or (account.id if account else None)
-        triage = None if hit is not None or watch is not None or (account is not None and account.has_ae) else "unmatched"
+        # An account only Partnerships works goes to its partner AE (Rakesh, 5 Nov).
+        triage = None if hit is not None or watch is not None or (account is not None and (account.has_ae or account.partner_ae)) else "unmatched"
         signal_type = signal.type if signal.type in SIGNAL_TYPES else "other"
         detail = clip(signal.detail, 4000) or clip(signal.headline, 4000)
         strength = strength_of(signal_type, " ".join(part for part in (signal.detail, signal.headline) if part))

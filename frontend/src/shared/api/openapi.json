@@ -50730,7 +50730,8 @@
                   "no_owner",
                   "no_ae",
                   "ae_left",
-                  "has_ae"
+                  "has_ae",
+                  "partner_ae"
                 ],
                 "type": "string"
               },
@@ -50738,7 +50739,7 @@
                 "type": "null"
               }
             ],
-            "description": "Waiting rows: not_in_crm (no account matches), no_owner, no_ae (an SDR only), ae_left (its AE was deactivated), has_ae (the re-match will send it on).",
+            "description": "Waiting rows: not_in_crm (no account matches), no_owner, no_ae (an SDR only), ae_left (its AE was deactivated), has_ae (the re-match will send it on), partner_ae (only Partnerships works it: the re-match sends it to its partner AE).",
             "title": "Owner State"
           },
           "person": {

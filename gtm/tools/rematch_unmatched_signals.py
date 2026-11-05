@@ -12,6 +12,8 @@ Which: every signal still in Unmatched. Each comes out as one of:
                  Annie to assign a new AE, with one suggested; a SDR still on it is nudged as below.
   needs an AE    an account with an SDR but no AE (Rakesh, 5 Nov). --apply puts it on the account and it stays on the list for Annie to
                  assign an AE; one from the last 7 days still nudges the SDR in My day.
+  to partner owner  an account only Partnerships works: no sales AE or SDR, and an active partner AE (Rakesh, 5 Nov). --apply puts
+                 it on the account and off the list; one captured in the last 7 days nudges the partner AE in Partnerships' My day.
   no owner       an account nobody owns. --apply puts it on the account; it stays on the list, for Rakesh and Annie to assign.
   not in the CRM no account by domain or name. Left as is.
   shared name    two live accounts share its domain or name, so it's left for a person rather than guessed.
@@ -52,8 +54,9 @@ from gtm.platform.types import utc_now_naive
 
 _s = IntentSignalRecord
 TO_OWNERS, AE_LEFT, NEEDS_AE, NO_OWNER = "to owners", "AE has left (stays for Annie)", "needs an AE (stays for Annie)", "no owner"
+TO_PARTNER = "to partner owner"
 NOT_IN_CRM, SHARED, DO_NOT_TARGET, GONE_LINK = "not in the CRM", "shared name", "do not target", "linked to an account that's gone"
-ON_ACCOUNT = (TO_OWNERS, AE_LEFT, NEEDS_AE, NO_OWNER)
+ON_ACCOUNT = (TO_OWNERS, TO_PARTNER, AE_LEFT, NEEDS_AE, NO_OWNER)
 
 
 @dataclass
@@ -65,6 +68,7 @@ class Match:
     account: str = ""
     ae: str = ""
     sdr: str = ""
+    partner_ae: Any = None
     by_name: bool = False
     linked: bool = False
 
@@ -96,18 +100,19 @@ async def find(session: Any, links: dict[str, uuid.UUID] | None = None, only: se
             shared = _shared(signal, shared_domains, shared_names)
             found.append(Match(signal.id, company, SHARED if shared else NOT_IN_CRM))
             continue
-        outcome = TO_OWNERS if hit.has_ae else AE_LEFT if hit.ae_left else NEEDS_AE if hit.owned else NO_OWNER
-        found.append(Match(signal.id, company, outcome, hit.id, by_name=hit.by_name and not linked_to, linked=bool(linked_to)))
+        outcome = TO_OWNERS if hit.has_ae else AE_LEFT if hit.ae_left else NEEDS_AE if hit.owned else TO_PARTNER if hit.partner_ae else NO_OWNER
+        found.append(Match(signal.id, company, outcome, hit.id, by_name=hit.by_name and not linked_to, linked=bool(linked_to), partner_ae=hit.partner_ae))
     ids = {item.account_id for item in found if item.account_id and item.outcome != GONE_LINK}
     excluded = await excluded_companies(session, ids)
     rows = {row.id: row for row in (await session.execute(select(AccountRecord.id, AccountRecord.name, AccountRecord.assigned_to_id, AccountRecord.sdr_id).where(AccountRecord.id.in_(ids)))).all()} if ids else {}
-    names = dict((await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_({who for row in rows.values() for who in (row.assigned_to_id, row.sdr_id) if who})))).tuples().all()) if rows else {}
+    people = {who for row in rows.values() for who in (row.assigned_to_id, row.sdr_id) if who} | {item.partner_ae for item in found if item.partner_ae}
+    names = dict((await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_(people)))).tuples().all()) if people else {}
     for item in found:
         if item.account_id in excluded:
             item.outcome = DO_NOT_TARGET
         if item.account_id in rows:
             row = rows[item.account_id]
-            item.account, item.ae, item.sdr = row.name, names.get(row.assigned_to_id, "Someone"), names.get(row.sdr_id, "Someone")
+            item.account, item.ae, item.sdr = row.name, names.get(row.assigned_to_id or item.partner_ae, "Someone"), names.get(row.sdr_id, "Someone")
     return found
 
 
@@ -146,10 +151,11 @@ def _remember(account: AccountRecord, names: set[str]) -> None:
 def report(found: list[Match], *, applied: bool) -> list[str]:
     counts = Counter(item.outcome for item in found)
     owned = [item for item in found if item.outcome == TO_OWNERS]
+    partner = [item for item in found if item.outcome == TO_PARTNER]
     ae_left = [item for item in found if item.outcome == AE_LEFT]
     needs_ae = [item for item in found if item.outcome == NEEDS_AE]
     unowned = [item for item in found if item.outcome == NO_OWNER]
-    placed = owned + ae_left + needs_ae + unowned
+    placed = owned + partner + ae_left + needs_ae + unowned
     # One per name as matching sees it ("Coupa" and "Coupa Software" are the same).
     first: dict[tuple[str, str], tuple[str, str]] = {}
     for item in sorted(found, key=lambda item: item.company):
@@ -158,12 +164,14 @@ def report(found: list[Match], *, applied: bool) -> list[str]:
     named = sorted(first.values())
     lines = [
         f"Signals waiting in Unmatched ({'applied' if applied else 'dry run, nothing changed'}): {len(found)}",
-        *(f"  {outcome}: {counts[outcome]}" for outcome in (TO_OWNERS, AE_LEFT, NEEDS_AE, NO_OWNER, NOT_IN_CRM, SHARED, DO_NOT_TARGET, GONE_LINK)),
+        *(f"  {outcome}: {counts[outcome]}" for outcome in (TO_OWNERS, TO_PARTNER, AE_LEFT, NEEDS_AE, NO_OWNER, NOT_IN_CRM, SHARED, DO_NOT_TARGET, GONE_LINK)),
         f"  By a confirmed link: {sum(item.linked for item in found)}, alternative names {'saved' if applied else 'to save'}: {len(named)}",
         *(f"    {company} → {account}" for company, account in named),
         f"  By name only (no domain), of every one placed on an account: {sum(item.by_name for item in placed)} of {len(placed)}",
         "  To owners, by AE:",
         *(f"    {ae}: {count}" for ae, count in sorted(Counter(item.ae for item in owned).items())),
+        "  To partner owner, by partner AE (Partnerships' My day):",
+        *(f"    {ae}: {account}, {count} signal{'s' if count != 1 else ''}" for (ae, account), count in sorted(Counter((item.ae, item.account) for item in partner).items())),
         "  AE has left, by account (Annie assigns a new AE):",
         *(f"    {account} (was {ae}): {count} signal{'s' if count != 1 else ''}" for (account, ae), count in sorted(Counter((item.account, item.ae) for item in ae_left).items())),
         "  Needs an AE, by account (its SDR is nudged; Annie assigns the AE):",

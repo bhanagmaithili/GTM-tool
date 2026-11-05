@@ -25,5 +25,9 @@ RETRY_AFTER_DAYS = 2
 COUNTED_SAVES = ("saved", "saved_no_list")
 UNMATCHED_KEEP_DAYS = 30
 
+# A Sales Navigator signal on an account only Partnerships works, left for its partner AE in My day. One of the tasks "for a person", so
+# it lists whatever ENABLE_SYSTEM_TASKS says (off in production); Sales' signals reach reps through Engage on LinkedIn instead.
+PARTNER_SIGNAL_ACTION = "partner_signal"
+
 DEFAULT_SALESNAV: dict[str, object] = {"enabled": True, "save_cap": 50, "max_alert_pages": 3, "list_name": "Beacon Watch", "min_delay_s": 20, "max_delay_s": 45}
 MAX_CALIBRATION_BYTES = 1_000_000

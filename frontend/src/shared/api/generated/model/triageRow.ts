@@ -35,7 +35,7 @@ export interface TriageRow {
   domain?: TriageRowDomain;
   id: string;
   monitor?: TriageRowMonitor;
-  /** Waiting rows: not_in_crm (no account matches), no_owner, no_ae (an SDR only), ae_left (its AE was deactivated), has_ae (the re-match will send it on). */
+  /** Waiting rows: not_in_crm (no account matches), no_owner, no_ae (an SDR only), ae_left (its AE was deactivated), has_ae (the re-match will send it on), partner_ae (only Partnerships works it: the re-match sends it to its partner AE). */
   owner_state?: TriageRowOwnerState;
   person?: TriageRowPerson;
   person_url?: TriageRowPersonUrl;
