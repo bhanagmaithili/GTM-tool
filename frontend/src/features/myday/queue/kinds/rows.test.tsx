@@ -137,6 +137,19 @@ describe("deals", () => {
   });
 });
 
+describe("move a deal after its demo", () => {
+  const source = { deal_id: "d4", deal_name: "Acme - Beacon", meeting_id: "m4", held_at: "2026-11-04T17:00:00Z", stage: "demo_scheduled", stage_label: "Demo scheduled", to_stage: "demo_done", to_stage_label: "Demo done" };
+
+  it("asks to move it, and Move opens the usual stage move", () => {
+    const openMove = vi.fn();
+    show({ kind: "move_ask", source } as never, ctx({ openMove }));
+    expect(screen.getByText("Move Acme - Beacon to Demo done?")).toBeInTheDocument();
+    expect(screen.getByText(/^Demo held .* · still in Demo scheduled$/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Move" }));
+    expect(openMove).toHaveBeenCalledWith("d4", "demo_done");
+  });
+});
+
 describe("campaign steps", () => {
   const step = (type: string) => ({ id: "t1", title: "Step", status: "open", kind: "sequence", due_at: "2026-11-02T20:00:00Z", prospect: person, record: null, recommended_action: null, can_manage: true, step: { type, number: 2, total: 10, sequence_id: "s1", sequence_name: "Beacon 19-day", linkedin_category: null } });
 

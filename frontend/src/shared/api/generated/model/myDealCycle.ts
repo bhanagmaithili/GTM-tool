@@ -9,6 +9,7 @@ import type { MyDeal } from './myDeal';
 import type { MyDecision } from './myDecision';
 import type { MyMeddpicc } from './myMeddpicc';
 import type { MyMissingNotes } from './myMissingNotes';
+import type { MyMoveAsk } from './myMoveAsk';
 
 export interface MyDealCycle {
   briefs: MyMeeting[];
@@ -16,4 +17,5 @@ export interface MyDealCycle {
   decisions: MyDecision[];
   meddpicc: MyMeddpicc[];
   missing_notes: MyMissingNotes[];
+  to_move?: MyMoveAsk[];
 }

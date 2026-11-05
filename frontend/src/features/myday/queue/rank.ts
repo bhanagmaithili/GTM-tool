@@ -20,6 +20,7 @@ const BY_KIND: Record<QueueKind, Bucket> = {
   link_account: 3,
   new_lead: 3,
   meddpicc: 3,
+  move_ask: 3,
   campaign_steps: 4,
   backlog: 4,
   agency: 4,

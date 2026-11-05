@@ -1871,6 +1871,7 @@ export * from './myMeetingHighlights';
 export * from './myMeetingTitle';
 export * from './myMissingNotes';
 export * from './myMissingNotesTitle';
+export * from './myMoveAsk';
 export * from './myScorecardParams';
 export * from './namedCount';
 export * from './neverLogCreate';

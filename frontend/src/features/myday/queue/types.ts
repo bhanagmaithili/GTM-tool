@@ -9,6 +9,7 @@ import type {
   InboxItem,
   Meeting,
   MyMeddpicc,
+  MyMoveAsk,
   MyMissingNotes,
   NewLead,
   Reply,
@@ -91,6 +92,7 @@ interface Sources {
   cooling: DealRow;
   close_date: CloseDate;
   meddpicc: MyMeddpicc;
+  move_ask: MyMoveAsk;
   inbox: InboxItem;
 }
 

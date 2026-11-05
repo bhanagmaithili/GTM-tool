@@ -65,6 +65,7 @@ export function MyDayPage() {
   const canAct = isMe && !me?.view_only;
   const [morningHour] = usePreference("tasks.morning_hour", 9);
   const [closeDatesSnoozed, snoozeCloseDates] = usePreference<string | null>("myday.close_dates_snoozed", null);
+  const [moveAsksSkipped, skipMoveAsks] = usePreference<string[]>("myday.move_asks_skipped", []);
   const [openId, setOpenId] = useState<string | null>(null);
   const [newTask, setNewTask] = useState(false);
   const [stepping, setStepping] = useState<TaskItem[] | null>(null);
@@ -79,6 +80,8 @@ export function MyDayPage() {
     onOpenTask: (task) => setOpenId(task.id),
     onOpenSteps: setStepping,
     onSkipCloseDates: () => snoozeCloseDates(weekOf(now)),
+    // The latest few are plenty: a meeting whose deal has moved since never comes back.
+    onSkipMoveAsk: (meetingId) => skipMoveAsks([meetingId, ...moveAsksSkipped].slice(0, 50)),
   });
   const d = day.data;
 
@@ -86,12 +89,12 @@ export function MyDayPage() {
     () =>
       d
         ? buildQueue(
-            { day: d, needsYou: data.needsYou, cycle: data.cycle, alerts: data.alerts, review: data.review, reviewer: data.reviewerCounts, dayReview: data.dayReview, prospectsToReview: data.prospectsToReview, closeDatesSnoozed: isMe && closeDatesSnoozed === weekOf(now) },
+            { day: d, needsYou: data.needsYou, cycle: data.cycle, alerts: data.alerts, review: data.review, reviewer: data.reviewerCounts, dayReview: data.dayReview, prospectsToReview: data.prospectsToReview, closeDatesSnoozed: isMe && closeDatesSnoozed === weekOf(now), moveAsksSkipped: isMe ? moveAsksSkipped : [] },
             persona,
             now,
           )
         : [],
-    [d, data.needsYou, data.cycle, data.alerts, data.review, data.reviewerCounts, data.dayReview, data.prospectsToReview, closeDatesSnoozed, isMe, persona, now],
+    [d, data.needsYou, data.cycle, data.alerts, data.review, data.reviewerCounts, data.dayReview, data.prospectsToReview, closeDatesSnoozed, moveAsksSkipped, isMe, persona, now],
   );
   const state = useMemo(() => (d ? nowState(d, data.cycle, groupQueue(items), now) : null), [d, data.cycle, items, now]);
   const listed = useMemo(() => (state ? items.filter((item) => !shownByNow(state)(item.id)) : items), [items, state]);
