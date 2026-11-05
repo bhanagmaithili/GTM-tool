@@ -8,7 +8,7 @@ import { useNow } from "@/shared/lib/useNow";
 import { theirClock } from "@/shared/lib/zones";
 import { Badge, Tag, Tooltip } from "@/shared/ui";
 import { DraftPanel } from "./DraftPanel";
-import { clockTime, goesOut } from "./goesOut";
+import { clockTime, goesOut, plannedWhen } from "./goesOut";
 
 const ICON: Record<string, typeof Mail> = { email: Mail, reply_email: Mail, linkedin_connect: Linkedin, linkedin_message: Linkedin, reply_linkedin: Linkedin, call_task: Phone };
 const WATCHTOWER_TONE: Record<string, "neutral" | "info" | "success" | "danger"> = { Waiting: "neutral", Sent: "info", Accepted: "success", Failed: "danger" };
@@ -18,7 +18,7 @@ function whenText(card: DraftCard, now: Date): string | null {
   if (card.delivery_state === "needs_you") return "Needs you";
   if (card.delivery_state === "retrying" && card.next_attempt_at) return `Retrying at ${clockTime(card.next_attempt_at, now)}`;
   if (card.capacity_wait && !card.scheduled_for) return "Waiting for its inbox";
-  if (card.watchtower === "Waiting") return card.watchtower_planned_at ? `Watchtower sends it about ${clockTime(card.watchtower_planned_at, now)} (your time)` : null;
+  if (card.watchtower === "Waiting") return card.watchtower_planned_at ? plannedWhen(card.watchtower_planned_at, now) : null;
   if (card.status === "approved" || card.status === "scheduled") return card.scheduled_for && (card.status === "scheduled" || card.capacity_wait) ? goesOut(card.scheduled_for, now) : "Approved";
   return card.due_at ? `Due ${formatDateTime(card.due_at)}` : null;
 }
@@ -48,11 +48,13 @@ export function DraftRow({ card, open, focused = false, selected, readOnly, onTo
   useEffect(() => {
     if (focused) row.current?.scrollIntoView?.({ block: "start" });
   }, [focused]);
-  const canTick = !readOnly && card.status === "draft" && card.channel !== "call_task" && card.opened && !card.drafting && card.body !== null;
+  // A step held for Not a fit or a rejected person can't be approved, alone or together (4 Nov 2026).
+  const fitHeld = card.reason_code === "not_a_fit";
+  const canTick = !readOnly && card.status === "draft" && !fitHeld && card.channel !== "call_task" && card.opened && !card.drafting && card.body !== null;
   return (
     <li ref={row}>
       <div className={cn("flex items-center gap-2 px-3 py-2.5", open && "bg-surface-overlay")}>
-        {!readOnly && card.status === "draft" && card.channel !== "call_task" ? (
+        {!readOnly && card.status === "draft" && !fitHeld && card.channel !== "call_task" ? (
           <Tooltip content={card.opened ? "Select to approve together" : "Open it first"}>
             <input type="checkbox" aria-label={`Select ${card.contact.name}`} className="size-3.5 shrink-0 accent-accent" checked={selected} disabled={!canTick} onChange={(event) => onTick(event.target.checked)} />
           </Tooltip>

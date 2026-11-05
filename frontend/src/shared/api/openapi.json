@@ -12915,6 +12915,18 @@
             ],
             "title": "Account"
           },
+          "account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
+          },
           "at": {
             "anyOf": [
               {
@@ -12978,6 +12990,19 @@
               }
             ],
             "title": "Email"
+          },
+          "enrollment_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its campaign, for Pause.",
+            "title": "Enrollment Id"
           },
           "from_go_live": {
             "default": false,

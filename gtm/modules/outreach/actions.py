@@ -146,7 +146,8 @@ async def edit(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, body: D
 async def approve(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, now: datetime) -> DraftCard:
     draft, _ = await _draft(session, actor, draft_id)
     await linkedin_settings.stop_if_out_of_date(session, actor.user_id)
-    if reason := _approvable(draft, await session.get(ProspectRecord, draft.contact_id)) or await _reads_right(session, draft, now):
+    # Not a fit or rejected (fit_hold): nothing goes to them, so it isn't approved at all. Pause or end the campaign instead.
+    if reason := await fit_hold.note_of(session, draft.enrollment_id) or _approvable(draft, await session.get(ProspectRecord, draft.contact_id)) or await _reads_right(session, draft, now):
         raise Unprocessable(reason)
     await _approve(session, actor, draft, now)
     card = await _card(session, draft)
@@ -163,7 +164,7 @@ async def bulk_approve(session: AsyncSession, actor: Actor, body: BulkApprove, n
     approved = 0
     skipped = []
     for draft in drafts:
-        reason = "Open it first." if draft.opened_at is None else _approvable(draft, await session.get(ProspectRecord, draft.contact_id)) or await _reads_right(session, draft, now)
+        reason = "Open it first." if draft.opened_at is None else await fit_hold.note_of(session, draft.enrollment_id) or _approvable(draft, await session.get(ProspectRecord, draft.contact_id)) or await _reads_right(session, draft, now)
         if reason:
             skipped.append(BulkSkipped(id=draft.id, reason=reason))
             continue
@@ -285,6 +286,8 @@ async def send_linkedin_by_hand(session: AsyncSession, actor: Actor, draft_id: u
     contact = await session.get(ProspectRecord, draft.contact_id)
     if contact is None or not (contact.linkedin_url or "").strip():
         raise Unprocessable("They have no LinkedIn profile on file. Add it to their record first.")
+    if note := await fit_hold.note_of(session, draft.enrollment_id):
+        raise Unprocessable(note)  # Not a fit or rejected: nothing goes to them, by hand either.
     if draft.status == "draft":
         if why := _approvable(draft, contact):
             raise Unprocessable(why)

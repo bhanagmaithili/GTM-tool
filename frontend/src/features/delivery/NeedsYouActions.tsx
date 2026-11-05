@@ -21,7 +21,7 @@ export interface NeedsYouStep {
 
 // When the words are the problem, they can change them before it goes again.
 const WORDS_PROBLEM = new Set(["note_too_long", "note_limit"]);
-// A Not a fit account or a rejected person: nothing goes to them, by hand either, so it's Skip (or end the campaign).
+// A Not a fit account or a rejected person: nothing goes to them, by hand either, so it's Pause (or end the campaign). No Skip (Rakesh, 4 Nov).
 const NOT_TO_SEND = "not_a_fit";
 
 /** Retry, Do it by hand or Skip (spec 40.6). Retry and by hand are sending, so an out-of-date Watchtower stops them. */
@@ -74,7 +74,7 @@ export function NeedsYouActions({ step, onDone, skip = true }: { step: NeedsYouS
           </Button>
         </>
       )}
-      {skip ? (
+      {skip && !held ? (
         <Button size="sm" variant="ghost" disabled={busy} onClick={() => void act(() => (task ? skipOutreachTask(step.id) : skipOutreachStep(step.id)), "It wasn't skipped")}>
           <SkipForward aria-hidden className="size-3.5" /> Skip
         </Button>

@@ -46,9 +46,9 @@
           "opened": true,
           "due_at": "2026-11-02T15:00:00Z",
           "approved_at": "2026-11-02T14:00:00Z",
-          "hold_reason": "Not sent: Acme Payroll is marked Not a fit. Skip the step or end the campaign.",
+          "hold_reason": "Not sent: Acme Payroll is marked Not a fit. Pause the account, or end the campaign.",
           "delivery_state": "needs_you",
-          "delivery_reason": "Not sent: Acme Payroll is marked Not a fit. Skip the step or end the campaign.",
+          "delivery_reason": "Not sent: Acme Payroll is marked Not a fit. Pause the account, or end the campaign.",
           "reason_code": "not_a_fit"
         }
       ],

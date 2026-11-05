@@ -10,6 +10,7 @@ import { useNow } from "@/shared/lib/useNow";
 import { Button, Segmented, Tag } from "@/shared/ui";
 import { deliveryLine, STATE_COLORS, STATE_LABELS } from "./deliveryWords";
 import { TheirTime } from "@/features/reach/TheirTime";
+import { PauseCampaignButton } from "@/features/outreach/PauseCampaignButton";
 import { NeedsYouActions } from "./NeedsYouActions";
 import { useSendNow } from "./useSendNow";
 
@@ -41,6 +42,12 @@ function Row({ item, now, onDone }: { item: DeliveryItem; now: Date; onDone: () 
       {item.state === "needs_you" ? (
         <div className="flex flex-wrap items-center gap-1.5">
           <NeedsYouActions step={item} onDone={onDone} />
+          {item.reason_code === "not_a_fit" && item.enrollment_id ? (
+            <>
+              <PauseCampaignButton enrollmentId={item.enrollment_id} name={item.name} account={item.account_id ? { id: item.account_id, name: item.account ?? "the account" } : undefined} onChanged={onDone} />
+              {item.account_id ? <PauseCampaignButton enrollmentId={item.enrollment_id} name={item.name} account={{ id: item.account_id, name: item.account ?? "the account" }} scope="account" onChanged={onDone} /> : null}
+            </>
+          ) : null}
         </div>
       ) : null}
       {waiting ? (

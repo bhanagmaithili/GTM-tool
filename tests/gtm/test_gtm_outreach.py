@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 import uuid
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 from typing import Any
 
 import pytest
@@ -529,15 +529,17 @@ async def test_a_draft_a_rep_edited_isnt_overwritten_unless_they_asked(db_sessio
 
 async def test_when_studio_fails_the_card_says_so_and_a_rep_can_write_their_own(db_session, studio):
     rep, contact, draft = await drafter_scene(db_session)
-    await drafter.plan(db_session, soon(), allowed=True)
-    await runs.tick(db_session, studio, soon())
+    # Mid-morning in the workspace's time zone (UTC 17:00), never past the nightly batch hour, whenever the test runs (it flaked near 5 PM PST).
+    at = datetime.combine(soon().date(), time(17))
+    await drafter.plan(db_session, at, allowed=True)
+    await runs.tick(db_session, studio, at)
     await db_session.refresh(draft)
     run = await db_session.get(StudioRunRecord, draft.drafting_run_id)
     studio.finish(run.execution_id, {}, status="failed")
-    await runs.tick(db_session, studio, soon() + timedelta(minutes=1))
+    await runs.tick(db_session, studio, at + timedelta(minutes=1))
     await db_session.refresh(draft)
     assert draft.error and draft.drafting_run_id is None and draft.body is None
-    assert await drafter.plan(db_session, soon() + timedelta(minutes=2), allowed=True) == 0  # Not again until tonight.
+    assert await drafter.plan(db_session, at + timedelta(minutes=2), allowed=True) == 0  # Not again until tonight.
     card = await actions.edit(db_session, rep, draft.id, DraftEdit(subject="Mine", body="My own"), now())
     assert card.error is None and card.edited is True
 

@@ -25,7 +25,9 @@ from gtm.modules.sequences.models import EnrollmentRecord, RunRecord
 
 CODE = "not_a_fit"
 REJECTED = "rejected"
-NOTE_START, NOTE_END = "Not sent: ", " Skip the step or end the campaign."
+NOTE_START, NOTE_END = "Not sent: ", " Pause the account, or end the campaign."
+# What the note said before Rakesh's no-Skip rule (4 Nov 2026). Held steps still carry it, so it's read in today's words.
+LEGACY_END = " Skip the step or end the campaign."
 ACCOUNT_NOTE = NOTE_START + "{account} is marked Not a fit." + NOTE_END
 PERSON_NOTE = NOTE_START + "this person was rejected." + NOTE_END
 _d, _e, _t = OutreachDraftRecord, EnrollmentRecord, delivery.tasks
@@ -40,9 +42,14 @@ def note_for(contact: Any, account: Any) -> str | None:
     return None
 
 
+def current(note: str | None) -> str | None:
+    """A stored note in today's words: one held before the no-Skip rule says Pause, as the card does."""
+    return note[: -len(LEGACY_END)] + NOTE_END if note and note.startswith(NOTE_START) and note.endswith(LEGACY_END) else note
+
+
 def reason(note: str) -> str:
     """The note without what to do about a step, for a campaign that hasn't started: "Acme is marked Not a fit." """
-    words = note.removeprefix(NOTE_START).removesuffix(NOTE_END)
+    words = note.removeprefix(NOTE_START).removesuffix(NOTE_END).removesuffix(LEGACY_END)
     return words[:1].upper() + words[1:]
 
 

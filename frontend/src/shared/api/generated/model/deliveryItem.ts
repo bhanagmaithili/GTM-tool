@@ -5,9 +5,11 @@
  * OpenAPI spec version: 2
  */
 import type { DeliveryItemAccount } from './deliveryItemAccount';
+import type { DeliveryItemAccountId } from './deliveryItemAccountId';
 import type { DeliveryItemAt } from './deliveryItemAt';
 import type { DeliveryItemBody } from './deliveryItemBody';
 import type { DeliveryItemEmail } from './deliveryItemEmail';
+import type { DeliveryItemEnrollmentId } from './deliveryItemEnrollmentId';
 import type { DeliveryItemInboxEmail } from './deliveryItemInboxEmail';
 import type { DeliveryItemKind } from './deliveryItemKind';
 import type { DeliveryItemLinkedinUrl } from './deliveryItemLinkedinUrl';
@@ -19,6 +21,7 @@ import type { DeliveryItemTimezone } from './deliveryItemTimezone';
 
 export interface DeliveryItem {
   account: DeliveryItemAccount;
+  account_id?: DeliveryItemAccountId;
   /** When it went, or when it's due to. */
   at: DeliveryItemAt;
   attempt?: number;
@@ -30,6 +33,8 @@ export interface DeliveryItem {
   /** It's been waiting on them since before today. */
   earlier?: boolean;
   email?: DeliveryItemEmail;
+  /** Its campaign, for Pause. */
+  enrollment_id?: DeliveryItemEnrollmentId;
   /** Part of the one-time group of what go-live day left for this rep. */
   from_go_live?: boolean;
   id: string;

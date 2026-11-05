@@ -49,7 +49,9 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
   const [body, setBody] = useState(card.body ?? "");
   const [busy, setBusy] = useState(false);
   const [notFit, setNotFit] = useState(false);
-  const editable = !readOnly && card.status === "draft" && card.channel !== "call_task" && !card.drafting;
+  // Not a fit account or a rejected person (fit_hold): nothing can go, so only Pause is offered. Approving one used to hold it again at once.
+  const fitHeld = card.status === "held" || card.reason_code === "not_a_fit";
+  const editable = !readOnly && card.status === "draft" && !fitHeld && card.channel !== "call_task" && !card.drafting;
   const dirty = subject !== (card.subject ?? "") || body !== (card.body ?? "");
   // What's typed but not saved yet is checked when it's saved, and again by the server at Approve.
   const held = !dirty && Boolean(card.message_check?.stops.length);
@@ -141,7 +143,7 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
         {card.status === "held" && card.hold_reason ? <p className="text-xs break-words text-warning">{card.hold_reason}</p> : null}
         {card.drafting ? <p className="text-sm text-fg-muted">Studio's writing this. It appears here when it's done.</p> : null}
         {card.channel === "call_task" ? (
-          !readOnly && card.status === "draft" ? (
+          !readOnly && card.status === "draft" && !fitHeld ? (
             <div>
               <Button size="sm" variant="primary" data-tour="draft-call" onClick={onCall}>
                 <Phone aria-hidden className="size-3.5" /> Call
@@ -270,7 +272,7 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
             ) : null}
             {card.status !== "sent" ? <PauseCampaignButton enrollmentId={card.enrollment_id} name={card.contact.name} account={card.account ? { id: card.account.id, name: card.account.name } : undefined} disabled={busy} onChanged={onDone} /> : null}
             {/* Rakesh, 4 Nov: no Skip or Discard on a card. Clear and Regenerate change the words; Pause and Mark not fit go to Annie. */}
-            {card.status === "draft" ? (
+            {card.status === "draft" && !fitHeld ? (
               <>
                 {isLinkedIn(card.channel) && verifyMarkSent ? <MarkSentChecked draftId={card.id} disabled={busy} onDone={onDone} /> : card.channel === "linkedin_connect" && watchtowerOn ? <MarkConnectSent draftId={card.id} disabled={busy} onDone={onDone} /> : null}
                 <Button size="sm" variant="ghost" disabled={busy} data-tour="draft-not-fit" onClick={() => setNotFit(true)}>

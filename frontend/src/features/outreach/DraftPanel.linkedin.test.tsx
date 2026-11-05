@@ -6,6 +6,7 @@ import type { DraftCard } from "@/shared/api/generated/model";
 import { TooltipProvider } from "@/shared/ui";
 import { DraftPanel } from "./DraftPanel";
 import { DraftRow } from "./DraftRow";
+import { plannedWhen } from "./goesOut";
 
 const api = vi.hoisted(() => ({ open: vi.fn(), edit: vi.fn(), byHand: vi.fn(), unapprove: vi.fn(), regenerate: vi.fn(), tone: vi.fn() }));
 
@@ -85,6 +86,14 @@ describe("LinkedIn cards on Review & send", () => {
     expect(api.unapprove.mock.invocationCallOrder[0]).toBeLessThan(api.regenerate.mock.invocationCallOrder[0]);
   });
 
+  it("a step held for Not a fit offers no Approve, Send manually or Mark not fit (4 Nov 2026)", () => {
+    show(card({ reason_code: "not_a_fit", delivery_state: "needs_you", delivery_reason: "Not sent: Fitch is marked Not a fit. Pause the account, or end the campaign." }));
+    expect(screen.queryByRole("button", { name: /Approve/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Send manually/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Mark not fit/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Skip/ })).toBeNull();
+  });
+
   it("Clear empties the message box and saves it, so a request can go with no note", async () => {
     show(card());
     fireEvent.click(screen.getByRole("button", { name: /Clear/ }));
@@ -107,13 +116,25 @@ describe("a row waiting for Watchtower", () => {
     );
 
   it("shows when Watchtower plans to send it", () => {
-    row(waiting({ watchtower_planned_at: "2026-11-03T15:00:00Z" }));
-    expect(screen.getByText(/Watchtower sends it about/)).toBeInTheDocument();
+    const tomorrow = new Date(Date.now() + 86_400_000);
+    // Tomorrow, 15:00 UTC: 10:00 in New York, inside their hours whenever this runs.
+    row(waiting({ watchtower_planned_at: new Date(Date.UTC(tomorrow.getUTCFullYear(), tomorrow.getUTCMonth(), tomorrow.getUTCDate(), 15)).toISOString() }));
+    expect(screen.getByText(/Watchtower sends it (today|tomorrow|\w{3},? \d+ \w{3}|\w{3} \d+ \w{3}), about .* \(your time\)/)).toBeInTheDocument();
     expect(screen.queryByText("After their hours")).toBeNull(); // 10:00 in New York.
   });
 
   it("flags a planned time after their working hours", () => {
     row(waiting({ watchtower_planned_at: "2026-11-04T01:00:00Z" })); // 20:00 in New York.
     expect(screen.getByText("After their hours")).toBeInTheDocument();
+  });
+});
+
+describe("Watchtower's planned time", () => {
+  const now = new Date(2026, 10, 4, 17, 5);
+  it("always says the day, never a bare time already past today", () => {
+    expect(plannedWhen(new Date(2026, 10, 4, 18, 30).toISOString(), now)).toMatch(/^Watchtower sends it today, about 6:30 pm/);
+    expect(plannedWhen(new Date(2026, 10, 5, 12, 19).toISOString(), now)).toMatch(/^Watchtower sends it tomorrow, about 12:19 pm \(your time\)$/);
+    expect(plannedWhen(new Date(2026, 10, 9, 9, 0).toISOString(), now)).not.toMatch(/today|tomorrow/);
+    expect(plannedWhen(new Date(2026, 10, 4, 12, 19).toISOString(), now)).toBe("Watchtower sends it as soon as your LinkedIn tab is open");
   });
 });

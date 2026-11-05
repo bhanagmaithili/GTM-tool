@@ -10,8 +10,8 @@
   "spec_sections": [
     "51"
   ],
-  "release": "v4.31-fit-hold",
-  "version": "v4.31-fit-hold",
+  "release": "v4.37-held",
+  "version": "v4.37-held",
   "duration_min": 1,
   "sandbox": "not_a_fit_hold_v1",
   "routes": [
@@ -20,7 +20,7 @@
   "summary": "When an account is marked Not a fit, or a person is rejected, their campaign steps are held, not sent. You close them from Needs you.",
   "learned": [
     "Why a step is held",
-    "Skip it or end the campaign",
+    "Pause the account, or end the campaign",
     "What undoing Not a fit does"
   ],
   "steps": [
@@ -38,7 +38,7 @@
     },
     {
       "id": "s3",
-      "text": "Open the card and press Skip, or end the campaign from the prospect. The CRM never ends a campaign for you, and nothing is deleted.",
+      "text": "Open the card and press Pause campaign or Pause account, or end the campaign from the prospect. The CRM never ends a campaign for you, and nothing is deleted.",
       "action": "next"
     },
     {
