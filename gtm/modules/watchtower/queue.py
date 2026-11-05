@@ -13,6 +13,7 @@ from gtm.modules.intent.models import IntentSignalRecord, IntentWatchRecord
 from gtm.modules.intent.people import KeyPerson, key_people
 from gtm.modules.intent.schedule import settings_of as intent_settings_of
 from gtm.modules.intent.vocabulary import MQL_STAGE
+from gtm.modules.linkedin_send import diag
 from gtm.modules.sourcing.models import SourcingSettingsRecord
 from gtm.modules.sourcing.settings import load as load_settings
 from gtm.modules.watchtower.config import cap_for, settings_of
@@ -132,4 +133,5 @@ async def nightly_if_due(session: AsyncSession, now: datetime) -> FillResult | N
     row.salesnav = {**settings_of(row), "last_filled_on": local.date().isoformat()}
     await session.commit()
     await purge_unmatched(session, now)
+    await diag.purge(session, now)
     return await fill(session, now)

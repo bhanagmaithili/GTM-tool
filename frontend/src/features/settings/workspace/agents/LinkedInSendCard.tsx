@@ -11,6 +11,7 @@ import { NumberField } from "@/features/settings/ui/fields";
 import { SettingRow, SettingsCard } from "@/features/settings/ui/SettingsCard";
 import { useDraft } from "@/features/settings/useDraft";
 import { WatchtowerDownloadRows } from "./WatchtowerDownloadRows";
+import { WatchtowerEvents } from "./WatchtowerEvents";
 
 const MODES = [
   { value: "auto", label: "Auto" },
@@ -110,6 +111,7 @@ function People({ view, onSaved }: { view: SendOverview; onSaved: (next: SendOve
                 <td className="px-4 py-2 whitespace-nowrap">{person.update_required ? <Badge tone="warning">{person.version ?? "Old"}: update</Badge> : <span className="text-fg-muted">{person.version ?? "None"}</span>}</td>
                 <td className="px-4 py-2 whitespace-nowrap">
                   <RepStatus person={person} off={off} onResume={() => void change(person, () => resumeLinkedinSendPerson(person.user.id))} />
+                  <WatchtowerEvents name={person.user.name} lines={person.diag} />
                 </td>
               </tr>
             );

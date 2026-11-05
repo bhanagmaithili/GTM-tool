@@ -13224,6 +13224,69 @@
         "title": "DeliveryItem",
         "type": "object"
       },
+      "DiagLine": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result"
+          },
+          "v": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "V"
+          }
+        },
+        "required": [
+          "at",
+          "kind"
+        ],
+        "title": "DiagLine",
+        "type": "object"
+      },
       "DialCall": {
         "description": "Aircall's id for the call the docked phone just started, so its reports join this dial exactly.",
         "properties": {
@@ -44321,6 +44384,14 @@
           "connects_week": {
             "title": "Connects Week",
             "type": "integer"
+          },
+          "diag": {
+            "description": "Their last 10 Watchtower events, newest first: for whoever can edit this card, to explain a pause.",
+            "items": {
+              "$ref": "#/components/schemas/DiagLine"
+            },
+            "title": "Diag",
+            "type": "array"
           },
           "enabled": {
             "title": "Enabled",

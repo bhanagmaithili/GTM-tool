@@ -4,6 +4,7 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { DiagLine } from './diagLine';
 import type { SendRepViewLastPollAt } from './sendRepViewLastPollAt';
 import type { SendRepViewMode } from './sendRepViewMode';
 import type { SendRepViewPauseReason } from './sendRepViewPauseReason';
@@ -20,6 +21,8 @@ export interface SendRepView {
   any_hours?: boolean;
   connects_today: number;
   connects_week: number;
+  /** Their last 10 Watchtower events, newest first: for whoever can edit this card, to explain a pause. */
+  diag?: DiagLine[];
   enabled: boolean;
   last_poll_at: SendRepViewLastPollAt;
   /** Steps they marked sent on LinkedIn that Watchtower didn't find, in the last 7 days. */
