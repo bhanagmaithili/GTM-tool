@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-from gtm.modules.outreach.message_check import Kind, own_words, sentences_of
+from gtm.modules.outreach.message_check import own_words, sentences_of
 
 # Rule names are what the failures log counts, so they stay put.
 EM_DASH, BANNED, NOT_JUST, THREE_LIST, TOO_LONG, STOCK_OPENER = "em_dash", "banned_phrase", "not_just_but", "list_of_three", "too_long", "stock_opener_closer"
@@ -76,7 +76,8 @@ def _body(own: str) -> str:
     return rest if _GREETING_LINE.match(first.strip()) else own
 
 
-def problems(text: str | None, kind: Kind, rules: Rules) -> list[Problem]:
+def problems(text: str | None, kind: str, rules: Rules) -> list[Problem]:
+    """``kind`` is a message type with a word cap (email, linkedin_message, linkedin_connect) or any other, such as a deal-cycle email, which has none."""
     own = own_words(text)
     if not own:
         return []

@@ -1,0 +1,31 @@
+{
+  "id": "rep-deal-writing-flags",
+  "title": "Writing rules on deal emails",
+  "personas": [
+    "ae",
+    "sdr",
+    "admin"
+  ],
+  "feature": "deal_cycle",
+  "spec_sections": [
+    "6 Nov"
+  ],
+  "release": "v4.65-deal-wr",
+  "version": "v4.65-deal-wr",
+  "duration_min": 1,
+  "sandbox": "deal_after_v1",
+  "routes": [
+    "/review-send?tab=cycle"
+  ],
+  "summary": "Deal emails the agent writes are marked when they break Beacon's writing rules. It never stops you sending.",
+  "learned": [
+    "What a writing flag on a deal email means"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "text": "The emails the agent drafts on a deal (intro, notes, follow-ups) are checked against the same writing rules as prospect drafts: no buzzwords, em dashes, stock lines, \"not just X, but Y\" or lists of three. A broken rule shows as a flag on the card. There's no word limit here, a flag never stops you sending, and once you edit the words they're yours.",
+      "action": "next"
+    }
+  ]
+}

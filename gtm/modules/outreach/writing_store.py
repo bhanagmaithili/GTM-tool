@@ -1,6 +1,7 @@
 """Where the writing rules are kept (one place, edited in Settings → Writing rules), and the log of what agents' words broke."""
 from __future__ import annotations
 
+import logging
 import uuid
 from datetime import datetime, timedelta
 from typing import Any
@@ -15,6 +16,7 @@ from gtm.modules.outreach.writing_rules import DEFAULT_CAPS, DEFAULT_OPENERS, DE
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Forbidden
 
+log_ = logging.getLogger(__name__)
 KEY = "writing_rules"
 COUNT_DAYS = 30
 RETRIED = "writing_retry"
@@ -90,3 +92,14 @@ PLAIN_RULES = (
 def for_agent(rules: Rules, kind: str) -> dict[str, Any]:
     """What an agent is told about one item, in the shape of /data/handover/studio-contract-writing.md. Studio may ignore it: nothing here is needed for a draft to be written."""
     return {"banned_phrases": [*rules.phrases, *rules.openers], "word_cap": rules.caps.get(kind), "plain_rules": PLAIN_RULES}
+
+
+async def record(session: AsyncSession, draft_id: uuid.UUID | None, message_type: str, body: str | None, now: datetime) -> None:
+    """Logs what an agent's words broke, for a message that isn't a prospect draft (a deal-cycle email). Flags only, and never raises: it must not stop a draft being kept."""
+    try:
+        async with session.begin_nested():
+            from gtm.modules.outreach.writing_rules import problems
+
+            log(session, draft_id, message_type, problems(body, message_type, await load(session)), retried=False, now=now)
+    except Exception:  # noqa: BLE001
+        log_.exception("writing rules: couldn't log a %s", message_type)

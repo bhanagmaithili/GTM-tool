@@ -21,7 +21,7 @@ from gtm.modules.meetings.work import hidden_ids, hold_ids
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.meddpicc import readiness
 from gtm.modules.meetings.repo import meetings
-from gtm.modules.outreach import draft_check, own_mailbox
+from gtm.modules.outreach import draft_check, own_mailbox, writing_rules, writing_store
 from gtm.modules.outreach.schemas import SendingFrom
 from gtm.modules.prompts.versions import info_of
 from gtm.modules.prospects.models import ProspectRecord
@@ -81,8 +81,11 @@ def _from(row: DealDraftRecord, deal: DealRecord) -> uuid.UUID | None:
     return sender_for(deal, row.prompt_key) if row.status in OPEN_DRAFTS else row.sender_id
 
 
-def _flags(row: DealDraftRecord, who: uuid.UUID | None, names: dict[Any, str]) -> list[str]:
+def _flags(row: DealDraftRecord, who: uuid.UUID | None, names: dict[Any, str], rules: writing_rules.Rules) -> list[str]:
     flags = list(row.flags or [])
+    # The agent's own words are held to the writing rules, as flags only. Once a rep has changed it, it's theirs. No word cap: these aren't cold emails.
+    if row.channel == EMAIL and not row.edited and row.status in OPEN_DRAFTS:
+        flags.extend(item.flag for item in writing_rules.problems(row.body, "deal_email", rules))
     if who != row.sender_id:
         old = names.get(row.sender_id, "someone who's left") if row.sender_id else "nobody"
         flags.append(repoint.changed_note(old, names.get(who, "nobody"), "SDR" if row.prompt_key in repoint.SDR_SENDS else "AE"))
@@ -115,6 +118,7 @@ async def page(session: AsyncSession, actor: Actor, *, rep_id: uuid.UUID | None,
     names = dict((await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_(people | {person})))).tuples().all())
     mains = await own_mailbox.main_addresses(session, people)
     signs = await own_mailbox.main_signatures(session, people)
+    rules = await writing_store.load(session)
     greeted = await reading.first_names(session, {row.to_emails[0].strip().lower() for rows in (drafts, failed) for row, _ in rows if row.to_emails and len(row.to_emails) == 1})
 
     def draft_card(row: DealDraftRecord, deal: DealRecord) -> CycleCard:
@@ -132,7 +136,7 @@ async def page(session: AsyncSession, actor: Actor, *, rep_id: uuid.UUID | None,
             sending_from=SendingFrom(kind=own_mailbox.OWN_KIND, email=address, note=None if address else "That person's Gmail isn't connected, so this can't go yet.", signature=signs.get(who)) if is_email else None, message_check=reads,
             id=row.id, type=row.channel, deal_id=deal.id, deal_name=deal.name, stage=deal.stage, stage_label=pipeline.label(deal.stage), account=accounts.get(deal.company_id), account_id=deal.company_id, why=row.why, prompt_key=row.prompt_key, prompt_title=_title(row.prompt_key), prompt_version=row.prompt_version, status=row.status,
             sender=PersonRef(id=who, name=names.get(who, "Former teammate")) if who else None, to=row.to_emails or [], cc=row.cc_emails or [], subject=row.subject, body=shown, edited=row.edited, attachments=[CycleAttachment(**item) for item in row.attachments or []],
-            ae_checklist=row.ae_checklist or [], flags=_flags(row, who, names), invite=row.invite, error=row.error, rewriting=row.drafting_run_id is not None, send_after=row.send_after, pricing_required=row.pricing_required, pricing_approved=row.pricing_approved_at is not None, pricing_first_approved=row.pricing_first_at is not None, pricing_waiting_on=_waiting_on(approvers, row.pricing_first_at, approver_names) if row.status == "needs_pricing" else None, can_approve_pricing=row.status == "needs_pricing" and _yours_to_approve(email, approvers, row.pricing_first_at),
+            ae_checklist=row.ae_checklist or [], flags=_flags(row, who, names, rules), invite=row.invite, error=row.error, rewriting=row.drafting_run_id is not None, send_after=row.send_after, pricing_required=row.pricing_required, pricing_approved=row.pricing_approved_at is not None, pricing_first_approved=row.pricing_first_at is not None, pricing_waiting_on=_waiting_on(approvers, row.pricing_first_at, approver_names) if row.status == "needs_pricing" else None, can_approve_pricing=row.status == "needs_pricing" and _yours_to_approve(email, approvers, row.pricing_first_at),
             can_act=not only_reads and (actor.is_admin or actor.user_id in (deal.assigned_to_id, deal.sdr_id, who)), created_at=row.created_at,
             acknowledge_only=only_reads, copied_note=f"{sdr_first} sends this; you're copied" if only_reads else None,
             acknowledged_by=names.get(row.acknowledged_by_id) if row.acknowledged_by_id else None, acknowledged_at=row.acknowledged_at,
