@@ -72,6 +72,14 @@ describe("the training library", () => {
 });
 
 describe("the prompts", () => {
+  it("reads a note once in What's new when an admin who's also Annie has the same text under each", () => {
+    const same = "Partner pipeline filters: pick several and any one matches.";
+    api.home = { ...HOME, personas: ["admin", "annie"], whats_new: [{ ...RELEASE, notes: { admin: same, annie: same } }] };
+    show(<WhatsNew />);
+    expect(within(screen.getByRole("dialog", { name: /What's new/ })).getAllByText(same)).toHaveLength(1);
+    api.home = HOME;
+  });
+
   it("shows what's new once a visit, and Later records it", () => {
     const first = show(<WhatsNew />);
     expect(screen.getByRole("dialog", { name: /What's new/ })).toBeInTheDocument();

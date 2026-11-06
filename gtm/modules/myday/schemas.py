@@ -128,6 +128,11 @@ class DayCounts(BaseModel):
     upcoming_week: int = Field(description="Tasks, steps and follow-ups due later this week.")
 
 
+class PersonOverdue(BaseModel):
+    person_id: uuid.UUID
+    overdue: int = Field(description="Tasks, steps and follow-ups past due, as that person's My day counts them.")
+
+
 class DueCount(BaseModel):
     """The badge on My day: how many items "Do now" lists."""
 

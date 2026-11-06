@@ -51,7 +51,8 @@ export function WhatsNew() {
     close();
     if (release) void laterForRelease(release.id).then(() => queryClient.invalidateQueries({ queryKey: getGetTrainingQueryKey() }));
   };
-  const notes = release && data ? data.personas.map((who) => release.notes[who]).filter(Boolean) : [];
+  // Someone who's both an admin and Annie has the same note under each persona, and reads it once.
+  const notes = release && data ? [...new Set(data.personas.map((who) => release.notes[who]).filter(Boolean))] : [];
   return (
     <Dialog
       open

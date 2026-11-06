@@ -1,9 +1,9 @@
-import { useQueries } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
 import type { TeamMember } from "@/shared/api/generated/model";
-import { getGetMyDayQueryKey, getMyDay } from "@/shared/api/generated/my-day/my-day";
-import { scorecard, type ScorecardMetric } from "@/shared/api/legacyAnalytics";
+import { getGetOverdueQueryKey, getOverdue } from "@/shared/api/generated/my-day/my-day";
+import { scorecards, type ScorecardMetric } from "@/shared/api/legacyAnalytics";
 import { cn } from "@/shared/lib/cn";
 
 const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -21,7 +21,7 @@ function shown(metric: ScorecardMetric | undefined): string {
   return metric.target ? `${Math.round(metric.value)} / ${Math.round(metric.target)}` : String(Math.round(metric.value));
 }
 
-/** After the rest of the page has had the connections: eight slow calls fired at once (one My day and one scorecard per SDR) held up the first paint. */
+/** After the rest of the page has had the connections: sixteen slow calls fired at once (one My day and one scorecard per SDR) held up the first paint. It's two calls now, for the whole table. */
 const START_AFTER_MS = 2000;
 
 /** True once the element is on screen and the page has had its moment, so the per-SDR numbers load behind what the person came for. */
@@ -47,10 +47,11 @@ function useWhenShown() {
 export function SdrRollup({ team }: { team: TeamMember[] }) {
   const sdrs = team.filter((member) => member.role === "sdr").sort((a, b) => a.name.localeCompare(b.name));
   const { ref, show } = useWhenShown();
-  const weeks = useQueries({ queries: sdrs.map((sdr) => ({ queryKey: ["scorecard", sdr.id, "week"], queryFn: () => scorecard(sdr.id, "week"), staleTime: STALE, retry: false, enabled: show })) });
-  const days = useQueries({
-    queries: sdrs.map((sdr) => ({ queryKey: getGetMyDayQueryKey({ tz: TZ, person: sdr.id }), queryFn: () => getMyDay({ tz: TZ, person: sdr.id }), staleTime: STALE, retry: false, enabled: show })),
-  });
+  const ids = sdrs.map((sdr) => sdr.id);
+  const keys = COLUMNS.map((column) => column.key);
+  // One call each for the whole table: the numbers, and the overdue counts, without building anyone's full day.
+  const weeks = useQuery({ queryKey: ["scorecards", ids, "week", keys], queryFn: () => scorecards(ids, "week", keys), staleTime: STALE, retry: false, enabled: show && ids.length > 0 });
+  const overdues = useQuery({ queryKey: getGetOverdueQueryKey({ tz: TZ, person: ids }), queryFn: () => getOverdue({ tz: TZ, person: ids }), staleTime: STALE, retry: false, enabled: show && ids.length > 0 });
   if (!sdrs.length) return null;
   return (
     <section ref={ref} aria-label="SDRs this week" data-tour="myday-sdr-rollup" className="flex min-w-0 flex-col gap-1.5">
@@ -69,10 +70,9 @@ export function SdrRollup({ team }: { team: TeamMember[] }) {
             </tr>
           </thead>
           <tbody className="divide-y divide-line-subtle">
-            {sdrs.map((sdr, index) => {
-              const week = weeks[index].data;
-              const metrics = [...(week?.activity.metrics ?? []), ...(week?.outcomes.metrics ?? [])];
-              const overdue = days[index].data?.counts.overdue;
+            {sdrs.map((sdr) => {
+              const metrics = weeks.data?.find((card) => card.rep_id === sdr.id)?.metrics ?? [];
+              const overdue = overdues.data?.find((row) => row.person_id === sdr.id)?.overdue;
               return (
                 <tr key={sdr.id}>
                   <td className="max-w-40 truncate py-1.5 pr-3 text-fg">{sdr.name}</td>

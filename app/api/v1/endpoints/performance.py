@@ -132,6 +132,54 @@ def _metric(
 # ── Scorecard ────────────────────────────────────────────────────────────────
 
 
+class LiteScorecard(BaseModel):
+    rep_id: str
+    metrics: list[MetricValue]
+
+
+# The metrics a lite scorecard can carry: each is one count per rep, computed the same way the full scorecard computes it.
+LITE_METRICS = {
+    "calls_made": ("Calls made", pm.calls_made),
+    "contacts_dialed": ("Contacts dialed", pm.contacts_dialed),
+    "calls_connected": ("Calls connected", pm.calls_connected),
+    "emails_sent": ("Emails sent", pm.emails_sent),
+    "linkedin_whatsapp_touches": ("LinkedIn / WhatsApp", pm.linkedin_whatsapp_touches),
+    "meetings_done": ("Meetings done", pm.meetings_done),
+    "demos_booked": ("Demos booked", pm.demos_booked),
+    "demos_done": ("Demos done", pm.demos_done),
+}
+LITE_DEFAULT = ("calls_made", "calls_connected", "emails_sent", "linkedin_whatsapp_touches", "demos_booked")
+
+
+@router.get("/scorecards", response_model=list[LiteScorecard])
+async def get_scorecards(
+    session: DBSession,
+    current_user: CurrentUser,
+    rep_id: Annotated[Optional[list[UUID]], Query(description="Admins: these reps. Anyone else gets their own.")] = None,
+    period: Annotated[Literal["week", "month"], Query()] = "week",
+    anchor: Annotated[Optional[date], Query()] = None,
+    key: Annotated[Optional[list[str]], Query(description="Which metrics; the activity and outcome counts the team tables show by default.")] = None,
+) -> list[LiteScorecard]:
+    """Several people's scorecards for just the metrics asked for, in one call and one session.
+
+    A full scorecard is about thirty queries (efficiency, pipeline, at-risk deals) and each call re-reads every rep's email for the period.
+    A table of eight SDRs that shows five numbers each needs none of that: here the shared email counts are read once for all of them.
+    """
+    keys = [k for k in (key or LITE_DEFAULT) if k in LITE_METRICS]
+    if not keys:
+        raise HTTPException(status_code=422, detail=f"key must be one of {', '.join(LITE_METRICS)}")
+    reps = [await _resolve_rep(session, current_user, wanted) for wanted in (rep_id or [None])[:50]]
+    settings = await get_analytics_settings(session)
+    p = pm.resolve_period(period, anchor=anchor, tz_name=settings.get("workspace_timezone"))
+    bands = settings["rag_bands"]
+    out = []
+    for rep in {r.id: r for r in reps if r is not None}.values():
+        targets = _targets_for(settings, rep.role, period)
+        values = [(name, LITE_METRICS[name][0], await LITE_METRICS[name][1](session, rep.id, p)) for name in keys]
+        out.append(LiteScorecard(rep_id=str(rep.id), metrics=[_metric(name, label, value, targets, bands) for name, label, value in values]))
+    return out
+
+
 @router.get("/scorecard", response_model=ScorecardResponse)
 async def get_scorecard(
     session: DBSession,

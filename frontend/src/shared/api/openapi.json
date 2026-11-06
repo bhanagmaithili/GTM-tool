@@ -34289,6 +34289,26 @@
         "title": "PersonMailboxes",
         "type": "object"
       },
+      "PersonOverdue": {
+        "properties": {
+          "overdue": {
+            "description": "Tasks, steps and follow-ups past due, as that person's My day counts them.",
+            "title": "Overdue",
+            "type": "integer"
+          },
+          "person_id": {
+            "format": "uuid",
+            "title": "Person Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_id",
+          "overdue"
+        ],
+        "title": "PersonOverdue",
+        "type": "object"
+      },
       "PersonPace": {
         "properties": {
           "act": {
@@ -70717,6 +70737,71 @@
           }
         },
         "summary": "Get My Day Count",
+        "tags": [
+          "my day"
+        ]
+      }
+    },
+    "/api/v2/my-day/overdue": {
+      "get": {
+        "description": "Several people's overdue counts, for a team table, without building each person's whole day.\n\nThe same number as ``counts.overdue`` on their My day: open tasks and follow-ups due since a week ago and before now, under the same ownership rules.",
+        "operationId": "get_overdue",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "default": "UTC",
+              "maxLength": 64,
+              "title": "Tz",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Whose; admins may ask for anyone.",
+            "in": "query",
+            "name": "person",
+            "required": false,
+            "schema": {
+              "description": "Whose; admins may ask for anyone.",
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "maxItems": 50,
+              "title": "Person",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PersonOverdue"
+                  },
+                  "title": "Response Get Overdue",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Overdue",
         "tags": [
           "my day"
         ]

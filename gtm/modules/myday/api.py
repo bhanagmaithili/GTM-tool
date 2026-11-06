@@ -22,7 +22,7 @@ from gtm.modules.deals.schemas import DealCard
 from gtm.modules.inbox import service as inbox
 from gtm.modules.inbox.kinds import SHOWN_ON_MY_DAY
 from gtm.modules.myday import ownership, sources
-from gtm.modules.myday.schemas import CatchUp, CloseDate, DayCounts, DealAttention, DueCount, MyDay, Ref
+from gtm.modules.myday.schemas import CatchUp, CloseDate, DayCounts, DealAttention, DueCount, MyDay, PersonOverdue, Ref
 from gtm.modules.plan import service as plan
 from gtm.modules.tasks import repo
 from gtm.modules.tasks.repo import OPEN, tasks
@@ -122,6 +122,30 @@ async def get_my_day_count(session: DbSession, actor: CurrentActor, tz: str = Qu
         select(func.count()).where(repo.listed(), repo.workable(), scope.tasks(), tasks.c.status == OPEN, tasks.c.due_at >= since, tasks.c.due_at < day.end)
     )
     return DueCount(due_now=(tasks_due or 0) + await sources.followups_between(session, scope, since, day.end))
+
+
+@router.get("/overdue", response_model=list[PersonOverdue])
+async def get_overdue(
+    session: DbSession,
+    actor: CurrentActor,
+    tz: str = Query("UTC", max_length=64),
+    person: list[uuid.UUID] = Query(default_factory=list, max_length=50, description="Whose; admins may ask for anyone."),
+) -> list[PersonOverdue]:
+    """Several people's overdue counts, for a team table, without building each person's whole day.
+
+    The same number as ``counts.overdue`` on their My day: open tasks and follow-ups due since a week ago and before now, under the same ownership rules.
+    """
+    who = list(dict.fromkeys(person)) or [actor.user_id]
+    if any(one != actor.user_id for one in who) and not actor.is_admin:
+        raise Forbidden("Only admins can open someone else's day.")
+    day = local_day(tz)
+    since = day.start - CATCH_UP_AFTER
+    out = []
+    for me in who:
+        scope = await ownership.scope(session, me, day.now)
+        tasks_over = await session.scalar(select(func.count()).where(repo.listed(), repo.workable(), scope.tasks(), tasks.c.status == OPEN, tasks.c.due_at >= since, tasks.c.due_at < day.now))
+        out.append(PersonOverdue(person_id=me, overdue=(tasks_over or 0) + await sources.followups_between(session, scope, since, day.now)))
+    return out
 
 
 @router.get("", response_model=MyDay)
