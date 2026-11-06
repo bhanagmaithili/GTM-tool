@@ -1,4 +1,4 @@
-"""What's new: Add a person on an account's People tab (6 Nov).
+"""What's new: Add prospect on an account's People tab (6 Nov).
 
 Revision ID: 343
 Revises: 342
@@ -20,7 +20,7 @@ depends_on = None
 
 VERSION = "v4.55-add-person"
 _NOTE = (
-    "An account's People tab now has Add a person. It opens the usual Add a prospect form with the account already chosen. Someone whose email is already a prospect is "
+    "An account's People tab now has Add prospect. It opens the usual Add a prospect form with the account already chosen. Someone whose email is already a prospect is "
     "refused, so nobody is added twice, and the new person takes the account's AE and SDR. Partner accounts don't have it."
 )
 _NOTES = {"ae": _NOTE, "sdr": _NOTE, "admin": _NOTE}
@@ -31,7 +31,7 @@ def upgrade() -> None:
     op.get_bind().execute(
         sa.text(
             "INSERT INTO release (id, version, released_at, title, notes_by_persona, simulation_ids, simulation_personas, required) "
-            "VALUES (:id, :version, :at, 'Add a person on an account', CAST(:notes AS jsonb), CAST(:ids AS jsonb), CAST(:personas AS jsonb), false) ON CONFLICT DO NOTHING"
+            "VALUES (:id, :version, :at, 'Add prospect on an account', CAST(:notes AS jsonb), CAST(:ids AS jsonb), CAST(:personas AS jsonb), false) ON CONFLICT DO NOTHING"
         ),
         {"id": uuid.uuid4(), "version": VERSION, "at": datetime(2026, 11, 6), "notes": json.dumps(_NOTES), "ids": json.dumps(list(_SIMULATIONS)), "personas": json.dumps(_SIMULATIONS)},
     )

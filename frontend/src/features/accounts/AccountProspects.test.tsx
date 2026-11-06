@@ -98,20 +98,20 @@ describe("AccountProspects", () => {
     expect(screen.getByText("No prospects at this account yet")).toBeInTheDocument();
   });
 
-  it("adds a person here, with this account already chosen", () => {
+  it("adds a prospect here, with this account already chosen", () => {
     viewer = { id: "u1" };
     show();
-    fireEvent.click(screen.getByRole("button", { name: /Add a person/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Add prospect/ }));
 
     expect(screen.getByRole("dialog", { name: "Add a prospect" })).toHaveTextContent("Acme");
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("offers no Add a person to someone who can only look", () => {
+  it("offers no Add prospect to someone who can only look", () => {
     viewer = { id: "u1", view_only: true };
     show();
 
-    expect(screen.queryByRole("button", { name: /Add a person/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Add prospect/ })).not.toBeInTheDocument();
   });
 });

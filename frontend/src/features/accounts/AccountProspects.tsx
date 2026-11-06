@@ -93,7 +93,7 @@ export function AccountProspects({ account, onSequence }: Props) {
           {/* Sales accounts only: the partner workspace has its own record page and doesn't render this tab. */}
           {me && !me.view_only ? (
             <Button size="sm" onClick={() => setAdding(true)}>
-              <UserPlus /> Add a person
+              <UserPlus /> Add prospect
             </Button>
           ) : null}
           {/* It always means everyone here, so it steps aside while a search narrows the list. */}

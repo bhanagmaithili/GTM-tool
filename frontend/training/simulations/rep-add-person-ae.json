@@ -1,6 +1,6 @@
 {
   "id": "rep-add-person-ae",
-  "title": "Add a person to your account",
+  "title": "Add prospect to your account",
   "personas": [
     "ae"
   ],
@@ -15,9 +15,9 @@
   "routes": [
     "/accounts"
   ],
-  "summary": "On an account's People tab, Add a person opens the Add a prospect form with the account already chosen. You become the owner of their outreach as the account's AE.",
+  "summary": "On an account's People tab, Add prospect opens the Add a prospect form with the account already chosen. You become the owner of their outreach as the account's AE.",
   "learned": [
-    "Where Add a person is",
+    "Where Add prospect is",
     "What is already filled in",
     "What happens with a duplicate email"
   ],
@@ -26,7 +26,7 @@
       "id": "s1",
       "route": "/accounts",
       "target": "accounts-views",
-      "text": "Open an account and go to its People tab. Next to the search box, Add a person opens the same Add a prospect form as the Prospects page, with this account already chosen.",
+      "text": "Open an account and go to its People tab. Next to the search box, Add prospect opens the same Add a prospect form as the Prospects page, with this account already chosen.",
       "action": "next"
     },
     {
