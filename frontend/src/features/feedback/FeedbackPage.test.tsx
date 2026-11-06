@@ -47,7 +47,7 @@ vi.mock("@/shared/api/generated/feedback/feedback", () => ({
 vi.mock("@/shared/api/http", async (original) => ({ ...(await original<object>()), apiBlob: api.audio }));
 
 const item = (fields: object = {}) => ({
-  id: "f1", heading: "The filter forgets", sender: "Ada Rep", viewing_as: null, page: "/deals/d1", text: "The filter forgets.", has_audio: false, transcript: null, transcript_status: null, transcript_error: null, stage: "review", track: null, category: null, title: null,
+  id: "f1", heading: "The filter forgets", sender: "Ada Rep", viewing_as: null, page: "/deals/d1", text: "The filter forgets.", has_audio: false, attachments: [], transcript: null, transcript_status: null, transcript_error: null, stage: "review", track: null, category: null, title: null,
   proposed_solution: null, approved_solution: null, approved_by: null, approved_at: null, due_at: null, duplicate_of: null, suggested_duplicate_of: null, suggested_duplicate_reason: null, ai_read_at: null, also_raised_by: [], branch: null, commit_sha: null, what_changed: null, where_to_check: null, blocked_question: null, live_at: null, comments: 0, created_at: "2026-11-02T10:00:00Z", ...fields,
 }); // prettier-ignore
 
@@ -327,4 +327,5 @@ describe("the Feedback board", () => {
     await waitFor(() => expect(api.audio).toHaveBeenCalledWith("/api/v2/feedback/f2/audio"));
     expect(await screen.findByLabelText("Voice note")).toHaveAttribute("src", "blob:note");
   });
+
 });

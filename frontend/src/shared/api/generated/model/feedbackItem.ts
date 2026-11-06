@@ -8,6 +8,7 @@ import type { FeedbackItemAiReadAt } from './feedbackItemAiReadAt';
 import type { FeedbackItemApprovedAt } from './feedbackItemApprovedAt';
 import type { FeedbackItemApprovedBy } from './feedbackItemApprovedBy';
 import type { FeedbackItemApprovedSolution } from './feedbackItemApprovedSolution';
+import type { FeedbackAttachment } from './feedbackAttachment';
 import type { FeedbackItemBlockedQuestion } from './feedbackItemBlockedQuestion';
 import type { FeedbackItemBranch } from './feedbackItemBranch';
 import type { FeedbackItemCategory } from './feedbackItemCategory';
@@ -36,6 +37,8 @@ export interface FeedbackItem {
   approved_at: FeedbackItemApprovedAt;
   approved_by: FeedbackItemApprovedBy;
   approved_solution: FeedbackItemApprovedSolution;
+  /** Screenshots and recordings, oldest first. */
+  attachments: FeedbackAttachment[];
   blocked_question: FeedbackItemBlockedQuestion;
   branch: FeedbackItemBranch;
   category: FeedbackItemCategory;

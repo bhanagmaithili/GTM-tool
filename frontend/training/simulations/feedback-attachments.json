@@ -1,0 +1,47 @@
+{
+  "id": "feedback-attachments",
+  "title": "Add screenshots and a recording to feedback",
+  "personas": [
+    "ae",
+    "sdr",
+    "admin",
+    "annie",
+    "partner"
+  ],
+  "feature": "feedback",
+  "spec_sections": [
+    "feedback"
+  ],
+  "release": "v4.49-attach",
+  "version": "v4.49-attach",
+  "duration_min": 1,
+  "sandbox": "my_day_v1",
+  "routes": [
+    "/my-day"
+  ],
+  "summary": "A picture is quicker than a description. Give feedback now takes screenshots and a screen recording, and the board shows them on each item.",
+  "learned": [
+    "Attaching screenshots and a recording",
+    "What's allowed",
+    "Where the board shows them"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/my-day",
+      "target": "give-feedback",
+      "text": "Open Give feedback, as before. Under the box there's now a place for screenshots and a screen recording.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "Drag files in, paste a screenshot straight from your clipboard, or pick them. You can add up to 5: png, jpg or webp screenshots up to 10 MB each, and mp4, webm or mov recordings up to 45 MB. Type a few words about what they show, then press Send. Your feedback goes in first, so a file that won't attach never loses it.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "text": "On the Feedback board each item shows a paperclip with small thumbnails. Click one to see it full size or play the recording. Only the people on the board can open them, and the files are deleted 90 days after the task is live or closed.",
+      "action": "next"
+    }
+  ]
+}

@@ -13,7 +13,7 @@ from typing import Any
 from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.feedback import tell
+from gtm.modules.feedback import attachments, tell
 from gtm.modules.feedback.access import Access
 from gtm.modules.feedback.models import FeedbackActivityRecord, FeedbackRecord
 from gtm.modules.feedback.schemas import FeedbackActivityItem, FeedbackCounts, FeedbackEdit, FeedbackItem, FeedbackList, FeedbackMove, FeedbackRef
@@ -51,6 +51,7 @@ async def _items(session: AsyncSession, rows: list[FeedbackRecord]) -> list[Feed
     mains = {main for row in rows for main in (row.duplicate_of_id, row.suggested_duplicate_of_id) if main}
     main_rows = {row.id: row for row in (await session.scalars(select(_f).where(_f.id.in_(mains)))).all()} if mains else {}
     comments = dict((await session.execute(select(_a.feedback_id, func.count()).where(_a.feedback_id.in_(ids), _a.kind == "comment").group_by(_a.feedback_id))).tuples().all())
+    files = await attachments.listed(session, ids)
     names = await _names(session, {person for row in rows for person in (row.sender_id, row.viewing_as_id, row.approved_by_id)} | {sender for _, sender in folded})
     raised_too: dict[uuid.UUID, list[str]] = {}
     for main_id, sender in folded:
@@ -63,7 +64,7 @@ async def _items(session: AsyncSession, rows: list[FeedbackRecord]) -> list[Feed
         suggested = main_rows.get(row.suggested_duplicate_of_id) if row.suggested_duplicate_of_id and row.stage in EDITABLE else None
         suggested = suggested if suggested is not None and suggested.stage in OPEN and not suggested.duplicate_of_id else None
         found.append(FeedbackItem(
-            id=row.id, heading=heading_of(row), sender=names.get(row.sender_id) if row.sender_id else None, viewing_as=names.get(row.viewing_as_id) if row.viewing_as_id else None, page=row.page, text=row.text, has_audio=row.audio_id is not None,
+            id=row.id, heading=heading_of(row), sender=names.get(row.sender_id) if row.sender_id else None, viewing_as=names.get(row.viewing_as_id) if row.viewing_as_id else None, page=row.page, text=row.text, has_audio=row.audio_id is not None, attachments=files.get(row.id, []),
             transcript=row.transcript, transcript_status=row.transcript_status, transcript_error=row.transcript_error, stage=row.stage, track=row.track, category=row.category, title=row.title, proposed_solution=row.proposed_solution,
             approved_solution=row.approved_solution, approved_by=names.get(row.approved_by_id) if row.approved_by_id else None, approved_at=row.approved_at, due_at=row.due_at, duplicate_of=FeedbackRef(id=main.id, heading=heading_of(main)) if main else None,
             suggested_duplicate_of=FeedbackRef(id=suggested.id, heading=heading_of(suggested)) if suggested else None, suggested_duplicate_reason=row.suggested_duplicate_reason if suggested else None, ai_read_at=row.ai_read_at,

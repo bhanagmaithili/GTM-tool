@@ -2,11 +2,13 @@ import { Mic, RotateCcw, Square, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 
-import { sendFeedback } from "@/shared/api/generated/feedback/feedback";
-import type { BodySendFeedback } from "@/shared/api/generated/model";
+import { attachToFeedback, sendFeedback } from "@/shared/api/generated/feedback/feedback";
+import type { BodyAttachToFeedback, BodySendFeedback } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
 import { Button, Dialog, Field, Textarea, toast } from "@/shared/ui";
 import { useVoiceNote } from "@/features/sourcing/useVoiceNote";
+import { thumbnailOf } from "./attachments";
+import { AttachPicker } from "./AttachPicker";
 
 function clock(seconds: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
@@ -35,6 +37,7 @@ export function GiveFeedbackDialog({ open, onClose }: { open: boolean; onClose: 
   const { pathname, search } = useLocation();
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
+  const [files, setFiles] = useState<File[]>([]);
   const voice = useVoiceNote();
   const takeUrl = useTakeUrl(voice.note);
   const page = `${pathname}${search}`;
@@ -47,6 +50,7 @@ export function GiveFeedbackDialog({ open, onClose }: { open: boolean; onClose: 
   };
   const discard = () => {
     setText("");
+    setFiles([]);
     voice.clear();
     onClose();
   };
@@ -54,8 +58,19 @@ export function GiveFeedbackDialog({ open, onClose }: { open: boolean; onClose: 
     setBusy(true);
     try {
       // The client's type says string for an optional file, but it goes into FormData as the Blob it is.
-      await sendFeedback({ page, text: text.trim() || undefined, audio: (voice.note ?? undefined) as unknown as BodySendFeedback["audio"] });
-      toast.success("Thanks. Your feedback is in.");
+      const sent = await sendFeedback({ page, text: text.trim() || undefined, audio: (voice.note ?? undefined) as unknown as BodySendFeedback["audio"] });
+      // One file a request, so a big recording can't hold the others up. The feedback is in whatever happens to a file.
+      const failed: string[] = [];
+      for (const file of files) {
+        try {
+          const preview = await thumbnailOf(file);
+          await attachToFeedback(sent.id, { file: file as unknown as BodyAttachToFeedback["file"], ...(preview ? { thumbnail: preview as unknown as BodyAttachToFeedback["thumbnail"] } : {}) });
+        } catch (error) {
+          failed.push(`${file.name}${isApiError(error) ? ` (${error.message})` : ""}`);
+        }
+      }
+      if (failed.length) toast.error(`Your feedback is in, but ${failed.length === 1 ? "this file" : "these files"} didn't attach: ${failed.join(", ")}.`);
+      else toast.success("Thanks. Your feedback is in.");
       discard();
     } catch (error) {
       toast.error(isApiError(error) ? error.message : "That didn't send. Try again.");
@@ -69,7 +84,7 @@ export function GiveFeedbackDialog({ open, onClose }: { open: boolean; onClose: 
       open={open}
       onOpenChange={(next) => !next && close()}
       title="Give feedback"
-      description="What's wrong, what's missing, or what would help? Type it, record a voice note, or both."
+      description="What's wrong, what's missing, or what would help? Type it, record a voice note, or both. Screenshots and recordings help."
       footer={
         <>
           {hasContent ? (
@@ -114,6 +129,8 @@ export function GiveFeedbackDialog({ open, onClose }: { open: boolean; onClose: 
           )}
           {voice.error ? <span className="basis-full text-danger">{voice.error}</span> : null}
         </div>
+        <AttachPicker files={files} onChange={setFiles} disabled={busy} />
+        {files.length && !hasContent ? <p className="text-xs text-fg-muted">Add a few words about what they show, then send.</p> : null}
         <p className="text-xs break-words text-fg-subtle">Your name and this page go with it: {page}</p>
       </div>
     </Dialog>

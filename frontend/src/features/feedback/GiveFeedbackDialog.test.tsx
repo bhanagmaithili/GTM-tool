@@ -3,10 +3,11 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { sendFeedback } from "@/shared/api/generated/feedback/feedback";
+import { attachToFeedback, sendFeedback } from "@/shared/api/generated/feedback/feedback";
 import { GiveFeedbackDialog } from "./GiveFeedbackDialog";
 
-vi.mock("@/shared/api/generated/feedback/feedback", () => ({ sendFeedback: vi.fn(async () => ({ id: "f1" })) }));
+vi.mock("@/shared/api/generated/feedback/feedback", () => ({ sendFeedback: vi.fn(async () => ({ id: "f1" })), attachToFeedback: vi.fn(async () => ({ id: "a1" })) }));
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 class FakeRecorder {
   static isTypeSupported = () => true;
@@ -39,6 +40,7 @@ const send = () => screen.getByRole("button", { name: "Send" });
 describe("GiveFeedbackDialog", () => {
   beforeEach(() => {
     vi.mocked(sendFeedback).mockClear();
+    vi.mocked(attachToFeedback).mockClear();
     track.stop.mockClear();
     getUserMedia.mockReset().mockResolvedValue({ getTracks: () => [track] });
     vi.stubGlobal("MediaRecorder", FakeRecorder);
@@ -119,5 +121,41 @@ describe("GiveFeedbackDialog", () => {
     await waitFor(() => expect(send()).toBeEnabled());
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.getByLabelText("Your feedback")).toHaveValue("Important");
+  });
+
+  it("attaches screenshots and a recording after the feedback is in, one file a request, and refuses what isn't one", async () => {
+    show();
+    await userEvent.type(screen.getByLabelText("Your feedback"), "The filter forgets");
+    const pick = screen.getByLabelText("Attach screenshots or a recording", { selector: "input" });
+    const shot = new File(["x"], "filter.png", { type: "image/png" });
+    const film = new File(["y"], "walkthrough.mp4", { type: "video/mp4" });
+    await userEvent.upload(pick, [shot, film]);
+    expect(screen.getByText("filter.png")).toBeInTheDocument();
+    expect(screen.getByText("walkthrough.mp4")).toBeInTheDocument();
+    // userEvent.upload honours accept, so a refused type is shown by pasting it, as a file in the clipboard would arrive.
+    const pdf = new File(["z"], "notes.pdf", { type: "application/pdf" });
+    const paste = new Event("paste", { bubbles: true }) as Event & { clipboardData: { files: File[] } };
+    paste.clipboardData = { files: [pdf] };
+    pick.dispatchEvent(paste);
+    await userEvent.click(screen.getByRole("button", { name: "Remove walkthrough.mp4" }));
+    expect(screen.queryByText("walkthrough.mp4")).not.toBeInTheDocument();
+    await userEvent.upload(pick, film);
+
+    await userEvent.click(send());
+    await waitFor(() => expect(attachToFeedback).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(attachToFeedback).mock.calls.map(([id, body]) => [id, (body.file as unknown as File).name])).toEqual([["f1", "filter.png"], ["f1", "walkthrough.mp4"]]);
+  });
+
+  it("says which file didn't attach, and still counts the feedback as sent", async () => {
+    const { toast } = await import("sonner");
+    vi.mocked(toast.error).mockClear();
+    vi.mocked(attachToFeedback).mockRejectedValueOnce(new Error("boom"));
+    const onClose = show();
+    await userEvent.type(screen.getByLabelText("Your feedback"), "It broke");
+    await userEvent.upload(screen.getByLabelText("Attach screenshots or a recording", { selector: "input" }), new File(["x"], "broken.png", { type: "image/png" }));
+    await userEvent.click(send());
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(sendFeedback).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(toast.error).mock.calls[0][0]).toMatch(/Your feedback is in, but this file didn't attach: broken\.png/);
   });
 });

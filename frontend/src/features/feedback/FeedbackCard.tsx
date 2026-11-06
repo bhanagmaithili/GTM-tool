@@ -8,6 +8,7 @@ import { formatDateTime, formatRelative } from "@/shared/lib/format";
 import { Button, Card, CardBody, Field, Input, Select, Tag, Textarea, toast } from "@/shared/ui";
 import { CATEGORIES, canEdit, STAGE } from "./statuses";
 import { TaskActions } from "./TaskActions";
+import { AttachmentStrip } from "./AttachmentStrip";
 import { TaskActivity } from "./TaskActivity";
 import { useBoard } from "./useBoard";
 
@@ -196,6 +197,7 @@ export function FeedbackCard({ item, access, now }: { item: FeedbackItem; access
           {item.duplicate_of ? <p className="break-words text-xs text-fg-muted">Same as: {item.duplicate_of.heading}</p> : null}
         </div>
         <Words item={item} />
+        <AttachmentStrip feedbackId={item.id} files={item.attachments} />
         <Suggestion item={item} access={access} board={board} />
         {editable ? <Fields item={item} board={board} /> : item.proposed_solution && !item.approved_solution ? <Labelled label="Proposed solution">{item.proposed_solution}</Labelled> : null}
         {canEdit(item.stage) ? <AiNote item={item} access={access} board={board} now={now} /> : null}

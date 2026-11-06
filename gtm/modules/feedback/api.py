@@ -6,10 +6,10 @@ import uuid
 from fastapi import APIRouter, File, Form, Query, Response, UploadFile, status
 
 from gtm.modules.feedback import access as board_access
-from gtm.modules.feedback import board, service
+from gtm.modules.feedback import attachments, board, service
 from gtm.modules.feedback.access import Access
 from gtm.modules.feedback.schemas import (
-    FeedbackAccessBody, FeedbackAccessView, FeedbackActivityItem, FeedbackAiSwitch, FeedbackCommentIn, FeedbackDuplicateOf, FeedbackEdit, FeedbackItem, FeedbackList, FeedbackMove, FeedbackRef, FeedbackSent, FeedbackSummary,
+    FeedbackAccessBody, FeedbackAccessView, FeedbackActivityItem, FeedbackAttachment, FeedbackAiSwitch, FeedbackCommentIn, FeedbackDuplicateOf, FeedbackEdit, FeedbackItem, FeedbackList, FeedbackMove, FeedbackRef, FeedbackSent, FeedbackSummary,
 )  # fmt: skip
 from gtm.modules.feedback.vocabulary import FeedbackTab
 from gtm.platform.auth import Actor, CurrentActor, CurrentActorMayWriteWhileViewingAs
@@ -116,3 +116,39 @@ async def get_feedback_audio(feedback_id: uuid.UUID, session: DbSession, actor: 
     await _on_the_board(session, actor)
     content_type, data = await service.audio_of(session, feedback_id)
     return Response(content=data, media_type=content_type)
+
+
+@router.post("/{feedback_id}/attachments", response_model=FeedbackAttachment, status_code=status.HTTP_201_CREATED)
+async def attach_to_feedback(
+    feedback_id: uuid.UUID, session: DbSession, actor: CurrentActorMayWriteWhileViewingAs, file: UploadFile = File(...), thumbnail: UploadFile | None = File(None),
+) -> FeedbackAttachment:
+    """One screenshot (png, jpg, webp) or recording (mp4, webm, mov) a request, up to 5 an item. The person who sent it can add for a
+    half hour; the board's people any time. An image comes with a small preview the browser made."""
+    now = utc_now_naive()
+    await attachments.may_add(session, feedback_id, actor.impersonated_by or actor.user_id, (await board_access.access_of(session, actor)).see, now)
+    data = await file.read(attachments.MAX_VIDEO_BYTES + 1)
+    small = await thumbnail.read(attachments.MAX_THUMBNAIL_BYTES + 1) if thumbnail else None
+    return await attachments.add(session, feedback_id, actor.impersonated_by or actor.user_id, file.filename, data, small, now)
+
+
+def _served(content_type: str, filename: str, data: bytes) -> Response:
+    """Only ever as the type its first bytes showed, never as a page, and only to someone signed in."""
+    return Response(content=data, media_type=content_type, headers={
+        "X-Content-Type-Options": "nosniff", "Content-Disposition": f'inline; filename="{filename}"', "Cache-Control": "private, max-age=300",
+        "Content-Security-Policy": "default-src 'none'; sandbox",
+    })  # fmt: skip
+
+
+@router.get("/{feedback_id}/attachments/{attachment_id}", response_class=Response, responses={200: {"content": {"image/*": {}, "video/*": {}}}})
+async def get_feedback_attachment(feedback_id: uuid.UUID, attachment_id: uuid.UUID, session: DbSession, actor: CurrentActor, preview: bool = Query(False, description="An image's small preview.")) -> Response:
+    await _on_the_board(session, actor)
+    return _served(*(await attachments.get(session, feedback_id, attachment_id, preview=preview)))
+
+
+@router.delete("/{feedback_id}/attachments/{attachment_id}", status_code=status.HTTP_204_NO_CONTENT, response_class=Response)
+async def remove_feedback_attachment(feedback_id: uuid.UUID, attachment_id: uuid.UUID, session: DbSession, actor: CurrentActorMayWriteWhileViewingAs) -> Response:
+    """The person who sent it, in the half hour they can still add, or a reviewer."""
+    access = await board_access.access_of(session, actor)
+    await attachments.may_add(session, feedback_id, actor.impersonated_by or actor.user_id, access.review, utc_now_naive())
+    await attachments.remove(session, feedback_id, attachment_id, utc_now_naive())
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
