@@ -176,12 +176,16 @@ async def _training_outstanding(session: AsyncSession, settings: NotificationSet
 
 async def _deal_day_review(session: AsyncSession, settings: NotificationSettingsRecord, now: datetime) -> int:
     """Each morning, for Rakesh and John (spec 33.4). Nothing to say, no email."""
-    from gtm.modules.dealcycle.dayreview import build, digest
+    from gtm.modules.dealcycle.dayreview import build, digest, partnerships_digest
 
     fired = 0
     for rule, day in await _due_rules(session, now, _r.event == DEAL_DAY_REVIEW):
         rule.last_run_on = day
         count, body = digest(await build(session, now))
+        partner_count, partner_body = await partnerships_digest(session, now)
+        if partner_count:
+            body += f"{chr(10) * 2 if body else ''}Partnerships:\n{partner_body}\nOpen it: {events.crm_url('/partners/day-review')}"
+            count += partner_count
         if count:
             fired += await service.fire(session, rule, {"dedupe": f"day-review:{day}", "tokens": {"count": str(count), "body": body, "url": events.crm_url("/day-review")}}, settings, now)
     await session.commit()

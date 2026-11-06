@@ -18,6 +18,7 @@ from gtm.modules.deals import owners, stages as pipeline_settings
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.notifications.events import crm_url
 from gtm.platform.auth import Actor
+from gtm.platform import workspace
 from gtm.platform.errors import Conflict, Forbidden, NotFound, Unprocessable
 from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import PersonRef
@@ -123,6 +124,15 @@ def digest(review: DayReview) -> tuple[int, str]:
             lines += [f"- {row.deal_name}: {row.text}" for row in rows]
     count = len(review.deals) + len(review.no_owner) + len(review.escalations) + len(review.commitments) + len(review.decisions) + len(review.drafts)
     return count, "\n".join(lines)
+
+
+async def partnerships_digest(session: AsyncSession, now: datetime) -> tuple[int, str]:
+    """The Partnerships workspace's part of the morning email: the same review over partner deals only. The session goes back to Sales after."""
+    workspace.scope(session, workspace.PARTNER)
+    try:
+        return digest(await build(session, now))
+    finally:
+        workspace.scope(session, workspace.SALES)
 
 
 async def ask_for_update(session: AsyncSession, actor: Actor, deal_id: uuid.UUID, now: datetime) -> None:
