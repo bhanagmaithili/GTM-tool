@@ -57,6 +57,9 @@ def deal_filters(
     meddpicc_pending: Annotated[bool, Query(description="Only deals whose MEDDPICC is behind what their stage asks.")] = False,
     waiting_on_head_of_sales: Annotated[bool, Query(description="Only deals with a move waiting on the Head of Sales.")] = False,
     account_id: uuid.UUID | None = None,
+    partner_type: Annotated[list[str], Query(description="Partnerships only: deals whose partner has any of these partner types.")] = [],
+    platform: Annotated[list[str], Query(description="Partnerships only: deals whose partner works with any of these platforms.")] = [],
+    tier: Annotated[list[str], Query(description="Partnerships only: deals whose partner is in any of these tiers.")] = [],
 ) -> DealFilters:
     return DealFilters(
         q=q, mine_for=actor.user_id if mine else None, stages=tuple(stage), owners=tuple(owner), sdrs=tuple(sdr),
@@ -65,6 +68,7 @@ def deal_filters(
         close_month=close_month, next_step=tuple(next_step), activity=tuple(activity), engagement=tuple(engagement), contacts=tuple(contacts),
         committed=committed, close_passed=close_passed, needs_attention=needs_attention, stalled=stalled, high_intent=high_intent, name_mismatch=name_mismatch,
         meddpicc_pending=meddpicc_pending, waiting_on_head_of_sales=waiting_on_head_of_sales, account_id=account_id,
+        partner_types=tuple(partner_type), platforms=tuple(platform), tiers=tuple(tier),
     )  # fmt: skip
 
 

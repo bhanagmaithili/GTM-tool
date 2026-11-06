@@ -2,8 +2,10 @@ import { ClipboardCheck, Clock, Flame, ListFilter } from "lucide-react";
 import { useState } from "react";
 
 import { ENGAGEMENT_STATES } from "@/features/engagement/states";
+import { PartnerPipelineFilters } from "@/features/partners/PartnerPipelineFilters";
 import type { DealOptions, TeamMember } from "@/shared/api/generated/model";
 import { filterOptions } from "@/shared/lib/picklists";
+import { usePageWorkspace } from "@/shared/session/workspace";
 import { useSearchDraft } from "@/shared/lib/useSearchDraft";
 import { Button, MultiSelect, SearchInput, Segmented, Toolbar, type TagColor } from "@/shared/ui";
 import { DealViews } from "./DealViews";
@@ -48,6 +50,7 @@ export function DealsToolbar({ state, update, reset, hasFilters, options, team, 
   const people = [{ value: "__unassigned__", label: "Unassigned" }, ...(team ?? []).map((member) => ({ value: member.id, label: member.name }))];
   const stages = (options?.stages ?? []).map((stage) => ({ value: stage.id, label: stage.label, color: stage.color as TagColor }));
   const marketing = [{ value: "__any__", label: "Any marketing lead" }, { value: "__none__", label: "Not a marketing lead" }, { value: "__junk__", label: "Marked junk" }, ...filterOptions(options?.marketing_sources)];
+  const partnerPipeline = usePageWorkspace() === "partner";
   const showEvents = state.marketing.includes("events") || state.marketing.includes("__any__") || state.event.length > 0;
 
   return (
@@ -77,6 +80,7 @@ export function DealsToolbar({ state, update, reset, hasFilters, options, team, 
       <MultiSelect label="Priority" options={[...filterOptions(options?.priorities), { value: "unassigned", label: "Not set" }]} value={state.priority} onChange={(priority) => update({ priority })} />
       <MultiSelect label="Engagement" options={ENGAGEMENT} value={state.engagement} onChange={(engagement) => update({ engagement })} />
       <MultiSelect label="Date of meeting" options={CLOSE} value={state.close} onChange={(close) => update({ close })} />
+      {partnerPipeline ? <PartnerPipelineFilters value={state} onChange={update} /> : null}
       {more ? (
         <>
           <MultiSelect label="SDR" options={people} value={state.sdr} onChange={(sdr) => update({ sdr })} />

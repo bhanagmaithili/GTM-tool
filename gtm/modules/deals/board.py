@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from gtm.modules.accounts.models import AccountRecord
-from gtm.modules.deals import meddpicc, owners, stage_notes
+from gtm.modules.deals import meddpicc, owners, partner_filters, stage_notes
 from gtm.modules.deals.filters import UNKNOWN_SOURCE, DealFilters, close_date_passed, matches, matches_engagement, needs_attention, no_meeting_date, region
 from gtm.modules.deals.name_check import needs_a_look
 from gtm.modules.deals.models import DealContactRecord, DealRecord
@@ -228,6 +228,8 @@ async def board(session: AsyncSession, filters: DealFilters, tz: str) -> DealBoa
     settings = await load_settings(session)
     today, now = today_in(tz), utc_now_naive()
     cards = [card for card in await load_cards(session, settings, account_id=filters.account_id) if matches(card, filters, today)]
+    if (partners := await partner_filters.company_ids(session, filters)) is not None:
+        cards = [card for card in cards if card.deal.company_id in partners]
     await attach_engagement(session, cards, now)
     cards = [card for card in cards if matches_engagement(card, filters, now)]
     return DealBoard(items=[DealCard(**to_card(card)) for card in cards], summary=summarize(cards, settings, today, now))

@@ -80,6 +80,9 @@ class DealFilters:
     meddpicc_pending: bool = False
     waiting_on_head_of_sales: bool = False
     account_id: uuid.UUID | None = None
+    partner_types: tuple[str, ...] = ()
+    platforms: tuple[str, ...] = ()
+    tiers: tuple[str, ...] = ()
 
 
 def _slot(values: tuple[str, ...], person: Any) -> bool:

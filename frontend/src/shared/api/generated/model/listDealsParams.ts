@@ -79,4 +79,16 @@ meddpicc_pending?: boolean;
  */
 waiting_on_head_of_sales?: boolean;
 account_id?: string | null;
+/**
+ * Partnerships only: deals whose partner has any of these partner types.
+ */
+partner_type?: string[];
+/**
+ * Partnerships only: deals whose partner works with any of these platforms.
+ */
+platform?: string[];
+/**
+ * Partnerships only: deals whose partner is in any of these tiers.
+ */
+tier?: string[];
 };

@@ -61374,6 +61374,48 @@
               ],
               "title": "Account Id"
             }
+          },
+          {
+            "description": "Partnerships only: deals whose partner has any of these partner types.",
+            "in": "query",
+            "name": "partner_type",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Partner Type",
+              "type": "array"
+            }
+          },
+          {
+            "description": "Partnerships only: deals whose partner works with any of these platforms.",
+            "in": "query",
+            "name": "platform",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Platform",
+              "type": "array"
+            }
+          },
+          {
+            "description": "Partnerships only: deals whose partner is in any of these tiers.",
+            "in": "query",
+            "name": "tier",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Tier",
+              "type": "array"
+            }
           }
         ],
         "responses": {

@@ -1,0 +1,32 @@
+{
+  "id": "partner-pipeline-filters",
+  "title": "Filter the partner pipeline by partner",
+  "sandbox": "partner_pipeline_v1",
+  "routes": [
+    "/partners/deals"
+  ],
+  "summary": "Narrow the partner board by the partner's type, platforms or tier.",
+  "learned": [
+    "Partner type, Platforms and Tier on the Pipeline",
+    "Any one chosen matches"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/partners/deals",
+      "target": "partner-pipeline-filters",
+      "text": "Partner type, Platforms and Tier narrow the board by the tags on the partner's account. Pick several and any one matches. They only appear in Partnerships; Sales' pipeline is unchanged.",
+      "action": "next"
+    }
+  ],
+  "personas": [
+    "partner"
+  ],
+  "feature": "partnerships",
+  "spec_sections": [
+    "46.4a"
+  ],
+  "release": "v4.59-p-pipeline",
+  "version": "v4.59-p-pipeline",
+  "duration_min": 1
+}

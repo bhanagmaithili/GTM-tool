@@ -3,13 +3,15 @@ import { useSearchParams } from "react-router-dom";
 
 import type { ListDealsParams } from "@/shared/api/generated/model";
 
-const LIST_FIELDS = ["stage", "owner", "sdr", "geography", "tag", "source", "marketing", "event", "priority", "close", "next_step", "activity", "engagement", "contacts"] as const;
+const LIST_FIELDS = ["stage", "owner", "sdr", "geography", "tag", "source", "marketing", "event", "priority", "close", "next_step", "activity", "engagement", "contacts", "partner_type", "platform", "tier"] as const;
 type ListField = (typeof LIST_FIELDS)[number];
 const TOGGLES = ["committed", "close_passed", "needs_attention", "stalled", "high_intent", "name_mismatch", "meddpicc_pending", "waiting_on_head_of_sales"] as const;
 type Toggle = (typeof TOGGLES)[number];
 
 /** Filters behind "More filters"; that row opens by itself when one of them is set. */
 export const SECONDARY_FIELDS: ListField[] = ["sdr", "geography", "source", "marketing", "event", "tag", "next_step", "activity", "contacts"];
+/** Partnerships only (the toolbar shows them in that workspace): the partner's tags on its account. */
+export const PARTNER_FIELDS: ListField[] = ["partner_type", "platform", "tier"];
 
 export type DealView = "board" | "table";
 export type DealSort = "stage" | "close" | "value" | "age" | "updated" | "name";
