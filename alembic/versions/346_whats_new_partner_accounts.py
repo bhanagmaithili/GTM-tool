@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "343"
-down_revision = "342"
+revision = "346"
+down_revision = "345"
 branch_labels = None
 depends_on = None
 
