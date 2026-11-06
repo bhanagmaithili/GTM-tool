@@ -17,6 +17,7 @@ import { MigrationExisting } from "./MigrationExisting";
 import { JobReport } from "./MigrationReport";
 import { MigrationStarts } from "./MigrationStarts";
 import { MigrationStudio } from "./MigrationStudio";
+import { MigrationPartnerships } from "./MigrationPartnerships";
 import { MigrationSheets } from "./MigrationSheets";
 
 const STATUS: Record<string, { label: string; tone: "neutral" | "info" | "success" | "warning" | "danger" }> = {
@@ -178,6 +179,7 @@ export function MigrationSection(_props: SectionProps) {
         </ul>
       </SettingsCard>
       <MigrationSheets view={view} confirmed={confirmed} />
+      <MigrationPartnerships />
       <MigrationExisting view={view} confirmed={confirmed} busy={busy} onAct={(work, done) => void act(work, done)} />
       <MigrationStarts view={view} busy={busy} onAct={act} />
       <MigrationStudio view={view} busy={busy} onAct={(work) => void act(work)} />

@@ -1,0 +1,33 @@
+{
+  "id": "admin-partnerships-migration",
+  "title": "Check the Partnerships migration file",
+  "sandbox": "migration_two_part_v1",
+  "routes": [
+    "/settings/migration"
+  ],
+  "summary": "Download the Partnerships template, and read the dry run of a filled one before anything is imported.",
+  "learned": [
+    "The Partnerships template",
+    "A dry run lists every row it would refuse",
+    "Nothing is created from the dry run"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings/migration",
+      "target": "migration-partnerships",
+      "text": "Download the template, fill its tabs (Partners, Contacts, Deals, Activities, Partner-sourced sales deals) and upload it here. The dry run shows what would be created or updated, and every row it would refuse, by row. Nothing is created from this card.",
+      "action": "next"
+    }
+  ],
+  "personas": [
+    "admin"
+  ],
+  "feature": "settings",
+  "spec_sections": [
+    "46.17"
+  ],
+  "release": "v4.60-p-migrate",
+  "version": "v4.60-p-migrate",
+  "duration_min": 1
+}
