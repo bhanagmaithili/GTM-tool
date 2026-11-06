@@ -7,7 +7,9 @@ import type { PartnerAccountChange, PartnerAccountRecord } from "@/shared/api/ge
 import { isApiError } from "@/shared/api/http";
 import { formatMoney } from "@/shared/lib/format";
 import { Button, Card, CardHeader, EmptyState, ErrorState, IconMark, KeyValue, MultiSelect, Page, PageHeader, Select, Skeleton, toast } from "@/shared/ui";
+import { PartnerPeople } from "./PartnerPeople";
 import { PartnerSalesDeals } from "./PartnerSalesDeals";
+import { PartnerStatus } from "./PartnerStatus";
 import { TAG_LABELS, usePartnerTags } from "./usePartnerTags";
 
 /** A partner account (spec 46.4): its partner owners and tags, its deals, and whether Sales works it too. */
@@ -116,6 +118,8 @@ export function PartnerAccountRecordPage() {
           </div>
         </Card>
         <PartnerSalesDeals account={account} onSaved={saved} />
+        <PartnerStatus account={account} />
+        <PartnerPeople companyId={account.id} />
       </div>
     </Page>
   );

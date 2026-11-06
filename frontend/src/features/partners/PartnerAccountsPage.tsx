@@ -8,13 +8,20 @@ import { useListPartnerAccounts, usePartnerTeam } from "@/shared/api/generated/p
 import type { ListPartnerAccountsParams, PartnerAccountRow } from "@/shared/api/generated/model";
 import { formatNumber, formatRelative } from "@/shared/lib/format";
 import { DataTable, EmptyState, IconMark, MultiSelect, Page, PageHeader, Pagination, SearchInput, Segmented, Tag, Toolbar } from "@/shared/ui";
+import { PartnerBulkBar } from "./PartnerBulkBar";
 import { TAG_LABELS, usePartnerTags, type PartnerTagField } from "./usePartnerTags";
 
 const LIMIT = 50;
-type Filters = Record<PartnerTagField | "ae" | "sdr", string[]>;
+type Filters = Record<PartnerTagField | "ae" | "sdr" | "status", string[]>;
+// The list leaves out Not a fit and Do not contact until one of them is asked for.
+const STATUS_OPTIONS = [
+  { value: "active", label: "Active" },
+  { value: "not_a_fit", label: "Not a fit" },
+  { value: "dnd", label: "Do not contact" },
+];
 /** A filter with nothing picked isn't sent at all. */
 const some = (values: string[]) => (values.length ? values : undefined);
-const NONE: Filters = { partner_type: [], platforms: [], tier: [], motion: [], source: [], ae: [], sdr: [] };
+const NONE: Filters = { partner_type: [], platforms: [], tier: [], motion: [], source: [], ae: [], sdr: [], status: [] };
 
 const tags = (values: string[]) =>
   values.length ? (
@@ -58,6 +65,7 @@ export function PartnerAccountsPage() {
   const [filters, setFilters] = useState<Filters>(NONE);
   const [sort, setSort] = useState<"name" | "last_touch">("name");
   const [offset, setOffset] = useState(0);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
   const params: ListPartnerAccountsParams = {
     q: query.trim() || undefined,
     partner_type: some(filters.partner_type),
@@ -67,6 +75,7 @@ export function PartnerAccountsPage() {
     source: some(filters.source),
     ae: some(filters.ae),
     sdr: some(filters.sdr),
+    status: some(filters.status),
     sort,
     limit: LIMIT,
     offset,
@@ -98,6 +107,7 @@ export function PartnerAccountsPage() {
         ))}
         <MultiSelect label="Partner AE" options={people} value={filters.ae} onChange={set("ae")} />
         <MultiSelect label="Partner SDR" options={people} value={filters.sdr} onChange={set("sdr")} />
+        <MultiSelect label="Status" options={STATUS_OPTIONS} value={filters.status} onChange={set("status")} />
         <Segmented
           label="Sort"
           value={sort}
@@ -108,8 +118,10 @@ export function PartnerAccountsPage() {
           ]}
         />
       </Toolbar>
+      <PartnerBulkBar ids={[...selected]} team={team ?? []} onClear={() => setSelected(new Set())} />
       <div data-tour="partner-accounts-list" className="contents">
       <DataTable
+        selection={{ selected, onChange: setSelected }}
         columns={columns}
         rows={list.data?.items}
         getRowId={(row) => row.id}

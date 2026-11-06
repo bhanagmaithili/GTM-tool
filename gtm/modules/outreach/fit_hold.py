@@ -19,7 +19,7 @@ from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts import gone, not_a_fit
-from gtm.modules.accounts.models import AccountRecord
+from gtm.modules.accounts.models import AccountRecord, CompanyWorkspaceRecord
 from gtm.modules.outreach import delivery
 from gtm.modules.outreach.models import OutreachDraftRecord
 from gtm.modules.prospects.models import ProspectRecord
@@ -34,6 +34,7 @@ NOTE_START, NOTE_END = "Not sent: ", " Pause the account, or end the campaign."
 LEGACY_END = " Skip the step or end the campaign."
 ACCOUNT_NOTE = NOTE_START + "{account} is marked Not a fit." + NOTE_END
 PERSON_NOTE = NOTE_START + "this person was rejected." + NOTE_END
+PARTNER_NOTE = NOTE_START + "{account} is marked {status} in Partnerships." + NOTE_END
 FINANCE_END = " End the campaign."
 FINANCE_NOTE = NOTE_START + "finance titles aren't targeted." + FINANCE_END
 GONE_NOTE = NOTE_START + "their account was deleted." + FINANCE_END
@@ -80,11 +81,22 @@ async def notes_for(session: AsyncSession, enrollment_ids: Collection[uuid.UUID]
         .where(_e.id.in_(list(enrollment_ids)), or_(ProspectRecord.prospect_status == REJECTED, AccountRecord.account_status == not_a_fit.STATUS, AccountRecord.deleted_at.is_not(None), AccountRecord.merged_into_id.is_not(None),
                *(func.lower(ProspectRecord.title).contains(term) for term in NOT_A_PERSONA)))
     )).all()  # fmt: skip
-    if not rows:
-        return {}
-    let_past = await rules.let_past(session, [row[0] for row in rows], rules.SET_ASIDE)
-    # An override lets someone past Not a fit, never past a finance title or a deleted account.
-    return {enrollment_id: note for enrollment_id, contact, account in rows if (note := lasting_note(contact, account) if enrollment_id in let_past else note_for(contact, account))}
+    held = {}
+    if rows:
+        let_past = await rules.let_past(session, [row[0] for row in rows], rules.SET_ASIDE)
+        # An override lets someone past Not a fit, never past a finance title or a deleted account.
+        held = {enrollment_id: note for enrollment_id, contact, account in rows if (note := lasting_note(contact, account) if enrollment_id in let_past else note_for(contact, account))}
+    return {**await _partner_holds(session, enrollment_ids), **held}
+
+
+async def _partner_holds(session: AsyncSession, enrollment_ids: Collection[uuid.UUID]) -> dict[uuid.UUID, str]:
+    """A Partnerships campaign to someone at a partner account marked Not a fit or Do not contact there doesn't send (a partner-only rule: Sales' campaigns never match)."""
+    rows = (await session.execute(
+        select(_e.id, CompanyWorkspaceRecord.status, AccountRecord.name).join(ProspectRecord, ProspectRecord.id == _e.contact_id)
+        .join(CompanyWorkspaceRecord, (CompanyWorkspaceRecord.company_id == ProspectRecord.company_id) & (CompanyWorkspaceRecord.workspace == "partner")).join(AccountRecord, AccountRecord.id == ProspectRecord.company_id)
+        .where(_e.id.in_(list(enrollment_ids)), _e.workspace == "partner", CompanyWorkspaceRecord.status.in_(("not_a_fit", "dnd")))
+    )).all()  # fmt: skip
+    return {enrollment_id: PARTNER_NOTE.format(account=name or "The account", status="Do not contact" if status == "dnd" else "Not a fit") for enrollment_id, status, name in rows}
 
 
 async def note_of(session: AsyncSession, enrollment_id: uuid.UUID | None) -> str | None:

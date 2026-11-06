@@ -6,8 +6,8 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query
 
-from gtm.modules.partner_accounts import reads, routing, writes
-from gtm.modules.partner_accounts.schemas import PartnerAccountChange, PartnerAccountPage, PartnerAccountRecord, PartnerPerson, RouteResult, RouteToPartnerships, SalesDealLink, SalesDealOption
+from gtm.modules.partner_accounts import people, reads, routing, writes
+from gtm.modules.partner_accounts.schemas import BulkPartnerChange, BulkPartnerResult, PartnerActivityLine, PartnerContact, PartnerAccountChange, PartnerAccountPage, PartnerAccountRecord, PartnerPerson, RouteResult, RouteToPartnerships, SalesDealLink, SalesDealOption
 from gtm.platform.auth import require_capability
 from gtm.platform.db import DbSession
 from gtm.platform.errors import NotFound, Unprocessable
@@ -39,7 +39,7 @@ async def list_partner_accounts(
     """The partner accounts, with every tag filterable (46.4a)."""
     filters = reads.Filters(
         q=q, ae_ids=_ids(ae, "ae"), sdr_ids=_ids(sdr, "sdr"), partner_types=_values(partner_type), platforms=_values(platform), tiers=_values(tier),
-        motions=_values(motion), sources=_values(source), statuses=_values(status),
+        motions=_values(motion), sources=_values(source), statuses=_values(status), show_stopped=False,
     )  # fmt: skip
     return await reads.page(session, filters, sort, limit, offset)
 
@@ -61,6 +61,36 @@ async def route_from_marketing(body: RouteToPartnerships, session: DbSession) ->
     """A Marketing Inbound company is a partner: to the partner backlog, unassigned. Nothing on the sales side changes."""
     routed = await routing.from_marketing(session, body.company_id)
     return RouteResult(routed=routed, message="In the partner backlog, ready to assign." if routed else "It's already in Partner sourcing.")
+
+
+@router.post("/bulk", response_model=BulkPartnerResult)
+async def bulk_change_partner_accounts(body: BulkPartnerChange, session: DbSession) -> BulkPartnerResult:
+    """The same change on several partner accounts: an owner and/or a status. One that can't take it is named, the rest go through."""
+    change = PartnerAccountChange(ae_id=body.ae_id, sdr_id=body.sdr_id, status=body.status, status_reason=body.status_reason)
+    done, failed = 0, []
+    for company_id in dict.fromkeys(body.company_ids):
+        try:
+            async with session.begin_nested():
+                await writes.change(session, company_id, change, utc_now_naive())
+            done += 1
+        except (NotFound, Unprocessable) as error:
+            failed.append(f"{company_id}: {error}")
+    await session.commit()
+    return BulkPartnerResult(changed=done, failed=failed)
+
+
+@router.get("/{company_id}/people", response_model=list[PartnerContact])
+async def partner_account_people(company_id: uuid.UUID, session: DbSession) -> list[PartnerContact]:
+    """The people at this partner account."""
+    await get_partner_account(company_id, session)
+    return await people.people(session, company_id)
+
+
+@router.get("/{company_id}/activity", response_model=list[PartnerActivityLine])
+async def partner_account_activity(company_id: uuid.UUID, session: DbSession) -> list[PartnerActivityLine]:
+    """The latest touches with this account's people."""
+    await get_partner_account(company_id, session)
+    return await people.activity(session, company_id)
 
 
 @router.get("/{company_id}", response_model=PartnerAccountRecord)

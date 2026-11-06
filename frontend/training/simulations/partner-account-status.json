@@ -1,0 +1,45 @@
+{
+  "id": "partner-account-status",
+  "title": "A partner account's status, people and activity",
+  "routes": [
+    "/partners/accounts/12000000-0000-4000-8000-000000000101"
+  ],
+  "summary": "Mark a partner account Not a fit or Do not contact, and see its people and what happened with them.",
+  "learned": [
+    "Active, Not a fit and Do not contact",
+    "What stopping an account does",
+    "Its people and recent activity"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/partners/accounts/12000000-0000-4000-8000-000000000101",
+      "target": "partner-status",
+      "text": "A partner account is Active until you say otherwise. Not a fit and Do not contact ask for a reason, stop Partnerships' outreach to its people at the moment of sending, and take it off your working lists. Back to Active lets them go again.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "partner-people",
+      "text": "The people at the account. Open one to see them as a prospect.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "target": "partner-activity",
+      "text": "The latest touches with them: emails, LinkedIn steps and calls, newest first.",
+      "action": "next"
+    }
+  ],
+  "personas": [
+    "partner"
+  ],
+  "feature": "partnerships",
+  "spec_sections": [
+    "46.4"
+  ],
+  "release": "v4.57-p-accounts",
+  "version": "v4.57-p-accounts",
+  "duration_min": 2,
+  "sandbox": "partner_accounts_status_v1"
+}

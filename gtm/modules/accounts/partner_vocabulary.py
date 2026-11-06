@@ -11,6 +11,12 @@ from gtm.platform.workspace import CAPABILITY
 
 ENTITY = "partner"
 PARTNER_ROLES = ("sourced", "influenced", "co_sell")
+# A partner account's status (Rakesh's call via the CRM Agent, 6 Nov): the sales ones that make sense. Not a fit and Do not contact stop partner outreach and
+# leave the working lists; nothing but a person on that account changes them. An empty status is Active.
+ACTIVE, NOT_A_FIT, DND = "active", "not_a_fit", "dnd"
+STATUSES: dict[str, str] = {ACTIVE: "Active", NOT_A_FIT: "Not a fit", DND: "Do not contact"}
+STOPPED = (NOT_A_FIT, DND)
+REASON_MIN = 5
 
 
 def _meta(title: str, description: str) -> FieldMeta:

@@ -6799,6 +6799,94 @@
         "title": "BulkEnrichResult",
         "type": "object"
       },
+      "BulkPartnerChange": {
+        "properties": {
+          "ae_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ae Id"
+          },
+          "company_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Company Ids",
+            "type": "array"
+          },
+          "sdr_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sdr Id"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "status_reason": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status Reason"
+          }
+        },
+        "required": [
+          "company_ids"
+        ],
+        "title": "BulkPartnerChange",
+        "type": "object"
+      },
+      "BulkPartnerResult": {
+        "properties": {
+          "changed": {
+            "title": "Changed",
+            "type": "integer"
+          },
+          "failed": {
+            "description": "Accounts that couldn't take the change, with why.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Failed",
+            "type": "array"
+          }
+        },
+        "required": [
+          "changed"
+        ],
+        "title": "BulkPartnerResult",
+        "type": "object"
+      },
       "BulkProspectEnrichRequest": {
         "additionalProperties": false,
         "properties": {
@@ -32219,6 +32307,113 @@
           "last_touch_at"
         ],
         "title": "PartnerAccountRow",
+        "type": "object"
+      },
+      "PartnerActivityLine": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "person": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Person"
+          },
+          "summary": {
+            "description": "What it was, in a line (the first 240 characters of a message).",
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "kind",
+          "person",
+          "summary"
+        ],
+        "title": "PartnerActivityLine",
+        "type": "object"
+      },
+      "PartnerContact": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_contact_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Their last LinkedIn touch.",
+            "title": "Last Contact At"
+          },
+          "linkedin_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linkedin Status"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The prospect's own status (pending_review, ready, rejected...).",
+            "title": "Status"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "title",
+          "status",
+          "linkedin_status",
+          "last_contact_at"
+        ],
+        "title": "PartnerContact",
         "type": "object"
       },
       "PartnerDealRef": {
@@ -72526,6 +72721,48 @@
         ]
       }
     },
+    "/api/v2/partner-accounts/bulk": {
+      "post": {
+        "description": "The same change on several partner accounts: an owner and/or a status. One that can't take it is named, the rest go through.",
+        "operationId": "bulk_change_partner_accounts",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkPartnerChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkPartnerResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Bulk Change Partner Accounts",
+        "tags": [
+          "partner-accounts"
+        ]
+      }
+    },
     "/api/v2/partner-accounts/route-from-marketing": {
       "post": {
         "description": "A Marketing Inbound company is a partner: to the partner backlog, unassigned. Nothing on the sales side changes.",
@@ -72733,6 +72970,102 @@
           }
         },
         "summary": "Change Partner Account",
+        "tags": [
+          "partner-accounts"
+        ]
+      }
+    },
+    "/api/v2/partner-accounts/{company_id}/activity": {
+      "get": {
+        "description": "The latest touches with this account's people.",
+        "operationId": "partner_account_activity",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Company Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PartnerActivityLine"
+                  },
+                  "title": "Response Partner Account Activity",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Partner Account Activity",
+        "tags": [
+          "partner-accounts"
+        ]
+      }
+    },
+    "/api/v2/partner-accounts/{company_id}/people": {
+      "get": {
+        "description": "The people at this partner account.",
+        "operationId": "partner_account_people",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Company Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PartnerContact"
+                  },
+                  "title": "Response Partner Account People",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Partner Account People",
         "tags": [
           "partner-accounts"
         ]

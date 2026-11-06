@@ -13,7 +13,7 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import CompanyWorkspaceRecord as W
-from gtm.modules.accounts.partner_vocabulary import ENTITY
+from gtm.modules.accounts.partner_vocabulary import ACTIVE, ENTITY, REASON_MIN, STATUSES, STOPPED
 from gtm.modules.deals import partner_stages
 from gtm.modules.deals.models import DealRecord as D
 from gtm.modules.tasks import handover
@@ -63,8 +63,15 @@ async def change(session: AsyncSession, company_id: uuid.UUID, body: PartnerAcco
         if value is not None:
             setattr(row, name, (await _allowed(session, field, [value]))[0] if value else None)
     if body.status is not None:
-        row.status = body.status.strip() or None
-    if body.status_reason is not None:
+        status = body.status.strip() or ACTIVE
+        if status not in STATUSES:
+            raise Unprocessable(f"Status is one of {', '.join(STATUSES.values())}.")
+        reason = (body.status_reason if body.status_reason is not None else row.status_reason or "").strip()
+        if status in STOPPED and len(reason) < REASON_MIN:
+            raise Unprocessable(f"Say why it's {STATUSES[status]} (at least {REASON_MIN} characters): the reason stays with the account.")
+        # Nothing else writes this: an event never overwrites what a person decided (generic rule).
+        row.status, row.status_reason = (None if status == ACTIVE else status), (reason or None) if status in STOPPED else None
+    elif body.status_reason is not None:
         row.status_reason = body.status_reason.strip() or None
     moved = (ae, sdr) != (row.ae_id, row.sdr_id)
     # Spec 53.4: the open tasks the last partner owners had on the account go to the new ones.

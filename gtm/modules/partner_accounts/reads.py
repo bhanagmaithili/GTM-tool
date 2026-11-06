@@ -16,6 +16,7 @@ from gtm.modules.accounts.engagement import last_touch_subquery
 from gtm.modules.accounts.lifecycle import NOT_OPEN
 from gtm.modules.accounts.models import AccountRecord as A
 from gtm.modules.accounts.models import CompanyWorkspaceRecord as W
+from gtm.modules.accounts.partner_vocabulary import ACTIVE, STATUSES, STOPPED
 from gtm.modules.deals import stages
 from gtm.modules.deals.models import DealRecord as D
 from gtm.modules.partner_accounts.schemas import SalesDealOption, AlsoSales, PartnerAccountPage, PartnerAccountRecord, PartnerAccountRow, PartnerDealRef, SourcedSalesDeal
@@ -37,6 +38,7 @@ class Filters:
     motions: tuple[str, ...] = ()
     sources: tuple[str, ...] = ()
     statuses: tuple[str, ...] = ()
+    show_stopped: bool = True  # the list's default hides them; a single record and the bulk change see every account
 
 
 def _live_deals() -> Any:
@@ -58,9 +60,17 @@ def _filtered(f: Filters) -> Any:
     if f.q:
         pattern = f"%{f.q.strip()}%"
         stmt = stmt.where(or_(A.name.ilike(pattern), A.domain.ilike(pattern)))
-    for column, wanted in ((W.ae_id, f.ae_ids), (W.sdr_id, f.sdr_ids), (W.tier, f.tiers), (W.motion, f.motions), (W.source, f.sources), (W.status, f.statuses)):
+    for column, wanted in ((W.ae_id, f.ae_ids), (W.sdr_id, f.sdr_ids), (W.tier, f.tiers), (W.motion, f.motions), (W.source, f.sources)):
         if wanted:
             stmt = stmt.where(column.in_(list(wanted)))
+    # The working list leaves out Not a fit and Do not contact unless they're asked for; "active" is no status or any other.
+    stopped = W.status.in_(list(STOPPED))
+    wanted_status = [status for status in f.statuses if status in STATUSES]
+    if wanted_status:
+        picks = [W.status == status for status in wanted_status if status != ACTIVE]
+        stmt = stmt.where(or_(*picks, *([~func.coalesce(stopped, False)] if ACTIVE in wanted_status else [])))
+    elif not f.show_stopped:
+        stmt = stmt.where(~func.coalesce(stopped, False))
     # A tag list holds several: a partner matches when it has any of the ones asked for.
     for column, wanted in ((W.partner_types, f.partner_types), (W.platforms, f.platforms)):
         if wanted:

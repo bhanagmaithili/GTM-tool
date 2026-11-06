@@ -111,3 +111,32 @@ class RouteToPartnerships(BaseModel):
 class RouteResult(BaseModel):
     routed: bool
     message: str
+
+
+class PartnerContact(BaseModel):
+    id: uuid.UUID
+    name: str
+    title: str | None
+    status: str | None = Field(description="The prospect's own status (pending_review, ready, rejected...).")
+    linkedin_status: str | None
+    last_contact_at: UtcDatetime | None = Field(description="Their last LinkedIn touch.")
+
+
+class PartnerActivityLine(BaseModel):
+    at: UtcDatetime
+    kind: str
+    person: str | None
+    summary: str = Field(description="What it was, in a line (the first 240 characters of a message).")
+
+
+class BulkPartnerChange(BaseModel):
+    company_ids: list[uuid.UUID] = Field(min_length=1, max_length=200)
+    ae_id: uuid.UUID | None = None
+    sdr_id: uuid.UUID | None = None
+    status: str | None = Field(None, max_length=32)
+    status_reason: str | None = Field(None, max_length=2_000)
+
+
+class BulkPartnerResult(BaseModel):
+    changed: int
+    failed: list[str] = Field(default_factory=list, description="Accounts that couldn't take the change, with why.")

@@ -1,0 +1,38 @@
+{
+  "id": "partner-accounts-bulk",
+  "title": "Working the partner accounts list",
+  "routes": [
+    "/partners/accounts"
+  ],
+  "summary": "Filter by status and tags, and change several accounts at once.",
+  "learned": [
+    "The Status filter",
+    "Bulk owner and status changes"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/partners/accounts",
+      "target": "partner-account-filters",
+      "text": "Filter by partner type, platform, tier, motion, source, owner or status. The list leaves out Not a fit and Do not contact until you pick them in Status.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "partner-accounts-list",
+      "text": "Tick accounts to give them a partner AE or SDR in one go, or to mark them Not a fit or Do not contact. An account that can't take the change is named; the rest go through.",
+      "action": "next"
+    }
+  ],
+  "personas": [
+    "partner"
+  ],
+  "feature": "partnerships",
+  "spec_sections": [
+    "46.4"
+  ],
+  "release": "v4.57-p-accounts",
+  "version": "v4.57-p-accounts",
+  "duration_min": 2,
+  "sandbox": "partner_accounts_status_v1"
+}

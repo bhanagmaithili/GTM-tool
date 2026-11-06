@@ -26,7 +26,7 @@ from gtm.platform import workspace
 
 _contacts = table("contacts", column("id", UUID), column("company_id", UUID), column("sdr_id", UUID), column("assigned_to_id", UUID)).alias("owned_contacts")
 _companies = table("companies", column("id", UUID), column("sdr_id", UUID), column("assigned_to_id", UUID))
-_partner_owners = table("company_workspace", column("company_id", UUID), column("workspace", String), column("ae_id", UUID), column("sdr_id", UUID))
+_partner_owners = table("company_workspace", column("company_id", UUID), column("workspace", String), column("ae_id", UUID), column("sdr_id", UUID), column("status", String))
 _meetings = table(
     "meetings", column("id", UUID), column("company_id", UUID), column("deal_id", UUID), column("scheduled_at"), column("status", String), column("is_internal", Boolean),
 )  # fmt: skip
@@ -58,7 +58,8 @@ class Scope:
         """The accounts I'm the SDR or AE of (or only the AE of), in this workspace."""
         if self.partner:
             owner = _partner_owners.c.ae_id == self.me if ae_only else or_(_partner_owners.c.ae_id == self.me, _partner_owners.c.sdr_id == self.me)
-            return select(_partner_owners.c.company_id).where(_partner_owners.c.workspace == workspace.PARTNER, owner)
+            # Not a fit and Do not contact (a partner account's own status) are off the working lists.
+            return select(_partner_owners.c.company_id).where(_partner_owners.c.workspace == workspace.PARTNER, owner, func.coalesce(_partner_owners.c.status, "").not_in(("not_a_fit", "dnd")))
         owner = _companies.c.assigned_to_id == self.me if ae_only else or_(_companies.c.assigned_to_id == self.me, _companies.c.sdr_id == self.me)
         return select(_companies.c.id).where(owner)
 

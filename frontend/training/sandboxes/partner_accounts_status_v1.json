@@ -1,0 +1,734 @@
+{
+  "me": {
+    "role": "admin",
+    "is_admin": true,
+    "capabilities": [
+      "partner_workspace",
+      "review_partner_sourcing"
+    ],
+    "workspaces": [
+      "sales",
+      "partner"
+    ],
+    "home_workspace": "partner"
+  },
+  "reads": {
+    "/api/v2/partner-accounts": {
+      "items": [
+        {
+          "id": "12000000-0000-4000-8000-000000000101",
+          "name": "Northwind Consulting",
+          "domain": "northwind.example",
+          "ae": {
+            "id": "00000000-0000-4000-8000-000000000021",
+            "name": "Priya Partners"
+          },
+          "sdr": {
+            "id": "00000000-0000-4000-8000-000000000022",
+            "name": "Arjun Alliances"
+          },
+          "partner_types": [
+            "GSI"
+          ],
+          "tier": "A",
+          "motion": "M3",
+          "platforms": [
+            "SAP",
+            "Workday"
+          ],
+          "source": "Platform partner directory",
+          "status": null,
+          "partner_deals": 1,
+          "last_touch_at": "2026-10-30T10:00:00Z"
+        },
+        {
+          "id": "12000000-0000-4000-8000-000000000102",
+          "name": "Contoso Systems",
+          "domain": "contoso.example",
+          "ae": {
+            "id": "00000000-0000-4000-8000-000000000022",
+            "name": "Arjun Alliances"
+          },
+          "sdr": {
+            "id": "00000000-0000-4000-8000-000000000021",
+            "name": "Priya Partners"
+          },
+          "partner_types": [
+            "BSI"
+          ],
+          "tier": "B",
+          "motion": "M5",
+          "platforms": [
+            "Salesforce"
+          ],
+          "source": "Platform partner directory",
+          "status": null,
+          "partner_deals": 0,
+          "last_touch_at": "2026-10-30T10:00:00Z"
+        },
+        {
+          "id": "12000000-0000-4000-8000-000000000103",
+          "name": "Fabrikam Labs",
+          "domain": "fabrikam.example",
+          "ae": {
+            "id": "00000000-0000-4000-8000-000000000021",
+            "name": "Priya Partners"
+          },
+          "sdr": {
+            "id": "00000000-0000-4000-8000-000000000022",
+            "name": "Arjun Alliances"
+          },
+          "partner_types": [
+            "ISV",
+            "Solution partner"
+          ],
+          "tier": "C",
+          "motion": "Not decided",
+          "platforms": [],
+          "source": "Platform partner directory",
+          "status": null,
+          "partner_deals": 0,
+          "last_touch_at": "2026-10-30T10:00:00Z"
+        }
+      ],
+      "total": 3,
+      "limit": 50,
+      "offset": 0
+    },
+    "/api/v2/partner-accounts/team": [
+      {
+        "id": "00000000-0000-4000-8000-000000000021",
+        "name": "Priya Partners",
+        "role": "ae"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000022",
+        "name": "Arjun Alliances",
+        "role": "sdr"
+      }
+    ],
+    "/api/v2/partner-accounts/{company_id}": {
+      "id": "12000000-0000-4000-8000-000000000101",
+      "name": "Northwind Consulting",
+      "domain": "northwind.example",
+      "ae": {
+        "id": "00000000-0000-4000-8000-000000000021",
+        "name": "Priya Partners"
+      },
+      "sdr": {
+        "id": "00000000-0000-4000-8000-000000000022",
+        "name": "Arjun Alliances"
+      },
+      "partner_types": [
+        "GSI"
+      ],
+      "tier": "A",
+      "motion": "M3",
+      "platforms": [
+        "SAP",
+        "Workday"
+      ],
+      "source": "Platform partner directory",
+      "status": null,
+      "partner_deals": 1,
+      "last_touch_at": "2026-10-30T10:00:00Z",
+      "status_reason": null,
+      "practice": {
+        "name": "SAP practice",
+        "consultants": 120
+      },
+      "also_sales": {
+        "ae": "Sam Sales",
+        "deal_stage": "Demo Done"
+      },
+      "deals": [
+        {
+          "id": "52000000-0000-4000-8000-000000000101",
+          "name": "Northwind Consulting \u2013 SAP practice",
+          "stage": "p_first_meeting_done",
+          "stage_label": "FIRST MEETING DONE",
+          "value": null,
+          "ae": {
+            "id": "00000000-0000-4000-8000-000000000021",
+            "name": "Priya Partners"
+          }
+        }
+      ],
+      "sourced_sales_deals": [
+        {
+          "id": "52000000-0000-4000-8000-000000000201",
+          "name": "Globex \u2013 Beacon",
+          "stage_label": "Qualified Lead",
+          "role": "sourced",
+          "ae": {
+            "id": "00000000-0000-4000-8000-000000000023",
+            "name": "Sam Sales"
+          }
+        }
+      ]
+    },
+    "/api/v2/settings/fields": [
+      {
+        "entity": "partner",
+        "field": "partner_type",
+        "title": "Partner type",
+        "description": "",
+        "fixed": false,
+        "template": null,
+        "values_from_label": true,
+        "section": "fields",
+        "items": null,
+        "locked": [],
+        "anyone_edits": false,
+        "edit_capability": "partner_workspace",
+        "groups": [],
+        "options": [
+          {
+            "value": "Hyperscaler",
+            "label": "Hyperscaler",
+            "color": "gray",
+            "hint": null,
+            "flags": {},
+            "items": null
+          },
+          {
+            "value": "GSI",
+            "label": "GSI",
+            "color": "gray",
+            "hint": null,
+            "flags": {},
+            "items": null
+          },
+          {
+            "value": "BSI",
+            "label": "BSI",
+            "color": "gray",
+            "hint": null,
+            "flags": {},
+            "items": null
+          },
+          {
+            "value": "ISV",
+            "label": "ISV",
+            "color": "gray",
+            "hint": null,
+            "flags": {},
+            "items": null
+          },
+          {
+            "value": "Solution partner",
+            "label": "Solution partner",
+            "color": "gray",
+            "hint": null,
+            "flags": {},
+            "items": null
+          }
+        ],
+        "version": "v",
+        "defaults": [
+          {
+            "value": "Hyperscaler",
+            "label": "Hyperscaler",
+            "color": "gray",
+            "hint": null,
+            "flags": {},
+            "items": null
+          },
+          {
+            "value": "GSI",
+            "label": "GSI",
+            "color": "gray",
+            "hint": null,
+            "flags": {},
+            "items": null
+          },
+          {
+            "value": "BSI",
+            "label": "BSI",
+            "color": "gray",
+            "hint": null,
+            "flags": {},
+            "items": null
+          },
+          {
+            "value": "ISV",
+            "label": "ISV",
+            "color": "gray",
+            "hint": null,
+            "flags": {},
+            "items": null
+          },
+          {
+            "value": "Solution partner",
+            "label": "Solution partner",
+            "color": "gray",
+            "hint": null,
+            "flags": {},
+            "items": null
+          }
+        ],
+        "customized": false,
+        "updated_at": null,
+        "updated_by": null
+      },
+      {
+        "entity": "partner",
+        "field": "platforms",
+        "title": "Platforms and practices",
+        "description": "",
+        "fixed": false,
+        "template": null,
+        "values_from_label": true,
+        "section": "fields",
+        "items": null,
+        "locked": [],
+        "anyone_edits": false,
+        "edit_capability": "partner_workspace",
+        "groups": [],
+        "options": [
+          {
+            "value": "SAP",
+            "label": "SAP",
+            "color": "gray",
+            "hint": null,
+            "flags": {},
+            "items": null
+          },
+          {
+            "value": "Salesforce",
+            "label": "Salesforce",
+            "color": "gray",
+            "hint": null,
+            "flags": {},
+            "items": null
+          },
+          {
+            "value": "Workday",
+            "label": "Workday",
+            "color": "gray",
+            "hint": null,
+            "flags": {},
+            "items": null
+          },
+          {
+            "value": "ServiceNow",
+            "label": "ServiceNow",
+            "color": "gray",
+            "hint": null,
+            "flags": {},
+            "items": null
+          },
+          {
+            "value": "Oracle/NetSuite",
+            "label": "Oracle/NetSuite",
+            "color": "gray",
+            "hint": null,
+            "flags": {},
+            "items": null
+          },
+          {
+            "value": "Dynamics",
+            "label": "Dynamics",
+            "color": "gray",
+            "hint": null,
+            "flags": {},
+            "items": null
+          },
+          {
+            "value": "Other",
+            "label": "Other",
+            "color": "gray",
+            "hint": null,
+            "flags": {},
+            "items": null
+          }
+        ],
+        "version": "v",
+        "defaults": [
+          {
+            "value": "SAP",
+            "label": "SAP",
+            "color": "gray",
+            "hint": null,
+            "flags": {},
+            "items": null
+          },
+          {
+            "value": "Salesforce",
+            "label": "Salesforce",
+            "color": "gray",
+            "hint": null,
+            "flags": {},
+            "items": null
+          },
+          {
+            "value": "Workday",
+            "label": "Workday",
+            "color": "gray",
+            "hint": null,
+            "flags": {},
+            "items": null
+          },
+          {
+            "value": "ServiceNow",
+            "label": "ServiceNow",
+            "color": "gray",
+            "hint": null,
+            "flags": {},
+            "items": null
+          },
+          {
+            "value": "Oracle/NetSuite",
+            "label": "Oracle/NetSuite",
+            "color": "gray",
+            "hint": null,
+            "flags": {},
+            "items": null
+          },
+          {
+            "value": "Dynamics",
+            "label": "Dynamics",
+            "color": "gray",
+            "hint": null,
+            "flags": {},
+            "items": null
+          },
+          {
+            "value": "Other",
+            "label": "Other",
+            "color": "gray",
+            "hint": null,
+            "flags": {},
+            "items": null
+          }
+        ],
+        "customized": false,
+        "updated_at": null,
+        "updated_by": null
+      },
+      {
+        "entity": "partner",
+        "field": "tier",
+        "title": "Partner tier",
+        "description": "",
+        "fixed": false,
+        "template": null,
+        "values_from_label": true,
+        "section": "fields",
+        "items": null,
+        "locked": [],
+        "anyone_edits": false,
+        "edit_capability": "partner_workspace",
+        "groups": [],
+        "options": [
+          {
+            "value": "A",
+            "label": "A",
+            "color": "gray",
+            "hint": null,
+            "flags": {},
+            "items": null
+          },
+          {
+            "value": "B",
+            "label": "B",
+            "color": "gray",
+            "hint": null,
+            "flags": {},
+            "items": null
+          },
+          {
+            "value": "C",
+            "label": "C",
+            "color": "gray",
+            "hint": null,
+            "flags": {},
+            "items": null
+          }
+        ],
+        "version": "v",
+        "defaults": [
+          {
+            "value": "A",
+            "label": "A",
+            "color": "gray",
+            "hint": null,
+            "flags": {},
+            "items": null
+          },
+          {
+            "value": "B",
+            "label": "B",
+            "color": "gray",
+            "hint": null,
+            "flags": {},
+            "items": null
+          },
+          {
+            "value": "C",
+            "label": "C",
+            "color": "gray",
+            "hint": null,
+            "flags": {},
+            "items": null
+          }
+        ],
+        "customized": false,
+        "updated_at": null,
+        "updated_by": null
+      },
+      {
+        "entity": "partner",
+        "field": "motion",
+        "title": "Partner motion",
+        "description": "",
+        "fixed": false,
+        "template": null,
+        "values_from_label": true,
+        "section": "fields",
+        "items": null,
+        "locked": [],
+        "anyone_edits": false,
+        "edit_capability": "partner_workspace",
+        "groups": [],
+        "options": [
+          {
+            "value": "M3",
+            "label": "M3",
+            "color": "gray",
+            "hint": null,
+            "flags": {},
+            "items": null
+          },
+          {
+            "value": "M5",
+            "label": "M5",
+            "color": "gray",
+            "hint": null,
+            "flags": {},
+            "items": null
+          },
+          {
+            "value": "Not decided",
+            "label": "Not decided",
+            "color": "gray",
+            "hint": null,
+            "flags": {},
+            "items": null
+          }
+        ],
+        "version": "v",
+        "defaults": [
+          {
+            "value": "M3",
+            "label": "M3",
+            "color": "gray",
+            "hint": null,
+            "flags": {},
+            "items": null
+          },
+          {
+            "value": "M5",
+            "label": "M5",
+            "color": "gray",
+            "hint": null,
+            "flags": {},
+            "items": null
+          },
+          {
+            "value": "Not decided",
+            "label": "Not decided",
+            "color": "gray",
+            "hint": null,
+            "flags": {},
+            "items": null
+          }
+        ],
+        "customized": false,
+        "updated_at": null,
+        "updated_by": null
+      },
+      {
+        "entity": "partner",
+        "field": "source",
+        "title": "Partner source",
+        "description": "",
+        "fixed": false,
+        "template": null,
+        "values_from_label": true,
+        "section": "fields",
+        "items": null,
+        "locked": [],
+        "anyone_edits": false,
+        "edit_capability": "partner_workspace",
+        "groups": [],
+        "options": [
+          {
+            "value": "Platform partner directory",
+            "label": "Platform partner directory",
+            "color": "gray",
+            "hint": null,
+            "flags": {},
+            "items": null
+          },
+          {
+            "value": "Referral",
+            "label": "Referral",
+            "color": "gray",
+            "hint": null,
+            "flags": {},
+            "items": null
+          },
+          {
+            "value": "Event",
+            "label": "Event",
+            "color": "gray",
+            "hint": null,
+            "flags": {},
+            "items": null
+          },
+          {
+            "value": "Other",
+            "label": "Other",
+            "color": "gray",
+            "hint": null,
+            "flags": {},
+            "items": null
+          }
+        ],
+        "version": "v",
+        "defaults": [
+          {
+            "value": "Platform partner directory",
+            "label": "Platform partner directory",
+            "color": "gray",
+            "hint": null,
+            "flags": {},
+            "items": null
+          },
+          {
+            "value": "Referral",
+            "label": "Referral",
+            "color": "gray",
+            "hint": null,
+            "flags": {},
+            "items": null
+          },
+          {
+            "value": "Event",
+            "label": "Event",
+            "color": "gray",
+            "hint": null,
+            "flags": {},
+            "items": null
+          },
+          {
+            "value": "Other",
+            "label": "Other",
+            "color": "gray",
+            "hint": null,
+            "flags": {},
+            "items": null
+          }
+        ],
+        "customized": false,
+        "updated_at": null,
+        "updated_by": null
+      }
+    ],
+    "/api/v2/partner-accounts/{company_id}/people": [
+      {
+        "id": "00000000-0000-4000-8000-000000000201",
+        "name": "Priya Lee",
+        "title": "Head of SAP practice",
+        "status": "ready",
+        "linkedin_status": "pending",
+        "last_contact_at": "2026-11-05T15:00:00Z"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000202",
+        "name": "Omar Khan",
+        "title": "Alliances lead",
+        "status": "pending_review",
+        "linkedin_status": null,
+        "last_contact_at": null
+      }
+    ],
+    "/api/v2/partner-accounts/{company_id}/activity": [
+      {
+        "at": "2026-11-05T15:00:00Z",
+        "kind": "linkedin",
+        "person": "Priya Lee",
+        "summary": "Sent a LinkedIn connection request"
+      },
+      {
+        "at": "2026-11-04T10:00:00Z",
+        "kind": "email",
+        "person": "Priya Lee",
+        "summary": "Intro email: how Beacon helps SIs deliver fixed-fee implementations"
+      }
+    ]
+  },
+  "writes": {
+    "PATCH /api/v2/partner-accounts/{company_id}": {
+      "id": "12000000-0000-4000-8000-000000000101",
+      "name": "Northwind Consulting",
+      "domain": "northwind.example",
+      "ae": {
+        "id": "00000000-0000-4000-8000-000000000021",
+        "name": "Priya Partners"
+      },
+      "sdr": {
+        "id": "00000000-0000-4000-8000-000000000022",
+        "name": "Arjun Alliances"
+      },
+      "partner_types": [
+        "GSI"
+      ],
+      "tier": "A",
+      "motion": "M3",
+      "platforms": [
+        "SAP",
+        "Workday"
+      ],
+      "source": "Platform partner directory",
+      "status": null,
+      "partner_deals": 1,
+      "last_touch_at": "2026-10-30T10:00:00Z",
+      "status_reason": null,
+      "practice": {
+        "name": "SAP practice",
+        "consultants": 120
+      },
+      "also_sales": {
+        "ae": "Sam Sales",
+        "deal_stage": "Demo Done"
+      },
+      "deals": [
+        {
+          "id": "52000000-0000-4000-8000-000000000101",
+          "name": "Northwind Consulting \u2013 SAP practice",
+          "stage": "p_first_meeting_done",
+          "stage_label": "FIRST MEETING DONE",
+          "value": null,
+          "ae": {
+            "id": "00000000-0000-4000-8000-000000000021",
+            "name": "Priya Partners"
+          }
+        }
+      ],
+      "sourced_sales_deals": [
+        {
+          "id": "52000000-0000-4000-8000-000000000201",
+          "name": "Globex \u2013 Beacon",
+          "stage_label": "Qualified Lead",
+          "role": "sourced",
+          "ae": {
+            "id": "00000000-0000-4000-8000-000000000023",
+            "name": "Sam Sales"
+          }
+        }
+      ]
+    }
+  }
+}

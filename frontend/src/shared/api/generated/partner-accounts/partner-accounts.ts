@@ -24,11 +24,15 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  BulkPartnerChange,
+  BulkPartnerResult,
   HTTPValidationError,
   ListPartnerAccountsParams,
   PartnerAccountChange,
   PartnerAccountPage,
   PartnerAccountRecord,
+  PartnerActivityLine,
+  PartnerContact,
   PartnerPerson,
   RouteResult,
   RouteToPartnerships,
@@ -153,6 +157,78 @@ export function useListPartnerAccounts<TData = Awaited<ReturnType<typeof listPar
 
 
 /**
+ * The same change on several partner accounts: an owner and/or a status. One that can't take it is named, the rest go through.
+ * @summary Bulk Change Partner Accounts
+ */
+export const getBulkChangePartnerAccountsUrl = () => {
+
+
+  
+
+  return `/api/v2/partner-accounts/bulk`
+}
+
+export const bulkChangePartnerAccounts = async (bulkPartnerChange: BulkPartnerChange, options?: RequestInit): Promise<BulkPartnerResult> => {
+  
+  return apiFetch<BulkPartnerResult>(getBulkChangePartnerAccountsUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      bulkPartnerChange,)
+  }
+);}
+
+
+
+
+export const getBulkChangePartnerAccountsMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof bulkChangePartnerAccounts>>, TError,{data: BulkPartnerChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof bulkChangePartnerAccounts>>, TError,{data: BulkPartnerChange}, TContext> => {
+
+const mutationKey = ['bulkChangePartnerAccounts'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof bulkChangePartnerAccounts>>, {data: BulkPartnerChange}> = (props) => {
+          const {data} = props ?? {};
+
+          return  bulkChangePartnerAccounts(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type BulkChangePartnerAccountsMutationResult = NonNullable<Awaited<ReturnType<typeof bulkChangePartnerAccounts>>>
+    export type BulkChangePartnerAccountsMutationBody = BulkPartnerChange
+    export type BulkChangePartnerAccountsMutationError = HTTPValidationError
+
+    /**
+ * @summary Bulk Change Partner Accounts
+ */
+export const useBulkChangePartnerAccounts = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof bulkChangePartnerAccounts>>, TError,{data: BulkPartnerChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof bulkChangePartnerAccounts>>,
+        TError,
+        {data: BulkPartnerChange},
+        TContext
+      > => {
+
+      const mutationOptions = getBulkChangePartnerAccountsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * A Marketing Inbound company is a partner: to the partner backlog, unassigned. Nothing on the sales side changes.
  * @summary Route From Marketing
  */
@@ -607,6 +683,208 @@ export const useChangePartnerAccount = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * The latest touches with this account's people.
+ * @summary Partner Account Activity
+ */
+export const getPartnerAccountActivityUrl = (companyId: string,) => {
+
+
+  
+
+  return `/api/v2/partner-accounts/${companyId}/activity`
+}
+
+export const partnerAccountActivity = async (companyId: string, options?: RequestInit): Promise<PartnerActivityLine[]> => {
+  
+  return apiFetch<PartnerActivityLine[]>(getPartnerAccountActivityUrl(companyId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getPartnerAccountActivityQueryKey = (companyId?: string,) => {
+    return [
+    `/api/v2/partner-accounts/${companyId}/activity`
+    ] as const;
+    }
+
+    
+export const getPartnerAccountActivityQueryOptions = <TData = Awaited<ReturnType<typeof partnerAccountActivity>>, TError = HTTPValidationError>(companyId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof partnerAccountActivity>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getPartnerAccountActivityQueryKey(companyId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof partnerAccountActivity>>> = ({ signal }) => partnerAccountActivity(companyId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(companyId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof partnerAccountActivity>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type PartnerAccountActivityQueryResult = NonNullable<Awaited<ReturnType<typeof partnerAccountActivity>>>
+export type PartnerAccountActivityQueryError = HTTPValidationError
+
+
+export function usePartnerAccountActivity<TData = Awaited<ReturnType<typeof partnerAccountActivity>>, TError = HTTPValidationError>(
+ companyId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof partnerAccountActivity>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof partnerAccountActivity>>,
+          TError,
+          Awaited<ReturnType<typeof partnerAccountActivity>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function usePartnerAccountActivity<TData = Awaited<ReturnType<typeof partnerAccountActivity>>, TError = HTTPValidationError>(
+ companyId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof partnerAccountActivity>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof partnerAccountActivity>>,
+          TError,
+          Awaited<ReturnType<typeof partnerAccountActivity>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function usePartnerAccountActivity<TData = Awaited<ReturnType<typeof partnerAccountActivity>>, TError = HTTPValidationError>(
+ companyId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof partnerAccountActivity>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Partner Account Activity
+ */
+
+export function usePartnerAccountActivity<TData = Awaited<ReturnType<typeof partnerAccountActivity>>, TError = HTTPValidationError>(
+ companyId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof partnerAccountActivity>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getPartnerAccountActivityQueryOptions(companyId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * The people at this partner account.
+ * @summary Partner Account People
+ */
+export const getPartnerAccountPeopleUrl = (companyId: string,) => {
+
+
+  
+
+  return `/api/v2/partner-accounts/${companyId}/people`
+}
+
+export const partnerAccountPeople = async (companyId: string, options?: RequestInit): Promise<PartnerContact[]> => {
+  
+  return apiFetch<PartnerContact[]>(getPartnerAccountPeopleUrl(companyId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getPartnerAccountPeopleQueryKey = (companyId?: string,) => {
+    return [
+    `/api/v2/partner-accounts/${companyId}/people`
+    ] as const;
+    }
+
+    
+export const getPartnerAccountPeopleQueryOptions = <TData = Awaited<ReturnType<typeof partnerAccountPeople>>, TError = HTTPValidationError>(companyId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof partnerAccountPeople>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getPartnerAccountPeopleQueryKey(companyId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof partnerAccountPeople>>> = ({ signal }) => partnerAccountPeople(companyId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(companyId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof partnerAccountPeople>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type PartnerAccountPeopleQueryResult = NonNullable<Awaited<ReturnType<typeof partnerAccountPeople>>>
+export type PartnerAccountPeopleQueryError = HTTPValidationError
+
+
+export function usePartnerAccountPeople<TData = Awaited<ReturnType<typeof partnerAccountPeople>>, TError = HTTPValidationError>(
+ companyId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof partnerAccountPeople>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof partnerAccountPeople>>,
+          TError,
+          Awaited<ReturnType<typeof partnerAccountPeople>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function usePartnerAccountPeople<TData = Awaited<ReturnType<typeof partnerAccountPeople>>, TError = HTTPValidationError>(
+ companyId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof partnerAccountPeople>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof partnerAccountPeople>>,
+          TError,
+          Awaited<ReturnType<typeof partnerAccountPeople>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function usePartnerAccountPeople<TData = Awaited<ReturnType<typeof partnerAccountPeople>>, TError = HTTPValidationError>(
+ companyId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof partnerAccountPeople>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Partner Account People
+ */
+
+export function usePartnerAccountPeople<TData = Awaited<ReturnType<typeof partnerAccountPeople>>, TError = HTTPValidationError>(
+ companyId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof partnerAccountPeople>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getPartnerAccountPeopleQueryOptions(companyId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
  * Names this partner on a sales deal it sourced, influenced or co-sold. Sales sees only "Partner: <name>".
  * @summary Link Sales Deal
  */
