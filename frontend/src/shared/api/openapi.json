@@ -6449,6 +6449,20 @@
         "title": "Body_attach_to_feedback",
         "type": "object"
       },
+      "Body_dry_run_partnerships_import": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_dry_run_partnerships_import",
+        "type": "object"
+      },
       "Body_import_rep_sheet": {
         "properties": {
           "file": {
@@ -32585,6 +32599,50 @@
         "title": "PartnerDealRef",
         "type": "object"
       },
+      "PartnerImportDryRun": {
+        "properties": {
+          "errors": {
+            "title": "Errors",
+            "type": "integer"
+          },
+          "new_tags": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "description": "Values typed in the sheet that aren't on the tag lists yet; the import would add them.",
+            "title": "New Tags",
+            "type": "object"
+          },
+          "ready": {
+            "description": "No errors anywhere. A dry run never creates anything: the real import is a separate, confirmed step.",
+            "title": "Ready",
+            "type": "boolean"
+          },
+          "tabs": {
+            "items": {
+              "$ref": "#/components/schemas/TabDryRun"
+            },
+            "title": "Tabs",
+            "type": "array"
+          },
+          "unmatched": {
+            "title": "Unmatched",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ready",
+          "tabs",
+          "new_tags",
+          "errors",
+          "unmatched"
+        ],
+        "title": "PartnerImportDryRun",
+        "type": "object"
+      },
       "PartnerPerson": {
         "properties": {
           "id": {
@@ -43182,6 +43240,35 @@
         "title": "RoutingView",
         "type": "object"
       },
+      "RowIssue": {
+        "properties": {
+          "kind": {
+            "description": "An error stops the import. Unmatched is listed only: a partner-sourced sales deal that matches no sales deal is never created.",
+            "enum": [
+              "error",
+              "unmatched"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "row": {
+            "description": "The row number in the sheet.",
+            "title": "Row",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "row",
+          "kind",
+          "message"
+        ],
+        "title": "RowIssue",
+        "type": "object"
+      },
       "RuleAudience": {
         "properties": {
           "ae": {
@@ -50336,6 +50423,53 @@
           "run_id"
         ],
         "title": "SweepStarted",
+        "type": "object"
+      },
+      "TabDryRun": {
+        "properties": {
+          "create": {
+            "title": "Create",
+            "type": "integer"
+          },
+          "found": {
+            "title": "Found",
+            "type": "boolean"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/RowIssue"
+            },
+            "title": "Issues",
+            "type": "array"
+          },
+          "rows": {
+            "title": "Rows",
+            "type": "integer"
+          },
+          "skipped": {
+            "description": "Example rows, left out.",
+            "title": "Skipped",
+            "type": "integer"
+          },
+          "tab": {
+            "title": "Tab",
+            "type": "string"
+          },
+          "update": {
+            "title": "Update",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tab",
+          "found",
+          "rows",
+          "create",
+          "update",
+          "skipped",
+          "issues"
+        ],
+        "title": "TabDryRun",
         "type": "object"
       },
       "TabPreview": {
@@ -69209,6 +69343,68 @@
           }
         },
         "summary": "Nudge Older Account Owners",
+        "tags": [
+          "migration"
+        ]
+      }
+    },
+    "/api/v2/migration/partnerships/dry-run": {
+      "post": {
+        "description": "What the import would create or update, and every row it would refuse. Nothing is kept or created.",
+        "operationId": "dry_run_partnerships_import",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_dry_run_partnerships_import"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartnerImportDryRun"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Dry Run Partnerships Import",
+        "tags": [
+          "migration"
+        ]
+      }
+    },
+    "/api/v2/migration/partnerships/template": {
+      "get": {
+        "description": "The blank template to fill in: the tabs, the required columns in red and an example row on each.",
+        "operationId": "get_partnerships_template",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Partnerships Template",
         "tags": [
           "migration"
         ]
