@@ -94,6 +94,9 @@ async def partners_view(session: AsyncSession, window_days: int, today: datetime
     )).all()  # fmt: skip
     counted = {stage: (deals, Decimal(value)) for stage, deals, value in rows}
     stage_rows = [StageCount(stage=stage.id, label=stage.label, group=stage.group, deals=counted.get(stage.id, (0, Decimal(0)))[0], value=counted.get(stage.id, (0, Decimal(0)))[1]) for stage in pipeline.stages]
+    # A partner deal sitting at a stage the partner pipeline doesn't have (one moved over from Sales, say) is shown rather than left out of the count.
+    known = {stage.id for stage in pipeline.stages}
+    stage_rows += [StageCount(stage=stage, label=stage.replace("_", " "), group="other", deals=deals, value=value) for stage, (deals, value) in sorted(counted.items()) if stage not in known]
 
     reached = dict((await session.execute(
         select(StageHistoryRecord.to_stage, func.count(func.distinct(StageHistoryRecord.deal_id))).join(DealRecord, DealRecord.id == StageHistoryRecord.deal_id)

@@ -23,7 +23,8 @@ function Body({ data }: { data: PartnersAnswer }) {
   const stages: BarRow[] = data.stages
     .filter((row) => row.group === "active")
     .map((row) => ({ key: row.stage, label: row.label.charAt(0) + row.label.slice(1).toLowerCase(), value: row.deals, display: formatNumber(row.deals), secondary: row.value ? money(row.value) : undefined }));
-  const closed = data.stages.filter((row) => row.group !== "active" && row.deals > 0);
+  const closed = data.stages.filter((row) => row.group === "closed" && row.deals > 0);
+  const other = data.stages.filter((row) => row.group === "other" && row.deals > 0);
   const target = data.target;
   const pct = target.target_arr ? Math.round((target.attained_arr / target.target_arr) * 100) : 0;
   return (
@@ -45,6 +46,11 @@ function Body({ data }: { data: PartnersAnswer }) {
         <CardBody>
           <p className="text-xs text-fg-muted">Open partner deals today. The value is the deal's ACV where it has one.</p>
           <BarList rows={stages} emptyText="No partner deals yet" />
+          {other.length ? (
+            <p className="mt-2 text-xs text-warning" data-tour="partner-analytics-other">
+              Not in the partner pipeline yet: {other.map((row) => `${row.deals} at ${row.label}`).join(", ")}. They are on the partner board under a Sales stage and need moving to a partner stage.
+            </p>
+          ) : null}
           {closed.length ? <p className="mt-2 text-xs text-fg-muted">{closed.map((row) => `${row.label.charAt(0)}${row.label.slice(1).toLowerCase()} ${row.deals}`).join(" · ")}</p> : null}
         </CardBody>
       </Card>

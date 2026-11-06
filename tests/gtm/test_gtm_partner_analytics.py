@@ -51,6 +51,7 @@ async def _seed(session):
     signed = await _partner_deal(session, mako, "Mako - Partnership", "p_signed", value=60000, owner=shahruk)
     await _moved(session, signed, "p_signed", datetime(2026, 11, 20))
     await _partner_deal(session, other, "Initech - Partnership", "p_signed", value=None, owner=shahruk)  # signed with no value yet: not counted
+    await _partner_deal(session, client, "PWC - Partnership", "demo_scheduled", owner=shahruk)  # moved over with a Sales stage
     await _sales_deal(session, client, devsinc, "Globex - Beacon", "sourced", "closed_won", 100000, date(2026, 12, 5))
     await _sales_deal(session, client, devsinc, "Globex - Add-on", "influenced", "closed_won", 40000, date(2026, 12, 6))  # influenced: shown, not counted
     await _sales_deal(session, other, mako, "Initech - Beacon", "co_sell", "demo_done", 80000, None)  # open
@@ -81,6 +82,7 @@ async def test_partner_analytics_counts_stages_milestones_and_what_partners_brou
     assert (answer.sourced, answer.approved) == (2, 1)  # partner rows only, and a sales row never counts
     by_stage = {row.stage: (row.deals, row.value) for row in answer.stages}
     assert by_stage["p_first_meeting_done"] == (1, 0.0) and by_stage["p_signed"] == (2, 60000.0)
+    assert by_stage["demo_scheduled"] == (1, 0.0) and {row.stage: row.group for row in answer.stages}["demo_scheduled"] == "other"  # shown, not dropped
     assert {m.key: (m.reached, m.now) for m in answer.milestones}["first_meeting"] == (1, 1)
     roles = {row.role: (row.open_deals, row.open_value, row.won_deals, row.won_value) for row in answer.sales_deals_by_role}
     assert roles == {"sourced": (0, 0.0, 1, 100000.0), "influenced": (0, 0.0, 1, 40000.0), "co_sell": (1, 80000.0, 0, 0.0)}
