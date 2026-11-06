@@ -1,7 +1,7 @@
 """Per-rep learning: what a rep's edits teach, kept for that rep alone, and its What's new (6 Nov).
 
 Revision ID: 354
-Revises: 353
+Revises: 356
 Create Date: 2026-11-06
 
 Adds rep_style_notes (kept edits and the plain rules worked out from them) and a What's new row. No existing table changes. A kept edit goes with its draft (ON DELETE CASCADE), so deleting a prospect, whose drafts go with them, deletes what was kept from them. Number from Deploy's file.
@@ -15,7 +15,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision = "354"
-down_revision = "353"
+down_revision = "356"
 branch_labels = None
 depends_on = None
 

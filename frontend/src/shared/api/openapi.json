@@ -24773,6 +24773,45 @@
         "title": "LeadMatch",
         "type": "object"
       },
+      "LearnedRule": {
+        "properties": {
+          "evidence": {
+            "title": "Evidence",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "message_type": {
+            "title": "Message Type",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "proposed",
+              "active",
+              "off"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "message_type",
+          "text",
+          "evidence",
+          "status"
+        ],
+        "title": "LearnedRule",
+        "type": "object"
+      },
       "LeftOut": {
         "description": "Someone nobody can add to any sequence, shown before a sequence is picked.",
         "properties": {
@@ -40820,6 +40859,43 @@
         "title": "RepFunnel",
         "type": "object"
       },
+      "RepLearningView": {
+        "properties": {
+          "can_switch": {
+            "title": "Can Switch",
+            "type": "boolean"
+          },
+          "edits_kept": {
+            "title": "Edits Kept",
+            "type": "integer"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/LearnedRule"
+            },
+            "title": "Rules",
+            "type": "array"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "enabled",
+          "can_switch",
+          "edits_kept",
+          "rules"
+        ],
+        "title": "RepLearningView",
+        "type": "object"
+      },
       "RepNotAFitIn": {
         "properties": {
           "reason": {
@@ -43267,6 +43343,24 @@
           "message"
         ],
         "title": "RowIssue",
+        "type": "object"
+      },
+      "RuleAnswer": {
+        "properties": {
+          "status": {
+            "enum": [
+              "proposed",
+              "active",
+              "off"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "RuleAnswer",
         "type": "object"
       },
       "RuleAudience": {
@@ -50423,6 +50517,19 @@
           "run_id"
         ],
         "title": "SweepStarted",
+        "type": "object"
+      },
+      "SwitchChange": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "SwitchChange",
         "type": "object"
       },
       "TabDryRun": {
@@ -72660,6 +72767,203 @@
           }
         },
         "summary": "Resume Campaign",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/rep-learning": {
+      "get": {
+        "operationId": "get_rep_learning",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "user_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "User Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepLearningView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Rep Learning",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/rep-learning/reset": {
+      "post": {
+        "description": "Forget everything learned from one rep's edits: the kept edits and the rules.",
+        "operationId": "reset_rep_learning",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "user_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "User Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepLearningView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reset Rep Learning",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/rep-learning/rules/{rule_id}": {
+      "post": {
+        "description": "OK a proposed rule so the agent is told it, or turn it off. Only the rep's own, or an admin.",
+        "operationId": "answer_rule",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rule_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Rule Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RuleAnswer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepLearningView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Answer Rule",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/rep-learning/switch": {
+      "put": {
+        "description": "The one global off switch. Off, nobody's rules or examples are sent to the agent, and nothing already learned is lost.",
+        "operationId": "switch_rep_learning",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SwitchChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepLearningView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Switch Rep Learning",
         "tags": [
           "outreach"
         ]
