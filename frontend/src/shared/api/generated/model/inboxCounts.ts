@@ -10,6 +10,8 @@ export interface InboxCounts {
   action: number;
   /** Things to do nobody acted on in two weeks: they've left Needs action. */
   expired?: number;
+  /** Open alerts waiting in the other workspace (Sales or Partnerships), which this view doesn't list. */
+  other_workspace?: number;
   snoozed: number;
   /** Unread news. */
   updates: number;

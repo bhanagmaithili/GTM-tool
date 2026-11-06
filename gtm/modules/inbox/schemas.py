@@ -41,6 +41,7 @@ class InboxCounts(BaseModel):
     updates: int = Field(description="Unread news.")
     snoozed: int
     expired: int = Field(0, description="Things to do nobody acted on in two weeks: they've left Needs action.")
+    other_workspace: int = Field(0, description="Open alerts waiting in the other workspace (Sales or Partnerships), which this view doesn't list.")
 
 
 class InboxPage(BaseModel):

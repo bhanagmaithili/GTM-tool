@@ -113,18 +113,25 @@ def _link(row: Any, ref: tuple[str, uuid.UUID, str] | None) -> str | None:
 async def counts(session: AsyncSession, user_id: uuid.UUID) -> InboxCounts:
     n = NOTIFICATIONS
     action = n.c.type.in_(kinds_in("action"))
+    shown = await privacy.reply_alert_shown(session, n, user_id)
+    # The bell and Inbox are the workspace's own (46.8): Partnerships alerts stay out of Sales' and the other way round.
     row = (await session.execute(
         select(func.count().filter(_open(n), _awake(n), action, _fresh(n)), func.count().filter(_open(n), _awake(n), ~action, n.c.read_at.is_(None)),
                func.count().filter(_open(n), ~_awake(n)), func.count().filter(_open(n), _awake(n), action, ~_fresh(n)))
-        .where(n.c.user_id == user_id, await privacy.reply_alert_shown(session, n, user_id))
+        .where(n.c.user_id == user_id, shown, workspace.mine(n.c.workspace))
     )).one()  # fmt: skip
-    return InboxCounts(action=row[0], updates=row[1], snoozed=row[2], expired=row[3])
+    # What waits in the other workspace, so someone on both isn't left without the alerts they can't see here.
+    elsewhere = await session.scalar(
+        select(func.count().filter(_open(n), _awake(n), or_(and_(action, _fresh(n)), and_(~action, n.c.read_at.is_(None)))))
+        .where(n.c.user_id == user_id, shown, n.c.workspace != workspace.current(session))
+    )  # fmt: skip
+    return InboxCounts(action=row[0], updates=row[1], snoozed=row[2], expired=row[3], other_workspace=elsewhere or 0)
 
 
 async def page(session: AsyncSession, user_id: uuid.UUID, box: InboxBox) -> InboxPage:
     n = NOTIFICATIONS
     action = n.c.type.in_(kinds_in("action"))
-    query = select(n).where(n.c.user_id == user_id, await privacy.reply_alert_shown(session, n, user_id))
+    query = select(n).where(n.c.user_id == user_id, await privacy.reply_alert_shown(session, n, user_id), workspace.mine(n.c.workspace))
     if box == "done":
         query = query.where(~_open(n)).order_by(func.coalesce(n.c.dismissed_at, n.c.accepted_at).desc())
     else:
@@ -139,7 +146,7 @@ async def to_do(session: AsyncSession, user_id: uuid.UUID, leave_out: Iterable[s
     n = NOTIFICATIONS
     kinds = [k for k in kinds_in("action") if k not in set(leave_out)]
     urgent = case((n.c.type.in_([k for k in kinds if kind_of(k).priority == "urgent"]), 0), else_=1)
-    # My day's Needs you is the workspace's own (46.8); the bell keeps everything.
+    # My day's Needs you is the workspace's own (46.8), as are the bell and Inbox.
     query = select(n).where(n.c.user_id == user_id, await privacy.reply_alert_shown(session, n, user_id), workspace.mine(n.c.workspace), _open(n), _awake(n), _fresh(n), n.c.type.in_(kinds)).order_by(urgent, n.c.created_at.desc())
     return await _items(session, (await session.execute(query.limit(LIMIT))).all())
 
@@ -169,7 +176,7 @@ async def change(session: AsyncSession, user_id: uuid.UUID, item_id: uuid.UUID, 
 async def read_all(session: AsyncSession, user_id: uuid.UUID, box: InboxBox) -> int:
     n = NOTIFICATIONS
     action = n.c.type.in_(kinds_in("action"))
-    where = [n.c.user_id == user_id, await privacy.reply_alert_shown(session, n, user_id), n.c.read_at.is_(None), _open(n), _awake(n), and_(action, _fresh(n)) if box == "action" else ~action]
+    where = [n.c.user_id == user_id, await privacy.reply_alert_shown(session, n, user_id), workspace.mine(n.c.workspace), n.c.read_at.is_(None), _open(n), _awake(n), and_(action, _fresh(n)) if box == "action" else ~action]
     result = await session.execute(update(n).where(*where).values(read_at=naive_now(), updated_at=naive_now()))
     await session.commit()
     return result.rowcount or 0

@@ -62,7 +62,7 @@ async def test_the_inbox_splits_what_needs_you_from_news_and_snoozes_and_finishe
     assert [i["id"] for i in page["items"]] == [urgent, due]  # urgent first
     item = page["items"][1]
     assert (item["record"]["type"], item["record"]["name"], item["link"]) == ("deal", "Acme - Beacon", f"/deals/{deal}")
-    assert page["counts"] == {"action": 2, "updates": 1, "snoozed": 0, "expired": 0}
+    assert page["counts"] == {"action": 2, "updates": 1, "snoozed": 0, "expired": 0, "other_workspace": 0}
     assert [i["id"] for i in (await api.get("/api/v2/inbox?box=updates", headers=bearer(token))).json()["items"]] == [news]
 
     tomorrow = (datetime.now(UTC) + timedelta(days=1)).isoformat()

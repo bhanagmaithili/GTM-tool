@@ -21456,6 +21456,12 @@
             "title": "Expired",
             "type": "integer"
           },
+          "other_workspace": {
+            "default": 0,
+            "description": "Open alerts waiting in the other workspace (Sales or Partnerships), which this view doesn't list.",
+            "title": "Other Workspace",
+            "type": "integer"
+          },
           "snoozed": {
             "title": "Snoozed",
             "type": "integer"
