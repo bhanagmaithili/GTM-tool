@@ -1,6 +1,6 @@
 """What's new: Add a person on an account's People tab (6 Nov).
 
-Revision ID: 342
+Revision ID: 346
 Revises: 341
 Create Date: 2026-11-06
 
@@ -13,7 +13,7 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "342"
+revision = "346"
 down_revision = "341"
 branch_labels = None
 depends_on = None
