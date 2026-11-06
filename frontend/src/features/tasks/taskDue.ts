@@ -91,4 +91,4 @@ export function recordHref(record: { type: string; id: string }): string {
 }
 
 // A campaign's tasks are decided on Review & send, where the choices are.
-export const CAMPAIGN_ACTIONS = new Set(["start_campaign", "campaign_finished", "add_signal_touch", "pause_campaign", "continue", "reschedule_after", "create_referral_contact", "mark_meeting_booked", "replace_contact", "reply_opted_out"]);
+export const CAMPAIGN_ACTIONS = new Set(["start_campaign", "campaign_finished", "add_signal_touch", "pause_campaign", "continue", "reschedule_after", "create_referral_contact", "mark_meeting_booked", "replace_contact", "reply_opted_out", "scheduled_held"]);

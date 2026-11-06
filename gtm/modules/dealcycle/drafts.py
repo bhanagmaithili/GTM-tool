@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.gmail import Gmail, GmailError, build_raw, plain_links, with_signature
 from gtm.integrations.google_workspace import GoogleError, TokenSource, Workspace
-from gtm.modules.dealcycle import acknowledge, copies, guards, intake, ladder, reading, repoint, singles, store, tell
+from gtm.modules.dealcycle import acknowledge, copies, guards, intake, ladder, reading, repoint, scheduled_hold, singles, store, tell
 from gtm.modules.dealcycle.models import DealDocumentRecord, DealDraftRecord
 from gtm.modules.dealcycle.vocabulary import APPROVED, DOC_APPROVED, DOC_PENDING, DOC_READY, DOC_SKIPPED, DRAFT, EMAIL, FAILED, INVITE, ITEM_DRAFT, NEEDS_PRICING, OPEN_DRAFTS, SENDING, SENT, SENT_GMAIL, SKIPPED
 from gtm.modules.deals.models import DealRecord
@@ -357,6 +357,7 @@ async def _send_invite(row: DealDraftRecord, google: Workspace) -> None:
 async def run_sends(session: AsyncSession, gmail: Gmail, google: Workspace, tokens: TokenSource, now: datetime) -> dict[str, int]:
     """What reps have approved. Outside production, only allowlisted addresses, so a copy of production's data can't email anyone real."""
     stuck = now - _STUCK
+    await scheduled_hold.hold_replied(session, now)
     for row in (await session.scalars(select(_d).where(_d.status == SENDING, _d.updated_at < stuck))).all():
         # A worker died mid-send. It may have gone, so a person decides.
         row.status, row.error = FAILED, "This may or may not have gone: the send didn't finish. Check your Sent folder."

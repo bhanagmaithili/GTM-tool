@@ -50,7 +50,7 @@ describe("a deal cycle reply and Send later", () => {
 
   it("says when one approved for later goes, and can be taken back", async () => {
     show(card({ status: "approved", send_after: new Date(Date.now() + 30 * 3_600_000).toISOString() }));
-    expect(screen.getByText(/^Goes at /)).toBeInTheDocument();
+    expect(screen.getByText(/^Scheduled for /)).toBeInTheDocument();
     expect(screen.queryByText("Goes within a minute")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Cancel send later" }));
     await waitFor(() => expect(api.cancel).toHaveBeenCalledWith("c1"));

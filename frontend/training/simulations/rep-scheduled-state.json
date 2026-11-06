@@ -1,0 +1,37 @@
+{
+  "id": "rep-scheduled-state",
+  "title": "Scheduled emails and held ones",
+  "personas": [
+    "ae",
+    "sdr",
+    "admin"
+  ],
+  "feature": "review_send",
+  "spec_sections": [
+    "6 Nov"
+  ],
+  "release": "v4.63-sched",
+  "version": "v4.63-sched",
+  "duration_min": 1,
+  "sandbox": "review_send_v1",
+  "routes": [
+    "/review-send"
+  ],
+  "summary": "An email you approved for later shows as Scheduled. If it is held before its time you get a task saying why, and nothing is sent.",
+  "learned": [
+    "How to tell an email is scheduled",
+    "What happens if they reply first"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "text": "An email you approve with Send later shows a Scheduled badge in the queue, with when it goes in your time. You can still take it back before then.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "If they reply, opt out, are marked do not contact or not interested, or the campaign stops before its time, the email is held and never sent. You get a task that says which, and why. A deal reply you scheduled goes back to a draft if they write back first.",
+      "action": "next"
+    }
+  ]
+}

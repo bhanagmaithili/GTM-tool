@@ -20,6 +20,7 @@ function whenText(card: DraftCard, now: Date): string | null {
   if (card.delivery_state === "retrying" && card.next_attempt_at) return `Retrying at ${clockTime(card.next_attempt_at, now)}`;
   if (card.capacity_wait && !card.scheduled_for) return "Waiting for its inbox";
   if (card.watchtower === "Waiting") return card.watchtower_planned_at ? plannedWhen(card.watchtower_planned_at, now) : null;
+  if ((card.status === "approved" || card.status === "scheduled") && card.send_after) return `Scheduled: ${goesOut(card.scheduled_for ?? card.send_after, now).replace("Goes out", "goes out")}`;
   if (card.status === "approved" || card.status === "scheduled") return card.scheduled_for && (card.status === "scheduled" || card.capacity_wait) ? goesOut(card.scheduled_for, now) : "Approved";
   return card.due_at ? `Due ${formatDateTime(card.due_at)}` : null;
 }
@@ -75,6 +76,7 @@ export function DraftRow({ card, open, focused = false, selected, readOnly, onTo
             {card.status === "draft" && card.channel !== "call_task" && card.body === null && !card.drafting ? <Badge tone="neutral">No draft yet</Badge> : null}
             {card.bounced ? <Badge tone="danger">Bounced</Badge> : card.error ? <Badge tone="warning">Needs you</Badge> : null}
             {fitHeld ? <Badge tone="warning">Held</Badge> : null}
+            {card.send_after && !card.sent_at && (card.status === "approved" || card.status === "scheduled") ? <Badge tone="info">Scheduled</Badge> : null}
             {card.contact.email_check?.doubts?.length ? (
               <Tooltip content={card.contact.email_check.doubts.join(" ")}>
                 <span>

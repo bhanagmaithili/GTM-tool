@@ -131,7 +131,7 @@ export function DealCycleCard({ card, tour, onChanged, onNext }: { card: CycleCa
           {card.sending_from ? <SendingFrom from={card.sending_from} /> : null}
           {card.edited ? <Badge tone="info">Edited</Badge> : null}
           {waitingOnPricing ? <Badge tone="warning">{card.pricing_waiting_on ? `Pricing: waiting on ${card.pricing_waiting_on}` : "Pricing needs approving"}</Badge> : null}
-          {STATUS[card.status] ? <Badge tone={card.status === "failed" ? "danger" : "neutral"}>{later ? `Goes ${goesOut(later).replace("Goes out at", "at")}` : STATUS[card.status]}</Badge> : null}
+          {STATUS[card.status] ? <Badge tone={card.status === "failed" ? "danger" : "neutral"}>{later ? `Scheduled ${goesOut(later).replace("Goes out at", "for")}` : STATUS[card.status]}</Badge> : null}
         </span>
       </header>
       {card.why ? (

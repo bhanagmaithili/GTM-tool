@@ -1,0 +1,42 @@
+import { render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { describe, expect, it, vi } from "vitest";
+
+import type { DraftCard } from "@/shared/api/generated/model";
+import { TooltipProvider } from "@/shared/ui";
+import { DraftRow } from "./DraftRow";
+
+vi.mock("./DraftPanel", () => ({ DraftPanel: () => null }));
+
+const later = new Date(Date.now() + 30 * 3_600_000).toISOString();
+const card = (fields: object = {}): DraftCard =>
+  ({
+    id: "d1", enrollment_id: "e1", channel: "email", channel_label: "Email", step_index: 2, step_total: 10, goal: "Their pain", sequence_name: "Beacon 19-day", status: "approved", thread: "new", subject: "Hi", body: "Hello", edited: false,
+    updated_with_signal: false, drafting: false, error: null, opened: true, due_at: "2026-11-06T15:00:00Z", approved_at: "2026-11-06T10:00:00Z", scheduled_for: null, send_after: null, sent_at: null, hold_reason: null, task_id: null,
+    contact: { id: "c1", name: "Dana Lee", title: "VP", email: "dana@acme.com", email_sendable: true, email_check: null }, account: { id: "a1", name: "Acme", domain: "acme.com" }, ...fields,
+  }) as unknown as DraftCard;
+
+const show = (found: DraftCard) =>
+  render(
+    <MemoryRouter>
+      <TooltipProvider>
+        <ul>
+          <DraftRow card={found} open={false} selected={false} readOnly={false} onToggle={vi.fn()} onTick={vi.fn()} onDone={vi.fn()} onChanged={vi.fn()} onCall={vi.fn()} />
+        </ul>
+      </TooltipProvider>
+    </MemoryRouter>,
+  );
+
+describe("an email scheduled for later in the queue", () => {
+  it("shows a Scheduled chip and when it goes", () => {
+    show(card({ send_after: later }));
+    expect(screen.getByText("Scheduled")).toBeInTheDocument();
+    expect(screen.getByText(/^Scheduled: goes out at /)).toBeInTheDocument();
+  });
+
+  it("an ordinary approved one isn't marked Scheduled", () => {
+    show(card());
+    expect(screen.queryByText("Scheduled")).toBeNull();
+    expect(screen.getByText("Approved")).toBeInTheDocument();
+  });
+});
