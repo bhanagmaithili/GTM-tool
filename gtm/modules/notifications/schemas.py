@@ -25,6 +25,7 @@ class RuleFilters(BaseModel):
     min_score: int | None = Field(None, ge=0, le=10)
     owner: Literal["has", "none"] | None = None
     qualified_below: int | None = Field(None, ge=0, le=1000)
+    workspace: Literal["sales", "partner"] | None = Field(None, description="Only events about this workspace's work. Left empty, both.")
 
 
 class RuleAudience(BaseModel):

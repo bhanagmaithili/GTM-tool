@@ -99,6 +99,13 @@ export function RuleDialog({ open, rule, view, onClose, onSaved }: { open: boole
               <Field label="Intent score at least">
                 <Input type="number" min={0} max={10} value={filters.min_score ?? ""} onChange={(change) => patch({ filters: { ...filters, min_score: change.target.value === "" ? null : Number(change.target.value) } })} />
               </Field>
+              <Field label="Workspace">
+                <Select value={filters.workspace ?? ""} onChange={(change) => patch({ filters: { ...filters, workspace: (change.target.value || null) as "sales" | "partner" | null } })}>
+                  <option value="">Sales and Partnerships</option>
+                  <option value="sales">Sales only</option>
+                  <option value="partner">Partnerships only</option>
+                </Select>
+              </Field>
               <Field label="Ownership">
                 <Select value={filters.owner ?? ""} onChange={(change) => patch({ filters: { ...filters, owner: (change.target.value || null) as "has" | "none" | null } })}>
                   <option value="">Owned or not</option>

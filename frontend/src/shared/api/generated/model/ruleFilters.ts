@@ -7,6 +7,7 @@
 import type { RuleFiltersMinScore } from './ruleFiltersMinScore';
 import type { RuleFiltersOwner } from './ruleFiltersOwner';
 import type { RuleFiltersQualifiedBelow } from './ruleFiltersQualifiedBelow';
+import type { RuleFiltersWorkspace } from './ruleFiltersWorkspace';
 
 export interface RuleFilters {
   kinds?: string[];
@@ -16,4 +17,6 @@ export interface RuleFilters {
   qualified_below?: RuleFiltersQualifiedBelow;
   segments?: string[];
   stages?: string[];
+  /** Only events about this workspace's work. Left empty, both. */
+  workspace?: RuleFiltersWorkspace;
 }

@@ -33,6 +33,8 @@ def matches(rule: NotificationRuleRecord, details: dict[str, Any]) -> bool:
         return False
     if segments and details.get("segment") not in segments:
         return False
+    if filters.get("workspace") and details.get("workspace") != filters["workspace"]:
+        return False
     min_score = filters.get("min_score")
     if min_score is not None and (details.get("score") is None or details["score"] < min_score):
         return False

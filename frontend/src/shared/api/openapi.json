@@ -43313,6 +43313,22 @@
             },
             "title": "Stages",
             "type": "array"
+          },
+          "workspace": {
+            "anyOf": [
+              {
+                "enum": [
+                  "sales",
+                  "partner"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only events about this workspace's work. Left empty, both.",
+            "title": "Workspace"
           }
         },
         "title": "RuleFilters",

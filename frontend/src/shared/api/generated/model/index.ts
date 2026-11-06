@@ -2660,6 +2660,7 @@ export * from './ruleFilters';
 export * from './ruleFiltersMinScore';
 export * from './ruleFiltersOwner';
 export * from './ruleFiltersQualifiedBelow';
+export * from './ruleFiltersWorkspace';
 export * from './ruleSchedule';
 export * from './ruleSwitch';
 export * from './ruleView';
