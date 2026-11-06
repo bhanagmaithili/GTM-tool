@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.studio import StudioError
 from gtm.modules.context import service as context_service
+from gtm.modules.faq import service as faq_service
 from gtm.modules.outreach import draft_check, rep_learning, writing_rules, writing_store
 from gtm.modules.outreach import settings as outreach_settings_module
 from gtm.modules.outreach.models import OutreachDraftRecord
@@ -168,7 +169,7 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
             "draft_id": str(draft.id), "enrollment_id": str(draft.enrollment_id), "contact_id": str(draft.contact_id), "account_company_id": str(draft.account_company_id) if draft.account_company_id else None, "step_index": draft.step_index, "channel": draft.channel,
             "thread": draft.thread, "goal": step.goal if step is not None else "Answer their reply." if draft.channel in REPLY_CHANNELS else "A short touch built around the new signal.", "prompt_hint": step.ai_instructions if step is not None else None, "prompt_key": key, "team_prompt": prompts.compose(written[VOICE], written[key], template=template),
             "signal_id": str(draft.signal_id) if draft.signal_id else None, "context": await context_service.for_contact(session, draft.contact_id, now), "avoid": (draft.inputs or {}).get("avoid") or [], "writing_rules": writing_store.for_agent(rules, draft_check.kind_of(draft.channel)),
-            **learned[kind],
+            **learned[kind], "faq_rule": faq_service.FAQ_RULE, "faqs": await faq_service.for_generation(session, draft.workspace, f"{step.goal or ''} {step.ai_instructions or ''}" if step is not None else None),
         })  # fmt: skip
     data = {
         "rep": {"id": str(rep.id), "name": rep.name, "email": rep.email} if rep else None, "rep_style_examples": await _style_examples(session, rep_id), "instruction": request.get("instruction"), "items": items,
@@ -228,6 +229,8 @@ async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, ou
         if draft.needs_refresh and not retried:
             draft.updated_with_signal = True
         draft.needs_refresh = False
+        if notes := await faq_service.notes_from(session, item):
+            draft.inputs = {**(draft.inputs or {}), **notes}
         await _writing_rules(session, draft, body, rules, retried, now)
         draft.updated_at = now
         written += 1

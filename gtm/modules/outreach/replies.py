@@ -17,6 +17,7 @@ from gtm.integrations.gmail import MailMessage
 from gtm.integrations.studio import StudioError
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.context import service as context_service
+from gtm.modules.faq import service as faq_service
 from gtm.modules.outreach import draft_check, pauses, system_tasks, touches
 from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord
 from gtm.modules.outreach.schemas import PauseBody, ReplyChoice, ReplyDecision
@@ -167,6 +168,8 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
     }  # fmt: skip
     if run.job_slot == REPLY_SLOTS[workspace.PARTNER]:
         data.update(await sales_library.partner_for_run(session))
+    data["faq_rule"] = faq_service.FAQ_RULE
+    data["faqs"] = await faq_service.for_generation(session, workspace.PARTNER if run.job_slot == REPLY_SLOTS[workspace.PARTNER] else workspace.SALES, words)
     return {"mode": "reply", "channel": channel, "data": json.dumps(data, default=str)}
 
 
@@ -234,7 +237,7 @@ async def _opted_out(session: AsyncSession, contact: ProspectRecord, enrollment:
     await _task(session, contact, enrollment, request, action=OPTED_OUT_ACTION, title=f"{contact.name} opted out", description="They're marked do not contact and their campaign has stopped.", reading=reading, now=now)
 
 
-async def _for_the_rep(session: AsyncSession, contact: ProspectRecord, enrollment: EnrollmentRecord | None, request: dict[str, Any], reading: dict[str, Any], answer: str | None, now: datetime) -> None:
+async def _for_the_rep(session: AsyncSession, contact: ProspectRecord, enrollment: EnrollmentRecord | None, request: dict[str, Any], reading: dict[str, Any], answer: str | None, now: datetime, faq_notes: dict[str, Any] | None = None) -> None:
     await _drop_earlier(session, contact.id, now)
     await _task(session, contact, enrollment, request, action=reading["suggested_action"], title=f"{contact.name} replied: {REPLY_CATEGORIES[reading['category']]}", description=reading["reason"] or reading["summary"], reading=reading, now=now)
     if answer and enrollment is not None:
@@ -245,6 +248,8 @@ async def _for_the_rep(session: AsyncSession, contact: ProspectRecord, enrollmen
         )  # fmt: skip
         checked = await draft_check.for_draft(session, draft, now, enrollment=enrollment, contact=contact)
         draft.body = draft.generated_body = checked.text if checked is not None else answer
+        if faq_notes:
+            draft.inputs = {**(draft.inputs or {}), **faq_notes}
         session.add(draft)
 
 
@@ -266,7 +271,7 @@ async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, ou
         if reading["category"] == "opt_out":
             await _opted_out(session, contact, enrollment, request, reading, now)
         elif not from_mailbox:
-            await _for_the_rep(session, contact, enrollment, request, reading, _words((output or {}).get("draft_reply")), now)
+            await _for_the_rep(session, contact, enrollment, request, reading, _words((output or {}).get("draft_reply")), now, await faq_service.notes_from(session, output))
     run.counts = {**(run.counts or {}), "category": reading["category"] if reading else None, "partial": partial}
 
 

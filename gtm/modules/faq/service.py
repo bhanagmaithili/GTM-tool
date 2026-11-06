@@ -1,0 +1,240 @@
+"""Settings → FAQs: the approved list, the suggestions waiting for an admin, and what an agent is given."""
+from __future__ import annotations
+
+import logging
+import uuid
+from datetime import datetime
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field
+from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.modules.faq import words
+from gtm.modules.faq.models import FaqRecord, FaqSuggestionRecord
+from gtm.platform import workspace
+from gtm.platform.auth import Actor
+from gtm.platform.errors import Forbidden, NotFound, Unprocessable
+
+log = logging.getLogger(__name__)
+EDITOR = "review_sales_sourcing"
+MAX_FAQS, MAX_GAPS = 300, 3
+BOTH = "both"
+# Sent with the FAQs so an agent adapts them, and flags a gap instead of inventing an answer.
+FAQ_RULE = "Answer a client question only from the faqs given and the Beacon facts. Adapt the answer to the conversation, never paste it. List the ids you used as faq_used. If a factual question has no answer there, do not guess: say you will check, and list the question in general words as faq_gap."
+_f, _s = FaqRecord, FaqSuggestionRecord
+Where = Literal["sales", "partner", "both"]
+
+
+class FaqIn(BaseModel):
+    question: str = Field(max_length=words.MAX_QUESTION)
+    answer: str = Field(max_length=words.MAX_ANSWER)
+    product_area: str | None = Field(default=None, max_length=60)
+    motion: str | None = Field(default=None, max_length=60)
+    persona: str | None = Field(default=None, max_length=60)
+    workspace: Where = "sales"
+    # An answer that mentions a price, legal term, security claim or commitment needs this ticked: the admin has read it closely.
+    reviewed: bool = False
+
+
+class FaqRead(BaseModel):
+    id: uuid.UUID
+    question: str
+    answer: str
+    product_area: str | None
+    motion: str | None
+    persona: str | None
+    workspace: Where
+    approved_by: str | None
+    use_count: int
+    updated_at: datetime
+
+
+class SuggestionRead(BaseModel):
+    id: uuid.UUID
+    question: str
+    proposed_answer: str | None
+    rep_answers: list[str]
+    review_for: list[str]
+    asked_count: int
+    workspace: Where
+    created_at: datetime
+
+
+class FaqPage(BaseModel):
+    faqs: list[FaqRead]
+    suggestions: list[SuggestionRead]
+    can_edit: bool
+
+
+class FaqMerge(BaseModel):
+    faq_id: uuid.UUID
+    answer: str = Field(max_length=words.MAX_ANSWER)
+    reviewed: bool = False
+
+
+class FaqAsk(BaseModel):
+    question: str = Field(max_length=words.MAX_QUESTION)
+
+
+def _editor(actor: Actor) -> None:
+    if not actor.can(EDITOR):
+        raise Forbidden("Only an admin can change FAQs.")
+
+
+def _tag(value: str | None) -> str | None:
+    return (value or "").strip() or None
+
+
+def _checked(question: str, answer: str, reviewed: bool) -> None:
+    if not question or not answer:
+        raise Unprocessable("A FAQ needs a question and an answer.")
+    reasons = words.review_reasons(answer)
+    if reasons and not reviewed:
+        raise Unprocessable(f"This answer talks about {', '.join(reasons)}. Read it closely and tick \"I've checked this answer\" to approve it.")
+
+
+async def _names(session: AsyncSession, ids: set[uuid.UUID | None]) -> dict[uuid.UUID, str]:
+    from gtm.platform.identity import UserRecord
+
+    wanted = {i for i in ids if i}
+    return {u.id: u.name for u in (await session.scalars(select(UserRecord).where(UserRecord.id.in_(wanted)))).all()} if wanted else {}
+
+
+async def page(session: AsyncSession, actor: Actor) -> FaqPage:
+    editor = actor.can(EDITOR)
+    here = workspace.current(session)
+    faqs = (await session.scalars(select(_f).where(_f.status == "approved", _f.workspace.in_([here, BOTH])).order_by(_f.product_area.nulls_last(), _f.question))).all()
+    names = await _names(session, {row.approved_by for row in faqs})
+    pending = (await session.scalars(select(_s).where(_s.status == "pending", _s.workspace.in_([here, BOTH])).order_by(_s.asked_count.desc(), _s.created_at.desc()).limit(100))).all() if editor else []
+    return FaqPage(
+        faqs=[FaqRead(id=r.id, question=r.question, answer=r.answer, product_area=r.product_area, motion=r.motion, persona=r.persona, workspace=r.workspace, approved_by=names.get(r.approved_by) if r.approved_by else None, use_count=r.use_count or 0, updated_at=r.updated_at) for r in faqs],  # type: ignore[arg-type]
+        suggestions=[SuggestionRead(id=r.id, question=r.question, proposed_answer=r.rep_answer, rep_answers=list(r.answers or []), review_for=list(r.review_for or []), asked_count=r.asked_count, workspace=r.workspace, created_at=r.created_at) for r in pending],  # type: ignore[arg-type]
+        can_edit=editor,
+    )  # fmt: skip
+
+
+def _fill(row: FaqRecord, body: FaqIn, actor: Actor, now: datetime) -> None:
+    row.question, row.answer = body.question.strip(), body.answer.strip()
+    row.product_area, row.motion, row.persona, row.workspace = _tag(body.product_area), _tag(body.motion), _tag(body.persona), body.workspace
+    row.approved_by, row.updated_at = actor.user_id, now
+
+
+async def add(session: AsyncSession, actor: Actor, body: FaqIn, now: datetime) -> FaqPage:
+    _editor(actor)
+    _checked(body.question.strip(), body.answer.strip(), body.reviewed)
+    if len((await session.scalars(select(_f.id).where(_f.status == "approved"))).all()) >= MAX_FAQS:
+        raise Unprocessable(f"That's {MAX_FAQS} FAQs. Archive some before adding more.")
+    row = _f(id=uuid.uuid4(), status="approved", created_by=actor.user_id, created_at=now, use_count=0)
+    _fill(row, body, actor, now)
+    session.add(row)
+    await session.commit()
+    return await page(session, actor)
+
+
+async def edit(session: AsyncSession, actor: Actor, faq_id: uuid.UUID, body: FaqIn, now: datetime) -> FaqPage:
+    _editor(actor)
+    row = await session.get(_f, faq_id)
+    if row is None or row.status != "approved":
+        raise NotFound("That FAQ has gone.")
+    _checked(body.question.strip(), body.answer.strip(), body.reviewed)
+    _fill(row, body, actor, now)
+    await session.commit()
+    return await page(session, actor)
+
+
+async def archive(session: AsyncSession, actor: Actor, faq_id: uuid.UUID, now: datetime) -> FaqPage:
+    _editor(actor)
+    row = await session.get(_f, faq_id)
+    if row is None:
+        raise NotFound("That FAQ has gone.")
+    row.status, row.updated_at = "archived", now
+    await session.commit()
+    return await page(session, actor)
+
+
+async def _suggestion(session: AsyncSession, suggestion_id: uuid.UUID) -> FaqSuggestionRecord:
+    row = await session.get(_s, suggestion_id)
+    if row is None or row.status != "pending":
+        raise NotFound("That suggestion has gone.")
+    return row
+
+
+async def accept(session: AsyncSession, actor: Actor, suggestion_id: uuid.UUID, body: FaqIn, now: datetime) -> FaqPage:
+    """Accept, or edit then accept: it moves into Approved with the wording sent. The suggestion, and the rep's words in it, are then deleted."""
+    _editor(actor)
+    row = await _suggestion(session, suggestion_id)
+    _checked(body.question.strip(), body.answer.strip(), body.reviewed or not (row.review_for or words.review_reasons(body.answer)))
+    faq = _f(id=uuid.uuid4(), status="approved", created_by=actor.user_id, created_at=now, use_count=0)
+    _fill(faq, body, actor, now)
+    session.add(faq)
+    await session.delete(row)
+    await session.commit()
+    return await page(session, actor)
+
+
+async def merge(session: AsyncSession, actor: Actor, suggestion_id: uuid.UUID, body: FaqMerge, now: datetime) -> FaqPage:
+    """Fold a suggestion into an FAQ that exists: the admin sends the merged answer. The suggestion is deleted."""
+    _editor(actor)
+    row = await _suggestion(session, suggestion_id)
+    target = await session.get(_f, body.faq_id)
+    if target is None or target.status != "approved":
+        raise NotFound("That FAQ has gone.")
+    _checked(target.question, body.answer.strip(), body.reviewed)
+    target.answer, target.approved_by, target.updated_at = body.answer.strip(), actor.user_id, now
+    await session.delete(row)
+    await session.commit()
+    return await page(session, actor)
+
+
+async def dismiss(session: AsyncSession, actor: Actor, suggestion_id: uuid.UUID, now: datetime) -> FaqPage:
+    """Rejected for good, and never suggested again: the rep's words are deleted and only the cleaned question's key stays to recognise it."""
+    _editor(actor)
+    row = await _suggestion(session, suggestion_id)
+    row.status, row.rep_answer, row.answers, row.question, row.source_activity_id, row.decided_at = "dismissed", None, None, "", None, now
+    await session.commit()
+    return await page(session, actor)
+
+
+async def ask(session: AsyncSession, actor: Actor, body: FaqAsk, now: datetime) -> None:
+    """A rep sends a question no FAQ covered to Suggestions. Kept only if nothing in it names a person, and only once."""
+    question = body.question.strip()
+    if len(question) < 15 or not words.is_clean(question, (), strict=True):
+        raise Unprocessable("Reword it in general terms first: no names, companies, emails, links or figures.")
+    known = [q for (q,) in (await session.execute(select(_f.question).where(_f.status == "approved").union(select(_s.question).where(_s.question != "")))).all()]
+    keys = (await session.scalars(select(_s.question_key).where(_s.status == "dismissed"))).all()
+    if any(words.same_question(question, other) for other in known) or words.key_of(question) in keys:
+        return
+    session.add(_s(id=uuid.uuid4(), question=question, rep_answer=None, answers=[], review_for=[], question_key=words.key_of(question), asked_count=1, status="pending", workspace=workspace.current(session), created_at=now))
+    await session.commit()
+
+
+async def for_generation(session: AsyncSession, of: str, query: str | None) -> list[dict[str, str]]:
+    """Up to five approved FAQs that share words with this message or step, for the agent to adapt. Never raises: a FAQ problem must not stop a draft."""
+    if not (query or "").strip():
+        return []
+    try:
+        rows = (await session.execute(select(_f.id, _f.question, _f.answer, _f.product_area, _f.motion, _f.persona).where(_f.status == "approved", _f.workspace.in_([of, BOTH])))).all()
+        return words.pick([(str(i), question, answer, " ".join(t for t in (area, motion, persona) if t)) for i, question, answer, area, motion, persona in rows], query)
+    except Exception:  # noqa: BLE001 - the FAQs are an extra, never a reason a draft or reply isn't written
+        log.exception("faq: couldn't pick FAQs for generation")
+        return []
+
+
+async def notes_from(session: AsyncSession, output: dict[str, Any] | None) -> dict[str, Any]:
+    """What a draft shows the rep, when Studio returned it: which approved FAQs it used (and counts them), and the factual questions no FAQ covered. Never raises."""
+    try:
+        used_ids = [uuid.UUID(str(v)) for v in (output or {}).get("faq_used") or [] if v][:5]
+        gaps = [g.strip()[: words.MAX_QUESTION] for g in (output or {}).get("faq_gap") or [] if isinstance(g, str) and g.strip()][:MAX_GAPS]
+        notes: dict[str, Any] = {}
+        if used_ids:
+            rows = (await session.execute(select(_f.id, _f.question).where(_f.id.in_(used_ids), _f.status == "approved"))).all()
+            if rows:
+                notes["faq_used"] = [{"id": str(i), "question": q} for i, q in rows]
+                await session.execute(update(_f).where(_f.id.in_([i for i, _ in rows])).values(use_count=_f.use_count + 1))
+        if gaps:
+            notes["faq_gap"] = gaps
+        return notes
+    except Exception:  # noqa: BLE001
+        log.exception("faq: couldn't read what the agent says it used")
+        return {}

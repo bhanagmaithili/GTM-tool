@@ -17770,6 +17770,238 @@
         "title": "FailedAccount",
         "type": "object"
       },
+      "FaqAsk": {
+        "properties": {
+          "question": {
+            "maxLength": 300,
+            "title": "Question",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "title": "FaqAsk",
+        "type": "object"
+      },
+      "FaqIn": {
+        "properties": {
+          "answer": {
+            "maxLength": 1200,
+            "title": "Answer",
+            "type": "string"
+          },
+          "motion": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motion"
+          },
+          "persona": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Persona"
+          },
+          "product_area": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Area"
+          },
+          "question": {
+            "maxLength": 300,
+            "title": "Question",
+            "type": "string"
+          },
+          "reviewed": {
+            "default": false,
+            "title": "Reviewed",
+            "type": "boolean"
+          },
+          "workspace": {
+            "default": "sales",
+            "enum": [
+              "sales",
+              "partner",
+              "both"
+            ],
+            "title": "Workspace",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question",
+          "answer"
+        ],
+        "title": "FaqIn",
+        "type": "object"
+      },
+      "FaqMerge": {
+        "properties": {
+          "answer": {
+            "maxLength": 1200,
+            "title": "Answer",
+            "type": "string"
+          },
+          "faq_id": {
+            "format": "uuid",
+            "title": "Faq Id",
+            "type": "string"
+          },
+          "reviewed": {
+            "default": false,
+            "title": "Reviewed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "faq_id",
+          "answer"
+        ],
+        "title": "FaqMerge",
+        "type": "object"
+      },
+      "FaqPage": {
+        "properties": {
+          "can_edit": {
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "faqs": {
+            "items": {
+              "$ref": "#/components/schemas/FaqRead"
+            },
+            "title": "Faqs",
+            "type": "array"
+          },
+          "suggestions": {
+            "items": {
+              "$ref": "#/components/schemas/SuggestionRead"
+            },
+            "title": "Suggestions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "faqs",
+          "suggestions",
+          "can_edit"
+        ],
+        "title": "FaqPage",
+        "type": "object"
+      },
+      "FaqRead": {
+        "properties": {
+          "answer": {
+            "title": "Answer",
+            "type": "string"
+          },
+          "approved_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved By"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "motion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motion"
+          },
+          "persona": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Persona"
+          },
+          "product_area": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Area"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "use_count": {
+            "title": "Use Count",
+            "type": "integer"
+          },
+          "workspace": {
+            "enum": [
+              "sales",
+              "partner",
+              "both"
+            ],
+            "title": "Workspace",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "question",
+          "answer",
+          "product_area",
+          "motion",
+          "persona",
+          "workspace",
+          "approved_by",
+          "use_count",
+          "updated_at"
+        ],
+        "title": "FaqRead",
+        "type": "object"
+      },
       "FeatureOpened": {
         "properties": {
           "feature": {
@@ -50505,6 +50737,74 @@
         "title": "Suggestion",
         "type": "object"
       },
+      "SuggestionRead": {
+        "properties": {
+          "asked_count": {
+            "title": "Asked Count",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "proposed_answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proposed Answer"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "rep_answers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Rep Answers",
+            "type": "array"
+          },
+          "review_for": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Review For",
+            "type": "array"
+          },
+          "workspace": {
+            "enum": [
+              "sales",
+              "partner",
+              "both"
+            ],
+            "title": "Workspace",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "question",
+          "proposed_answer",
+          "rep_answers",
+          "review_for",
+          "asked_count",
+          "workspace",
+          "created_at"
+        ],
+        "title": "SuggestionRead",
+        "type": "object"
+      },
       "SweepStarted": {
         "properties": {
           "run_id": {
@@ -63741,6 +64041,347 @@
         "summary": "Lookup Person",
         "tags": [
           "extension"
+        ]
+      }
+    },
+    "/api/v2/faqs": {
+      "get": {
+        "operationId": "get_faqs",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FaqPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Faqs",
+        "tags": [
+          "faqs"
+        ]
+      },
+      "post": {
+        "operationId": "add_faq",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FaqIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FaqPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Faq",
+        "tags": [
+          "faqs"
+        ]
+      }
+    },
+    "/api/v2/faqs/suggest": {
+      "post": {
+        "description": "A rep sends a question no FAQ covered to Suggestions.",
+        "operationId": "suggest_question",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FaqAsk"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Suggest Question",
+        "tags": [
+          "faqs"
+        ]
+      }
+    },
+    "/api/v2/faqs/suggestions/{suggestion_id}/accept": {
+      "post": {
+        "description": "Accept, or edit then accept: it moves into Approved with the wording the admin sends, and is deleted.",
+        "operationId": "accept_suggestion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "suggestion_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Suggestion Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FaqIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FaqPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Accept Suggestion",
+        "tags": [
+          "faqs"
+        ]
+      }
+    },
+    "/api/v2/faqs/suggestions/{suggestion_id}/dismiss": {
+      "post": {
+        "operationId": "dismiss_suggestion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "suggestion_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Suggestion Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FaqPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Dismiss Suggestion",
+        "tags": [
+          "faqs"
+        ]
+      }
+    },
+    "/api/v2/faqs/suggestions/{suggestion_id}/merge": {
+      "post": {
+        "description": "Fold it into an FAQ that already exists, with the merged answer the admin sends.",
+        "operationId": "merge_suggestion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "suggestion_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Suggestion Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FaqMerge"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FaqPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Merge Suggestion",
+        "tags": [
+          "faqs"
+        ]
+      }
+    },
+    "/api/v2/faqs/{faq_id}": {
+      "delete": {
+        "description": "Archived, not deleted: it stops going to agents.",
+        "operationId": "archive_faq",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "faq_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Faq Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FaqPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Archive Faq",
+        "tags": [
+          "faqs"
+        ]
+      },
+      "put": {
+        "operationId": "edit_faq",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "faq_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Faq Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FaqIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FaqPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Edit Faq",
+        "tags": [
+          "faqs"
         ]
       }
     },

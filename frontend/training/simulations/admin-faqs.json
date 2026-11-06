@@ -1,0 +1,39 @@
+{
+  "id": "admin-faqs",
+  "title": "Add and approve FAQs",
+  "personas": [
+    "admin"
+  ],
+  "feature": "review_send",
+  "spec_sections": [
+    "6 Nov"
+  ],
+  "release": "v4.62-faqs",
+  "version": "v4.62-faqs",
+  "duration_min": 1,
+  "sandbox": "settings_admin_v1",
+  "routes": [
+    "/settings/faqs"
+  ],
+  "summary": "Admins add FAQs with tags, and accept, edit, merge or reject the questions the CRM suggests from rep answers.",
+  "learned": [
+    "How to add an FAQ",
+    "How suggestions are accepted, merged or rejected"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings/faqs",
+      "target": "faqs-approved",
+      "text": "Approved FAQs are what agents use. Add a question and answer, tag it by product area, motion and persona, and choose whether it's for Sales, Partnerships or both.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/settings/faqs",
+      "target": "faqs-suggestions-tab",
+      "text": "Suggestions are questions clients asked more than once, found in replies with no AI, with names, companies and figures left out. Accept, edit then accept, merge into an FAQ, or reject for good. Anything about price, legal, security or a promise is marked and needs a second look.",
+      "action": "next"
+    }
+  ]
+}

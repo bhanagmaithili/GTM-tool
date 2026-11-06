@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { Activity, AlertTriangle, BadgeCheck, BarChart2, BellRing, BookOpen, Bot, BrainCircuit, Cable, CalendarDays, Clock, Database, GraduationCap, Inbox, Layers, Library, ListChecks, MessageSquare, MessagesSquare, PenLine, PencilLine, PhoneCall, Plug, Radar, Repeat, Route, ScrollText, Send, ShieldCheck, Target, Trash2, Users } from "lucide-react";
+import { Activity, AlertTriangle, BadgeCheck, BarChart2, BellRing, BookOpen, Bot, BrainCircuit, Cable, CalendarDays, CircleHelp, Clock, Database, GraduationCap, Inbox, Layers, Library, ListChecks, MessageSquare, MessagesSquare, PenLine, PencilLine, PhoneCall, Plug, Radar, Repeat, Route, ScrollText, Send, ShieldCheck, Target, Trash2, Users } from "lucide-react";
 
 export type SectionKey =
   | "email"
@@ -18,6 +18,7 @@ export type SectionKey =
   | "prompts"
   | "sales-library"
   | "beacon-facts"
+  | "faqs"
   | "routing"
   | "calling"
   | "agents"
@@ -214,6 +215,7 @@ export const SECTIONS: SectionInfo[] = [
   },
   { key: "sales-library", label: "Sales Library", group: "AI & knowledge", icon: Library, summary: "The library agents attach from: the master sheet, Sync now, broken links and proof points.", keywords: "sales library collateral sheet sync links proof points roi template videos attachments", access: "read", capability: "review_sales_sourcing" },
   { key: "beacon-facts", label: "Beacon facts", group: "AI & knowledge", icon: BadgeCheck, summary: "The claims agents may state as fact, with versions, and the exchange rates ROI models use.", keywords: "beacon facts claims security compliance deployment clients proof fx exchange rate gbp usd", access: "read", capability: "review_sales_sourcing" },
+  { key: "faqs", label: "FAQs", group: "AI & knowledge", icon: CircleHelp, summary: "Approved answers to questions clients ask, which agents use when writing, and questions the CRM suggests adding.", keywords: "faq faqs questions answers objections client suggestions approved agents writing replies", access: "read", capability: "review_sales_sourcing" },
   {
     key: "knowledge",
     label: "Team knowledge",

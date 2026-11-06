@@ -5,6 +5,7 @@ import type { DraftCard, DraftDetail } from "@/shared/api/generated/model";
 import { formatRelative } from "@/shared/lib/format";
 import { Button, Field, Input, Popover, PopoverContent, PopoverTrigger, Skeleton } from "@/shared/ui";
 import { EmailCheckBox } from "../prospects/EmailCheckBox";
+import { FaqUsed } from "./FaqUsed";
 import { roleLabel } from "./roleLabel";
 
 const TOUCH_LABEL: Record<string, string> = { email: "Email", call: "Call", linkedin: "LinkedIn", whatsapp: "WhatsApp", sms: "Text" };
@@ -29,6 +30,7 @@ export function Context({ card, detail, readOnly, onChanged, onSkipped }: { card
           <p>{card.sequence_name}</p>
         </div>
       ) : null}
+      <FaqUsed detail={detail} />
       {detail === null ? <Skeleton className="h-16" /> : null}
       {detail?.signals.length ? (
         <div>

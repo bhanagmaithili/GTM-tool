@@ -1,0 +1,36 @@
+{
+  "id": "rep-faqs",
+  "title": "FAQs on your drafts",
+  "personas": [
+    "ae",
+    "sdr"
+  ],
+  "feature": "review_send",
+  "spec_sections": [
+    "6 Nov"
+  ],
+  "release": "v4.62-faqs",
+  "version": "v4.62-faqs",
+  "duration_min": 1,
+  "sandbox": "review_send_v1",
+  "routes": [
+    "/review-send"
+  ],
+  "summary": "Drafts that answer a client's question use the team's approved FAQs, say which one, and flag a question no FAQ covers.",
+  "learned": [
+    "Where a draft shows the FAQ it used",
+    "What to do when no FAQ covers a question"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "text": "When a draft answers a client's question, the CRM gives the writing agent the approved FAQs that match. The draft shows which FAQ it used, in the panel beside it. You still read and approve every draft.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "If no approved FAQ covers a factual question, the draft says so instead of guessing. Check the facts yourself, and use Send to Suggestions so an admin can add an answer for next time.",
+      "action": "next"
+    }
+  ]
+}

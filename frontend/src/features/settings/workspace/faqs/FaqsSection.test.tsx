@@ -1,0 +1,79 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { FaqPage, MeRead } from "@/shared/api/generated/model";
+import { FaqsSection } from "./FaqsSection";
+
+const api = vi.hoisted(() => ({ data: null as unknown, add: vi.fn(), accept: vi.fn(), dismiss: vi.fn(), merge: vi.fn() }));
+
+vi.mock("@tanstack/react-query", async (load) => ({ ...(await load<object>()), useQueryClient: () => ({ setQueryData: vi.fn() }) }));
+vi.mock("@/shared/api/generated/faqs/faqs", () => ({
+  useGetFaqs: () => ({ data: api.data, isLoading: false, error: null }),
+  getGetFaqsQueryKey: () => ["faqs"],
+  addFaq: api.add,
+  editFaq: vi.fn(),
+  archiveFaq: vi.fn(),
+  acceptSuggestion: api.accept,
+  dismissSuggestion: api.dismiss,
+  mergeSuggestion: api.merge,
+}));
+
+const page = (fields: Partial<FaqPage> = {}): FaqPage => ({
+  can_edit: true,
+  faqs: [{ id: "f1", question: "Does Beacon support single sign on?", answer: "Yes.", product_area: "security", motion: null, persona: null, workspace: "both", approved_by: "Annie", use_count: 3, updated_at: "2026-11-06T10:00:00Z" }],
+  suggestions: [{ id: "s1", question: "How long is onboarding?", proposed_answer: "About six weeks.", rep_answers: ["About six weeks, depending on scope."], review_for: [], asked_count: 3, workspace: "sales", created_at: "2026-11-06T10:00:00Z" }],
+  ...fields,
+}); // prettier-ignore
+
+describe("Settings: FAQs", () => {
+  beforeEach(() => {
+    for (const mock of [api.add, api.accept, api.dismiss, api.merge]) mock.mockReset().mockResolvedValue(page());
+    api.data = page();
+  });
+
+  it("lists the approved FAQs with their tags, who approved them and how often they were used", () => {
+    render(<FaqsSection canEdit me={{} as MeRead} />);
+    expect(screen.getByText("Does Beacon support single sign on?")).toBeTruthy();
+    expect(screen.getByText(/security · Both · used 3 times · approved by Annie/)).toBeTruthy();
+  });
+
+  it("adds an FAQ with its tags", async () => {
+    render(<FaqsSection canEdit me={{} as MeRead} />);
+    fireEvent.click(screen.getByRole("button", { name: /Add FAQ/ }));
+    fireEvent.change(screen.getByLabelText("Question"), { target: { value: "Is there an API?" } });
+    fireEvent.change(screen.getByLabelText("Answer"), { target: { value: "Yes." } });
+    fireEvent.change(screen.getByLabelText("Used by"), { target: { value: "partner" } });
+    fireEvent.click(screen.getAllByRole("button", { name: "Add FAQ" })[1]);
+    await waitFor(() => expect(api.add).toHaveBeenCalledWith(expect.objectContaining({ question: "Is there an API?", workspace: "partner" })));
+  });
+
+  it("accepts, merges or rejects a suggestion", async () => {
+    render(<FaqsSection canEdit me={{} as MeRead} />);
+    fireEvent.click(screen.getByRole("tab", { name: /Suggestions/ }));
+    expect(screen.getByText(/Came up 3 times/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Accept" }));
+    await waitFor(() => expect(api.accept).toHaveBeenCalledWith("s1", expect.objectContaining({ question: "How long is onboarding?", answer: "About six weeks." })));
+    fireEvent.click(screen.getByRole("button", { name: "Reject for good" }));
+    await waitFor(() => expect(api.dismiss).toHaveBeenCalledWith("s1"));
+    fireEvent.click(screen.getByRole("button", { name: "Merge into an FAQ" }));
+    fireEvent.click(screen.getByRole("button", { name: "Merge" }));
+    await waitFor(() => expect(api.merge).toHaveBeenCalledWith("s1", expect.objectContaining({ faq_id: "f1" })));
+  });
+
+  it("a risky suggestion can't be accepted in one click and shows why", () => {
+    api.data = page({ suggestions: [{ id: "s2", question: "Do you offer discounts?", proposed_answer: "Pricing is per seat.", rep_answers: [], review_for: ["price"], asked_count: 2, workspace: "sales", created_at: "2026-11-06T10:00:00Z" }] });
+    render(<FaqsSection canEdit me={{} as MeRead} />);
+    fireEvent.click(screen.getByRole("tab", { name: /Suggestions/ }));
+    expect(screen.getByText(/mentions price/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Check and accept" }));
+    expect((screen.getByRole("button", { name: "Accept" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("someone who can't edit sees the approved list only", () => {
+    api.data = page({ can_edit: false, suggestions: [] });
+    render(<FaqsSection canEdit me={{} as MeRead} />);
+    expect(screen.queryByRole("tab", { name: /Suggestions/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Add FAQ/ })).toBeNull();
+  });
+});
