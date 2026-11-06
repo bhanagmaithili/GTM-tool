@@ -42,7 +42,7 @@ export function ProspectsActions({ marketing, exporting, canExport, onExport, re
           </MenuTrigger>
           <MenuContent>
             <MenuItem onSelect={onAdd}>
-              <Plus /> Add a person
+              <Plus /> Add prospect
             </MenuItem>
             {canUpload ? (
               <MenuItem onSelect={onUpload}>

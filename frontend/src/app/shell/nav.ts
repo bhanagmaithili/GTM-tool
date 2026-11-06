@@ -14,7 +14,7 @@ export interface CreateAction {
 // The classic pages open their create forms from these query parameters.
 export const CREATE_ACTIONS: CreateAction[] = [
   { label: "Deal", hint: "Add a pipeline opportunity", icon: BriefcaseBusiness, to: "/deals?new=deal" },
-  { label: "Prospect", hint: "Add a person to work", icon: UserPlus, to: "/prospects?new=prospect" },
+  { label: "Prospect", hint: "Add prospect", icon: UserPlus, to: "/prospects?new=prospect" },
   { label: "Meeting", hint: "Log or schedule a call", icon: CalendarPlus, to: "/meetings?new=meeting" },
   { label: "Task", hint: "Assign a follow-up", icon: CheckSquare, to: "/tasks?new=task" },
 ];
