@@ -1,0 +1,43 @@
+{
+  "id": "admin-add-person",
+  "title": "Add a person on an account",
+  "personas": [
+    "admin"
+  ],
+  "feature": "accounts",
+  "spec_sections": [
+    "6 Nov"
+  ],
+  "release": "v4.55-add-person",
+  "version": "v4.55-add-person",
+  "duration_min": 1,
+  "sandbox": "accounts_v1",
+  "routes": [
+    "/accounts"
+  ],
+  "summary": "On any sales account's People tab, Add a person opens the Add a prospect form with the account already chosen. The account's AE and SDR carry over to them.",
+  "learned": [
+    "Where Add a person is",
+    "What is already filled in",
+    "What happens with a duplicate email"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/accounts",
+      "target": "accounts-views",
+      "text": "Open an account and go to its People tab. Next to the search box, Add a person opens the same Add a prospect form as the Prospects page, with this account already chosen.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "Fill in a name and at least one way to reach them. If someone with that email is already a prospect, you're told and nobody is added twice. The new person takes the account's AE and SDR, and shows in the list straight away.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "text": "Partner accounts have their own page and don't show this button. People who can only view the CRM don't see it either.",
+      "action": "next"
+    }
+  ]
+}

@@ -18,7 +18,16 @@ vi.mock("@/shared/api/generated/prospects/prospects", async (importOriginal) => 
 }));
 vi.mock("@/shared/api/generated/team/team", () => ({ useListTeamMembers: () => ({ data: [] }) }));
 vi.mock("@/shared/api/generated/timeline/timeline", () => ({ useGetCampaignTimeline: () => ({ data: timelineData }) }));
-vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: undefined }) }));
+let viewer: { id: string; view_only?: boolean } | undefined;
+vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: viewer }) }));
+vi.mock("@/features/prospects/AddProspectDialog", () => ({
+  AddProspectDialog: ({ account, onClose }: { account?: { id: string; name: string }; onClose: () => void }) => (
+    <div role="dialog" aria-label="Add a prospect">
+      {account?.name}
+      <button onClick={onClose}>Close</button>
+    </div>
+  ),
+}));
 vi.mock("@/features/prospects/ProspectBulkBar", () => ({ ProspectBulkBar: () => null }));
 vi.mock("@/features/prospects/prospectColumns", () => ({ prospectColumns: () => [] }));
 
@@ -37,6 +46,7 @@ describe("AccountProspects", () => {
     list.mockClear();
     total = 3;
     timelineData = undefined;
+    viewer = undefined;
   });
 
   it("says how the account has gone, above the people", () => {
@@ -86,5 +96,22 @@ describe("AccountProspects", () => {
 
     expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
     expect(screen.getByText("No prospects at this account yet")).toBeInTheDocument();
+  });
+
+  it("adds a person here, with this account already chosen", () => {
+    viewer = { id: "u1" };
+    show();
+    fireEvent.click(screen.getByRole("button", { name: /Add a person/ }));
+
+    expect(screen.getByRole("dialog", { name: "Add a prospect" })).toHaveTextContent("Acme");
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("offers no Add a person to someone who can only look", () => {
+    viewer = { id: "u1", view_only: true };
+    show();
+
+    expect(screen.queryByRole("button", { name: /Add a person/ })).not.toBeInTheDocument();
   });
 });

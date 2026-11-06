@@ -1,9 +1,10 @@
 import { keepPreviousData } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
-import { ListPlus } from "lucide-react";
+import { ListPlus, UserPlus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
+import { AddProspectDialog } from "@/features/prospects/AddProspectDialog";
 import { canAssignProspect, canEditProspect, canLogCall } from "@/features/prospects/access";
 import { useReach } from "@/features/reach/reach";
 import { ProspectBulkBar } from "@/features/prospects/ProspectBulkBar";
@@ -48,6 +49,7 @@ export function AccountProspects({ account, onSequence }: Props) {
   });
   const [lateOnly, setLateOnly] = useState(false);
   const [statusFor, setStatusFor] = useState<ProspectListItem | null>(null);
+  const [adding, setAdding] = useState(false);
   const { data: options } = useGetProspectOptions({ query: { staleTime: FIVE_MINUTES } });
   const { data: team } = useListTeamMembers({ query: { staleTime: FIVE_MINUTES } });
   const filters = useMemo(() => ({ account_id: account.id, ...(q ? { q } : {}), ...(lateOnly ? { outreach: "late" as const } : {}) }), [account.id, lateOnly, q]);
@@ -88,6 +90,12 @@ export function AccountProspects({ account, onSequence }: Props) {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {/* Sales accounts only: the partner workspace has its own record page and doesn't render this tab. */}
+          {me && !me.view_only ? (
+            <Button size="sm" onClick={() => setAdding(true)}>
+              <UserPlus /> Add a person
+            </Button>
+          ) : null}
           {/* It always means everyone here, so it steps aside while a search narrows the list. */}
           {onSequence && total && !q ? (
             <Button size="sm" onClick={onSequence}>
@@ -150,6 +158,7 @@ export function AccountProspects({ account, onSequence }: Props) {
         <Pagination total={total} limit={PAGE} offset={offset} onOffsetChange={setOffset} />
       </div>
       <ProspectBulkBar selection={selection} options={options} team={team} me={me} />
+      {adding ? <AddProspectDialog account={{ id: account.id, name: account.name }} onClose={() => setAdding(false)} /> : null}
       {statusFor ? <ProspectStatusDialog prospect={statusFor} options={options?.statuses} open onOpenChange={(open) => !open && setStatusFor(null)} /> : null}
     </div>
   );
