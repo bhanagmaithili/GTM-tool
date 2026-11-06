@@ -221,6 +221,11 @@ async def for_generation(session: AsyncSession, of: str, query: str | None) -> l
         return []
 
 
+async def for_reply(session: AsyncSession, partner: bool, reply_text: str | None) -> dict[str, Any]:
+    """What a reply job's data gets: how to use FAQs, and the matching ones."""
+    return {"faq_rule": FAQ_RULE, "faqs": await for_generation(session, "partner" if partner else "sales", reply_text)}
+
+
 async def notes_from(session: AsyncSession, output: dict[str, Any] | None) -> dict[str, Any]:
     """What a draft shows the rep, when Studio returned it: which approved FAQs it used (and counts them), and the factual questions no FAQ covered. Never raises."""
     try:

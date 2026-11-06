@@ -35,11 +35,8 @@ from gtm.platform import workspace
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Forbidden, NotFound, Unprocessable
 
-_d = OutreachDraftRecord
-_e = EnrollmentRecord
-_THREAD_SHOWN = 5
-_EXCERPT = 600
-_NOT_SENT = ("draft", "approved", "scheduled")
+_d, _e = OutreachDraftRecord, EnrollmentRecord
+_THREAD_SHOWN, _EXCERPT, _NOT_SENT = 5, 600, ("draft", "approved", "scheduled")
 # What's likely when the agent doesn't say, or says something else.
 _LIKELY_ACTION = {"meeting_request": "mark_meeting_booked", "not_now": "reschedule_after", "out_of_office": "reschedule_after", "referral": "create_referral_contact", "wrong_person": "replace_contact"}
 _PAUSE_REASON = {"not_now": "replied_not_now", "out_of_office": "replied_not_now", "referral": "referred_to_someone_else", "wrong_person": "wrong_person"}
@@ -168,8 +165,7 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
     }  # fmt: skip
     if run.job_slot == REPLY_SLOTS[workspace.PARTNER]:
         data.update(await sales_library.partner_for_run(session))
-    data["faq_rule"] = faq_service.FAQ_RULE
-    data["faqs"] = await faq_service.for_generation(session, workspace.PARTNER if run.job_slot == REPLY_SLOTS[workspace.PARTNER] else workspace.SALES, words)
+    data.update(await faq_service.for_reply(session, run.job_slot == REPLY_SLOTS[workspace.PARTNER], words))
     return {"mode": "reply", "channel": channel, "data": json.dumps(data, default=str)}
 
 
@@ -248,8 +244,7 @@ async def _for_the_rep(session: AsyncSession, contact: ProspectRecord, enrollmen
         )  # fmt: skip
         checked = await draft_check.for_draft(session, draft, now, enrollment=enrollment, contact=contact)
         draft.body = draft.generated_body = checked.text if checked is not None else answer
-        if faq_notes:
-            draft.inputs = {**(draft.inputs or {}), **faq_notes}
+        draft.inputs = {**(draft.inputs or {}), **(faq_notes or {})} or None
         session.add(draft)
 
 
