@@ -26,6 +26,7 @@ import type {
 import type {
   AliasAdd,
   AliasOptions,
+  ApproveLater,
   BulkApprove,
   BulkResult,
   ConnectLink,
@@ -860,6 +861,79 @@ export const useApproveOutreachDraft = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getApproveOutreachDraftMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Send later: approve an email to go at the time the rep picked or after. Every check runs when it is due. Unapprove takes it back.
+ * @summary Approve Outreach Draft Later
+ */
+export const getApproveOutreachDraftLaterUrl = (draftId: string,) => {
+
+
+  
+
+  return `/api/v2/outreach/drafts/${draftId}/approve-later`
+}
+
+export const approveOutreachDraftLater = async (draftId: string,
+    approveLater: ApproveLater, options?: RequestInit): Promise<DraftCard> => {
+  
+  return apiFetch<DraftCard>(getApproveOutreachDraftLaterUrl(draftId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      approveLater,)
+  }
+);}
+
+
+
+
+export const getApproveOutreachDraftLaterMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveOutreachDraftLater>>, TError,{draftId: string;data: ApproveLater}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof approveOutreachDraftLater>>, TError,{draftId: string;data: ApproveLater}, TContext> => {
+
+const mutationKey = ['approveOutreachDraftLater'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof approveOutreachDraftLater>>, {draftId: string;data: ApproveLater}> = (props) => {
+          const {draftId,data} = props ?? {};
+
+          return  approveOutreachDraftLater(draftId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApproveOutreachDraftLaterMutationResult = NonNullable<Awaited<ReturnType<typeof approveOutreachDraftLater>>>
+    export type ApproveOutreachDraftLaterMutationBody = ApproveLater
+    export type ApproveOutreachDraftLaterMutationError = HTTPValidationError
+
+    /**
+ * @summary Approve Outreach Draft Later
+ */
+export const useApproveOutreachDraftLater = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveOutreachDraftLater>>, TError,{draftId: string;data: ApproveLater}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof approveOutreachDraftLater>>,
+        TError,
+        {draftId: string;data: ApproveLater},
+        TContext
+      > => {
+
+      const mutationOptions = getApproveOutreachDraftLaterMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

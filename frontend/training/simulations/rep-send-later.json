@@ -1,0 +1,45 @@
+{
+  "id": "rep-send-later",
+  "title": "Send later on emails",
+  "personas": [
+    "ae",
+    "sdr"
+  ],
+  "feature": "review_send",
+  "spec_sections": [
+    "6 Nov"
+  ],
+  "release": "v4.56-send-later",
+  "version": "v4.56-send-later",
+  "duration_min": 2,
+  "sandbox": "linkedin_verify_v1",
+  "routes": [
+    "/review-send"
+  ],
+  "summary": "Approve an email for a date and time you pick, in your own timezone: it goes then or after, with every check still run when it's due.",
+  "learned": [
+    "How to approve an email for later",
+    "What still stops it when it comes due",
+    "How to take it back"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/review-send",
+      "target": "draft-row-0",
+      "text": "Open an email to a prospect.",
+      "action": "click"
+    },
+    {
+      "id": "s2",
+      "target": "draft-send-later",
+      "text": "Send later is next to Approve and send now. Pick a date and time in your own timezone, then press Approve for then. The card says when it goes.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "text": "It goes at that time or after, inside your inbox limits and hours. Every check still runs when it's due, so an account set aside as Not a fit, a do not contact or a pause still stops it. Unapprove takes it back. On a deal-cycle reply the same button is next to Approve and send, and Cancel send later takes it back.",
+      "action": "next"
+    }
+  ]
+}

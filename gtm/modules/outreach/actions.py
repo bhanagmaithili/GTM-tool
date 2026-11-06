@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.linkedin_send import queue as linkedin_queue, settings as linkedin_settings
 from gtm.modules.linkedin_send import verify
-from gtm.modules.outreach import delivery, draft_check, drafter, fit_hold, inbox_limits, linkedin_touch, making, own_mailbox, page, sender, system_tasks, tone_read, touches
+from gtm.modules.outreach import delivery, draft_check, drafter, fit_hold, inbox_limits, linkedin_touch, making, own_mailbox, page, send_later, sender, system_tasks, tone_read, touches
 from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord
 from gtm.modules.outreach.schemas import BulkApprove, BulkResult, BulkSkipped, DraftCard, DraftDetail, DraftEdit, ManualSend, RegenerateDraft, ToneReadResult
 from gtm.modules.outreach.vocabulary import CONNECT_NOTE_LIMIT, EMAIL_CHANNELS, LINKEDIN_CHANNELS, MAX_LINKS, REPLY_EMAIL, WRITTEN_CHANNELS, link_count
@@ -142,14 +142,18 @@ async def edit(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, body: D
     return card
 
 
-async def approve(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, now: datetime) -> DraftCard:
+async def approve(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, now: datetime, send_after: datetime | None = None) -> DraftCard:
     draft, _ = await _draft(session, actor, draft_id)
+    later = send_later.when(send_after, now)
+    if later is not None and draft.channel not in EMAIL_CHANNELS:
+        raise Unprocessable("Send later is for emails. A LinkedIn step goes when Watchtower sends it.")
     await linkedin_settings.stop_if_out_of_date(session, actor.user_id)
     # Not a fit or rejected (fit_hold): nothing goes to them, so it isn't approved at all. Pause or end the campaign instead.
     past = draft.enrollment_id in await stops.past_optout(session, [draft.enrollment_id])
     if reason := await fit_hold.note_of(session, draft.enrollment_id) or _approvable(draft, await session.get(ProspectRecord, draft.contact_id), past) or await _reads_right(session, draft, now):
         raise Unprocessable(reason)
     await _approve(session, actor, draft, now)
+    draft.send_after = later
     card = await _card(session, draft)
     await session.commit()
     return card
@@ -185,7 +189,7 @@ async def unapprove(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, no
         raise Unprocessable("It's going now, so it's too late to cancel.")
     await _not_with_watchtower(session, draft_id, now)
     draft.status, draft.approved_by, draft.approved_at, draft.scheduled_for = "draft", None, None, None
-    draft.capacity_wait, draft.send_note, draft.manual_opened_at = False, None, None
+    draft.capacity_wait, draft.send_note, draft.manual_opened_at, draft.send_after = False, None, None, None
     delivery.clear(draft, now)
     if draft.sent_at is None:
         draft.outreach_inbox_id = None

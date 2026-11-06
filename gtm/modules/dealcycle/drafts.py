@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from pydantic import BaseModel, Field
-from sqlalchemy import String, Text, column, func, select, table
+from sqlalchemy import String, Text, column, func, or_, select, table
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -20,7 +20,7 @@ from gtm.modules.dealcycle.models import DealDocumentRecord, DealDraftRecord
 from gtm.modules.dealcycle.vocabulary import APPROVED, DOC_APPROVED, DOC_PENDING, DOC_READY, DOC_SKIPPED, DRAFT, EMAIL, FAILED, INVITE, ITEM_DRAFT, NEEDS_PRICING, OPEN_DRAFTS, SENDING, SENT, SENT_GMAIL, SKIPPED
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.linkedin_send import settings as linkedin_settings
-from gtm.modules.outreach import own_mailbox
+from gtm.modules.outreach import own_mailbox, send_later
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sourcing.models import StudioRunRecord
 from gtm.platform.auth import Actor
@@ -168,9 +168,12 @@ async def _reads_right(session: AsyncSession, row: DealDraftRecord) -> None:
         row.body = row.generated_body = checked.text
 
 
-async def approve(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, now: datetime) -> DealDraftRecord:
-    """A rep's click is the only thing that sends anything (rule 1). The worker sends it within a minute, from their own inbox."""
+async def approve(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, now: datetime, send_after: datetime | None = None) -> DealDraftRecord:
+    """A rep's click is the only thing that sends anything (rule 1). The worker sends it within a minute, from their own inbox, or at the time they picked (Send later)."""
     row, deal = await _draft(session, actor, draft_id)
+    later = send_later.when(send_after, now)
+    if later is not None and row.channel != EMAIL:
+        raise Unprocessable("Send later is for emails.")
     await linkedin_settings.stop_if_out_of_date(session, actor.user_id)
     # It goes from whoever sends it now, whoever it was written for.
     await repoint.repoint(session, row, deal, now)
@@ -185,8 +188,19 @@ async def approve(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, now:
         raise Unprocessable("It needs someone to go to, and some words.")
     if row.channel == EMAIL:
         await _reads_right(session, row)
-    row.status, row.approved_by_id, row.approved_at, row.error, row.updated_at = APPROVED, actor.user_id, now, None, now
+    row.status, row.approved_by_id, row.approved_at, row.error, row.updated_at, row.send_after = APPROVED, actor.user_id, now, None, now, later
     await ladder.resolve(session, ITEM_DRAFT, str(row.id), now)
+    await session.commit()
+    return row
+
+
+async def cancel_send_later(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, now: datetime) -> DealDraftRecord:
+    """Take back an approval that hasn't gone yet: it's a draft again, and the rep can change it, approve it for another time or send it now."""
+    row, _ = await _draft(session, actor, draft_id)
+    if row.status != APPROVED or row.send_after is None:
+        raise Conflict("It isn't waiting for a time you picked, so there's nothing to cancel. If it's already going, it's too late.")
+    row.status, row.approved_by_id, row.approved_at, row.send_after, row.updated_at = DRAFT, None, None, None, now
+    await ladder.touch(session, ITEM_DRAFT, str(row.id), now)
     await session.commit()
     return row
 
@@ -346,7 +360,7 @@ async def run_sends(session: AsyncSession, gmail: Gmail, google: Workspace, toke
     for row in (await session.scalars(select(_d).where(_d.status == SENDING, _d.updated_at < stuck))).all():
         # A worker died mid-send. It may have gone, so a person decides.
         row.status, row.error = FAILED, "This may or may not have gone: the send didn't finish. Check your Sent folder."
-    rows = (await session.scalars(select(_d).where(_d.status == APPROVED).order_by(_d.approved_at).limit(SEND_BATCH).with_for_update(skip_locked=True))).all()
+    rows = (await session.scalars(select(_d).where(_d.status == APPROVED, or_(_d.send_after.is_(None), _d.send_after <= now)).order_by(_d.approved_at).limit(SEND_BATCH).with_for_update(skip_locked=True))).all()
     for row in rows:
         row.status, row.updated_at = SENDING, now
     await session.commit()

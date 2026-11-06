@@ -17,6 +17,7 @@ import type { CycleCardInvite } from './cycleCardInvite';
 import type { CycleCardMessageCheck } from './cycleCardMessageCheck';
 import type { CycleCardPricingWaitingOn } from './cycleCardPricingWaitingOn';
 import type { CycleCardPromptVersion } from './cycleCardPromptVersion';
+import type { CycleCardSendAfter } from './cycleCardSendAfter';
 import type { CycleCardSender } from './cycleCardSender';
 import type { CycleCardSendingFrom } from './cycleCardSendingFrom';
 import type { CycleCardSubject } from './cycleCardSubject';
@@ -63,6 +64,8 @@ export interface CycleCard {
   prompt_title: string;
   prompt_version: CycleCardPromptVersion;
   rewriting?: boolean;
+  /** Approved with Send later: it goes at this time or after. */
+  send_after?: CycleCardSendAfter;
   sender: CycleCardSender;
   /** For an email: where it goes from. Always the sender's own mailbox. */
   sending_from?: CycleCardSendingFrom;

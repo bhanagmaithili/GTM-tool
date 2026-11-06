@@ -5144,6 +5144,21 @@
         "title": "AlsoSales",
         "type": "object"
       },
+      "ApproveLater": {
+        "properties": {
+          "send_after": {
+            "description": "Send no earlier than this: an instant, which the app builds from the time the rep picked in their own timezone.",
+            "format": "date-time",
+            "title": "Send After",
+            "type": "string"
+          }
+        },
+        "required": [
+          "send_after"
+        ],
+        "title": "ApproveLater",
+        "type": "object"
+      },
       "ApproveOlderAccounts": {
         "properties": {
           "company_ids": {
@@ -10400,6 +10415,19 @@
             "title": "Rewriting",
             "type": "boolean"
           },
+          "send_after": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Approved with Send later: it goes at this time or after.",
+            "title": "Send After"
+          },
           "sender": {
             "anyOf": [
               {
@@ -14399,6 +14427,18 @@
               }
             ],
             "title": "Scheduled For"
+          },
+          "send_after": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Send After"
           },
           "send_note": {
             "anyOf": [
@@ -60660,6 +60700,53 @@
         ]
       }
     },
+    "/api/v2/deal-cycle/drafts/{draft_id}/approve-later": {
+      "post": {
+        "description": "Send later: approve the email to go at the time the rep picked or after.",
+        "operationId": "approve_deal_draft_later",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draft_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Draft Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveLater"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve Deal Draft Later",
+        "tags": [
+          "deal-cycle"
+        ]
+      }
+    },
     "/api/v2/deal-cycle/drafts/{draft_id}/approve-pricing": {
       "post": {
         "operationId": "approve_deal_draft_pricing",
@@ -60691,6 +60778,43 @@
           }
         },
         "summary": "Approve Deal Draft Pricing",
+        "tags": [
+          "deal-cycle"
+        ]
+      }
+    },
+    "/api/v2/deal-cycle/drafts/{draft_id}/cancel-send-later": {
+      "post": {
+        "description": "Take back an approval that is waiting for the time the rep picked.",
+        "operationId": "cancel_deal_draft_send_later",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draft_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Draft Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel Deal Draft Send Later",
         "tags": [
           "deal-cycle"
         ]
@@ -70539,6 +70663,60 @@
           }
         },
         "summary": "Approve Outreach Draft",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/drafts/{draft_id}/approve-later": {
+      "post": {
+        "description": "Send later: approve an email to go at the time the rep picked or after. Every check runs when it is due. Unapprove takes it back.",
+        "operationId": "approve_outreach_draft_later",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draft_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Draft Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveLater"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftCard"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve Outreach Draft Later",
         "tags": [
           "outreach"
         ]

@@ -24,6 +24,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  ApproveLater,
   CommitmentChange,
   CycleCount,
   CycleDraftEdit,
@@ -1250,6 +1251,79 @@ export const useApproveDealDraft = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * Send later: approve the email to go at the time the rep picked or after.
+ * @summary Approve Deal Draft Later
+ */
+export const getApproveDealDraftLaterUrl = (draftId: string,) => {
+
+
+  
+
+  return `/api/v2/deal-cycle/drafts/${draftId}/approve-later`
+}
+
+export const approveDealDraftLater = async (draftId: string,
+    approveLater: ApproveLater, options?: RequestInit): Promise<void> => {
+  
+  return apiFetch<void>(getApproveDealDraftLaterUrl(draftId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      approveLater,)
+  }
+);}
+
+
+
+
+export const getApproveDealDraftLaterMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveDealDraftLater>>, TError,{draftId: string;data: ApproveLater}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof approveDealDraftLater>>, TError,{draftId: string;data: ApproveLater}, TContext> => {
+
+const mutationKey = ['approveDealDraftLater'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof approveDealDraftLater>>, {draftId: string;data: ApproveLater}> = (props) => {
+          const {draftId,data} = props ?? {};
+
+          return  approveDealDraftLater(draftId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApproveDealDraftLaterMutationResult = NonNullable<Awaited<ReturnType<typeof approveDealDraftLater>>>
+    export type ApproveDealDraftLaterMutationBody = ApproveLater
+    export type ApproveDealDraftLaterMutationError = HTTPValidationError
+
+    /**
+ * @summary Approve Deal Draft Later
+ */
+export const useApproveDealDraftLater = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveDealDraftLater>>, TError,{draftId: string;data: ApproveLater}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof approveDealDraftLater>>,
+        TError,
+        {draftId: string;data: ApproveLater},
+        TContext
+      > => {
+
+      const mutationOptions = getApproveDealDraftLaterMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary Approve Deal Draft Pricing
  */
 export const getApproveDealDraftPricingUrl = (draftId: string,) => {
@@ -1316,6 +1390,77 @@ export const useApproveDealDraftPricing = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getApproveDealDraftPricingMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Take back an approval that is waiting for the time the rep picked.
+ * @summary Cancel Deal Draft Send Later
+ */
+export const getCancelDealDraftSendLaterUrl = (draftId: string,) => {
+
+
+  
+
+  return `/api/v2/deal-cycle/drafts/${draftId}/cancel-send-later`
+}
+
+export const cancelDealDraftSendLater = async (draftId: string, options?: RequestInit): Promise<void> => {
+  
+  return apiFetch<void>(getCancelDealDraftSendLaterUrl(draftId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getCancelDealDraftSendLaterMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelDealDraftSendLater>>, TError,{draftId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof cancelDealDraftSendLater>>, TError,{draftId: string}, TContext> => {
+
+const mutationKey = ['cancelDealDraftSendLater'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof cancelDealDraftSendLater>>, {draftId: string}> = (props) => {
+          const {draftId} = props ?? {};
+
+          return  cancelDealDraftSendLater(draftId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CancelDealDraftSendLaterMutationResult = NonNullable<Awaited<ReturnType<typeof cancelDealDraftSendLater>>>
+    
+    export type CancelDealDraftSendLaterMutationError = HTTPValidationError
+
+    /**
+ * @summary Cancel Deal Draft Send Later
+ */
+export const useCancelDealDraftSendLater = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelDealDraftSendLater>>, TError,{draftId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof cancelDealDraftSendLater>>,
+        TError,
+        {draftId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getCancelDealDraftSendLaterMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

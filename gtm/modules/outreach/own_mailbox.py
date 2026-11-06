@@ -157,7 +157,7 @@ def place(draft: OutreachDraftRecord, enrollment: EnrollmentRecord, sequence: Se
         return
     tz = timing.zone(enrollment.timezone, conf["workspace_timezone"])
     window = engine.window_of(conf, sequence, enrollment.timezone)
-    earliest = max(now, run.due_at if run is not None and run.due_at else now)
+    earliest = max(now, run.due_at if run is not None and run.due_at else now, draft.send_after or now)
     draft.status, draft.send_via, draft.send_note, draft.scheduled_for = "scheduled", OWN, None, earliest if timing.in_window(earliest, tz, window) else timing.next_open(earliest, tz, window, 0)
 
 

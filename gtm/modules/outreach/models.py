@@ -47,6 +47,8 @@ class OutreachDraftRecord(Base):
     approved_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     approved_at: Mapped[datetime | None] = mapped_column(DateTime)
     scheduled_for: Mapped[datetime | None] = mapped_column(DateTime)
+    # Send later (6 Nov 2026): the rep approved it for this time or after. Placing never picks a slot before it. Migration 352.
+    send_after: Mapped[datetime | None] = mapped_column(DateTime)
     sent_at: Mapped[datetime | None] = mapped_column(DateTime)
     # Watchtower 0.3.9: the rep opened LinkedIn from the step, and Watchtower confirmed it from their screen.
     linkedin_clicked_at: Mapped[datetime | None] = mapped_column(DateTime)

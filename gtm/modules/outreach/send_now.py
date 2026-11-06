@@ -73,7 +73,7 @@ async def _email(session: AsyncSession, actor: Actor, draft: OutreachDraftRecord
     else:
         inbox = await _inbox_for(session, draft, enrollment, conf, now)
         draft.outreach_inbox_id, draft.send_via = inbox.id, "gmail_api"
-    draft.status, draft.scheduled_for, draft.capacity_wait, draft.send_note = "scheduled", now, False, None
+    draft.status, draft.scheduled_for, draft.capacity_wait, draft.send_note, draft.send_after = "scheduled", now, False, None, None
     draft.send_now_at, draft.send_now_by = now, actor.user_id
     delivery.mark(draft, delivery.QUEUED, "send_now_after_hours" if late else "send_now", _words(actor.name, late, sent=False), now)
 

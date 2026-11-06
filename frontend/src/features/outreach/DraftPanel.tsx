@@ -4,7 +4,7 @@ import { EditDetailsLink } from "@/features/calls/EditDetailsLink";
 
 import type { DraftCard, DraftDetail } from "@/shared/api/generated/model";
 import {
-  approveOutreachDraft, editOutreachDraft, markOutreachDraftSent, openOutreachDraft, readOutreachDraftTone, regenerateOutreachDraft, unapproveOutreachDraft,
+  approveOutreachDraft, approveOutreachDraftLater, editOutreachDraft, markOutreachDraftSent, openOutreachDraft, readOutreachDraftTone, regenerateOutreachDraft, unapproveOutreachDraft,
 } from "@/shared/api/generated/outreach/outreach"; // prettier-ignore
 import { isApiError } from "@/shared/api/http";
 import { Button, Field, Input, Kbd, MessageEditor, Textarea, toast } from "@/shared/ui";
@@ -28,6 +28,7 @@ import { PauseCampaignButton } from "./PauseCampaignButton";
 import { isHeld } from "./held";
 import { LinkedInProgressLine } from "./LinkedInProgressLine";
 import { OpenLink } from "./OpenLink";
+import { SendLater } from "./SendLater";
 import { SendManually } from "./SendManually";
 import { useDraftTone } from "./useDraftTone";
 import { goesOut } from "./goesOut";
@@ -98,6 +99,19 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
   const save = async () => {
     if (dirty && editable) await editOutreachDraft(card.id, { subject, body });
   };
+  // Send later: the same approval, with the time the rep picked. Every check runs when it's due.
+  const approveFor = (at: Date) =>
+    act(
+      async () => {
+        if (!watchtower.pass()) return false;
+        await save();
+        if ((dirty || card.edited) && !(await gate.pass(body)).go) return false;
+        await approveOutreachDraftLater(card.id, { send_after: at.toISOString() });
+        return true;
+      },
+      "It wasn't approved",
+      onDone,
+    );
   const approve = () =>
     act(
       async () => {
@@ -193,6 +207,7 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
           <TheirTime timezone={card.contact.timezone} prospectId={card.contact.id} goesAt={card.status === "scheduled" && card.channel !== "linkedin_connect" && card.channel !== "linkedin_message" ? card.scheduled_for : null} />
         )}
         <LinkedInProgressLine item={card} now={new Date()} />
+        {card.send_after && card.status !== "sent" ? <p className="text-sm text-fg">You approved it for later: {goesOut(card.send_after).replace("Goes out at", "it goes at")}.</p> : null}
         {card.delivery_state === "needs_you" || card.delivery_state === "retrying" ? (
           <p role="status" className={cn("rounded-md px-3 py-2 text-sm text-fg", card.delivery_state === "needs_you" ? "bg-danger-soft" : "bg-warning-soft")}>
             {deliveryLine({ state: card.delivery_state, channel: card.channel, reason: card.delivery_reason, next_attempt_at: card.next_attempt_at, attempt: card.attempt, attempts_max: card.attempts_max })}
@@ -210,9 +225,12 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
                   {gate.anyway(body) ? "Approve anyway" : watchtowerOn && isLinkedIn(card.channel) ? "Approve: Watchtower sends it from your LinkedIn" : "Approve & next"} <Kbd>A</Kbd>
                 </Button>
                 {card.channel === "email" || card.channel === "reply_email" ? (
-                  <Button size="sm" data-tour="draft-send-now" disabled={busy || !approvable} onClick={() => sendNow.send(nowStep, true)}>
-                    Approve and send now
-                  </Button>
+                  <>
+                    <Button size="sm" data-tour="draft-send-now" disabled={busy || !approvable} onClick={() => sendNow.send(nowStep, true)}>
+                      Approve and send now
+                    </Button>
+                    <SendLater tour="draft-send-later" disabled={busy || !approvable} onPick={(at) => approveFor(at)} />
+                  </>
                 ) : null}
                 <Regenerate busy={busy} onGo={(instruction) => void act(() => regenerateOutreachDraft(card.id, { instruction: instruction || null }), "It couldn't be rewritten")} />
                 {isLinkedIn(card.channel) ? <OpenLink card={card} words={body} before={save} onOpened={onChanged} /> : null}

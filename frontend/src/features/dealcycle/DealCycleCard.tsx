@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import {
-  acknowledgeDealDraft, approveDealDocument, approveDealDocumentPricing, approveDealDraft, approveDealDraftPricing, editDealDraft, regenerateDealDocument, regenerateDealDraft, reopenDealDraft,
+  acknowledgeDealDraft, approveDealDocument, approveDealDocumentPricing, approveDealDraft, approveDealDraftLater, approveDealDraftPricing, cancelDealDraftSendLater, editDealDraft, regenerateDealDocument, regenerateDealDraft, reopenDealDraft,
 } from "@/shared/api/generated/deal-cycle/deal-cycle"; // prettier-ignore
 import type { CycleCard } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
@@ -11,6 +11,8 @@ import { RepNotAFitDialog } from "@/features/accounts/RepNotAFitDialog";
 import { MessageCheckBox } from "@/features/reach/MessageCheckBox";
 import { ClearedByEmail } from "./EmailProof";
 import { useToneGate } from "@/features/reach/useToneGate";
+import { goesOut } from "@/features/outreach/goesOut";
+import { SendLater } from "@/features/outreach/SendLater";
 import { TheirTimes } from "@/features/reach/TheirTime";
 import { useWatchtowerGate } from "@/features/reach/WatchtowerUpdate";
 import { SendingFrom, SignedWith } from "@/features/reach/SendingFrom";
@@ -99,7 +101,15 @@ export function DealCycleCard({ card, tour, onChanged, onNext }: { card: CycleCa
     }
     await act(() => (isDoc ? approveDealDocument(card.id) : approveDealDraft(card.id)), isDoc ? "Approved" : "Approved. It goes within a minute.", true);
   };
+  // Send later: the same approval, with the time the rep picked. Every check runs when it's due.
+  const approveFor = async (at: Date) => {
+    if (!watchtower.pass()) return false;
+    const read = await tone.pass(card.body ?? "");
+    if (!read.go) return false;
+    await act(() => approveDealDraftLater(card.id, { send_after: at.toISOString() }), "Approved for later.", true);
+  };
   const waitingOnPricing = card.pricing_required && !card.pricing_approved;
+  const later = card.status === "approved" && card.send_after ? card.send_after : null;
   const finished = FINISHED.has(card.status);
   return (
     <article aria-label={`${KIND[card.type as keyof typeof KIND] ?? "Draft"} for ${card.deal_name}`} id={`cycle-${card.id}`} tabIndex={-1} className="flex scroll-mt-4 flex-col gap-3 rounded-lg border border-line p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-accent md:p-4" data-tour={tour}>
@@ -121,7 +131,7 @@ export function DealCycleCard({ card, tour, onChanged, onNext }: { card: CycleCa
           {card.sending_from ? <SendingFrom from={card.sending_from} /> : null}
           {card.edited ? <Badge tone="info">Edited</Badge> : null}
           {waitingOnPricing ? <Badge tone="warning">{card.pricing_waiting_on ? `Pricing: waiting on ${card.pricing_waiting_on}` : "Pricing needs approving"}</Badge> : null}
-          {STATUS[card.status] ? <Badge tone={card.status === "failed" ? "danger" : "neutral"}>{STATUS[card.status]}</Badge> : null}
+          {STATUS[card.status] ? <Badge tone={card.status === "failed" ? "danger" : "neutral"}>{later ? `Goes ${goesOut(later).replace("Goes out at", "at")}` : STATUS[card.status]}</Badge> : null}
         </span>
       </header>
       {card.why ? (
@@ -216,11 +226,19 @@ export function DealCycleCard({ card, tour, onChanged, onNext }: { card: CycleCa
                   Edit
                 </Button>
               )}
+              {card.type === "email" ? <SendLater tour="cycle-send-later" disabled={busy || waitingOnPricing || card.rewriting || card.status === "pending" || Boolean(card.message_check?.stops.length)} onPick={approveFor} /> : null}
               <Button size="sm" variant="primary" disabled={busy || waitingOnPricing || card.rewriting || card.status === "pending" || Boolean(card.message_check?.stops.length)} data-tour="cycle-approve" onClick={() => void approve()}>
                 {tone.reading ? "Reading the tone…" : tone.anyway(card.body ?? "") ? "Send anyway" : isDoc ? "Approve" : "Approve and send"}
               </Button>
             </>
           )}
+        </footer>
+      ) : null}
+      {later ? (
+        <footer className="flex flex-wrap items-center gap-2">
+          <Button size="sm" variant="ghost" disabled={busy} data-tour="cycle-cancel-later" onClick={() => void act(() => cancelDealDraftSendLater(card.id), "Taken back. It's a draft again.")}>
+            Cancel send later
+          </Button>
         </footer>
       ) : null}
       {card.acknowledge_only && !finished ? (

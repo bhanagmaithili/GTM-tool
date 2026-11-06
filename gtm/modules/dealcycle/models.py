@@ -100,6 +100,8 @@ class DealDraftRecord(Base):
     acknowledged_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime)
     approved_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # Send later (6 Nov 2026): approved, and goes at this time or after. Migration 352.
+    send_after: Mapped[datetime | None] = mapped_column(DateTime)
     sent_at: Mapped[datetime | None] = mapped_column(DateTime)
     gmail_message_id: Mapped[str | None] = mapped_column(Text)
     gmail_thread_id: Mapped[str | None] = mapped_column(Text)

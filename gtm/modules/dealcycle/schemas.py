@@ -57,6 +57,7 @@ class CycleCard(BaseModel):
     url: str | None = None
     error: str | None = None
     rewriting: bool = False
+    send_after: UtcDatetime | None = Field(None, description="Approved with Send later: it goes at this time or after.")
     pricing_required: bool = False
     pricing_approved: bool = False
     pricing_first_approved: bool = False

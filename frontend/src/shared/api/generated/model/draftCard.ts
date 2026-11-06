@@ -25,6 +25,7 @@ import type { DraftCardNextAttemptAt } from './draftCardNextAttemptAt';
 import type { DraftCardPsLine } from './draftCardPsLine';
 import type { DraftCardReasonCode } from './draftCardReasonCode';
 import type { DraftCardScheduledFor } from './draftCardScheduledFor';
+import type { DraftCardSendAfter } from './draftCardSendAfter';
 import type { DraftCardSendNote } from './draftCardSendNote';
 import type { DraftCardSendVia } from './draftCardSendVia';
 import type { DraftCardSendingFrom } from './draftCardSendingFrom';
@@ -82,6 +83,7 @@ export interface DraftCard {
   /** What kind of reason, so a card can offer to edit the words when they're the problem. */
   reason_code?: DraftCardReasonCode;
   scheduled_for: DraftCardScheduledFor;
+  send_after?: DraftCardSendAfter;
   /** Why an approved email isn't on its way yet. */
   send_note?: DraftCardSendNote;
   /** gmail_api goes from an outreach inbox. personal is sent by hand from the rep's main mailbox. */

@@ -11,6 +11,7 @@ from gtm.modules.dealcycle.schemas import (
     CommitmentChange, CycleCount, CyclePage, CycleSettings, CycleSettingsChange, DayReview, DealCycleView, LossReview, MyDealCycle, OwnerChoice, PastedNotes, QualifiedDecision,
 )  # fmt: skip
 from gtm.modules.dealcycle.vocabulary import REFRESH
+from gtm.modules.outreach.send_later import ApproveLater
 from gtm.modules.deals.models import DealRecord
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
@@ -40,6 +41,18 @@ async def edit_deal_draft(draft_id: uuid.UUID, body: drafts.CycleDraftEdit, sess
 @router.post("/drafts/{draft_id}/approve", **_NO_CONTENT)
 async def approve_deal_draft(draft_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> None:
     await drafts.approve(session, actor, draft_id, utc_now_naive())
+
+
+@router.post("/drafts/{draft_id}/approve-later", **_NO_CONTENT)
+async def approve_deal_draft_later(draft_id: uuid.UUID, body: ApproveLater, session: DbSession, actor: CurrentActor) -> None:
+    """Send later: approve the email to go at the time the rep picked or after."""
+    await drafts.approve(session, actor, draft_id, utc_now_naive(), body.send_after)
+
+
+@router.post("/drafts/{draft_id}/cancel-send-later", **_NO_CONTENT)
+async def cancel_deal_draft_send_later(draft_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> None:
+    """Take back an approval that is waiting for the time the rep picked."""
+    await drafts.cancel_send_later(session, actor, draft_id, utc_now_naive())
 
 
 @router.post("/drafts/{draft_id}/acknowledge", **_NO_CONTENT)

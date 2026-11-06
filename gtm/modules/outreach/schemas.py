@@ -92,6 +92,7 @@ class DraftCard(BaseModel):
     due_at: UtcDatetime | None
     approved_at: UtcDatetime | None
     scheduled_for: UtcDatetime | None
+    send_after: UtcDatetime | None = None
     sent_at: UtcDatetime | None
     hold_reason: str | None
     task_id: uuid.UUID | None = Field(description="A call step's task, for the call screen to complete.")

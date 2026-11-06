@@ -10,6 +10,7 @@ from gtm.modules.outreach import actions, campaign, draft_check, draft_now, from
 from gtm.modules.outreach.alias_schemas import FromChange
 from gtm.modules.outreach import settings as outreach_settings_module
 from gtm.modules.outreach.settings_change import OutreachSettingsChange
+from gtm.modules.outreach.send_later import ApproveLater
 from gtm.modules.outreach.schemas import (
     BulkApprove, BulkResult, DraftCard, DraftDetail, DraftEdit, DraftNow, FinishedChoice, MessageCheck, MessageToCheck, ToneReadResult, ReplyChoice, OutreachSettingsView, ManualSend, RegenerateDraft, ResumeBody, ReviewCount, ReviewPage, SendBackResult, StartCampaign, StartResult,
 )  # fmt: skip
@@ -85,6 +86,12 @@ async def bulk_approve_outreach_drafts(body: BulkApprove, session: DbSession, ac
 @router.post("/drafts/{draft_id}/approve", response_model=DraftCard)
 async def approve_outreach_draft(draft_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> DraftCard:
     return await actions.approve(session, actor, draft_id, utc_now_naive())
+
+
+@router.post("/drafts/{draft_id}/approve-later", response_model=DraftCard)
+async def approve_outreach_draft_later(draft_id: uuid.UUID, body: ApproveLater, session: DbSession, actor: CurrentActor) -> DraftCard:
+    """Send later: approve an email to go at the time the rep picked or after. Every check runs when it is due. Unapprove takes it back."""
+    return await actions.approve(session, actor, draft_id, utc_now_naive(), body.send_after)
 
 
 @router.post("/drafts/{draft_id}/unapprove", response_model=DraftCard)
