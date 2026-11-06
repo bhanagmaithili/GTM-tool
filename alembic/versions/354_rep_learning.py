@@ -4,7 +4,7 @@ Revision ID: 354
 Revises: 353
 Create Date: 2026-11-06
 
-Adds rep_style_notes (kept edits and the plain rules worked out from them) and a What's new row. No existing table changes. Number from Deploy's file.
+Adds rep_style_notes (kept edits and the plain rules worked out from them) and a What's new row. No existing table changes. A kept edit goes with its draft (ON DELETE CASCADE), so deleting a prospect, whose drafts go with them, deletes what was kept from them. Number from Deploy's file.
 """
 import json
 import uuid
@@ -33,7 +33,7 @@ def upgrade() -> None:
         sa.Column("user_id", postgresql.UUID(as_uuid=True), nullable=False),
         sa.Column("message_type", sa.String(24), nullable=False),
         sa.Column("kind", sa.String(8), nullable=False),
-        sa.Column("draft_id", postgresql.UUID(as_uuid=True), nullable=True),
+        sa.Column("draft_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("outreach_draft.id", ondelete="CASCADE"), nullable=True),
         sa.Column("original", sa.Text(), nullable=True),
         sa.Column("final", sa.Text(), nullable=True),
         sa.Column("rule_key", sa.String(80), nullable=True),

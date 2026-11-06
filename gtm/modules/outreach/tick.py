@@ -15,7 +15,8 @@ async def run(session: AsyncSession, now: datetime, *, allowed: bool) -> dict[st
     await campaign.close_done(session, now)
     handled = await signals.scan(session, now) if allowed else 0
     planned = await drafter.plan(session, now, allowed=allowed)
-    learned = await rep_learning.derive_all(session, now)
     returned = await linkedin_queue.sweep(session, now)
     returned += await linkedin_verify.expire(session, now)
+    # Last, and it handles its own errors, so nothing above can be held up by it.
+    learned = await rep_learning.derive_all(session, now)
     return {"campaigns_released": released, "signals_handled": handled, "draft_runs_planned": planned, "linkedin_returned": returned, "rep_rules_proposed": learned}

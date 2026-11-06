@@ -5,9 +5,9 @@ import json
 import uuid
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, text
 
-from gtm.modules.outreach import actions, drafter, rep_learning, rep_learning_api
+from gtm.modules.outreach import actions, drafter, rep_learning, rep_learning_api, tick
 from gtm.modules.outreach.models import RepStyleNoteRecord
 from gtm.modules.outreach.rep_learning_api import RuleAnswer, SwitchChange
 from gtm.modules.outreach.schemas import DraftEdit
@@ -139,3 +139,36 @@ async def test_the_work_item_carries_only_that_reps_active_rules(db_session):
     run = await db_session.get(StudioRunRecord, draft.drafting_run_id)
     data = json.loads((await drafter.build(db_session, run, soon()))["data"])
     assert data["items"][0]["rep_rules"] == ["You take out em dashes."] and data["items"][0]["rep_examples"] == []
+
+
+async def test_an_error_while_keeping_an_edit_never_fails_the_approve(db_session, monkeypatch):
+    def boom(*_args):
+        raise RuntimeError("learning broke")
+
+    monkeypatch.setattr(rep_learning, "worth_keeping", boom)
+    rep = await rep_actor(db_session)
+    draft = await edited_and_approved(db_session, rep, body=pair()[1])
+    await db_session.refresh(draft)
+    assert draft.status in {"approved", "scheduled"}
+    assert (await db_session.scalars(select(_n))).all() == []
+
+
+async def test_an_error_in_the_daily_run_leaves_the_rest_of_the_tick_alone(db_session, monkeypatch):
+    async def boom(*_args):
+        raise RuntimeError("learning broke")
+
+    monkeypatch.setattr(rep_learning, "_derive_all", boom)
+    result = await tick.run(db_session, now(), allowed=True)
+    assert result["rep_rules_proposed"] == 0 and {"campaigns_released", "signals_handled", "draft_runs_planned", "linkedin_returned"} <= set(result)
+    # Tried once a day, not every minute.
+    assert await rep_learning.derive_all(db_session, now()) == 0
+
+
+async def test_what_was_kept_goes_when_the_prospect_is_deleted(db_session):
+    rep = await rep_actor(db_session)
+    draft = await edited_and_approved(db_session, rep, body=pair()[1])
+    assert len((await db_session.scalars(select(_n))).all()) == 1
+    # As the purge does it (app/services/record_purge.py): the enrollments go first, and their drafts, and what was kept from them, go with them.
+    await db_session.execute(text("DELETE FROM enrollments WHERE contact_id = :id"), {"id": draft.contact_id})
+    await db_session.execute(text("DELETE FROM contacts WHERE id = :id"), {"id": draft.contact_id})
+    assert (await db_session.scalars(select(_n))).all() == []

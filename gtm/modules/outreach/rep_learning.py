@@ -4,6 +4,7 @@ Everything here is one rep's own writing and never reaches another rep. A rule s
 """
 from __future__ import annotations
 
+import logging
 import re
 import uuid
 from collections import Counter
@@ -20,6 +21,7 @@ from gtm.modules.outreach.vocabulary import WRITTEN_CHANNELS
 from gtm.modules.sequences.models import EnrollmentRecord
 
 _n = RepStyleNoteRecord
+log = logging.getLogger(__name__)
 PAIR, RULE = "pair", "rule"
 PROPOSED, ACTIVE, OFF = "proposed", "active", "off"
 STATE_KEY = "rep_learning"
@@ -101,7 +103,16 @@ def derive(pairs: list[tuple[str, str]]) -> list[Learned]:
 
 
 async def capture(session: AsyncSession, draft: OutreachDraftRecord, kind: str, now: datetime) -> None:
-    """When an edited draft is approved: what the agent wrote and what the rep is sending, once per draft."""
+    """When an edited draft is approved: what the agent wrote and what the rep is sending, once per draft.
+    Learning is never a reason an approve fails: an error here is logged, undone on its own, and the approve goes on."""
+    try:
+        async with session.begin_nested():
+            await _capture(session, draft, kind, now)
+    except Exception:  # noqa: BLE001 - nothing in here may stop a rep approving
+        log.exception("rep learning: couldn't keep the edit for draft %s", draft.id)
+
+
+async def _capture(session: AsyncSession, draft: OutreachDraftRecord, kind: str, now: datetime) -> None:
     if not draft.edited or draft.channel not in WRITTEN_CHANNELS or not worth_keeping(draft.generated_body, draft.body):
         return
     enrollment = await session.get(EnrollmentRecord, draft.enrollment_id)
@@ -124,6 +135,19 @@ async def derive_all(session: AsyncSession, now: datetime) -> int:
     today = now.date().isoformat()
     if state.get(LAST_DERIVED) == today:
         return 0
+    # Whatever happens, it's tried once a day: an error is logged and never breaks the minute's work for everyone else.
+    try:
+        async with session.begin_nested():
+            made = await _derive_all(session, now)
+    except Exception:  # noqa: BLE001
+        log.exception("rep learning: the daily run failed")
+        made = 0
+    await outreach_settings_module.save_state(session, {LAST_DERIVED: today})
+    await session.commit()
+    return made
+
+
+async def _derive_all(session: AsyncSession, now: datetime) -> int:
     await session.execute(delete(_n).where(_n.kind == PAIR, _n.created_at < now - timedelta(days=KEEP_DAYS)))
     await session.execute(delete(_n).where(_n.kind == PAIR, _n.draft_id.not_in(select(OutreachDraftRecord.id))))
     groups = (await session.execute(select(_n.user_id, _n.message_type).where(_n.kind == PAIR).group_by(_n.user_id, _n.message_type))).all()
@@ -131,8 +155,6 @@ async def derive_all(session: AsyncSession, now: datetime) -> int:
     for user_id, kind in groups:
         pairs = [(row.original or "", row.final or "") for row in (await session.scalars(select(_n).where(_n.kind == PAIR, _n.user_id == user_id, _n.message_type == kind))).all()]
         made += await _store_rules(session, user_id, kind, derive(pairs), now)
-    await outreach_settings_module.save_state(session, {LAST_DERIVED: today})
-    await session.commit()
     return made
 
 
