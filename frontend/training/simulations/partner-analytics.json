@@ -1,0 +1,39 @@
+{
+  "id": "partner-analytics",
+  "title": "Partnerships analytics",
+  "sandbox": "partner_insights_v1",
+  "routes": [
+    "/partners/analytics"
+  ],
+  "summary": "The numbers a partnerships team steers by, and what partners brought into Sales.",
+  "learned": [
+    "Partners sourced and approved",
+    "Partners at each stage",
+    "What partners brought in"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/partners/analytics",
+      "target": "partner-analytics-tiles",
+      "text": "Partners sourced and approved in the window, and how many partner deals reached a first meeting, a pilot, a signature. Change the window at the top.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "partner-analytics-brought",
+      "text": "Sales deals a partner sourced, influenced or co-sold, open and won. Only sourced and co-sold wins count toward the team target; influenced ones are shown for context.",
+      "action": "next"
+    }
+  ],
+  "personas": [
+    "partner"
+  ],
+  "feature": "partnerships",
+  "spec_sections": [
+    "46.9"
+  ],
+  "release": "v4.56-p-insights",
+  "version": "v4.56-p-insights",
+  "duration_min": 2
+}

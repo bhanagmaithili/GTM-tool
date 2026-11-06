@@ -1,0 +1,215 @@
+{
+  "me": {
+    "role": "admin",
+    "is_admin": true,
+    "capabilities": [
+      "partner_workspace",
+      "review_partner_sourcing"
+    ],
+    "workspaces": [
+      "sales",
+      "partner"
+    ],
+    "home_workspace": "partner"
+  },
+  "reads": {
+    "/api/v2/analytics/partners": {
+      "window_days": 90,
+      "sourced": 14,
+      "approved": 6,
+      "stages": [
+        {
+          "stage": "p_identified",
+          "label": "IDENTIFIED",
+          "group": "active",
+          "deals": 3,
+          "value": 0
+        },
+        {
+          "stage": "p_first_meeting_scheduled",
+          "label": "FIRST MEETING SCHEDULED",
+          "group": "active",
+          "deals": 2,
+          "value": 0
+        },
+        {
+          "stage": "p_first_meeting_done",
+          "label": "FIRST MEETING DONE",
+          "group": "active",
+          "deals": 2,
+          "value": 0
+        },
+        {
+          "stage": "p_fit_confirmed",
+          "label": "PARTNER FIT CONFIRMED",
+          "group": "active",
+          "deals": 1,
+          "value": 0
+        },
+        {
+          "stage": "p_pilot_scoping",
+          "label": "PILOT SCOPING",
+          "group": "active",
+          "deals": 1,
+          "value": 0
+        },
+        {
+          "stage": "p_pilot_live",
+          "label": "PILOT LIVE",
+          "group": "active",
+          "deals": 1,
+          "value": 0
+        },
+        {
+          "stage": "p_agreement",
+          "label": "PARTNER AGREEMENT",
+          "group": "active",
+          "deals": 1,
+          "value": 0
+        },
+        {
+          "stage": "p_signed",
+          "label": "SIGNED",
+          "group": "active",
+          "deals": 1,
+          "value": 60000.0
+        },
+        {
+          "stage": "p_enabled",
+          "label": "ENABLED",
+          "group": "active",
+          "deals": 0,
+          "value": 0
+        },
+        {
+          "stage": "p_active",
+          "label": "ACTIVE",
+          "group": "active",
+          "deals": 0,
+          "value": 0
+        },
+        {
+          "stage": "p_not_a_fit",
+          "label": "NOT A FIT",
+          "group": "closed",
+          "deals": 1,
+          "value": 0
+        }
+      ],
+      "milestones": [
+        {
+          "key": "first_meeting",
+          "label": "First meeting done",
+          "reached": 4,
+          "now": 2
+        },
+        {
+          "key": "pilot_live",
+          "label": "Pilot live",
+          "reached": 1,
+          "now": 1
+        },
+        {
+          "key": "signed",
+          "label": "Signed",
+          "reached": 1,
+          "now": 1
+        },
+        {
+          "key": "enabled",
+          "label": "Enabled",
+          "reached": 0,
+          "now": 0
+        },
+        {
+          "key": "active",
+          "label": "Active",
+          "reached": 0,
+          "now": 0
+        }
+      ],
+      "sales_deals_by_role": [
+        {
+          "role": "sourced",
+          "open_deals": 1,
+          "open_value": 80000.0,
+          "won_deals": 1,
+          "won_value": 100000.0
+        },
+        {
+          "role": "influenced",
+          "open_deals": 0,
+          "open_value": 0.0,
+          "won_deals": 1,
+          "won_value": 40000.0
+        },
+        {
+          "role": "co_sell",
+          "open_deals": 1,
+          "open_value": 50000.0,
+          "won_deals": 0,
+          "won_value": 0.0
+        }
+      ],
+      "by_partner": [
+        {
+          "partner": "Devsinc",
+          "sourced": 1,
+          "influenced": 1,
+          "co_sell": 0,
+          "open_value": 0.0,
+          "won_value": 140000.0
+        },
+        {
+          "partner": "Mako IT Lab",
+          "sourced": 0,
+          "influenced": 0,
+          "co_sell": 2,
+          "open_value": 130000.0,
+          "won_value": 0.0
+        }
+      ],
+      "target": {
+        "target_arr": 1180000.0,
+        "target_deals": 32,
+        "period_start": "2026-11-01",
+        "period_end": "2027-07-31",
+        "attained_arr": 160000.0,
+        "attained_deals": 2,
+        "pace_arr": 21000.0
+      }
+    },
+    "/api/v2/plan/partners": {
+      "target_arr": 1180000.0,
+      "target_deals": 32,
+      "period_start": "2026-11-01",
+      "period_end": "2027-07-31",
+      "attained_arr": 160000.0,
+      "attained_deals": 2,
+      "pct_arr": 0.1356,
+      "pace_arr": 21000.0,
+      "on_pace": true,
+      "deals": [
+        {
+          "deal_id": "00000000-0000-4000-8000-000000000081",
+          "name": "Globex - Beacon",
+          "kind": "sourced",
+          "partner": "Devsinc",
+          "stage": "closed_won",
+          "arr": 100000.0,
+          "on": "2026-12-05"
+        },
+        {
+          "deal_id": "00000000-0000-4000-8000-000000000082",
+          "name": "Mako - Partnership",
+          "kind": "partner_deal",
+          "partner": null,
+          "stage": "p_signed",
+          "arr": 60000.0,
+          "on": "2026-11-20"
+        }
+      ],
+      "how_we_count": "Counts closed-won sales deals a partner sourced or co-sold, plus partner deals at Signed or later with a value. Influenced deals are shown in Analytics but don't count. ARR is first-year ACV, else the deal's value. One team number: no per-person target yet."
+    }
+  }
+}

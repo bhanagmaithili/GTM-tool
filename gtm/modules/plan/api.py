@@ -10,11 +10,12 @@ from datetime import date
 
 from fastapi import APIRouter, Query
 
-from gtm.modules.plan import attainment, credit, qualify, rules, service
+from gtm.modules.plan import attainment, credit, partner_plan, qualify, rules, service
 from gtm.modules.plan.schemas import Attainment, DealCredit, FirstMeeting, FirstMeetingDetail, PlanPersonUpdate, PlanUpdate, PlanView, QualificationIn, Scorecard, TeamPlan
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Forbidden
+from gtm.platform.types import utc_now_naive
 
 router = APIRouter(prefix="/plan", tags=["plan"])
 
@@ -25,6 +26,14 @@ async def _view(session: DbSession, can_edit: bool) -> PlanView:
     history = await rules.versions(session)
     current = next((v for v in history if version and v.id == version.id), None)
     return PlanView(settings=settings, version=current, versions=history, people=await rules.people(session), can_edit=can_edit)
+
+
+@router.get("/partners", response_model=partner_plan.PartnerPlan)
+async def get_partner_plan(session: DbSession, actor: CurrentActor) -> partner_plan.PartnerPlan:
+    """The Partnerships team target and how far the team is (spec 46.9). For anyone working in Partnerships."""
+    if not actor.can("partner_workspace"):
+        raise Forbidden("Partnerships isn't part of your role.")
+    return await partner_plan.partner_plan(session, utc_now_naive().date())
 
 
 @router.get("/settings", response_model=PlanView)

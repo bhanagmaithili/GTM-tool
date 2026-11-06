@@ -1,0 +1,38 @@
+{
+  "id": "partner-plan",
+  "title": "The Partnerships plan",
+  "sandbox": "partner_insights_v1",
+  "routes": [
+    "/partners/plan"
+  ],
+  "summary": "One team target, and the deals that count toward it.",
+  "learned": [
+    "The $1.18M team target",
+    "What counts toward it"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/partners/plan",
+      "target": "partner-plan-target",
+      "text": "The team's target is $1.18M of new ARR from 32 deals, November 2026 to July 2027. This shows how far the team is, against straight-line pace. There is no per-person target yet.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "partner-plan-deals",
+      "text": "These are the deals that count: sales deals a partner sourced or co-sold that closed won, and partner deals at Signed or later with a value.",
+      "action": "next"
+    }
+  ],
+  "personas": [
+    "partner"
+  ],
+  "feature": "partnerships",
+  "spec_sections": [
+    "46.9"
+  ],
+  "release": "v4.56-p-insights",
+  "version": "v4.56-p-insights",
+  "duration_min": 2
+}

@@ -1,0 +1,37 @@
+{
+  "id": "partner-pipeline",
+  "title": "The partner pipeline",
+  "sandbox": "partner_pipeline_v1",
+  "routes": [
+    "/partners/deals"
+  ],
+  "summary": "Identified through Active, and the closed lanes.",
+  "learned": [
+    "The partner stages",
+    "What a stage move needs"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/partners/deals",
+      "target": "pipeline-page",
+      "text": "The partner pipeline runs Identified, First meeting scheduled, First meeting done, Partner fit confirmed, Pilot scoping, Pilot live, Partner agreement, Signed, Enabled, Active. Not a fit, On hold, Lost and Dormant are the closed lanes.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "A stage move into a closed lane asks for a note, as in Sales. Tags (type, platforms, motion, tier) filter the board and are never required to move a deal.",
+      "action": "next"
+    }
+  ],
+  "personas": [
+    "partner"
+  ],
+  "feature": "partnerships",
+  "spec_sections": [
+    "46.9"
+  ],
+  "release": "v4.56-p-insights",
+  "version": "v4.56-p-insights",
+  "duration_min": 2
+}

@@ -31,6 +31,7 @@ import type {
   GetAttainmentParams,
   HTTPValidationError,
   MyScorecardParams,
+  PartnerPlan,
   PersonScorecardParams,
   PlanPersonUpdate,
   PlanUpdate,
@@ -509,6 +510,107 @@ export const useMarkFirstMeeting = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * The Partnerships team target and how far the team is (spec 46.9). For anyone working in Partnerships.
+ * @summary Get Partner Plan
+ */
+export const getGetPartnerPlanUrl = () => {
+
+
+  
+
+  return `/api/v2/plan/partners`
+}
+
+export const getPartnerPlan = async ( options?: RequestInit): Promise<PartnerPlan> => {
+  
+  return apiFetch<PartnerPlan>(getGetPartnerPlanUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetPartnerPlanQueryKey = () => {
+    return [
+    `/api/v2/plan/partners`
+    ] as const;
+    }
+
+    
+export const getGetPartnerPlanQueryOptions = <TData = Awaited<ReturnType<typeof getPartnerPlan>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPartnerPlan>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPartnerPlanQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPartnerPlan>>> = ({ signal }) => getPartnerPlan({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPartnerPlan>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPartnerPlanQueryResult = NonNullable<Awaited<ReturnType<typeof getPartnerPlan>>>
+export type GetPartnerPlanQueryError = unknown
+
+
+export function useGetPartnerPlan<TData = Awaited<ReturnType<typeof getPartnerPlan>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPartnerPlan>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPartnerPlan>>,
+          TError,
+          Awaited<ReturnType<typeof getPartnerPlan>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPartnerPlan<TData = Awaited<ReturnType<typeof getPartnerPlan>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPartnerPlan>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPartnerPlan>>,
+          TError,
+          Awaited<ReturnType<typeof getPartnerPlan>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPartnerPlan<TData = Awaited<ReturnType<typeof getPartnerPlan>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPartnerPlan>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Partner Plan
+ */
+
+export function useGetPartnerPlan<TData = Awaited<ReturnType<typeof getPartnerPlan>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPartnerPlan>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPartnerPlanQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
  * @summary Update People
  */
 export const getUpdatePeopleUrl = () => {

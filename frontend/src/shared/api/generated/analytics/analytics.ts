@@ -35,6 +35,7 @@ import type {
   GetAnalyticsMineParams,
   GetAnalyticsMovementParams,
   GetAnalyticsOutcomesParams,
+  GetAnalyticsPartnersParams,
   GetAnalyticsProspectingParams,
   GetAnalyticsRisksParams,
   GetAnalyticsSourcingParams,
@@ -42,6 +43,7 @@ import type {
   MineAnswer,
   Movement,
   Outcomes,
+  PartnersAnswer,
   ProspectingAnswer,
   Risks,
   SourcingAnswer
@@ -1087,6 +1089,114 @@ export function useGetAnalyticsOutcomes<TData = Awaited<ReturnType<typeof getAna
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetAnalyticsOutcomesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Partnerships' numbers (spec 46.9): sourced and approved, first meetings, partners per stage, pilots, signed, enabled, and what partners brought in. For anyone working in Partnerships.
+ * @summary Get Analytics Partners
+ */
+export const getGetAnalyticsPartnersUrl = (params?: GetAnalyticsPartnersParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/analytics/partners?${stringifiedParams}` : `/api/v2/analytics/partners`
+}
+
+export const getAnalyticsPartners = async (params?: GetAnalyticsPartnersParams, options?: RequestInit): Promise<PartnersAnswer> => {
+  
+  return apiFetch<PartnersAnswer>(getGetAnalyticsPartnersUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetAnalyticsPartnersQueryKey = (params?: GetAnalyticsPartnersParams,) => {
+    return [
+    `/api/v2/analytics/partners`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getGetAnalyticsPartnersQueryOptions = <TData = Awaited<ReturnType<typeof getAnalyticsPartners>>, TError = HTTPValidationError>(params?: GetAnalyticsPartnersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsPartners>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAnalyticsPartnersQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAnalyticsPartners>>> = ({ signal }) => getAnalyticsPartners(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsPartners>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAnalyticsPartnersQueryResult = NonNullable<Awaited<ReturnType<typeof getAnalyticsPartners>>>
+export type GetAnalyticsPartnersQueryError = HTTPValidationError
+
+
+export function useGetAnalyticsPartners<TData = Awaited<ReturnType<typeof getAnalyticsPartners>>, TError = HTTPValidationError>(
+ params: undefined |  GetAnalyticsPartnersParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsPartners>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAnalyticsPartners>>,
+          TError,
+          Awaited<ReturnType<typeof getAnalyticsPartners>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAnalyticsPartners<TData = Awaited<ReturnType<typeof getAnalyticsPartners>>, TError = HTTPValidationError>(
+ params?: GetAnalyticsPartnersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsPartners>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAnalyticsPartners>>,
+          TError,
+          Awaited<ReturnType<typeof getAnalyticsPartners>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAnalyticsPartners<TData = Awaited<ReturnType<typeof getAnalyticsPartners>>, TError = HTTPValidationError>(
+ params?: GetAnalyticsPartnersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsPartners>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Analytics Partners
+ */
+
+export function useGetAnalyticsPartners<TData = Awaited<ReturnType<typeof getAnalyticsPartners>>, TError = HTTPValidationError>(
+ params?: GetAnalyticsPartnersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsPartners>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAnalyticsPartnersQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

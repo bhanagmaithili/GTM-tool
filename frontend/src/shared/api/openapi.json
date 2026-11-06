@@ -9888,6 +9888,66 @@
         "title": "CostLine",
         "type": "object"
       },
+      "CreditedDeal": {
+        "properties": {
+          "arr": {
+            "title": "Arr",
+            "type": "number"
+          },
+          "deal_id": {
+            "title": "Deal Id",
+            "type": "string"
+          },
+          "kind": {
+            "description": "sourced or co_sell: a sales deal a partner brought in, closed won. partner_deal: a partner deal at Signed or later with a value.",
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The day it closed won, or reached Signed.",
+            "title": "On"
+          },
+          "partner": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partner"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "deal_id",
+          "name",
+          "kind",
+          "partner",
+          "stage",
+          "arr",
+          "on"
+        ],
+        "title": "CreditedDeal",
+        "type": "object"
+      },
       "CurrencyTotal": {
         "properties": {
           "count": {
@@ -28569,6 +28629,36 @@
         "title": "MigrationSettingsChange",
         "type": "object"
       },
+      "Milestone": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "now": {
+            "description": "Partner deals at it today.",
+            "title": "Now",
+            "type": "integer"
+          },
+          "reached": {
+            "description": "Partner deals that reached it in the window.",
+            "title": "Reached",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "reached",
+          "now"
+        ],
+        "title": "Milestone",
+        "type": "object"
+      },
       "MineAnswer": {
         "properties": {
           "accounts": {
@@ -32205,6 +32295,138 @@
           "role"
         ],
         "title": "PartnerPerson",
+        "type": "object"
+      },
+      "PartnerPlan": {
+        "properties": {
+          "attained_arr": {
+            "title": "Attained Arr",
+            "type": "number"
+          },
+          "attained_deals": {
+            "title": "Attained Deals",
+            "type": "integer"
+          },
+          "deals": {
+            "items": {
+              "$ref": "#/components/schemas/CreditedDeal"
+            },
+            "title": "Deals",
+            "type": "array"
+          },
+          "how_we_count": {
+            "title": "How We Count",
+            "type": "string"
+          },
+          "on_pace": {
+            "title": "On Pace",
+            "type": "boolean"
+          },
+          "pace_arr": {
+            "description": "Where straight-line pace puts the team today.",
+            "title": "Pace Arr",
+            "type": "number"
+          },
+          "pct_arr": {
+            "description": "Attained ARR over the target, 0 to 1 and beyond.",
+            "title": "Pct Arr",
+            "type": "number"
+          },
+          "period_end": {
+            "format": "date",
+            "title": "Period End",
+            "type": "string"
+          },
+          "period_start": {
+            "format": "date",
+            "title": "Period Start",
+            "type": "string"
+          },
+          "target_arr": {
+            "title": "Target Arr",
+            "type": "number"
+          },
+          "target_deals": {
+            "title": "Target Deals",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "target_arr",
+          "target_deals",
+          "period_start",
+          "period_end",
+          "attained_arr",
+          "attained_deals",
+          "pct_arr",
+          "pace_arr",
+          "on_pace",
+          "deals",
+          "how_we_count"
+        ],
+        "title": "PartnerPlan",
+        "type": "object"
+      },
+      "PartnersAnswer": {
+        "properties": {
+          "approved": {
+            "description": "Of the accounts reviewed in the window, the ones approved.",
+            "title": "Approved",
+            "type": "integer"
+          },
+          "by_partner": {
+            "items": {
+              "$ref": "#/components/schemas/SourcedByPartner"
+            },
+            "title": "By Partner",
+            "type": "array"
+          },
+          "milestones": {
+            "items": {
+              "$ref": "#/components/schemas/Milestone"
+            },
+            "title": "Milestones",
+            "type": "array"
+          },
+          "sales_deals_by_role": {
+            "description": "Sales deals a partner sourced, influenced or co-sold, split by role.",
+            "items": {
+              "$ref": "#/components/schemas/RoleTotals"
+            },
+            "title": "Sales Deals By Role",
+            "type": "array"
+          },
+          "sourced": {
+            "description": "Partner accounts the research found in the window.",
+            "title": "Sourced",
+            "type": "integer"
+          },
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/StageCount"
+            },
+            "title": "Stages",
+            "type": "array"
+          },
+          "target": {
+            "$ref": "#/components/schemas/TargetProgress"
+          },
+          "window_days": {
+            "title": "Window Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "window_days",
+          "sourced",
+          "approved",
+          "stages",
+          "milestones",
+          "sales_deals_by_role",
+          "by_partner",
+          "target"
+        ],
+        "title": "PartnersAnswer",
         "type": "object"
       },
       "PastMeeting": {
@@ -42225,6 +42447,39 @@
         "title": "Risks",
         "type": "object"
       },
+      "RoleTotals": {
+        "properties": {
+          "open_deals": {
+            "title": "Open Deals",
+            "type": "integer"
+          },
+          "open_value": {
+            "title": "Open Value",
+            "type": "number"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "won_deals": {
+            "title": "Won Deals",
+            "type": "integer"
+          },
+          "won_value": {
+            "title": "Won Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "role",
+          "open_deals",
+          "open_value",
+          "won_deals",
+          "won_value"
+        ],
+        "title": "RoleTotals",
+        "type": "object"
+      },
       "RolesUpdate": {
         "properties": {
           "roles": {
@@ -47398,6 +47653,44 @@
         "title": "SourcedAccountDetail",
         "type": "object"
       },
+      "SourcedByPartner": {
+        "properties": {
+          "co_sell": {
+            "default": 0,
+            "title": "Co Sell",
+            "type": "integer"
+          },
+          "influenced": {
+            "default": 0,
+            "title": "Influenced",
+            "type": "integer"
+          },
+          "open_value": {
+            "default": 0.0,
+            "title": "Open Value",
+            "type": "number"
+          },
+          "partner": {
+            "title": "Partner",
+            "type": "string"
+          },
+          "sourced": {
+            "default": 0,
+            "title": "Sourced",
+            "type": "integer"
+          },
+          "won_value": {
+            "default": 0.0,
+            "title": "Won Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "partner"
+        ],
+        "title": "SourcedByPartner",
+        "type": "object"
+      },
       "SourcedSalesDeal": {
         "description": "A sales deal this partner brought in or helped with. Only partner users see these on the partner account.",
         "properties": {
@@ -47758,6 +48051,39 @@
           "share"
         ],
         "title": "Speaker",
+        "type": "object"
+      },
+      "StageCount": {
+        "properties": {
+          "deals": {
+            "title": "Deals",
+            "type": "integer"
+          },
+          "group": {
+            "title": "Group",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "stage",
+          "label",
+          "group",
+          "deals",
+          "value"
+        ],
+        "title": "StageCount",
         "type": "object"
       },
       "StageNoteView": {
@@ -49697,6 +50023,50 @@
           "cites"
         ],
         "title": "TalkingPoint",
+        "type": "object"
+      },
+      "TargetProgress": {
+        "properties": {
+          "attained_arr": {
+            "title": "Attained Arr",
+            "type": "number"
+          },
+          "attained_deals": {
+            "title": "Attained Deals",
+            "type": "integer"
+          },
+          "pace_arr": {
+            "description": "Where straight-line pace puts the team today.",
+            "title": "Pace Arr",
+            "type": "number"
+          },
+          "period_end": {
+            "title": "Period End",
+            "type": "string"
+          },
+          "period_start": {
+            "title": "Period Start",
+            "type": "string"
+          },
+          "target_arr": {
+            "title": "Target Arr",
+            "type": "number"
+          },
+          "target_deals": {
+            "title": "Target Deals",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "target_arr",
+          "target_deals",
+          "period_start",
+          "period_end",
+          "attained_arr",
+          "attained_deals",
+          "pace_arr"
+        ],
+        "title": "TargetProgress",
         "type": "object"
       },
       "TaskComment": {
@@ -57433,6 +57803,54 @@
           }
         },
         "summary": "Get Analytics Outcomes",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
+    "/api/v2/analytics/partners": {
+      "get": {
+        "description": "Partnerships' numbers (spec 46.9): sourced and approved, first meetings, partners per stage, pilots, signed, enabled, and what partners brought in. For anyone working in Partnerships.",
+        "operationId": "get_analytics_partners",
+        "parameters": [
+          {
+            "description": "The last N days, today included.",
+            "in": "query",
+            "name": "window_days",
+            "required": false,
+            "schema": {
+              "default": 90,
+              "description": "The last N days, today included.",
+              "maximum": 36500,
+              "minimum": 1,
+              "title": "Window Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartnersAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Analytics Partners",
         "tags": [
           "analytics"
         ]
@@ -72692,6 +73110,28 @@
           }
         },
         "summary": "Mark First Meeting",
+        "tags": [
+          "plan"
+        ]
+      }
+    },
+    "/api/v2/plan/partners": {
+      "get": {
+        "description": "The Partnerships team target and how far the team is (spec 46.9). For anyone working in Partnerships.",
+        "operationId": "get_partner_plan",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartnerPlan"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Partner Plan",
         "tags": [
           "plan"
         ]

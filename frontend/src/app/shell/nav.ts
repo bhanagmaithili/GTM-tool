@@ -1,4 +1,4 @@
-import { BriefcaseBusiness, Building2, Calculator, CalendarDays, CalendarPlus, ChartColumnBig, CheckSquare, Database, Handshake, Inbox, KanbanSquare, ListChecks, Megaphone, Radar, Repeat, Sun, Target, UserPlus, Users, type LucideIcon, ClipboardCheck, CalendarCheck, History } from "lucide-react";
+import { GraduationCap, BriefcaseBusiness, Building2, Calculator, CalendarDays, CalendarPlus, ChartColumnBig, CheckSquare, Database, Handshake, Inbox, KanbanSquare, ListChecks, Megaphone, Radar, Repeat, Sun, Target, UserPlus, Users, type LucideIcon, ClipboardCheck, CalendarCheck, History } from "lucide-react";
 
 import type { Workspace } from "@/shared/session/workspace";
 
@@ -116,6 +116,9 @@ export const PARTNER_NAV: NavGroup[] = [
     items: [
       { label: "Day review", icon: CalendarCheck, to: "/partners/day-review", capability: "view_day_review" },
       { label: "Activity history", icon: History, to: "/partners/activity-history" },
+      { label: "Analytics", icon: ChartColumnBig, to: "/partners/analytics" },
+      { label: "Plan", icon: Target, to: "/partners/plan" },
+      { label: "Training", icon: GraduationCap, to: "/training" },
     ],
   },
 ];

@@ -45,6 +45,8 @@ const ProspectRecordPage = lazy(
 const DealsPage = lazy(() => import("@/features/deals/DealsPage"));
 const DealRecordPage = lazy(() => import("@/features/deals/DealRecordPage"));
 const PartnerAccountsPage = lazy(() => import("@/features/partners/PartnerAccountsPage"));
+const PartnerAnalyticsPage = lazy(() => import("@/features/partners/PartnerAnalyticsPage"));
+const PartnerPlanPage = lazy(() => import("@/features/partners/PartnerPlanPage"));
 const PartnerAccountRecordPage = lazy(() => import("@/features/partners/PartnerAccountRecordPage"));
 const SequencesPage = lazy(() => import("@/features/sequences/SequencesPage"));
 const ReviewSendPage = lazy(() => import("@/features/outreach/ReviewSendPage"));
@@ -231,6 +233,8 @@ export default function App() {
                     <Route path="partners/meetings" element={<PartnerPage><MeetingsPage key="partner" /></PartnerPage>} />
                     <Route path="partners/meetings/:id" element={<PartnerPage><MeetingRecordPage key="partner" /></PartnerPage>} />
                     <Route path="partners/tasks" element={<PartnerPage><TasksPage key="partner" /></PartnerPage>} />
+                    <Route path="partners/analytics" element={<PartnerPage><PartnerAnalyticsPage /></PartnerPage>} />
+                    <Route path="partners/plan" element={<PartnerPage><PartnerPlanPage /></PartnerPage>} />
                     <Route path="sales-analytics" element={<AnalyticsPage />} />
                     <Route
                       path="sales-analytics/:tab"

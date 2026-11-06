@@ -18,6 +18,7 @@ from gtm.modules.analytics.forecast import forecast
 from gtm.modules.analytics.funnel import funnel
 from gtm.modules.analytics.journey_schemas import AccountsAnswer, ActivityAnswer, DealsAnswer, FunnelAnswer, MineAnswer, ProspectingAnswer, SourcingAnswer
 from gtm.modules.analytics.mine import mine
+from gtm.modules.analytics.partners_view import PartnersAnswer, partners_view
 from gtm.modules.analytics.movement import movement
 from gtm.modules.analytics.outcomes import outcomes
 from gtm.modules.analytics.prospecting_view import prospecting_view
@@ -29,6 +30,7 @@ from gtm.modules.analytics.window import Window, analytics_settings, resolve, zo
 from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Forbidden
+from gtm.platform.types import utc_now_naive
 
 router = APIRouter(prefix="/analytics", tags=["analytics"])
 
@@ -144,6 +146,16 @@ async def get_analytics_deals(session: DbSession, s: InScope, _viewer: TeamViewe
     """The open pipeline now by how real it is, its momentum, and the period's wins and losses."""
     facts = await deal_facts(session, s.stages, reps=[], geographies=s.geographies)
     return await deals_view(session, facts, s.window, s.stages, reps=s.reps)
+
+
+@router.get("/partners", response_model=PartnersAnswer)
+async def get_analytics_partners(
+    session: DbSession, actor: CurrentActor, window_days: Annotated[int, Query(ge=1, le=36500, description="The last N days, today included.")] = 90,
+) -> PartnersAnswer:  # fmt: skip
+    """Partnerships' numbers (spec 46.9): sourced and approved, first meetings, partners per stage, pilots, signed, enabled, and what partners brought in. For anyone working in Partnerships."""
+    if not actor.can("partner_workspace"):
+        raise Forbidden("Partnerships isn't part of your role.")
+    return await partners_view(session, window_days, utc_now_naive())
 
 
 @router.get("/mine", response_model=MineAnswer)
