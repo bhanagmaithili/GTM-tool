@@ -43,4 +43,19 @@ describe("InboxPage", () => {
 
     expect(client.getQueryData(["/api/v2/inbox/counts"])).toEqual(after);
   });
+
+  it("says how many alerts wait in the other workspace", () => {
+    page.counts = { ...before, other_workspace: 3 };
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={["/inbox"]}>
+          <TooltipProvider>
+            <InboxPage />
+          </TooltipProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    page.counts = before;
+    expect(screen.getByText(/3 more waiting in your other workspace/)).toBeInTheDocument();
+  });
 });

@@ -1,0 +1,32 @@
+{
+  "id": "partner-inbox-workspace",
+  "title": "Your Partnerships inbox",
+  "routes": [
+    "/inbox"
+  ],
+  "summary": "The bell and Inbox show the workspace you're in, and tell you what is waiting in the other one.",
+  "learned": [
+    "The bell and Inbox follow the workspace",
+    "Where to see what waits on the other side"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/inbox",
+      "target": "inbox-other-workspace",
+      "text": "In Partnerships you see Partnerships alerts only. A line here counts what is waiting in Sales, so nothing is missed when you work in both. Switch workspace to read them.",
+      "action": "next"
+    }
+  ],
+  "personas": [
+    "partner"
+  ],
+  "feature": "partnerships",
+  "spec_sections": [
+    "46.8"
+  ],
+  "release": "v4.58-p-alerts",
+  "version": "v4.58-p-alerts",
+  "duration_min": 1,
+  "sandbox": "partner_inbox_v1"
+}

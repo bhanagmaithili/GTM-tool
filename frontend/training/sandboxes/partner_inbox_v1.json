@@ -1,0 +1,54 @@
+{
+  "me": {
+    "role": "admin",
+    "is_admin": true,
+    "capabilities": [
+      "partner_workspace"
+    ],
+    "workspaces": [
+      "sales",
+      "partner"
+    ],
+    "home_workspace": "partner"
+  },
+  "reads": {
+    "/api/v2/inbox": {
+      "items": [
+        {
+          "id": "00000000-0000-4000-8000-0000000000a1",
+          "kind": "reply_received",
+          "kind_label": "Reply received",
+          "box": "action",
+          "priority": "urgent",
+          "title": "Dana at Northwind replied",
+          "body": null,
+          "link": "/partners/accounts/12000000-0000-4000-8000-000000000101",
+          "record": {
+            "type": "account",
+            "id": "12000000-0000-4000-8000-000000000101",
+            "name": "Northwind Consulting"
+          },
+          "created_at": "2026-11-06T09:00:00Z",
+          "read": false,
+          "done_at": null,
+          "snoozed_until": null,
+          "can_accept": false
+        }
+      ],
+      "counts": {
+        "action": 1,
+        "updates": 1,
+        "snoozed": 0,
+        "expired": 0,
+        "other_workspace": 3
+      }
+    },
+    "/api/v2/inbox/counts": {
+      "action": 1,
+      "updates": 1,
+      "snoozed": 0,
+      "expired": 0,
+      "other_workspace": 3
+    }
+  }
+}

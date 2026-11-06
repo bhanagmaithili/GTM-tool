@@ -81,7 +81,7 @@ export function InboxPage() {
         />
         {counts?.snoozed && box !== "done" ? <p className="text-xs text-fg-muted">{counts.snoozed} snoozed, coming back later.</p> : null}
         {counts?.other_workspace ? (
-          <p className="text-xs text-fg-muted">{counts.other_workspace} more waiting in your other workspace. Switch workspace to see them.</p>
+          <p data-tour="inbox-other-workspace" className="text-xs text-fg-muted">{counts.other_workspace} more waiting in your other workspace. Switch workspace to see them.</p>
         ) : null}
         {box === "action" ? (
           <p className="text-xs text-fg-muted">

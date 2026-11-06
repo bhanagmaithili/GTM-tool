@@ -1,7 +1,7 @@
 """What's new: partner account status, people and activity, and working the list in bulk (6 Nov).
 
-Revision ID: 343
-Revises: 342
+Revision ID: 346
+Revises: 345
 Create Date: 2026-11-06
 
 No schema change: a What's new row only. Partnerships batch 2 (A5, A6). The down_revision is the head this branch was built on (batch 1's 342); Deploy re-points it.
