@@ -26,31 +26,14 @@ export function isVideo(file: File): boolean {
   return VIDEO.test(file.type) || file.name.toLowerCase().endsWith(".mov");
 }
 
-/** A small JPEG preview of a screenshot, made here so the server needs no image library. Null for anything it can't draw. */
-export async function thumbnailOf(file: File, side = 320): Promise<Blob | null> {
-  if (!IMAGE.test(file.type) || typeof createImageBitmap !== "function") return null;
-  try {
-    const bitmap = await createImageBitmap(file);
-    const scale = Math.min(1, side / Math.max(bitmap.width, bitmap.height));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-    canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    bitmap.close();
-    return await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.7));
-  } catch {
-    return null;
-  }
-}
-
 /** A file from the server, fetched with the session (an <img> can't send it) and kept as an object URL while it's shown. */
-export function useAttachmentUrl(feedbackId: string, attachmentId: string, preview: boolean, enabled = true): { url: string | null; failed: boolean } {
+export function useAttachmentUrl(feedbackId: string, attachmentId: string, enabled = true): { url: string | null; failed: boolean } {
   const [state, setState] = useState<{ url: string | null; failed: boolean }>({ url: null, failed: false });
   useEffect(() => {
     if (!enabled) return;
     let made: string | null = null;
     let cancelled = false;
-    apiBlob(`${getGetFeedbackAttachmentUrl(feedbackId, attachmentId, preview ? { preview: true } : undefined)}`)
+    apiBlob(getGetFeedbackAttachmentUrl(feedbackId, attachmentId))
       .then((blob) => {
         if (cancelled) return;
         made = URL.createObjectURL(blob);
@@ -61,6 +44,6 @@ export function useAttachmentUrl(feedbackId: string, attachmentId: string, previ
       cancelled = true;
       if (made) URL.revokeObjectURL(made);
     };
-  }, [feedbackId, attachmentId, preview, enabled]);
+  }, [feedbackId, attachmentId, enabled]);
   return state;
 }

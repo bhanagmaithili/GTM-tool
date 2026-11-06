@@ -5,8 +5,7 @@ Revises: 338
 Create Date: 2026-11-06
 
 feedback_attachments holds each file's bytes and, for an image, a small preview. The bytes go 90 days after the task is live or
-closed (gtm.modules.feedback.attachments.purge); the row stays, marked removed. Also the What's new row v4.49-attach, for the board's
-people. Deploy re-points the revision at merge.
+closed (Step 2; the thumbnail and removed_at columns are for it). Also the What's new row v4.49-attach. Deploy re-points the revision at merge.
 """
 import json
 import uuid
@@ -24,7 +23,7 @@ depends_on = None
 VERSION = "v4.49-attach"
 _NOTE = (
     "Anyone giving feedback can now attach screenshots (png, jpg, webp) and a screen recording (mp4, webm, mov): drag them in, paste a "
-    "screenshot, or pick files, up to 5. On the Feedback board each item shows a paperclip with thumbnails; click one to see it full size or play it."
+    "screenshot, or pick files, up to 5. On the Feedback board each item shows a paperclip with the count; click it to see the file or play it."
 )
 
 

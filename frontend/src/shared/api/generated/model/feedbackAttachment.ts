@@ -12,11 +12,7 @@ import type { FeedbackAttachmentKind } from './feedbackAttachmentKind';
 export interface FeedbackAttachment {
   content_type: string;
   filename: string;
-  /** An image's small preview; a video shows a play icon. */
-  has_thumbnail: boolean;
   id: string;
   kind: FeedbackAttachmentKind;
-  /** The bytes were deleted 90 days after the task was finished. */
-  removed: boolean;
   size_bytes: number;
 }

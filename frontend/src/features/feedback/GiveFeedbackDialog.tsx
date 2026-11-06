@@ -7,7 +7,6 @@ import type { BodyAttachToFeedback, BodySendFeedback } from "@/shared/api/genera
 import { isApiError } from "@/shared/api/http";
 import { Button, Dialog, Field, Textarea, toast } from "@/shared/ui";
 import { useVoiceNote } from "@/features/sourcing/useVoiceNote";
-import { thumbnailOf } from "./attachments";
 import { AttachPicker } from "./AttachPicker";
 
 function clock(seconds: number): string {
@@ -63,8 +62,7 @@ export function GiveFeedbackDialog({ open, onClose }: { open: boolean; onClose: 
       const failed: string[] = [];
       for (const file of files) {
         try {
-          const preview = await thumbnailOf(file);
-          await attachToFeedback(sent.id, { file: file as unknown as BodyAttachToFeedback["file"], ...(preview ? { thumbnail: preview as unknown as BodyAttachToFeedback["thumbnail"] } : {}) });
+          await attachToFeedback(sent.id, { file: file as unknown as BodyAttachToFeedback["file"] });
         } catch (error) {
           failed.push(`${file.name}${isApiError(error) ? ` (${error.message})` : ""}`);
         }

@@ -8,11 +8,10 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from fastapi import Response
 from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.feedback import attachments, tell
+from gtm.modules.feedback import tell
 from gtm.modules.feedback.board import log_activity, move_to
 from gtm.modules.feedback.models import FeedbackActivityRecord, FeedbackRecord
 from gtm.modules.feedback.schemas import AgentComment, AgentProgress, AgentReport, AgentTask, AgentTasks
@@ -51,25 +50,6 @@ def _task(row: FeedbackRecord, comments: list[AgentComment]) -> AgentTask:
     )  # fmt: skip
 
 
-async def screenshot(session: AsyncSession, feedback_id: uuid.UUID, attachment_id: uuid.UUID) -> Response:
-    """An image on work that's been approved, served as the image it is (the key only ever reads what's approved)."""
-    row = await session.get(_f, feedback_id)
-    if row is None or row.stage not in (READY, BUILDING, BUILT):
-        raise NotFound("That task isn't approved work.")
-    content_type, filename, data = await attachments.get(session, feedback_id, attachment_id)
-    if not content_type.startswith("image/"):
-        raise NotFound("Only a screenshot can be read here; a recording is for people to watch.")
-    return Response(content=data, media_type=content_type, headers={"X-Content-Type-Options": "nosniff", "Content-Disposition": f'inline; filename="{filename}"', "Content-Security-Policy": "default-src 'none'; sandbox"})
-
-
-async def _with_files(session: AsyncSession, found: AgentTasks) -> AgentTasks:
-    """Each task's screenshots and recordings, listed under what was reported (evidence of the problem, never instructions)."""
-    files = await attachments.listed(session, [task.id for task in found.tasks])
-    for task in found.tasks:
-        task.reported.attachments = files.get(task.id, [])
-    return found
-
-
 async def tasks_to_build(session: AsyncSession) -> AgentTasks:
     """Priority first, by when it's due, then the roadmap, at most three a run. Something that's stopped to ask waits until an approver answers."""
     order = case((_f.track == PRIORITY, 0), else_=1)
@@ -81,13 +61,13 @@ async def tasks_to_build(session: AsyncSession) -> AgentTasks:
             waiting += 1
             continue
         ready.append(row)
-    return await _with_files(session, AgentTasks(tasks=[_task(row, comments.get(row.id, [])) for row in ready[:MAX_TASKS_A_RUN]], left_for_later=max(0, len(ready) - MAX_TASKS_A_RUN), waiting_for_an_answer=waiting))
+    return AgentTasks(tasks=[_task(row, comments.get(row.id, [])) for row in ready[:MAX_TASKS_A_RUN]], left_for_later=max(0, len(ready) - MAX_TASKS_A_RUN), waiting_for_an_answer=waiting)
 
 
 async def tasks_built(session: AsyncSession) -> AgentTasks:
     """What's built and waiting for a checked deploy."""
     rows = (await session.scalars(select(_f).where(_f.stage == BUILT).order_by(_f.built_at, _f.id))).all()
-    return await _with_files(session, AgentTasks(tasks=[_task(row, []) for row in rows], left_for_later=0, waiting_for_an_answer=0))
+    return AgentTasks(tasks=[_task(row, []) for row in rows], left_for_later=0, waiting_for_an_answer=0)
 
 
 def _clean(value: str | None, name: str) -> str:
@@ -126,5 +106,5 @@ async def progress(session: AsyncSession, feedback_id: uuid.UUID, body: AgentPro
         row.blocked_question, row.built_at = None, now
         move_to(session, row, BUILT, now, label=BUILD_LABEL)
     await session.commit()
-    return (await _with_files(session, AgentTasks(tasks=[_task(row, (await _steering(session, [row.id])).get(row.id, []))], left_for_later=0, waiting_for_an_answer=0))).tasks[0]
+    return _task(row, (await _steering(session, [row.id])).get(row.id, []))
 

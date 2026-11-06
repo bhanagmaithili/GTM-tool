@@ -9,7 +9,7 @@ import { megabytes, useAttachmentUrl } from "./attachments";
 export function AttachmentViewer({ feedbackId, files, start, onClose }: { feedbackId: string; files: FeedbackAttachment[]; start: number; onClose: () => void }) {
   const [at, setAt] = useState(Math.min(start, files.length - 1));
   const file = files[at];
-  const { url, failed } = useAttachmentUrl(feedbackId, file.id, false, !file.removed);
+  const { url, failed } = useAttachmentUrl(feedbackId, file.id);
   return (
     <Dialog
       open
@@ -40,9 +40,7 @@ export function AttachmentViewer({ feedbackId, files, start, onClose }: { feedba
       }
     >
       <div className="grid min-h-48 place-items-center">
-        {file.removed ? (
-          <p className="text-sm text-fg-muted">This was deleted 90 days after the task was finished.</p>
-        ) : failed ? (
+        {failed ? (
           <p className="text-sm text-fg-muted">It didn't load. Try again, or download it.</p>
         ) : !url ? (
           <p className="text-sm text-fg-muted">Loading…</p>

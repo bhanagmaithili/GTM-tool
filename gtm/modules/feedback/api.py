@@ -120,15 +120,14 @@ async def get_feedback_audio(feedback_id: uuid.UUID, session: DbSession, actor: 
 
 @router.post("/{feedback_id}/attachments", response_model=FeedbackAttachment, status_code=status.HTTP_201_CREATED)
 async def attach_to_feedback(
-    feedback_id: uuid.UUID, session: DbSession, actor: CurrentActorMayWriteWhileViewingAs, file: UploadFile = File(...), thumbnail: UploadFile | None = File(None),
+    feedback_id: uuid.UUID, session: DbSession, actor: CurrentActorMayWriteWhileViewingAs, file: UploadFile = File(...),
 ) -> FeedbackAttachment:
     """One screenshot (png, jpg, webp) or recording (mp4, webm, mov) a request, up to 5 an item. The person who sent it can add for a
-    half hour; the board's people any time. An image comes with a small preview the browser made."""
+    half hour; the board's people any time."""
     now = utc_now_naive()
     await attachments.may_add(session, feedback_id, actor.impersonated_by or actor.user_id, (await board_access.access_of(session, actor)).see, now)
     data = await file.read(attachments.MAX_VIDEO_BYTES + 1)
-    small = await thumbnail.read(attachments.MAX_THUMBNAIL_BYTES + 1) if thumbnail else None
-    return await attachments.add(session, feedback_id, actor.impersonated_by or actor.user_id, file.filename, data, small, now)
+    return await attachments.add(session, feedback_id, actor.impersonated_by or actor.user_id, file.filename, data, now)
 
 
 def _served(content_type: str, filename: str, data: bytes) -> Response:
@@ -140,9 +139,9 @@ def _served(content_type: str, filename: str, data: bytes) -> Response:
 
 
 @router.get("/{feedback_id}/attachments/{attachment_id}", response_class=Response, responses={200: {"content": {"image/*": {}, "video/*": {}}}})
-async def get_feedback_attachment(feedback_id: uuid.UUID, attachment_id: uuid.UUID, session: DbSession, actor: CurrentActor, preview: bool = Query(False, description="An image's small preview.")) -> Response:
+async def get_feedback_attachment(feedback_id: uuid.UUID, attachment_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> Response:
     await _on_the_board(session, actor)
-    return _served(*(await attachments.get(session, feedback_id, attachment_id, preview=preview)))
+    return _served(*(await attachments.get(session, feedback_id, attachment_id)))
 
 
 @router.delete("/{feedback_id}/attachments/{attachment_id}", status_code=status.HTTP_204_NO_CONTENT, response_class=Response)
@@ -150,5 +149,5 @@ async def remove_feedback_attachment(feedback_id: uuid.UUID, attachment_id: uuid
     """The person who sent it, in the half hour they can still add, or a reviewer."""
     access = await board_access.access_of(session, actor)
     await attachments.may_add(session, feedback_id, actor.impersonated_by or actor.user_id, access.review, utc_now_naive())
-    await attachments.remove(session, feedback_id, attachment_id, utc_now_naive())
+    await attachments.remove(session, feedback_id, attachment_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

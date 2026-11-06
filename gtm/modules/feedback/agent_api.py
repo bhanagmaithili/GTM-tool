@@ -48,12 +48,6 @@ async def report_feedback_progress(feedback_id: uuid.UUID, body: AgentProgress, 
     return await agent.progress(session, feedback_id, body, utc_now_naive())
 
 
-@router.get("/agent/{feedback_id}/attachments/{attachment_id}", response_class=Response, responses={200: {"content": {"image/*": {}}}})
-async def get_feedback_agent_attachment(feedback_id: uuid.UUID, attachment_id: uuid.UUID, session: DbSession, _key: BuildKey) -> Response:
-    """A screenshot on approved work, for the build session to look at. Images only: a recording is for people to watch."""
-    return await agent.screenshot(session, feedback_id, attachment_id)
-
-
 @router.get("/agent/built", response_model=AgentTasks)
 async def get_feedback_built(session: DbSession, _key: LiveKey) -> AgentTasks:
     """What's built and waiting for a deploy, for the live key."""

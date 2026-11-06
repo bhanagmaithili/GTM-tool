@@ -53,7 +53,6 @@ async def _tick() -> dict:
     from gtm.integrations.gmail import gmail_client
     from gtm.integrations.google_workspace import GoogleWorkspace
     from gtm.modules.dealcycle import notes, tick
-    from gtm.modules.feedback import attachments as feedback_files
     from gtm.modules.feedback import service as feedback
     from gtm.modules.sourcing.runs import schedule_allowed
 
@@ -62,10 +61,6 @@ async def _tick() -> dict:
         result = await tick.run(session, GoogleWorkspace(tokens), gmail_client(), tokens, datetime.utcnow(), allowed=schedule_allowed())
         for audio_id in [*await notes.audio_waiting(session), *await feedback.audio_waiting(session, datetime.utcnow())]:
             _queue_transcript(audio_id)
-        try:  # a screenshot or recording is kept 90 days after its task is live or closed; a failure here never stops the tick
-            await feedback_files.purge(session, datetime.utcnow())
-        except Exception:
-            logger.exception("Couldn't remove old feedback attachments")
         return {key: value for key, value in result.items() if isinstance(value, (int, str, dict))}
 
 

@@ -4,9 +4,7 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
-import type { BodyAttachToFeedbackThumbnail } from './bodyAttachToFeedbackThumbnail';
 
 export interface BodyAttachToFeedback {
   file: string;
-  thumbnail?: BodyAttachToFeedbackThumbnail;
 }

@@ -19,7 +19,7 @@
   "routes": [
     "/my-day"
   ],
-  "summary": "A picture is quicker than a description. Give feedback now takes screenshots and a screen recording, and the board shows them on each item.",
+  "summary": "A picture is quicker than a description. Give feedback now takes screenshots and a screen recording, and the board shows a paperclip on each item.",
   "learned": [
     "Attaching screenshots and a recording",
     "What's allowed",
@@ -40,7 +40,7 @@
     },
     {
       "id": "s3",
-      "text": "On the Feedback board each item shows a paperclip with small thumbnails. Click one to see it full size or play the recording. Only the people on the board can open them, and the files are deleted 90 days after the task is live or closed.",
+      "text": "On the Feedback board each item shows a paperclip with the number of files. Click it to see a screenshot full size or play the recording. Only the people on the board can open them.",
       "action": "next"
     }
   ]

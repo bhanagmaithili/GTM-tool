@@ -48,7 +48,6 @@ import type {
   FeedbackRef,
   FeedbackSent,
   FeedbackSummary,
-  GetFeedbackAttachmentParams,
   GetFeedbackParams,
   GetOpenFeedbackParams,
   HTTPValidationError
@@ -765,115 +764,6 @@ export function useGetFeedbackAgentTasks<TData = Awaited<ReturnType<typeof getFe
 
 
 /**
- * A screenshot on approved work, for the build session to look at. Images only: a recording is for people to watch.
- * @summary Get Feedback Agent Attachment
- */
-export const getGetFeedbackAgentAttachmentUrl = (feedbackId: string,
-    attachmentId: string,) => {
-
-
-  
-
-  return `/api/v2/feedback/agent/${feedbackId}/attachments/${attachmentId}`
-}
-
-export const getFeedbackAgentAttachment = async (feedbackId: string,
-    attachmentId: string, options?: RequestInit): Promise<unknown> => {
-  
-  return apiFetch<unknown>(getGetFeedbackAgentAttachmentUrl(feedbackId,attachmentId),
-  {      
-    ...options,
-    method: 'GET'
-    
-    
-  }
-);}
-
-
-
-
-
-export const getGetFeedbackAgentAttachmentQueryKey = (feedbackId?: string,
-    attachmentId?: string,) => {
-    return [
-    `/api/v2/feedback/agent/${feedbackId}/attachments/${attachmentId}`
-    ] as const;
-    }
-
-    
-export const getGetFeedbackAgentAttachmentQueryOptions = <TData = Awaited<ReturnType<typeof getFeedbackAgentAttachment>>, TError = HTTPValidationError>(feedbackId: string,
-    attachmentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFeedbackAgentAttachment>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
-) => {
-
-const {query: queryOptions, request: requestOptions} = options ?? {};
-
-  const queryKey =  queryOptions?.queryKey ?? getGetFeedbackAgentAttachmentQueryKey(feedbackId,attachmentId);
-
-  
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFeedbackAgentAttachment>>> = ({ signal }) => getFeedbackAgentAttachment(feedbackId,attachmentId, { signal, ...requestOptions });
-
-      
-
-      
-
-   return  { queryKey, queryFn, enabled: !!(feedbackId && attachmentId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getFeedbackAgentAttachment>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type GetFeedbackAgentAttachmentQueryResult = NonNullable<Awaited<ReturnType<typeof getFeedbackAgentAttachment>>>
-export type GetFeedbackAgentAttachmentQueryError = HTTPValidationError
-
-
-export function useGetFeedbackAgentAttachment<TData = Awaited<ReturnType<typeof getFeedbackAgentAttachment>>, TError = HTTPValidationError>(
- feedbackId: string,
-    attachmentId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFeedbackAgentAttachment>>, TError, TData>> & Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getFeedbackAgentAttachment>>,
-          TError,
-          Awaited<ReturnType<typeof getFeedbackAgentAttachment>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof apiFetch>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetFeedbackAgentAttachment<TData = Awaited<ReturnType<typeof getFeedbackAgentAttachment>>, TError = HTTPValidationError>(
- feedbackId: string,
-    attachmentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFeedbackAgentAttachment>>, TError, TData>> & Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getFeedbackAgentAttachment>>,
-          TError,
-          Awaited<ReturnType<typeof getFeedbackAgentAttachment>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof apiFetch>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetFeedbackAgentAttachment<TData = Awaited<ReturnType<typeof getFeedbackAgentAttachment>>, TError = HTTPValidationError>(
- feedbackId: string,
-    attachmentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFeedbackAgentAttachment>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get Feedback Agent Attachment
- */
-
-export function useGetFeedbackAgentAttachment<TData = Awaited<ReturnType<typeof getFeedbackAgentAttachment>>, TError = HTTPValidationError>(
- feedbackId: string,
-    attachmentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFeedbackAgentAttachment>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
- , queryClient?: QueryClient 
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-
-  const queryOptions = getGetFeedbackAgentAttachmentQueryOptions(feedbackId,attachmentId,options)
-
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  query.queryKey = queryOptions.queryKey ;
-
-  return query;
-}
-
-
-
-
-/**
  * @summary Report Feedback Progress
  */
 export const getReportFeedbackProgressUrl = (feedbackId: string,) => {
@@ -1568,7 +1458,7 @@ export function useGetFeedbackActivity<TData = Awaited<ReturnType<typeof getFeed
 
 /**
  * One screenshot (png, jpg, webp) or recording (mp4, webm, mov) a request, up to 5 an item. The person who sent it can add for a
-half hour; the board's people any time. An image comes with a small preview the browser made.
+half hour; the board's people any time.
  * @summary Attach To Feedback
  */
 export const getAttachToFeedbackUrl = (feedbackId: string,) => {
@@ -1583,9 +1473,6 @@ export const attachToFeedback = async (feedbackId: string,
     bodyAttachToFeedback: BodyAttachToFeedback, options?: RequestInit): Promise<FeedbackAttachment> => {
     const formData = new FormData();
 formData.append(`file`, bodyAttachToFeedback.file)
-if(bodyAttachToFeedback.thumbnail !== undefined && bodyAttachToFeedback.thumbnail !== null) {
- formData.append(`thumbnail`, bodyAttachToFeedback.thumbnail)
- }
 
   return apiFetch<FeedbackAttachment>(getAttachToFeedbackUrl(feedbackId),
   {      
@@ -1722,27 +1609,18 @@ export const useRemoveFeedbackAttachment = <TError = HTTPValidationError,
  * @summary Get Feedback Attachment
  */
 export const getGetFeedbackAttachmentUrl = (feedbackId: string,
-    attachmentId: string,
-    params?: GetFeedbackAttachmentParams,) => {
-  const normalizedParams = new URLSearchParams();
+    attachmentId: string,) => {
 
-  Object.entries(params || {}).forEach(([key, value]) => {
-    
-    if (value !== undefined) {
-      normalizedParams.append(key, value === null ? 'null' : value.toString())
-    }
-  });
 
-  const stringifiedParams = normalizedParams.toString();
+  
 
-  return stringifiedParams.length > 0 ? `/api/v2/feedback/${feedbackId}/attachments/${attachmentId}?${stringifiedParams}` : `/api/v2/feedback/${feedbackId}/attachments/${attachmentId}`
+  return `/api/v2/feedback/${feedbackId}/attachments/${attachmentId}`
 }
 
 export const getFeedbackAttachment = async (feedbackId: string,
-    attachmentId: string,
-    params?: GetFeedbackAttachmentParams, options?: RequestInit): Promise<unknown> => {
+    attachmentId: string, options?: RequestInit): Promise<unknown> => {
   
-  return apiFetch<unknown>(getGetFeedbackAttachmentUrl(feedbackId,attachmentId,params),
+  return apiFetch<unknown>(getGetFeedbackAttachmentUrl(feedbackId,attachmentId),
   {      
     ...options,
     method: 'GET'
@@ -1756,26 +1634,24 @@ export const getFeedbackAttachment = async (feedbackId: string,
 
 
 export const getGetFeedbackAttachmentQueryKey = (feedbackId?: string,
-    attachmentId?: string,
-    params?: GetFeedbackAttachmentParams,) => {
+    attachmentId?: string,) => {
     return [
-    `/api/v2/feedback/${feedbackId}/attachments/${attachmentId}`, ...(params ? [params]: [])
+    `/api/v2/feedback/${feedbackId}/attachments/${attachmentId}`
     ] as const;
     }
 
     
 export const getGetFeedbackAttachmentQueryOptions = <TData = Awaited<ReturnType<typeof getFeedbackAttachment>>, TError = HTTPValidationError>(feedbackId: string,
-    attachmentId: string,
-    params?: GetFeedbackAttachmentParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFeedbackAttachment>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+    attachmentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFeedbackAttachment>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getGetFeedbackAttachmentQueryKey(feedbackId,attachmentId,params);
+  const queryKey =  queryOptions?.queryKey ?? getGetFeedbackAttachmentQueryKey(feedbackId,attachmentId);
 
   
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFeedbackAttachment>>> = ({ signal }) => getFeedbackAttachment(feedbackId,attachmentId,params, { signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFeedbackAttachment>>> = ({ signal }) => getFeedbackAttachment(feedbackId,attachmentId, { signal, ...requestOptions });
 
       
 
@@ -1790,8 +1666,7 @@ export type GetFeedbackAttachmentQueryError = HTTPValidationError
 
 export function useGetFeedbackAttachment<TData = Awaited<ReturnType<typeof getFeedbackAttachment>>, TError = HTTPValidationError>(
  feedbackId: string,
-    attachmentId: string,
-    params: undefined |  GetFeedbackAttachmentParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFeedbackAttachment>>, TError, TData>> & Pick<
+    attachmentId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFeedbackAttachment>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getFeedbackAttachment>>,
           TError,
@@ -1802,8 +1677,7 @@ export function useGetFeedbackAttachment<TData = Awaited<ReturnType<typeof getFe
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useGetFeedbackAttachment<TData = Awaited<ReturnType<typeof getFeedbackAttachment>>, TError = HTTPValidationError>(
  feedbackId: string,
-    attachmentId: string,
-    params?: GetFeedbackAttachmentParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFeedbackAttachment>>, TError, TData>> & Pick<
+    attachmentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFeedbackAttachment>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getFeedbackAttachment>>,
           TError,
@@ -1814,8 +1688,7 @@ export function useGetFeedbackAttachment<TData = Awaited<ReturnType<typeof getFe
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useGetFeedbackAttachment<TData = Awaited<ReturnType<typeof getFeedbackAttachment>>, TError = HTTPValidationError>(
  feedbackId: string,
-    attachmentId: string,
-    params?: GetFeedbackAttachmentParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFeedbackAttachment>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+    attachmentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFeedbackAttachment>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
@@ -1824,12 +1697,11 @@ export function useGetFeedbackAttachment<TData = Awaited<ReturnType<typeof getFe
 
 export function useGetFeedbackAttachment<TData = Awaited<ReturnType<typeof getFeedbackAttachment>>, TError = HTTPValidationError>(
  feedbackId: string,
-    attachmentId: string,
-    params?: GetFeedbackAttachmentParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFeedbackAttachment>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+    attachmentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFeedbackAttachment>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient 
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getGetFeedbackAttachmentQueryOptions(feedbackId,attachmentId,params,options)
+  const queryOptions = getGetFeedbackAttachmentQueryOptions(feedbackId,attachmentId,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
