@@ -8,10 +8,12 @@ import { TooltipProvider } from "@/shared/ui";
 import { ProspectSequence } from "./ProspectSequence";
 
 let rows: unknown[] = [];
+let sequences: { current: unknown; can_enroll: boolean } = { current: null, can_enroll: false };
 const params = vi.fn();
+vi.mock("./EnrollmentCard", () => ({ EnrollmentCard: () => <p>Their campaign card</p> }));
 vi.mock("@/shared/api/generated/sequences/sequences", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/shared/api/generated/sequences/sequences")>()),
-  useGetProspectSequences: () => ({ isLoading: false, data: { current: null, past: [], blocked: null, can_enroll: false, manual_email: null, earlier_ai_drafts: [], engagement: { emails_sent: 0, automatic_emails: 0, replies: 0, calls: 0, connected_calls: 0, linkedin: 0, last_touch_at: null } } }),
+  useGetProspectSequences: () => ({ isLoading: false, data: { current: sequences.current, past: [], blocked: null, can_enroll: sequences.can_enroll, manual_email: null, earlier_ai_drafts: [], engagement: { emails_sent: 0, automatic_emails: 0, replies: 0, calls: 0, connected_calls: 0, linkedin: 0, last_touch_at: null } } }),
 }));
 vi.mock("@/shared/api/generated/timeline/timeline", () => ({
   useGetCampaignTimeline: (query: unknown) => {
@@ -27,6 +29,7 @@ const open = () => show(<ProspectSequence prospect={prospect} now={new Date("202
 describe("ProspectSequence", () => {
   beforeEach(() => {
     rows = [];
+    sequences = { current: null, can_enroll: false };
     params.mockClear();
   });
 
@@ -44,5 +47,22 @@ describe("ProspectSequence", () => {
     open();
 
     expect(screen.queryByRole("region", { name: "Every touch" })).not.toBeInTheDocument();
+  });
+
+  it("lets you add them to your own campaign while only someone else's is running", () => {
+    sequences = { current: { id: "e1" }, can_enroll: true };
+    open();
+
+    expect(screen.getByText("Their campaign card")).toBeInTheDocument();
+    expect(screen.getByText("Someone else has them in a campaign. You can add them to your own.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Add to a sequence/ })).toBeInTheDocument();
+  });
+
+  it("offers no add while your own campaign with them is running", () => {
+    sequences = { current: { id: "e1" }, can_enroll: false };
+    open();
+
+    expect(screen.getByText("Their campaign card")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Add to a sequence/ })).toBeNull();
   });
 });

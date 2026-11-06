@@ -146,7 +146,7 @@ async def test_enroll_checks_say_why_someone_cant_join(api, db_session):
     result = (await api.post(f"/api/v2/sequences/{sequence_id}/enroll", json={"prospect_ids": ids}, headers=rep)).json()
     assert result["enrolled"] == 1 and len(result["skipped"]) == 4
     again = (await api.post(f"/api/v2/sequences/{sequence_id}/enroll/check", json={"prospect_ids": [str(fine)]}, headers=rep)).json()
-    assert again[0]["reason"] == "Already in “Outbound”."
+    assert again[0]["reason"] == "Already in your campaign “Outbound”."
 
 
 async def test_a_call_becomes_a_task_and_logging_it_moves_on_to_the_email(api, db_session):

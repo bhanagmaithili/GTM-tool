@@ -125,10 +125,12 @@ describe("a row waiting for Watchtower", () => {
     );
 
   it("shows when Watchtower plans to send it", () => {
+    // The next weekday: a Saturday or Sunday is outside anyone's working days, which made this fail every Friday evening UTC.
     const tomorrow = new Date(Date.now() + 86_400_000);
-    // Tomorrow, 15:00 UTC: 10:00 in New York, inside their hours whenever this runs.
+    while ([0, 6].includes(tomorrow.getUTCDay())) tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+    // That day, 15:00 UTC: 10:00 in New York, inside their hours whenever this runs.
     row(waiting({ watchtower_planned_at: new Date(Date.UTC(tomorrow.getUTCFullYear(), tomorrow.getUTCMonth(), tomorrow.getUTCDate(), 15)).toISOString() }));
-    expect(screen.getByText(/Watchtower sends it (today|tomorrow|\w{3},? \d+ \w{3}|\w{3} \d+ \w{3}), about .* \(your time\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Watchtower sends it (today|tomorrow|\w{3},? \w+ \w+), about .* \(your time\)/)).toBeInTheDocument();
     expect(screen.queryByText("After their hours")).toBeNull(); // 10:00 in New York.
   });
 

@@ -1,0 +1,38 @@
+{
+  "id": "rep-two-reps",
+  "title": "Two reps, one prospect",
+  "personas": [
+    "ae",
+    "sdr"
+  ],
+  "feature": "prospects",
+  "spec_sections": [
+    "6 Nov"
+  ],
+  "release": "v4.53-two-reps",
+  "version": "v4.53-two-reps",
+  "duration_min": 1,
+  "sandbox": "prospects_v1",
+  "routes": [
+    "/prospects"
+  ],
+  "summary": "An AE and an SDR can each have the same prospect in their own campaign; only your own campaign with them stops you adding them.",
+  "learned": [
+    "When a prospect in someone else's campaign can still be added",
+    "What stops both campaigns"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/prospects",
+      "target": "prospects-views",
+      "text": "A prospect already in a campaign can still be added to yours if the campaign is someone else's, such as the AE's when you're the SDR. Only your own campaign with them blocks it, and the reason says \"Already in your campaign\".",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "Each of you sends your own steps from your own account. A reply from them, or marking them do not contact, stops both campaigns at once.",
+      "action": "next"
+    }
+  ]
+}

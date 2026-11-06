@@ -221,11 +221,14 @@ async def checks(session: AsyncSession, *, actor_id: uuid.UUID, is_admin: bool, 
     contacts = {c.id: c for c in (await session.scalars(select(ProspectRecord).where(ProspectRecord.id.in_(prospect_ids)))).all()}
     account_ids = {c.company_id for c in contacts.values() if c.company_id}
     accounts = {a.id: a for a in (await session.scalars(select(AccountRecord).where(AccountRecord.id.in_(account_ids)))).all()} if account_ids else {}
-    busy = {row.contact_id: row for row in (await session.execute(
-        select(EnrollmentRecord.contact_id, EnrollmentRecord.workspace, SequenceRecord.name, UserRecord.name.label("sender"))
+    # Everyone's open campaigns with them: only the sender's own holds them back, so an AE and an SDR can each run their own (Rakesh, 6 Nov 2026).
+    busy: dict[uuid.UUID, list[Any]] = {}
+    for row in (await session.execute(
+        select(EnrollmentRecord.contact_id, EnrollmentRecord.workspace, EnrollmentRecord.sender_id, SequenceRecord.name, UserRecord.name.label("sender"))
         .join(SequenceRecord, SequenceRecord.id == EnrollmentRecord.sequence_id).outerjoin(UserRecord, UserRecord.id == EnrollmentRecord.sender_id)
         .where(EnrollmentRecord.contact_id.in_(prospect_ids), EnrollmentRecord.status.in_(OPEN_ENROLLMENT))
-    )).all()}  # fmt: skip
+    )).all():  # fmt: skip
+        busy.setdefault(row.contact_id, []).append(row)
     here = workspace.current(session)
     partners = await partner_owners(session, account_ids) if here == workspace.PARTNER else {}
     closed = await stages.closed_in_either(session)
@@ -283,8 +286,8 @@ async def checks(session: AsyncSession, *, actor_id: uuid.UUID, is_admin: bool, 
         # What nobody can override comes first, so no judgement call can stand in front of it.
         if not may_enroll(actor_id, is_admin, *who):
             reason = "Only their AE or SDR, or an admin, can add them."
-        elif prospect_id in busy:
-            reason = held_by(busy[prospect_id], here)
+        elif held := next((row for row in busy.get(prospect_id, []) if row.workspace != here or row.sender_id == sender), None):
+            reason = held_by(held, here, actor_id)
         elif stop and not (let_stop and stop in stops.LET_PAST):
             reason = stops.REASONS[stop]
         elif lasting := never(contact, account):
@@ -335,11 +338,11 @@ def deal_label(deal: Any, here: str) -> str:
     return deal.name if deal.workspace == here else f"{deal.name}, in {workspace.LABELS.get(deal.workspace, deal.workspace)}"
 
 
-def held_by(row: Any, here: str) -> str:
-    """Why someone in an open campaign can't join another. One in the other workspace says whose it is (46.4)."""
+def held_by(row: Any, here: str, me: uuid.UUID | None = None) -> str:
+    """Why someone in this sender's open campaign can't join another: whose it is, and which. One in the other workspace says whose it is (46.4)."""
     if row.workspace != here:
         return f"In a {workspace.LABELS.get(row.workspace, row.workspace)} campaign: {row.sender or 'someone else'}."
-    return f"Already in “{row.name}”."
+    return f"Already in your campaign “{row.name}”." if row.sender_id == me else f"Already in {row.sender or 'their'}'s campaign “{row.name}”."
 
 
 def is_reply_from_company(sender_domain: str, account_domain: str | None) -> bool:

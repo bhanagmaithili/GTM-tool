@@ -59,12 +59,18 @@ export function ProspectSequence({ prospect, now, onCallStep, onTouchStep }: Pro
         {e.replies ? ` · ${formatNumber(e.replies)} ${e.replies === 1 ? "reply" : "replies"}` : ""} · Calls {formatNumber(e.calls)} ({formatNumber(e.connected_calls)} connected) · LinkedIn {formatNumber(e.linkedin_touches)} · WhatsApp {formatNumber(e.whatsapp_touches)} · last touch {e.last_touch_at ? formatRelative(e.last_touch_at, now) : "never"}
       </p>
       <Section title="Sequence">
-        {o.current ? (
-          <EnrollmentCard enrollment={o.current} prospectId={prospect.id} now={now} onCallStep={onCallStep} onTouchStep={onTouchStep} />
-        ) : (
+        {o.current ? <EnrollmentCard enrollment={o.current} prospectId={prospect.id} now={now} onCallStep={onCallStep} onTouchStep={onTouchStep} /> : null}
+        {/* Someone else's campaign doesn't stop you running your own (6 Nov 2026). */}
+        {!o.current || o.can_enroll ? (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed border-line px-4 py-3 text-sm">
             <span className="text-fg-muted">
-              {o.blocked ? `They can't join a sequence. ${o.blocked}` : o.can_enroll ? "Not in a sequence right now." : "Not in a sequence. Their SDR, AE or an admin can add them."}
+              {o.blocked
+                ? `They can't join a sequence. ${o.blocked}`
+                : o.current
+                  ? "Someone else has them in a campaign. You can add them to your own."
+                  : o.can_enroll
+                    ? "Not in a sequence right now."
+                    : "Not in a sequence. Their SDR, AE or an admin can add them."}
             </span>
             {o.can_enroll ? (
               <Button size="sm" variant="primary" onClick={() => setEnrolling(true)}>
@@ -72,7 +78,7 @@ export function ProspectSequence({ prospect, now, onCallStep, onTouchStep }: Pro
               </Button>
             ) : null}
           </div>
-        )}
+        ) : null}
       </Section>
       {o.past.length ? (
         <Section title="Earlier sequences">

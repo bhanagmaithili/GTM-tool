@@ -83,7 +83,8 @@ async def close_done(session: AsyncSession, now: datetime) -> int:
         ready = (await session.scalars(select(_p.id).where(_p.company_id == task.entity_id, _p.prospect_status == "ready"))).all()
         if not ready:
             continue
-        joined = set((await session.scalars(select(_e.contact_id).where(_e.contact_id.in_(ready), _e.status.in_(OPEN_ENROLLMENT)))).all())
+        # In this rep's own campaign: someone else's doesn't finish their card.
+        joined = set((await session.scalars(select(_e.contact_id).where(_e.contact_id.in_(ready), _e.sender_id == task.assigned_to_id, _e.status.in_(OPEN_ENROLLMENT)))).all())
         if joined >= set(ready):
             await system_tasks.close(session, now=now, status="completed", task_id=task.id)
             closed += 1
@@ -141,7 +142,8 @@ async def decide_finished(session: AsyncSession, actor: Actor, task_id: uuid.UUI
         contact = await session.get(_p, task.entity_id)
         if sequence is None or sequence.current_version_id is None or contact is None:
             raise Unprocessable("That campaign isn't there any more.")
-        if not await session.scalar(select(_e.id).where(_e.contact_id == contact.id, _e.status.in_(("active", "paused", "queued"))).limit(1)):
+        # Their campaign with someone else doesn't stop this rep's coming back (Rakesh, 6 Nov 2026): only one of this rep's own would.
+        if not await session.scalar(select(_e.id).where(_e.contact_id == contact.id, _e.sender_id == (task.assigned_to_id or actor.user_id), _e.status.in_(("active", "paused", "queued"))).limit(1)):
             account = await session.get(AccountRecord, contact.company_id) if contact.company_id else None
             session.add(_e(
                 id=uuid.uuid4(), contact_id=contact.id, sequence_id=sequence.id, version_id=sequence.current_version_id, enrolled_by=actor.user_id, sender_id=task.assigned_to_id or actor.user_id, enrolled_at=now, current_step=0, status="queued",

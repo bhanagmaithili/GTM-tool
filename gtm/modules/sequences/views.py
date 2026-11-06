@@ -147,14 +147,17 @@ async def prospect(session: AsyncSession, actor: Actor, prospect_id: uuid.UUID) 
         raise NotFound("No such prospect.")
     account = await session.get(AccountRecord, contact.company_id) if contact.company_id else None
     rows = (await session.scalars(select(EnrollmentRecord).where(EnrollmentRecord.contact_id == prospect_id).order_by(EnrollmentRecord.enrolled_at.desc()))).all()
-    current = next((e for e in rows if e.status in OPEN_ENROLLMENT), None)
+    # Two reps can each have them in a campaign (6 Nov 2026): the page leads with the viewer's own, and they can add their own while only someone else's is running.
+    running = [e for e in rows if e.status in OPEN_ENROLLMENT]
+    current = next((e for e in running if e.sender_id == actor.user_id), None) or next(iter(running), None)
+    mine = any(e.sender_id == actor.user_id for e in running)
     reason = rules.contact_stop(contact)
     blocked = {"do_not_contact": "Marked do not contact.", "unsubscribed": "Opted out of email.", "bounced": "Their email bounced.",
                "meeting_booked": "A meeting is booked.", "not_interested": "Marked not interested.", "replied": "They replied."}.get(reason or "") or rules.never(contact, account)  # fmt: skip
     return ProspectSequences(
         current=await enrollment_view(session, current) if current else None,
         past=[await enrollment_view(session, e) for e in rows if e is not current][:10], blocked=blocked,
-        can_enroll=current is None and blocked is None and not actor.impersonated_by and rules.may_enroll(actor.user_id, actor.is_admin, *await rules.owners_here(session, contact, account)),
+        can_enroll=not mine and (current is None or current.sender_id != actor.user_id) and blocked is None and not actor.impersonated_by and rules.may_enroll(actor.user_id, actor.is_admin, *await rules.owners_here(session, contact, account)),
         engagement=await engagement(session, contact), manual_email=manual_email(contact.enrichment_data),
         earlier_ai_drafts=await _legacy(session, prospect_id),
     )  # fmt: skip

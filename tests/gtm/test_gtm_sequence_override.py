@@ -246,15 +246,17 @@ async def test_what_is_their_own_wish_or_cant_work_can_never_be_overridden(api, 
         "Their email bounced.": await make_prospect(db_session, account, assigned_to_id=ae_id, instantly_status="bounced"),
         "Marked not interested.": await make_prospect(db_session, account, assigned_to_id=ae_id, sequence_status="not_interested"),
         "No email address, and this sequence sends email.": await make_prospect(db_session, account, assigned_to_id=ae_id, email=None),
-        "Already in “Outbound”.": busy,
+        "Already in your campaign “Outbound”.": busy,
         "Their account is marked do not contact.": await make_prospect(db_session, no_contact_account, assigned_to_id=ae_id),
     }
     for reason, person in people.items():
         for headers in (ae, admin):
             held = await check_one(api, sequence, person, headers)
             result = await add(api, sequence, person, headers)
-            assert held["reason"] == reason and held["blockers"] == [] and held["can_override"] is False, reason
-            assert result["enrolled"] == 0 and result["skipped"][0]["reason"] == reason, reason
+            # An admin sends as the prospect's owner, so for them it names whose campaign it is.
+            same = held["reason"] == reason or (reason.startswith("Already in your campaign") and headers is admin and held["reason"].endswith("'s campaign “Outbound”."))
+            assert same and held["blockers"] == [] and held["can_override"] is False, reason
+            assert result["enrolled"] == 0 and result["skipped"][0]["reason"] == held["reason"], reason
 
 
 async def test_a_set_aside_account_stays_overridden_at_each_step_but_only_for_who_was_let_past_it(api, db_session):
