@@ -2,7 +2,7 @@ import { BarChart3 } from "lucide-react";
 import { useState } from "react";
 
 import { BarList, type BarRow } from "@/features/analytics/charts/BarList";
-import { compactMoney } from "@/features/analytics/charts/delta";
+import { partnerMoney } from "./partnerMoney";
 import { StatTile } from "@/features/analytics/charts/StatTile";
 import type { PartnersAnswer } from "@/shared/api/generated/model";
 import { useGetAnalyticsPartners } from "@/shared/api/generated/analytics/analytics";
@@ -17,7 +17,7 @@ const WINDOWS = [
   { value: "365", label: "12 months" },
 ];
 const ROLE_LABELS: Record<string, string> = { sourced: "Sourced by a partner", influenced: "Influenced by a partner", co_sell: "Co-sold with a partner" };
-const money = (value: number) => compactMoney(value);
+const money = (value: number) => partnerMoney(value);
 
 function Body({ data }: { data: PartnersAnswer }) {
   const stages: BarRow[] = data.stages

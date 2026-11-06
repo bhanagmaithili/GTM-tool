@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import { pathIn, requestWorkspace, workspaceOfPath } from "./workspace";
+import { pathIn, requestWorkspace, setWorkingIn, workspaceOfPath } from "./workspace";
 
 describe("workspaces", () => {
   afterEach(() => window.history.replaceState(null, "", "/"));
@@ -38,5 +38,15 @@ describe("workspaces", () => {
     expect(pathIn("partner", "/sequences/2")).toBe("/partners/sequences/2");
     expect(pathIn("partner", "/my-day")).toBe("/partners/my-day");
     expect(pathIn("partner", "/plan")).toBe("/plan");
+  });
+
+  it("sends the bell and Inbox calls for the workspace someone is working in, even from a shared page", () => {
+    window.history.replaceState(null, "", "/inbox");
+    setWorkingIn("partner");
+    expect(requestWorkspace("/api/v2/inbox/counts")).toBe("partner");
+    expect(requestWorkspace("/api/v2/inbox?box=action")).toBe("partner");
+    expect(requestWorkspace("/api/v2/deals")).toBe("sales");
+    setWorkingIn("sales");
+    expect(requestWorkspace("/api/v2/inbox/counts")).toBe("sales");
   });
 });

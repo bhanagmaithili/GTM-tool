@@ -1,7 +1,7 @@
 import { Target } from "lucide-react";
 import { Link } from "react-router-dom";
 
-import { compactMoney } from "@/features/analytics/charts/delta";
+import { partnerMoney } from "./partnerMoney";
 import { useGetPartnerPlan } from "@/shared/api/generated/plan/plan";
 import type { CreditedDeal } from "@/shared/api/generated/model";
 import { formatDay } from "@/shared/lib/format";
@@ -25,7 +25,7 @@ function Deal({ deal }: { deal: CreditedDeal }) {
           {deal.on ? ` · ${formatDay(deal.on)}` : ""}
         </span>
       </span>
-      <span className="tabular-nums">{compactMoney(deal.arr)}</span>
+      <span className="tabular-nums">{partnerMoney(deal.arr)}</span>
     </li>
   );
 }
@@ -55,15 +55,15 @@ export default function PartnerPlanPage() {
             <Card>
               <CardHeader title="Team target" />
               <CardBody className="flex flex-col gap-3" data-tour="partner-plan-target">
-                <p className="text-xs text-fg-muted">{`${compactMoney(data.target_arr)} new ARR from ${data.target_deals} deals, ${formatDay(data.period_start)} to ${formatDay(data.period_end)}.`}</p>
+                <p className="text-xs text-fg-muted">{`${partnerMoney(data.target_arr)} new ARR from ${data.target_deals} deals, ${formatDay(data.period_start)} to ${formatDay(data.period_end)}.`}</p>
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <p>
-                    <span className="text-2xl font-semibold tabular-nums">{compactMoney(data.attained_arr)}</span>
+                    <span className="text-2xl font-semibold tabular-nums">{partnerMoney(data.attained_arr)}</span>
                     <span className="ml-2 text-sm text-fg-muted">
                       from {data.attained_deals} {data.attained_deals === 1 ? "deal" : "deals"} · {Math.round(data.pct_arr * 100)}% of the target
                     </span>
                   </p>
-                  <Badge tone={data.on_pace ? "success" : "warning"}>{data.on_pace ? "On pace" : `Behind pace (${compactMoney(data.pace_arr)} by today)`}</Badge>
+                  <Badge tone={data.on_pace ? "success" : "warning"}>{data.on_pace ? "On pace" : `Behind pace (${partnerMoney(data.pace_arr)} by today)`}</Badge>
                 </div>
                 <div className="h-2 overflow-hidden rounded-full bg-surface-overlay" aria-hidden>
                   <div className={`h-full rounded-full bg-accent ${width(data.pct_arr)}`} />
