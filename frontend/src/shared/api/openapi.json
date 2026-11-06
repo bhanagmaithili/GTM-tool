@@ -54666,6 +54666,32 @@
             ],
             "title": "Openers"
           },
+          "partner_caps": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partner Caps"
+          },
+          "partner_tone": {
+            "anyOf": [
+              {
+                "maxLength": 400,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partner Tone"
+          },
           "phrases": {
             "anyOf": [
               {
@@ -54735,6 +54761,10 @@
             "title": "Default Openers",
             "type": "array"
           },
+          "default_partner_tone": {
+            "title": "Default Partner Tone",
+            "type": "string"
+          },
           "default_phrases": {
             "items": {
               "type": "string"
@@ -54748,6 +54778,17 @@
             },
             "title": "Openers",
             "type": "array"
+          },
+          "partner_caps": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Partner Caps",
+            "type": "object"
+          },
+          "partner_tone": {
+            "title": "Partner Tone",
+            "type": "string"
           },
           "phrases": {
             "items": {
@@ -54765,6 +54806,9 @@
           "phrases",
           "openers",
           "caps",
+          "partner_caps",
+          "partner_tone",
+          "default_partner_tone",
           "retry",
           "default_phrases",
           "default_openers",

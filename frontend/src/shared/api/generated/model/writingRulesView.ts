@@ -7,6 +7,7 @@
 import type { WritingRulesViewCaps } from './writingRulesViewCaps';
 import type { RuleCount } from './ruleCount';
 import type { WritingRulesViewDefaultCaps } from './writingRulesViewDefaultCaps';
+import type { WritingRulesViewPartnerCaps } from './writingRulesViewPartnerCaps';
 
 export interface WritingRulesView {
   can_edit: boolean;
@@ -15,8 +16,11 @@ export interface WritingRulesView {
   days?: number;
   default_caps: WritingRulesViewDefaultCaps;
   default_openers: string[];
+  default_partner_tone: string;
   default_phrases: string[];
   openers: string[];
+  partner_caps: WritingRulesViewPartnerCaps;
+  partner_tone: string;
   phrases: string[];
   retry: boolean;
 }

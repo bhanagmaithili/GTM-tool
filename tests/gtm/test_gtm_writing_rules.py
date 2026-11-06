@@ -129,3 +129,26 @@ async def test_with_the_switch_on_it_rewrites_once_and_says_what_to_avoid(db_ses
     assert draft.needs_refresh is False, "only one retry"
     assert draft_check.writing_flags(draft)
     assert any(row.retried for row in (await db_session.execute(WritingCheckLogRecord.__table__.select())).all())
+
+
+# Partnerships: its own caps and tone
+
+
+def test_partnerships_has_its_own_caps_and_the_shared_ones_stay_for_sales():
+    rules = writing_rules.rules_from({"caps": {"email": 100}, "partner_caps": {"email": 150, "linkedin_message": 90}})
+    text = " ".join(["word"] * 120)
+    assert writing_rules.TOO_LONG in {p.rule for p in writing_rules.problems(text, "email", rules)}
+    assert writing_rules.TOO_LONG not in {p.rule for p in writing_rules.problems(text, "email", rules, "partner")}
+    assert writing_rules.caps_for(rules, "partner")["linkedin_message"] == 90 and writing_rules.caps_for(rules, "sales")["linkedin_message"] == 60
+
+
+async def test_only_an_admin_sets_partnerships_caps_and_tone_and_the_agent_hears_them_for_partner_items(db_session):
+    admin = await admin_actor(db_session)
+    view = await writing_store.save(db_session, admin, WritingRulesChange(partner_caps={"email": 140}, partner_tone="  Be a peer.  "), now())
+    assert view.partner_caps["email"] == 140 and view.caps["email"] == 100 and view.partner_tone == "Be a peer." and view.default_partner_tone
+    rules = await writing_store.load(db_session)
+    sales, partner = writing_store.for_agent(rules, "email", "sales"), writing_store.for_agent(rules, "email", "partner")
+    assert sales["word_cap"] == 100 and "tone" not in sales and "Be a peer." not in sales["plain_rules"]
+    assert partner["word_cap"] == 140 and partner["tone"] == "Be a peer." and "Be a peer." in partner["plain_rules"] and "em dashes" in partner["plain_rules"]
+    reset = await writing_store.save(db_session, admin, WritingRulesChange(partner_tone=""), now())
+    assert reset.partner_tone == "Be a peer.", "an empty tone is no change"

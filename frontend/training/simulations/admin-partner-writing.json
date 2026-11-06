@@ -1,0 +1,31 @@
+{
+  "id": "admin-partner-writing",
+  "title": "Partnerships word limits and tone",
+  "personas": [
+    "admin"
+  ],
+  "feature": "review_send",
+  "spec_sections": [
+    "6 Nov"
+  ],
+  "release": "v4.66-p-write",
+  "version": "v4.66-p-write",
+  "duration_min": 1,
+  "sandbox": "settings_admin_v1",
+  "routes": [
+    "/settings/outreach"
+  ],
+  "summary": "Partnerships has its own word limits and a peer-to-peer tone line in Settings \u2192 Writing rules.",
+  "learned": [
+    "Where Partnerships' limits and tone are"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings/outreach",
+      "target": "writing-rules-partner",
+      "text": "Partnerships' tone goes to the agent on every Partnerships draft, on top of the shared rules. Its word limits sit just above, starting the same as Sales'. The banned list stays shared.",
+      "action": "next"
+    }
+  ]
+}

@@ -24,6 +24,10 @@ DEFAULT_OPENERS = (
 # The caps in words, by kind of message.
 DEFAULT_CAPS: dict[str, int] = {"linkedin_connect": 40, "linkedin_message": 60, "email": 100}
 KINDS = tuple(DEFAULT_CAPS)
+# Partnerships writes peer to peer, one partner to another: its own caps (starting as Sales') and a tone line the agent is given.
+DEFAULT_PARTNER_TONE = "Write as one partner to another, peer to peer: warm and direct, about how the two companies could work together. No sales pitch, no flattery."
+MAX_TONE_CHARS = 400
+PARTNER = "partner"
 MAX_PHRASES, MAX_PHRASE_CHARS, MIN_CAP, MAX_CAP = 200, 80, 10, 500
 
 _NOT_JUST = re.compile(r"\bnot (?:just|only|merely|simply)\b[^.!?\n]{0,80}?,?\s*\bbut (?:also )?\b", re.I)
@@ -36,6 +40,8 @@ class Rules:
     phrases: tuple[str, ...] = DEFAULT_PHRASES
     openers: tuple[str, ...] = DEFAULT_OPENERS
     caps: dict[str, int] = field(default_factory=lambda: dict(DEFAULT_CAPS))
+    partner_caps: dict[str, int] = field(default_factory=lambda: dict(DEFAULT_CAPS))
+    partner_tone: str = DEFAULT_PARTNER_TONE
     retry: bool = False
 
 
@@ -59,12 +65,24 @@ def _clean(values: object, fallback: tuple[str, ...]) -> tuple[str, ...]:
 def rules_from(stored: object) -> Rules:
     """What's stored, with anything missing or odd falling back to the defaults, so a half-saved list never turns the check off by accident."""
     data = stored if isinstance(stored, dict) else {}
+    tone = data.get("partner_tone")
+    return Rules(
+        phrases=_clean(data.get("phrases"), DEFAULT_PHRASES), openers=_clean(data.get("openers"), DEFAULT_OPENERS), caps=_caps(data.get("caps")), partner_caps=_caps(data.get("partner_caps")), retry=data.get("retry") is True,
+        partner_tone=tone.strip()[:MAX_TONE_CHARS] if isinstance(tone, str) and tone.strip() else DEFAULT_PARTNER_TONE,
+    )  # fmt: skip
+
+
+def _caps(given: object) -> dict[str, int]:
     caps = {kind: DEFAULT_CAPS[kind] for kind in KINDS}
-    given = data.get("caps")
     for kind, value in (given.items() if isinstance(given, dict) else ()):
         if kind in caps and isinstance(value, int) and not isinstance(value, bool) and MIN_CAP <= value <= MAX_CAP:
             caps[kind] = value
-    return Rules(phrases=_clean(data.get("phrases"), DEFAULT_PHRASES), openers=_clean(data.get("openers"), DEFAULT_OPENERS), caps=caps, retry=data.get("retry") is True)
+    return caps
+
+
+def caps_for(rules: Rules, of: str | None) -> dict[str, int]:
+    """Partnerships' own caps, else the shared ones."""
+    return rules.partner_caps if of == PARTNER else rules.caps
 
 
 def _words_of(text: str) -> int:
@@ -76,7 +94,7 @@ def _body(own: str) -> str:
     return rest if _GREETING_LINE.match(first.strip()) else own
 
 
-def problems(text: str | None, kind: str, rules: Rules) -> list[Problem]:
+def problems(text: str | None, kind: str, rules: Rules, of: str | None = None) -> list[Problem]:
     """``kind`` is a message type with a word cap (email, linkedin_message, linkedin_connect) or any other, such as a deal-cycle email, which has none."""
     own = own_words(text)
     if not own:
@@ -95,7 +113,7 @@ def problems(text: str | None, kind: str, rules: Rules) -> list[Problem]:
         found.append(Problem(NOT_JUST, "It says \"not just X, but Y\". Just say Y."))
     if any(_AND_LIST.search(sentence) for sentence in sentences_of(_body(own).replace("\n", " "))):
         found.append(Problem(THREE_LIST, "It lists three things. Pick the one that matters."))
-    cap = rules.caps.get(kind)
+    cap = caps_for(rules, of).get(kind)
     words = _words_of(_body(own) if kind != "linkedin_connect" else own)
     if cap is not None and words > cap:
         found.append(Problem(TOO_LONG, f"It's {words} words and this kind of message should be under {cap}."))

@@ -15,6 +15,7 @@ vi.mock("@/shared/api/generated/outreach/outreach", () => ({
 
 const view = (fields: Partial<WritingRulesView> = {}): WritingRulesView => ({
   phrases: ["leverage", "synergy"], openers: ["circle back"], caps: { linkedin_connect: 40, linkedin_message: 60, email: 100 }, retry: false,
+  partner_caps: { linkedin_connect: 40, linkedin_message: 60, email: 100 }, partner_tone: "Write as one partner to another.", default_partner_tone: "Write as one partner to another.",
   default_phrases: [], default_openers: [], default_caps: { linkedin_connect: 40, linkedin_message: 60, email: 100 },
   counts: [{ message_type: "email", rule: "em_dash", label: "Em dash", count: 3 }], days: 30, can_edit: true, ...fields,
 }); // prettier-ignore
@@ -38,6 +39,14 @@ describe("Settings: Writing rules", () => {
     fireEvent.click(screen.getByRole("switch"));
     fireEvent.click(screen.getByRole("button", { name: /Save/ }));
     await waitFor(() => expect(api.save).toHaveBeenCalledWith(expect.objectContaining({ phrases: ["leverage", "synergy", "moreover"], retry: true })));
+  });
+
+  it("saves Partnerships' own limits and tone apart from Sales'", async () => {
+    render(<WritingRulesCard canEdit />);
+    fireEvent.change(screen.getByLabelText("Partnerships word limit: Email"), { target: { value: "140" } });
+    fireEvent.change(screen.getByLabelText("Partnerships tone"), { target: { value: "Be a peer." } });
+    fireEvent.click(screen.getByRole("button", { name: /Save/ }));
+    await waitFor(() => expect(api.save).toHaveBeenCalledWith(expect.objectContaining({ caps: { linkedin_connect: 40, linkedin_message: 60, email: 100 }, partner_caps: { linkedin_connect: 40, linkedin_message: 60, email: 140 }, partner_tone: "Be a peer." })));
   });
 
   it("can't be changed by someone who isn't an admin", () => {

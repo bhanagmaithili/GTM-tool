@@ -168,7 +168,7 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
         items.append({
             "draft_id": str(draft.id), "enrollment_id": str(draft.enrollment_id), "contact_id": str(draft.contact_id), "account_company_id": str(draft.account_company_id) if draft.account_company_id else None, "step_index": draft.step_index, "channel": draft.channel,
             "thread": draft.thread, "goal": step.goal if step is not None else "Answer their reply." if draft.channel in REPLY_CHANNELS else "A short touch built around the new signal.", "prompt_hint": step.ai_instructions if step is not None else None, "prompt_key": key, "team_prompt": prompts.compose(written[VOICE], written[key], template=template),
-            "signal_id": str(draft.signal_id) if draft.signal_id else None, "context": await context_service.for_contact(session, draft.contact_id, now), "avoid": (draft.inputs or {}).get("avoid") or [], "writing_rules": writing_store.for_agent(rules, draft_check.kind_of(draft.channel)),
+            "signal_id": str(draft.signal_id) if draft.signal_id else None, "context": await context_service.for_contact(session, draft.contact_id, now), "avoid": (draft.inputs or {}).get("avoid") or [], "writing_rules": writing_store.for_agent(rules, draft_check.kind_of(draft.channel), draft.workspace),
             **learned[kind], "faq_rule": faq_service.FAQ_RULE, "faqs": await faq_service.for_generation(session, draft.workspace, f"{step.goal or ''} {step.ai_instructions or ''}" if step is not None else None),
         })  # fmt: skip
     data = {
@@ -240,7 +240,7 @@ async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, ou
 async def _writing_rules(session: AsyncSession, draft: OutreachDraftRecord, body: str | None, rules: writing_rules.Rules, retried: bool, now: datetime) -> None:
     """Holds the agent's words to the writing rules. What it broke is logged and shown to the rep as flags, and never stops a send.
     With the retry switch on (off unless an admin turns it on, as it spends agent credits) it's asked once more, told what to avoid."""
-    found = writing_rules.problems(body, draft_check.kind_of(draft.channel), rules) if body else []
+    found = writing_rules.problems(body, draft_check.kind_of(draft.channel), rules, draft.workspace) if body else []
     if retried:
         draft.inputs = {**(draft.inputs or {}), writing_store.RETRIED: True}
     if not found:

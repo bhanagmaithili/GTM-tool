@@ -6,6 +6,8 @@
  */
 import type { WritingRulesChangeCaps } from './writingRulesChangeCaps';
 import type { WritingRulesChangeOpeners } from './writingRulesChangeOpeners';
+import type { WritingRulesChangePartnerCaps } from './writingRulesChangePartnerCaps';
+import type { WritingRulesChangePartnerTone } from './writingRulesChangePartnerTone';
 import type { WritingRulesChangePhrases } from './writingRulesChangePhrases';
 import type { WritingRulesChangeRetry } from './writingRulesChangeRetry';
 
@@ -15,6 +17,8 @@ import type { WritingRulesChangeRetry } from './writingRulesChangeRetry';
 export interface WritingRulesChange {
   caps?: WritingRulesChangeCaps;
   openers?: WritingRulesChangeOpeners;
+  partner_caps?: WritingRulesChangePartnerCaps;
+  partner_tone?: WritingRulesChangePartnerTone;
   phrases?: WritingRulesChangePhrases;
   retry?: WritingRulesChangeRetry;
 }

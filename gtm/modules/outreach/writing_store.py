@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.outreach import settings as outreach_settings_module
 from gtm.modules.outreach.models import WritingCheckLogRecord
+from gtm.modules.outreach import writing_rules
 from gtm.modules.outreach.writing_rules import DEFAULT_CAPS, DEFAULT_OPENERS, DEFAULT_PHRASES, KINDS, RULE_LABELS, Problem, Rules, rules_from
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Forbidden
@@ -28,6 +29,8 @@ class WritingRulesChange(BaseModel):
     phrases: list[str] | None = Field(default=None, max_length=200)
     openers: list[str] | None = Field(default=None, max_length=200)
     caps: dict[str, int] | None = None
+    partner_caps: dict[str, int] | None = None
+    partner_tone: str | None = Field(default=None, max_length=writing_rules.MAX_TONE_CHARS)
     retry: bool | None = None
 
 
@@ -42,6 +45,9 @@ class WritingRulesView(BaseModel):
     phrases: list[str]
     openers: list[str]
     caps: dict[str, int]
+    partner_caps: dict[str, int]
+    partner_tone: str
+    default_partner_tone: str
     retry: bool
     default_phrases: list[str]
     default_openers: list[str]
@@ -60,7 +66,7 @@ async def save(session: AsyncSession, actor: Actor, change: WritingRulesChange, 
         raise Forbidden("Only an admin can change the writing rules.")
     current = (await outreach_settings_module.state_of(session)).get(KEY)
     stored: dict[str, Any] = dict(current) if isinstance(current, dict) else {}
-    stored.update(change.model_dump(exclude_none=True))
+    stored.update({key: value for key, value in change.model_dump(exclude_none=True).items() if not (key == "partner_tone" and not value.strip())})
     # An empty list is a choice, so it's kept; anything invalid falls back inside rules_from.
     await outreach_settings_module.save_state(session, {KEY: stored})
     await session.commit()
@@ -74,7 +80,7 @@ async def view(session: AsyncSession, actor: Actor, now: datetime) -> WritingRul
         select(WritingCheckLogRecord.message_type, WritingCheckLogRecord.rule, func.count()).where(WritingCheckLogRecord.created_at >= since).group_by(WritingCheckLogRecord.message_type, WritingCheckLogRecord.rule).order_by(func.count().desc())
     )).all()  # fmt: skip
     return WritingRulesView(
-        phrases=list(rules.phrases), openers=list(rules.openers), caps={kind: rules.caps[kind] for kind in KINDS}, retry=rules.retry, default_phrases=list(DEFAULT_PHRASES), default_openers=list(DEFAULT_OPENERS), default_caps=dict(DEFAULT_CAPS),
+        phrases=list(rules.phrases), openers=list(rules.openers), caps={kind: rules.caps[kind] for kind in KINDS}, partner_caps={kind: rules.partner_caps[kind] for kind in KINDS}, partner_tone=rules.partner_tone, default_partner_tone=writing_rules.DEFAULT_PARTNER_TONE, retry=rules.retry, default_phrases=list(DEFAULT_PHRASES), default_openers=list(DEFAULT_OPENERS), default_caps=dict(DEFAULT_CAPS),
         counts=[RuleCount(message_type=kind, rule=rule, label=RULE_LABELS.get(rule, rule), count=count) for kind, rule, count in rows], can_edit=actor.is_admin,
     )  # fmt: skip
 
@@ -89,9 +95,10 @@ PLAIN_RULES = (
 )
 
 
-def for_agent(rules: Rules, kind: str) -> dict[str, Any]:
-    """What an agent is told about one item, in the shape of /data/handover/studio-contract-writing.md. Studio may ignore it: nothing here is needed for a draft to be written."""
-    return {"banned_phrases": [*rules.phrases, *rules.openers], "word_cap": rules.caps.get(kind), "plain_rules": PLAIN_RULES}
+def for_agent(rules: Rules, kind: str, of: str | None = None) -> dict[str, Any]:
+    """What an agent is told about one item, in the shape of /data/handover/studio-contract-writing.md. Studio may ignore it: nothing here is needed for a draft to be written. Partnerships gets its own cap and a tone line."""
+    partner = of == writing_rules.PARTNER
+    return {"banned_phrases": [*rules.phrases, *rules.openers], "word_cap": writing_rules.caps_for(rules, of).get(kind), "plain_rules": f"{PLAIN_RULES} {rules.partner_tone}" if partner else PLAIN_RULES, **({"tone": rules.partner_tone} if partner else {})}
 
 
 async def record(session: AsyncSession, draft_id: uuid.UUID | None, message_type: str, body: str | None, now: datetime) -> None:
