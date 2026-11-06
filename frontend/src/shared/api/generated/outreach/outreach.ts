@@ -42,6 +42,7 @@ import type {
   GetRepLearningParams,
   GetReviewCountParams,
   GetReviewPageParams,
+  GetSendSlotsParams,
   HTTPValidationError,
   InboxChange,
   InboxSignature,
@@ -72,6 +73,7 @@ import type {
   RuleAnswer,
   SendBackResult,
   SendNowResult,
+  SendSlots,
   StartCampaign,
   StartResult,
   StepDoneByHand,
@@ -1661,6 +1663,122 @@ export const useSendOutreachDraftManually = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * A few times inside their working hours, on days your inboxes have room, each shown in their time and yours.
+ * @summary Get Send Slots
+ */
+export const getGetSendSlotsUrl = (draftId: string,
+    params?: GetSendSlotsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/outreach/drafts/${draftId}/send-slots?${stringifiedParams}` : `/api/v2/outreach/drafts/${draftId}/send-slots`
+}
+
+export const getSendSlots = async (draftId: string,
+    params?: GetSendSlotsParams, options?: RequestInit): Promise<SendSlots> => {
+  
+  return apiFetch<SendSlots>(getGetSendSlotsUrl(draftId,params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetSendSlotsQueryKey = (draftId?: string,
+    params?: GetSendSlotsParams,) => {
+    return [
+    `/api/v2/outreach/drafts/${draftId}/send-slots`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getGetSendSlotsQueryOptions = <TData = Awaited<ReturnType<typeof getSendSlots>>, TError = HTTPValidationError>(draftId: string,
+    params?: GetSendSlotsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSendSlots>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSendSlotsQueryKey(draftId,params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSendSlots>>> = ({ signal }) => getSendSlots(draftId,params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(draftId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSendSlots>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetSendSlotsQueryResult = NonNullable<Awaited<ReturnType<typeof getSendSlots>>>
+export type GetSendSlotsQueryError = HTTPValidationError
+
+
+export function useGetSendSlots<TData = Awaited<ReturnType<typeof getSendSlots>>, TError = HTTPValidationError>(
+ draftId: string,
+    params: undefined |  GetSendSlotsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSendSlots>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSendSlots>>,
+          TError,
+          Awaited<ReturnType<typeof getSendSlots>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSendSlots<TData = Awaited<ReturnType<typeof getSendSlots>>, TError = HTTPValidationError>(
+ draftId: string,
+    params?: GetSendSlotsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSendSlots>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSendSlots>>,
+          TError,
+          Awaited<ReturnType<typeof getSendSlots>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSendSlots<TData = Awaited<ReturnType<typeof getSendSlots>>, TError = HTTPValidationError>(
+ draftId: string,
+    params?: GetSendSlotsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSendSlots>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Send Slots
+ */
+
+export function useGetSendSlots<TData = Awaited<ReturnType<typeof getSendSlots>>, TError = HTTPValidationError>(
+ draftId: string,
+    params?: GetSendSlotsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSendSlots>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetSendSlotsQueryOptions(draftId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
  * @summary Skip Outreach Draft
  */
 export const getSkipOutreachDraftUrl = (draftId: string,) => {

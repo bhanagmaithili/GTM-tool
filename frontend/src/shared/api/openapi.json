@@ -46134,6 +46134,50 @@
         "title": "SendRepView",
         "type": "object"
       },
+      "SendSlots": {
+        "properties": {
+          "daily_limit": {
+            "title": "Daily Limit",
+            "type": "integer"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "slots": {
+            "items": {
+              "$ref": "#/components/schemas/SuggestedTime"
+            },
+            "title": "Slots",
+            "type": "array"
+          },
+          "their_zone": {
+            "title": "Their Zone",
+            "type": "string"
+          },
+          "their_zone_is_a_guess": {
+            "title": "Their Zone Is A Guess",
+            "type": "boolean"
+          },
+          "your_zone": {
+            "title": "Your Zone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "their_zone",
+          "their_zone_is_a_guess",
+          "your_zone",
+          "daily_limit",
+          "slots",
+          "notes"
+        ],
+        "title": "SendSlots",
+        "type": "object"
+      },
       "SendTyped": {
         "description": "A message a rep wrote in the LinkedIn window. Pressing Send is their approval of these exact words.",
         "properties": {
@@ -50656,6 +50700,30 @@
           "ids"
         ],
         "title": "StepsSendNow",
+        "type": "object"
+      },
+      "SuggestedTime": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "their": {
+            "title": "Their",
+            "type": "string"
+          },
+          "yours": {
+            "title": "Yours",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "their",
+          "yours"
+        ],
+        "title": "SuggestedTime",
         "type": "object"
       },
       "SuggestedUpdate": {
@@ -72379,6 +72447,69 @@
           }
         },
         "summary": "Send Outreach Draft Manually",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/drafts/{draft_id}/send-slots": {
+      "get": {
+        "description": "A few times inside their working hours, on days your inboxes have room, each shown in their time and yours.",
+        "operationId": "get_send_slots",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draft_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Draft Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Your time zone.",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Your time zone.",
+              "title": "Tz"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SendSlots"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Send Slots",
         "tags": [
           "outreach"
         ]

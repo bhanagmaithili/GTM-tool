@@ -5,12 +5,12 @@ import { describe, expect, it, vi } from "vitest";
 import type { DraftCard } from "@/shared/api/generated/model";
 import { TooltipProvider } from "@/shared/ui";
 import { DraftPanel } from "./DraftPanel";
-import { SendLater, whyNot } from "./SendLater";
+import { SendLater, theirClock, whyNot } from "./SendLater";
 
-const api = vi.hoisted(() => ({ later: vi.fn(), approve: vi.fn(), open: vi.fn(), tone: vi.fn() }));
+const api = vi.hoisted(() => ({ later: vi.fn(), approve: vi.fn(), open: vi.fn(), tone: vi.fn(), slots: vi.fn() }));
 vi.mock("@/shared/api/generated/linkedin-send/linkedin-send", () => ({ useGetMyLinkedinSend: () => ({ data: undefined, isFetching: false, refetch: vi.fn() }) }));
 vi.mock("@/shared/api/generated/outreach/outreach", () => ({
-  approveOutreachDraft: api.approve, approveOutreachDraftLater: api.later, discardOutreachDraft: vi.fn(), editOutreachDraft: vi.fn(), markOutreachDraftSent: vi.fn(), openOutreachDraft: api.open, readOutreachDraftTone: api.tone,
+  approveOutreachDraft: api.approve, approveOutreachDraftLater: api.later, getSendSlots: api.slots, discardOutreachDraft: vi.fn(), editOutreachDraft: vi.fn(), markOutreachDraftSent: vi.fn(), openOutreachDraft: api.open, readOutreachDraftTone: api.tone,
   regenerateOutreachDraft: vi.fn(), retryOutreachDraft: vi.fn(), sendOutreachDraftManually: vi.fn(), skipOutreachDraft: vi.fn(), unapproveOutreachDraft: vi.fn(),
 })); // prettier-ignore
 vi.mock("./PauseCampaignButton", () => ({ PauseCampaignButton: () => null }));
@@ -24,6 +24,29 @@ describe("which times Send later takes", () => {
     expect(whyNot(local(new Date(NOW.getTime() + 60_000)), NOW)).toMatch(/at least 5 minutes/);
     expect(whyNot(local(new Date(NOW.getTime() + 91 * 86_400_000)), NOW)).toMatch(/within the next 90 days/);
     expect(whyNot(local(new Date(NOW.getTime() + 26 * 3_600_000)), NOW)).toBeNull();
+  });
+});
+
+describe("Send later suggestions and both clocks", () => {
+  const found = (fields: object = {}) => ({ their_zone: "America/Chicago", their_zone_is_a_guess: false, your_zone: "Europe/London", daily_limit: 30, notes: [], slots: [{ at: new Date(Date.now() + 30 * 3_600_000).toISOString(), their: "tue 8 jan, 9:00 am", yours: "tue 8 jan, 3:00 pm" }], ...fields });
+
+  it("offers times inside their hours with both clocks, and a click picks one", async () => {
+    api.slots.mockResolvedValue(found({ notes: ["Mon 7 Jan is full: 30 of 30 already scheduled from your inboxes."] }));
+    render(<SendLater draftId="d1" onPick={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: /Send later/ }));
+    const slot = await screen.findByRole("button", { name: /tue 8 jan, 9:00 am their time · tue 8 jan, 3:00 pm yours/ });
+    expect(screen.getByText(/Mon 7 Jan is full: 30 of 30/)).toBeInTheDocument();
+    fireEvent.click(slot);
+    expect((screen.getByLabelText("Send on") as HTMLInputElement).value).not.toBe("");
+    expect(api.slots).toHaveBeenCalledWith("d1", { tz: expect.any(String) });
+    expect((screen.getByRole("button", { name: "Approve for then" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("shows a picked time on their clock too", () => {
+    const text = theirClock("2030-01-08T09:00", "America/Chicago");
+    expect(text).toMatch(/their time \(Chicago\)/);
+    expect(theirClock("", "America/Chicago")).toBeNull();
+    expect(theirClock("2030-01-08T09:00", null)).toBeNull();
   });
 });
 

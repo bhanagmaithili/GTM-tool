@@ -229,7 +229,7 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
                     <Button size="sm" data-tour="draft-send-now" disabled={busy || !approvable} onClick={() => sendNow.send(nowStep, true)}>
                       Approve and send now
                     </Button>
-                    <SendLater tour="draft-send-later" disabled={busy || !approvable} onPick={(at) => approveFor(at)} />
+                    <SendLater tour="draft-send-later" draftId={card.id} theirZone={card.contact.timezone} disabled={busy || !approvable} onPick={(at) => approveFor(at)} />
                   </>
                 ) : null}
                 <Regenerate busy={busy} onGo={(instruction) => void act(() => regenerateOutreachDraft(card.id, { instruction: instruction || null }), "It couldn't be rewritten")} />

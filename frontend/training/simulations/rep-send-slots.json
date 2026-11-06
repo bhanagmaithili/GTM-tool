@@ -1,0 +1,37 @@
+{
+  "id": "rep-send-slots",
+  "title": "Suggested send times",
+  "personas": [
+    "ae",
+    "sdr",
+    "admin"
+  ],
+  "feature": "review_send",
+  "spec_sections": [
+    "6 Nov"
+  ],
+  "release": "v4.64-slots",
+  "version": "v4.64-slots",
+  "duration_min": 1,
+  "sandbox": "review_send_v1",
+  "routes": [
+    "/review-send"
+  ],
+  "summary": "Send later suggests times inside their working hours, in their time and yours, and skips days your inboxes are full.",
+  "learned": [
+    "Where the suggested times come from",
+    "Why a day can be missing"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "text": "Click Send later on an email. Under the date box you'll see a few suggested times inside the prospect's working hours, each in their time and yours. Click one to use it, or type your own and see it on their clock.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "A day your inboxes are already full is left out, and a line says so. The time you pick is the earliest it can go: your inbox limits and every send check still apply when it's due.",
+      "action": "next"
+    }
+  ]
+}
