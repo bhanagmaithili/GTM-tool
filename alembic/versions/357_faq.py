@@ -1,7 +1,7 @@
 """FAQs: approved FAQs, the suggestions waiting for an admin, and the What's new (6 Nov).
 
 Revision ID: 357
-Revises: 356
+Revises: 354
 Create Date: 2026-11-06
 
 Adds faq and faq_suggestion. A suggestion's source is the client's reply it came from (ON DELETE CASCADE, so a deleted prospect takes its suggestions with it). No existing table changes.
@@ -16,7 +16,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision = "357"
-down_revision = "356"
+down_revision = "354"
 branch_labels = None
 depends_on = None
 
