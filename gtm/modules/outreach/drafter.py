@@ -164,10 +164,10 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
         items.append({
             "draft_id": str(draft.id), "enrollment_id": str(draft.enrollment_id), "contact_id": str(draft.contact_id), "account_company_id": str(draft.account_company_id) if draft.account_company_id else None, "step_index": draft.step_index, "channel": draft.channel,
             "thread": draft.thread, "goal": step.goal if step is not None else "Answer their reply." if draft.channel in REPLY_CHANNELS else "A short touch built around the new signal.", "prompt_hint": step.ai_instructions if step is not None else None, "prompt_key": key, "team_prompt": prompts.compose(written[VOICE], written[key], template=template),
-            "signal_id": str(draft.signal_id) if draft.signal_id else None, "context": await context_service.for_contact(session, draft.contact_id, now), "avoid": (draft.inputs or {}).get("avoid") or [],
+            "signal_id": str(draft.signal_id) if draft.signal_id else None, "context": await context_service.for_contact(session, draft.contact_id, now), "avoid": (draft.inputs or {}).get("avoid") or [], "writing_rules": writing_store.for_agent(rules, draft_check.kind_of(draft.channel)),
         })  # fmt: skip
     data = {
-        "rep": {"id": str(rep.id), "name": rep.name, "email": rep.email} if rep else None, "rep_style_examples": await _style_examples(session, rep_id), "writing_rules": writing_store.for_agent(rules), "instruction": request.get("instruction"), "items": items,
+        "rep": {"id": str(rep.id), "name": rep.name, "email": rep.email} if rep else None, "rep_style_examples": await _style_examples(session, rep_id), "instruction": request.get("instruction"), "items": items,
         **await library_for(session, drafts[0].workspace),
     }  # fmt: skip
     return {"mode": request.get("mode"), "rep_id": request.get("rep_id"), "batch_size": len(items), "instruction": request.get("instruction"), "data": json.dumps(data, default=str)}

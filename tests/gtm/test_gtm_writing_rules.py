@@ -121,7 +121,7 @@ async def test_with_the_switch_on_it_rewrites_once_and_says_what_to_avoid(db_ses
 
     run = await run_of(db_session, draft)
     data = json.loads((await drafter.build(db_session, run, soon()))["data"])
-    assert data["items"][0]["avoid"] and "leverage" in data["writing_rules"]["banned"]
+    assert data["items"][0]["avoid"] and "leverage" in data["items"][0]["writing_rules"]["banned_phrases"] and data["items"][0]["writing_rules"]["word_cap"] == 100
 
     await drafter.finish(db_session, run, status="succeeded", output={"drafts": [{"draft_id": str(draft.id), "subject": "Hi", "body": "Hi Dana,\n\nWe also leverage this.\n\nBest,\nRep"}]}, error=None, now=soon() + timedelta(minutes=1))
     await db_session.flush()

@@ -82,6 +82,11 @@ def log(session: AsyncSession, draft_id: uuid.UUID | None, message_type: str, fo
         session.add(WritingCheckLogRecord(draft_id=draft_id, message_type=message_type, rule=item.rule, retried=retried, created_at=now))
 
 
-def for_agent(rules: Rules) -> dict[str, Any]:
-    """What an agent is told. It may ignore this until Studio reads it: nothing here is needed for a draft to be written."""
-    return {"banned": list(rules.phrases), "stock_lines": list(rules.openers), "max_words": dict(rules.caps), "no_em_dashes": True, "no_not_just_but": True, "no_lists_of_three": True}
+PLAIN_RULES = (
+    "Plain short sentences with one concrete detail and one clear ask. No stock openers or closers, no buzzwords, no em dashes, no \"not just X, but Y\", no lists of three."
+)
+
+
+def for_agent(rules: Rules, kind: str) -> dict[str, Any]:
+    """What an agent is told about one item, in the shape of /data/handover/studio-contract-writing.md. Studio may ignore it: nothing here is needed for a draft to be written."""
+    return {"banned_phrases": [*rules.phrases, *rules.openers], "word_cap": rules.caps.get(kind), "plain_rules": PLAIN_RULES}
