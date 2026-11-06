@@ -356,8 +356,10 @@ async def test_the_prospects_delivery_list_carries_the_same_linkedin_state(db_se
     [step] = (await deliveries.for_contact(db_session, contact.id)).steps
     assert (step.linkedin_state, step.linkedin_running) == ("waiting_for_linkedin", False)
     watchtower = await send_settings.rep_of(db_session, rep.user_id)
-    watchtower.watchtower_seen_at, watchtower.watchtower_version = utc_now_naive(), "0.3.9"  # deliveries.for_contact asks "is it running?" of the real clock
+    watchtower.watchtower_seen_at, watchtower.watchtower_version = WORKING, "0.3.9"
     await watching.observed(db_session, rep.user_id, ObservedBody(events=[ObservedEvent(kind="connect_pending", linkedin_url=contact.linkedin_url)]), WORKING)
+    watchtower.watchtower_seen_at = utc_now_naive()  # observed() stamps WORKING; deliveries.for_contact asks "is it running?" of the real clock
+    await db_session.flush()
     [done] = (await deliveries.for_contact(db_session, contact.id)).steps
     assert (done.linkedin_state, done.linkedin_running, done.state) == ("confirmed", True, "done_by_hand")
 
