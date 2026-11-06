@@ -1,7 +1,7 @@
 """Feedback attachments: screenshots and screen recordings on a piece of feedback (Rakesh, 6 Nov).
 
 Revision ID: 341
-Revises: 338
+Revises: 340
 Create Date: 2026-11-06
 
 feedback_attachments holds each file's bytes and, for an image, a small preview. The bytes go 90 days after the task is live or
@@ -16,7 +16,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision = "341"
-down_revision = "338"
+down_revision = "340"
 branch_labels = None
 depends_on = None
 
