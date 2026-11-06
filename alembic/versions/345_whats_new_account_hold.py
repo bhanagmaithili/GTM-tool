@@ -1,10 +1,10 @@
 """What's new: Pause account with no campaign running holds the account for you (6 Nov).
 
-Revision ID: 343
-Revises: 342
+Revision ID: 345
+Revises: 344
 Create Date: 2026-11-06
 
-No schema change: a What's new row only. The table it relies on is migration 342.
+No schema change: a What's new row only. The table it relies on is migration 344.
 """
 import json
 import uuid
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "343"
-down_revision = "342"
+revision = "345"
+down_revision = "344"
 branch_labels = None
 depends_on = None
 

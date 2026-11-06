@@ -1,7 +1,7 @@
 """account_holds: a rep holding an account when no campaign is running there (Rakesh, 6 Nov 2026).
 
-Revision ID: 342
-Revises: 341
+Revision ID: 344
+Revises: 343
 Create Date: 2026-11-06
 
 A new table and nothing else: no existing table or column changes. Its What's new is the next revision.
@@ -10,8 +10,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects.postgresql import UUID
 
-revision = "342"
-down_revision = "341"
+revision = "344"
+down_revision = "343"
 branch_labels = None
 depends_on = None
 
