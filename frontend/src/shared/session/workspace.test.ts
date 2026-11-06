@@ -55,9 +55,13 @@ describe("workspaces", () => {
     const fresh = await import("./workspace");
     window.history.replaceState(null, "", "/inbox");
     expect(fresh.requestWorkspace("/api/v2/inbox/counts")).toBe("sales");
+    expect(fresh.requestWorkspace("/api/v2/assistant/chat")).toBe("sales");
     fresh.setHomeWorkspace("partner");
     // No workspace page has been opened in this tab yet, so only the home workspace says where they are.
     expect(fresh.requestWorkspace("/api/v2/inbox/counts")).toBe("partner");
+    // Zippy too: on a shared page (here Training) it answers in the workspace the person is working in.
+    window.history.replaceState(null, "", "/training");
+    expect(fresh.requestWorkspace("/api/v2/assistant/chat")).toBe("partner");
     expect(fresh.requestWorkspace("/api/v2/deals")).toBe("sales");
   });
 });

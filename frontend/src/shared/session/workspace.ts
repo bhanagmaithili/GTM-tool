@@ -39,13 +39,13 @@ export function isMirrored(pathname: string): boolean {
 // Who's signed in and what they may do is the same in both workspaces, and it's what tells a /partners/ page whether to
 // send someone back to Sales, so it never asks for Partnerships.
 const SHARED_ENDPOINTS: readonly string[] = ["/api/v2/me"];
-const INBOX_ENDPOINTS: readonly string[] = ["/api/v2/inbox"];
+// The bell, Inbox and Zippy sit on pages both workspaces share (/inbox, Settings, Training), so their calls follow the workspace someone is working in.
+const FOLLOW_WORKING_IN: readonly string[] = ["/api/v2/inbox", "/api/v2/assistant"];
 
 /** What an API call made from the page on screen says it works in: only /partners/ pages ask for Partnerships. */
 export function requestWorkspace(url?: string): Workspace {
   if (url && SHARED_ENDPOINTS.some((root) => under(url.split("?")[0], root))) return "sales";
-  // The bell and Inbox page sit on pages both workspaces share (/inbox, Settings), so they follow the workspace someone is working in.
-  if (url && INBOX_ENDPOINTS.some((root) => under(url.split("?")[0], root))) return current ?? home ?? "sales";
+  if (url && FOLLOW_WORKING_IN.some((root) => under(url.split("?")[0], root))) return current ?? home ?? "sales";
   return typeof window !== "undefined" && under(window.location.pathname, PARTNER_ROOT) ? "partner" : "sales";
 }
 
