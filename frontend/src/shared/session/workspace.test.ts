@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { pathIn, requestWorkspace, setWorkingIn, workspaceOfPath } from "./workspace";
 
@@ -48,5 +48,16 @@ describe("workspaces", () => {
     expect(requestWorkspace("/api/v2/deals")).toBe("sales");
     setWorkingIn("sales");
     expect(requestWorkspace("/api/v2/inbox/counts")).toBe("sales");
+  });
+
+  it("sends the inbox calls for the person's home workspace on a fresh load of a shared page", async () => {
+    vi.resetModules();
+    const fresh = await import("./workspace");
+    window.history.replaceState(null, "", "/inbox");
+    expect(fresh.requestWorkspace("/api/v2/inbox/counts")).toBe("sales");
+    fresh.setHomeWorkspace("partner");
+    // No workspace page has been opened in this tab yet, so only the home workspace says where they are.
+    expect(fresh.requestWorkspace("/api/v2/inbox/counts")).toBe("partner");
+    expect(fresh.requestWorkspace("/api/v2/deals")).toBe("sales");
   });
 });

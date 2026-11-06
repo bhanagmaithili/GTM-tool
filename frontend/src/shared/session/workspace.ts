@@ -45,7 +45,7 @@ const INBOX_ENDPOINTS: readonly string[] = ["/api/v2/inbox"];
 export function requestWorkspace(url?: string): Workspace {
   if (url && SHARED_ENDPOINTS.some((root) => under(url.split("?")[0], root))) return "sales";
   // The bell and Inbox page sit on pages both workspaces share (/inbox, Settings), so they follow the workspace someone is working in.
-  if (url && current && INBOX_ENDPOINTS.some((root) => under(url.split("?")[0], root))) return current;
+  if (url && INBOX_ENDPOINTS.some((root) => under(url.split("?")[0], root))) return current ?? home ?? "sales";
   return typeof window !== "undefined" && under(window.location.pathname, PARTNER_ROOT) ? "partner" : "sales";
 }
 
@@ -62,6 +62,13 @@ export function pathIn(workspace: Workspace, path: string): string {
  */
 let current: Workspace | null = null;
 const listeners = new Set<() => void>();
+
+/** Where the person opens when no workspace page has been opened yet in this tab (their remembered choice), so a fresh /inbox agrees with the menu. */
+let home: Workspace | null = null;
+
+export function setHomeWorkspace(next: Workspace) {
+  home = next;
+}
 
 export function setWorkingIn(next: Workspace) {
   if (current === next) return;

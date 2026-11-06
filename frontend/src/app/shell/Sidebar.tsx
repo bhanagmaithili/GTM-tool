@@ -1,5 +1,6 @@
 import { GraduationCap, MessageSquarePlus, MessagesSquare, PanelLeftClose, PanelLeftOpen, Search, Settings, Sparkles, UsersRound, type LucideIcon } from "lucide-react";
 import { useLayoutEffect, type ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { NavLink, useLocation } from "react-router-dom";
 
 import { useGetFeedbackSummary } from "@/shared/api/generated/feedback/feedback";
@@ -11,7 +12,7 @@ import { useGetReviewCount } from "@/shared/api/generated/outreach/outreach";
 import { useGetSourcingBadges } from "@/shared/api/generated/sourcing/sourcing";
 import { cn } from "@/shared/lib/cn";
 import { useCan, useMe } from "@/shared/session/me";
-import { isMirrored, setWorkingIn, useWorkingIn, workspaceOfPath } from "@/shared/session/workspace";
+import { isMirrored, setHomeWorkspace, setWorkingIn, useWorkingIn, workingIn, workspaceOfPath } from "@/shared/session/workspace";
 import { Button, Kbd, Tooltip } from "@/shared/ui";
 import { AccountMenu } from "./AccountMenu";
 import { BeaconWordmark } from "./BeaconWordmark";
@@ -110,7 +111,14 @@ export function Sidebar({ collapsed = false, onToggleCollapsed, onOpenSearch, on
   // What "Do now" lists (due by tonight, up to a week late), not every open task: a number worth acting on.
   const review = useGetReviewCount({ tz: Intl.DateTimeFormat().resolvedOptions().timeZone }, { query: { refetchInterval: 60_000 } });
   const cycle = useGetDealCycleCount({ query: { refetchInterval: 60_000 } });
-  const workspace = useWorkingIn(me?.home_workspace === "partner" ? "partner" : "sales");
+  const home = me?.home_workspace === "partner" ? "partner" : "sales";
+  const workspace = useWorkingIn(home);
+  const queryClient = useQueryClient();
+  // The bell and Inbox ask for the workspace shown here. On a fresh load of a shared page that's the person's home one, known once they load.
+  useLayoutEffect(() => {
+    setHomeWorkspace(home);
+    if (me && workingIn() === null && home === "partner") void queryClient.invalidateQueries({ predicate: (query) => String(query.queryKey[0]).startsWith("/api/v2/inbox") });
+  }, [home, me, queryClient]);
   // A sales page with no partner version yet (Prospects, say) is Sales, so the menu says so.
   useLayoutEffect(() => {
     if (workspaceOfPath(pathname) === "sales" && !isMirrored(pathname)) setWorkingIn("sales");
