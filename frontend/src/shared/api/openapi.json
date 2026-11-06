@@ -61382,6 +61382,7 @@
             "required": false,
             "schema": {
               "default": [],
+              "description": "Partnerships only: deals whose partner has any of these partner types.",
               "items": {
                 "type": "string"
               },
@@ -61396,6 +61397,7 @@
             "required": false,
             "schema": {
               "default": [],
+              "description": "Partnerships only: deals whose partner works with any of these platforms.",
               "items": {
                 "type": "string"
               },
@@ -61410,6 +61412,7 @@
             "required": false,
             "schema": {
               "default": [],
+              "description": "Partnerships only: deals whose partner is in any of these tiers.",
               "items": {
                 "type": "string"
               },
