@@ -14,10 +14,11 @@ from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.context import service as context_service
 from gtm.modules.linkedin_send import settings as linkedin_settings, states as linkedin_states, views as linkedin_views
 from gtm.modules.linkedin_send import verify as linkedin_verify
-from gtm.modules.outreach import campaign, capacity, delivery, draft_check, fit_hold, meeting_note, own_mailbox, pauses, replies
+from gtm.modules.outreach import campaign, capacity, delivery, draft_check, fit_hold, holds, meeting_note, own_mailbox, pauses, replies
 from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord
+from gtm.modules.outreach.hold_schemas import AccountHoldView
 from gtm.modules.outreach.schemas import DraftAccount, DraftCard, DraftContact, DraftDetail, MessageCheck, ReviewPage, SendingFrom, WaitingHeld
-from gtm.modules.outreach.vocabulary import CHANNEL_LABELS, EMAIL_CHANNELS, LINKEDIN_CHANNELS, OPEN_DRAFT, REPLY_CHANNELS, REPLY_KEY, SHOWN_UPCOMING, WRITTEN_CHANNELS
+from gtm.modules.outreach.vocabulary import CHANNEL_LABELS, EMAIL_CHANNELS, LINKEDIN_CHANNELS, OPEN_DRAFT, PAUSE_REASONS, REPLY_CHANNELS, REPLY_KEY, SHOWN_UPCOMING, WRITTEN_CHANNELS
 from gtm.modules.prospect_runs import email_views
 from gtm.modules.prospect_runs.email_schemas import EmailCheck
 from gtm.modules.prospects.models import ProspectRecord
@@ -125,6 +126,13 @@ def rep_for(actor: Actor, rep_id: uuid.UUID | None) -> uuid.UUID:
     return actor.user_id
 
 
+async def held_accounts(session: AsyncSession, rep: uuid.UUID, now: datetime) -> list[AccountHoldView]:
+    return [
+        AccountHoldView(id=hold.id, company_id=hold.company_id, company_name=name, reason=hold.reason, reason_label=PAUSE_REASONS.get(hold.reason, hold.reason), comment=hold.comment, resume_on=hold.resume_on, created_at=hold.created_at, review_status=hold.review_status)
+        for hold, name in await holds.open_for(session, rep, now.date())
+    ]
+
+
 async def build(session: AsyncSession, actor: Actor, rep_id: uuid.UUID | None, tz_name: str | None, now: datetime) -> ReviewPage:
     rep = rep_for(actor, rep_id)
     person = await session.get(UserRecord, rep)
@@ -179,7 +187,7 @@ async def build(session: AsyncSession, actor: Actor, rep_id: uuid.UUID | None, t
     able = await capacity.daily_capacity(session, rep, conf, now)
     starts, starts_waiting = await campaign.starts_for(session, actor, rep)
     return ReviewPage(
-        paused=await pauses.open_for_rep(session, rep), reply_decisions=await replies.for_rep(session, rep),
+        paused=await pauses.open_for_rep(session, rep), holds=await held_accounts(session, rep, now), reply_decisions=await replies.for_rep(session, rep),
         rep=PersonRef(id=person.id, name=person.name), can_choose_rep=actor.is_admin, starts=starts, starts_waiting=starts_waiting, finished=await campaign.finished_for(session, rep), replies=groups["replies"], due_today=groups["due_today"], overdue=groups["overdue"],
         approved=groups["approved"], upcoming=groups["upcoming"][:SHOWN_UPCOMING], sent_today=[_card(row, totals, sends, None, going, None, running) for row in sent], waiting_for_watchtower=groups["watchtower"], needs_you=groups["needs_you"], watchtower_on=await linkedin_settings.sending_on(session, rep), verify_mark_sent=await linkedin_verify.is_on(session), waiting_for_room=waiting, waiting_held=waiting_held, inbox_note=None if able else "None of these inboxes can send today, so emails and new campaigns wait. Connect one or check its warm-up in Settings → My outreach inboxes.",
     )  # fmt: skip

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { pauseForReview, resumeCampaign } from "@/shared/api/generated/outreach/outreach";
 import type { PauseBody, PauseBodyReason } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
+import { RepNotAFitDialog } from "@/features/accounts/RepNotAFitDialog";
 import { Button, Dialog, Field, Input, Select, Textarea, toast } from "@/shared/ui";
 
 const REASONS: { value: PauseBodyReason; label: string }[] = [
@@ -42,9 +43,11 @@ export function PauseCampaignDialog({ target, scope: initialScope = "person", on
   const [comment, setComment] = useState("");
   const [resumeOn, setResumeOn] = useState("");
   const [busy, setBusy] = useState(false);
+  const [notFit, setNotFit] = useState(false);
   const left = MIN_COMMENT - comment.trim().length;
   const whole = "companyId" in target || "companyIds" in target || scope === "account";
   const name = scope === "account" && account ? account.name : target.name;
+  const single = "companyId" in target ? { id: target.companyId, name: target.name } : scope === "account" && account ? account : null;
   const submit = async () => {
     if (!reason) return;
     const body: PauseBody = { reason, comment: comment.trim(), ...(resumeOn ? { resume_on: resumeOn } : {}) };
@@ -55,7 +58,10 @@ export function PauseCampaignDialog({ target, scope: initialScope = "person", on
       const paused = result.paused === 1 ? "1 campaign paused" : `${result.paused} campaigns paused`;
       const where = result.accounts > 1 ? ` at ${result.accounts} accounts` : "";
       const left = result.skipped.length ? `. ${result.skipped.length} left as they were.` : "";
-      toast.success(`${paused}${where}${left}`, { description: result.review_status === "pending" ? "It goes to Annie to review. Nothing goes meanwhile." : undefined });
+      // Nothing was running there: the account is held for them instead, so nothing new starts or is written for it.
+      const held = result.held ? `${result.held === 1 ? "1 account" : `${result.held} accounts`} on hold${result.paused ? `, ${paused}` : ""}` : paused;
+      const why = result.held ? "No campaign was running, so nothing new starts for it until you resume. " : "";
+      toast.success(`${result.held ? held : paused}${where}${left}`, { description: `${why}${result.review_status === "pending" ? "It goes to Annie to review. Nothing goes meanwhile." : ""}`.trim() || undefined });
       onDone(reason);
     } catch (error) {
       toast.error(isApiError(error) ? error.message : "That didn't pause");
@@ -99,6 +105,15 @@ export function PauseCampaignDialog({ target, scope: initialScope = "person", on
             ))}
           </Select>
         </Field>
+        {/* If the real reason is that they aren't a fit, say so on the account instead (6 Nov 2026). */}
+        {single ? (
+          <p className="text-xs text-fg-muted">
+            Not a fit for us? Marking the account not a fit is the better action.{" "}
+            <button type="button" className="font-medium text-accent hover:underline" onClick={() => setNotFit(true)}>
+              Mark not a fit
+            </button>
+          </p>
+        ) : null}
         <Field label="What happened" hint={left > 0 ? `${left} more ${left === 1 ? "character" : "characters"}` : undefined}>
           <Textarea data-tour="pause-comment" rows={3} value={comment} onChange={(event) => setComment(event.target.value)} />
         </Field>
@@ -106,6 +121,16 @@ export function PauseCampaignDialog({ target, scope: initialScope = "person", on
           <Input type="date" value={resumeOn} onChange={(event) => setResumeOn(event.target.value)} />
         </Field>
       </div>
+      {notFit && single ? (
+        <RepNotAFitDialog
+          account={single}
+          onClose={() => setNotFit(false)}
+          onDone={() => {
+            setNotFit(false);
+            onClose();
+          }}
+        />
+      ) : null}
     </Dialog>
   );
 }

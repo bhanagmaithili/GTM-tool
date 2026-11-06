@@ -6,6 +6,7 @@
  */
 import type { DraftCard } from './draftCard';
 import type { FinishedCampaign } from './finishedCampaign';
+import type { AccountHoldView } from './accountHoldView';
 import type { ReviewPageInboxNote } from './reviewPageInboxNote';
 import type { PauseView } from './pauseView';
 import type { PersonRef } from './personRef';
@@ -18,6 +19,8 @@ export interface ReviewPage {
   can_choose_rep: boolean;
   due_today: DraftCard[];
   finished: FinishedCampaign[];
+  /** Accounts the rep holds because no campaign was running there: nothing new starts for them until the resume date or they resume. */
+  holds?: AccountHoldView[];
   /** Why this rep's campaign email can't go, when none of their inboxes can send. */
   inbox_note?: ReviewPageInboxNote;
   /** Approved steps that can't go without the rep: Retry, Do it by hand or Skip. */

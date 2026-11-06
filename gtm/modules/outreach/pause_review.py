@@ -12,8 +12,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.inbox.service import NOTIFICATIONS
-from gtm.modules.outreach import pauses, system_tasks
-from gtm.modules.outreach.pause_models import CampaignPauseRecord
+from gtm.modules.outreach import holds, pauses, system_tasks
+from gtm.modules.outreach.pause_models import AccountHoldRecord, CampaignPauseRecord
 from gtm.modules.outreach.pause_review_schemas import PausedPerson, PauseReviewBody, PauseReviewResult, PauseSkipped, PauseToReview
 from gtm.modules.outreach.vocabulary import PAUSE_REASONS
 from gtm.modules.prospects.models import ProspectRecord
@@ -36,7 +36,7 @@ def _reviewer(actor: Actor) -> None:
 
 async def pause(session: AsyncSession, actor: Actor, body: PauseReviewBody, now: datetime) -> PauseReviewResult:
     """One rep's Pause: this prospect's campaign, or every open campaign at one or several accounts. One item to review."""
-    batch_id, skipped, paused = uuid.uuid4(), [], 0
+    batch_id, skipped, paused, held = uuid.uuid4(), [], 0, 0
     if body.scope == "account":
         if not body.company_ids:
             raise Unprocessable("Pick at least one account.")
@@ -46,8 +46,16 @@ async def pause(session: AsyncSession, actor: Actor, body: PauseReviewBody, now:
                 continue
             done = await pauses.pause_at(session, actor, company_id, body, now, batch_id=batch_id)
             paused += done.paused
-            if not done.paused:
+            if done.paused:
+                continue
+            if done.skipped:  # Campaigns are running there, but none that this rep may pause.
                 skipped.append(PauseSkipped(company_id=company_id, why="No running campaign there that you can pause."))
+                continue
+            # Nothing is running there: the account is held for this rep instead (6 Nov 2026). Annie reviews it like any pause.
+            if await holds.place(session, actor, company_id, body, now, review=pauses.review_of(actor), batch_id=batch_id) is not None:
+                held += 1
+            else:
+                skipped.append(PauseSkipped(company_id=company_id, why="You already have this account on hold."))
     else:
         if not body.enrollment_ids:
             raise Unprocessable("Pick the campaign to pause.")
@@ -59,11 +67,11 @@ async def pause(session: AsyncSession, actor: Actor, body: PauseReviewBody, now:
                 continue
             await pauses.pause_enrollment(session, actor, enrollment, body, now, review=True, batch_id=batch_id)
             paused += 1
-    if not paused:  # Nothing was written.
+    if not paused and not held:  # Nothing was written.
         raise Unprocessable(skipped[0].why if skipped else "Nothing to pause.")
     await session.commit()
     accounts = len(body.company_ids) - sum(1 for item in skipped if item.company_id) if body.scope == "account" else 0
-    return PauseReviewResult(batch_id=batch_id, review_status=pauses.review_of(actor), paused=paused, accounts=accounts, skipped=skipped)
+    return PauseReviewResult(batch_id=batch_id, review_status=pauses.review_of(actor), paused=paused, accounts=accounts, held=held, skipped=skipped)
 
 
 async def to_review(session: AsyncSession, actor: Actor) -> list[PauseToReview]:
@@ -89,20 +97,36 @@ async def to_review(session: AsyncSession, actor: Actor) -> list[PauseToReview]:
         if row.account and row.account not in item.accounts:
             item.accounts.append(row.account)
         item.people.append(PausedPerson(pause_id=pause.id, contact_id=pause.contact_id, name=f"{row.first_name or ''} {row.last_name or ''}".strip(), campaign=row.campaign))
+    # A hold has no campaign or person to list: it is the account, for that rep.
+    for hold, account, rep in (await session.execute(
+        select(AccountHoldRecord, AccountRecord.name, UserRecord.name).join(AccountRecord, AccountRecord.id == AccountHoldRecord.company_id).outerjoin(UserRecord, UserRecord.id == AccountHoldRecord.rep_user_id)
+        .where(AccountHoldRecord.review_status == PENDING).order_by(AccountHoldRecord.created_at)
+    )).all():  # fmt: skip
+        key = hold.batch_id or hold.id
+        item = items.get(key) or items.setdefault(key, PauseToReview(
+            batch_id=key, scope="account", rep_id=hold.rep_user_id, rep_name=rep, reason=hold.reason, reason_label=PAUSE_REASONS.get(hold.reason, hold.reason), comment=hold.comment,
+            resume_on=hold.resume_on.isoformat() if hold.resume_on else None, created_at=hold.created_at, accounts=[], people=[],
+        ))  # fmt: skip
+        if account not in item.accounts:
+            item.accounts.append(account)
     return list(items.values())
+
+
+async def _holds_of(session: AsyncSession, batch_id: uuid.UUID) -> list[AccountHoldRecord]:
+    return list((await session.scalars(select(AccountHoldRecord).where((AccountHoldRecord.batch_id == batch_id) | (AccountHoldRecord.id == batch_id), AccountHoldRecord.review_status == PENDING).with_for_update())).all())
 
 
 async def _batch(session: AsyncSession, actor: Actor, batch_id: uuid.UUID) -> list[CampaignPauseRecord]:
     _reviewer(actor)
     rows = list((await session.scalars(select(_p).where((_p.batch_id == batch_id) | (_p.id == batch_id), _p.review_status == PENDING).with_for_update())).all())
-    if not rows:
+    if not rows and not await _holds_of(session, batch_id):
         raise NotFound("That pause isn't waiting for review any more.")
     return rows
 
 
 async def approve(session: AsyncSession, actor: Actor, batch_id: uuid.UUID, note: str | None, now: datetime) -> None:
     """It stays paused, as the rep asked. A resume date still brings it back to them."""
-    for row in await _batch(session, actor, batch_id):
+    for row in [*await _batch(session, actor, batch_id), *await _holds_of(session, batch_id)]:
         row.review_status, row.reviewed_by, row.reviewed_at, row.review_note = APPROVED, actor.user_id, now, (note or "").strip() or None
     await session.commit()
 
@@ -112,6 +136,11 @@ async def send_back(session: AsyncSession, actor: Actor, batch_id: uuid.UUID, no
     rows = await _batch(session, actor, batch_id)
     words = (note or "").strip()
     conf = await engine.settings(session)
+    # A hold is lifted: the rep can start campaigns there again.
+    lifted = await _holds_of(session, batch_id)
+    for hold in lifted:
+        hold.review_status, hold.reviewed_by, hold.reviewed_at, hold.review_note = SENT_BACK, actor.user_id, now, words or None
+        hold.resumed_at, hold.resumed_by, hold.resume_comment = now, actor.user_id, f"Sent back by {actor.name}" + (f": {words}" if words else "")
     for row in rows:
         row.review_status, row.reviewed_by, row.reviewed_at, row.review_note = SENT_BACK, actor.user_id, now, words or None
         enrollment = await session.get(EnrollmentRecord, row.enrollment_id)
@@ -121,9 +150,9 @@ async def send_back(session: AsyncSession, actor: Actor, batch_id: uuid.UUID, no
             if enrollment.status == "active":
                 await pauses.write_again(session, enrollment.id, now)
             await system_tasks.close(session, now=now, status="dismissed", system_key=f"campaign_resume:{row.id}")
-    first = rows[0]
+    first = rows[0] if rows else lifted[0]
     if first.rep_user_id and first.rep_user_id != actor.user_id:
-        who = ", ".join(sorted({name for name in (await session.scalars(select(ProspectRecord.first_name).where(ProspectRecord.id.in_({row.contact_id for row in rows})))).all() if name})) or "a campaign"
+        who = ", ".join(sorted({name for name in (await session.scalars(select(ProspectRecord.first_name).where(ProspectRecord.id.in_({row.contact_id for row in rows})))).all() if name})) or ("a campaign" if rows else "an account")
         await session.execute(NOTIFICATIONS.insert().values(
             id=uuid.uuid4(), user_id=first.rep_user_id, type=BELL_KIND, title=f"{actor.name.split(' ')[0]} pushed something back to you",
             body=f"Your pause for {who} was sent back, so the campaign carries on. {words}".strip(), action_payload={"url": "/review-send", "batch_id": str(first.batch_id or first.id)}, created_at=now, updated_at=now,

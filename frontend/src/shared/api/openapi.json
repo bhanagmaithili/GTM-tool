@@ -1019,6 +1019,77 @@
         "title": "AccountExport",
         "type": "object"
       },
+      "AccountHoldView": {
+        "description": "An account the rep is holding because no campaign was running there.",
+        "properties": {
+          "comment": {
+            "title": "Comment",
+            "type": "string"
+          },
+          "company_id": {
+            "format": "uuid",
+            "title": "Company Id",
+            "type": "string"
+          },
+          "company_name": {
+            "title": "Company Name",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "reason_label": {
+            "title": "Reason Label",
+            "type": "string"
+          },
+          "resume_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resume On"
+          },
+          "review_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Status"
+          }
+        },
+        "required": [
+          "id",
+          "company_id",
+          "company_name",
+          "reason",
+          "reason_label",
+          "comment",
+          "resume_on",
+          "created_at"
+        ],
+        "title": "AccountHoldView",
+        "type": "object"
+      },
       "AccountIds": {
         "properties": {
           "ids": {
@@ -32872,6 +32943,12 @@
             "title": "Batch Id",
             "type": "string"
           },
+          "held": {
+            "default": 0,
+            "description": "Accounts with no running campaign, held for the rep instead: nothing new starts or is written for them until the resume date or they resume.",
+            "title": "Held",
+            "type": "integer"
+          },
           "paused": {
             "title": "Paused",
             "type": "integer"
@@ -42241,6 +42318,14 @@
               "$ref": "#/components/schemas/FinishedCampaign"
             },
             "title": "Finished",
+            "type": "array"
+          },
+          "holds": {
+            "description": "Accounts the rep holds because no campaign was running there: nothing new starts for them until the resume date or they resume.",
+            "items": {
+              "$ref": "#/components/schemas/AccountHoldView"
+            },
+            "title": "Holds",
             "type": "array"
           },
           "inbox_note": {
@@ -71140,6 +71225,53 @@
           }
         },
         "summary": "Decide Finished Campaign",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/holds/{hold_id}/resume": {
+      "post": {
+        "description": "The rep (or an admin) lifts an account hold: they can start campaigns there again.",
+        "operationId": "resume_account_hold",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hold_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Hold Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResumeBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Resume Account Hold",
         "tags": [
           "outreach"
         ]

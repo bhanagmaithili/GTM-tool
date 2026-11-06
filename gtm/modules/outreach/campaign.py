@@ -16,6 +16,7 @@ from gtm.modules.outreach.vocabulary import FINISHED_ACTION, REENROLL_AFTER_DAYS
 from gtm.modules.prospects.ceo import is_ceo
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences import engine, enroll, rules
+from gtm.modules.sequences import holds as account_holds
 from gtm.modules.sequences.models import EnrollmentRecord, SequenceRecord
 from gtm.modules.sequences.schemas import EnrollIn
 from gtm.modules.sequences.vocabulary import OPEN_ENROLLMENT
@@ -165,10 +166,13 @@ async def release_queued(session: AsyncSession, now: datetime) -> int:
     # A Not a fit account or a rejected person waits, and its slot goes to the next: starting it would only make held steps.
     # It's never ended for the rep, and it starts as usual once that's undone (fit_hold).
     held = await fit_hold.notes_for(session, [enrollment.id for enrollment in rows])
+    # An account a rep has put on hold keeps their queued people waiting too (outreach/holds.py).
+    company_of = dict((await session.execute(select(_p.id, _p.company_id).where(_p.id.in_({enrollment.contact_id for enrollment in rows})))).tuples().all())
+    on_hold = await account_holds.active(session, set(company_of.values()), now.date())
     released = 0
     full: set[uuid.UUID | None] = set()
     for enrollment in rows:
-        if enrollment.sender_id in full or enrollment.id in held:
+        if enrollment.sender_id in full or enrollment.id in held or (company_of.get(enrollment.contact_id), enrollment.sender_id) in on_hold:
             continue
         if enrollment.sender_id is None or await capacity.room_today(session, enrollment.sender_id, conf, now) <= 0:
             full.add(enrollment.sender_id)

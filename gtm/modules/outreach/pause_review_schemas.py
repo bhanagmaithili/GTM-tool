@@ -29,6 +29,7 @@ class PauseReviewResult(BaseModel):
     review_status: str = Field(description="pending, or approved when an admin or the Head of Sales paused it themselves.")
     paused: int
     accounts: int
+    held: int = Field(0, description="Accounts with no running campaign, held for the rep instead: nothing new starts or is written for them until the resume date or they resume.")
     skipped: list[PauseSkipped]
 
 

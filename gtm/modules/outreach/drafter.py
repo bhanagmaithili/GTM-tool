@@ -28,6 +28,7 @@ from gtm.modules.prospect_runs.vocabulary import SLOT as PROSPECT_SLOT
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sales_library import service as library
 from gtm.modules.sequences import engine, rules, timing
+from gtm.modules.sequences import holds as account_holds
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, SequenceRecord, StepRecord
 from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
 from gtm.modules.sourcing.vocabulary import ACTIVE_RUN_STATES
@@ -97,13 +98,15 @@ async def plan(session: AsyncSession, now: datetime, *, allowed: bool) -> int:
         .order_by(due)
     )).all()  # fmt: skip
     waiting = await _companies_being_rechecked(session)
+    # Nothing is written for an account its rep has put on hold (outreach/holds.py).
+    on_hold = await account_holds.active(session, {draft.account_company_id for draft, _ in rows}, now.date())
     # Emailed lately, by an earlier campaign: nothing new is written for them before this date (spec 31.6), unless someone added them to this one anyway.
     cooling = set((await session.scalars(select(ProspectRecord.id).where(ProspectRecord.cooldown_until > now.date()))).all())
     let_past = await rules.let_past(session, [draft.enrollment_id for draft, _ in rows if draft.contact_id in cooling], rules.COOLDOWN)
     # A batch is one rep's drafts in one workspace, written by that workspace's agent.
     by_rep: dict[tuple[str, uuid.UUID | None], list[OutreachDraftRecord]] = {}
     for draft, sender in rows:
-        if str(draft.account_company_id) not in waiting and (draft.contact_id not in cooling or draft.enrollment_id in let_past):
+        if str(draft.account_company_id) not in waiting and (draft.account_company_id, sender) not in on_hold and (draft.contact_id not in cooling or draft.enrollment_id in let_past):
             by_rep.setdefault((draft.workspace, sender), []).append(draft)
     planned = 0
     for (name, rep_id), drafts in by_rep.items():

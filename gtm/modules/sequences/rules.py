@@ -24,7 +24,7 @@ from gtm.modules.prospect_runs import email_doubts
 from gtm.modules.prospects.ceo import NOT_BY_ITSELF, is_ceo
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.prospects.persona import is_finance_title
-from gtm.modules.sequences import stops, touches
+from gtm.modules.sequences import holds as account_holds, stops, touches
 from gtm.modules.sequences.owners import NOBODY, Owners, may_enroll, may_override, owners_here, owners_of, partner_owners, sender_for  # noqa: F401  (they lived here)
 from gtm.modules.sequences.models import EnrollmentRecord, SequenceRecord
 from gtm.modules.sequences.vocabulary import OPEN_ENROLLMENT, outreach_settings
@@ -230,6 +230,8 @@ async def checks(session: AsyncSession, *, actor_id: uuid.UUID, is_admin: bool, 
     )).all():  # fmt: skip
         busy.setdefault(row.contact_id, []).append(row)
     here = workspace.current(session)
+    # An account a rep has put on hold (outreach/holds.py): nothing new is started for them from that account until they resume.
+    on_hold = await account_holds.active(session, account_ids, datetime.utcnow().date())
     partners = await partner_owners(session, account_ids) if here == workspace.PARTNER else {}
     closed = await stages.closed_in_either(session)
     open_deals = (await session.execute(
@@ -288,6 +290,8 @@ async def checks(session: AsyncSession, *, actor_id: uuid.UUID, is_admin: bool, 
             reason = "Only their AE or SDR, or an admin, can add them."
         elif held := next((row for row in busy.get(prospect_id, []) if row.workspace != here or row.sender_id == sender), None):
             reason = held_by(held, here, actor_id)
+        elif (hold := on_hold.get((contact.company_id, sender))) is not None:
+            reason = account_holds.words(hold, account.name if account is not None else None)
         elif stop and not (let_stop and stop in stops.LET_PAST):
             reason = stops.REASONS[stop]
         elif lasting := never(contact, account):

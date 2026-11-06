@@ -9,6 +9,8 @@ import type { PauseSkipped } from './pauseSkipped';
 export interface PauseReviewResult {
   accounts: number;
   batch_id: string;
+  /** Accounts with no running campaign, held for the rep instead: nothing new starts or is written for them until the resume date or they resume. */
+  held?: number;
   paused: number;
   /** pending, or approved when an admin or the Head of Sales paused it themselves. */
   review_status: string;

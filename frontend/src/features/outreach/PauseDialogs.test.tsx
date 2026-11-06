@@ -48,6 +48,26 @@ describe("Pausing a campaign", () => {
     await waitFor(() => expect(api.pause).toHaveBeenCalledWith({ reason: "account_on_hold", comment: WHY, scope: "account", company_ids: ["c1"] }));
   });
 
+  it("holds an account when nothing is running there, and says so", async () => {
+    api.pause.mockResolvedValue({ batch_id: "b1", review_status: "pending", paused: 0, held: 1, accounts: 1, skipped: [] });
+    const done = vi.fn();
+    render(<PauseCampaignDialog target={{ companyId: "c1", name: "Acme" }} onClose={vi.fn()} onDone={done} />);
+    fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "account_on_hold" } });
+    fireEvent.change(screen.getByLabelText("What happened"), { target: { value: WHY } });
+    fireEvent.click(screen.getByRole("button", { name: "Pause all" }));
+
+    await waitFor(() => expect(done).toHaveBeenCalledWith("account_on_hold"));
+    expect(api.pause).toHaveBeenCalledWith(expect.objectContaining({ scope: "account", company_ids: ["c1"] }));
+  });
+
+  it("offers Mark not a fit on a whole account, and not on one person's campaign", () => {
+    const { unmount } = render(<PauseCampaignDialog target={{ companyId: "c1", name: "Acme" }} onClose={vi.fn()} onDone={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "Mark not a fit" })).toBeInTheDocument();
+    unmount();
+    render(<PauseCampaignDialog target={{ enrollmentId: "e1", name: "Dana" }} onClose={vi.fn()} onDone={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: "Mark not a fit" })).toBeNull();
+  });
+
   it("from a card, pauses this prospect or, if chosen, the whole account, and goes to review", async () => {
     render(<PauseCampaignDialog target={{ enrollmentId: "e1", name: "Dana", account: { id: "a1", name: "Acme" } }} onClose={vi.fn()} onDone={vi.fn()} />);
     expect((screen.getByLabelText("Pause for") as HTMLSelectElement).value).toBe("person");

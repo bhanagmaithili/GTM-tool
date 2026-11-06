@@ -1,0 +1,44 @@
+{
+  "id": "rep-account-hold",
+  "title": "Pause account, even with nothing running",
+  "personas": [
+    "ae",
+    "sdr"
+  ],
+  "feature": "review_send",
+  "spec_sections": [
+    "6 Nov"
+  ],
+  "release": "v4.55-acct-hold",
+  "version": "v4.55-acct-hold",
+  "duration_min": 2,
+  "sandbox": "linkedin_verify_v1",
+  "routes": [
+    "/review-send"
+  ],
+  "summary": "Pause account holds an account for you when no campaign is running there, until the resume date or until you resume it.",
+  "learned": [
+    "What a hold stops",
+    "How to resume it",
+    "When Mark not a fit is the better action"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/review-send",
+      "target": "review-needs-you",
+      "text": "Pause account used to refuse when no campaign was running at the account. Now it puts the account on hold for you: nothing new starts for it, no one is added to a campaign of yours, and no draft is written.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "It ends on the resume date you pick, or when you press Resume under Accounts on hold. Annie reviews it like any pause, and if she sends it back the hold is lifted.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "text": "If the real reason is that they aren't a fit, use Mark not a fit in the same window instead: it sets the account aside for everyone, not just for you.",
+      "action": "next"
+    }
+  ]
+}

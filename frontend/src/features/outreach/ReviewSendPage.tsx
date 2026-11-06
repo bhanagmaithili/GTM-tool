@@ -17,6 +17,7 @@ import { formatNumber } from "@/shared/lib/format";
 import { Button, EmptyState, ErrorState, IconMark, Page, PageHeader, Segmented, Select, Skeleton, Tag, toast } from "@/shared/ui";
 import { CampaignStarts, FinishedCampaigns } from "./CampaignStarts";
 import { DraftRow } from "./DraftRow";
+import { AccountHolds } from "./AccountHolds";
 import { PausedCampaigns } from "./PausedCampaigns";
 import { ReplyDecisions } from "./ReplyDecisions";
 import { clockLine, reviewPollInterval } from "./linkedinProgress";
@@ -222,6 +223,7 @@ export default function ReviewSendPage() {
             <ReplyDecisions decisions={data.reply_decisions} onChanged={refresh} />
             <CampaignStarts starts={data.starts} waiting={data.starts_waiting} onChanged={refresh} />
             <PausedCampaigns paused={data.paused} onChanged={refresh} />
+            <AccountHolds holds={data.holds ?? []} onChanged={refresh} />
             {data.waiting_for_room ? <p className="text-xs text-fg-muted">{formatNumber(data.waiting_for_room)} waiting for room in your day. They start on their own as your inboxes free up.</p> : null}
             <WaitingHeldList held={data.waiting_held} />
             {through && done.size ? (

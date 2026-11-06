@@ -7,6 +7,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field, field_validator
 
 from gtm.modules.outreach.alias_schemas import FromChoice
+from gtm.modules.outreach.hold_schemas import AccountHoldView, PauseAllResult  # noqa: F401  PauseAllResult stays importable from here
 from gtm.modules.outreach.meeting_note import MeetingNote
 from gtm.modules.outreach.start_schemas import FinishedChoice, StartCampaign, StartResult  # noqa: F401  kept importable from here
 from gtm.modules.prospect_runs.email_schemas import EmailCheck
@@ -231,11 +232,6 @@ class PauseView(BaseModel):
     review_note: str | None = None
 
 
-class PauseAllResult(BaseModel):
-    paused: int
-    skipped: int
-
-
 class ReplyDecision(BaseModel):
     """Someone replied, and the rep decides what happens to their campaign (spec 24.2)."""
 
@@ -270,6 +266,7 @@ class ReviewPage(BaseModel):
     rep: PersonRef
     can_choose_rep: bool
     paused: list[PauseView]
+    holds: list[AccountHoldView] = Field(default_factory=list, description="Accounts the rep holds because no campaign was running there: nothing new starts for them until the resume date or they resume.")
     reply_decisions: list[ReplyDecision]
     starts: list[CampaignStart]
     starts_waiting: int = Field(0, description="Accounts just assigned whose start card is hidden because nobody there is ready yet: prospecting may still be finding them.")

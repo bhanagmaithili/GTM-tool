@@ -1935,6 +1935,79 @@ export const useDecideFinishedCampaign = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * The rep (or an admin) lifts an account hold: they can start campaigns there again.
+ * @summary Resume Account Hold
+ */
+export const getResumeAccountHoldUrl = (holdId: string,) => {
+
+
+  
+
+  return `/api/v2/outreach/holds/${holdId}/resume`
+}
+
+export const resumeAccountHold = async (holdId: string,
+    resumeBody: ResumeBody, options?: RequestInit): Promise<void> => {
+  
+  return apiFetch<void>(getResumeAccountHoldUrl(holdId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      resumeBody,)
+  }
+);}
+
+
+
+
+export const getResumeAccountHoldMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resumeAccountHold>>, TError,{holdId: string;data: ResumeBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof resumeAccountHold>>, TError,{holdId: string;data: ResumeBody}, TContext> => {
+
+const mutationKey = ['resumeAccountHold'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof resumeAccountHold>>, {holdId: string;data: ResumeBody}> = (props) => {
+          const {holdId,data} = props ?? {};
+
+          return  resumeAccountHold(holdId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ResumeAccountHoldMutationResult = NonNullable<Awaited<ReturnType<typeof resumeAccountHold>>>
+    export type ResumeAccountHoldMutationBody = ResumeBody
+    export type ResumeAccountHoldMutationError = HTTPValidationError
+
+    /**
+ * @summary Resume Account Hold
+ */
+export const useResumeAccountHold = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resumeAccountHold>>, TError,{holdId: string;data: ResumeBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof resumeAccountHold>>,
+        TError,
+        {holdId: string;data: ResumeBody},
+        TContext
+      > => {
+
+      const mutationOptions = getResumeAccountHoldMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * Yours, or for an admin, everyone's.
  * @summary Get Outreach Inboxes
  */

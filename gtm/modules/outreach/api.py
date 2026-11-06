@@ -6,12 +6,12 @@ import uuid
 from pydantic import BaseModel, Field
 from fastapi import APIRouter, status
 
-from gtm.modules.outreach import actions, campaign, draft_check, draft_now, from_choice, linkedin_address, own_mailbox, page, replies, send_back, tone_read
+from gtm.modules.outreach import actions, campaign, draft_check, draft_now, from_choice, holds, linkedin_address, own_mailbox, page, replies, send_back, tone_read
 from gtm.modules.outreach.alias_schemas import FromChange
 from gtm.modules.outreach import settings as outreach_settings_module
 from gtm.modules.outreach.settings_change import OutreachSettingsChange
 from gtm.modules.outreach.schemas import (
-    BulkApprove, BulkResult, DraftCard, DraftDetail, DraftEdit, DraftNow, FinishedChoice, MessageCheck, MessageToCheck, ToneReadResult, ReplyChoice, OutreachSettingsView, ManualSend, RegenerateDraft, ReviewCount, ReviewPage, SendBackResult, StartCampaign, StartResult,
+    BulkApprove, BulkResult, DraftCard, DraftDetail, DraftEdit, DraftNow, FinishedChoice, MessageCheck, MessageToCheck, ToneReadResult, ReplyChoice, OutreachSettingsView, ManualSend, RegenerateDraft, ResumeBody, ReviewCount, ReviewPage, SendBackResult, StartCampaign, StartResult,
 )  # fmt: skip
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.platform.auth import CurrentActor
@@ -112,6 +112,12 @@ async def discard_outreach_draft(draft_id: uuid.UUID, session: DbSession, actor:
 async def outreach_draft_linkedin_opened(draft_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> DraftCard:
     """The rep pressed Open link on a LinkedIn step: it's waiting for LinkedIn until Watchtower confirms it. Repeating it changes nothing."""
     return await actions.linkedin_opened(session, actor, draft_id, utc_now_naive())
+
+
+@router.post("/holds/{hold_id}/resume", status_code=status.HTTP_204_NO_CONTENT)
+async def resume_account_hold(hold_id: uuid.UUID, body: ResumeBody, session: DbSession, actor: CurrentActor) -> None:
+    """The rep (or an admin) lifts an account hold: they can start campaigns there again."""
+    await holds.resume(session, actor, hold_id, body.comment, utc_now_naive())
 
 
 class LinkedInAddress(BaseModel):
