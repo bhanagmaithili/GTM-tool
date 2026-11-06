@@ -11,6 +11,7 @@ from typing import Any
 
 from gtm.modules.assistant.handbook import HANDBOOK
 from gtm.modules.assistant.profiles import Profile, role_label
+from gtm.platform import workspace
 
 INSTRUCTIONS = """You are Zippy, the assistant inside Beacon's CRM. You work for Beacon's own sales and marketing team: SDRs who prospect \
 and book demos, AEs who run deals from demo to signature, the Head of Sales who runs pipeline and forecast, marketing, who bring in \
@@ -112,11 +113,19 @@ def system(company_context: str | None, team_brief: str | None = None, profile: 
     return blocks
 
 
+PARTNER_NOTE = (
+    "They're working in the Partnerships workspace: deals, tasks, meetings and My day here are the partner team's, and there's no Partnerships library of its own yet. "
+    "The team target is $1.18M new ARR from 32 deals, shown by get_attainment. Don't present Sales stages, quota or collateral as Partnerships'."
+)
+
+
 def note(*, name: str, role: str, now: datetime, tz: str, page: dict[str, Any] | None, playbook: str | None, standing: str | None = None) -> str:
     """The facts for this turn: when, who, where they stand (the first turn), where they are, and what the chosen starter asks for."""
     lines = [f"Now: {now.strftime('%A %d %B %Y, %H:%M')} ({tz}).", f"You're helping {name} ({role_label(role)})."]
     if standing:
         lines.append(standing)
+    if workspace.current() == workspace.PARTNER:
+        lines.append(PARTNER_NOTE)
     if page and page.get("type") == "call" and page.get("id"):
         lines.append(f"They're looking at a recorded call ({page.get('label') or 'a call'}), call id {page['id']}: \"this call\" means it; read it with get_call.")
     elif page and page.get("type") in PAGES and page.get("id"):

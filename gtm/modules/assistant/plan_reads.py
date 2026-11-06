@@ -2,6 +2,7 @@
 and first meetings still waiting on an AE's call. A person reads their own; admins and the Head of Sales read anyone's."""
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import Any
 
 from pydantic import BaseModel, Field
@@ -9,8 +10,10 @@ from sqlalchemy import func, select
 
 from gtm.modules.assistant.toolkit import Tool, ToolContext
 from gtm.modules.plan import attainment
+from gtm.modules.plan import partner_plan
 from gtm.modules.plan import service as plan_service
 from gtm.modules.plan.schemas import FirstMeeting, Measure
+from gtm.platform import workspace
 from gtm.platform.identity import UserRecord
 
 
@@ -71,7 +74,19 @@ class AttainmentParams(BaseModel):
     offset: int = Field(0, ge=-8, le=4, description="Fiscal quarters from this one: 0 this quarter, -1 last, 1 next.")
 
 
+async def _partner_attainment(ctx: ToolContext) -> dict[str, Any]:
+    plan = await partner_plan.partner_plan(ctx.session, datetime.now(UTC).date())
+    return {
+        "workspace": "Partnerships", "target_usd": float(plan.target_arr), "target_deals": plan.target_deals, "period": f"{plan.period_start} to {plan.period_end}",
+        "attained_usd": float(plan.attained_arr), "attained_deals": plan.attained_deals, "percent_of_target": round(plan.pct_arr * 100, 1),
+        "pace_usd_by_today": float(plan.pace_arr), "on_pace": plan.on_pace, "deals": [{"deal": d.name, "partner": d.partner, "stage": d.stage, "arr_usd": d.arr, "kind": d.kind} for d in plan.deals],
+        "how": "The Partnerships team target, shared by the team: new ARR from closed-won sales deals a partner sourced or co-sold, plus partner deals signed, enabled or active with a value.",
+    }
+
+
 async def get_attainment(ctx: ToolContext, p: AttainmentParams) -> dict[str, Any]:
+    if workspace.current(ctx.session) == workspace.PARTNER:
+        return await _partner_attainment(ctx) if ctx.actor.can("partner_workspace") else {"error": "Only the partnerships team reads the Partnerships target."}
     if not ctx.actor.can("view_team_scorecards"):
         return {"error": "Only admins and the Head of Sales read the team's attainment. get_plan has the person's own."}
     a = await attainment.report(ctx.session, p.offset)

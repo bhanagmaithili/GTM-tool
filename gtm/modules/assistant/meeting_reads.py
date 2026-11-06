@@ -22,6 +22,7 @@ from gtm.modules.mailboxes import privacy
 from gtm.modules.meetings import api as meetings_api
 from gtm.modules.meetings import notetaker, recordings, repo, work
 from gtm.modules.meetings.vocabulary import OUTCOMES
+from gtm.platform import workspace
 from gtm.platform.types import utc_now_naive
 
 m = repo.meetings
@@ -113,7 +114,8 @@ async def _search(ctx: ToolContext, p: FindMeetingsParams, mine: bool) -> list[A
     named = await _who(ctx, p)
     timing, order = _when(ctx, p)
     # Only the meetings the asker is in (gtm.modules.mailboxes.privacy).
-    filters = [*named, *timing, privacy.meetings_seen(m, await privacy.viewer(ctx.session, ctx.actor.user_id))]
+    # Each workspace's own meetings, as the Meetings page lists them (46.8).
+    filters = [*named, *timing, workspace.mine(m.c.workspace, ctx.session), privacy.meetings_seen(m, await privacy.viewer(ctx.session, ctx.actor.user_id))]
     if mine:
         filters.append(repo.mine(ctx.actor.user_id))
     if p.held_only:

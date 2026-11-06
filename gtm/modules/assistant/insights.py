@@ -15,7 +15,7 @@ from gtm.modules.myday import api as myday
 from gtm.modules.tasks import api as tasks
 from gtm.modules.team import api as team
 from gtm.modules.timeline import api as timeline
-from gtm.platform import knowledge
+from gtm.platform import knowledge, workspace
 from gtm.platform.errors import Forbidden
 
 
@@ -117,6 +117,8 @@ class LibraryParams(BaseModel):
 
 
 async def search_library(ctx: ToolContext, p: LibraryParams) -> Any:
+    if workspace.current(ctx.session) == workspace.PARTNER:
+        return {"items": [], "note": "Partnerships has no library of its own yet, and the Data room is Sales collateral. Say so, and don't offer Sales material as Partnerships'."}
     stage = (await lookup.stages(ctx.session, [p.stage]) or [None])[0] if p.stage else None
     items = await library.search(ctx.session, query=p.query, stage=stage, for_customer=p.for_customer, limit=p.limit)
     labels = {option.value: option.label for option in await library.categories(ctx.session)}
