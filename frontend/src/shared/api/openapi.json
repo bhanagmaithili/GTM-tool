@@ -25214,6 +25214,21 @@
         "title": "LinkInfo",
         "type": "object"
       },
+      "LinkedInAddress": {
+        "properties": {
+          "linkedin_url": {
+            "description": "Their public LinkedIn profile address, linkedin.com/in/<name>. Anything else is refused, and the rest is tidied.",
+            "maxLength": 500,
+            "title": "Linkedin Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "linkedin_url"
+        ],
+        "title": "LinkedInAddress",
+        "type": "object"
+      },
       "LinkedInSetup": {
         "properties": {
           "api_key": {
@@ -69638,6 +69653,60 @@
           }
         },
         "summary": "Choose Outreach Draft From",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/drafts/{draft_id}/linkedin-address": {
+      "post": {
+        "description": "A LinkedIn step whose prospect has no LinkedIn address: the rep who sends it (or an admin) adds it from the card, and Open link works from then on.",
+        "operationId": "outreach_draft_linkedin_address",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draft_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Draft Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkedInAddress"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftCard"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Outreach Draft Linkedin Address",
         "tags": [
           "outreach"
         ]

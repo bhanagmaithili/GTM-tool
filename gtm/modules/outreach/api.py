@@ -6,7 +6,7 @@ import uuid
 from pydantic import BaseModel, Field
 from fastapi import APIRouter, status
 
-from gtm.modules.outreach import actions, campaign, draft_check, draft_now, from_choice, own_mailbox, page, replies, send_back, tone_read
+from gtm.modules.outreach import actions, campaign, draft_check, draft_now, from_choice, linkedin_address, own_mailbox, page, replies, send_back, tone_read
 from gtm.modules.outreach.alias_schemas import FromChange
 from gtm.modules.outreach import settings as outreach_settings_module
 from gtm.modules.outreach.settings_change import OutreachSettingsChange
@@ -112,6 +112,16 @@ async def discard_outreach_draft(draft_id: uuid.UUID, session: DbSession, actor:
 async def outreach_draft_linkedin_opened(draft_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> DraftCard:
     """The rep pressed Open link on a LinkedIn step: it's waiting for LinkedIn until Watchtower confirms it. Repeating it changes nothing."""
     return await actions.linkedin_opened(session, actor, draft_id, utc_now_naive())
+
+
+class LinkedInAddress(BaseModel):
+    linkedin_url: str = Field(max_length=500, description="Their public LinkedIn profile address, linkedin.com/in/<name>. Anything else is refused, and the rest is tidied.")
+
+
+@router.post("/drafts/{draft_id}/linkedin-address", response_model=DraftCard)
+async def outreach_draft_linkedin_address(draft_id: uuid.UUID, body: LinkedInAddress, session: DbSession, actor: CurrentActor) -> DraftCard:
+    """A LinkedIn step whose prospect has no LinkedIn address: the rep who sends it (or an admin) adds it from the card, and Open link works from then on."""
+    return await linkedin_address.save(session, actor, draft_id, body.linkedin_url, utc_now_naive())
 
 
 @router.post("/drafts/{draft_id}/mark-connect-sent", status_code=status.HTTP_204_NO_CONTENT)

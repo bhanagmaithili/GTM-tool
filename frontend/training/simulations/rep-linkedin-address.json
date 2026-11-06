@@ -1,0 +1,50 @@
+{
+  "id": "rep-linkedin-address",
+  "title": "LinkedIn: add a missing address",
+  "personas": [
+    "ae",
+    "sdr"
+  ],
+  "feature": "review_send",
+  "spec_sections": [
+    "6 Nov"
+  ],
+  "release": "v4.54-li-address",
+  "version": "v4.54-li-address",
+  "duration_min": 2,
+  "sandbox": "linkedin_verify_v1",
+  "routes": [
+    "/review-send"
+  ],
+  "summary": "A LinkedIn step for someone with no LinkedIn address has Search web and a box to save the address, and Open link works afterwards.",
+  "learned": [
+    "What Search web does",
+    "How to save the address they find",
+    "Who can save it"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/review-send",
+      "target": "draft-row-0",
+      "text": "Open a LinkedIn step for someone with no LinkedIn address. Open link is greyed out, and the card has Search web and a LinkedIn address box.",
+      "action": "click"
+    },
+    {
+      "id": "s2",
+      "target": "draft-linkedin-address",
+      "text": "Search web copies their name, company and title and opens Google in a new tab. Paste it there, open their LinkedIn profile, and copy the address from the browser.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "text": "Paste the address into the LinkedIn address box and press Save. It has to be their own profile (linkedin.com/in/their-name): Sales Navigator, company, search and messaging addresses are refused, with the reason. Open link works from then on.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "text": "Only the rep who sends the step, or an admin, can save the address. It goes on the prospect's record, with a note on their timeline.",
+      "action": "next"
+    }
+  ]
+}

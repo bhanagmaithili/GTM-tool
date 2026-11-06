@@ -45,6 +45,7 @@ import type {
   InboxSignature,
   InboxesOverview,
   KeepPausedBody,
+  LinkedInAddress,
   ListCampaignPausesParams,
   ManualSend,
   MarkOutreachDraftSentBody,
@@ -1002,6 +1003,79 @@ export const useChooseOutreachDraftFrom = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getChooseOutreachDraftFromMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * A LinkedIn step whose prospect has no LinkedIn address: the rep who sends it (or an admin) adds it from the card, and Open link works from then on.
+ * @summary Outreach Draft Linkedin Address
+ */
+export const getOutreachDraftLinkedinAddressUrl = (draftId: string,) => {
+
+
+  
+
+  return `/api/v2/outreach/drafts/${draftId}/linkedin-address`
+}
+
+export const outreachDraftLinkedinAddress = async (draftId: string,
+    linkedInAddress: LinkedInAddress, options?: RequestInit): Promise<DraftCard> => {
+  
+  return apiFetch<DraftCard>(getOutreachDraftLinkedinAddressUrl(draftId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      linkedInAddress,)
+  }
+);}
+
+
+
+
+export const getOutreachDraftLinkedinAddressMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof outreachDraftLinkedinAddress>>, TError,{draftId: string;data: LinkedInAddress}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof outreachDraftLinkedinAddress>>, TError,{draftId: string;data: LinkedInAddress}, TContext> => {
+
+const mutationKey = ['outreachDraftLinkedinAddress'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof outreachDraftLinkedinAddress>>, {draftId: string;data: LinkedInAddress}> = (props) => {
+          const {draftId,data} = props ?? {};
+
+          return  outreachDraftLinkedinAddress(draftId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type OutreachDraftLinkedinAddressMutationResult = NonNullable<Awaited<ReturnType<typeof outreachDraftLinkedinAddress>>>
+    export type OutreachDraftLinkedinAddressMutationBody = LinkedInAddress
+    export type OutreachDraftLinkedinAddressMutationError = HTTPValidationError
+
+    /**
+ * @summary Outreach Draft Linkedin Address
+ */
+export const useOutreachDraftLinkedinAddress = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof outreachDraftLinkedinAddress>>, TError,{draftId: string;data: LinkedInAddress}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof outreachDraftLinkedinAddress>>,
+        TError,
+        {draftId: string;data: LinkedInAddress},
+        TContext
+      > => {
+
+      const mutationOptions = getOutreachDraftLinkedinAddressMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

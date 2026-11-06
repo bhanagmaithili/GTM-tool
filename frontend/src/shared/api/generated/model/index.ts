@@ -1615,6 +1615,7 @@ export * from './linkInfoCategory';
 export * from './linkInfoKind';
 export * from './linkInfoPreviewUrl';
 export * from './linkInfoThumbnailUrl';
+export * from './linkedInAddress';
 export * from './linkedInSetup';
 export * from './linkedInSetupApiKey';
 export * from './linkedInSetupSenders';

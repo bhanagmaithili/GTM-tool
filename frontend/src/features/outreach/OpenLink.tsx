@@ -4,6 +4,7 @@ import { useState } from "react";
 import { safeLinkedIn } from "@/features/prospects/links";
 import type { DraftCard } from "@/shared/api/generated/model";
 import { Button, Tooltip, toast } from "@/shared/ui";
+import { LinkedInAddress } from "./LinkedInAddress";
 import { outreachDraftLinkedinOpened } from "@/shared/api/generated/outreach/outreach";
 
 interface Props {
@@ -25,17 +26,7 @@ export function OpenLink({ card, words, before, onOpened }: Props) {
   // A message goes to the conversation the CRM has seen (Watchtower's monitor), else their profile, where the rep clicks Message. No compose link.
   const thread = card.channel === "linkedin_connect" ? null : safeLinkedIn(card.contact.thread_url);
   const profile = thread ?? safeLinkedIn(card.contact.linkedin_url);
-  if (!profile) {
-    return (
-      <Tooltip content="There's no LinkedIn profile on file for them. Add it to their record first.">
-        <span>
-          <Button size="sm" disabled>
-            Open link <ExternalLink aria-hidden className="size-3" />
-          </Button>
-        </span>
-      </Tooltip>
-    );
-  }
+  if (!profile) return <LinkedInAddress card={card} onSaved={onOpened} />;
   const go = async () => {
     // Both in the click itself, or the browser blocks the tab and the clipboard.
     const tab = window.open(profile, "_blank");
