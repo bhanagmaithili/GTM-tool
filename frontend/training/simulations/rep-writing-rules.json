@@ -1,0 +1,36 @@
+{
+  "id": "rep-writing-rules",
+  "title": "Writing rules on your drafts",
+  "personas": [
+    "ae",
+    "sdr"
+  ],
+  "feature": "review_send",
+  "spec_sections": [
+    "6 Nov"
+  ],
+  "release": "v4.60-writing",
+  "version": "v4.60-writing",
+  "duration_min": 1,
+  "sandbox": "review_send_v1",
+  "routes": [
+    "/review-send"
+  ],
+  "summary": "A draft that breaks the writing rules is marked on its card. It never stops you sending, and what you edit is yours.",
+  "learned": [
+    "What the writing rule marks mean",
+    "That your own edits are never held to them"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "text": "Drafts the agent writes are checked against Beacon's writing rules: no stock openers, buzzwords, em dashes, \"not just X, but Y\", lists of three, and a word limit for each kind of message. A draft that breaks one has it marked on its card.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "The marks are only a heads-up: you can still approve and send. Once you edit a draft it's your words, and they aren't checked against these rules.",
+      "action": "next"
+    }
+  ]
+}

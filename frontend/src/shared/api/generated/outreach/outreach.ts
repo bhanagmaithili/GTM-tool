@@ -75,7 +75,9 @@ import type {
   StepSendNow,
   StepsSendNow,
   TestMailSent,
-  ToneReadResult
+  ToneReadResult,
+  WritingRulesChange,
+  WritingRulesView
 } from '.././model';
 
 import { apiFetch } from '../../http';
@@ -4659,6 +4661,178 @@ export const useSkipOutreachTask = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getSkipOutreachTaskMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Get Writing Rules
+ */
+export const getGetWritingRulesUrl = () => {
+
+
+  
+
+  return `/api/v2/outreach/writing-rules`
+}
+
+export const getWritingRules = async ( options?: RequestInit): Promise<WritingRulesView> => {
+  
+  return apiFetch<WritingRulesView>(getGetWritingRulesUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetWritingRulesQueryKey = () => {
+    return [
+    `/api/v2/outreach/writing-rules`
+    ] as const;
+    }
+
+    
+export const getGetWritingRulesQueryOptions = <TData = Awaited<ReturnType<typeof getWritingRules>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWritingRules>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetWritingRulesQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getWritingRules>>> = ({ signal }) => getWritingRules({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getWritingRules>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetWritingRulesQueryResult = NonNullable<Awaited<ReturnType<typeof getWritingRules>>>
+export type GetWritingRulesQueryError = unknown
+
+
+export function useGetWritingRules<TData = Awaited<ReturnType<typeof getWritingRules>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWritingRules>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getWritingRules>>,
+          TError,
+          Awaited<ReturnType<typeof getWritingRules>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetWritingRules<TData = Awaited<ReturnType<typeof getWritingRules>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWritingRules>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getWritingRules>>,
+          TError,
+          Awaited<ReturnType<typeof getWritingRules>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetWritingRules<TData = Awaited<ReturnType<typeof getWritingRules>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWritingRules>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Writing Rules
+ */
+
+export function useGetWritingRules<TData = Awaited<ReturnType<typeof getWritingRules>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWritingRules>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetWritingRulesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * The banned list, the word caps and the retry switch. Admin only.
+ * @summary Save Writing Rules
+ */
+export const getSaveWritingRulesUrl = () => {
+
+
+  
+
+  return `/api/v2/outreach/writing-rules`
+}
+
+export const saveWritingRules = async (writingRulesChange: WritingRulesChange, options?: RequestInit): Promise<WritingRulesView> => {
+  
+  return apiFetch<WritingRulesView>(getSaveWritingRulesUrl(),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      writingRulesChange,)
+  }
+);}
+
+
+
+
+export const getSaveWritingRulesMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveWritingRules>>, TError,{data: WritingRulesChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveWritingRules>>, TError,{data: WritingRulesChange}, TContext> => {
+
+const mutationKey = ['saveWritingRules'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveWritingRules>>, {data: WritingRulesChange}> = (props) => {
+          const {data} = props ?? {};
+
+          return  saveWritingRules(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveWritingRulesMutationResult = NonNullable<Awaited<ReturnType<typeof saveWritingRules>>>
+    export type SaveWritingRulesMutationBody = WritingRulesChange
+    export type SaveWritingRulesMutationError = HTTPValidationError
+
+    /**
+ * @summary Save Writing Rules
+ */
+export const useSaveWritingRules = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveWritingRules>>, TError,{data: WritingRulesChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof saveWritingRules>>,
+        TError,
+        {data: WritingRulesChange},
+        TContext
+      > => {
+
+      const mutationOptions = getSaveWritingRulesMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

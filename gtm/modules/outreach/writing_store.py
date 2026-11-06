@@ -1,0 +1,87 @@
+"""Where the writing rules are kept (one place, edited in Settings → Writing rules), and the log of what agents' words broke."""
+from __future__ import annotations
+
+import uuid
+from datetime import datetime, timedelta
+from typing import Any
+
+from pydantic import BaseModel, Field
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.modules.outreach import settings as outreach_settings_module
+from gtm.modules.outreach.models import WritingCheckLogRecord
+from gtm.modules.outreach.writing_rules import DEFAULT_CAPS, DEFAULT_OPENERS, DEFAULT_PHRASES, KINDS, RULE_LABELS, Problem, Rules, rules_from
+from gtm.platform.auth import Actor
+from gtm.platform.errors import Forbidden
+
+KEY = "writing_rules"
+COUNT_DAYS = 30
+RETRIED = "writing_retry"
+
+
+class WritingRulesChange(BaseModel):
+    """Only what's sent is changed."""
+
+    phrases: list[str] | None = Field(default=None, max_length=200)
+    openers: list[str] | None = Field(default=None, max_length=200)
+    caps: dict[str, int] | None = None
+    retry: bool | None = None
+
+
+class RuleCount(BaseModel):
+    message_type: str
+    rule: str
+    label: str
+    count: int
+
+
+class WritingRulesView(BaseModel):
+    phrases: list[str]
+    openers: list[str]
+    caps: dict[str, int]
+    retry: bool
+    default_phrases: list[str]
+    default_openers: list[str]
+    default_caps: dict[str, int]
+    counts: list[RuleCount]
+    days: int = COUNT_DAYS
+    can_edit: bool
+
+
+async def load(session: AsyncSession) -> Rules:
+    return rules_from((await outreach_settings_module.state_of(session)).get(KEY))
+
+
+async def save(session: AsyncSession, actor: Actor, change: WritingRulesChange, now: datetime) -> WritingRulesView:
+    if not actor.is_admin:
+        raise Forbidden("Only an admin can change the writing rules.")
+    current = (await outreach_settings_module.state_of(session)).get(KEY)
+    stored: dict[str, Any] = dict(current) if isinstance(current, dict) else {}
+    stored.update(change.model_dump(exclude_none=True))
+    # An empty list is a choice, so it's kept; anything invalid falls back inside rules_from.
+    await outreach_settings_module.save_state(session, {KEY: stored})
+    await session.commit()
+    return await view(session, actor, now)
+
+
+async def view(session: AsyncSession, actor: Actor, now: datetime) -> WritingRulesView:
+    rules = await load(session)
+    since = now - timedelta(days=COUNT_DAYS)
+    rows = (await session.execute(
+        select(WritingCheckLogRecord.message_type, WritingCheckLogRecord.rule, func.count()).where(WritingCheckLogRecord.created_at >= since).group_by(WritingCheckLogRecord.message_type, WritingCheckLogRecord.rule).order_by(func.count().desc())
+    )).all()  # fmt: skip
+    return WritingRulesView(
+        phrases=list(rules.phrases), openers=list(rules.openers), caps={kind: rules.caps[kind] for kind in KINDS}, retry=rules.retry, default_phrases=list(DEFAULT_PHRASES), default_openers=list(DEFAULT_OPENERS), default_caps=dict(DEFAULT_CAPS),
+        counts=[RuleCount(message_type=kind, rule=rule, label=RULE_LABELS.get(rule, rule), count=count) for kind, rule, count in rows], can_edit=actor.is_admin,
+    )  # fmt: skip
+
+
+def log(session: AsyncSession, draft_id: uuid.UUID | None, message_type: str, found: list[Problem], *, retried: bool, now: datetime) -> None:
+    for item in found:
+        session.add(WritingCheckLogRecord(draft_id=draft_id, message_type=message_type, rule=item.rule, retried=retried, created_at=now))
+
+
+def for_agent(rules: Rules) -> dict[str, Any]:
+    """What an agent is told. It may ignore this until Studio reads it: nothing here is needed for a draft to be written."""
+    return {"banned": list(rules.phrases), "stock_lines": list(rules.openers), "max_words": dict(rules.caps), "no_em_dashes": True, "no_not_just_but": True, "no_lists_of_three": True}

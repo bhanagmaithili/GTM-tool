@@ -57,7 +57,7 @@ export const getListDealsUrl = (params?: ListDealsParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
-    const explodeParameters = ["stage","owner","sdr","geography","tag","source","marketing","event","priority","health","close","next_step","activity","engagement","contacts"];
+    const explodeParameters = ["stage","owner","sdr","geography","tag","source","marketing","event","priority","health","close","next_step","activity","engagement","contacts","partner_type","platform","tier"];
 
     if (Array.isArray(value) && explodeParameters.includes(key)) {
       value.forEach((v) => {

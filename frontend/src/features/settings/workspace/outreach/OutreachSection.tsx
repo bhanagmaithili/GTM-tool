@@ -11,6 +11,7 @@ import { NumberField } from "@/features/settings/ui/fields";
 import { SettingRow, SettingsCard } from "@/features/settings/ui/SettingsCard";
 import { useDraft } from "@/features/settings/useDraft";
 import { CARD_FIELDS, changedFields, type Field } from "./outreachFields";
+import { WritingRulesCard } from "./WritingRulesCard";
 
 const toList = (text: string) => text.split(/[\s,;]+/).map((part) => part.trim()).filter(Boolean); // prettier-ignore
 /** Campaigns' own rules: where they send from, when, how fast, and what every cold email ends with. */
@@ -105,6 +106,7 @@ export function OutreachSection({ canEdit }: SectionProps) {
           <NumberField label="Pause an inbox at" value={Math.round(draft.bounce_pause_rate * 1000) / 10} min={0.5} max={20} unit="%" disabled={!editable} onChange={(percent) => patch({ bounce_pause_rate: percent / 100 })} />
         </SettingRow>
       </SettingsCard>
+      <WritingRulesCard canEdit={canEdit} />
     </div>
   );
 }

@@ -43364,6 +43364,34 @@
         "title": "RuleBody",
         "type": "object"
       },
+      "RuleCount": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "message_type": {
+            "title": "Message Type",
+            "type": "string"
+          },
+          "rule": {
+            "title": "Rule",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message_type",
+          "rule",
+          "label",
+          "count"
+        ],
+        "title": "RuleCount",
+        "type": "object"
+      },
       "RuleFilters": {
         "properties": {
           "kinds": {
@@ -53975,6 +54003,147 @@
           "days"
         ],
         "title": "WorkingHours",
+        "type": "object"
+      },
+      "WritingRulesChange": {
+        "description": "Only what's sent is changed.",
+        "properties": {
+          "caps": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Caps"
+          },
+          "openers": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 200,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Openers"
+          },
+          "phrases": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 200,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phrases"
+          },
+          "retry": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry"
+          }
+        },
+        "title": "WritingRulesChange",
+        "type": "object"
+      },
+      "WritingRulesView": {
+        "properties": {
+          "can_edit": {
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "caps": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Caps",
+            "type": "object"
+          },
+          "counts": {
+            "items": {
+              "$ref": "#/components/schemas/RuleCount"
+            },
+            "title": "Counts",
+            "type": "array"
+          },
+          "days": {
+            "default": 30,
+            "title": "Days",
+            "type": "integer"
+          },
+          "default_caps": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Default Caps",
+            "type": "object"
+          },
+          "default_openers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Default Openers",
+            "type": "array"
+          },
+          "default_phrases": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Default Phrases",
+            "type": "array"
+          },
+          "openers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Openers",
+            "type": "array"
+          },
+          "phrases": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Phrases",
+            "type": "array"
+          },
+          "retry": {
+            "title": "Retry",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "phrases",
+          "openers",
+          "caps",
+          "retry",
+          "default_phrases",
+          "default_openers",
+          "default_caps",
+          "counts",
+          "can_edit"
+        ],
+        "title": "WritingRulesView",
         "type": "object"
       },
       "WrongStep": {
@@ -72854,6 +73023,67 @@
           }
         },
         "summary": "Skip Outreach Task",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/writing-rules": {
+      "get": {
+        "operationId": "get_writing_rules",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WritingRulesView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Writing Rules",
+        "tags": [
+          "outreach"
+        ]
+      },
+      "put": {
+        "description": "The banned list, the word caps and the retry switch. Admin only.",
+        "operationId": "save_writing_rules",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WritingRulesChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WritingRulesView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Writing Rules",
         "tags": [
           "outreach"
         ]

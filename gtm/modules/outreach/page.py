@@ -63,7 +63,7 @@ def _reads(draft: OutreachDraftRecord, contact: ProspectRecord, enrollment: Enro
         return draft.body, None
     checked = draft_check.check_words(draft.body, draft.channel, contact.first_name, names.get(enrollment.sender_id), signed=bool(route and route.signature))
     shown = draft.body if draft.edited else checked.text
-    return shown, draft_check.read_out(checked, draft.body, edited=draft.edited, tone=draft_check.kept_tone(draft, shown))
+    return shown, draft_check.read_out(checked, draft.body, edited=draft.edited, tone=draft_check.kept_tone(draft, shown), writing=draft_check.writing_flags(draft))
 
 
 def _card(row: Any, totals: dict[uuid.UUID, int], sends: dict[uuid.UUID, linkedin_views.Sending] | None = None, checks: dict[uuid.UUID, EmailCheck] | None = None, going: tuple[dict[uuid.UUID, own_mailbox.Route], dict[uuid.UUID, str]] = ({}, {}), notes: dict[uuid.UUID, meeting_note.MeetingNote] | None = None, running: Collection[uuid.UUID] = ()) -> DraftCard:

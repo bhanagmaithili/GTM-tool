@@ -1,0 +1,39 @@
+{
+  "id": "admin-writing-rules",
+  "title": "Edit the writing rules",
+  "personas": [
+    "admin"
+  ],
+  "feature": "review_send",
+  "spec_sections": [
+    "6 Nov"
+  ],
+  "release": "v4.60-writing",
+  "version": "v4.60-writing",
+  "duration_min": 1,
+  "sandbox": "settings_admin_v1",
+  "routes": [
+    "/settings/outreach"
+  ],
+  "summary": "Settings \u2192 Writing rules holds the banned list, the word limits and a count of what's being broken, plus a switch for a one-time rewrite.",
+  "learned": [
+    "Where the banned list and word limits are edited",
+    "What the rewrite switch costs"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings/outreach",
+      "target": "writing-rules-card",
+      "text": "Writing rules: edit the banned words and phrases, and the word limit for each kind of message. The counts show how often drafts broke each rule in the last 30 days, by message type.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/settings/outreach",
+      "target": "writing-rules-retry",
+      "text": "Rewrite once: when on, a draft that breaks a rule is sent back to the agent one time with what to avoid. It's off to start with because each rewrite uses agent credits.",
+      "action": "next"
+    }
+  ]
+}

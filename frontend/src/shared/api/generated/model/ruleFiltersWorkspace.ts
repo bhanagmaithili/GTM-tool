@@ -5,4 +5,7 @@
  * OpenAPI spec version: 2
  */
 
+/**
+ * Only events about this workspace's work. Left empty, both.
+ */
 export type RuleFiltersWorkspace = 'sales' | 'partner' | null;

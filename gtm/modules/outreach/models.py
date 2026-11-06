@@ -181,3 +181,16 @@ class ContactLinkedInLinkRecord(Base):
     last_message_at: Mapped[datetime | None] = mapped_column(DateTime)
     source: Mapped[str] = mapped_column(String(12))
     updated_at: Mapped[datetime] = mapped_column(DateTime)
+
+
+class WritingCheckLogRecord(Base):
+    """One writing rule an agent's words broke (Settings → Writing rules counts these), by what kind of message it was."""
+
+    __tablename__ = "writing_check_log"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    draft_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    message_type: Mapped[str] = mapped_column(String(24))
+    rule: Mapped[str] = mapped_column(String(24))
+    retried: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, index=True)

@@ -16,6 +16,7 @@ from gtm.modules.sequences.models import EnrollmentRecord
 from gtm.platform.identity import UserRecord
 
 TONE_READ = "tone_read"
+WRITING_FLAGS = "writing_flags"
 _KINDS: dict[str, Kind] = {"email": "email", "reply_email": "email", "linkedin_connect": "linkedin_connect", "linkedin_message": "linkedin_message", "reply_linkedin": "linkedin_message"}
 
 
@@ -37,9 +38,15 @@ def keep_tone(draft: OutreachDraftRecord, shown: str | None, flags: tuple[str, .
     draft.inputs = {**(draft.inputs or {}), TONE_READ: {"words": tone_read.words_key(shown), "flags": list(flags)}}
 
 
-def read_out(checked: Checked, body: str | None, *, edited: bool, tone: tuple[str, ...] | None = None) -> MessageCheck:
+def writing_flags(draft: OutreachDraftRecord) -> tuple[str, ...]:
+    """Which writing rules the agent's words broke. Only the agent's own words are held to them: once a rep has changed it, it's theirs."""
+    kept = (draft.inputs or {}).get(WRITING_FLAGS)
+    return () if draft.edited or not isinstance(kept, list) else tuple(item for item in kept if isinstance(item, str))
+
+
+def read_out(checked: Checked, body: str | None, *, edited: bool, tone: tuple[str, ...] | None = None, writing: tuple[str, ...] = ()) -> MessageCheck:
     """A rep's own words: what stops them as typed, and a fix to take. A draft: it's already tidied, and only what that couldn't fix is left."""
-    flags, was_read = [*checked.flags, *(tone or ())], tone is not None
+    flags, was_read = [*checked.flags, *writing, *(tone or ())], tone is not None
     if edited:
         changed = checked.text.strip() != (body or "").strip()
         return MessageCheck(stops=list(checked.stops), flags=flags, fixes=list(checked.fixes), fixed_text=checked.text if changed else None, tone_read=was_read)

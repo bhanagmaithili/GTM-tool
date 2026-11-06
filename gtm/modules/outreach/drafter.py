@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.studio import StudioError
 from gtm.modules.context import service as context_service
-from gtm.modules.outreach import draft_check
+from gtm.modules.outreach import draft_check, writing_rules, writing_store
 from gtm.modules.outreach import settings as outreach_settings_module
 from gtm.modules.outreach.models import OutreachDraftRecord
 from gtm.modules.outreach.vocabulary import DRAFT_BATCH, DRAFTER_SLOTS, REPLY_CHANNELS, STYLE_EXAMPLES, WRITTEN_CHANNELS
@@ -149,6 +149,7 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
     rep_id = uuid.UUID(request["rep_id"]) if request.get("rep_id") else None
     rep = await session.get(UserRecord, rep_id) if rep_id else None
     written = await prompts.load_all(session)
+    rules = await writing_store.load(session)
     # Which version wrote each one, whatever's active by the time it comes back.
     active = await prompt_versions.active_map(session, [prompt_key(draft) for draft in drafts])
     run.request = {**request, "prompt_versions": {key: value.version for key, value in active.items()}}
@@ -163,10 +164,10 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
         items.append({
             "draft_id": str(draft.id), "enrollment_id": str(draft.enrollment_id), "contact_id": str(draft.contact_id), "account_company_id": str(draft.account_company_id) if draft.account_company_id else None, "step_index": draft.step_index, "channel": draft.channel,
             "thread": draft.thread, "goal": step.goal if step is not None else "Answer their reply." if draft.channel in REPLY_CHANNELS else "A short touch built around the new signal.", "prompt_hint": step.ai_instructions if step is not None else None, "prompt_key": key, "team_prompt": prompts.compose(written[VOICE], written[key], template=template),
-            "signal_id": str(draft.signal_id) if draft.signal_id else None, "context": await context_service.for_contact(session, draft.contact_id, now),
+            "signal_id": str(draft.signal_id) if draft.signal_id else None, "context": await context_service.for_contact(session, draft.contact_id, now), "avoid": (draft.inputs or {}).get("avoid") or [],
         })  # fmt: skip
     data = {
-        "rep": {"id": str(rep.id), "name": rep.name, "email": rep.email} if rep else None, "rep_style_examples": await _style_examples(session, rep_id), "instruction": request.get("instruction"), "items": items,
+        "rep": {"id": str(rep.id), "name": rep.name, "email": rep.email} if rep else None, "rep_style_examples": await _style_examples(session, rep_id), "writing_rules": writing_store.for_agent(rules), "instruction": request.get("instruction"), "items": items,
         **await library_for(session, drafts[0].workspace),
     }  # fmt: skip
     return {"mode": request.get("mode"), "rep_id": request.get("rep_id"), "batch_size": len(items), "instruction": request.get("instruction"), "data": json.dumps(data, default=str)}
@@ -194,6 +195,7 @@ async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, ou
     raw = (output or {}).get("drafts")
     found = {str(item.get("draft_id")): item for item in raw if isinstance(item, dict)} if isinstance(raw, list) else {}
     drafts = (await session.scalars(select(_d).where(_d.drafting_run_id == run.id))).all()
+    rules = await writing_store.load(session)
     # An agent writes one draft, so its answer needn't say which.
     if not found and output and len(drafts) == 1 and output.get("body") is not None:
         found = {str(drafts[0].id): output}
@@ -215,16 +217,32 @@ async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, ou
         draft.edited, draft.edit_distance, draft.error = False, None, None
         draft.prompt_key = prompt_key(draft)
         draft.prompt_version = (request.get("prompt_versions") or {}).get(draft.prompt_key)
-        answers = (draft.inputs or {}).get("answers")
+        answers, retried = (draft.inputs or {}).get("answers"), bool((draft.inputs or {}).get(writing_store.RETRIED))
         draft.inputs = item.get("inputs") if item and isinstance(item.get("inputs"), dict) else None
         if answers:
             draft.inputs = {**(draft.inputs or {}), "answers": answers}
-        if draft.needs_refresh:
+        if draft.needs_refresh and not retried:
             draft.updated_with_signal = True
         draft.needs_refresh = False
+        await _writing_rules(session, draft, body, rules, retried, now)
         draft.updated_at = now
         written += 1
     run.counts = {**(run.counts or {}), "written": written, "partial": partial}
+
+
+async def _writing_rules(session: AsyncSession, draft: OutreachDraftRecord, body: str | None, rules: writing_rules.Rules, retried: bool, now: datetime) -> None:
+    """Holds the agent's words to the writing rules. What it broke is logged and shown to the rep as flags, and never stops a send.
+    With the retry switch on (off unless an admin turns it on, as it spends agent credits) it's asked once more, told what to avoid."""
+    found = writing_rules.problems(body, draft_check.kind_of(draft.channel), rules) if body else []
+    if retried:
+        draft.inputs = {**(draft.inputs or {}), writing_store.RETRIED: True}
+    if not found:
+        return
+    writing_store.log(session, draft.id, draft_check.kind_of(draft.channel), found, retried=retried, now=now)
+    draft.inputs = {**(draft.inputs or {}), draft_check.WRITING_FLAGS: [item.flag for item in found]}
+    if rules.retry and not retried:
+        draft.inputs = {**draft.inputs, writing_store.RETRIED: True, "avoid": writing_rules.avoid_list(found)}
+        draft.needs_refresh = True
 
 
 async def note_failure(session: AsyncSession, run: StudioRunRecord) -> None:

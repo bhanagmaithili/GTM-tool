@@ -11,6 +11,9 @@ vi.mock("@/shared/api/generated/outreach/outreach", () => ({
   useGetOutreachSettings: () => ({ data: api.data, isLoading: false, error: null }),
   getGetOutreachSettingsQueryKey: () => ["outreach"],
   saveOutreachSettings: api.save,
+  useGetWritingRules: () => ({ data: undefined, isLoading: true, error: null }),
+  getGetWritingRulesQueryKey: () => ["writing"],
+  saveWritingRules: vi.fn(),
 }));
 
 const view = (fields: Partial<OutreachSettingsView> = {}): OutreachSettingsView => ({
