@@ -39,7 +39,7 @@ class CampaignPauseRecord(Base):
 
 class AccountHoldRecord(Base):
     """A rep holding an account when no campaign is running there (Rakesh, 6 Nov 2026): nothing new is started or drafted for it by that rep until the resume date
-    or until they resume. It is reviewed like any pause. Migration 344."""
+    or until they resume. It is reviewed like any pause. Migration 350."""
 
     __tablename__ = "account_holds"
 
