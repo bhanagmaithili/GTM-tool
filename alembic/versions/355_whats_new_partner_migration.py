@@ -1,7 +1,7 @@
 """What's new: the Partnerships migration template and dry run (6 Nov).
 
-Revision ID: 350
-Revises: 349
+Revision ID: 355
+Revises: 352
 Create Date: 2026-11-06
 
 No schema change: a What's new row only. Partnerships batch 4 (B1). Provisional number: Deploy re-points it.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "350"
-down_revision = "349"
+revision = "355"
+down_revision = "352"
 branch_labels = None
 depends_on = None
 
