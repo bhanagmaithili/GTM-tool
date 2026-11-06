@@ -6,10 +6,10 @@ import type { CycleCard } from "@/shared/api/generated/model";
 import { TooltipProvider } from "@/shared/ui";
 import { DealCycleCard } from "./DealCycleCard";
 
-const api = vi.hoisted(() => ({ later: vi.fn(), cancel: vi.fn(), tone: vi.fn() }));
+const api = vi.hoisted(() => ({ later: vi.fn(), cancel: vi.fn(), tone: vi.fn(), slots: vi.fn() }));
 vi.mock("@/shared/api/generated/linkedin-send/linkedin-send", () => ({ useGetMyLinkedinSend: () => ({ data: undefined }) }));
 vi.mock("@/shared/api/generated/deal-cycle/deal-cycle", () => ({
-  approveDealDocument: vi.fn(), approveDealDocumentPricing: vi.fn(), approveDealDraft: vi.fn(), approveDealDraftLater: api.later, approveDealDraftPricing: vi.fn(), cancelDealDraftSendLater: api.cancel, editDealDraft: vi.fn(), regenerateDealDocument: vi.fn(),
+  approveDealDocument: vi.fn(), approveDealDocumentPricing: vi.fn(), approveDealDraft: vi.fn(), approveDealDraftLater: api.later, approveDealDraftPricing: vi.fn(), cancelDealDraftSendLater: api.cancel, editDealDraft: vi.fn(), getDealDraftSendSlots: api.slots, regenerateDealDocument: vi.fn(),
   regenerateDealDraft: vi.fn(), skipDealDocument: vi.fn(), skipDealDraft: vi.fn(),
 })); // prettier-ignore
 vi.mock("@/shared/api/generated/outreach/outreach", () => ({ readMessageTone: api.tone }));
@@ -37,7 +37,19 @@ describe("a deal cycle reply and Send later", () => {
     api.tone.mockResolvedValue({ ran: true, flags: [], note: null });
   });
 
+  it("offers suggested times in the recipient's zone, or the rep's and says so, and one can be picked", async () => {
+    api.slots.mockResolvedValue({ their_zone: "Europe/London", their_zone_is_a_guess: true, your_zone: "Europe/London", daily_limit: 0, notes: ["Their time zone isn't known, so these are inside working hours in yours (Europe/London)."], slots: [{ at: new Date(Date.now() + 30 * 3_600_000).toISOString(), their: "tue 8 jan, 9:00 am", yours: "tue 8 jan, 9:00 am" }] });
+    show(card());
+    fireEvent.click(screen.getByRole("button", { name: /Send later/ }));
+    expect(await screen.findByText(/their zone is a guess/)).toBeInTheDocument();
+    expect(screen.getByText(/Their time zone isn't known/)).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: /tue 8 jan, 9:00 am their time/ }));
+    expect((screen.getByRole("button", { name: "Approve for then" }) as HTMLButtonElement).disabled).toBe(false);
+    expect(api.slots).toHaveBeenCalledWith("c1", { tz: expect.any(String) });
+  });
+
   it("is approved for the time picked", async () => {
+    api.slots.mockResolvedValue(null);
     show(card());
     fireEvent.click(screen.getByRole("button", { name: /Send later/ }));
     const at = new Date(Date.now() + 30 * 3_600_000);

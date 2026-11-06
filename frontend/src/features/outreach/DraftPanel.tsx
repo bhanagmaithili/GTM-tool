@@ -4,7 +4,7 @@ import { EditDetailsLink } from "@/features/calls/EditDetailsLink";
 
 import type { DraftCard, DraftDetail } from "@/shared/api/generated/model";
 import {
-  approveOutreachDraft, approveOutreachDraftLater, editOutreachDraft, markOutreachDraftSent, openOutreachDraft, readOutreachDraftTone, regenerateOutreachDraft, unapproveOutreachDraft,
+  approveOutreachDraft, approveOutreachDraftLater, editOutreachDraft, getSendSlots, markOutreachDraftSent, openOutreachDraft, readOutreachDraftTone, regenerateOutreachDraft, unapproveOutreachDraft,
 } from "@/shared/api/generated/outreach/outreach"; // prettier-ignore
 import { isApiError } from "@/shared/api/http";
 import { Button, Field, Input, Kbd, MessageEditor, Textarea, toast } from "@/shared/ui";
@@ -229,7 +229,7 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
                     <Button size="sm" data-tour="draft-send-now" disabled={busy || !approvable} onClick={() => sendNow.send(nowStep, true)}>
                       Approve and send now
                     </Button>
-                    <SendLater tour="draft-send-later" draftId={card.id} theirZone={card.contact.timezone} disabled={busy || !approvable} onPick={(at) => approveFor(at)} />
+                    <SendLater tour="draft-send-later" loadSlots={(tz) => getSendSlots(card.id, { tz })} theirZone={card.contact.timezone} disabled={busy || !approvable} onPick={(at) => approveFor(at)} />
                   </>
                 ) : null}
                 <Regenerate busy={busy} onGo={(instruction) => void act(() => regenerateOutreachDraft(card.id, { instruction: instruction || null }), "It couldn't be rewritten")} />

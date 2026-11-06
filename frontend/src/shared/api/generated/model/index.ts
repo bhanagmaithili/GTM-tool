@@ -1259,6 +1259,7 @@ export * from './getCampaignTimelineParams';
 export * from './getCampaignTimelineSummaries200';
 export * from './getCampaignTimelineSummariesParams';
 export * from './getDealCycleReviewParams';
+export * from './getDealDraftSendSlotsParams';
 export * from './getDealReadinessParams';
 export * from './getDealTimelineKindItem';
 export * from './getDealTimelineParams';

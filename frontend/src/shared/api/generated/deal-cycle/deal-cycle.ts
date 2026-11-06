@@ -35,12 +35,14 @@ import type {
   DayReview,
   DealCycleView,
   GetDealCycleReviewParams,
+  GetDealDraftSendSlotsParams,
   HTTPValidationError,
   LossReview,
   MyDealCycle,
   OwnerChoice,
   PastedNotes,
-  QualifiedDecision
+  QualifiedDecision,
+  SendSlots
 } from '.././model';
 
 import { apiFetch } from '../../http';
@@ -1608,6 +1610,122 @@ export const useReopenDealDraft = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * A few times inside working hours for Send later: theirs when we know it, else yours, each in both clocks.
+ * @summary Get Deal Draft Send Slots
+ */
+export const getGetDealDraftSendSlotsUrl = (draftId: string,
+    params?: GetDealDraftSendSlotsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/deal-cycle/drafts/${draftId}/send-slots?${stringifiedParams}` : `/api/v2/deal-cycle/drafts/${draftId}/send-slots`
+}
+
+export const getDealDraftSendSlots = async (draftId: string,
+    params?: GetDealDraftSendSlotsParams, options?: RequestInit): Promise<SendSlots> => {
+  
+  return apiFetch<SendSlots>(getGetDealDraftSendSlotsUrl(draftId,params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetDealDraftSendSlotsQueryKey = (draftId?: string,
+    params?: GetDealDraftSendSlotsParams,) => {
+    return [
+    `/api/v2/deal-cycle/drafts/${draftId}/send-slots`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getGetDealDraftSendSlotsQueryOptions = <TData = Awaited<ReturnType<typeof getDealDraftSendSlots>>, TError = HTTPValidationError>(draftId: string,
+    params?: GetDealDraftSendSlotsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDealDraftSendSlots>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDealDraftSendSlotsQueryKey(draftId,params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDealDraftSendSlots>>> = ({ signal }) => getDealDraftSendSlots(draftId,params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(draftId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDealDraftSendSlots>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetDealDraftSendSlotsQueryResult = NonNullable<Awaited<ReturnType<typeof getDealDraftSendSlots>>>
+export type GetDealDraftSendSlotsQueryError = HTTPValidationError
+
+
+export function useGetDealDraftSendSlots<TData = Awaited<ReturnType<typeof getDealDraftSendSlots>>, TError = HTTPValidationError>(
+ draftId: string,
+    params: undefined |  GetDealDraftSendSlotsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDealDraftSendSlots>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDealDraftSendSlots>>,
+          TError,
+          Awaited<ReturnType<typeof getDealDraftSendSlots>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDealDraftSendSlots<TData = Awaited<ReturnType<typeof getDealDraftSendSlots>>, TError = HTTPValidationError>(
+ draftId: string,
+    params?: GetDealDraftSendSlotsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDealDraftSendSlots>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDealDraftSendSlots>>,
+          TError,
+          Awaited<ReturnType<typeof getDealDraftSendSlots>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDealDraftSendSlots<TData = Awaited<ReturnType<typeof getDealDraftSendSlots>>, TError = HTTPValidationError>(
+ draftId: string,
+    params?: GetDealDraftSendSlotsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDealDraftSendSlots>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Deal Draft Send Slots
+ */
+
+export function useGetDealDraftSendSlots<TData = Awaited<ReturnType<typeof getDealDraftSendSlots>>, TError = HTTPValidationError>(
+ draftId: string,
+    params?: GetDealDraftSendSlotsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDealDraftSendSlots>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetDealDraftSendSlotsQueryOptions(draftId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
  * @summary Skip Deal Draft
  */
 export const getSkipDealDraftUrl = (draftId: string,) => {

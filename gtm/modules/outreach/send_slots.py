@@ -57,19 +57,15 @@ async def _scheduled_per_day(session: AsyncSession, rep_id: uuid.UUID, now: date
     return counted
 
 
-async def for_draft(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, your_zone: str | None, now: datetime) -> SendSlots:
-    draft, enrollment = await actions._draft(session, actor, draft_id)  # noqa: SLF001 - the same access rule as every action on a draft
-    contact = await session.get(ProspectRecord, draft.contact_id)
-    account = await session.get(AccountRecord, contact.company_id) if contact is not None and contact.company_id else None
-    sequence = await session.get(SequenceRecord, enrollment.sequence_id)
+async def _suggest(session: AsyncSession, rep_id: uuid.UUID, theirs: str | None, sequence: SequenceRecord | None, your_zone: str | None, now: datetime, *, counted: bool) -> SendSlots:
+    """The same suggestions for any email: ``counted`` is whether the rep's outreach inboxes carry it, and so whether their daily limits apply."""
     conf = await engine.settings(session)
-    theirs = capacity.timezone_for(contact, account)
     workspace_zone = timing.zone(conf.get("workspace_timezone"))
-    zone, yours = timing.zone(theirs, conf.get("workspace_timezone") or "UTC"), timing.zone(your_zone, conf.get("workspace_timezone") or "UTC")
-    window = engine.window_of(conf, sequence, theirs)
-    rep_id = enrollment.sender_id or actor.user_id
-    limit = await capacity.daily_capacity(session, rep_id, conf, now)
-    full = await _scheduled_per_day(session, rep_id, now, workspace_zone)
+    fallback = conf.get("workspace_timezone") or "UTC"
+    zone, yours = timing.zone(theirs, your_zone or fallback), timing.zone(your_zone, fallback)
+    window = engine.window_of(conf, sequence, theirs or your_zone)
+    limit = await capacity.daily_capacity(session, rep_id, conf, now) if counted else 1_000_000
+    full = await _scheduled_per_day(session, rep_id, now, workspace_zone) if counted else {}
     notes: list[str] = []
     slots: list[SuggestedTime] = []
     if limit <= 0:
@@ -94,4 +90,21 @@ async def for_draft(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, yo
                     notes.append(note)
                 continue
             slots.append(SuggestedTime(at=moment, their=_label(moment, zone), yours=_label(moment, yours)))
-    return SendSlots(their_zone=zone.key, their_zone_is_a_guess=theirs is None, your_zone=yours.key, daily_limit=max(limit, 0), slots=slots, notes=notes[:3])
+    if theirs is None:
+        notes.append(f"Their time zone isn't known, so these are inside working hours in yours ({yours.key}).")
+    return SendSlots(their_zone=zone.key, their_zone_is_a_guess=theirs is None, your_zone=yours.key, daily_limit=max(limit, 0) if counted else 0, slots=slots, notes=notes[:3])
+
+
+async def for_draft(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, your_zone: str | None, now: datetime) -> SendSlots:
+    draft, enrollment = await actions._draft(session, actor, draft_id)  # noqa: SLF001 - the same access rule as every action on a draft
+    contact = await session.get(ProspectRecord, draft.contact_id)
+    account = await session.get(AccountRecord, contact.company_id) if contact is not None and contact.company_id else None
+    sequence = await session.get(SequenceRecord, enrollment.sequence_id)
+    return await _suggest(session, enrollment.sender_id or actor.user_id, capacity.timezone_for(contact, account), sequence, your_zone, now, counted=True)
+
+
+async def for_deal_draft(session: AsyncSession, rep_id: uuid.UUID, to_emails: list[str] | None, your_zone: str | None, now: datetime) -> SendSlots:
+    """A deal-cycle reply: from the rep's own mailbox, so no outreach limits. Their zone is the first recipient's when we know them, else the rep's, and it says so."""
+    contact = await session.scalar(select(ProspectRecord).where(func.lower(ProspectRecord.email) == (to_emails or [""])[0].strip().lower()).limit(1)) if to_emails else None
+    account = await session.get(AccountRecord, contact.company_id) if contact is not None and contact.company_id else None
+    return await _suggest(session, rep_id, capacity.timezone_for(contact, account) if contact is not None else None, None, your_zone, now, counted=False)

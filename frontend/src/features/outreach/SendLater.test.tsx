@@ -32,7 +32,7 @@ describe("Send later suggestions and both clocks", () => {
 
   it("offers times inside their hours with both clocks, and a click picks one", async () => {
     api.slots.mockResolvedValue(found({ notes: ["Mon 7 Jan is full: 30 of 30 already scheduled from your inboxes."] }));
-    render(<SendLater draftId="d1" onPick={vi.fn()} />);
+    render(<SendLater loadSlots={(tz) => api.slots("d1", { tz })} onPick={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: /Send later/ }));
     const slot = await screen.findByRole("button", { name: /tue 8 jan, 9:00 am their time · tue 8 jan, 3:00 pm yours/ });
     expect(screen.getByText(/Mon 7 Jan is full: 30 of 30/)).toBeInTheDocument();

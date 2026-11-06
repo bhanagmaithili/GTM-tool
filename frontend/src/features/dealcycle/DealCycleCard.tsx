@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import {
-  acknowledgeDealDraft, approveDealDocument, approveDealDocumentPricing, approveDealDraft, approveDealDraftLater, approveDealDraftPricing, cancelDealDraftSendLater, editDealDraft, regenerateDealDocument, regenerateDealDraft, reopenDealDraft,
+  acknowledgeDealDraft, approveDealDocument, approveDealDocumentPricing, approveDealDraft, approveDealDraftLater, approveDealDraftPricing, cancelDealDraftSendLater, editDealDraft, getDealDraftSendSlots, regenerateDealDocument, regenerateDealDraft, reopenDealDraft,
 } from "@/shared/api/generated/deal-cycle/deal-cycle"; // prettier-ignore
 import type { CycleCard } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
@@ -226,7 +226,7 @@ export function DealCycleCard({ card, tour, onChanged, onNext }: { card: CycleCa
                   Edit
                 </Button>
               )}
-              {card.type === "email" ? <SendLater tour="cycle-send-later" disabled={busy || waitingOnPricing || card.rewriting || card.status === "pending" || Boolean(card.message_check?.stops.length)} onPick={approveFor} /> : null}
+              {card.type === "email" ? <SendLater tour="cycle-send-later" loadSlots={(tz) => getDealDraftSendSlots(card.id, { tz })} disabled={busy || waitingOnPricing || card.rewriting || card.status === "pending" || Boolean(card.message_check?.stops.length)} onPick={approveFor} /> : null}
               <Button size="sm" variant="primary" disabled={busy || waitingOnPricing || card.rewriting || card.status === "pending" || Boolean(card.message_check?.stops.length)} data-tour="cycle-approve" onClick={() => void approve()}>
                 {tone.reading ? "Reading the tone…" : tone.anyway(card.body ?? "") ? "Send anyway" : isDoc ? "Approve" : "Approve and send"}
               </Button>

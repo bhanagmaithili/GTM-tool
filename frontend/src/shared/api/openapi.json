@@ -61701,6 +61701,69 @@
         ]
       }
     },
+    "/api/v2/deal-cycle/drafts/{draft_id}/send-slots": {
+      "get": {
+        "description": "A few times inside working hours for Send later: theirs when we know it, else yours, each in both clocks.",
+        "operationId": "get_deal_draft_send_slots",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draft_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Draft Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Your time zone.",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Your time zone.",
+              "title": "Tz"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SendSlots"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Deal Draft Send Slots",
+        "tags": [
+          "deal-cycle"
+        ]
+      }
+    },
     "/api/v2/deal-cycle/drafts/{draft_id}/skip": {
       "post": {
         "operationId": "skip_deal_draft",

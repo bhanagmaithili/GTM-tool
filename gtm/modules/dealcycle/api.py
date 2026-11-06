@@ -11,7 +11,9 @@ from gtm.modules.dealcycle.schemas import (
     CommitmentChange, CycleCount, CyclePage, CycleSettings, CycleSettingsChange, DayReview, DealCycleView, LossReview, MyDealCycle, OwnerChoice, PastedNotes, QualifiedDecision,
 )  # fmt: skip
 from gtm.modules.dealcycle.vocabulary import REFRESH
+from gtm.modules.outreach import send_slots
 from gtm.modules.outreach.send_later import ApproveLater
+from gtm.modules.outreach.send_slots import SendSlots
 from gtm.modules.deals.models import DealRecord
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
@@ -47,6 +49,13 @@ async def approve_deal_draft(draft_id: uuid.UUID, session: DbSession, actor: Cur
 async def approve_deal_draft_later(draft_id: uuid.UUID, body: ApproveLater, session: DbSession, actor: CurrentActor) -> None:
     """Send later: approve the email to go at the time the rep picked or after."""
     await drafts.approve(session, actor, draft_id, utc_now_naive(), body.send_after)
+
+
+@router.get("/drafts/{draft_id}/send-slots", response_model=SendSlots)
+async def get_deal_draft_send_slots(draft_id: uuid.UUID, session: DbSession, actor: CurrentActor, tz: str | None = Query(None, max_length=64, description="Your time zone.")) -> SendSlots:
+    """A few times inside working hours for Send later: theirs when we know it, else yours, each in both clocks."""
+    row, _ = await drafts._draft(session, actor, draft_id)  # noqa: SLF001 - the same access rule as every action on a draft
+    return await send_slots.for_deal_draft(session, row.sender_id or actor.user_id, row.to_emails, tz, utc_now_naive())
 
 
 @router.post("/drafts/{draft_id}/cancel-send-later", **_NO_CONTENT)

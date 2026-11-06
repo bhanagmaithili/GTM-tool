@@ -2,7 +2,6 @@ import { Clock } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import type { SendSlots } from "@/shared/api/generated/model";
-import { getSendSlots } from "@/shared/api/generated/outreach/outreach";
 import { Button, Dialog, Field, Input } from "@/shared/ui";
 
 const MIN_MINUTES = 5;
@@ -40,20 +39,21 @@ export function whyNot(value: string, now: Date = new Date()): string | null {
  * Send later (Rakesh, 6 Nov 2026): approve an email for a time the rep picks, in their own timezone. It goes then or after, inside their inbox limits and hours, and every check
  * still runs when it's due. A rep's click is still the only thing that sends anything.
  */
-export function SendLater({ disabled, onPick, tour, draftId, theirZone }: { disabled?: boolean; onPick: (at: Date) => Promise<boolean | void>; tour?: string; draftId?: string; theirZone?: string | null }) {
+export function SendLater({ disabled, onPick, tour, loadSlots, theirZone }: { disabled?: boolean; onPick: (at: Date) => Promise<boolean | void>; tour?: string; loadSlots?: (zone: string) => Promise<SendSlots>; theirZone?: string | null }) {
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
   const [slots, setSlots] = useState<SendSlots | null>(null);
   // A few times inside their working hours, on days the rep's inboxes have room. The rep can still pick any time of their own.
   useEffect(() => {
-    if (!open || !draftId) return;
+    if (!open || !loadSlots) return;
     let live = true;
-    getSendSlots(draftId, { tz: ZONE }).then((found) => live && setSlots(found), () => undefined);
+    loadSlots(ZONE).then((found) => live && setSlots(found), () => undefined);
     return () => {
       live = false;
     };
-  }, [open, draftId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
   const problem = value ? whyNot(value) : null;
   const go = async () => {
     setBusy(true);
