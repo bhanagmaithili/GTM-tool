@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import select, text
 
 from gtm.modules.outreach import pause_review, pauses
-from gtm.modules.outreach.pause_models import CampaignPauseRecord
+from gtm.modules.outreach.pause_models import AccountHoldRecord, CampaignPauseRecord
 from gtm.modules.outreach.pause_review_schemas import PauseReviewBody
 from gtm.modules.outreach.schemas import ResumeBody
 from gtm.modules.sequences.models import EnrollmentRecord
@@ -91,10 +91,18 @@ async def test_resuming_before_review_withdraws_it(db_session):
     assert (await db_session.get(CampaignPauseRecord, view.id, populate_existing=True)).review_status == "withdrawn"
 
 
-async def test_nothing_running_is_refused_and_nothing_paused(db_session):
+async def test_nothing_running_holds_the_account_for_the_rep_and_pauses_nothing(db_session):
+    """Rakesh, 6 Nov 2026 (Jacob's request): Pause account with nothing running used to be refused. It holds the account for that rep instead."""
     rep, company, _, enrollment = await scene(db_session)
     await pauses.pause_one(db_session, rep, enrollment.id, body(), now())
-    with pytest.raises(Unprocessable):
-        await pause_review.pause(db_session, rep, PauseReviewBody(scope="account", company_ids=[company], **body().model_dump()), now())
+    result = await pause_review.pause(db_session, rep, PauseReviewBody(scope="account", company_ids=[company], **body().model_dump()), now())
+    assert (result.paused, result.held, result.skipped) == (0, 1, [])
+    # No campaign was paused again: the one earlier pause is all there is, and the hold is the account's.
     rows = (await db_session.scalars(select(CampaignPauseRecord).where(CampaignPauseRecord.enrollment_id == enrollment.id))).all()
     assert len(rows) == 1
+    [hold] = (await db_session.scalars(select(AccountHoldRecord))).all()
+    assert (hold.company_id, hold.rep_user_id, hold.review_status) == (company, rep.user_id, "pending")
+    # Holding it again is still refused, in plain words, and writes nothing more.
+    with pytest.raises(Unprocessable, match="already have this account on hold"):
+        await pause_review.pause(db_session, rep, PauseReviewBody(scope="account", company_ids=[company], **body().model_dump()), now())
+    assert len((await db_session.scalars(select(AccountHoldRecord))).all()) == 1
