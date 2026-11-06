@@ -41,6 +41,7 @@ from gtm.modules.reports.api import router as reports_router
 from gtm.modules.linkedin_send.api import router as linkedin_send_router
 from gtm.modules.linkedin_watch.api import router as linkedin_watch_router
 from gtm.modules.outreach.api import router as outreach_router
+from gtm.modules.outreach.rep_learning_api import router as rep_learning_router
 from gtm.modules.outreach.writing_api import router as writing_rules_router
 from gtm.modules.migration.api import router as migration_router
 from gtm.modules.partner_import.api import router as partner_import_router
@@ -88,6 +89,7 @@ MODULE_ROUTERS: tuple[APIRouter, ...] = (
     linkedin_send_router,
     outreach_router,
     writing_rules_router,
+    rep_learning_router,
     outreach_deliveries_router,
     migration_router,
     partner_import_router,

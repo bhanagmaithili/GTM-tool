@@ -194,3 +194,24 @@ class WritingCheckLogRecord(Base):
     rule: Mapped[str] = mapped_column(String(24))
     retried: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, index=True)
+
+
+class RepStyleNoteRecord(Base):
+    """What one rep's edits teach, kept for that rep alone. A ``pair`` is a draft as the agent wrote it and as they sent it. A ``rule`` is one plain line worked out from several pairs,
+    ``proposed`` until the rep says OK, then ``active`` (the agent is told) or ``off``."""
+
+    __tablename__ = "rep_style_notes"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), index=True)
+    message_type: Mapped[str] = mapped_column(String(24))
+    kind: Mapped[str] = mapped_column(String(8))
+    draft_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    original: Mapped[str | None] = mapped_column(Text)
+    final: Mapped[str | None] = mapped_column(Text)
+    rule_key: Mapped[str | None] = mapped_column(String(80))
+    text: Mapped[str | None] = mapped_column(String(300))
+    evidence: Mapped[int] = mapped_column(Integer, default=0)
+    status: Mapped[str | None] = mapped_column(String(10))
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+    updated_at: Mapped[datetime] = mapped_column(DateTime)

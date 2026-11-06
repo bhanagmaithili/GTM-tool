@@ -72,7 +72,7 @@ export const SECTIONS: SectionInfo[] = [
     group: "Your account",
     icon: Inbox,
     summary: "The inboxes your campaign email goes from: connect them, see what each can send today, and write your signature.",
-    keywords: "outreach inbox inboxes mailbox gmail connect warm up warmup ramp cap bounce paused signature campaign sending domain",
+    keywords: "outreach inbox inboxes mailbox gmail connect warm up warmup ramp cap bounce paused signature campaign sending domain learned edits style rules writing",
     access: "everyone",
   },
   {

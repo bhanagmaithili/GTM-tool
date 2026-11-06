@@ -39,6 +39,7 @@ import type {
   FinishedChoice,
   FromChange,
   GetDeliveriesParams,
+  GetRepLearningParams,
   GetReviewCountParams,
   GetReviewPageParams,
   HTTPValidationError,
@@ -61,11 +62,14 @@ import type {
   PauseToReview,
   PauseView,
   RegenerateDraft,
+  RepLearningView,
   ReplyChoice,
+  ResetRepLearningParams,
   ResumeBody,
   ReviewCount,
   ReviewDecision,
   ReviewPage,
+  RuleAnswer,
   SendBackResult,
   SendNowResult,
   StartCampaign,
@@ -74,6 +78,7 @@ import type {
   StepRetry,
   StepSendNow,
   StepsSendNow,
+  SwitchChange,
   TestMailSent,
   ToneReadResult,
   WritingRulesChange,
@@ -3630,6 +3635,336 @@ export const useResumeCampaign = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getResumeCampaignMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Get Rep Learning
+ */
+export const getGetRepLearningUrl = (params?: GetRepLearningParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/outreach/rep-learning?${stringifiedParams}` : `/api/v2/outreach/rep-learning`
+}
+
+export const getRepLearning = async (params?: GetRepLearningParams, options?: RequestInit): Promise<RepLearningView> => {
+  
+  return apiFetch<RepLearningView>(getGetRepLearningUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetRepLearningQueryKey = (params?: GetRepLearningParams,) => {
+    return [
+    `/api/v2/outreach/rep-learning`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getGetRepLearningQueryOptions = <TData = Awaited<ReturnType<typeof getRepLearning>>, TError = HTTPValidationError>(params?: GetRepLearningParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRepLearning>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetRepLearningQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getRepLearning>>> = ({ signal }) => getRepLearning(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getRepLearning>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetRepLearningQueryResult = NonNullable<Awaited<ReturnType<typeof getRepLearning>>>
+export type GetRepLearningQueryError = HTTPValidationError
+
+
+export function useGetRepLearning<TData = Awaited<ReturnType<typeof getRepLearning>>, TError = HTTPValidationError>(
+ params: undefined |  GetRepLearningParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRepLearning>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getRepLearning>>,
+          TError,
+          Awaited<ReturnType<typeof getRepLearning>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetRepLearning<TData = Awaited<ReturnType<typeof getRepLearning>>, TError = HTTPValidationError>(
+ params?: GetRepLearningParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRepLearning>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getRepLearning>>,
+          TError,
+          Awaited<ReturnType<typeof getRepLearning>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetRepLearning<TData = Awaited<ReturnType<typeof getRepLearning>>, TError = HTTPValidationError>(
+ params?: GetRepLearningParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRepLearning>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Rep Learning
+ */
+
+export function useGetRepLearning<TData = Awaited<ReturnType<typeof getRepLearning>>, TError = HTTPValidationError>(
+ params?: GetRepLearningParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRepLearning>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetRepLearningQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Forget everything learned from one rep's edits: the kept edits and the rules.
+ * @summary Reset Rep Learning
+ */
+export const getResetRepLearningUrl = (params?: ResetRepLearningParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/outreach/rep-learning/reset?${stringifiedParams}` : `/api/v2/outreach/rep-learning/reset`
+}
+
+export const resetRepLearning = async (params?: ResetRepLearningParams, options?: RequestInit): Promise<RepLearningView> => {
+  
+  return apiFetch<RepLearningView>(getResetRepLearningUrl(params),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getResetRepLearningMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resetRepLearning>>, TError,{params?: ResetRepLearningParams}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof resetRepLearning>>, TError,{params?: ResetRepLearningParams}, TContext> => {
+
+const mutationKey = ['resetRepLearning'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof resetRepLearning>>, {params?: ResetRepLearningParams}> = (props) => {
+          const {params} = props ?? {};
+
+          return  resetRepLearning(params,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ResetRepLearningMutationResult = NonNullable<Awaited<ReturnType<typeof resetRepLearning>>>
+    
+    export type ResetRepLearningMutationError = HTTPValidationError
+
+    /**
+ * @summary Reset Rep Learning
+ */
+export const useResetRepLearning = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resetRepLearning>>, TError,{params?: ResetRepLearningParams}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof resetRepLearning>>,
+        TError,
+        {params?: ResetRepLearningParams},
+        TContext
+      > => {
+
+      const mutationOptions = getResetRepLearningMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * OK a proposed rule so the agent is told it, or turn it off. Only the rep's own, or an admin.
+ * @summary Answer Rule
+ */
+export const getAnswerRuleUrl = (ruleId: string,) => {
+
+
+  
+
+  return `/api/v2/outreach/rep-learning/rules/${ruleId}`
+}
+
+export const answerRule = async (ruleId: string,
+    ruleAnswer: RuleAnswer, options?: RequestInit): Promise<RepLearningView> => {
+  
+  return apiFetch<RepLearningView>(getAnswerRuleUrl(ruleId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      ruleAnswer,)
+  }
+);}
+
+
+
+
+export const getAnswerRuleMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof answerRule>>, TError,{ruleId: string;data: RuleAnswer}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof answerRule>>, TError,{ruleId: string;data: RuleAnswer}, TContext> => {
+
+const mutationKey = ['answerRule'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof answerRule>>, {ruleId: string;data: RuleAnswer}> = (props) => {
+          const {ruleId,data} = props ?? {};
+
+          return  answerRule(ruleId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AnswerRuleMutationResult = NonNullable<Awaited<ReturnType<typeof answerRule>>>
+    export type AnswerRuleMutationBody = RuleAnswer
+    export type AnswerRuleMutationError = HTTPValidationError
+
+    /**
+ * @summary Answer Rule
+ */
+export const useAnswerRule = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof answerRule>>, TError,{ruleId: string;data: RuleAnswer}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof answerRule>>,
+        TError,
+        {ruleId: string;data: RuleAnswer},
+        TContext
+      > => {
+
+      const mutationOptions = getAnswerRuleMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * The one global off switch. Off, nobody's rules or examples are sent to the agent, and nothing already learned is lost.
+ * @summary Switch Rep Learning
+ */
+export const getSwitchRepLearningUrl = () => {
+
+
+  
+
+  return `/api/v2/outreach/rep-learning/switch`
+}
+
+export const switchRepLearning = async (switchChange: SwitchChange, options?: RequestInit): Promise<RepLearningView> => {
+  
+  return apiFetch<RepLearningView>(getSwitchRepLearningUrl(),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      switchChange,)
+  }
+);}
+
+
+
+
+export const getSwitchRepLearningMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof switchRepLearning>>, TError,{data: SwitchChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof switchRepLearning>>, TError,{data: SwitchChange}, TContext> => {
+
+const mutationKey = ['switchRepLearning'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof switchRepLearning>>, {data: SwitchChange}> = (props) => {
+          const {data} = props ?? {};
+
+          return  switchRepLearning(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SwitchRepLearningMutationResult = NonNullable<Awaited<ReturnType<typeof switchRepLearning>>>
+    export type SwitchRepLearningMutationBody = SwitchChange
+    export type SwitchRepLearningMutationError = HTTPValidationError
+
+    /**
+ * @summary Switch Rep Learning
+ */
+export const useSwitchRepLearning = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof switchRepLearning>>, TError,{data: SwitchChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof switchRepLearning>>,
+        TError,
+        {data: SwitchChange},
+        TContext
+      > => {
+
+      const mutationOptions = getSwitchRepLearningMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

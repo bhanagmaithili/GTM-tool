@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.studio import StudioError
 from gtm.modules.context import service as context_service
-from gtm.modules.outreach import draft_check, writing_rules, writing_store
+from gtm.modules.outreach import draft_check, rep_learning, writing_rules, writing_store
 from gtm.modules.outreach import settings as outreach_settings_module
 from gtm.modules.outreach.models import OutreachDraftRecord
 from gtm.modules.outreach.vocabulary import DRAFT_BATCH, DRAFTER_SLOTS, REPLY_CHANNELS, STYLE_EXAMPLES, WRITTEN_CHANNELS
@@ -154,17 +154,21 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
     active = await prompt_versions.active_map(session, [prompt_key(draft) for draft in drafts])
     run.request = {**request, "prompt_versions": {key: value.version for key, value in active.items()}}
     items = []
+    learned: dict[str, dict[str, list]] = {}
     for draft in drafts:
         enrollment = await session.get(_e, draft.enrollment_id)
         sequence = await session.get(SequenceRecord, enrollment.sequence_id) if enrollment else None
         steprun = await session.get(RunRecord, draft.run_id) if draft.run_id else None
         step = await session.get(StepRecord, steprun.step_id) if steprun is not None and steprun.step_id else None
         template = (sequence.settings or {}).get("general_prompt") if sequence is not None else None
-        key = prompt_key(draft)
+        key, kind = prompt_key(draft), draft_check.kind_of(draft.channel)
+        if kind not in learned:
+            learned[kind] = await rep_learning.for_item(session, rep_id, kind)
         items.append({
             "draft_id": str(draft.id), "enrollment_id": str(draft.enrollment_id), "contact_id": str(draft.contact_id), "account_company_id": str(draft.account_company_id) if draft.account_company_id else None, "step_index": draft.step_index, "channel": draft.channel,
             "thread": draft.thread, "goal": step.goal if step is not None else "Answer their reply." if draft.channel in REPLY_CHANNELS else "A short touch built around the new signal.", "prompt_hint": step.ai_instructions if step is not None else None, "prompt_key": key, "team_prompt": prompts.compose(written[VOICE], written[key], template=template),
             "signal_id": str(draft.signal_id) if draft.signal_id else None, "context": await context_service.for_contact(session, draft.contact_id, now), "avoid": (draft.inputs or {}).get("avoid") or [], "writing_rules": writing_store.for_agent(rules, draft_check.kind_of(draft.channel)),
+            **learned[kind],
         })  # fmt: skip
     data = {
         "rep": {"id": str(rep.id), "name": rep.name, "email": rep.email} if rep else None, "rep_style_examples": await _style_examples(session, rep_id), "instruction": request.get("instruction"), "items": items,

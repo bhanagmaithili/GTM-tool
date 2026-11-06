@@ -1,0 +1,31 @@
+{
+  "id": "admin-learning-switch",
+  "title": "Switch learning from edits off",
+  "personas": [
+    "admin"
+  ],
+  "feature": "review_send",
+  "spec_sections": [
+    "6 Nov"
+  ],
+  "release": "v4.61-learning",
+  "version": "v4.61-learning",
+  "duration_min": 1,
+  "sandbox": "settings_admin_v1",
+  "routes": [
+    "/settings/inboxes"
+  ],
+  "summary": "One switch in Settings turns learning from edits off for everyone. What's already learned is kept.",
+  "learned": [
+    "Where the global switch is"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings/inboxes",
+      "target": "rep-learning-switch",
+      "text": "This switch turns learning from edits on or off for everyone. Off, no one's rules or examples go to the agent, and nothing already learned is lost.",
+      "action": "next"
+    }
+  ]
+}

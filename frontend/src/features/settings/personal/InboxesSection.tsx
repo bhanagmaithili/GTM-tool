@@ -17,6 +17,7 @@ import { AliasPicker } from "./AliasPicker";
 import { FoundAliasCard } from "./FoundAliasCard";
 import { MainMailboxCard } from "./MainMailboxCard";
 import { SignatureEditor } from "./SignatureEditor";
+import { RepLearningCard } from "./RepLearningCard";
 
 const STATUS: Record<string, { label: string; tone: "success" | "info" | "warning" | "neutral" }> = {
   active: { label: "Sending", tone: "success" },
@@ -182,6 +183,7 @@ export function InboxesSection({ me }: SectionProps) {
       {!mine.length && !others.length ? <p className="text-sm text-fg-muted">No inboxes connected yet.</p> : null}
       {others.length ? <h2 className="pt-2 text-sm font-medium text-fg">Everyone else's</h2> : null}
       {others.map((inbox) => card(inbox, true))}
+      <RepLearningCard />
     </div>
   );
 }

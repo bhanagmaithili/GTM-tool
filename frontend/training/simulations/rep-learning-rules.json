@@ -1,0 +1,38 @@
+{
+  "id": "rep-learning-rules",
+  "title": "What the CRM learns from your edits",
+  "personas": [
+    "ae",
+    "sdr"
+  ],
+  "feature": "review_send",
+  "spec_sections": [
+    "6 Nov"
+  ],
+  "release": "v4.61-learning",
+  "version": "v4.61-learning",
+  "duration_min": 1,
+  "sandbox": "settings_rep_v1",
+  "routes": [
+    "/settings/inboxes"
+  ],
+  "summary": "The CRM spots habits in how you edit drafts and proposes them as rules. Nothing applies until you OK it, and the rules are yours alone.",
+  "learned": [
+    "Where your learned rules are",
+    "That nothing applies until you OK it"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings/inboxes",
+      "target": "rep-learning-card",
+      "text": "Each night the CRM looks at how you edit drafts and proposes plain rules, like \"You take out em dashes.\" Each one waits here for your OK. Turn any off, or forget it all, whenever you like.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "Only rules you've OK'd are given to the agent that writes your drafts, along with a couple of your recent edits. They're never used for anyone else's drafts.",
+      "action": "next"
+    }
+  ]
+}

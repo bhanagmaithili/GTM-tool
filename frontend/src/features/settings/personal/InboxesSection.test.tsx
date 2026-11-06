@@ -9,6 +9,7 @@ const api = vi.hoisted(() => ({ data: null as unknown, connect: vi.fn(), change:
 vi.mock("@tanstack/react-query", async (load) => ({ ...(await load<object>()), useQueryClient: () => ({ setQueryData: api.setQueryData, invalidateQueries: vi.fn() }) }));
 vi.mock("./MainMailboxCard", () => ({ MainMailboxCard: () => null }));
 vi.mock("./AliasPicker", () => ({ AliasPicker: () => null }));
+vi.mock("./RepLearningCard", () => ({ RepLearningCard: () => null }));
 vi.mock("@/shared/api/generated/outreach/outreach", () => ({
   useGetOutreachInboxes: () => ({ data: api.data, isLoading: false, error: null }),
   getGetOutreachInboxesQueryKey: () => ["inboxes"],
