@@ -1,7 +1,7 @@
 """What's new: a LinkedIn step with no LinkedIn address gets Search web and a place to save it (6 Nov).
 
-Revision ID: 341
-Revises: 340
+Revision ID: 340
+Revises: 339
 Create Date: 2026-11-06
 
 No schema change: a What's new row only.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "341"
-down_revision = "340"
+revision = "340"
+down_revision = "339"
 branch_labels = None
 depends_on = None
 
