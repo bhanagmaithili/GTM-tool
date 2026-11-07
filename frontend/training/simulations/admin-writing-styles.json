@@ -1,0 +1,39 @@
+{
+  "id": "admin-writing-styles",
+  "title": "See and reset a rep's writing style",
+  "personas": [
+    "admin"
+  ],
+  "feature": "review_send",
+  "spec_sections": [
+    "6 Nov"
+  ],
+  "release": "v4.69-styles",
+  "version": "v4.69-styles",
+  "duration_min": 1,
+  "sandbox": "settings_admin_v1",
+  "routes": [
+    "/settings/writing-styles"
+  ],
+  "summary": "Settings \u2192 Writing styles shows what the CRM learned about each rep, and lets you reset it.",
+  "learned": [
+    "Where to see a rep's learned writing style",
+    "What an admin can and can't change"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings/writing-styles",
+      "target": "writing-styles-list",
+      "text": "Each rep the CRM has learned something about is listed with how many rules wait for their OK, are in use, or are off. Open one to read their rules.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/settings/writing-styles",
+      "target": "writing-styles-list",
+      "text": "The rules are the rep's own to approve or turn off. You can read them and forget everything learned about a rep, but not change their rules. They apply across Sales and Partnerships and never to anyone else's drafts.",
+      "action": "next"
+    }
+  ]
+}

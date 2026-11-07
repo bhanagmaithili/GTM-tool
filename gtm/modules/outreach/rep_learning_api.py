@@ -6,7 +6,7 @@ from typing import Literal
 
 from fastapi import APIRouter
 from pydantic import BaseModel
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.outreach import rep_learning
@@ -15,6 +15,7 @@ from gtm.modules.outreach.models import RepStyleNoteRecord
 from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Forbidden, NotFound
+from gtm.platform.identity import UserRecord
 
 router = APIRouter(prefix="/outreach/rep-learning", tags=["outreach"])
 _n = RepStyleNoteRecord
@@ -93,3 +94,27 @@ async def switch_rep_learning(body: SwitchChange, session: DbSession, actor: Cur
     await outreach_settings_module.save_state(session, {rep_learning.STATE_KEY: {"enabled": body.enabled}})
     await session.commit()
     return await _view(session, actor, actor.user_id)
+
+
+class RepStyleSummary(BaseModel):
+    user_id: uuid.UUID
+    name: str
+    edits_kept: int
+    proposed: int
+    active: int
+    off: int
+
+
+@router.get("/reps", response_model=list[RepStyleSummary])
+async def list_rep_styles(session: DbSession, actor: CurrentActor) -> list[RepStyleSummary]:
+    """Admins: each rep with anything learned about them, and how many of their rules are waiting, in use or off. Open one with ``GET ?user_id=``."""
+    if not actor.is_admin:
+        raise Forbidden("Only an admin can see everyone's writing style.")
+    rows = (await session.execute(
+        select(
+            _n.user_id, func.count().filter(_n.kind == rep_learning.PAIR),
+            func.count().filter((_n.kind == rep_learning.RULE) & (_n.status == rep_learning.PROPOSED)), func.count().filter((_n.kind == rep_learning.RULE) & (_n.status == rep_learning.ACTIVE)), func.count().filter((_n.kind == rep_learning.RULE) & (_n.status == rep_learning.OFF)),
+        ).group_by(_n.user_id)
+    )).all()  # fmt: skip
+    names = dict((await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_([row[0] for row in rows])))).all()) if rows else {}
+    return sorted((RepStyleSummary(user_id=uid, name=names.get(uid) or "Former teammate", edits_kept=pairs, proposed=proposed, active=active, off=off) for uid, pairs, proposed, active, off in rows), key=lambda row: row.name.lower())

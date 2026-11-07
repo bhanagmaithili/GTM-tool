@@ -26,6 +26,7 @@ import type {
 import type {
   ApproveOlderAccounts,
   BacklogUnderway,
+  BodyDryRunPartnershipsImport,
   BodyImportRepSheet,
   BodyPreviewRepSheet,
   ExistingFolder,
@@ -40,6 +41,7 @@ import type {
   OlderAccountsApproved,
   OwnersAfterProspecting,
   OwnersNudged,
+  PartnerImportDryRun,
   ProspectingEstimate,
   RevisitAgencyAccount,
   SheetPreview,
@@ -1433,6 +1435,181 @@ export const useNudgeOlderAccountOwners = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * What the import would create or update, and every row it would refuse. Nothing is kept or created.
+ * @summary Dry Run Partnerships Import
+ */
+export const getDryRunPartnershipsImportUrl = () => {
+
+
+  
+
+  return `/api/v2/migration/partnerships/dry-run`
+}
+
+export const dryRunPartnershipsImport = async (bodyDryRunPartnershipsImport: BodyDryRunPartnershipsImport, options?: RequestInit): Promise<PartnerImportDryRun> => {
+    const formData = new FormData();
+formData.append(`file`, bodyDryRunPartnershipsImport.file)
+
+  return apiFetch<PartnerImportDryRun>(getDryRunPartnershipsImportUrl(),
+  {      
+    ...options,
+    method: 'POST'
+    ,
+    body: 
+      formData,
+  }
+);}
+
+
+
+
+export const getDryRunPartnershipsImportMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof dryRunPartnershipsImport>>, TError,{data: BodyDryRunPartnershipsImport}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof dryRunPartnershipsImport>>, TError,{data: BodyDryRunPartnershipsImport}, TContext> => {
+
+const mutationKey = ['dryRunPartnershipsImport'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof dryRunPartnershipsImport>>, {data: BodyDryRunPartnershipsImport}> = (props) => {
+          const {data} = props ?? {};
+
+          return  dryRunPartnershipsImport(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DryRunPartnershipsImportMutationResult = NonNullable<Awaited<ReturnType<typeof dryRunPartnershipsImport>>>
+    export type DryRunPartnershipsImportMutationBody = BodyDryRunPartnershipsImport
+    export type DryRunPartnershipsImportMutationError = HTTPValidationError
+
+    /**
+ * @summary Dry Run Partnerships Import
+ */
+export const useDryRunPartnershipsImport = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof dryRunPartnershipsImport>>, TError,{data: BodyDryRunPartnershipsImport}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof dryRunPartnershipsImport>>,
+        TError,
+        {data: BodyDryRunPartnershipsImport},
+        TContext
+      > => {
+
+      const mutationOptions = getDryRunPartnershipsImportMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * The blank template to fill in: the tabs, the required columns in red and an example row on each.
+ * @summary Get Partnerships Template
+ */
+export const getGetPartnershipsTemplateUrl = () => {
+
+
+  
+
+  return `/api/v2/migration/partnerships/template`
+}
+
+export const getPartnershipsTemplate = async ( options?: RequestInit): Promise<unknown> => {
+  
+  return apiFetch<unknown>(getGetPartnershipsTemplateUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetPartnershipsTemplateQueryKey = () => {
+    return [
+    `/api/v2/migration/partnerships/template`
+    ] as const;
+    }
+
+    
+export const getGetPartnershipsTemplateQueryOptions = <TData = Awaited<ReturnType<typeof getPartnershipsTemplate>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPartnershipsTemplate>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPartnershipsTemplateQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPartnershipsTemplate>>> = ({ signal }) => getPartnershipsTemplate({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPartnershipsTemplate>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPartnershipsTemplateQueryResult = NonNullable<Awaited<ReturnType<typeof getPartnershipsTemplate>>>
+export type GetPartnershipsTemplateQueryError = unknown
+
+
+export function useGetPartnershipsTemplate<TData = Awaited<ReturnType<typeof getPartnershipsTemplate>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPartnershipsTemplate>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPartnershipsTemplate>>,
+          TError,
+          Awaited<ReturnType<typeof getPartnershipsTemplate>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPartnershipsTemplate<TData = Awaited<ReturnType<typeof getPartnershipsTemplate>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPartnershipsTemplate>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPartnershipsTemplate>>,
+          TError,
+          Awaited<ReturnType<typeof getPartnershipsTemplate>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPartnershipsTemplate<TData = Awaited<ReturnType<typeof getPartnershipsTemplate>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPartnershipsTemplate>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Partnerships Template
+ */
+
+export function useGetPartnershipsTemplate<TData = Awaited<ReturnType<typeof getPartnershipsTemplate>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPartnershipsTemplate>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPartnershipsTemplateQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
  * Rakesh only: Part 2. What was held goes to prospecting (spec 31.17).
  * @summary Release Held Accounts
  */

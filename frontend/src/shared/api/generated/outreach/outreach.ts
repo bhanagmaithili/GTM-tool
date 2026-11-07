@@ -64,6 +64,7 @@ import type {
   PauseView,
   RegenerateDraft,
   RepLearningView,
+  RepStyleSummary,
   ReplyChoice,
   ResetRepLearningParams,
   ResumeBody,
@@ -3852,6 +3853,107 @@ export function useGetRepLearning<TData = Awaited<ReturnType<typeof getRepLearni
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetRepLearningQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Admins: each rep with anything learned about them, and how many of their rules are waiting, in use or off. Open one with ``GET ?user_id=``.
+ * @summary List Rep Styles
+ */
+export const getListRepStylesUrl = () => {
+
+
+  
+
+  return `/api/v2/outreach/rep-learning/reps`
+}
+
+export const listRepStyles = async ( options?: RequestInit): Promise<RepStyleSummary[]> => {
+  
+  return apiFetch<RepStyleSummary[]>(getListRepStylesUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getListRepStylesQueryKey = () => {
+    return [
+    `/api/v2/outreach/rep-learning/reps`
+    ] as const;
+    }
+
+    
+export const getListRepStylesQueryOptions = <TData = Awaited<ReturnType<typeof listRepStyles>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRepStyles>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListRepStylesQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listRepStyles>>> = ({ signal }) => listRepStyles({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listRepStyles>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListRepStylesQueryResult = NonNullable<Awaited<ReturnType<typeof listRepStyles>>>
+export type ListRepStylesQueryError = unknown
+
+
+export function useListRepStyles<TData = Awaited<ReturnType<typeof listRepStyles>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRepStyles>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listRepStyles>>,
+          TError,
+          Awaited<ReturnType<typeof listRepStyles>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListRepStyles<TData = Awaited<ReturnType<typeof listRepStyles>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRepStyles>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listRepStyles>>,
+          TError,
+          Awaited<ReturnType<typeof listRepStyles>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListRepStyles<TData = Awaited<ReturnType<typeof listRepStyles>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRepStyles>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Rep Styles
+ */
+
+export function useListRepStyles<TData = Awaited<ReturnType<typeof listRepStyles>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRepStyles>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListRepStylesQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

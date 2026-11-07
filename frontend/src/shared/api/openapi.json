@@ -41412,6 +41412,45 @@
         "title": "RepSheets",
         "type": "object"
       },
+      "RepStyleSummary": {
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "integer"
+          },
+          "edits_kept": {
+            "title": "Edits Kept",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "off": {
+            "title": "Off",
+            "type": "integer"
+          },
+          "proposed": {
+            "title": "Proposed",
+            "type": "integer"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "name",
+          "edits_kept",
+          "proposed",
+          "active",
+          "off"
+        ],
+        "title": "RepStyleSummary",
+        "type": "object"
+      },
       "Reply": {
         "description": "A prospect wrote back and you haven't touched them since.",
         "properties": {
@@ -73781,6 +73820,32 @@
           }
         },
         "summary": "Get Rep Learning",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/rep-learning/reps": {
+      "get": {
+        "description": "Admins: each rep with anything learned about them, and how many of their rules are waiting, in use or off. Open one with ``GET ?user_id=``.",
+        "operationId": "list_rep_styles",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RepStyleSummary"
+                  },
+                  "title": "Response List Rep Styles",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Rep Styles",
         "tags": [
           "outreach"
         ]

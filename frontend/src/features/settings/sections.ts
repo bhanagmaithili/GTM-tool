@@ -19,6 +19,7 @@ export type SectionKey =
   | "sales-library"
   | "beacon-facts"
   | "faqs"
+  | "writing-styles"
   | "routing"
   | "calling"
   | "agents"
@@ -216,6 +217,7 @@ export const SECTIONS: SectionInfo[] = [
   { key: "sales-library", label: "Sales Library", group: "AI & knowledge", icon: Library, summary: "The library agents attach from: the master sheet, Sync now, broken links and proof points.", keywords: "sales library collateral sheet sync links proof points roi template videos attachments", access: "read", capability: "review_sales_sourcing" },
   { key: "beacon-facts", label: "Beacon facts", group: "AI & knowledge", icon: BadgeCheck, summary: "The claims agents may state as fact, with versions, and the exchange rates ROI models use.", keywords: "beacon facts claims security compliance deployment clients proof fx exchange rate gbp usd", access: "read", capability: "review_sales_sourcing" },
   { key: "faqs", label: "FAQs", group: "AI & knowledge", icon: CircleHelp, summary: "Approved answers to questions clients ask, which agents use when writing, and questions the CRM suggests adding.", keywords: "faq faqs questions answers objections client suggestions approved agents writing replies", access: "admin", capability: "review_sales_sourcing" },
+  { key: "writing-styles", label: "Writing styles", group: "AI & knowledge", icon: PenLine, summary: "What the CRM learned about each rep's writing, which they approve or turn off themselves. You can see it and reset it.", keywords: "writing style rules learned edits habits reps greeting sign-off length reset per rep", access: "admin" },
   {
     key: "knowledge",
     label: "Team knowledge",

@@ -35,6 +35,7 @@ import { NotificationsSection } from "./workspace/notifications/NotificationsSec
 import { FeedbackAccessSection } from "./workspace/FeedbackAccessSection";
 import { OutreachSection } from "./workspace/outreach/OutreachSection";
 import { FaqsSection } from "./workspace/faqs/FaqsSection";
+import { WritingStylesSection } from "./workspace/styles/WritingStylesSection";
 import { BeaconFactsSection } from "./workspace/library/BeaconFactsSection";
 import { SalesLibrarySection } from "./workspace/library/SalesLibrarySection";
 import { PromptsSection } from "./workspace/prompts/PromptsSection";
@@ -64,6 +65,7 @@ const PAGES: Record<SectionKey, ComponentType<SectionProps>> = {
   "sales-library": SalesLibrarySection,
   "beacon-facts": BeaconFactsSection,
   faqs: FaqsSection,
+  "writing-styles": WritingStylesSection,
   routing: LeadRoutingSection,
   sequences: SequencesSection,
   knowledge: KnowledgeSection,
