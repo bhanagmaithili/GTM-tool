@@ -27,7 +27,7 @@ from gtm.modules.prompts import versions
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sales_library import service as library
 from gtm.modules.sourcing.models import SourcingAccountRecord, StudioRunRecord
-from gtm.platform import account_check
+from gtm.platform import account_check, workspace
 from gtm.platform.account_check import Account
 from gtm.platform.domains import is_test_prospect
 from gtm.platform.identity import UserRecord
@@ -56,12 +56,20 @@ def _on_the_invites_clock(value: datetime | None, zone: str | None) -> str | Non
     return zones.in_zone(value, known).isoformat() if value is not None and known else None
 
 
+SALES_ROLES = frozenset({"ae", "sdr"})
+
+
 async def _team(session: AsyncSession, deal: DealRecord, rows: list[Any]) -> list[dict[str, Any]]:
     """From CRM users on the deal. The AE is always deal.owner, so the agent never has to guess from a cc list (spec 33.16)."""
     ids = {deal.sdr_id: "SDR", deal.assigned_to_id: "AE"}  # the same person in both seats is the AE
     ids.pop(None, None)
     emails = {str(item.get("email") or "").lower() for row in rows for item in (row.attendees if isinstance(row.attendees, list) else []) if isinstance(item, dict)}
     users = (await session.scalars(select(UserRecord).where(or_(UserRecord.id.in_(list(ids)), UserRecord.email.in_(emails or {""}))))).all()
+    if deal.workspace == workspace.PARTNER:
+        # Account history is shared, so a Sales rep who met the account earlier is on its invites. They aren't on this deal: a partner deal's
+        # assistant must not name them as its AE (Verify, 7 Nov: "Next best action" named a Sales AE).
+        on_the_team = await workspace.partnerships_team(session)
+        users = [user for user in users if user.id in ids or user.id in on_the_team or user.role not in SALES_ROLES]
     clocks = await _their_clocks(session, [user.id for user in users])
     return [{"name": user.name, "title": user.role, "role_on_deal": ids.get(user.id, "Joining"), "timezone": clocks.get(user.id)} for user in users]
 

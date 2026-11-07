@@ -12,6 +12,7 @@ import type { SaveDeal } from "./useDealPatch";
 import { Blinker } from "@/features/intent/HighIntent";
 import { useCheckIntent } from "@/features/intent/useCheckIntent";
 import { ZippyMenu } from "./ZippyMenu";
+import { usePageWorkspace } from "@/shared/session/workspace";
 
 const FORECAST: Record<string, { label: string; color: TagColor; hint: string }> = {
   commit: { label: "Commit", color: "green", hint: "All eight MEDDPICC dimensions are confirmed with fresh evidence" },
@@ -44,6 +45,8 @@ function needsAValue(deal: DealDetail, options: DealOptions | undefined): boolea
 /** What the deal is worth, where it stands, and the move to make next. */
 export function DealHeader({ deal, options, canEdit, isAdmin, back, toolbar, save, onMove, onDelete, onLogCall }: Props) {
   const checking = useCheckIntent();
+  // A partner deal has no Sales forecast category or marketing-lead tag: those belong to Sales' qualification and sourcing.
+  const partner = usePageWorkspace() === "partner";
   const stage = options?.stages.find((s) => s.id === deal.stage);
   // A forecast is a bet on an open deal: a won or lost one already has its answer.
   const forecast = stage?.group === "closed" ? undefined : FORECAST[deal.forecast_category];
@@ -86,7 +89,7 @@ export function DealHeader({ deal, options, canEdit, isAdmin, back, toolbar, sav
               {stage?.label ?? humanize(deal.stage)}
             </Tag>
             {deal.priority ? <Tag color={colorOf(options?.priorities, deal.priority)}>{deal.priority}</Tag> : null}
-            {forecast ? (
+            {forecast && !partner ? (
               <Tooltip content={forecast.hint}>
                 <span>
                   <Tag color={forecast.color}>Forecast: {forecast.label}</Tag>
@@ -107,7 +110,7 @@ export function DealHeader({ deal, options, canEdit, isAdmin, back, toolbar, sav
             {deal.keep_watching === "until" && deal.watch_until ? <Tag>Watched until {formatDay(deal.watch_until)}</Tag> : null}
             {deal.commit ? <Tag color="green">Committed</Tag> : null}
             {deal.stalled ? <Tag color="amber">Over stage limit · {deal.days_in_stage}d in stage</Tag> : null}
-            {deal.is_marketing_lead ? <Tag color="green">Marketing lead</Tag> : null}
+            {deal.is_marketing_lead && !partner ? <Tag color="green">Marketing lead</Tag> : null}
           </div>
         </div>
 

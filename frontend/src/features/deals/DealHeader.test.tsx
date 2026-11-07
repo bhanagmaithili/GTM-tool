@@ -18,11 +18,11 @@ const options = {
   ],
 } as unknown as DealOptions;
 
-function show(stage: string, fields: object = {}, canEdit = false) {
+function show(stage: string, fields: object = {}, canEdit = false, path = "/") {
   const deal = { id: "d1", name: "Acme – Beacon", stage, value: 25000, currency: "USD", forecast_category: "pipeline", account: null, owner: null, ...fields } as unknown as DealDetail;
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[path]}>
       <TooltipProvider>
         <DealHeader deal={deal} options={options} canEdit={canEdit} isAdmin={false} back={{ to: "/deals", label: "Pipeline" }} save={vi.fn()} onMove={vi.fn()} onDelete={vi.fn()} onLogCall={vi.fn()} />
       </TooltipProvider>
@@ -32,6 +32,18 @@ function show(stage: string, fields: object = {}, canEdit = false) {
 }
 
 describe("DealHeader", () => {
+  it("leaves the Sales forecast and marketing-lead chips off a partner deal", () => {
+    show("poc_wip", { is_marketing_lead: true }, false, "/partners/deals/d1");
+    expect(screen.queryByText("Forecast: Pipeline")).toBeNull();
+    expect(screen.queryByText("Marketing lead")).toBeNull();
+  });
+
+  it("keeps them on a Sales deal", () => {
+    show("poc_wip", { is_marketing_lead: true });
+    expect(screen.getByText("Forecast: Pipeline")).toBeInTheDocument();
+    expect(screen.getByText("Marketing lead")).toBeInTheDocument();
+  });
+
   it("shows the forecast while the deal is open", () => {
     show("poc_wip");
     expect(screen.getByText("Forecast: Pipeline")).toBeInTheDocument();

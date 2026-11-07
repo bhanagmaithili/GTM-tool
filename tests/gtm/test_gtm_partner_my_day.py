@@ -190,3 +190,24 @@ async def test_a_partner_deals_email_only_reminder_never_posts_an_empty_message_
     chat = [call.args for call in posted.await_args_list]
     assert len(chat) == 1 and chat[0][0] == WEBHOOK
     assert chat[0][1].startswith("Omar wants the SAP practice pilot.\n\nFull brief: ") and chat[0][1].strip()
+
+
+async def test_a_partner_deals_team_list_leaves_out_the_sales_rep_who_met_the_account_earlier(db_session):
+    shahruk, sandeep = await _partner_team(db_session)
+    company = await _both_sides(db_session, shahruk, sandeep, name="Itconv")
+    sales_email = (await db_session.execute(text("SELECT email FROM users WHERE id = :id"), {"id": sandeep})).scalar_one()
+    deal_id = await make_deal(db_session, company, name="Itconv - Partnership", stage="p_identified", workspace="partner", assigned_to_id=shahruk)
+    await db_session.execute(
+        text("INSERT INTO meetings (id, title, scheduled_at, status, meeting_type, manually_linked, is_internal, created_at, updated_at, external_source, company_id, workspace, attendees) "
+             "VALUES (:id, 'Sales intro', now() - interval '3 days', 'completed', 'discovery', false, false, now(), now(), 'google_calendar', :company, 'sales', CAST(:attendees AS jsonb))"),
+        {"id": uuid.uuid4(), "company": company, "attendees": json.dumps([{"email": sales_email}, {"email": "buyer@itconv.example"}])},
+    )
+    deal = await db_session.get(DealRecord, deal_id, execution_options=workspace.ALL_WORKSPACES)
+    rows = [type("Row", (), {"attendees": [{"email": sales_email}]})]
+
+    team = await payload._team(db_session, deal, rows)
+    assert {member["name"] for member in team} == {"Shahruk"} and team[0]["role_on_deal"] == "AE"
+
+    deal.workspace = "sales"
+    sales_team = await payload._team(db_session, deal, rows)
+    assert {member["name"] for member in sales_team} == {"Shahruk", "Sandeep"}  # a Sales deal's list is as it was
