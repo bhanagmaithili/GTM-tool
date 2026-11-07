@@ -207,6 +207,8 @@ class RepStyleNoteRecord(Base):
     message_type: Mapped[str] = mapped_column(String(24))
     kind: Mapped[str] = mapped_column(String(8))
     draft_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    # A deal-cycle email's edit, kept the same way: it goes with that draft (the foreign key is in the database, migration 363).
+    deal_draft_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     original: Mapped[str | None] = mapped_column(Text)
     final: Mapped[str | None] = mapped_column(Text)
     rule_key: Mapped[str | None] = mapped_column(String(80))

@@ -1,0 +1,31 @@
+{
+  "id": "rep-deal-style",
+  "title": "Writing style on deal emails",
+  "personas": [
+    "ae",
+    "sdr",
+    "admin"
+  ],
+  "feature": "deal_cycle",
+  "spec_sections": [
+    "6 Nov"
+  ],
+  "release": "v4.68-deal-style",
+  "version": "v4.68-deal-style",
+  "duration_min": 1,
+  "sandbox": "deal_after_v1",
+  "routes": [
+    "/review-send?tab=cycle"
+  ],
+  "summary": "My writing style also learns from how you edit the emails the agent drafts on your deals.",
+  "learned": [
+    "That deal email edits teach My writing style too"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "text": "When you edit a deal email before you approve it, the CRM keeps what you changed for your own writing style. Habits it spots become rules on My writing style in Settings, waiting for your OK. Only the ones you OK are given to the agent that writes your deal emails, and they are yours alone.",
+      "action": "next"
+    }
+  ]
+}

@@ -14,6 +14,7 @@ from gtm.integrations.studio import StudioError
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.context import service as context_service
 from gtm.modules.dealcycle import senders, zones
+from gtm.modules.outreach import rep_learning
 from gtm.modules.dealcycle.models import CommitmentRecord, DealStateRecord, MeetingStateRecord
 from gtm.modules.dealcycle.vocabulary import EVENT_PROMPTS, MAX_EMAIL_CHARS, MAX_NOTES_CHARS, PAYLOAD_ACTIVITIES, PAYLOAD_EMAILS, PAYLOAD_MEETINGS, WATCH
 from gtm.modules.deals import stage_notes
@@ -199,6 +200,7 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
         "fx": fx,
         "proof_points": await library.proof_for_run(session),
         "beacon_team": await _team(session, deal, raw_rows),
+        "rep_style": await rep_learning.for_senders(session, [owner, sdr]),
         "prospect_timezone": await zones.prospect_zone(session, deal, meeting_rows[0]["attendees"] if meeting_rows else None),
         **{name: request[name] for name in ("instruction", "prompt_key", "slots", "mode", "to", "cc", "watch_reasons") if request.get(name)},
     }  # fmt: skip

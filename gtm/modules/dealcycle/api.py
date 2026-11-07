@@ -11,7 +11,7 @@ from gtm.modules.dealcycle.schemas import (
     CommitmentChange, CycleCount, CyclePage, CycleSettings, CycleSettingsChange, DayReview, DealCycleView, LossReview, MyDealCycle, OwnerChoice, PastedNotes, QualifiedDecision,
 )  # fmt: skip
 from gtm.modules.dealcycle.vocabulary import REFRESH
-from gtm.modules.outreach import send_slots
+from gtm.modules.outreach import rep_learning, send_slots
 from gtm.modules.outreach.send_later import ApproveLater
 from gtm.modules.outreach.send_slots import SendSlots
 from gtm.modules.deals.models import DealRecord
@@ -40,15 +40,23 @@ async def edit_deal_draft(draft_id: uuid.UUID, body: drafts.CycleDraftEdit, sess
     await drafts.edit(session, actor, draft_id, body, utc_now_naive())
 
 
+async def _learn(session: DbSession, draft_id: uuid.UUID) -> None:
+    """What the rep changed is kept for their own writing style. Never raises, so it can't turn an approve into an error."""
+    await rep_learning.capture_deal(session, draft_id, utc_now_naive())
+    await session.commit()
+
+
 @router.post("/drafts/{draft_id}/approve", **_NO_CONTENT)
 async def approve_deal_draft(draft_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> None:
     await drafts.approve(session, actor, draft_id, utc_now_naive())
+    await _learn(session, draft_id)
 
 
 @router.post("/drafts/{draft_id}/approve-later", **_NO_CONTENT)
 async def approve_deal_draft_later(draft_id: uuid.UUID, body: ApproveLater, session: DbSession, actor: CurrentActor) -> None:
     """Send later: approve the email to go at the time the rep picked or after."""
     await drafts.approve(session, actor, draft_id, utc_now_naive(), body.send_after)
+    await _learn(session, draft_id)
 
 
 @router.get("/drafts/{draft_id}/send-slots", response_model=SendSlots)

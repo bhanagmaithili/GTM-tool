@@ -8,7 +8,7 @@ import { isApiError } from "@/shared/api/http";
 import { Button, Skeleton, Switch, toast } from "@/shared/ui";
 import { SettingRow, SettingsCard } from "@/features/settings/ui/SettingsCard";
 
-const KIND_LABELS: Record<string, string> = { email: "Email", linkedin_message: "LinkedIn message", linkedin_connect: "LinkedIn connection note", all: "When you send" };
+const KIND_LABELS: Record<string, string> = { email: "Email", deal_email: "Deal email", linkedin_message: "LinkedIn message", linkedin_connect: "LinkedIn connection note", all: "When you send" };
 
 /** What the CRM noticed in how you edit drafts, as plain rules. Nothing applies until you say OK, and they're yours alone. */
 export function RepLearningCard() {

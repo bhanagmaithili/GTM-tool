@@ -124,6 +124,40 @@ async def _capture(session: AsyncSession, draft: OutreachDraftRecord, kind: str,
         await session.execute(delete(_n).where(_n.id.in_(stale)))
 
 
+DEAL_EMAIL = "deal_email"
+
+
+async def capture_deal(session: AsyncSession, draft_id: uuid.UUID, now: datetime) -> None:
+    """The same for an email on a deal, when it's approved: what the agent wrote and what the rep is sending, once per draft. Never raises: it can't stop an approve."""
+    try:
+        async with session.begin_nested():
+            from gtm.modules.dealcycle.models import DealDraftRecord
+
+            row = await session.get(DealDraftRecord, draft_id)
+            if row is None or row.channel != "email" or not row.edited or row.sender_id is None or not worth_keeping(row.generated_body, row.body):
+                return
+            kept = await session.scalar(select(_n).where(_n.kind == PAIR, _n.deal_draft_id == row.id))
+            if kept is None:
+                kept = _n(id=uuid.uuid4(), user_id=row.sender_id, message_type=DEAL_EMAIL, kind=PAIR, deal_draft_id=row.id, evidence=0, created_at=now)
+                session.add(kept)
+            kept.original, kept.final, kept.updated_at = (row.generated_body or "")[:MAX_CHARS], (row.body or "")[:MAX_CHARS], now
+            await session.flush()
+            stale = (await session.scalars(select(_n.id).where(_n.kind == PAIR, _n.user_id == kept.user_id).order_by(_n.created_at.desc()).offset(MAX_PAIRS))).all()
+            if stale:
+                await session.execute(delete(_n).where(_n.id.in_(stale)))
+    except Exception:  # noqa: BLE001 - nothing in here may stop a rep approving
+        log.exception("rep learning: couldn't keep the deal email edit for draft %s", draft_id)
+
+
+async def for_senders(session: AsyncSession, rep_ids: list[uuid.UUID | None]) -> dict[str, dict[str, list]]:
+    """What a deal-cycle run is told about the reps who sign its emails: each one's own OK'd rules and recent edits to deal emails. Never raises."""
+    try:
+        return {str(rep): await for_item(session, rep, DEAL_EMAIL) for rep in dict.fromkeys(rep_ids) if rep is not None}
+    except Exception:  # noqa: BLE001
+        log.exception("rep learning: couldn't read the reps' styles for a deal run")
+        return {}
+
+
 async def derive_all(session: AsyncSession, now: datetime) -> int:
     """Once a day: forget old pairs and pairs whose draft has gone, then work out each rep's rules. A rule that's new is proposed, and the rep's answer on an old one stays."""
     state = await outreach_settings_module.state_of(session)
@@ -182,9 +216,9 @@ async def for_item(session: AsyncSession, rep_id: uuid.UUID | None, kind: str) -
     if rep_id is None or not enabled(await outreach_settings_module.state_of(session)):
         return {"rep_rules": [], "rep_examples": []}
     rules = (await session.scalars(select(_n.text).where(_n.kind == RULE, _n.user_id == rep_id, _n.message_type == kind, _n.status == ACTIVE, _n.rule_key.not_like(f"{rep_habits.SEND_KEY}%")).order_by(_n.evidence.desc()).limit(MAX_RULES))).all()
-    pairs = (await session.execute(
-        select(_n.original, _n.final).join(OutreachDraftRecord, OutreachDraftRecord.id == _n.draft_id).where(_n.kind == PAIR, _n.user_id == rep_id, _n.message_type == kind).order_by(_n.updated_at.desc()).limit(MAX_EXAMPLES)
-    )).all()  # fmt: skip
+    # An edit stays only while its draft does, so a deleted prospect's words are never shown to the agent.
+    live = _n.deal_draft_id.is_not(None) if kind == DEAL_EMAIL else _n.draft_id.in_(select(OutreachDraftRecord.id))
+    pairs = (await session.execute(select(_n.original, _n.final).where(_n.kind == PAIR, _n.user_id == rep_id, _n.message_type == kind, live).order_by(_n.updated_at.desc()).limit(MAX_EXAMPLES))).all()
     return {"rep_rules": [text for text in rules if text], "rep_examples": [{"before": before, "after": after} for before, after in pairs]}
 
 
