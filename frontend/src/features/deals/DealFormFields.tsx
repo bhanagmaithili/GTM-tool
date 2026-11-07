@@ -16,6 +16,8 @@ interface Props {
   tried: boolean;
   stageLabel: string;
   accountPicker: ReactElement;
+  /** Partnerships: leaves out what only Sales asks (meeting booked with and from, referral or partner, marketing lead). */
+  partner?: boolean;
 }
 
 function Choices({ values, empty }: { values: { value: string; label: string }[] | undefined; empty: string }) {
@@ -31,7 +33,7 @@ function Choices({ values, empty }: { values: { value: string; label: string }[]
   );
 }
 
-export function DealFormFields({ form, setForm, options, team, tried, stageLabel, accountPicker }: Props) {
+export function DealFormFields({ form, setForm, options, team, tried, stageLabel, accountPicker, partner = false }: Props) {
   const set = (patch: Partial<DealForm>) => setForm({ ...form, ...patch });
   const error = (missing: boolean) => (tried && missing ? "Required" : undefined);
   const mql = isMqlStage(stageLabel);
@@ -79,21 +81,25 @@ export function DealFormFields({ form, setForm, options, team, tried, stageLabel
           <Choices values={options?.geographies} empty="Not set" />
         </Select>
       </Field>
-      <Field label={mql ? "Meeting booked with (optional)" : "Meeting booked with"} error={error(!mql && !form.meetingWith)}>
-        <Select value={form.meetingWith} onChange={(event) => set({ meetingWith: event.target.value })}>
-          <Choices values={options?.meeting_with} empty="Their level" />
-        </Select>
-      </Field>
-      <Field label={mql ? "Meeting booked from (optional)" : "Meeting booked from"} error={error(!mql && !form.meetingFrom)}>
-        <Select value={form.meetingFrom} onChange={(event) => set({ meetingFrom: event.target.value })}>
-          <Choices values={options?.meeting_from} empty="The channel" />
-        </Select>
-      </Field>
-      <Field label="Referral or partner" hint="Only if that's how it came. The CRM works out any other source.">
-        <Select value={form.source} onChange={(event) => set({ source: event.target.value })}>
-          <Choices values={chosenSources(options?.sources)} empty="Neither" />
-        </Select>
-      </Field>
+      {partner ? null : (
+        <>
+        <Field label={mql ? "Meeting booked with (optional)" : "Meeting booked with"} error={error(!mql && !form.meetingWith)}>
+          <Select value={form.meetingWith} onChange={(event) => set({ meetingWith: event.target.value })}>
+            <Choices values={options?.meeting_with} empty="Their level" />
+          </Select>
+        </Field>
+        <Field label={mql ? "Meeting booked from (optional)" : "Meeting booked from"} error={error(!mql && !form.meetingFrom)}>
+          <Select value={form.meetingFrom} onChange={(event) => set({ meetingFrom: event.target.value })}>
+            <Choices values={options?.meeting_from} empty="The channel" />
+          </Select>
+        </Field>
+        <Field label="Referral or partner" hint="Only if that's how it came. The CRM works out any other source.">
+          <Select value={form.source} onChange={(event) => set({ source: event.target.value })}>
+            <Choices values={chosenSources(options?.sources)} empty="Neither" />
+          </Select>
+        </Field>
+        </>
+      )}
       <Field label="Value">
         <div className="flex gap-2">
           <Input type="number" min="0" inputMode="decimal" value={form.value} onChange={(event) => set({ value: event.target.value })} placeholder="Optional" />
@@ -106,22 +112,26 @@ export function DealFormFields({ form, setForm, options, team, tried, stageLabel
           </Select>
         </div>
       </Field>
-      <div className="flex flex-col gap-1.5">
-        <label className="flex items-center gap-2 pt-6 text-sm text-fg">
-          <input type="checkbox" className="size-3.5 accent-accent" checked={form.marketing} onChange={(event) => set({ marketing: event.target.checked, marketingSource: "" })} />
-          Marketing lead
-        </label>
-      </div>
-      {form.marketing ? (
-        <ChannelFields
-          label="Marketing source"
-          value={form.marketingSource}
-          onChange={(marketingSource) => set({ marketingSource })}
-          channels={options?.marketing_sources}
-          events={options?.events}
-          invalid={tried}
-        />
-      ) : null}
+      {partner ? null : (
+        <>
+        <div className="flex flex-col gap-1.5">
+          <label className="flex items-center gap-2 pt-6 text-sm text-fg">
+            <input type="checkbox" className="size-3.5 accent-accent" checked={form.marketing} onChange={(event) => set({ marketing: event.target.checked, marketingSource: "" })} />
+            Marketing lead
+          </label>
+        </div>
+        {form.marketing ? (
+          <ChannelFields
+            label="Marketing source"
+            value={form.marketingSource}
+            onChange={(marketingSource) => set({ marketingSource })}
+            channels={options?.marketing_sources}
+            events={options?.events}
+            invalid={tried}
+          />
+        ) : null}
+        </>
+      )}
     </div>
   );
 }

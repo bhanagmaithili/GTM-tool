@@ -10,6 +10,7 @@ import { isApiError } from "@/shared/api/http";
 import { createDeal, type DuplicateDeal, type NewDeal } from "@/shared/api/legacy";
 import { tidyChannel } from "@/shared/lib/channels";
 import { formatDate } from "@/shared/lib/format";
+import { usePageWorkspace } from "@/shared/session/workspace";
 import { Button, Dialog, toast } from "@/shared/ui";
 import { emptyDealForm, missingFields, type DealForm } from "./dealForm";
 import { DealFormFields } from "./DealFormFields";
@@ -64,7 +65,8 @@ export function NewDealDialog({ open, onOpenChange, options, team, me, stage, ac
   }, [owner, sdr, team]);
 
   const stageLabel = options?.stages.find((s) => s.id === form.stage)?.label ?? "";
-  const missing = missingFields(form, stageLabel, options?.marketing_sources);
+  const partner = usePageWorkspace() === "partner";
+  const missing = missingFields(form, stageLabel, options?.marketing_sources, partner);
 
   const create = useMutation({
     mutationFn: (confirmDuplicate: boolean) => {
@@ -143,7 +145,7 @@ export function NewDealDialog({ open, onOpenChange, options, team, me, stage, ac
           </span>
         </div>
       ) : null}
-      <DealFormFields form={form} setForm={setForm} options={options} team={team} tried={tried} stageLabel={stageLabel} accountPicker={<AccountPicker value={form.account} onChange={(picked) => setForm({ ...form, account: picked, name: form.name || `${picked.name} – Beacon` })} invalid={tried && !form.account} />} />
+      <DealFormFields form={form} setForm={setForm} options={options} team={team} tried={tried} stageLabel={stageLabel} partner={partner} accountPicker={<AccountPicker value={form.account} onChange={(picked) => setForm({ ...form, account: picked, name: form.name || `${picked.name} – ${partner ? "Partnership" : "Beacon"}` })} invalid={tried && !form.account} />} />
     </Dialog>
   );
 }

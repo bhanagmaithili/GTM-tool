@@ -47,8 +47,8 @@ export function isMqlStage(stageLabel: string): boolean {
   return stageLabel.toLowerCase().includes("marketing lead");
 }
 
-/** What still needs filling in; a marketing channel with options needs one picked, as new marketing leads do. */
-export function missingFields(form: DealForm, stageLabel: string, channels?: PicklistOption[]): string[] {
+/** What still needs filling in (a partner deal has no meeting-booked-with/from: those are Sales' qualification); a marketing channel with options needs one picked, as new marketing leads do. */
+export function missingFields(form: DealForm, stageLabel: string, channels?: PicklistOption[], partner = false): string[] {
   const mql = isMqlStage(stageLabel);
   const source = form.marketingSource;
   const sourceMissing = channels ? !isChannelComplete(source, channels) : !source.trim() || (source.includes(":") && !parseChannel(source).detail.trim());
@@ -57,8 +57,8 @@ export function missingFields(form: DealForm, stageLabel: string, channels?: Pic
     !form.account && "account",
     !form.ae && "AE",
     !form.sdr && "SDR",
-    !mql && !form.meetingWith && "meeting booked with",
-    !mql && !form.meetingFrom && "meeting booked from",
+    !mql && !partner && !form.meetingWith && "meeting booked with",
+    !mql && !partner && !form.meetingFrom && "meeting booked from",
     !mql && !form.meetingDate && "date of meeting",
     form.marketing && sourceMissing && "marketing source",
   ].filter((item): item is string => Boolean(item));
