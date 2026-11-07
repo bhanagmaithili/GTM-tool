@@ -8,13 +8,15 @@ import logging
 import re
 import uuid
 from collections import Counter
-from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.outreach import rep_habits
 from gtm.modules.outreach import settings as outreach_settings_module
+from gtm.modules.outreach.rep_learning_types import Learned
+from gtm.modules.sequences import engine, timing
 from gtm.modules.outreach.message_check import sentences_of
 from gtm.modules.outreach.models import OutreachDraftRecord, RepStyleNoteRecord
 from gtm.modules.outreach.vocabulary import WRITTEN_CHANNELS
@@ -31,13 +33,6 @@ MAX_CHARS, KEEP_DAYS, MAX_PAIRS, MAX_RULES, MAX_EXAMPLES = 2000, 90, 200, 8, 2
 MIN_CHANGED, MIN_PAIRS, MIN_PAIRS_FOR_LENGTH, SHORTER_THAN = 5, 3, 5, 0.85
 _GREETING = re.compile(r"^(?:hi|hello|hey|dear)\b", re.I)
 _TOKEN = re.compile(r"[\w'’-]+")
-
-
-@dataclass(frozen=True)
-class Learned:
-    key: str
-    text: str
-    evidence: int
 
 
 def enabled(state: dict[str, object]) -> bool:
@@ -151,10 +146,18 @@ async def _derive_all(session: AsyncSession, now: datetime) -> int:
     await session.execute(delete(_n).where(_n.kind == PAIR, _n.created_at < now - timedelta(days=KEEP_DAYS)))
     await session.execute(delete(_n).where(_n.kind == PAIR, _n.draft_id.not_in(select(OutreachDraftRecord.id))))
     groups = (await session.execute(select(_n.user_id, _n.message_type).where(_n.kind == PAIR).group_by(_n.user_id, _n.message_type))).all()
-    made = 0
+    # What each rep does anyway: from what they sent, not only from what they edited.
+    zone = timing.zone((await engine.settings(session)).get("workspace_timezone"))
+    wanted: dict[tuple[uuid.UUID, str], list[Learned]] = {}
+    for rep_id, sent in (await rep_habits.sent_by_rep(session, now)).items():
+        for kind, found in rep_habits.habits(sent, zone).items():
+            wanted[(rep_id, kind)] = found
     for user_id, kind in groups:
         pairs = [(row.original or "", row.final or "") for row in (await session.scalars(select(_n).where(_n.kind == PAIR, _n.user_id == user_id, _n.message_type == kind))).all()]
-        made += await _store_rules(session, user_id, kind, derive(pairs), now)
+        wanted[(user_id, kind)] = [*derive(pairs), *wanted.get((user_id, kind), [])]
+    made = 0
+    for (user_id, kind), learned in wanted.items():
+        made += await _store_rules(session, user_id, kind, learned, now)
     return made
 
 
@@ -178,7 +181,7 @@ async def for_item(session: AsyncSession, rep_id: uuid.UUID | None, kind: str) -
     """What the agent is told for this rep and this kind of message: their active rules and up to two recent edits. Nothing at all unless it's on."""
     if rep_id is None or not enabled(await outreach_settings_module.state_of(session)):
         return {"rep_rules": [], "rep_examples": []}
-    rules = (await session.scalars(select(_n.text).where(_n.kind == RULE, _n.user_id == rep_id, _n.message_type == kind, _n.status == ACTIVE).order_by(_n.evidence.desc()).limit(MAX_RULES))).all()
+    rules = (await session.scalars(select(_n.text).where(_n.kind == RULE, _n.user_id == rep_id, _n.message_type == kind, _n.status == ACTIVE, _n.rule_key.not_like(f"{rep_habits.SEND_KEY}%")).order_by(_n.evidence.desc()).limit(MAX_RULES))).all()
     pairs = (await session.execute(
         select(_n.original, _n.final).join(OutreachDraftRecord, OutreachDraftRecord.id == _n.draft_id).where(_n.kind == PAIR, _n.user_id == rep_id, _n.message_type == kind).order_by(_n.updated_at.desc()).limit(MAX_EXAMPLES)
     )).all()  # fmt: skip

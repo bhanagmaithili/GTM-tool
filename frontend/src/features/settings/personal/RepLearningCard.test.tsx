@@ -41,6 +41,13 @@ describe("Settings: what the CRM learned from your edits", () => {
     await waitFor(() => expect(api.answer).toHaveBeenCalledWith("r1", { status: "off" }));
   });
 
+  it("is called My writing style, and a sending pattern says it isn't used when writing", () => {
+    api.data = view({ rules: [{ id: "r2", message_type: "all", text: "You usually send on Tue, Wed, mostly between 9 am and 12 pm (UTC).", evidence: 12, status: "proposed" }] });
+    render(<RepLearningCard />);
+    expect(screen.getByText("My writing style")).toBeTruthy();
+    expect(screen.getByText(/When you send\. Seen in 12 messages\. For you to see: it isn't used when writing\./)).toBeTruthy();
+  });
+
   it("only an admin sees the switch for everyone", () => {
     render(<RepLearningCard />);
     expect(screen.queryByRole("switch")).toBeNull();

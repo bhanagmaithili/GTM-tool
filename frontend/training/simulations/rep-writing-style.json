@@ -1,0 +1,39 @@
+{
+  "id": "rep-writing-style",
+  "title": "My writing style",
+  "personas": [
+    "ae",
+    "sdr",
+    "admin"
+  ],
+  "feature": "review_send",
+  "spec_sections": [
+    "6 Nov"
+  ],
+  "release": "v4.67-style",
+  "version": "v4.67-style",
+  "duration_min": 1,
+  "sandbox": "settings_rep_v1",
+  "routes": [
+    "/settings/inboxes"
+  ],
+  "summary": "My writing style shows habits the CRM noticed in how you edit and what you send, as rules you OK or turn off.",
+  "learned": [
+    "Where your writing habits are",
+    "Which ones reach the agent"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings/inboxes",
+      "target": "rep-learning-card",
+      "text": "My writing style lists the habits the CRM noticed: how you edit drafts, how long your messages run, how you greet and sign off, and when you send. Each waits for your OK. Turn any off, or forget it all.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "Only the length, greeting, sign-off and editing rules you OK are given to the agent that writes your drafts. Your sending days and times are just for you to see. Nothing here is used for anyone else's drafts.",
+      "action": "next"
+    }
+  ]
+}
