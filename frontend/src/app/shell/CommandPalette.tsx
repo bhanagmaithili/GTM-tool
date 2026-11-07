@@ -57,8 +57,10 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
   const [theme, setTheme] = useTheme();
   const [query, setQuery] = useState("");
   const term = useDebounced(query.trim(), 200);
+  const workspace = useWorkingIn(me?.home_workspace === "partner" ? "partner" : "sales");
   const search = useQuery({
-    queryKey: ["shell", "search", term],
+    // The results are the workspace's own, so switching workspace asks again.
+    queryKey: ["shell", "search", workspace, term],
     queryFn: ({ signal }) => globalSearch(term, signal),
     enabled: open && term.length >= 2,
     placeholderData: keepPreviousData,
@@ -75,7 +77,6 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
   };
 
   const q = query.trim();
-  const workspace = useWorkingIn(me?.home_workspace === "partner" ? "partner" : "sales");
   const visible = navFor((capability) => Boolean(me && (me.is_admin || me.capabilities.includes(capability))), workspace);
   const pages = [...visible.flatMap((group) => group.items), ...MORE_PAGES].filter((item) => matches(item.label, q));
   const creates = createActionsFor(Boolean(me?.is_admin)).filter((action) => matches(`New ${action.label}`, q));

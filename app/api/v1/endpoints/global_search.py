@@ -15,8 +15,9 @@ from app.repositories.deal import DealRepository, deal_visibility_filter
 from app.models.meeting import Meeting
 from app.models.task import Task
 from app.services.record_access import is_marketing_role
-from gtm.modules.accounts.partner_only import outside_partner_only
+from gtm.modules.accounts.partner_only import in_this_workspace
 from gtm.modules.mailboxes import privacy
+from gtm.platform import workspace
 
 router = APIRouter(prefix="/search", tags=["global-search"])
 
@@ -70,6 +71,11 @@ def _fuzzy_match(value: ColumnElement, query: str) -> ColumnElement[bool]:
     return value.op("%", is_comparison=True)(query)
 
 
+def _partnerships_only(column: ColumnElement) -> ColumnElement[bool]:
+    """In Partnerships, a carried table's own rows only. Sales is left exactly as it was."""
+    return workspace.mine(column) if workspace.current() == workspace.PARTNER else true()
+
+
 MEETINGS_SHOWN = 4
 MEETING_PAGE = 40  # matches checked for privacy at a time
 MEETING_PAGES = 5  # so at most 200 matches are checked before it stops, however many the viewer may not see
@@ -117,7 +123,7 @@ async def global_search(
     company_rows = (
         await session.execute(
             CompanyRepository.visible_to(current_user, include_disabled=True)
-            .where(outside_partner_only(Company.id))
+            .where(in_this_workspace(Company.id))
             .where(
                 or_(
                     Company.name.ilike(pattern),
@@ -147,7 +153,7 @@ async def global_search(
                 .outerjoin(Company, Contact.company_id == Company.id)
                 # A marketing lead nobody's working stays out of search, except for marketing (spec 44.2).
                 .where(true() if is_marketing_role(current_user) else sales_view_filter())
-                .where(outside_partner_only(Contact.company_id, nullable=True))
+                .where(in_this_workspace(Contact.company_id, nullable=True))
                 .where(
                     or_(
                         Contact.first_name.ilike(pattern),
@@ -194,6 +200,7 @@ async def global_search(
     meeting_stmt = (
         select(Meeting, Company.name.label("company_name"))
         .outerjoin(Company, Meeting.company_id == Company.id)
+        .where(_partnerships_only(Meeting.workspace))
         .where(
             or_(
                 Meeting.title.ilike(pattern),
@@ -259,6 +266,7 @@ async def global_search(
                 ),
             )
             .where(
+                _partnerships_only(Task.workspace),
                 or_(
                     Task.title.ilike(pattern),
                     Task.description.ilike(pattern),
