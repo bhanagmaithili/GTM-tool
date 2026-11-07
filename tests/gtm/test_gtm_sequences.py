@@ -52,8 +52,17 @@ async def runs_of(db_session, prospect_id) -> list[RunRecord]:
     return list((await db_session.scalars(select(RunRecord).where(RunRecord.enrollment_id == enrollment.id).order_by(RunRecord.step_number))).all())
 
 
+# A Tuesday afternoon: inside any sending hours and clear of a day's end, so the daily cap and the window don't depend on when the suite runs.
+PINNED = datetime(2026, 11, 3, 15, 0)
+
+
+@pytest.fixture
+def pinned_clock(monkeypatch):
+    monkeypatch.setattr(engine, "now_utc", lambda: PINNED)
+
+
 async def due_now(db_session) -> None:
-    await db_session.execute(update(RunRecord).where(RunRecord.status.in_(("scheduled", "queued"))).values(due_at=datetime.utcnow() - timedelta(minutes=1)))
+    await db_session.execute(update(RunRecord).where(RunRecord.status.in_(("scheduled", "queued"))).values(due_at=engine.now_utc() - timedelta(minutes=1)))
 
 
 async def test_a_template_becomes_a_draft_and_publishing_makes_it_live(api, db_session):
@@ -165,7 +174,7 @@ async def test_a_call_becomes_a_task_and_logging_it_moves_on_to_the_email(api, d
     assert call.status == "done" and email.status == "scheduled" and email.kind == "email"
 
 
-async def test_a_steps_own_template_is_tidied_as_it_goes_but_a_reps_words_come_back_to_them(api, db_session):
+async def test_a_steps_own_template_is_tidied_as_it_goes_but_a_reps_words_come_back_to_them(api, db_session, pinned_clock):
     block = "We spoke about how the team runs implementations and where the delay sits, since most of it comes from configuration work that repeats on every project. Beacon takes that repeatable work off the consultants so they can spend their time with the customer instead. Teams usually see the difference in the first few projects they run this way. Would it be worth a short call next week?"
     rep_id = await make_user(db_session, role="sdr", name="Jacob Rao")
     rep = bearer(token_for(rep_id, "sdr"))
@@ -189,7 +198,7 @@ async def test_a_steps_own_template_is_tidied_as_it_goes_but_a_reps_words_come_b
     assert run.status == "attention" and "one long block" in run.attention and run.body == block
 
 
-async def test_emails_are_claimed_once_filled_in_and_follow_ups_reply_in_the_thread(api, db_session):
+async def test_emails_are_claimed_once_filled_in_and_follow_ups_reply_in_the_thread(api, db_session, pinned_clock):
     rep_id = await make_user(db_session, role="sdr", name="Jacob Rao")
     rep = bearer(token_for(rep_id, "sdr"))
     sequence_id = await live(api, rep, [EMAIL, FOLLOW_UP])
@@ -201,7 +210,7 @@ async def test_emails_are_claimed_once_filled_in_and_follow_ups_reply_in_the_thr
     assert await sending.claim_due(db_session) == []  # already sending
     await sending.record_sent(db_session, job.run_id, message_id="<m1@mail>", gmail_thread_id="t1", sender_email="jacob@beacon.li", activity_id=None)
     await due_now(db_session)
-    await db_session.execute(update(RunRecord).where(RunRecord.status == "sent").values(done_at=datetime.utcnow() - timedelta(hours=2)))
+    await db_session.execute(update(RunRecord).where(RunRecord.status == "sent").values(done_at=engine.now_utc() - timedelta(hours=2)))
     follow, = await sending.claim_due(db_session)
     assert follow.subject == "Re: Hi Ada" and follow.in_reply_to == "<m1@mail>" and follow.gmail_thread_id == "t1"
 

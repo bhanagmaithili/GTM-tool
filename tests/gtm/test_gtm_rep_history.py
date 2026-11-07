@@ -158,7 +158,8 @@ async def test_history_stops_at_now_so_a_recurring_meetings_next_instances_stay_
     await insert_row(db_session, "meetings", title="Next month's syncup", scheduled_at=now + timedelta(days=30), created_at=now, updated_at=now, **meeting)
     await add_activity(db_session, type="note", content="Dated ahead by a bad import", created_by_id=p["john"], created_at=now + timedelta(days=2))
     await db_session.commit()
-    for params in ({}, {"last_days": 1}, {"q": "syncup"}, {"to": (now + timedelta(days=40)).date().isoformat()}):
+    # last_days is counted in whole days, so two keeps the meeting an hour ago in view whatever time of day the test runs.
+    for params in ({}, {"last_days": 2}, {"q": "syncup"}, {"to": (now + timedelta(days=40)).date().isoformat()}):
         assert _titles(await _history(api, p, "john", "john", **params)) == ["Daily syncup"], params
 
 

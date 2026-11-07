@@ -173,7 +173,8 @@ async def test_resuming_writes_held_drafts_again_and_they_need_approving_again(d
     assert enrollment.status == "active"
     assert (draft.status, draft.hold_reason, draft.body, draft.subject, draft.edited, draft.approved_at, draft.opened_at, draft.drafting_run_id) == ("draft", None, None, None, False, None, None, None)
     await wire_agents(db_session, "outreach_drafter")
-    assert await drafter.plan(db_session, now() + timedelta(days=2), allowed=True) == 1
+    # A week on: the resumed step is due at the campaign's next sending hours, which from a Friday evening or a weekend is Monday morning, so two days could fall short.
+    assert await drafter.plan(db_session, now() + timedelta(days=7), allowed=True) == 1
     with pytest.raises(NotFound):
         await pauses.resume(db_session, rep, view.id, ResumeBody(comment="Again"), now())
 
