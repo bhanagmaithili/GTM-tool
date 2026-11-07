@@ -6,6 +6,8 @@ import { useListAccounts } from "@/shared/api/generated/accounts/accounts";
 import type { AccountListItem } from "@/shared/api/generated/model";
 import { useDebounced } from "@/shared/lib/useDebounced";
 import { useMe } from "@/shared/session/me";
+import { usePageWorkspace } from "@/shared/session/workspace";
+import { useListPartnerAccounts } from "@/shared/api/generated/partner-accounts/partner-accounts";
 import { Avatar, SearchInput, Skeleton } from "@/shared/ui";
 import { isRep } from "./access";
 
@@ -15,16 +17,20 @@ export function AccountSearch({ onPick }: { onPick: (account: AccountListItem) =
   const [query, setQuery] = useState("");
   const term = useDebounced(query.trim(), 200);
   const mine = !term && isRep(me);
-  const accounts = useListAccounts(
+  const partner = usePageWorkspace() === "partner";
+  const sales = useListAccounts(
     { ...(term ? { q: term } : {}), ...(mine ? { mine: true } : {}), sort: "recent", limit: 12 },
-    { query: { enabled: Boolean(me), placeholderData: keepPreviousData } },
+    { query: { enabled: Boolean(me) && !partner, placeholderData: keepPreviousData } },
   );
-  const rows = accounts.data?.items ?? [];
+  // In Partnerships the accounts to find people at are the ones Partnerships works.
+  const partners = useListPartnerAccounts({ ...(term ? { q: term } : {}), limit: 12 }, { query: { enabled: Boolean(me) && partner, placeholderData: keepPreviousData } });
+  const accounts = partner ? partners : sales;
+  const rows: AccountListItem[] = partner ? (partners.data?.items ?? []).map((row) => ({ id: row.id, name: row.name, domain: row.domain ?? "", prospect_count: 0, domain_unresolved: false }) as unknown as AccountListItem) : (sales.data?.items ?? []);
 
   return (
     <div className="flex flex-col gap-3">
       <SearchInput autoFocus value={query} onChange={setQuery} placeholder="Search accounts by name or domain…" aria-label="Search accounts" />
-      <p className="text-xs text-fg-muted">{term ? "Matching accounts" : mine ? "Your accounts, newest first" : "Newest accounts"}</p>
+      <p className="text-xs text-fg-muted">{term ? "Matching accounts" : partner ? "Partnerships accounts" : mine ? "Your accounts, newest first" : "Newest accounts"}</p>
       {accounts.isLoading ? (
         <div className="flex flex-col gap-2">
           {Array.from({ length: 5 }, (_, index) => (
@@ -47,7 +53,7 @@ export function AccountSearch({ onPick }: { onPick: (account: AccountListItem) =
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium text-fg">{account.name}</span>
                   <span className="block truncate text-xs text-fg-muted">
-                    {account.domain_unresolved ? "No real domain yet: enrich the account first" : `${account.domain} · ${account.prospect_count} prospects`}
+                    {account.domain_unresolved ? "No real domain yet: enrich the account first" : partner ? account.domain : `${account.domain} · ${account.prospect_count} prospects`}
                   </span>
                 </span>
                 <ChevronRight aria-hidden className="size-4 text-fg-subtle" />

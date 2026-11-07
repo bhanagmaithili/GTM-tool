@@ -4,10 +4,12 @@ import { useState, type ReactNode } from "react";
 
 import { useListAccounts } from "@/shared/api/generated/accounts/accounts";
 import { useGetDealOptions, useListDeals } from "@/shared/api/generated/deals/deals";
+import { useListPartnerAccounts } from "@/shared/api/generated/partner-accounts/partner-accounts";
 import { useListProspects } from "@/shared/api/generated/prospects/prospects";
 import { cn } from "@/shared/lib/cn";
 import { humanize } from "@/shared/lib/format";
 import { useDebounced } from "@/shared/lib/useDebounced";
+import { usePageWorkspace } from "@/shared/session/workspace";
 import { Popover, PopoverContent, PopoverTrigger, SearchInput } from "@/shared/ui";
 
 export interface PickedRecord {
@@ -57,7 +59,11 @@ export function RecordPicker({ value, onChange, invalid, types = ALL, accountId,
     { ...(term ? { q: term } : {}), ...(accountId ? { account_id: accountId } : {}) },
     { query: { enabled: open && types.includes("deal") && (term.length >= 2 || accountDeals), placeholderData: keepPreviousData } },
   );
-  const accounts = useListAccounts({ q: term, limit: 5 }, options("company"));
+  // In Partnerships the accounts offered are the ones Partnerships works, not the Sales list.
+  const partner = usePageWorkspace() === "partner";
+  const salesAccounts = useListAccounts({ q: term, limit: 5 }, { query: { enabled: enabled && types.includes("company") && !partner, placeholderData: keepPreviousData } });
+  const partnerAccounts = useListPartnerAccounts({ q: term, limit: 5 }, { query: { enabled: enabled && types.includes("company") && partner, placeholderData: keepPreviousData } });
+  const accounts = partner ? { data: partnerAccounts.data && { items: partnerAccounts.data.items.map((a) => ({ id: a.id, name: a.name, domain: a.domain })) } } : salesAccounts;
   const showDeals = (enabled || accountDeals) && types.includes("deal");
   // An account's deals are told apart by their stage, named as the pipeline names it.
   const stages = useGetDealOptions({ query: { enabled: open && accountDeals, staleTime: 5 * 60_000 } }).data?.stages;

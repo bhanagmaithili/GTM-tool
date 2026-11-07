@@ -6,6 +6,7 @@ import { useListAccounts } from "@/shared/api/generated/accounts/accounts";
 import { useListPartnerAccounts } from "@/shared/api/generated/partner-accounts/partner-accounts";
 import { cn } from "@/shared/lib/cn";
 import { useDebounced } from "@/shared/lib/useDebounced";
+import { usePageWorkspace } from "@/shared/session/workspace";
 import { Avatar, Popover, PopoverContent, PopoverTrigger, SearchInput } from "@/shared/ui";
 
 export interface PickedAccount {
@@ -24,12 +25,15 @@ interface Props {
   invalid?: boolean;
   /** "all" searches Marketing Inbound's accounts too; the default is the Accounts list. */
   origin?: "all";
-  /** Partnerships: offers the accounts Partnerships works, with their partner owners, instead of the Sales list. */
+  /** Partnerships: offers the accounts Partnerships works, with their partner owners, instead of the Sales list. Defaults to the page's workspace. */
   partner?: boolean;
 }
 
 /** A searchable account field for forms. */
-export function AccountPicker({ value, onChange, invalid, origin, partner = false }: Props) {
+export function AccountPicker({ value, onChange, invalid, origin, partner: asked }: Props) {
+  // On a Partnerships page it offers Partnerships' accounts unless told otherwise.
+  const onPartnerPage = usePageWorkspace() === "partner";
+  const partner = asked ?? onPartnerPage;
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const term = useDebounced(query.trim(), 200);
