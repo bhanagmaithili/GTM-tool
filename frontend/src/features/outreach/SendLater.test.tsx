@@ -28,13 +28,13 @@ describe("which times Send later takes", () => {
 });
 
 describe("Send later suggestions and both clocks", () => {
-  const found = (fields: object = {}) => ({ their_zone: "America/Chicago", their_zone_is_a_guess: false, your_zone: "Europe/London", daily_limit: 30, notes: [], slots: [{ at: new Date(Date.now() + 30 * 3_600_000).toISOString(), their: "tue 8 jan, 9:00 am", yours: "tue 8 jan, 3:00 pm" }], ...fields });
+  const found = (fields: object = {}) => ({ their_zone: "America/Chicago", their_zone_is_a_guess: false, your_zone: "Europe/London", daily_limit: 30, notes: [], slots: [{ at: new Date(Date.now() + 30 * 3_600_000).toISOString(), their: "Tue 8 Jan, 9:00 am", yours: "Tue 8 Jan, 3:00 pm" }], ...fields });
 
   it("offers times inside their hours with both clocks, and a click picks one", async () => {
     api.slots.mockResolvedValue(found({ notes: ["Mon 7 Jan is full: 30 of 30 already scheduled from your inboxes."] }));
     render(<SendLater loadSlots={(tz) => api.slots("d1", { tz })} onPick={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: /Send later/ }));
-    const slot = await screen.findByRole("button", { name: /tue 8 jan, 9:00 am their time · tue 8 jan, 3:00 pm yours/ });
+    const slot = await screen.findByRole("button", { name: /Tue 8 Jan, 9:00 am their time · Tue 8 Jan, 3:00 pm yours/ });
     expect(screen.getByText(/Mon 7 Jan is full: 30 of 30/)).toBeInTheDocument();
     fireEvent.click(slot);
     expect((screen.getByLabelText("Send on") as HTMLInputElement).value).not.toBe("");

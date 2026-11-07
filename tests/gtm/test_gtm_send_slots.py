@@ -1,7 +1,7 @@
 """F2-a: suggested times for Send later sit inside the recipient's working hours in their zone, skip full days, and show both clocks."""
 from __future__ import annotations
 
-from datetime import UTC, timedelta
+from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -81,3 +81,10 @@ async def test_a_deal_reply_gets_suggestions_in_the_recipients_zone_when_known_a
     assert unknown.their_zone == "Europe/London" and unknown.their_zone_is_a_guess
     assert any("time zone isn't known" in note and "Europe/London" in note for note in unknown.notes)
     assert all(slot.at.astimezone(ZoneInfo("Europe/London")).hour in (9, 14) for slot in unknown.slots)
+
+
+def test_a_time_reads_with_the_day_and_month_capitalised_and_the_am_pm_not():
+    at = datetime(2026, 11, 9, 15, 0, tzinfo=UTC)
+    assert send_slots._label(at, CHICAGO) == "Mon 9 Nov, 9:00 am"
+    assert send_slots._label(at, ZoneInfo("Europe/London")) == "Mon 9 Nov, 3:00 pm"
+    assert send_slots._label(datetime(2026, 11, 9, 0, 5, tzinfo=UTC), ZoneInfo("UTC")) == "Mon 9 Nov, 12:05 am"

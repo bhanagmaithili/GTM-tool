@@ -41,7 +41,9 @@ class SendSlots(BaseModel):
 
 
 def _label(moment: datetime, zone: ZoneInfo) -> str:
-    return moment.astimezone(zone).strftime("%a %d %b, %I:%M %p").replace(" 0", " ").lower().replace(", 0", ", ")
+    """"Mon 9 Nov, 9:00 am": the day and month capitalised, the am or pm not."""
+    local = moment.astimezone(zone)
+    return f"{local:%a} {local.day} {local:%b}, {local.hour % 12 or 12}:{local:%M} {'am' if local.hour < 12 else 'pm'}"
 
 
 async def _scheduled_per_day(session: AsyncSession, rep_id: uuid.UUID, now: datetime, workspace_zone: ZoneInfo) -> dict[date, int]:

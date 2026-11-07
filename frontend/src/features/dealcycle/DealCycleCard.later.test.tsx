@@ -38,12 +38,12 @@ describe("a deal cycle reply and Send later", () => {
   });
 
   it("offers suggested times in the recipient's zone, or the rep's and says so, and one can be picked", async () => {
-    api.slots.mockResolvedValue({ their_zone: "Europe/London", their_zone_is_a_guess: true, your_zone: "Europe/London", daily_limit: 0, notes: ["Their time zone isn't known, so these are inside working hours in yours (Europe/London)."], slots: [{ at: new Date(Date.now() + 30 * 3_600_000).toISOString(), their: "tue 8 jan, 9:00 am", yours: "tue 8 jan, 9:00 am" }] });
+    api.slots.mockResolvedValue({ their_zone: "Europe/London", their_zone_is_a_guess: true, your_zone: "Europe/London", daily_limit: 0, notes: ["Their time zone isn't known, so these are inside working hours in yours (Europe/London)."], slots: [{ at: new Date(Date.now() + 30 * 3_600_000).toISOString(), their: "Tue 8 Jan, 9:00 am", yours: "Tue 8 Jan, 9:00 am" }] });
     show(card());
     fireEvent.click(screen.getByRole("button", { name: /Send later/ }));
     expect(await screen.findByText(/their zone is a guess/)).toBeInTheDocument();
     expect(screen.getByText(/Their time zone isn't known/)).toBeInTheDocument();
-    fireEvent.click(await screen.findByRole("button", { name: /tue 8 jan, 9:00 am their time/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Tue 8 Jan, 9:00 am their time/ }));
     expect((screen.getByRole("button", { name: "Approve for then" }) as HTMLButtonElement).disabled).toBe(false);
     expect(api.slots).toHaveBeenCalledWith("c1", { tz: expect.any(String) });
   });
