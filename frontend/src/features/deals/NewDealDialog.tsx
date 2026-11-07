@@ -48,24 +48,25 @@ export function NewDealDialog({ open, onOpenChange, options, team, me, stage, ac
 
   // An empty AE or SDR takes the account's, and moves on if the account changes before anyone's picked someone else.
   const accountId = form.account?.id ?? "";
-  const picked = useGetAccount(accountId, { query: { enabled: open && Boolean(accountId) } });
+  const partner = usePageWorkspace() === "partner";
+  const picked = useGetAccount(accountId, { query: { enabled: open && Boolean(accountId) && !partner } });
   const copied = useRef({ ae: "", sdr: "" });
-  const owner = picked.data?.id === accountId ? (picked.data.owner?.id ?? "") : null;
-  const sdr = picked.data?.id === accountId ? (picked.data.sdr?.id ?? "") : null;
+  // A partner deal starts with the account's partner AE and SDR, never its Sales owners (and none if it has no partner owner).
+  const owner = partner ? (form.account ? (form.account.partner_ae_id ?? "") : null) : picked.data?.id === accountId ? (picked.data.owner?.id ?? "") : null;
+  const sdr = partner ? (form.account ? (form.account.partner_sdr_id ?? "") : null) : picked.data?.id === accountId ? (picked.data.sdr?.id ?? "") : null;
   useEffect(() => {
     if (owner === null || sdr === null) return;
     const onTeam = (id: string) => (team?.some((member) => member.id === id) ? id : "");
     const next = { ae: onTeam(owner), sdr: onTeam(sdr) };
     setForm((current) => ({
       ...current,
-      ae: !current.ae || current.ae === copied.current.ae ? next.ae || current.ae : current.ae,
-      sdr: !current.sdr || current.sdr === copied.current.sdr ? next.sdr || current.sdr : current.sdr,
+      ae: !current.ae || current.ae === copied.current.ae ? (partner ? next.ae : next.ae || current.ae) : current.ae,
+      sdr: !current.sdr || current.sdr === copied.current.sdr ? (partner ? next.sdr : next.sdr || current.sdr) : current.sdr,
     }));
     copied.current = next;
-  }, [owner, sdr, team]);
+  }, [owner, sdr, team, partner]);
 
   const stageLabel = options?.stages.find((s) => s.id === form.stage)?.label ?? "";
-  const partner = usePageWorkspace() === "partner";
   const missing = missingFields(form, stageLabel, options?.marketing_sources, partner);
 
   const create = useMutation({
@@ -145,7 +146,7 @@ export function NewDealDialog({ open, onOpenChange, options, team, me, stage, ac
           </span>
         </div>
       ) : null}
-      <DealFormFields form={form} setForm={setForm} options={options} team={team} tried={tried} stageLabel={stageLabel} partner={partner} accountPicker={<AccountPicker value={form.account} onChange={(picked) => setForm({ ...form, account: picked, name: form.name || `${picked.name} – ${partner ? "Partnership" : "Beacon"}` })} invalid={tried && !form.account} />} />
+      <DealFormFields form={form} setForm={setForm} options={options} team={team} tried={tried} stageLabel={stageLabel} partner={partner} accountPicker={<AccountPicker partner={partner} value={form.account} onChange={(picked) => setForm({ ...form, account: picked, name: form.name || `${picked.name} – ${partner ? "Partnership" : "Beacon"}` })} invalid={tried && !form.account} />} />
     </Dialog>
   );
 }

@@ -3,6 +3,7 @@ import { Building2, ChevronDown } from "lucide-react";
 import { useState } from "react";
 
 import { useListAccounts } from "@/shared/api/generated/accounts/accounts";
+import { useListPartnerAccounts } from "@/shared/api/generated/partner-accounts/partner-accounts";
 import { cn } from "@/shared/lib/cn";
 import { useDebounced } from "@/shared/lib/useDebounced";
 import { Avatar, Popover, PopoverContent, PopoverTrigger, SearchInput } from "@/shared/ui";
@@ -12,6 +13,9 @@ export interface PickedAccount {
   name: string;
   /** Known once picked from the list: "marketing" for a marketing-only account. */
   lead_origin?: string | null;
+  /** Picked from the Partnerships list: that account's partner AE and SDR, which a partner deal starts with (never the Sales owners). */
+  partner_ae_id?: string | null;
+  partner_sdr_id?: string | null;
 }
 
 interface Props {
@@ -20,17 +24,24 @@ interface Props {
   invalid?: boolean;
   /** "all" searches Marketing Inbound's accounts too; the default is the Accounts list. */
   origin?: "all";
+  /** Partnerships: offers the accounts Partnerships works, with their partner owners, instead of the Sales list. */
+  partner?: boolean;
 }
 
 /** A searchable account field for forms. */
-export function AccountPicker({ value, onChange, invalid, origin }: Props) {
+export function AccountPicker({ value, onChange, invalid, origin, partner = false }: Props) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const term = useDebounced(query.trim(), 200);
   const accounts = useListAccounts(
     { ...(term ? { q: term } : {}), ...(origin ? { origin } : {}), sort: "recent", limit: 8 },
-    { query: { enabled: open, placeholderData: keepPreviousData } },
+    { query: { enabled: open && !partner, placeholderData: keepPreviousData } },
   );
+  const partners = useListPartnerAccounts({ ...(term ? { q: term } : {}), limit: 8 }, { query: { enabled: open && partner, placeholderData: keepPreviousData } });
+  const items = partner
+    ? (partners.data?.items ?? []).map((row) => ({ id: row.id, name: row.name, domain: row.domain, lead_origin: null, partner_ae_id: row.ae?.id ?? null, partner_sdr_id: row.sdr?.id ?? null }))
+    : (accounts.data?.items ?? []);
+  const loaded = partner ? partners.data : accounts.data;
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -51,12 +62,12 @@ export function AccountPicker({ value, onChange, invalid, origin }: Props) {
       <PopoverContent className="w-[min(22rem,calc(100vw-2rem))] p-2">
         <SearchInput autoFocus value={query} onChange={setQuery} placeholder="Search accounts…" aria-label="Search accounts" />
         <ul className="mt-1 max-h-64 overflow-y-auto">
-          {(accounts.data?.items ?? []).map((account) => (
+          {items.map((account) => (
             <li key={account.id}>
               <button
                 type="button"
                 onClick={() => {
-                  onChange({ id: account.id, name: account.name, lead_origin: account.lead_origin });
+                  onChange({ id: account.id, name: account.name, lead_origin: account.lead_origin, ...(partner ? { partner_ae_id: (account as { partner_ae_id?: string | null }).partner_ae_id, partner_sdr_id: (account as { partner_sdr_id?: string | null }).partner_sdr_id } : {}) });
                   setOpen(false);
                 }}
                 className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-surface-overlay"
@@ -67,7 +78,7 @@ export function AccountPicker({ value, onChange, invalid, origin }: Props) {
               </button>
             </li>
           ))}
-          {accounts.data && accounts.data.items.length === 0 ? <li className="px-2 py-3 text-center text-sm text-fg-muted">No accounts match</li> : null}
+          {loaded && items.length === 0 ? <li className="px-2 py-3 text-center text-sm text-fg-muted">{partner ? "No Partnerships accounts match" : "No accounts match"}</li> : null}
         </ul>
       </PopoverContent>
     </Popover>
