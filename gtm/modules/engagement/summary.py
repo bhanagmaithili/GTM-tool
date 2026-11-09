@@ -116,7 +116,8 @@ def summarize(events: list[Event], *, now: datetime, thresholds: Thresholds, upc
     last_rep, last_client = (rep[0] if rep else None), (client[0] if client else None)
     since_reply = sum(1 for e in rep if last_client is None or e.at > last_client.at)
     nxt = next((m for m in sorted(upcoming or [], key=lambda m: m.at) if m.at >= now), None)
-    state, reason = _state(last_rep, last_client, since_reply, nxt, now, thresholds)
+    last_asking = next((e for e in client if not e.ack), None)
+    state, reason = _state(last_rep, last_client, since_reply, nxt, now, thresholds, last_asking)
 
     summary = Summary(state, reason, last_rep, last_client, since_reply, nxt)
     month, quarter = now - MONTH, now - QUARTER
@@ -147,14 +148,16 @@ def summarize(events: list[Event], *, now: datetime, thresholds: Thresholds, upc
 
 
 def _state(last_rep: Event | None, last_client: Event | None, since_reply: int, nxt: Upcoming | None, now: datetime,
-           t: Thresholds) -> tuple[str, str]:  # fmt: skip
+           t: Thresholds, last_asking: Event | None = None) -> tuple[str, str]:  # fmt: skip
     if last_rep is None and last_client is None:
         return ("engaged", "A meeting is booked") if nxt else ("not_started", "No touches yet on either side")
     client_days = (now - last_client.at).total_seconds() / 86_400 if last_client else None
     rep_days = (now - last_rep.at).total_seconds() / 86_400 if last_rep else None
-    unanswered = last_client is not None and (last_rep is None or last_client.at > last_rep.at)
-    if unanswered and client_days is not None and client_days * 24 >= t.reply_hours and client_days <= t.cooling_days:
-        return "waiting_on_us", f"They reached out {ago(last_client.at, now)}; nobody on our side has since"
+    # Only a message that waits on an answer can leave them waiting on us: not their thank-you or a calendar notice.
+    unanswered = last_asking is not None and (last_rep is None or last_asking.at > last_rep.at)
+    asking_days = (now - last_asking.at).total_seconds() / 86_400 if last_asking else None
+    if unanswered and asking_days * 24 >= t.reply_hours and asking_days <= t.cooling_days:
+        return "waiting_on_us", f"They reached out {ago(last_asking.at, now)}; nobody on our side has since"
     if nxt:
         return "engaged", "A meeting is booked"
     if client_days is not None and client_days <= t.engaged_days:

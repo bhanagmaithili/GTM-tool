@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any, Literal
 
+from gtm.modules.engagement import asks
 from gtm.modules.reports.calls import Dispositions, classify
 from gtm.modules.reports.mail import MANUAL_LOG_SEND_STATUSES
 from gtm.platform.domains import addresses, is_bulk, is_ours
@@ -48,6 +49,7 @@ class Event:
     meeting_id: uuid.UUID | None = None
     rep_id: uuid.UUID | None = None  # the teammate on it: who sent, called or logged it, or whose inbox their reply reached
     people: tuple[uuid.UUID, ...] = ()  # a calendar meeting's attendees from the client, by the calendar's match
+    ack: bool = False  # a client's thank-you or calendar notice: their touch, but nobody has to answer it (gtm.modules.engagement.asks)
 
     @property
     def counts(self) -> bool:
@@ -82,7 +84,7 @@ def _email(row: Any) -> list[Event]:
         if recipients and all(is_ours(address) for address in recipients):
             return []  # between teammates
         return [Event(row.created_at, "rep", "email", "email_sent", row.contact_id, row.id, rep_id=row.created_by_id)]
-    return [Event(row.created_at, "client", "email", "reply", row.contact_id, row.id, rep_id=row.created_by_id)]
+    return [Event(row.created_at, "client", "email", "reply", row.contact_id, row.id, rep_id=row.created_by_id, ack=asks.is_ack(getattr(row, "email_subject", None), getattr(row, "content", None)))]
 
 
 def email_side(row: Any) -> Side | None:

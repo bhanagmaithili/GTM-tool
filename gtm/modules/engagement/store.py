@@ -50,14 +50,15 @@ DC = table("deal_contacts", column("deal_id", UUID), column("contact_id", UUID))
 C = table("contacts", column("id", UUID), column("company_id", UUID), column("email", String))
 D = workspace.table("deals", column("id", UUID), column("company_id", UUID), column("deleted_at"))
 
-# Light columns for classifying: a call's content is read for its disposition, an email's body never is, and of the
+# Light columns for classifying: a call's content is read for its disposition, an email's body only for its first words, and of the
 # metadata (which can hold whole transcripts) only the keys the rules read.
 _META = text("""jsonb_build_object('event_type', activities.metadata->'event_type', 'email_status', activities.metadata->'email_status',
     'direction', activities.metadata->'direction', 'data_direction', activities.metadata->'data'->'direction',
     'call_disposition', activities.metadata->'call_disposition', 'meeting_id', activities.metadata->'meeting_id') AS metadata""")
 _LIGHT = (A.c.id, A.c.deal_id, A.c.contact_id, A.c.type, A.c.source, A.c.medium, A.c.created_at, A.c.created_by_id, A.c.email_from,
-          A.c.email_to, A.c.email_cc, A.c.email_bcc, A.c.call_id, A.c.call_outcome, A.c.call_duration, _META,
-          text("CASE WHEN activities.type = 'call' THEN activities.content END AS content"),
+          A.c.email_to, A.c.email_cc, A.c.email_bcc, A.c.call_id, A.c.call_outcome, A.c.call_duration, A.c.email_subject, _META,
+          # A call's content is read for its disposition; of an email only the first words of a recent one, to tell a thank-you from a question.
+          text("CASE WHEN activities.type = 'call' THEN activities.content WHEN activities.type = 'email' AND activities.created_at > now() - interval '30 days' THEN left(activities.content, 700) END AS content"),
           # Mail from a not-synced mailbox is private to the people on it: it counts for no one's engagement and says nothing here.
           privacy.unsynced_email(A).label("from_unsynced"))  # fmt: skip
 _MEETING = (M.c.id, M.c.deal_id, M.c.company_id, M.c.title, M.c.scheduled_at, M.c.status, M.c.is_internal, M.c.attendees, M.c.owner_user_id,

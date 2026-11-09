@@ -225,3 +225,32 @@ def test_a_calendar_change_our_side_made_is_our_move_and_ends_waiting_on_us():
     cancelled, later = meeting(days=-5, status="cancelled"), meeting(days=-5)
     cancelled.rep_moved_at, later.rep_moved_at = NOW - timedelta(days=1), NOW + timedelta(hours=1)
     assert from_meetings([cancelled, later], NOW)[0] == []
+
+
+def _state_of(*rows) -> str:
+    events = from_activities(list(rows), KINDS)
+    return summarize(events, now=NOW, thresholds=Thresholds()).state
+
+
+def test_a_thank_you_or_a_calendar_notice_never_leaves_them_waiting_on_us_but_a_question_does():
+    ours = row("email", days=3, email_from="rep@beacon.li", email_to="ana@acme.com")
+    # Leadoo: our recap, then "Looks good, thank you!" two minutes later.
+    assert _state_of(ours, row("email", days=2.9, email_from="ana@acme.com", email_to="rep@beacon.li", email_subject="Re: Recap", content="Looks good, thank you!")) != "waiting_on_us"
+    # OneTrust: the only newer thing is Google Calendar's "new time proposed" notice (and the acceptance, in the calendar).
+    assert _state_of(ours, row("email", days=2.9, email_from="ana@acme.com", email_to="rep@beacon.li", email_subject="New Time Proposed: Acme X Beacon - Introduction", content="Ana proposed a new time")) != "waiting_on_us"
+    assert _state_of(ours, row("email", days=2.9, email_from="ana@acme.com", email_to="rep@beacon.li", email_subject="Accepted: Acme X Beacon", content="")) != "waiting_on_us"
+    # A real question, an action word, or a longer message still does, and so does an old row we have no words for.
+    for body in ("Can you send the revised pricing by Friday?", "Please sign and return the NDA.", " ".join(["We have been reviewing the proposal internally and have several points"] * 3)):
+        assert _state_of(ours, row("email", days=2.9, email_from="ana@acme.com", email_to="rep@beacon.li", email_subject="Re: Recap", content=body)) == "waiting_on_us", body
+    assert _state_of(ours, row("email", days=2.9, email_from="ana@acme.com", email_to="rep@beacon.li")) == "waiting_on_us"
+
+
+def test_the_thank_you_still_counts_as_their_touch_and_an_earlier_question_we_answered_stays_answered():
+    ask = row("email", days=4, email_from="ana@acme.com", email_to="rep@beacon.li", content="Could you send the deck?")
+    answered = row("email", days=3.5, email_from="rep@beacon.li", email_to="ana@acme.com")
+    thanks = row("email", days=2, email_from="ana@acme.com", email_to="rep@beacon.li", content="Perfect, thanks!")
+    summary = summarize(from_activities([ask, answered, thanks], KINDS), now=NOW, thresholds=Thresholds())
+    assert summary.state != "waiting_on_us" and summary.last_client is not None and summary.last_client.at == thanks.created_at
+    # Their question, our answer, their thank-you, and then another question: waiting again.
+    again = row("email", days=1.5, email_from="ana@acme.com", email_to="rep@beacon.li", content="One more thing: what does it cost?")
+    assert summarize(from_activities([ask, answered, thanks, again], KINDS), now=NOW, thresholds=Thresholds()).state == "waiting_on_us"
