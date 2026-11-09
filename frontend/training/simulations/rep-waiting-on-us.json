@@ -1,0 +1,37 @@
+{
+  "id": "rep-waiting-on-us",
+  "title": "Who is really waiting on you",
+  "personas": [
+    "ae",
+    "sdr",
+    "partner"
+  ],
+  "feature": "deal_cycle",
+  "spec_sections": [
+    "9 Nov"
+  ],
+  "release": "v4.71-waitingus",
+  "version": "v4.71-waitingus",
+  "duration_min": 1,
+  "sandbox": "deal_keep_v1",
+  "routes": [
+    "/deals"
+  ],
+  "summary": "A deal says Waiting on us only when the buyer wrote something that needs an answer. A thank-you or a calendar notice no longer does.",
+  "learned": [
+    "What makes a deal say Waiting on us",
+    "What no longer does"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "text": "A deal says Waiting on us when the buyer has written something that needs an answer and nobody on our side has replied: a question, something they asked you to send or sign, or a longer message.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "A short thank-you (\"Looks good, thank you!\") or a calendar notice (a proposed new time, an accepted invite) no longer puts a deal there. It still counts as the buyer being in touch. If the buyer then asks something, the deal says Waiting on us again.",
+      "action": "next"
+    }
+  ]
+}

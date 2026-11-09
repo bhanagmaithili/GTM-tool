@@ -1,0 +1,29 @@
+{
+  "id": "admin-waiting-on-us",
+  "title": "Waiting on us in the Day review",
+  "personas": [
+    "admin"
+  ],
+  "feature": "deal_cycle",
+  "spec_sections": [
+    "9 Nov"
+  ],
+  "release": "v4.71-waitingus",
+  "version": "v4.71-waitingus",
+  "duration_min": 1,
+  "sandbox": "deal_keep_v1",
+  "routes": [
+    "/day-review"
+  ],
+  "summary": "The Day review and its morning email list a deal under Waiting on us only when the buyer wrote something that needs an answer.",
+  "learned": [
+    "What the Waiting on us list means now"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "text": "Under Waiting on us, the Day review page and the morning email list the deals where the buyer asked something and nobody has answered. A thank-you or a calendar notice (a proposed new time, an accepted invite) no longer puts a deal there, so the list is shorter and every deal on it needs a reply.",
+      "action": "next"
+    }
+  ]
+}
