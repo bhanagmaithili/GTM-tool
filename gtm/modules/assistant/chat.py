@@ -12,6 +12,7 @@ from typing import Any
 import anthropic
 
 from gtm.modules.assistant import brief, engine, profiles, prompt, service
+from gtm.modules.assistant.faq import TOOLS as FAQ
 from gtm.modules.assistant.insights import TOOLS as INSIGHTS
 from gtm.modules.assistant.knowledge_reads import TOOLS as KNOWLEDGE
 from gtm.modules.assistant.plan_reads import TOOLS as PLAN
@@ -30,7 +31,7 @@ from gtm.platform.db import SessionFactory
 
 logger = logging.getLogger(__name__)
 
-TOOLS = {tool.name: tool for tool in [*READS, *MEETINGS, *INSIGHTS, *KNOWLEDGE, *PLAN, *WRITES]}
+TOOLS = {tool.name: tool for tool in [*READS, *MEETINGS, *INSIGHTS, *KNOWLEDGE, *PLAN, *WRITES, *FAQ]}
 # Declared once, in a fixed order, so the cached prefix never changes.
 DECLARED = [declare(tool) for tool in TOOLS.values()]
 PROBLEM = "Something broke on my side, so I couldn't finish this answer. Nothing was changed. Ask again, or narrow the question."

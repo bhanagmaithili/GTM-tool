@@ -68,7 +68,8 @@ class ThreadUpdate(BaseModel):
 
 
 class SendMessage(BaseModel):
-    text: str | None = Field(None, max_length=4000)
+    # Long enough to paste a batch of questions and answers to add to FAQs (about twenty).
+    text: str | None = Field(None, max_length=24000)
     playbook: str | None = Field(None, description="A starter's key; its question is sent when text is empty.")
     context: PageContext | None = Field(None, description="The page the person is on now.")
 

@@ -6,10 +6,12 @@ import uuid
 import pytest
 from sqlalchemy import select
 
-from app.services import zippy_tools
+from gtm.modules.assistant import chat, toolkit
+from gtm.modules.assistant.schemas import SendMessage
 from gtm.modules.faq import service, zippy
 from gtm.modules.faq.models import FaqRecord, FaqSuggestionRecord
 from gtm.platform import workspace
+from gtm.platform.auth import Actor
 from gtm.platform.errors import Forbidden
 from tests.gtm.test_gtm_faq import ANSWER, faq
 from tests.gtm.test_gtm_outreach import admin_actor, now, rep_actor
@@ -115,18 +117,40 @@ async def test_an_admin_sees_who_asked_and_needs_answer_and_a_rep_cannot_approve
         await service.accept(db_session, rep, suggestion.id, faq(question="Can Beacon read our shared drive files?", answer=ANSWER), now())
 
 
-def test_the_tool_has_no_approve_path():
-    assert "add_faq_suggestions" in {tool["name"] for tool in zippy_tools.TOOL_DEFINITIONS}
-    assert not [tool["name"] for tool in zippy_tools.TOOL_DEFINITIONS if "faq" in tool["name"] and tool["name"] != "add_faq_suggestions"]
+def test_the_live_assistant_has_the_tool_and_no_way_to_approve():
+    names = {tool["name"] for tool in chat.DECLARED}
+    assert "add_faq_suggestions" in names and not [n for n in names if "faq" in n and n != "add_faq_suggestions"]
     source = open(zippy.__file__).read()
     assert "FaqRecord(" not in source and "status=\"approved\"" not in source
 
 
-async def test_the_zippy_tool_writes_and_reports(db_session):
+def test_a_pasted_batch_of_questions_fits_in_one_message():
+    assert SendMessage(text="x" * 20000).text and SendMessage(text="x" * 24000)
+    with pytest.raises(ValueError):
+        SendMessage(text="x" * 24001)
+
+
+async def run_tool(session, rep: Actor, raw: dict):
+    ctx = toolkit.ToolContext(session=session, actor=rep, tz="UTC", thread_id=uuid.uuid4())
+    return await toolkit.run(chat.TOOLS, "add_faq_suggestions", raw, ctx)
+
+
+async def test_the_tool_takes_what_the_model_sends_writes_and_reports(db_session):
     rep = await rep_actor(db_session)
-    outcome = await zippy_tools.execute_tool("add_faq_suggestions", {"items": [item()]}, session=db_session, user_id=rep.user_id)
-    assert not outcome.is_error and "Added 1" in outcome.result_text and len(await rows(db_session)) == 1
-    nobody = await zippy_tools.execute_tool("add_faq_suggestions", {"items": [item()]}, session=db_session, user_id=None)
-    assert nobody.is_error
-    empty = await zippy_tools.execute_tool("add_faq_suggestions", {"items": []}, session=db_session, user_id=rep.user_id)
-    assert empty.is_error and uuid.uuid4()
+    text, is_error, label = await run_tool(db_session, rep, {"items": [{"question": Q, "answer": ANSWER}, {"question": "Can Beacon read our shared drive files?"}]})
+    assert not is_error and "Added 2" in text and "NEEDS ANSWER" in text and len(await rows(db_session)) == 2 and "Added 2" in label
+    bad, failed, _ = await run_tool(db_session, rep, {"items": []})
+    assert failed and "INVALID_INPUT" in bad
+
+
+async def test_over_ten_through_the_tool_only_previews_then_writes_on_confirmed(db_session):
+    rep = await rep_actor(db_session)
+    questions = ("How long does onboarding usually take for a new team?", "Can admins export every record as a spreadsheet?", "Which calendars can reps connect to the CRM?",
+                 "What happens to open tasks when a rep leaves?", "Does the mobile view show the review queue?", "Who can change the writing rules for emails?",
+                 "How are duplicate accounts found and merged?", "Where do call recordings get stored after upload?", "Can campaigns pause themselves over a holiday?",
+                 "Which languages can the drafts be written in?", "How do reps see what changed in a release?")
+    items = [{"question": q, "answer": ANSWER} for q in questions]
+    text, is_error, label = await run_tool(db_session, rep, {"items": items})
+    assert not is_error and "PREVIEW ONLY" in text and not await rows(db_session) and "Previewed" in label
+    text, is_error, _ = await run_tool(db_session, rep, {"items": items, "confirmed": True})
+    assert "Added 11" in text and len(await rows(db_session)) == 11

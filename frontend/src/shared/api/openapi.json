@@ -45762,7 +45762,7 @@
           "text": {
             "anyOf": [
               {
-                "maxLength": 4000,
+                "maxLength": 24000,
                 "type": "string"
               },
               {
