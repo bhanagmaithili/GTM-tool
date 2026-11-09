@@ -50866,6 +50866,28 @@
       },
       "SuggestionRead": {
         "properties": {
+          "added_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Added By"
+          },
+          "added_via": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Added Via"
+          },
           "asked_count": {
             "title": "Asked Count",
             "type": "integer"
@@ -50879,6 +50901,11 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "needs_answer": {
+            "default": false,
+            "title": "Needs Answer",
+            "type": "boolean"
           },
           "proposed_answer": {
             "anyOf": [

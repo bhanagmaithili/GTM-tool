@@ -1,0 +1,37 @@
+{
+  "id": "rep-zippy-faqs",
+  "title": "Ask Zippy to add FAQs",
+  "personas": [
+    "ae",
+    "sdr",
+    "partner"
+  ],
+  "feature": "review_send",
+  "spec_sections": [
+    "9 Nov"
+  ],
+  "release": "v4.70-zippyfaq",
+  "version": "v4.70-zippyfaq",
+  "duration_min": 1,
+  "sandbox": "review_send_v1",
+  "routes": [
+    "/review-send"
+  ],
+  "summary": "Paste a question and its answer, forward an email or attach a sheet, and Zippy adds cleaned FAQ suggestions for an admin to review.",
+  "learned": [
+    "How to ask Zippy to add to FAQs",
+    "What Zippy takes out and what it tells you back"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "text": "Open Ask Zippy and say \"add this to FAQs\" with a client's question and how it was answered, an email, or a sheet. Zippy takes out names, companies, links, emails and figures, and joins questions already waiting.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "Zippy tells you what it added, joined and left out, and why, so you can reword and send again. A question with no answer is added marked NEEDS ANSWER. More than ten at once are shown to you first and wait for your yes. An admin approves them; Zippy cannot.",
+      "action": "next"
+    }
+  ]
+}

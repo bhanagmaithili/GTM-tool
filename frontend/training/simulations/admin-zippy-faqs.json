@@ -1,0 +1,39 @@
+{
+  "id": "admin-zippy-faqs",
+  "title": "FAQs Zippy added",
+  "personas": [
+    "admin"
+  ],
+  "feature": "review_send",
+  "spec_sections": [
+    "9 Nov"
+  ],
+  "release": "v4.70-zippyfaq",
+  "version": "v4.70-zippyfaq",
+  "duration_min": 1,
+  "sandbox": "settings_admin_v1",
+  "routes": [
+    "/settings/faqs"
+  ],
+  "summary": "Suggestions that people asked Zippy to add show who asked; one with no answer is marked NEEDS ANSWER and has to be written before it can be accepted.",
+  "learned": [
+    "How to tell a suggestion came through Zippy",
+    "What NEEDS ANSWER means"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings/faqs",
+      "target": "faqs-suggestions-tab",
+      "text": "Suggestions people asked Zippy to add show who asked and that it came through Zippy. Zippy has already taken out names, companies, links and figures. You still accept, edit, merge or reject each one: Zippy cannot approve anything.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/settings/faqs",
+      "target": "faqs-suggestions-tab",
+      "text": "A suggestion marked NEEDS ANSWER had no answer in what Zippy was given. Use Edit then accept to write one. Anything about price, legal, security or a promise still needs your second look.",
+      "action": "next"
+    }
+  ]
+}

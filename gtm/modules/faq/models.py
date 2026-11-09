@@ -52,3 +52,6 @@ class FaqSuggestionRecord(Base):
     status: Mapped[str] = mapped_column(String(10), default="pending")
     created_at: Mapped[datetime] = mapped_column(DateTime)
     decided_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # Who asked Zippy to add it, and how: kept so an admin can see where it came from. Empty for one the CRM found itself.
+    added_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    added_via: Mapped[str | None] = mapped_column(String(20))

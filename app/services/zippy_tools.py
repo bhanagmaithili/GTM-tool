@@ -864,6 +864,42 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
             "required": ["title", "entity_type", "entity_id"],
         },
     },
+    {
+        "name": "add_faq_suggestions",
+        "description": (
+            "Add questions and answers to the FAQ SUGGESTIONS that an admin reviews on "
+            "Settings > FAQs. Use when the user says to add something to FAQs and gives "
+            "pasted text, a forwarded email, a conversation or an attached sheet. First "
+            "write each item yourself: ONE clear general question ending in a question "
+            "mark, and a short generic answer, with no company names, people, links, "
+            "emails, phone numbers or figures. List every name you removed or saw in "
+            "names_to_remove. If the source has no answer, leave answer empty: it is "
+            "added marked NEEDS ANSWER. It can only add suggestions, never approve one. "
+            "With more than 10 items it only PREVIEWS: show the user the list and, on "
+            "their yes, call again with the same items and confirmed=true."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "maxItems": 60,
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "question": {"type": "string", "description": "One general question, ending in ?"},
+                            "answer": {"type": "string", "description": "Short generic answer. Empty if the source has none."},
+                            "topic": {"type": "string", "description": "A short topic, e.g. security, integrations, pricing."},
+                            "names_to_remove": {"type": "array", "items": {"type": "string"}, "description": "People and company names in the source, so they are taken out."},
+                        },
+                        "required": ["question"],
+                    },
+                },
+                "confirmed": {"type": "boolean", "description": "True only after the user said yes to a preview."},
+            },
+            "required": ["items"],
+        },
+    },
 ]
 
 
@@ -959,6 +995,8 @@ async def execute_tool(
             return await _execute_find_entity_for_task(args)
         if name == "create_task":
             return await _execute_create_task(args, session=session)
+        if name == "add_faq_suggestions":
+            return await _execute_add_faq_suggestions(args, session=session, user_id=user_id)
     except Exception as exc:
         logger.exception("Tool %s failed", name)
         return ToolOutcome(result_text=tool_error_text(name, exc), is_error=True)
@@ -2052,6 +2090,22 @@ async def _execute_create_task(args: dict, *, session: AsyncSession) -> ToolOutc
         ),
         artifacts=[action],
     )
+
+
+async def _execute_add_faq_suggestions(args: dict, *, session: AsyncSession, user_id: Optional[UUID]) -> ToolOutcome:
+    """Cleaned FAQ rows into Suggestions only: no path to Approved. Who asked is kept for the admin."""
+    from gtm.modules.faq import zippy as faq_zippy
+    from gtm.platform.types import utc_now_naive
+
+    if user_id is None:
+        return ToolOutcome(result_text="Not added: no signed-in user.", is_error=True)
+    items = args.get("items")
+    if not isinstance(items, list) or not items:
+        return ToolOutcome(result_text="Not added: no items given. Pass the questions and answers.", is_error=True)
+    result = await faq_zippy.add(session, user_id, items, utc_now_naive(), confirmed=bool(args.get("confirmed")))
+    if not result["previewed"]:
+        await session.commit()
+    return ToolOutcome(result_text=faq_zippy.report(result))
 
 
 async def _execute_generic(args: dict, *, user_id: Optional[UUID] = None) -> ToolOutcome:

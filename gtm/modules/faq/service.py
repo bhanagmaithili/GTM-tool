@@ -59,6 +59,10 @@ class SuggestionRead(BaseModel):
     asked_count: int
     workspace: Where
     created_at: datetime
+    # Set when Zippy added it for someone: who asked, and that it came through Zippy. No answer yet means a person has to write one.
+    added_by: str | None = None
+    added_via: str | None = None
+    needs_answer: bool = False
 
 
 class FaqPage(BaseModel):
@@ -105,11 +109,11 @@ async def page(session: AsyncSession, actor: Actor) -> FaqPage:
     editor = actor.can(EDITOR)
     here = workspace.current(session)
     faqs = (await session.scalars(select(_f).where(_f.status == "approved", _f.workspace.in_([here, BOTH])).order_by(_f.product_area.nulls_last(), _f.question))).all()
-    names = await _names(session, {row.approved_by for row in faqs})
     pending = (await session.scalars(select(_s).where(_s.status == "pending", _s.workspace.in_([here, BOTH])).order_by(_s.asked_count.desc(), _s.created_at.desc()).limit(100))).all() if editor else []
+    names = await _names(session, {row.approved_by for row in faqs} | {row.added_by for row in pending})
     return FaqPage(
         faqs=[FaqRead(id=r.id, question=r.question, answer=r.answer, product_area=r.product_area, motion=r.motion, persona=r.persona, workspace=r.workspace, approved_by=names.get(r.approved_by) if r.approved_by else None, use_count=r.use_count or 0, updated_at=r.updated_at) for r in faqs],  # type: ignore[arg-type]
-        suggestions=[SuggestionRead(id=r.id, question=r.question, proposed_answer=r.rep_answer, rep_answers=list(r.answers or []), review_for=list(r.review_for or []), asked_count=r.asked_count, workspace=r.workspace, created_at=r.created_at) for r in pending],  # type: ignore[arg-type]
+        suggestions=[SuggestionRead(id=r.id, question=r.question, proposed_answer=r.rep_answer, rep_answers=list(r.answers or []), review_for=list(r.review_for or []), asked_count=r.asked_count, workspace=r.workspace, created_at=r.created_at, added_by=names.get(r.added_by) if r.added_by else None, added_via=r.added_via, needs_answer=r.rep_answer is None) for r in pending],  # type: ignore[arg-type]
         can_edit=editor,
     )  # fmt: skip
 

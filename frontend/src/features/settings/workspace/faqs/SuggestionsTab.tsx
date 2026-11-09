@@ -21,7 +21,8 @@ function One({ item, view, busy, run }: { item: SuggestionRead; view: FaqPage; b
   return (
     <div className="flex flex-col gap-2 px-4 py-3">
       <p className="text-sm font-medium text-fg">{item.question}</p>
-      <p className="text-xs text-fg-muted">Came up {item.asked_count} {item.asked_count === 1 ? "time" : "times"}.</p>
+      <p className="text-xs text-fg-muted">Came up {item.asked_count} {item.asked_count === 1 ? "time" : "times"}.{item.added_via === "zippy" ? ` Added through Zippy${item.added_by ? ` by ${item.added_by}` : ""}.` : ""}</p>
+      {item.needs_answer ? <p className="text-xs font-medium text-warning">NEEDS ANSWER: write one before it can be accepted.</p> : null}
       {risky ? <p className="text-xs font-medium text-warning">Needs a close look: it mentions {item.review_for.join(", ")}.</p> : null}
       <div>
         <p className="text-xs font-medium text-fg">Proposed answer</p>

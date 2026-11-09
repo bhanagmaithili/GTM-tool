@@ -3110,6 +3110,8 @@ export * from './suggestion';
 export * from './suggestionBody';
 export * from './suggestionProspectId';
 export * from './suggestionRead';
+export * from './suggestionReadAddedBy';
+export * from './suggestionReadAddedVia';
 export * from './suggestionReadProposedAnswer';
 export * from './suggestionReadWorkspace';
 export * from './sweepStarted';

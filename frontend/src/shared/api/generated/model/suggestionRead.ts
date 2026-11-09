@@ -4,13 +4,18 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { SuggestionReadAddedBy } from './suggestionReadAddedBy';
+import type { SuggestionReadAddedVia } from './suggestionReadAddedVia';
 import type { SuggestionReadProposedAnswer } from './suggestionReadProposedAnswer';
 import type { SuggestionReadWorkspace } from './suggestionReadWorkspace';
 
 export interface SuggestionRead {
+  added_by?: SuggestionReadAddedBy;
+  added_via?: SuggestionReadAddedVia;
   asked_count: number;
   created_at: string;
   id: string;
+  needs_answer?: boolean;
   proposed_answer: SuggestionReadProposedAnswer;
   question: string;
   rep_answers: string[];
