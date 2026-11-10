@@ -17,6 +17,7 @@ from gtm.modules.deals.models import DealRecord
 from gtm.modules.meetings.work import hidden_ids, hold_ids
 
 _r = ReminderRecord
+GONE = "deal_gone"   # the deal is deleted, or is not one this pass can see: nothing to chase
 PRE_MEETING_KEYS = ("deal.intro_email", "deal.thanks_answers", "deal.followup_not_accepted", "deal.followup_accepted", "deal.reschedule_confirm", "deal.reschedule_options", "deal.cancelled")
 
 
@@ -57,10 +58,17 @@ async def sync(session: AsyncSession, now: datetime) -> int:
         label = LADDER_TAGS.get(momentum.tag_of(reading))
         if label:
             items[(ITEM_TAG, str(deal_id))] = {"deal_id": deal_id, "label": label, "pre": False, "from": now}
+    # Only a deal this pass can see and that is not deleted has a clock. A waiting draft on a partner deal or a deleted one used to get a reminder here
+    # and have it resolved by fire() in the same pass, every tick (about 14,000 rows a day, 4 Nov on).
+    wanted = {item["deal_id"] for item in items.values()}
+    live = set((await session.scalars(select(DealRecord.id).where(DealRecord.id.in_(wanted), DealRecord.deleted_at.is_(None)))).all()) if wanted else set()
+    items = {key: item for key, item in items.items() if item["deal_id"] in live}
     current = {(row.item_type, row.item_id): row for row in (await session.scalars(select(_r).where(_r.resolved_at.is_(None)))).all()}
     for key, row in current.items():
         if key not in items:
             row.resolved_at = now
+            if row.deal_id not in live and row.resolved_reason is None:
+                row.resolved_reason = GONE
     made = 0
     for key, item in items.items():
         if key in current:
@@ -96,7 +104,7 @@ async def fire(session: AsyncSession, now: datetime) -> int:
             continue
         deal = await session.get(DealRecord, row.deal_id)
         if deal is None or deal.deleted_at is not None:
-            row.resolved_at = now
+            row.resolved_at, row.resolved_reason = now, GONE
             continue
         dedupe = f"ladder:{row.id}:{step}:{row.clock_from:%Y%m%d%H%M}"
         history = ", ".join(f"day {item['day']} to {item['who']}" for item in row.steps_sent or []) or "none"
