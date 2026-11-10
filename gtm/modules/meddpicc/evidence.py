@@ -171,19 +171,26 @@ def _letters(value: Any) -> str:
 _NAMES = {**{_letters(field): field for field in GATED_FIELDS}, **{_letters(LABELS[field]): field for field in GATED_FIELDS}}
 
 
-def _items_of(said: Any) -> dict[Any, Any]:
+def _items_of(said: Any, depth: int = 0) -> dict[Any, Any]:
     """The answer's items by name, whatever shape they came in: {"items": {field: {...}}}, the same as JSON text, the items at
-    the top, items nested once more, or a list of {"field" (or "name", "key", "item"): ..., "supports": ...}."""
+    the top, items nested once more, a list of {"field" (or "name", "key", "item"): ..., "supports": ...}, or a list of one-key
+    objects, [{"metrics": {...}}, {"budget": {...}}], which are merged (Synertrade, Novac, Four Kites, Availity, 8 Nov)."""
     found = _json(said)
     for _ in range(3):
         if isinstance(found, dict) and "items" in found and not any(_letters(key) in _NAMES for key in found):
             found = _json(found["items"])
     if isinstance(found, list):
-        listed = {}
+        listed: dict[Any, Any] = {}
         for entry in found:
             entry = _json(entry)
-            if isinstance(entry, dict) and (name := next((entry[key] for key in ("field", "name", "key", "item", "dimension") if entry.get(key)), None)):
+            if not isinstance(entry, dict):
+                continue
+            if name := next((entry[key] for key in ("field", "name", "key", "item", "dimension") if entry.get(key)), None):
                 listed[name] = entry
+            else:  # an object keyed by item names (one or several), or one more "items" around them
+                listed |= {key: value for key, value in entry.items() if _letters(key) in _NAMES}
+                if depth < 3 and "items" in entry:
+                    listed |= {key: value for key, value in _items_of(entry["items"], depth + 1).items() if key not in listed}
         return listed
     return found if isinstance(found, dict) else {}
 
