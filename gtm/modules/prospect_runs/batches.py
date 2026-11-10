@@ -60,6 +60,7 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
     request = run.request or {}
     accounts = []
     kept = []
+    asked_contacts: list[str] = []
     directors = 0
     only = request.get("only_contacts")
     serve = await providers.availability(session, now)
@@ -75,13 +76,14 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
             if not found["contacts"]:
                 # Nobody left to look up here (or MoltSets can't serve what's missing), and an empty list would have Studio search the account instead.
                 continue
+        asked_contacts.extend(contact["contact_id"] for contact in found.get("contacts", []))
         directors += sum(1 for contact in found["existing_contacts"] if seniority(contact.get("title")))
         accounts.append(found)
         kept.append(item)
         company.prospect_state, company.prospect_error = "finding", None
     if not accounts:
         raise StudioError("Every account in that batch was deleted before prospecting started.")
-    run.counts = {**(run.counts or {}), "directors_sent": directors, "moltsets_unavailable": sorted(field for field, ok in serve.items() if not ok)}
+    run.counts = {**(run.counts or {}), "directors_sent": directors, "asked_contacts": asked_contacts, "moltsets_unavailable": sorted(field for field, ok in serve.items() if not ok)}
     if only is not None:
         run.request = {**request, "accounts": kept, "company_ids": [item["company_id"] for item in kept]}
     return {"mode": BATCH, "accounts": accounts, "target_count": TARGET_COUNT, "min_count": MIN_READY, "limits": request.get("limits") or {}}

@@ -33,6 +33,8 @@ CREDITS = {"email": 1, "phone": 5, "linkedin_url": 0}
 # A person Apollo has already been asked about isn't asked again for this long, so a field it can't find doesn't cost a credit on every run.
 RECHECK = timedelta(days=30)
 # How long Studio isn't asked for a field after MoltSets said it couldn't serve it.
+# Whether Apollo fills what a Studio run left blank (kept in the settings row's ``blocked`` map; off until an admin turns it on, 10 Nov).
+FILL_KEY = "apollo_fill_on"
 BLOCK_PHONE, BLOCK_LOOKUP = timedelta(hours=6), timedelta(hours=1)
 _LIMIT_WORDS = ("token", "credit", "quota", "rate limit", "rate-limit", "too many requests", "429", "limit reached", "out of")
 
@@ -44,6 +46,7 @@ class Settings:
     records_per_hour: int
     alert_emails: list[str]
     blocked: dict[str, Any]
+    apollo_fill_on: bool = False
     tokens_stale_hours: int = 24
     tokens_override: int | None = None
     tokens_override_at: datetime | None = None
@@ -69,7 +72,7 @@ async def load_settings(session: AsyncSession) -> Settings:
     return Settings(
         order=order, phone_token_floor=row.phone_token_floor if row is not None else 10, records_per_hour=row.records_per_hour if row is not None else 1000,
         alert_emails=[str(email) for email in (row.alert_emails if row is not None and isinstance(row.alert_emails, list) else [])], blocked=dict(row.blocked or {}) if row is not None else {},
-        tokens_stale_hours=row.tokens_stale_hours if row is not None else 24, tokens_override=row.tokens_override if row is not None else None,
+        apollo_fill_on=bool((row.blocked or {}).get(FILL_KEY)) if row is not None else False, tokens_stale_hours=row.tokens_stale_hours if row is not None else 24, tokens_override=row.tokens_override if row is not None else None,
         tokens_override_at=row.tokens_override_at if row is not None else None, tokens_override_by_id=row.tokens_override_by_id if row is not None else None,
     )  # fmt: skip
 
@@ -78,7 +81,7 @@ async def load_order(session: AsyncSession) -> dict[str, list[str]]:
     return (await load_settings(session)).order
 
 
-async def save_settings(session: AsyncSession, order: dict[str, list[str]], phone_token_floor: int, records_per_hour: int, alert_emails: list[str], by: uuid.UUID | None, now: datetime, *, tokens_stale_hours: int | None = None, tokens_now: int | None = None) -> Settings:
+async def save_settings(session: AsyncSession, order: dict[str, list[str]], phone_token_floor: int, records_per_hour: int, alert_emails: list[str], by: uuid.UUID | None, now: datetime, *, tokens_stale_hours: int | None = None, tokens_now: int | None = None, apollo_fill_on: bool | None = None) -> Settings:
     clean: dict[str, list[str]] = {}
     for field in FIELDS:
         names = order.get(field)
@@ -93,6 +96,8 @@ async def save_settings(session: AsyncSession, order: dict[str, list[str]], phon
         session.add(row)
     row.provider_order, row.phone_token_floor, row.records_per_hour, row.alert_emails = clean, phone_token_floor, records_per_hour, sorted({email.strip().lower() for email in alert_emails if email.strip()})
     row.updated_at, row.updated_by_id = now, by
+    if apollo_fill_on is not None:
+        row.blocked = {**(row.blocked or {}), FILL_KEY: bool(apollo_fill_on)}
     if tokens_stale_hours is not None:
         if tokens_stale_hours < 1:
             raise Unprocessable("A phone-token count can't be trusted for less than an hour.")
@@ -194,7 +199,7 @@ async def _asked_recently(session: AsyncSession, contact_id: uuid.UUID, field: s
     found = await session.scalar(
         select(ProviderCallRecord.id).where(
             ProviderCallRecord.contact_id == contact_id, ProviderCallRecord.provider == "apollo", ProviderCallRecord.field == field,
-            ProviderCallRecord.outcome.in_(("found", "none")), ProviderCallRecord.at >= now - RECHECK,
+            ProviderCallRecord.outcome.in_(("found", "none", "mismatch")), ProviderCallRecord.at >= now - RECHECK,
         ).limit(1)
     )  # fmt: skip
     return found is not None
@@ -242,8 +247,10 @@ async def apollo_fill(session: AsyncSession, contact_id: uuid.UUID, fields: set[
 
     account = await session.get(AccountRecord, contact.company_id) if contact.company_id else None
     domain = account.domain if account is not None and not account.domain.endswith(UNRESOLVED_DOMAIN_SUFFIX) else None
+    who = dict(first_name=contact.first_name, last_name=contact.last_name, domain=domain, email=contact.email, linkedin_url=contact.linkedin_url)
     try:
-        facts = await source.enrich_person(first_name=contact.first_name, last_name=contact.last_name, domain=domain, email=contact.email, linkedin_url=contact.linkedin_url, phone_webhook_url=webhook_url() if "phone" in asked else None)
+        # The first look never asks for a phone: a reveal is only requested once Apollo's match is known to be this person.
+        facts = await source.enrich_person(**who, phone_webhook_url=None)
     except ProviderUnavailable as error:
         for field in sorted(asked):
             record(session, name, field, contact_id, "error", now, run_id=run_id, reason=str(error)[:300], by=by)
@@ -252,16 +259,60 @@ async def apollo_fill(session: AsyncSession, contact_id: uuid.UUID, fields: set[
         for field in sorted(asked):
             record(session, name, field, contact_id, "none", now, run_id=run_id, reason=reason, by=by)
         return []
-    # A phone Apollo hasn't got yet is being looked up: it arrives by webhook (receive_phone), so nothing is spent or recorded for it until then.
-    waiting = "phone" in asked and not facts.phone and bool(facts.provider_id) and name == "apollo"
-    if waiting:
-        session.add(PhoneRevealRecord(id=uuid.uuid4(), contact_id=contact_id, apollo_person_id=str(facts.provider_id), status="pending", requested_at=now, run_id=run_id, triggered_by_id=by))
-    allowed = asked | ({"title", "seniority", "timezone"} if rest else set())
+    if not _same_person(contact, facts):
+        # Apollo matched someone else (another surname, another first name): nothing from that match is used.
+        for field in sorted(asked):
+            record(session, name, field, contact_id, "mismatch", now, run_id=run_id, reason=f"Apollo matched {facts.first_name or ''} {facts.last_name or ''}".strip()[:200] + f", not {contact.first_name} {contact.last_name}", by=by)
+        return []
+    keep = set(asked)
+    if "email" in keep and facts.email and not _email_at_account(facts.email, account):
+        keep.discard("email")
+        record(session, name, "email", contact_id, "mismatch", now, run_id=run_id, reason=f"Apollo's email is at {facts.email.rsplit('@', 1)[-1]}, not the account's domain"[:200], by=by)
+    waiting = False
+    if "phone" in keep and not facts.phone and facts.provider_id and name == "apollo":
+        # Now it is this person: ask Apollo to look up their mobile. It arrives by webhook (receive_phone), so nothing is spent or recorded for it until then.
+        try:
+            again = await source.enrich_person(**who, phone_webhook_url=webhook_url())
+        except ProviderUnavailable as error:
+            keep.discard("phone")
+            record(session, name, "phone", contact_id, "error", now, run_id=run_id, reason=str(error)[:300], by=by)
+            again = None
+        if again is not None and again.provider_id == facts.provider_id and _same_person(contact, again):
+            waiting = True
+            session.add(PhoneRevealRecord(id=uuid.uuid4(), contact_id=contact_id, apollo_person_id=str(facts.provider_id), status="pending", requested_at=now, run_id=run_id, triggered_by_id=by))
+    allowed = keep | ({"title", "seniority", "timezone"} if rest else set())
     changed = await commands.apply_enrichment(session, contact_id, _restrict(facts, allowed), source=name, raw={"provider_id": facts.provider_id} if facts.provider_id else {})
-    for field in sorted(asked - ({"phone"} if waiting else set())):
+    for field in sorted(keep - ({"phone"} if waiting else set())):
         got = bool(getattr(facts, field))
         record(session, name, field, contact_id, "found" if got else "none", now, run_id=run_id, credits=CREDITS[field] if got else 0, reason=reason, by=by)
     return changed
+
+
+def _norm(value: Any) -> str:
+    import unicodedata
+
+    return "".join(ch for ch in unicodedata.normalize("NFKD", str(value or "")).lower() if ch.isalpha())
+
+
+def _same_person(contact: Any, facts: commands.PersonFacts) -> bool:
+    """Apollo's match is this person only if the names agree: the same surname, and the same first name or one a short form of the other (Rob, Robert). No name from Apollo says nothing."""
+    first, last = _norm(facts.first_name), _norm(facts.last_name)
+    mine_first, mine_last = _norm(contact.first_name), _norm(contact.last_name)
+    if last and mine_last and last != mine_last:
+        return False
+    if first and mine_first and first != mine_first and not (min(len(first), len(mine_first)) >= 3 and (first.startswith(mine_first) or mine_first.startswith(first))):
+        return False
+    return True
+
+
+def _email_at_account(email: str, account: Any) -> bool:
+    """An email Apollo gives is kept only if it is at the account's own domain (or one of its aliases): a match now at another company is not this person's work address here."""
+    from gtm.modules.sourcing.names import root_domain
+
+    if account is None:
+        return True
+    own = {root_domain(account.domain), *(root_domain(alias) for alias in (account.additional_domains if isinstance(account.additional_domains, list) else []))} - {""}
+    return not own or root_domain(email.rsplit("@", 1)[-1]) in own
 
 
 def _best_number(numbers: Any) -> tuple[str | None, str | None]:

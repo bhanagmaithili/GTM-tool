@@ -292,7 +292,14 @@
         "phone": true,
         "email": true,
         "linkedin_url": true
-      }
+      },
+      "apollo_fill_on": true,
+      "phone_tokens_last": 364,
+      "phone_tokens_at": "2026-11-10T19:00:00",
+      "phone_tokens_source": "admin",
+      "phone_tokens_set_by": "Ada Admin",
+      "phone_tokens_stale": false,
+      "tokens_stale_hours": 24
     },
     "/api/v2/enrichment/provider-spend": {
       "days": 30,

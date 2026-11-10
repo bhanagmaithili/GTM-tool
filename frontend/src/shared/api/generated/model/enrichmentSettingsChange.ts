@@ -4,12 +4,15 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { EnrichmentSettingsChangeApolloFillOn } from './enrichmentSettingsChangeApolloFillOn';
 import type { ProviderOrder } from './providerOrder';
 import type { EnrichmentSettingsChangePhoneTokensNow } from './enrichmentSettingsChangePhoneTokensNow';
 import type { EnrichmentSettingsChangeTokensStaleHours } from './enrichmentSettingsChangeTokensStaleHours';
 
 export interface EnrichmentSettingsChange {
   alert_emails?: string[];
+  /** Turn Apollo's fill after Studio runs on or off. Left out, it stays as it is. */
+  apollo_fill_on?: EnrichmentSettingsChangeApolloFillOn;
   order: ProviderOrder;
   /** @minimum 0 */
   phone_token_floor: number;

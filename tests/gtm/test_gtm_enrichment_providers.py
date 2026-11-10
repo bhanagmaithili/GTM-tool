@@ -30,7 +30,7 @@ class FakeApollo:
     is_demo = False
 
     def __init__(self, facts: PersonFacts | None = None) -> None:
-        self.facts = facts if facts is not None else PersonFacts(email="found@acme.example", email_verified=True, linkedin_url="https://www.linkedin.com/in/found", phone="+1 512 555 0100", title="VP Delivery", provider_id="ap-1")
+        self.facts = facts if facts is not None else PersonFacts(email="found@acme.com", email_verified=True, linkedin_url="https://www.linkedin.com/in/found", phone="+1 512 555 0100", title="VP Delivery", provider_id="ap-1")
         self.calls: list[dict[str, Any]] = []
 
     async def enrich_person(self, **kwargs: Any) -> PersonFacts | None:
@@ -47,6 +47,17 @@ def finished_run(slot: str = "prospecting", *, status: str = "failed", request: 
 
 async def person(session, company, **columns: Any) -> uuid.UUID:
     return await make_prospect(session, company, email=None, linkedin_url=None, phone=None, prospect_status="ready", do_not_contact=False, **columns)
+
+
+async def fill_on(session, **more: Any) -> None:
+    await providers.save_settings(session, providers.DEFAULT_ORDER, 10, 1000, more.pop("alert_emails", []), None, NOW, apollo_fill_on=True, **more)
+
+
+async def stamp(session, run: StudioRunRecord, *ids: uuid.UUID) -> None:
+    """The people a run reported on carry its id."""
+    await session.commit()
+    await session.execute(ProspectRecord.__table__.update().where(ProspectRecord.id.in_(list(ids))).values(prospect_run_id=run.id))
+    await session.commit()
 
 
 async def calls(session) -> list[ProviderCallRecord]:
@@ -139,7 +150,7 @@ async def test_apollo_fills_only_the_asked_fields_by_the_usual_rule_and_records_
     await db_session.commit()
     row = await db_session.get(ProspectRecord, blank)
     await db_session.refresh(row)
-    assert sorted(changed) == ["email", "linkedin_url"] and row.email == "found@acme.example" and not row.phone and row.title != "VP Delivery"
+    assert sorted(changed) == ["email", "linkedin_url"] and row.email == "found@acme.com" and not row.phone and row.title != "VP Delivery"
 
     # A person's own address is never replaced by a provider's.
     await providers.apollo_fill(db_session, edited, {"email"}, NOW, source=source)
@@ -168,7 +179,7 @@ async def test_a_person_apollo_already_looked_up_is_not_asked_again_inside_a_mon
 async def test_a_failed_run_tells_admins_once_a_day_and_apollo_fills_the_people_a_few_a_minute(db_session, monkeypatch):
     settings = await notification_settings.load(db_session)
     settings.sales_reviewers = ["annie@beacon.li"]
-    await providers.save_settings(db_session, providers.DEFAULT_ORDER, 10, 1000, ["rakesh@beacon.li"], None, NOW)
+    await fill_on(db_session, alert_emails=["rakesh@beacon.li"])
     company = await make_account(db_session, name="Acme", domain="acme.com")
     people_ids = [await person(db_session, company) for _ in range(3)]
     done = await make_prospect(db_session, company, email="has@acme.example", linkedin_url="https://www.linkedin.com/in/has", prospect_status="ready", do_not_contact=False)
@@ -176,6 +187,8 @@ async def test_a_failed_run_tells_admins_once_a_day_and_apollo_fills_the_people_
     again = finished_run(request={"mode": "new", "company_id": str(company)}, error="MoltSets is out of tokens")
     db_session.add_all([run, again])
     await db_session.commit()
+    again.counts = {"asked_contacts": [str(p) for p in people_ids]}
+    await stamp(db_session, run, *people_ids, done)
 
     await hooks.after_run(db_session, run, NOW)
     state = run.counts[hooks.KEY]
@@ -203,6 +216,7 @@ async def test_a_failed_run_tells_admins_once_a_day_and_apollo_fills_the_people_
 
 
 async def test_apollo_fills_a_phone_for_director_and_above_or_for_the_person_a_rep_clicked(db_session):
+    await fill_on(db_session)
     company = await make_account(db_session, name="Acme", domain="acme.com")
     director = await make_prospect(db_session, company, title="VP of Implementation", email="v@acme.example", linkedin_url="https://www.linkedin.com/in/v", phone=None, prospect_status="ready", do_not_contact=False)
     junior = await make_prospect(db_session, company, title="Analyst", email="j@acme.example", linkedin_url="https://www.linkedin.com/in/j", phone=None, prospect_status="ready", do_not_contact=False)
@@ -210,7 +224,7 @@ async def test_apollo_fills_a_phone_for_director_and_above_or_for_the_person_a_r
     clicked = finished_run("prospecting.fix", status="succeeded", request={"mode": "fix_contact", "company_id": str(company), "contact_id": str(junior), "origin": "click"})
     quiet = finished_run("prospecting.fix", status="succeeded", request={"mode": "fix_contact", "company_id": str(company), "contact_id": str(junior)})
     db_session.add_all([group, clicked, quiet])
-    await db_session.commit()
+    await stamp(db_session, group, director, junior)
     for run in (group, clicked, quiet):
         await hooks.after_run(db_session, run, NOW)
     assert group.counts[hooks.KEY]["people"] == {str(director): ["phone"]}
@@ -219,20 +233,22 @@ async def test_apollo_fills_a_phone_for_director_and_above_or_for_the_person_a_r
 
 
 async def test_when_moltsets_cant_serve_a_field_the_run_says_so_and_the_people_are_told_once(db_session):
+    await fill_on(db_session)
     settings = await notification_settings.load(db_session)
     settings.sales_reviewers = ["annie@beacon.li"]
     company = await make_account(db_session, name="Acme", domain="acme.com")
-    await person(db_session, company)
+    blank = await person(db_session, company)
     run = finished_run(status="succeeded", request={"mode": "new", "company_id": str(company)})
     run.counts = {"moltsets_unavailable": ["phone"]}
     db_session.add(run)
-    await db_session.commit()
+    await stamp(db_session, run, blank)
     await hooks.after_run(db_session, run, NOW)
     sent = list((await db_session.scalars(select(NotificationSendRecord).where(NotificationSendRecord.event == "run.problem", NotificationSendRecord.status != "deduped"))).all())
     assert len(sent) == 1 and sent[0].recipients == ["annie@beacon.li"] and "can't serve phone" in sent[0].body
 
 
 async def test_a_run_that_left_nothing_blank_a_test_run_and_an_email_check_need_no_fallback(db_session):
+    await fill_on(db_session)
     company = await make_account(db_session, name="Acme", domain="acme.com")
     await make_prospect(db_session, company, email="has@acme.example", linkedin_url="https://www.linkedin.com/in/has", prospect_status="ready", do_not_contact=False)
     await person(db_session, company)
@@ -346,7 +362,7 @@ async def test_with_the_contact_fixer_off_a_click_goes_straight_to_apollo_and_sa
     await people.run_prospect_enrichment(Sessions(db_session), await seed_run(db_session, clicked), source)
     row = await db_session.get(ProspectRecord, clicked)
     await db_session.refresh(row)
-    assert row.email == "found@acme.example" and row.phone == "+15125550100"
+    assert row.email == "found@acme.com" and row.phone == "+15125550100"
     reasons = {c.field: c.reason for c in await calls(db_session)}
     assert "isn't available" in (reasons["email"] or "")
 
@@ -406,3 +422,71 @@ async def test_spend_and_the_settings_are_for_admins_and_the_spend_adds_up_per_p
     assert (saved.phone_token_floor, saved.records_per_hour, saved.alert_emails) == (20, 800, ["john@beacon.li"])
     typed = await enrichment_api.put_enrichment_settings(enrichment_api.EnrichmentSettingsChange(order=shown.order, phone_token_floor=20, records_per_hour=800, alert_emails=[], tokens_stale_hours=12, phone_tokens_now=364), db_session, admin)
     assert (typed.phone_tokens_left, typed.phone_tokens_source, typed.phone_tokens_set_by, typed.tokens_stale_hours) == (364, "admin", "A", 12)
+
+
+async def test_with_the_fill_off_nothing_is_noted_the_waiting_backlog_is_dropped_and_a_click_still_gets_its_fill(db_session, monkeypatch):
+    company = await make_account(db_session, name="Acme", domain="acme.com")
+    blank = await person(db_session, company)
+    off = finished_run(status="succeeded", request={"mode": "new", "company_id": str(company)})
+    waiting = finished_run(status="succeeded", request={"mode": "new", "company_id": str(company)})
+    waiting.counts = {hooks.KEY: {"state": "pending", "people": {str(blank): ["email"]}, "done": 0, "found": 0, "after_failure": False}}
+    clicked = finished_run("prospecting.fix", status="succeeded", request={"mode": "fix_contact", "company_id": str(company), "contact_id": str(blank), "origin": "click"})
+    db_session.add_all([off, waiting, clicked])
+    await stamp(db_session, off, blank)
+    source = FakeApollo()
+    monkeypatch.setattr(providers, "ApolloPeople", lambda key: source)
+    monkeypatch.setattr(providers.get_settings(), "apollo_api_key", "key")
+
+    assert (await providers.load_settings(db_session)).apollo_fill_on is False  # off until an admin turns it on
+    await hooks.after_run(db_session, off, NOW)
+    assert off.counts[hooks.KEY]["state"] == "off"
+    assert await hooks.process_pending(db_session, NOW) == 0 and source.calls == []
+    assert waiting.counts[hooks.KEY]["state"] == "cancelled"
+    # A rep's own click is still filled.
+    await hooks.after_run(db_session, clicked, NOW)
+    assert clicked.counts[hooks.KEY]["state"] == "pending"
+    # Turning it on later does not dig the dropped backlog up.
+    await fill_on(db_session)
+    await hooks.process_pending(db_session, NOW)
+    assert [c for c in source.calls if True] and waiting.counts[hooks.KEY]["state"] == "cancelled"
+
+
+async def test_the_fill_only_covers_the_people_the_run_was_about_and_the_fields_the_order_lets_apollo_fill(db_session):
+    await providers.save_settings(db_session, {"phone": ["moltsets", "apollo"], "email": ["moltsets"], "linkedin_url": ["moltsets", "apollo"]}, 10, 1000, [], None, NOW, apollo_fill_on=True)
+    company = await make_account(db_session, name="Acme", domain="acme.com")
+    touched, asked, elsewhere = await person(db_session, company), await person(db_session, company), await person(db_session, company)
+    run = finished_run(status="succeeded", request={"mode": "new", "company_id": str(company)})
+    run.counts = {"asked_contacts": [str(asked)]}
+    db_session.add(run)
+    await stamp(db_session, run, touched)
+    await hooks.after_run(db_session, run, NOW)
+    # The person nobody asked about isn't in it, and the order says Apollo doesn't fill email, so only LinkedIn.
+    assert run.counts[hooks.KEY]["people"] == {str(touched): ["linkedin_url"], str(asked): ["linkedin_url"]}
+    assert str(elsewhere) not in run.counts[hooks.KEY]["people"]
+
+
+async def test_apollos_match_is_used_only_if_it_is_this_person_and_an_email_only_if_it_is_at_their_account(db_session):
+    company = await make_account(db_session, name="Varian", domain="varian.com")
+    contact = await make_prospect(db_session, company, first_name="Rachelle", last_name="Johnston", email=None, linkedin_url=None, phone=None, prospect_status="ready", do_not_contact=False)
+    await db_session.commit()
+
+    other = FakeApollo(PersonFacts(first_name="Rachelle", last_name="Johnson", email="rachelle.johnson@siemens-healthineers.com", linkedin_url="https://www.linkedin.com/in/other", provider_id="ap-x"))
+    assert await providers.apollo_fill(db_session, contact, {"email", "linkedin_url", "phone"}, NOW, source=other) == []
+    await db_session.commit()
+    row = await db_session.get(ProspectRecord, contact)
+    await db_session.refresh(row)
+    assert (row.email, row.linkedin_url, row.phone) == (None, None, None)
+    assert sorted((c.field, c.outcome, c.credits) for c in await calls(db_session)) == [("email", "mismatch", 0), ("linkedin_url", "mismatch", 0), ("phone", "mismatch", 0)]
+    assert len(other.calls) == 1 and other.calls[0]["phone_webhook_url"] is None  # no phone reveal was asked for the wrong person
+
+    # The right person, but now at another company: their LinkedIn is kept, the other company's email is not.
+    same = FakeApollo(PersonFacts(first_name="Rachelle", last_name="Johnston", email="rachelle@siemens-healthineers.com", linkedin_url="https://www.linkedin.com/in/rachelle", provider_id="ap-y"))
+    assert await providers.apollo_fill(db_session, contact, {"email", "linkedin_url"}, NOW + timedelta(days=40), source=same) == ["linkedin_url"]
+    await db_session.commit()
+    await db_session.refresh(row)
+    assert row.email is None and row.linkedin_url == "https://www.linkedin.com/in/rachelle"
+    assert ("email", "mismatch") in {(c.field, c.outcome) for c in await calls(db_session)}
+    # A short form of the first name is still them.
+    assert providers._same_person(row, PersonFacts(first_name="Ray", last_name="Johnston")) is False
+    assert providers._same_person(row, PersonFacts(first_name="Rachel", last_name="Johnston")) is True
+    assert providers._same_person(row, PersonFacts()) is True

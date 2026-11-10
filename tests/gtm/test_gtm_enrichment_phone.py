@@ -76,14 +76,15 @@ async def test_a_phone_is_asked_of_apollo_with_the_webhook_and_nothing_is_spent_
 
     assert await providers.apollo_fill(db_session, contact, {"phone"}, NOW, source=source) == []
     await db_session.commit()
-    assert source.calls[0]["phone_webhook_url"].endswith(f"/api/v1/enrichment/apollo-phone/{providers.webhook_token()}")
+    # The first look never asks for a phone; the second, once the match is known to be this person, does.
+    assert source.calls[0]["phone_webhook_url"] is None and source.calls[1]["phone_webhook_url"].endswith(f"/api/v1/enrichment/apollo-phone/{providers.webhook_token()}")
     reveal = await providers.pending_reveal(db_session, contact)
     assert reveal is not None and reveal.apollo_person_id == "ap-9" and await spend(db_session) == []
     # Asked already: the same person isn't asked again for a month, unless a rep clicks.
     await providers.apollo_fill(db_session, contact, {"phone"}, NOW + timedelta(days=1), source=source)
-    assert len(source.calls) == 1
-    await providers.apollo_fill(db_session, contact, {"phone"}, NOW + timedelta(days=1), source=source, force=True)
     assert len(source.calls) == 2
+    await providers.apollo_fill(db_session, contact, {"phone"}, NOW + timedelta(days=1), source=source, force=True)
+    assert len(source.calls) == 4
 
 
 async def test_the_webhook_needs_its_secret_and_takes_a_mobile_number_once(db_session, v1_api):

@@ -16356,6 +16356,11 @@
             "title": "Alert Emails",
             "type": "array"
           },
+          "apollo_fill_on": {
+            "description": "Apollo fills what a finished Studio run left blank. Off until an admin turns it on.",
+            "title": "Apollo Fill On",
+            "type": "boolean"
+          },
           "order": {
             "$ref": "#/components/schemas/ProviderOrder"
           },
@@ -16463,6 +16468,7 @@
           "phone_tokens_set_by",
           "phone_tokens_stale",
           "tokens_stale_hours",
+          "apollo_fill_on",
           "records_last_hour",
           "serving"
         ],
@@ -16477,6 +16483,18 @@
             },
             "title": "Alert Emails",
             "type": "array"
+          },
+          "apollo_fill_on": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Turn Apollo's fill after Studio runs on or off. Left out, it stays as it is.",
+            "title": "Apollo Fill On"
           },
           "order": {
             "$ref": "#/components/schemas/ProviderOrder"

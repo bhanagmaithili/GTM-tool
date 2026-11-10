@@ -5,7 +5,7 @@ import { useState } from "react";
 import { getEnrichmentSettings, getGetEnrichmentSettingsQueryKey, putEnrichmentSettings, useGetEnrichmentSettings, useGetProviderSpend } from "@/shared/api/generated/enrichment/enrichment";
 import { isApiError } from "@/shared/api/http";
 import { formatNumber, formatStoredTime } from "@/shared/lib/format";
-import { Field, Input, Select, Skeleton, toast } from "@/shared/ui";
+import { Field, Input, Select, Skeleton, Switch, toast } from "@/shared/ui";
 import { SettingsCard } from "@/features/settings/ui/SettingsCard";
 
 const FIELDS: { key: "phone" | "email" | "linkedin_url"; label: string }[] = [
@@ -23,7 +23,7 @@ export function ProviderSpendCard() {
   const queryClient = useQueryClient();
   const settings = useGetEnrichmentSettings();
   const spend = useGetProviderSpend({ days: 30 });
-  const [edits, setEdits] = useState<{ phone_token_floor?: string; records_per_hour?: string; alert_emails?: string; tokens_stale_hours?: string; phone_tokens_now?: string; order?: Record<string, string> }>({});
+  const [edits, setEdits] = useState<{ phone_token_floor?: string; records_per_hour?: string; alert_emails?: string; tokens_stale_hours?: string; phone_tokens_now?: string; apollo_fill_on?: boolean; order?: Record<string, string> }>({});
   const [busy, setBusy] = useState(false);
   if (settings.isLoading) return <Skeleton className="h-48" />;
   const view = settings.data;
@@ -39,6 +39,7 @@ export function ProviderSpendCard() {
         phone_token_floor: Number(edits.phone_token_floor ?? view.phone_token_floor),
         records_per_hour: Number(edits.records_per_hour ?? view.records_per_hour),
         alert_emails: emails.split(/[,\s]+/).filter(Boolean),
+        apollo_fill_on: edits.apollo_fill_on ?? view.apollo_fill_on,
         tokens_stale_hours: Number(edits.tokens_stale_hours ?? view.tokens_stale_hours),
         phone_tokens_now: edits.phone_tokens_now === undefined || edits.phone_tokens_now === "" ? null : Number(edits.phone_tokens_now),
       });
@@ -84,6 +85,13 @@ export function ProviderSpendCard() {
           </dd>
         </div>
       </dl>
+      <div className="flex items-center justify-between gap-4 border-t border-line-subtle px-4 py-3">
+        <div className="min-w-0 text-sm">
+          <p className="text-fg">Apollo fills what finished Studio runs leave blank</p>
+          <p className="text-xs text-fg-muted">Off, nothing is sent to Apollo after a run and anything waiting is dropped. A rep's own Re-enrich click still asks Apollo.</p>
+        </div>
+        <Switch label="Apollo fills after Studio runs" checked={edits.apollo_fill_on ?? view.apollo_fill_on} onChange={(on) => setEdits((current) => ({ ...current, apollo_fill_on: on }))} />
+      </div>
       <div className="grid grid-cols-1 gap-3 border-t border-line-subtle px-4 py-3 md:grid-cols-3">
         {FIELDS.map((item) => (
           <Field key={item.key} label={`${item.label} order`}>

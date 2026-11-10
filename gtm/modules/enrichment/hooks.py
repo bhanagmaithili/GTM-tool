@@ -9,7 +9,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.enrichment import providers
@@ -36,7 +36,12 @@ async def _people_for(session: AsyncSession, run: StudioRunRecord) -> list[Prosp
     if not companies:
         return []
     only = set(request.get("only_contacts") or [])
-    rows = (await session.scalars(select(ProspectRecord).where(ProspectRecord.company_id.in_([uuid.UUID(company) for company in companies]), ProspectRecord.do_not_contact.is_(False), ProspectRecord.prospect_status != "rejected"))).all()
+    # Only the people the run was about: those it was asked to look up, and those it reported on (it stamps them with its id). Not everyone else at the account.
+    asked = [uuid.UUID(str(item)) for item in (run.counts or {}).get("asked_contacts") or []]
+    rows = (await session.scalars(select(ProspectRecord).where(
+        ProspectRecord.company_id.in_([uuid.UUID(company) for company in companies]), ProspectRecord.do_not_contact.is_(False), ProspectRecord.prospect_status != "rejected",
+        or_(ProspectRecord.prospect_run_id == run.id, ProspectRecord.id.in_(asked)),
+    ))).all()  # fmt: skip
     today = (run.ended_at or run.queued_at).date()
     return [person for person in rows if (not only or str(person.id) in only) and not payload.is_suppressed(person, today)]
 
@@ -71,6 +76,11 @@ async def after_run(session: AsyncSession, run: StudioRunRecord, now: datetime) 
         return
     settings = await providers.load_settings(session)
     clicked = (run.request or {}).get("origin") == "click"
+    if not settings.apollo_fill_on and not clicked:
+        # An admin has Apollo's fill off: nothing is noted, so turning it on later doesn't dig up this run. A rep's own Re-enrich click still gets its fill.
+        run.counts = {**(run.counts or {}), KEY: {"state": "off", "people": {}, "done": 0, "found": 0, "after_failure": False}}
+        await _close_click(session, run)
+        return
     wanted: dict[str, list[str]] = {}
     for person in await _people_for(session, run):
         fields = {field for field in providers.blank_fields(person, phone=clicked or bool(seniority(person.title))) if providers.apollo_may_fill(settings.order, field)}
@@ -91,13 +101,24 @@ async def after_run(session: AsyncSession, run: StudioRunRecord, now: datetime) 
 
 async def process_pending(session: AsyncSession, now: datetime) -> int:
     """Ask Apollo for the next few people of the runs that are waiting. Returns how many it looked at."""
-    runs = (await session.scalars(select(StudioRunRecord).where(StudioRunRecord.counts["apollo_fallback"]["state"].astext == "pending").order_by(StudioRunRecord.ended_at).limit(5).with_for_update(skip_locked=True))).all()
+    settings = await providers.load_settings(session)
+    waiting = select(StudioRunRecord).where(StudioRunRecord.counts["apollo_fallback"]["state"].astext == "pending").order_by(StudioRunRecord.ended_at).with_for_update(skip_locked=True)
+    runs = (await session.scalars(waiting.limit(5 if settings.apollo_fill_on else 1000))).all()
     looked = 0
+    if not settings.apollo_fill_on:
+        # Off: what is waiting is dropped, not held (a rep's click excepted), so turning the fill on later starts fresh instead of draining an old backlog.
+        for run in [item for item in runs if (item.request or {}).get("origin") != "click"]:
+            run.counts = {**(run.counts or {}), KEY: {**((run.counts or {}).get(KEY) or {}), "state": "cancelled", "people": {}}}
+            await _close_click(session, run)
+        await session.commit()
+        runs = [item for item in runs if (item.request or {}).get("origin") == "click"]
     for run in runs:
         state: dict[str, Any] = dict((run.counts or {}).get(KEY) or {})
         people: dict[str, list[str]] = dict(state.get("people") or {})
         for person_id in list(people)[: max(0, PER_TICK - looked)]:
-            fields = set(people.pop(person_id))
+            fields = {field for field in people.pop(person_id) if providers.apollo_may_fill(settings.order, field)}
+            if not fields:
+                continue
             changed = await providers.apollo_fill(session, uuid.UUID(person_id), fields, now, run_id=run.id, reason="MoltSets left it blank" if not state.get("after_failure") else "MoltSets failed on the run")
             ref = (run.request or {}).get("enrichment_run")
             held = await providers.pending_reveal(session, uuid.UUID(person_id)) if ref and "phone" in fields else None

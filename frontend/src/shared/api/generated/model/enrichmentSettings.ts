@@ -15,6 +15,8 @@ import type { EnrichmentSettingsServing } from './enrichmentSettingsServing';
 export interface EnrichmentSettings {
   /** Told, besides the sales reviewers, when a provider fails or MoltSets can't serve a field. */
   alert_emails: string[];
+  /** Apollo fills what a finished Studio run left blank. Off until an admin turns it on. */
+  apollo_fill_on: boolean;
   order: ProviderOrder;
   /** MoltSets isn't asked for a phone at or below this many phone tokens left. */
   phone_token_floor: number;
