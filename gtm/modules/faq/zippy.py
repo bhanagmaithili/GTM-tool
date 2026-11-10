@@ -22,6 +22,8 @@ PREVIEW_OVER, MAX_BATCH, MAX_NAMES = 10, 60, 40
 _f, _s = FaqRecord, FaqSuggestionRecord
 _NO_ANSWER = {"", "unknown", "n/a", "na", "none", "tbd", "needs answer", "?"}
 _STRAY = re.compile(r"\s{2,}")
+# Beacon talking about itself as a third party ("the vendor delivers it"): said as Beacon instead. Only the definite forms, so "vendor registration" or "vendor-native" are left alone.
+_SELF = re.compile(r"\b(?:the|our|this)\s+(?:(?:software|platform|solution|implementation|service)\s+)?(?:vendor|provider|supplier)(?:s)?(?:(?:['’]s)?)\b", re.I)
 
 
 def _strip_names(text: str, names: list[str]) -> str:
@@ -31,16 +33,21 @@ def _strip_names(text: str, names: list[str]) -> str:
     return _STRAY.sub(" ", text).strip(" ,;-")
 
 
+def as_beacon(text: str) -> str:
+    """\"The vendor\" and \"the provider\" in an answer are Beacon: \"Beacon\", or \"Beacon's\" when owned."""
+    return _SELF.sub(lambda m: "Beacon's" if m.group(0).lower().endswith(("'s", "’s")) else "Beacon", text)
+
+
 def clean(item: dict[str, Any]) -> tuple[dict[str, Any] | None, str | None]:
     """(cleaned row, None), or (None, why it was left out). A question or answer that still has an address, link, phone number, figure or an unsure capital after the named names are removed is left out whole, never edited into shape."""
     names = [str(n) for n in (item.get("names_to_remove") or [])][:MAX_NAMES]
     identity = words.identity_words(*names)
-    question = _strip_names(str(item.get("question") or ""), names)[: words.MAX_QUESTION].strip()
+    question = as_beacon(_strip_names(str(item.get("question") or ""), names))[: words.MAX_QUESTION].strip()
     if len(question) < 15 or not question.endswith("?"):
         return None, "not a clear question (write it as one sentence ending in a question mark)"
     if not words.is_clean(question, identity, strict=True):
         return None, "the question still has a name, company, link, address or figure: reword it in general terms"
-    raw = _strip_names(str(item.get("answer") or ""), names)
+    raw = as_beacon(_strip_names(str(item.get("answer") or ""), names))
     answer: str | None = raw[: words.MAX_ANSWER].strip()
     if raw.strip().lower() in _NO_ANSWER or len(answer or "") < words.MIN_ANSWER:
         answer = None

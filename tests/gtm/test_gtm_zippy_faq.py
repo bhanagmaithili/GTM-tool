@@ -154,3 +154,31 @@ async def test_over_ten_through_the_tool_only_previews_then_writes_on_confirmed(
     assert not is_error and "PREVIEW ONLY" in text and not await rows(db_session) and "Previewed" in label
     text, is_error, _ = await run_tool(db_session, rep, {"items": items, "confirmed": True})
     assert "Added 11" in text and len(await rows(db_session)) == 11
+
+
+# ---- Beacon speaks as Beacon ----
+@pytest.mark.parametrize("said, wanted", [
+    ("The vendor shares its security documentation on request.", "Beacon shares its security documentation on request."),
+    ("Setup is done by the provider during onboarding.", "Setup is done by Beacon during onboarding."),
+    ("The vendor's team runs the migration with your admin.", "Beacon's team runs the migration with your admin."),
+    ("Our provider supports single sign on for the whole team.", "Beacon supports single sign on for the whole team."),
+    ("The software vendor keeps an isolated instance per customer.", "Beacon keeps an isolated instance per customer."),
+])
+def test_the_vendor_or_provider_is_said_as_beacon(said, wanted):
+    assert zippy.as_beacon(said) == wanted
+    assert zippy.clean(item(answer=said))[0]["answer"] == wanted
+
+
+def test_other_uses_of_those_words_are_left_alone():
+    for kept in ("Beacon completes vendor-risk questionnaires and helps with vendor registration.", "How does Beacon compare with vendor-native assistants?", "It works with any identity provider that supports SAML."):
+        assert zippy.as_beacon(kept) == kept
+
+
+def test_the_question_is_said_as_beacon_too():
+    assert zippy.clean(item("Does the vendor support single sign on for our team?"))[0]["question"] == "Does Beacon support single sign on for our team?"
+
+
+def test_zippys_instructions_say_to_write_as_beacon():
+    from gtm.modules.assistant.prompt import INSTRUCTIONS
+
+    assert 'never "the vendor", "the provider"' in INSTRUCTIONS and "Write every answer as Beacon" in INSTRUCTIONS
