@@ -5,8 +5,9 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query, Response
 
-from gtm.modules.deals import board, files, name_check, options, record, stage_notes
+from gtm.modules.deals import board, files, merge, name_check, options, record, stage_notes
 from gtm.modules.deals.filters import DealFilters
+from gtm.modules.deals.merge_schemas import MergeIn, MergePreview, MergeView
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.deals.schemas import DealBoard, DealDetail, DealOptions, StageNoteView, WatchingChange
 from gtm.modules.engagement import service as engagement_service
@@ -15,8 +16,9 @@ from gtm.modules.engagement import store as engagement_store
 from gtm.modules.engagement.schemas import EngagementDetail, State
 from gtm.modules.meetings import records as meeting_records
 from gtm.modules.meetings.records import RecordMeetings
-from gtm.platform.auth import CurrentActor
+from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.db import DbSession
+from gtm.platform.errors import Forbidden
 from gtm.platform.schemas import HistoryEntry
 from gtm.platform.types import utc_now_naive
 
@@ -162,3 +164,45 @@ async def list_deal_emails(deal_id: uuid.UUID, session: DbSession, actor: Curren
 async def list_deal_documents(deal_id: uuid.UUID, session: DbSession, actor: CurrentActor, archived: bool = False) -> list[files.DealDocument]:
     """Every file from the deal's email and every upload, one row per file. ``archived`` lists the removed ones instead."""
     return await files.documents(session, deal_id, archived=archived, viewer=actor.user_id)
+
+
+# Merging two deals at one account (Rakesh, 10 Nov): the Head of Sales and admins only, undoable for 7 days.
+
+
+async def _view(session: DbSession, record_: merge.DealMergeRecord, actor: Actor, now) -> MergeView:
+    from gtm.platform.identity import UserRecord
+
+    by = await session.get(UserRecord, record_.merged_by_id) if record_.merged_by_id else None
+    return MergeView(id=record_.id, survivor_id=record_.survivor_id, loser_id=record_.loser_id, survivor_name=record_.summary.get("survivor"), other_name=record_.summary.get("other"),
+                     merged_by=by.name if by else None, merged_at=record_.merged_at, undo_until=record_.undo_until, undone_at=record_.undone_at,
+                     can_undo=record_.undone_at is None and now <= record_.undo_until and merge.may_merge(actor), moved=record_.summary.get("moved", {}))  # fmt: skip
+
+
+@router.get("/{deal_id}/merge-preview", response_model=MergePreview)
+async def merge_preview(deal_id: uuid.UUID, other_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> MergePreview:
+    if not merge.may_merge(actor):
+        raise Forbidden("Only the Head of Sales and admins can merge deals.")
+    return MergePreview(**await merge.preview(session, deal_id, other_id))
+
+
+@router.post("/{deal_id}/merge", response_model=MergeView)
+async def merge_deals(deal_id: uuid.UUID, body: MergeIn, session: DbSession, actor: CurrentActor) -> MergeView:
+    """Fold the other deal into this one (this deal survives)."""
+    now = utc_now_naive()
+    record_ = await merge.merge(session, actor, deal_id, body.other_id, now)
+    await session.commit()
+    return await _view(session, record_, actor, now)
+
+
+@router.get("/{deal_id}/merges", response_model=list[MergeView])
+async def deal_merges(deal_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> list[MergeView]:
+    now = utc_now_naive()
+    return [await _view(session, found, actor, now) for found in await merge.merges_of(session, deal_id)]
+
+
+@router.post("/merges/{merge_id}/undo", response_model=MergeView)
+async def undo_merge(merge_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> MergeView:
+    now = utc_now_naive()
+    record_ = await merge.undo(session, actor, merge_id, now)
+    await session.commit()
+    return await _view(session, record_, actor, now)

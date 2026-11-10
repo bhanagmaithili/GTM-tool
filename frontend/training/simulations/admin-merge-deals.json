@@ -1,0 +1,35 @@
+{
+  "id": "admin-merge-deals",
+  "title": "Merging two deals into one",
+  "personas": [
+    "admin"
+  ],
+  "feature": "pipeline",
+  "spec_sections": [
+    "10 Nov"
+  ],
+  "release": "v4.75-merge",
+  "version": "v4.75-merge",
+  "duration_min": 1,
+  "sandbox": "deal_keep_v1",
+  "routes": [
+    "/deals"
+  ],
+  "summary": "Fold a duplicate deal into the deal that should stay, see what moves first, and undo it for 7 days.",
+  "learned": [
+    "How to merge a duplicate deal",
+    "How long a merge can be undone"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "text": "Open the deal that should stay. In More actions, choose Merge another deal into this one, then pick the other deal at the same account. You see what moves onto this deal before anything does.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "After the merge the other deal is kept, hidden, for 7 days. The deal page shows who merged it and an Undo merge button until then. Only the Head of Sales and admins can merge or undo.",
+      "action": "next"
+    }
+  ]
+}

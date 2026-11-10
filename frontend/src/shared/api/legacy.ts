@@ -263,3 +263,47 @@ export const notifications = {
   accept: (id: string) =>
     apiFetch<{ notification: AppNotification; deal_id?: string }>(`/api/v1/notifications/${id}/accept`, { method: "POST" }),
 };
+
+/** Every open deal at this account, for choosing one to merge into another. */
+export function openDealsAt(companyId: string) {
+  return apiFetch<DuplicateDeal[]>(`/api/v1/deals/similar?company_id=${encodeURIComponent(companyId)}&include_labelled=true`);
+}
+
+export interface MergePreview {
+  survivor: { id: string; name: string; stage: string };
+  other: { id: string; name: string; stage: string };
+  moves: Record<string, number>;
+  fills: string[];
+  undo_days: number;
+}
+
+export interface DealMerge {
+  id: string;
+  survivor_id: string;
+  loser_id: string;
+  survivor_name: string | null;
+  other_name: string | null;
+  merged_by: string | null;
+  merged_at: string;
+  undo_until: string;
+  undone_at: string | null;
+  can_undo: boolean;
+  moved: Record<string, number>;
+}
+
+/** What merging the other deal into this one would move. Only the Head of Sales and admins. */
+export function previewMerge(dealId: string, otherId: string) {
+  return apiFetch<MergePreview>(`/api/v2/deals/${dealId}/merge-preview?other_id=${encodeURIComponent(otherId)}`);
+}
+
+export function mergeDeals(dealId: string, otherId: string) {
+  return apiFetch<DealMerge>(`/api/v2/deals/${dealId}/merge`, { method: "POST", body: JSON.stringify({ other_id: otherId }) });
+}
+
+export function dealMerges(dealId: string) {
+  return apiFetch<DealMerge[]>(`/api/v2/deals/${dealId}/merges`);
+}
+
+export function undoMerge(mergeId: string) {
+  return apiFetch<DealMerge>(`/api/v2/deals/merges/${mergeId}/undo`, { method: "POST" });
+}

@@ -1,4 +1,4 @@
-import { Radar, ArrowLeft, ArrowRightLeft, Check, ChevronRight, Copy, MoreHorizontal, PhoneCall, Trash2 } from "lucide-react";
+import { Radar, ArrowLeft, ArrowRightLeft, Check, ChevronRight, Copy, GitMerge, MoreHorizontal, PhoneCall, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 
@@ -31,6 +31,8 @@ interface Props {
   save: SaveDeal;
   onMove: (stage: string) => void;
   onDelete: () => void;
+  /** The Head of Sales and admins: fold another deal at this account into this one. */
+  onMerge?: () => void;
   onLogCall: () => void;
 }
 
@@ -43,7 +45,7 @@ function needsAValue(deal: DealDetail, options: DealOptions | undefined): boolea
 }
 
 /** What the deal is worth, where it stands, and the move to make next. */
-export function DealHeader({ deal, options, canEdit, isAdmin, back, toolbar, save, onMove, onDelete, onLogCall }: Props) {
+export function DealHeader({ deal, options, canEdit, isAdmin, back, toolbar, save, onMove, onDelete, onMerge, onLogCall }: Props) {
   const checking = useCheckIntent();
   // A partner deal has no Sales forecast category or marketing-lead tag: those belong to Sales' qualification and sourcing.
   const partner = usePageWorkspace() === "partner";
@@ -152,6 +154,14 @@ export function DealHeader({ deal, options, canEdit, isAdmin, back, toolbar, sav
               <MenuItem onSelect={() => void navigator.clipboard.writeText(`${window.location.origin}/deals/${deal.id}`).then(() => toast.success("Link copied"))}>
                 <Copy /> Copy link
               </MenuItem>
+              {isAdmin && onMerge ? (
+                <>
+                  <MenuSeparator />
+                  <MenuItem onSelect={onMerge}>
+                    <GitMerge /> Merge another deal into this one
+                  </MenuItem>
+                </>
+              ) : null}
               {isAdmin ? (
                 <>
                   <MenuSeparator />

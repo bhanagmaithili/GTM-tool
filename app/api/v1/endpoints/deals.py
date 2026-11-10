@@ -554,12 +554,12 @@ class SimilarDeal(BaseModel):
 
 
 @router.get("/similar", response_model=list[SimilarDeal])
-async def similar_deals(session: DBSession, _user: CurrentUser, company_id: UUID, name: Optional[str] = None, separate_label: Optional[str] = None):
+async def similar_deals(session: DBSession, _user: CurrentUser, company_id: UUID, name: Optional[str] = None, separate_label: Optional[str] = None, include_labelled: bool = False):
     """The open deals a new deal at this account would duplicate (one deal per account), for the warning shown as soon as the account is picked.
     With a label, only a deal with that same label counts."""
     found = await open_deals.open_deals_for_account(session, _user, company_id=company_id, name=name)
-    return [SimilarDeal(id=d.id, name=d.name, stage=d.stage, created_at=d.created_at, separate_label=d.label, why=d.why)
-            for d in open_deals.blockers(found, open_deals.clean_label(separate_label))]
+    shown = found if include_labelled else open_deals.blockers(found, open_deals.clean_label(separate_label))  # include_labelled: every open deal here, for choosing one to merge
+    return [SimilarDeal(id=d.id, name=d.name, stage=d.stage, created_at=d.created_at, separate_label=d.label, why=d.why) for d in shown]
 
 
 @router.get("/trash", response_model=list[DealTrashRow])

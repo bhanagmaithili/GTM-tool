@@ -22,6 +22,8 @@ import { DealHistory } from "./DealHistory";
 import { DealMeddpicc } from "./DealMeddpicc";
 import { DealStageNotes } from "./DealStageNotes";
 import { DealOverview } from "./DealOverview";
+import { MergeDealDialog } from "./MergeDealDialog";
+import { MergeNotice } from "./MergeNotice";
 import { asDealTab, type DealTab } from "./dealTabs";
 import { StageMoveDialog } from "./StageMoveDialog";
 import { useDealPatch } from "./useDealPatch";
@@ -58,6 +60,7 @@ export function DealRecord({ deal, options, team, me, back, panel }: Props) {
   const [params, setParams] = useSearchParams();
   const [moveTo, setMoveTo] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [merging, setMerging] = useState(false);
   const [call, setCall] = useState<CallTarget | null>(null);
   const [emailId, setEmailId] = useState<string | null>(null);
   const save = useDealPatch(deal.id);
@@ -187,6 +190,7 @@ export function DealRecord({ deal, options, team, me, back, panel }: Props) {
       save={save}
       onMove={setMoveTo}
       onDelete={() => setDeleting(true)}
+      onMerge={() => setMerging(true)}
       onLogCall={() => setCall(logCall)}
     />
   );
@@ -194,6 +198,7 @@ export function DealRecord({ deal, options, team, me, back, panel }: Props) {
     <>
       <StageMoveDialog move={moveTo ? { deal, to: moveTo } : null} options={options} onClose={() => setMoveTo(null)} />
       <CallScreen target={call} onClose={() => setCall(null)} />
+      <MergeDealDialog open={merging} onOpenChange={setMerging} dealId={deal.id} dealName={deal.name} companyId={deal.account?.id ?? null} onMerged={() => undefined} />
       <Dialog
         open={deleting}
         onOpenChange={setDeleting}
@@ -226,7 +231,10 @@ export function DealRecord({ deal, options, team, me, back, panel }: Props) {
     <Page>
       {header}
       <div className="flex flex-1 flex-col lg:flex-row">
-        <div className="min-w-0 flex-1 px-4 md:px-6">{tabs}</div>
+        <div className="min-w-0 flex-1 px-4 md:px-6">
+          <MergeNotice dealId={deal.id} canMerge={isAdmin} />
+          {tabs}
+        </div>
         <aside aria-label="Deal details" className="w-full shrink-0 border-t border-line lg:w-[22rem] lg:border-t-0 lg:border-l">
           {details}
         </aside>
