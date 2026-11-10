@@ -1,0 +1,38 @@
+{
+  "id": "admin-sourcing-sources",
+  "title": "Sourcing sources and where each has got to",
+  "personas": [
+    "admin"
+  ],
+  "feature": "settings",
+  "spec_sections": [
+    "10 Nov"
+  ],
+  "release": "v4.84-sources",
+  "version": "v4.84-sources",
+  "duration_min": 1,
+  "sandbox": "settings_admin_v1",
+  "routes": [
+    "/settings/agents"
+  ],
+  "summary": "Every source the research reads, with the next page, when it was last read and what it gave. You turn sources on and off; the CRM moves them after each run.",
+  "learned": [
+    "What a source is",
+    "What the state fields mean",
+    "The switch that sends them to Studio"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings/agents",
+      "target": "sourcing-sources",
+      "text": "Each row is a source the research reads: a catalog page, a conference sponsor list, a feed. It shows the next page to read, when it was last read, how many new companies it gave and how many it saw. A source that gives nothing three times in a row, or has been read to the end, rests for 30 days.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "Turn a source on or off, change its address (it then starts again from page 1) or reset it. The switch at the top sends the state to Studio's research runs. It is off until you turn it on, and Studio never changes these rows: the CRM does, from each finished run.",
+      "action": "next"
+    }
+  ]
+}

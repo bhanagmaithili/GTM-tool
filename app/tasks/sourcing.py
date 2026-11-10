@@ -40,6 +40,7 @@ async def _tick() -> dict:
         result["signal_assignments_synced"] = await steps.run("signal assignments", lambda: sync_signal_assignments(session), 0)
         result["pre_event_alerts"] = await steps.run("pre-event alerts", lambda: send_pre_event_alerts(session), 0)
         result["apollo_looked_up"] = await steps.run("Apollo fallback", lambda: _apollo_fallback(session), 0)
+        result["sources_reopened"] = await steps.run("source state", lambda: _reopen_sources(session), 0)
         result["apollo_phones_expired"] = await steps.run("Apollo phone wait", lambda: _expire_phone_waits(session), 0)
         failed = [*result.get("failed_steps", []), *steps.failed]
         result["failed_steps"] = failed
@@ -187,6 +188,16 @@ async def _apollo_fallback(session) -> int:
     from gtm.platform.types import utc_now_naive
 
     return await hooks.process_pending(session, utc_now_naive())
+
+
+async def _reopen_sources(session) -> int:
+    """A source whose month of rest is up is read again (gtm/modules/sourcing/source_state.py)."""
+    from gtm.modules.sourcing import source_state
+    from gtm.platform.types import utc_now_naive
+
+    count = await source_state.clear_expired(session, utc_now_naive().date())
+    await session.commit()
+    return count
 
 
 async def _expire_phone_waits(session) -> int:

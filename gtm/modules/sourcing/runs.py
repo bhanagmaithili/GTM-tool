@@ -38,7 +38,8 @@ from gtm.modules.prospect_runs import payload as prospect_payload
 from gtm.modules.prospect_runs import planning as prospect_planning
 from gtm.modules.prospect_runs import results as prospect_results
 from gtm.modules.prospect_runs.vocabulary import SLOT as PROSPECT_SLOT, SLOTS as PROSPECT_SLOTS
-from gtm.modules.sourcing import backlog, connection, ingest, known, pacing, past_context, qualify, returning, review, rework, slot_health, tick_steps
+from gtm.modules.sourcing import backlog, connection, ingest, known, pacing, past_context, qualify, returning, review, rework, slot_health, source_state, tick_steps
+from gtm.modules.sourcing.run_counts import counts_of as _counts
 from gtm.modules.sourcing.run_failures import after_failure as _after_failure
 from gtm.modules.sourcing import settings as sourcing_settings
 from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
@@ -128,6 +129,7 @@ async def build_payload(session: AsyncSession, run: StudioRunRecord, today: date
         "max_rounds": run.max_rounds,
         "sources": ",".join(motion_settings.get("sources") or []),
         **({} if get_settings().studio_known_lists_by_lookup else {"known_domains": skip.domains, "known_company_names": skip.company_names}),
+        **await source_state.payload_key(session, run, today),
         "mock_run": run.is_test,
         # The spec doesn't define category_map yet; Studio gets the key so its template resolves.
         "data": json.dumps({"past_context": _past_context_payload(skip, contexts), "category_map": []}, default=str),
@@ -219,29 +221,8 @@ async def _start(session: AsyncSession, run: StudioRunRecord, studio: Studio, no
     run.status, run.started_at, run.error, run.next_attempt_at = "running", now, None, None
     if "known_domains" in payload:
         run.counts = {**(run.counts or {}), "known_domains_sent": len(payload["known_domains"])}
-
-
-def _counts(run: StudioRunRecord, output: dict[str, Any] | None, tally: ingest.Tally | None, now: datetime, *, partial: bool) -> dict[str, Any]:
-    output = output or {}
-    accounts = output.get("accounts") if isinstance(output.get("accounts"), list) else []
-    cross = output.get("cross_routed") if isinstance(output.get("cross_routed"), list) else []
-    return {
-        **(run.counts or {}),
-        "rounds": output.get("rounds"),
-        "researched_count": output.get("researched_count"),
-        "qualified_count": output.get("qualified_count", len(accounts)),
-        "cross_routed_count": len(cross),
-        "skipped_known_count": output.get("skipped_known_count"),
-        "crm_duplicates_dropped": tally.duplicates_dropped if tally else 0,
-        "possible_duplicates": tally.possible_duplicates if tally else 0,
-        "routed_to_existing": tally.routed_to_existing if tally else 0,
-        "inserted": tally.inserted if tally else 0,
-        "others_stored": tally.others_stored if tally else 0,
-        "exa_fallbacks": output.get("exa_fallbacks"),
-        "sources_used": output.get("sources_used") if isinstance(output.get("sources_used"), list) else [],
-        "duration_sec": int((now - run.started_at).total_seconds()) if run.started_at else None,
-        "partial": partial,
-    }
+    if "source_state" in payload:
+        run.counts = {**(run.counts or {}), "source_state_sent": len(payload["source_state"]), "source_state_bytes": len(json.dumps(payload["source_state"], default=str))}
 
 
 @workspace.in_runs_workspace
@@ -255,6 +236,7 @@ async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, ou
         await ending(session, run, status=status, output=output, error=error, now=now, partial=partial)
         return
     tally: ingest.Tally | None = None
+    first_take = run.ingested_at is None
     # The gate drops a company that's already in the CRM, which is every one the migration looks up. It places those itself.
     if output and run.ingested_at is None and not (run.request or {}).get("migration_job"):
         tally = await ingest.apply(session, run, output, now.date())
@@ -267,6 +249,8 @@ async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, ou
         usage = output.get("tokens_or_credits") or output.get("usage") or output.get("credits")
         run.tokens_or_credits = usage if isinstance(usage, dict) else run.tokens_or_credits
     run.status, run.ended_at, run.error = status, now, error
+    if status == "succeeded" and first_take and not unknown_domains.is_lookup(run):
+        await source_state.apply_results(session, run, output, now)
     # The migration's runs add up on Settings → Migration. Dozens of finished emails wouldn't help anyone.
     if not (run.request or {}).get("migration_job"):
         await notification_events.run_finished(session, run, failed=status == "failed", now=now)

@@ -51,6 +51,7 @@ import type {
   IgnoredPage,
   KnownDomain,
   ListIgnoredSourcedAccountsParams,
+  ListSourcesParams,
   ListSourcingBacklogParams,
   ListSourcingQueueParams,
   ListSourcingRunsParams,
@@ -63,10 +64,16 @@ import type {
   RunRead,
   RunStart,
   SectionOverview,
+  SendChange,
   SlotChange,
   SlotCheck,
   SlotCreate,
   SnoozeAccounts,
+  SourceCreate,
+  SourceOverview,
+  SourcePage,
+  SourcePatch,
+  SourceRead,
   SourcedAccountDetail,
   SourcingBadges,
   SourcingSettingsView,
@@ -82,6 +89,499 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
 /**
+ * @summary List Sources
+ */
+export const getListSourcesUrl = (params?: ListSourcesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/sourcing-sources?${stringifiedParams}` : `/api/v2/sourcing-sources`
+}
+
+export const listSources = async (params?: ListSourcesParams, options?: RequestInit): Promise<SourcePage> => {
+  
+  return apiFetch<SourcePage>(getListSourcesUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getListSourcesQueryKey = (params?: ListSourcesParams,) => {
+    return [
+    `/api/v2/sourcing-sources`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getListSourcesQueryOptions = <TData = Awaited<ReturnType<typeof listSources>>, TError = HTTPValidationError>(params?: ListSourcesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSources>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListSourcesQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listSources>>> = ({ signal }) => listSources(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSources>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListSourcesQueryResult = NonNullable<Awaited<ReturnType<typeof listSources>>>
+export type ListSourcesQueryError = HTTPValidationError
+
+
+export function useListSources<TData = Awaited<ReturnType<typeof listSources>>, TError = HTTPValidationError>(
+ params: undefined |  ListSourcesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSources>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSources>>,
+          TError,
+          Awaited<ReturnType<typeof listSources>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListSources<TData = Awaited<ReturnType<typeof listSources>>, TError = HTTPValidationError>(
+ params?: ListSourcesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSources>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSources>>,
+          TError,
+          Awaited<ReturnType<typeof listSources>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListSources<TData = Awaited<ReturnType<typeof listSources>>, TError = HTTPValidationError>(
+ params?: ListSourcesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSources>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Sources
+ */
+
+export function useListSources<TData = Awaited<ReturnType<typeof listSources>>, TError = HTTPValidationError>(
+ params?: ListSourcesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSources>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListSourcesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * @summary Add Source
+ */
+export const getAddSourceUrl = () => {
+
+
+  
+
+  return `/api/v2/sourcing-sources`
+}
+
+export const addSource = async (sourceCreate: SourceCreate, options?: RequestInit): Promise<SourceRead> => {
+  
+  return apiFetch<SourceRead>(getAddSourceUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      sourceCreate,)
+  }
+);}
+
+
+
+
+export const getAddSourceMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addSource>>, TError,{data: SourceCreate}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addSource>>, TError,{data: SourceCreate}, TContext> => {
+
+const mutationKey = ['addSource'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addSource>>, {data: SourceCreate}> = (props) => {
+          const {data} = props ?? {};
+
+          return  addSource(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddSourceMutationResult = NonNullable<Awaited<ReturnType<typeof addSource>>>
+    export type AddSourceMutationBody = SourceCreate
+    export type AddSourceMutationError = HTTPValidationError
+
+    /**
+ * @summary Add Source
+ */
+export const useAddSource = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addSource>>, TError,{data: SourceCreate}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof addSource>>,
+        TError,
+        {data: SourceCreate},
+        TContext
+      > => {
+
+      const mutationOptions = getAddSourceMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Whether the state is sent, and how much of it each motion's run would be sent.
+ * @summary Overview
+ */
+export const getOverviewUrl = () => {
+
+
+  
+
+  return `/api/v2/sourcing-sources/overview`
+}
+
+export const overview = async ( options?: RequestInit): Promise<SourceOverview> => {
+  
+  return apiFetch<SourceOverview>(getOverviewUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getOverviewQueryKey = () => {
+    return [
+    `/api/v2/sourcing-sources/overview`
+    ] as const;
+    }
+
+    
+export const getOverviewQueryOptions = <TData = Awaited<ReturnType<typeof overview>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof overview>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getOverviewQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof overview>>> = ({ signal }) => overview({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof overview>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type OverviewQueryResult = NonNullable<Awaited<ReturnType<typeof overview>>>
+export type OverviewQueryError = unknown
+
+
+export function useOverview<TData = Awaited<ReturnType<typeof overview>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof overview>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof overview>>,
+          TError,
+          Awaited<ReturnType<typeof overview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useOverview<TData = Awaited<ReturnType<typeof overview>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof overview>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof overview>>,
+          TError,
+          Awaited<ReturnType<typeof overview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useOverview<TData = Awaited<ReturnType<typeof overview>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof overview>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Overview
+ */
+
+export function useOverview<TData = Awaited<ReturnType<typeof overview>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof overview>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getOverviewQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * @summary Set Send State
+ */
+export const getSetSendStateUrl = () => {
+
+
+  
+
+  return `/api/v2/sourcing-sources/send-state`
+}
+
+export const setSendState = async (sendChange: SendChange, options?: RequestInit): Promise<SourceOverview> => {
+  
+  return apiFetch<SourceOverview>(getSetSendStateUrl(),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      sendChange,)
+  }
+);}
+
+
+
+
+export const getSetSendStateMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setSendState>>, TError,{data: SendChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setSendState>>, TError,{data: SendChange}, TContext> => {
+
+const mutationKey = ['setSendState'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setSendState>>, {data: SendChange}> = (props) => {
+          const {data} = props ?? {};
+
+          return  setSendState(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetSendStateMutationResult = NonNullable<Awaited<ReturnType<typeof setSendState>>>
+    export type SetSendStateMutationBody = SendChange
+    export type SetSendStateMutationError = HTTPValidationError
+
+    /**
+ * @summary Set Send State
+ */
+export const useSetSendState = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setSendState>>, TError,{data: SendChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setSendState>>,
+        TError,
+        {data: SendChange},
+        TContext
+      > => {
+
+      const mutationOptions = getSetSendStateMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Change Source
+ */
+export const getChangeSourceUrl = (sourceId: string,) => {
+
+
+  
+
+  return `/api/v2/sourcing-sources/${sourceId}`
+}
+
+export const changeSource = async (sourceId: string,
+    sourcePatch: SourcePatch, options?: RequestInit): Promise<SourceRead> => {
+  
+  return apiFetch<SourceRead>(getChangeSourceUrl(sourceId),
+  {      
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      sourcePatch,)
+  }
+);}
+
+
+
+
+export const getChangeSourceMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeSource>>, TError,{sourceId: string;data: SourcePatch}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof changeSource>>, TError,{sourceId: string;data: SourcePatch}, TContext> => {
+
+const mutationKey = ['changeSource'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof changeSource>>, {sourceId: string;data: SourcePatch}> = (props) => {
+          const {sourceId,data} = props ?? {};
+
+          return  changeSource(sourceId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChangeSourceMutationResult = NonNullable<Awaited<ReturnType<typeof changeSource>>>
+    export type ChangeSourceMutationBody = SourcePatch
+    export type ChangeSourceMutationError = HTTPValidationError
+
+    /**
+ * @summary Change Source
+ */
+export const useChangeSource = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeSource>>, TError,{sourceId: string;data: SourcePatch}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof changeSource>>,
+        TError,
+        {sourceId: string;data: SourcePatch},
+        TContext
+      > => {
+
+      const mutationOptions = getChangeSourceMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Back to the start: page 1, no streaks, not exhausted. The address and on/off stay.
+ * @summary Reset Source
+ */
+export const getResetSourceUrl = (sourceId: string,) => {
+
+
+  
+
+  return `/api/v2/sourcing-sources/${sourceId}/reset`
+}
+
+export const resetSource = async (sourceId: string, options?: RequestInit): Promise<SourceRead> => {
+  
+  return apiFetch<SourceRead>(getResetSourceUrl(sourceId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getResetSourceMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resetSource>>, TError,{sourceId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof resetSource>>, TError,{sourceId: string}, TContext> => {
+
+const mutationKey = ['resetSource'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof resetSource>>, {sourceId: string}> = (props) => {
+          const {sourceId} = props ?? {};
+
+          return  resetSource(sourceId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ResetSourceMutationResult = NonNullable<Awaited<ReturnType<typeof resetSource>>>
+    
+    export type ResetSourceMutationError = HTTPValidationError
+
+    /**
+ * @summary Reset Source
+ */
+export const useResetSource = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resetSource>>, TError,{sourceId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof resetSource>>,
+        TError,
+        {sourceId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getResetSourceMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary List Sourcing Backlog
  */
 export const getListSourcingBacklogUrl = (params: ListSourcingBacklogParams,) => {

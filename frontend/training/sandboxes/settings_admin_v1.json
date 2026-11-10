@@ -328,6 +328,88 @@
       "totals": {
         "apollo": 19
       }
+    },
+    "/api/v2/sourcing-sources": {
+      "items": [
+        {
+          "source_id": "cert_customers_api",
+          "channel": "page_list",
+          "motion": "M1",
+          "name": "Certinia customers",
+          "url_or_query": "https://www.certinia.com/api/search/customer-success-stories?pg={page}",
+          "geo": null,
+          "params": {},
+          "enabled": true,
+          "priority": 100,
+          "total_pages": 4,
+          "next_page": 3,
+          "last_mined_at": "2026-11-10T17:00:00",
+          "last_new_count": 12,
+          "last_seen_count": 16,
+          "empty_streak": 0,
+          "exhausted": false,
+          "exhausted_until": null,
+          "last_status": "ok",
+          "last_error": null,
+          "error_streak": 0,
+          "updated_at": "2026-11-10T17:00:00"
+        },
+        {
+          "source_id": "csc_ccochicago",
+          "channel": "conference",
+          "motion": "M1",
+          "name": "CCO Summit Chicago",
+          "url_or_query": "https://events.example.com/partners",
+          "geo": "Chicago US",
+          "params": {},
+          "enabled": false,
+          "priority": 100,
+          "total_pages": null,
+          "next_page": 1,
+          "last_mined_at": null,
+          "last_new_count": 0,
+          "last_seen_count": 0,
+          "empty_streak": 0,
+          "exhausted": false,
+          "exhausted_until": null,
+          "last_status": null,
+          "last_error": null,
+          "error_streak": 0,
+          "updated_at": "2026-11-10T17:00:00"
+        }
+      ],
+      "total": 2,
+      "limit": 50,
+      "offset": 0
+    },
+    "/api/v2/sourcing-sources/overview": {
+      "send_state": false,
+      "sizes": [
+        {
+          "motion": "M1",
+          "rows_sent": 1,
+          "bytes_sent": 420
+        },
+        {
+          "motion": "M2",
+          "rows_sent": 0,
+          "bytes_sent": 2
+        },
+        {
+          "motion": "M3",
+          "rows_sent": 0,
+          "bytes_sent": 2
+        },
+        {
+          "motion": "M4",
+          "rows_sent": 0,
+          "bytes_sent": 2
+        }
+      ],
+      "limits": {
+        "max_rows": 40,
+        "byte_budget": 16384
+      }
     }
   }
 }
