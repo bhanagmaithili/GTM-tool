@@ -11,7 +11,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision = "385"
-down_revision = "384"
+down_revision = "388"
 branch_labels = None
 depends_on = None
 
