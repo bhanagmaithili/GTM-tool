@@ -23,6 +23,7 @@ from gtm.platform.identity import UserRecord
 
 _TAG_FIELDS = {"partner_types": "partner_type", "platforms": "platforms", "tier": "tier", "motion": "motion", "source": "source"}
 _ALL = workspace.ALL_WORKSPACES
+_ACTIVITY_TYPE = {"document shared": "note"}  # the team's sheet type, kept as a note
 
 
 @dataclass
@@ -232,9 +233,7 @@ def run(sheets: dict[str, parse.Sheet], d: Directory) -> PartnerImportDryRun:
         company = str(d.companies.get(domain))
         by_name = d.prospects_by_name.get((company, norm(who)), [])
         existing = next((d.prospect_info[k] for k in found if k in d.prospects), None) or (by_name[0] if by_name else None)
-        if not found and existing is None:
-            contacts.error(row, "Needs a LinkedIn URL or an email, so a re-import finds them again.")
-        elif existing is not None:
+        if existing is not None:
             contacts.update += 1
             fills = [f"{label}: {row.get(key)}" for key, label in (("title", "Title"), ("phone", "Phone"), ("email", "Email"), ("linkedin_url", "LinkedIn")) if row.get(key) and not existing.get({"linkedin_url": "linkedin"}.get(key, key))]
             keeps = [f"{label}: stays {existing.get(k2)} (sheet: {row.get(key)})" for key, k2, label in (("title", "title", "Title"), ("phone", "phone", "Phone")) if row.get(key) and existing.get(k2) and norm(row.get(key)) != norm(existing.get(k2))]
@@ -243,6 +242,8 @@ def run(sheets: dict[str, parse.Sheet], d: Directory) -> PartnerImportDryRun:
             merges.append(MergeLine(tab="Contacts", row=row.number, what=f"{who} ({domain})", into=f"Existing contact {existing.get('name')}", basis="email or LinkedIn" if same_person else "same name at the partner", fills=fills, keeps=keeps, unsure=unsure))
         else:
             contacts.create += 1
+            if not found:
+                merges.append(MergeLine(tab="Contacts", row=row.number, what=f"{who} ({domain})", into="(new contact)", basis="no email or LinkedIn", unsure="Imported without an email or LinkedIn. A re-import matches them by name at the partner only."))
     deal_keys: set[tuple[str, str]] = set()
     deal_names: dict[str, list[str]] = {}
     for row in deals.sheet.rows:
@@ -303,7 +304,7 @@ def run(sheets: dict[str, parse.Sheet], d: Directory) -> PartnerImportDryRun:
             activities.error(row, f"No deal called {name} for {domain}, in the Deals tab or already in Partnerships.")
         if not _day(row.get("date")):
             activities.error(row, f"{row.get('date')} isn't a date.")
-        if row.get("type").lower() not in ACTIVITY_TYPES:
+        if _ACTIVITY_TYPE.get(row.get("type").lower(), row.get("type").lower()) not in ACTIVITY_TYPES:
             activities.error(row, f"{row.get('type')} isn't an activity type ({', '.join(ACTIVITY_TYPES)}).")
         if row.get("commitment_due") and not _day(row.get("commitment_due")):
             activities.error(row, f"{row.get('commitment_due')} isn't a date for the commitment.")
