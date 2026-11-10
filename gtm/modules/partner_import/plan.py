@@ -204,10 +204,18 @@ def run(sheets: dict[str, parse.Sheet], d: Directory) -> PartnerImportDryRun:
                 deals.update += 1
             else:
                 deals.create += 1
+    deal_domain = {name.lower(): dom for dom, name in deal_keys}
     for row in activities.sheet.rows:
         if not _need(row, "Activities", activities):
             continue
-        domain, name = normalize_domain(row.get("domain")), row.get("deal_name")
+        name = row.get("deal_name")
+        # The "Deal name or partner domain" column: a deal in the Deals tab gives its partner; otherwise the cell is read as the partner's domain.
+        domain = normalize_domain(row.get("domain")) if row.get("domain") else deal_domain.get(name.lower()) or normalize_domain(name)
+        if not row.get("domain") and name.lower() not in deal_domain:
+            name = ""
+        if not (row.get("domain") or row.get("deal_name")):
+            activities.error(row, "Needs a deal name or a partner domain.")
+            continue
         if domain not in known:
             activities.error(row, f"{domain} isn't in the Partners tab or already a partner.")
         elif name and (domain, name.lower()) not in deal_keys and (d.companies.get(domain), name.lower()) not in d.partner_deals:

@@ -33,8 +33,8 @@ def _c(key: str, label: str, required: bool = False, *aliases: str) -> Column:
 
 TABS: tuple[Tab, ...] = (
     Tab("Partners", (
-        _c("domain", "Partner domain", True, "domain", "website"), _c("name", "Partner name", True, "name", "company"), _c("owner", "Owner (AE)", True, "owner", "ae", "account owner"),
-        _c("sdr", "SDR", False, "sdr"), _c("partner_types", "Partner types", False, "type", "types", "partner type"), _c("platforms", "Platforms", False, "platform"),
+        _c("domain", "Partner domain", True, "domain", "website", "website domain"), _c("name", "Partner name", True, "name", "company"), _c("owner", "Owner (AE)", True, "owner", "ae", "account owner"),
+        _c("sdr", "SDR", False, "sdr"), _c("partner_types", "Partner types", False, "type", "types", "partner type", "partner type several"), _c("platforms", "Platforms", False, "platform", "platforms practices several"),
         _c("tier", "Tier"), _c("motion", "Motion"), _c("source", "Source"), _c("notes", "Notes"),
     )),
     Tab("Contacts", (
@@ -43,15 +43,15 @@ TABS: tuple[Tab, ...] = (
     )),
     Tab("Deals", (
         _c("domain", "Partner domain", True, "domain", "partner"), _c("deal_name", "Deal name", True, "name", "deal"), _c("stage", "Stage", True), _c("owner", "Owner (AE)", True, "owner", "ae"),
-        _c("sdr", "SDR"), _c("value", "Value", False, "amount"), _c("currency", "Currency"), _c("close_date", "Close date", False, "date of meeting"),
-        _c("next_step", "Next step"), _c("next_step_due", "Next step due"), _c("stage_note", "Stage note", False, "note"), _c("partner_types", "Partner types"), _c("platforms", "Platforms"),
+        _c("sdr", "SDR"), _c("value", "Value", False, "amount", "value usd"), _c("currency", "Currency"), _c("close_date", "Close date", False, "date of meeting", "expected close date"),
+        _c("next_step", "Next step"), _c("next_step_due", "Next step due", False, "next step date"), _c("stage_note", "Stage note", False, "note", "stage note why it is at this stage"), _c("partner_types", "Partner types", False, "partner type several"), _c("platforms", "Platforms", False, "platform"),
     )),
     Tab("Activities", (
-        _c("domain", "Partner domain", True, "domain", "partner"), _c("deal_name", "Deal name", False, "deal"), _c("date", "Date", True), _c("type", "Type", True),
-        _c("summary", "Summary", True, "note", "what happened"), _c("commitment", "Commitment"), _c("commitment_due", "Commitment due"),
+        _c("domain", "Partner domain", False, "domain", "partner"), _c("deal_name", "Deal name", False, "deal", "deal name or partner domain"), _c("date", "Date", True), _c("type", "Type", True),
+        _c("summary", "Summary", True, "note", "what happened"), _c("commitment", "Commitment", False, "commitment or follow up"), _c("commitment_due", "Commitment due", False, "follow up date"),
     )),
     Tab("Partner-sourced sales deals", (
-        _c("sales_deal", "Sales deal (name)", False, "deal", "deal name"), _c("sales_domain", "Sales account domain", False, "account domain"),
+        _c("sales_deal", "Sales deal (name)", False, "deal", "deal name", "client company or sales deal name"), _c("sales_domain", "Sales account domain", False, "account domain", "client domain"),
         _c("partner_domain", "Partner domain", True, "partner", "domain"), _c("role", "Partner role", True, "role"),
     )),
 )
