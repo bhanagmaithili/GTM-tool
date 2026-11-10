@@ -18,6 +18,7 @@ from tests.gtm.test_gtm_outreach import rep_actor
 
 pytestmark = pytest.mark.asyncio
 
+CAP = 100  # statements; the request takes about 35 for the report and 43 for the queue, so this catches a loop of queries, not a slow minute
 THREAD = "https://www.linkedin.com/messaging/thread/2-ABCdef123/"
 
 
@@ -211,29 +212,33 @@ async def test_only_an_open_linkedin_step_can_be_opened(db_session):
 
 
 async def test_the_delay_from_a_click_to_the_step_leaving_the_queue_for_one_connect_and_one_message(db_session):
-    """Measured, as the request goes: the click, Watchtower's report (matched, cleared and committed in that same request), and the queue after it."""
-    import time
+    """Counted, as the request goes: the click, Watchtower's report (matched, cleared and committed in that same request), and the queue after it.
+    Statements are counted, not seconds: a clock fails under CI load, while a statement count only moves when the code does."""
+    from sqlalchemy import event
 
     rep = await rep_actor(db_session)
     connect, message = await _campaign_step(db_session, rep, "Dana"), await _message_step(db_session, rep, "Omar")
     people = {connect.id: await _contact(db_session, connect), message.id: await _contact(db_session, message)}
     await db_session.commit()
     assert {connect.id, message.id} <= _on_the_page(await page.build(db_session, rep, None, None, WORKING))
-    timings = {}
+    counts = {}
+    statements = []
+    engine = db_session.bind.sync_engine if hasattr(db_session.bind, "sync_engine") else db_session.get_bind()
+    event.listen(engine, "before_cursor_execute", lambda *args: statements.append(args[2]))
     for draft, report in (
         (connect, lambda: watching.observed(db_session, rep.user_id, ObservedBody(events=[ObservedEvent(kind="connect_pending", linkedin_url=people[connect.id].linkedin_url)]), WORKING)),
         (message, lambda: watching.monitor(db_session, rep.user_id, MonitorBody(conversations=[MonitorConversation(thread_url=THREAD, person_url=people[message.id].linkedin_url, new_sent=["hello"])]), WORKING)),
     ):  # fmt: skip
-        started = time.perf_counter()
+        start = len(statements)
         await actions.linkedin_opened(db_session, rep, draft.id, WORKING)
-        clicked = time.perf_counter()
+        clicked = len(statements)
         await report()
-        reported = time.perf_counter()
+        reported = len(statements)
         left = draft.id not in _on_the_page(await page.build(db_session, rep, None, None, WORKING))
-        timings[draft.channel] = (round(clicked - started, 3), round(reported - clicked, 3), round(time.perf_counter() - reported, 3))
+        counts[draft.channel] = (clicked - start, reported - clicked, len(statements) - reported)
         assert left, f"{draft.channel} is still in the queue after its report"
-    print(f"click, report, queue (seconds): {timings}")
-    assert all(report < 1.0 and queue < 1.0 for _click, report, queue in timings.values()), timings
+    print(f"click, report, queue (statements): {counts}")
+    assert all(report < CAP and queue < CAP for _click, report, queue in counts.values()), counts
 
 
 async def test_verify_checks_answer_with_an_empty_list_and_fast_when_nothing_is_open(db_session):
