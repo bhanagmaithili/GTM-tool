@@ -1,7 +1,7 @@
 """deals.separate_label: what makes a deal a legitimate SEPARATE deal at an account that already has one.
 
-Revision ID: 369
-Revises: 367
+Revision ID: 370
+Revises: 369
 Create Date: 2026-11-10
 
 One open deal per account (Rakesh, 10 Nov): a second open deal is allowed only as a separate thread, with a short label. Nullable; no
@@ -10,8 +10,8 @@ backfill (existing exceptions are labelled by a reviewed list). Number from Depl
 import sqlalchemy as sa
 from alembic import op
 
-revision = "369"
-down_revision = "367"
+revision = "370"
+down_revision = "369"
 branch_labels = None
 depends_on = None
 

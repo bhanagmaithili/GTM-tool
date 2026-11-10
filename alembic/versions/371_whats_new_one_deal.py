@@ -1,7 +1,7 @@
 """What's new: one deal per account (10 Nov).
 
-Revision ID: 370
-Revises: 369
+Revision ID: 371
+Revises: 370
 Create Date: 2026-11-10
 
 No schema change: a What's new row only. Numbers from Deploy's file.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "370"
-down_revision = "369"
+revision = "371"
+down_revision = "370"
 branch_labels = None
 depends_on = None
 
