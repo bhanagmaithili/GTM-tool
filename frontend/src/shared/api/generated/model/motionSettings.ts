@@ -8,6 +8,7 @@ import type { MotionSettingsMotion } from './motionSettingsMotion';
 
 export interface MotionSettings {
   enabled: boolean;
+  exa_searches_per_run: number;
   label: string;
   max_researched: number;
   max_rounds: number;

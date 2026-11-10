@@ -5,6 +5,7 @@
  * OpenAPI spec version: 2
  */
 import type { MotionChangeEnabled } from './motionChangeEnabled';
+import type { MotionChangeExaSearchesPerRun } from './motionChangeExaSearchesPerRun';
 import type { MotionChangeMaxResearched } from './motionChangeMaxResearched';
 import type { MotionChangeMaxRounds } from './motionChangeMaxRounds';
 import type { MotionChangeRunTime } from './motionChangeRunTime';
@@ -14,6 +15,7 @@ import type { MotionChangeTimezone } from './motionChangeTimezone';
 
 export interface MotionChange {
   enabled?: MotionChangeEnabled;
+  exa_searches_per_run?: MotionChangeExaSearchesPerRun;
   max_researched?: MotionChangeMaxResearched;
   max_rounds?: MotionChangeMaxRounds;
   run_time?: MotionChangeRunTime;

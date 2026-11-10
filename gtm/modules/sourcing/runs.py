@@ -38,7 +38,7 @@ from gtm.modules.prospect_runs import payload as prospect_payload
 from gtm.modules.prospect_runs import planning as prospect_planning
 from gtm.modules.prospect_runs import results as prospect_results
 from gtm.modules.prospect_runs.vocabulary import SLOT as PROSPECT_SLOT, SLOTS as PROSPECT_SLOTS
-from gtm.modules.sourcing import backlog, connection, ingest, known, pacing, past_context, qualify, returning, review, rework, slot_health, source_state, tick_steps
+from gtm.modules.sourcing import backlog, connection, exa_cap, ingest, known, pacing, past_context, qualify, returning, review, rework, slot_health, source_state, tick_steps
 from gtm.modules.sourcing.run_counts import counts_of as _counts
 from gtm.modules.sourcing.run_failures import after_failure as _after_failure
 from gtm.modules.sourcing import settings as sourcing_settings
@@ -130,6 +130,7 @@ async def build_payload(session: AsyncSession, run: StudioRunRecord, today: date
         "sources": ",".join(motion_settings.get("sources") or []),
         **({} if get_settings().studio_known_lists_by_lookup else {"known_domains": skip.domains, "known_company_names": skip.company_names}),
         **await source_state.payload_key(session, run, today),
+        "limits": {"exa_searches_per_run": exa_cap.cap_for(run, motion_settings)},
         "mock_run": run.is_test,
         # The spec doesn't define category_map yet; Studio gets the key so its template resolves.
         "data": json.dumps({"past_context": _past_context_payload(skip, contexts), "category_map": []}, default=str),
@@ -221,6 +222,8 @@ async def _start(session: AsyncSession, run: StudioRunRecord, studio: Studio, no
     run.status, run.started_at, run.error, run.next_attempt_at = "running", now, None, None
     if "known_domains" in payload:
         run.counts = {**(run.counts or {}), "known_domains_sent": len(payload["known_domains"])}
+    if isinstance(payload.get("limits"), dict) and "exa_searches_per_run" in payload["limits"]:
+        run.counts = {**(run.counts or {}), "exa_searches_cap": payload["limits"]["exa_searches_per_run"]}
     if "source_state" in payload:
         run.counts = {**(run.counts or {}), "source_state_sent": len(payload["source_state"]), "source_state_bytes": len(json.dumps(payload["source_state"], default=str))}
 
@@ -249,6 +252,7 @@ async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, ou
         usage = output.get("tokens_or_credits") or output.get("usage") or output.get("credits")
         run.tokens_or_credits = usage if isinstance(usage, dict) else run.tokens_or_credits
     run.status, run.ended_at, run.error = status, now, error
+    exa_cap.note_overspend(run)
     if status == "succeeded" and first_take and not unknown_domains.is_lookup(run):
         await source_state.apply_results(session, run, output, now)
     # The migration's runs add up on Settings → Migration. Dozens of finished emails wouldn't help anyone.

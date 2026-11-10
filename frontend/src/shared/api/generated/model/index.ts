@@ -1927,6 +1927,7 @@ export * from './mineAnswerAttainment';
 export * from './moneyGroup';
 export * from './motionChange';
 export * from './motionChangeEnabled';
+export * from './motionChangeExaSearchesPerRun';
 export * from './motionChangeMaxResearched';
 export * from './motionChangeMaxRounds';
 export * from './motionChangeRunTime';

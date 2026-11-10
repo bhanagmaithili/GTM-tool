@@ -61,7 +61,11 @@ WINDOW_KEYS: tuple[str, ...] = ("not_a_fit", "review_later", "churned", "cold", 
 DEFAULT_WINDOWS: dict[str, int] = {"not_a_fit": 6, "review_later": 3, "churned": 12, "cold": 3, "closed_lost": 6, "on_hold": 3, "backlog_floor": 200}
 DEFAULT_MOTION: dict[str, object] = {
     "target_qualified": 20, "max_researched": 60, "max_rounds": 6, "run_time": "09:00", "timezone": "America/Los_Angeles", "sources": [], "enabled": False,
+    # The most Exa searches one run may make (a count of search calls, not page contents): sent to Studio as limits.exa_searches_per_run (Rakesh, 10 Nov).
+    "exa_searches_per_run": 120,
 }  # fmt: skip
+# A CRM Test run is cheap: it never gets more than this, whatever the motion's own limit.
+TEST_RUN_EXA_SEARCHES = 30
 
 VERDICTS: tuple[str, ...] = ("Target", "Needs review", "Non-target")
 CONFIDENCES: tuple[str, ...] = ("low", "medium", "high")

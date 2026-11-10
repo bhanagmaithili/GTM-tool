@@ -152,6 +152,7 @@ class MotionSettings(BaseModel):
     timezone: str
     sources: list[str]
     enabled: bool
+    exa_searches_per_run: int
 
 
 class ExclusionWindows(BaseModel):
@@ -189,6 +190,7 @@ class MotionChange(BaseModel):
     timezone: str | None = None
     sources: list[str] | None = None
     enabled: bool | None = None
+    exa_searches_per_run: int | None = Field(default=None, ge=1, le=5000)
 
 
 class WindowsChange(BaseModel):

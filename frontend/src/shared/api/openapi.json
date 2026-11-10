@@ -29812,6 +29812,19 @@
             ],
             "title": "Enabled"
           },
+          "exa_searches_per_run": {
+            "anyOf": [
+              {
+                "maximum": 5000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exa Searches Per Run"
+          },
           "max_researched": {
             "anyOf": [
               {
@@ -30057,6 +30070,10 @@
             "title": "Enabled",
             "type": "boolean"
           },
+          "exa_searches_per_run": {
+            "title": "Exa Searches Per Run",
+            "type": "integer"
+          },
           "label": {
             "title": "Label",
             "type": "string"
@@ -30109,7 +30126,8 @@
           "run_time",
           "timezone",
           "sources",
-          "enabled"
+          "enabled",
+          "exa_searches_per_run"
         ],
         "title": "MotionSettings",
         "type": "object"

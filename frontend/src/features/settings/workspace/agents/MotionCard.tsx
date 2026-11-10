@@ -27,7 +27,7 @@ export function MotionCard({ motion, editable, scheduleAllowed, onSaved, onTest 
     try {
       onSaved(
         await saveSourcingMotion(motion.motion, {
-          target_qualified: draft.target_qualified, max_researched: draft.max_researched, max_rounds: draft.max_rounds, run_time: draft.run_time,
+          target_qualified: draft.target_qualified, max_researched: draft.max_researched, max_rounds: draft.max_rounds, exa_searches_per_run: draft.exa_searches_per_run, run_time: draft.run_time,
           timezone: draft.timezone.trim(), sources: draft.sources.split(",").map((source) => source.trim()).filter(Boolean), enabled: draft.enabled,
         }),
       );
@@ -67,6 +67,9 @@ export function MotionCard({ motion, editable, scheduleAllowed, onSaved, onTest 
       </SettingRow>
       <SettingRow label="Most rounds">
         <NumberField label="Most rounds" value={draft.max_rounds} min={1} max={50} disabled={!editable} onChange={(max_rounds) => patch({ max_rounds })} />
+      </SettingRow>
+      <SettingRow label="Most Exa searches a run" description="Sent to Studio as its limit. A run that reports more is flagged in the run log. A Test run never gets more than 30.">
+        <NumberField label="Most Exa searches a run" value={draft.exa_searches_per_run} min={1} max={5000} disabled={!editable} onChange={(exa_searches_per_run) => patch({ exa_searches_per_run })} />
       </SettingRow>
       <SettingRow stacked label="Sources" description="Optional, separated by commas. Blank lets Studio choose.">
         <Input aria-label="Sources" value={draft.sources} disabled={!editable} onChange={(event) => patch({ sources: event.target.value })} className="w-full" />
