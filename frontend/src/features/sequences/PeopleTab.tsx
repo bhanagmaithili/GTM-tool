@@ -37,7 +37,8 @@ function RowActions({ row, reviewed, onDone }: { row: PersonRow; reviewed: boole
   const pause = usePauseEnrollment(options);
   const resume = useResumeEnrollment(options);
   const remove = useRemoveEnrollment(options);
-  if (row.status !== "active" && row.status !== "paused") return null;
+  // Waiting for room is still in the campaign: it can be taken out, so they can go into another one. Pausing is for those already running.
+  if (row.status !== "active" && row.status !== "paused" && row.status !== "queued") return null;
   const name = row.prospect.name;
   return (
     <Menu>
@@ -47,7 +48,7 @@ function RowActions({ row, reviewed, onDone }: { row: PersonRow; reviewed: boole
         </Button>
       </MenuTrigger>
       <MenuContent>
-        {reviewed ? null : row.status === "active" ? (
+        {reviewed || row.status === "queued" ? null : row.status === "active" ? (
           <MenuItem onSelect={() => pause.mutate({ enrollmentId: row.enrollment_id }, { onSuccess: () => toast.success(`Paused ${name}`) })}>
             <Pause /> Pause
           </MenuItem>

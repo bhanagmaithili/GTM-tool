@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -50,5 +51,15 @@ describe("a campaign's people", () => {
     expect(screen.queryByRole("menuitemcheckbox", { name: /Pravalika/ })).toBeNull();
     fireEvent.click(screen.getByRole("menuitemcheckbox", { name: /Mahesh/ }));
     expect(api.people).toHaveBeenLastCalledWith("s1", { status: undefined, q: undefined, sdr: ["u-sdr"] });
+  });
+
+  it("someone waiting for room has the same menu, with Take out and no Pause", async () => {
+    const row = (id: string, status: string) => ({ enrollment_id: id, status, status_label: status, prospect: { id: `p-${id}`, name: `Person ${id}` }, step: 0, total: 3, enrolled_at: "2026-11-10T10:00:00", sender: null });
+    api.people.mockReturnValue({ data: { items: [row("a", "queued"), row("b", "completed")], counts: detail.people }, isLoading: false });
+    show();
+    expect(screen.queryByRole("button", { name: "Actions for Person b" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Actions for Person a" }));
+    expect(await screen.findByRole("menuitem", { name: /Take out of the sequence/ })).toBeTruthy();
+    expect(screen.queryByRole("menuitem", { name: /Pause/ })).toBeNull();
   });
 });
