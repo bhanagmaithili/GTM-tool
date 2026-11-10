@@ -25,6 +25,7 @@ DEAL_HIGHLIGHTS = "deal.highlights"
 DEAL_NUDGE = "deal.nudge"
 DEAL_ESCALATION = "deal.escalation"
 DEAL_DAY_REVIEW = "deal.day_review"
+DEAL_ALERTS = "deal.alerts"
 LIBRARY_LINKS = "library.links"
 FEEDBACK_RECEIVED = "feedback.received"
 FEEDBACK_NEEDS_YOU = "feedback.needs_you"
@@ -75,6 +76,7 @@ EVENTS: dict[str, EventInfo] = {
     DEAL_NUDGE: EventInfo("A deal cycle reminder", "Something on a deal is waiting for the AE or SDR: a draft, notes, a decision.", ("title", "body", "url"), sample={"title": "No transcript found for Acme Payroll and Beacon", "body": "Paste the transcript, or say what happened.", "url": "https://example.com"}),
     DEAL_ESCALATION: EventInfo("A deal cycle escalation", "Day 7 goes to John, and day 10 to Rakesh.", ("deal", "body", "url"), sample={"deal": "Acme Payroll", "body": "A draft has waited 7 business days.", "url": "https://example.com"}),
     DEAL_DAY_REVIEW: EventInfo("Day review", "Each morning: deals that aren't Engaged, escalations, overdue commitments, pending decisions and old drafts.", ("count", "body", "url"), scheduled="daily", sample={"count": "3", "body": "Acme Payroll: gone quiet.", "url": "https://example.com"}),
+    DEAL_ALERTS: EventInfo("Deal alerts", "Each morning in the AE briefing space: clients waiting on us, stalled deals (Tuesday and Friday), new events told once, and on Mondays the Reprospect and MQL clean-up. Switch the rule off to stop it; with Dry run on it only writes what it would post to the send log.", ("post", "url"), scheduled="daily", sample={"post": "Deals needing you, Tue Nov 10: 1 waiting on you, 2 stalled, 1 new events\n\nCLIENT WAITING ON YOU (1)\n- @Sam Rep Acme: They asked: send the security review. Reply to them. https://example.com", "url": "https://example.com"}),
     LIBRARY_LINKS: EventInfo("Sales Library links to fix", "Each morning, when a library link is broken or restricted.", ("count", "links", "url"), scheduled="daily", sample={"count": "1", "links": "ROI Survey (M1)", "url": "https://example.com"}),
     FEEDBACK_RECEIVED: EventInfo("Feedback from the team", "Someone used Give feedback. Whoever this rule names also gets the bell and the Feedback page.", ("person", "page", "words", "url"), sample={"person": "Ada Rep", "page": "/deals", "words": "The stage filter forgets what I picked.", "url": "https://example.com"}),
     FEEDBACK_NEEDS_YOU: EventInfo("Feedback needs an approver", "Feedback is waiting for approval, or work on it has stopped to ask something. It goes to the approvers named in Settings → Feedback.", ("title", "why", "words", "solution", "url"), sample={"title": "The stage filter forgets", "why": "Sarthak marked this Fix on priority, and it needs your approval.", "words": "The stage filter forgets what I picked.", "solution": "Keep the filter in the address.", "url": "https://example.com"}),

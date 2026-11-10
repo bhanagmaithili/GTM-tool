@@ -1,0 +1,37 @@
+{
+  "id": "rep-deal-alerts",
+  "title": "Deal alerts in the AE daily briefing",
+  "personas": [
+    "ae",
+    "sdr",
+    "admin"
+  ],
+  "feature": "deal_cycle",
+  "spec_sections": [
+    "10 Nov"
+  ],
+  "release": "v4.82-dealalerts",
+  "version": "v4.82-dealalerts",
+  "duration_min": 1,
+  "sandbox": "deal_keep_v1",
+  "routes": [
+    "/deals"
+  ],
+  "summary": "Each morning the briefing chat names the deals that need you, with what to do and one person tagged per line.",
+  "learned": [
+    "What the morning post lists",
+    "What to do with a line that tags you"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "text": "Each morning the AE daily briefing chat names the deals that need you. A client waiting on an answer comes first, stalled deals come on Tuesday and Friday, and new events such as a stage move or a first meeting are told once.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "Each line says what happened, what to do, and tags the one person it is for: the AE, or the SDR only in the SDR's stages. Update the next step, reply or move the deal and the line goes. John is told only about what is past its limit and about deals with no Sales owner.",
+      "action": "next"
+    }
+  ]
+}

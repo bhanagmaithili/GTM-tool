@@ -47,6 +47,7 @@ RAW_SQL = {
     "app/services/event_options.py": "renames an event's label on every deal that carries it, in both workspaces",
     "gtm/modules/assistant/knowledge_reads.py": "filters by the request's workspace by hand",
     "gtm/modules/engagement/store.py": "fingerprints only the deal ids its caller already read in its own workspace",
+    "gtm/modules/dealalerts/data.py": "reads the Sales workspace's deals by hand (workspace = 'sales') and the rows that hang off them, read-only",
     "gtm/modules/migration/done_means.py": "the go-live migration's one-off check, over every deal",
     "gtm/modules/migration/dedupe.py": "the go-live migration's one-off check: any open deal keeps an account out of prospecting",
     "gtm/modules/migration/eligibility.py": "the go-live migration's one-off check: any deal decides an account's mode",

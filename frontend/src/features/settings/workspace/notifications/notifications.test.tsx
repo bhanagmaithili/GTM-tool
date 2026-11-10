@@ -139,6 +139,21 @@ describe("Settings: Notifications", () => {
     await waitFor(() => expect(api.saveRule).toHaveBeenCalledWith("r1", expect.objectContaining({ name: "Hot alert", chat_space_id: "s1", dedupe_hours: 336 })));
   });
 
+  it("lets deal alerts be a dry run, and saves it going live", async () => {
+    api.view = overview({
+      rules: [rule({ id: "r9", key: "deal_alerts", name: "Deal alerts", event: "deal.alerts", enabled: true, exclusive: false, filters: { dry_run: true }, send_email: false, recipients: {}, tags: {}, chat_template: "{post}" })],
+      events: [{ key: "deal.alerts", label: "Deal alerts", description: "Each morning.", tokens: ["post", "url"], scheduled: "daily" }],
+    });
+    show();
+    fireEvent.click(within(ruleRow("Deal alerts")).getByRole("button", { name: "Edit" }));
+    const dialog = within(screen.getByRole("dialog"));
+    const dry = dialog.getByLabelText(/Dry run/) as HTMLInputElement;
+    expect(dry.checked).toBe(true);
+    fireEvent.click(dry);
+    fireEvent.click(dialog.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(api.saveRule).toHaveBeenCalledWith("r9", expect.objectContaining({ filters: expect.objectContaining({ dry_run: false }) })));
+  });
+
   it("shows the demos digest as only a time and a place", () => {
     show();
     fireEvent.click(within(ruleRow("Demos tomorrow digest")).getByRole("button", { name: "Edit" }));

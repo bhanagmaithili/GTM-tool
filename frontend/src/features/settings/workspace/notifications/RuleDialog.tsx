@@ -120,6 +120,15 @@ export function RuleDialog({ open, rule, view, onClose, onSaved }: { open: boole
             </label>
           </div>
         ) : null}
+        {draft.event === "deal.alerts" ? (
+          <label className="flex items-start gap-2 text-sm text-fg">
+            <input type="checkbox" className="mt-0.5 size-3.5 accent-accent" checked={Boolean(filters.dry_run)} onChange={(change) => patch({ filters: { ...filters, dry_run: change.target.checked } })} />
+            <span>
+              Dry run: write what would post to the send log below, and send nothing
+              <span className="block text-xs text-fg-muted">Turn this off, with the rule on, to start posting in the chat space.</span>
+            </span>
+          </label>
+        ) : null}
         {draft.event === "run.problem" || draft.event === "run.issues" ? (
           <div>
             <MultiSelect label="Motions" options={MOTIONS} value={filters.motions ?? []} onChange={(motions) => patch({ filters: { ...filters, motions } })} />

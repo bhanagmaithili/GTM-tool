@@ -44071,6 +44071,7 @@
           "filters": {
             "$ref": "#/components/schemas/RuleFilters",
             "default": {
+              "dry_run": false,
               "kinds": [],
               "motions": [],
               "segments": [],
@@ -44180,6 +44181,12 @@
       },
       "RuleFilters": {
         "properties": {
+          "dry_run": {
+            "default": false,
+            "description": "Deal alerts only: write what would post to the send log and send nothing.",
+            "title": "Dry Run",
+            "type": "boolean"
+          },
           "kinds": {
             "default": [],
             "items": {
@@ -44365,6 +44372,7 @@
           "filters": {
             "$ref": "#/components/schemas/RuleFilters",
             "default": {
+              "dry_run": false,
               "kinds": [],
               "motions": [],
               "segments": [],

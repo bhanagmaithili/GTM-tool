@@ -10,6 +10,8 @@ import type { RuleFiltersQualifiedBelow } from './ruleFiltersQualifiedBelow';
 import type { RuleFiltersWorkspace } from './ruleFiltersWorkspace';
 
 export interface RuleFilters {
+  /** Deal alerts only: write what would post to the send log and send nothing. */
+  dry_run?: boolean;
   kinds?: string[];
   min_score?: RuleFiltersMinScore;
   motions?: string[];
