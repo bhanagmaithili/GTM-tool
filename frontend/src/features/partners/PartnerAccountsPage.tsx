@@ -2,7 +2,7 @@ import { keepPreviousData } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Handshake } from "lucide-react";
 import { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 
 import { useListPartnerAccounts, usePartnerTeam } from "@/shared/api/generated/partner-accounts/partner-accounts";
 import type { ListPartnerAccountsParams, PartnerAccountRow } from "@/shared/api/generated/model";
@@ -61,6 +61,10 @@ export function PartnerAccountsPage() {
   const navigate = useNavigate();
   const options = usePartnerTags();
   const { data: team } = usePartnerTeam();
+  // My day's "Accounts with no campaign" card links here with these two (10 Nov 2026).
+  const [search, setSearch] = useSearchParams();
+  const noCampaign = search.get("no_campaign") === "1";
+  const mine = search.get("mine") === "1";
   const [query, setQuery] = useState("");
   const [filters, setFilters] = useState<Filters>(NONE);
   const [sort, setSort] = useState<"name" | "last_touch">("name");
@@ -76,6 +80,8 @@ export function PartnerAccountsPage() {
     ae: some(filters.ae),
     sdr: some(filters.sdr),
     status: some(filters.status),
+    ...(noCampaign ? { no_campaign: true } : {}),
+    ...(mine ? { mine: true } : {}),
     sort,
     limit: LIMIT,
     offset,
@@ -100,6 +106,14 @@ export function PartnerAccountsPage() {
         meta={list.data ? formatNumber(list.data.total) : undefined}
         description="The partners the partnerships team works. A company Sales works too says so on its record."
       />
+      {noCampaign ? (
+        <p className="flex flex-wrap items-center gap-2 text-sm text-fg-muted">
+          Showing {mine ? "your " : ""}accounts with no campaign yet, none parked or on a live deal.
+          <button type="button" className="text-accent hover:underline" onClick={() => setSearch({}, { replace: true })}>
+            Show all
+          </button>
+        </p>
+      ) : null}
       <Toolbar className="flex-wrap" data-tour="partner-account-filters">
         <SearchInput value={query} onChange={(next) => { setQuery(next); setOffset(0); }} placeholder="Find a partner" aria-label="Find a partner" /> {/* prettier-ignore */}
         {(Object.keys(TAG_LABELS) as PartnerTagField[]).map((field) => (

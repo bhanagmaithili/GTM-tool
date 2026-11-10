@@ -58,9 +58,9 @@ domain_unresolved?: boolean | null;
  */
 open_deal?: boolean | null;
 /**
- * How its campaigns are going. on_time takes in those not started yet, as nothing's overdue on them either.
+ * How its campaigns are going. on_time takes in those not started yet, as nothing's overdue on them either. idle: no campaign was ever set up, and it isn't parked, held or on a live deal.
  */
-outreach?: 'late' | 'on_time' | 'not_started' | 'finished' | 'none' | null;
+outreach?: 'late' | 'on_time' | 'not_started' | 'finished' | 'none' | 'idle' | null;
 /**
  * Someone's said to leave it alone: marked do not target, or ignored until a later date.
  */

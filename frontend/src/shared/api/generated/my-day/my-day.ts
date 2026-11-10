@@ -26,6 +26,7 @@ import type {
   GetOverdueParams,
   HTTPValidationError,
   MyDay,
+  NoCampaign,
   PersonOverdue
 } from '.././model';
 
@@ -240,6 +241,107 @@ export function useGetMyDayCount<TData = Awaited<ReturnType<typeof getMyDayCount
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetMyDayCountQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Accounts this person owns (AE or SDR) with no campaign set up yet, in the workspace they're in: a count, and the Accounts list shows which.
+ * @summary Get No Campaign
+ */
+export const getGetNoCampaignUrl = () => {
+
+
+  
+
+  return `/api/v2/my-day/no-campaign`
+}
+
+export const getNoCampaign = async ( options?: RequestInit): Promise<NoCampaign> => {
+  
+  return apiFetch<NoCampaign>(getGetNoCampaignUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetNoCampaignQueryKey = () => {
+    return [
+    `/api/v2/my-day/no-campaign`
+    ] as const;
+    }
+
+    
+export const getGetNoCampaignQueryOptions = <TData = Awaited<ReturnType<typeof getNoCampaign>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNoCampaign>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetNoCampaignQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getNoCampaign>>> = ({ signal }) => getNoCampaign({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getNoCampaign>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetNoCampaignQueryResult = NonNullable<Awaited<ReturnType<typeof getNoCampaign>>>
+export type GetNoCampaignQueryError = unknown
+
+
+export function useGetNoCampaign<TData = Awaited<ReturnType<typeof getNoCampaign>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNoCampaign>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getNoCampaign>>,
+          TError,
+          Awaited<ReturnType<typeof getNoCampaign>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetNoCampaign<TData = Awaited<ReturnType<typeof getNoCampaign>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNoCampaign>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getNoCampaign>>,
+          TError,
+          Awaited<ReturnType<typeof getNoCampaign>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetNoCampaign<TData = Awaited<ReturnType<typeof getNoCampaign>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNoCampaign>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get No Campaign
+ */
+
+export function useGetNoCampaign<TData = Awaited<ReturnType<typeof getNoCampaign>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNoCampaign>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetNoCampaignQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

@@ -1953,6 +1953,7 @@ export * from './newLeadChannel';
 export * from './newServiceToken';
 export * from './newVersion';
 export * from './newVersionExampleOutput';
+export * from './noCampaign';
 export * from './noRep';
 export * from './notAFitIn';
 export * from './notAFitResult';

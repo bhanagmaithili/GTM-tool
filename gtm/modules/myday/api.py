@@ -21,7 +21,7 @@ from gtm.modules.deals.filters import DealFilters
 from gtm.modules.deals.schemas import DealCard
 from gtm.modules.inbox import service as inbox
 from gtm.modules.inbox.kinds import SHOWN_ON_MY_DAY
-from gtm.modules.myday import ownership, sources
+from gtm.modules.myday import no_campaign, ownership, sources
 from gtm.modules.myday.schemas import CatchUp, CloseDate, DayCounts, DealAttention, DueCount, MyDay, PersonOverdue, Ref
 from gtm.modules.plan import service as plan
 from gtm.modules.tasks import repo
@@ -122,6 +122,12 @@ async def get_my_day_count(session: DbSession, actor: CurrentActor, tz: str = Qu
         select(func.count()).where(repo.listed(), repo.workable(), scope.tasks(), tasks.c.status == OPEN, tasks.c.due_at >= since, tasks.c.due_at < day.end)
     )
     return DueCount(due_now=(tasks_due or 0) + await sources.followups_between(session, scope, since, day.end))
+
+
+@router.get("/no-campaign", response_model=no_campaign.NoCampaign)
+async def get_no_campaign(session: DbSession, actor: CurrentActor) -> no_campaign.NoCampaign:
+    """Accounts this person owns (AE or SDR) with no campaign set up yet, in the workspace they're in: a count, and the Accounts list shows which."""
+    return await no_campaign.for_rep(session, actor.user_id)
 
 
 @router.get("/overdue", response_model=list[PersonOverdue])

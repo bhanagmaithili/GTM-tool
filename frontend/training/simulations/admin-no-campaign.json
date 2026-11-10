@@ -1,0 +1,37 @@
+{
+  "id": "admin-no-campaign",
+  "title": "Accounts with no campaign yet",
+  "personas": [
+    "admin"
+  ],
+  "feature": "accounts",
+  "spec_sections": [
+    "10 Nov"
+  ],
+  "release": "v4.73-nocampaign",
+  "version": "v4.73-nocampaign",
+  "duration_min": 1,
+  "sandbox": "accounts_v1",
+  "routes": [
+    "/accounts"
+  ],
+  "summary": "Reps see a My day row counting their accounts with no campaign yet, and Accounts has a matching Outreach filter.",
+  "learned": [
+    "What counts as no campaign yet",
+    "Where to start them"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/accounts",
+      "target": "accounts-views",
+      "text": "Each AE and SDR now sees a My day row counting their accounts with no campaign yet, so a thin daily list no longer hides accounts nobody has started.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "On Accounts, Outreach has a new choice, No campaign to start: never enrolled, and not Not a fit, held or on a live deal.",
+      "action": "next"
+    }
+  ]
+}

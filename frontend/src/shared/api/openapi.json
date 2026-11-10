@@ -30534,6 +30534,31 @@
         "title": "NewVersion",
         "type": "object"
       },
+      "NoCampaign": {
+        "properties": {
+          "none_yet": {
+            "description": "Accounts of theirs with no prospects at all yet: find prospects.",
+            "title": "None Yet",
+            "type": "integer"
+          },
+          "not_enrolled": {
+            "description": "Accounts of theirs with prospects but nobody in a campaign: start one.",
+            "title": "Not Enrolled",
+            "type": "integer"
+          },
+          "workspace": {
+            "title": "Workspace",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspace",
+          "none_yet",
+          "not_enrolled"
+        ],
+        "title": "NoCampaign",
+        "type": "object"
+      },
       "NoRep": {
         "properties": {
           "calls": {
@@ -55804,7 +55829,7 @@
             }
           },
           {
-            "description": "How its campaigns are going. on_time takes in those not started yet, as nothing's overdue on them either.",
+            "description": "How its campaigns are going. on_time takes in those not started yet, as nothing's overdue on them either. idle: no campaign was ever set up, and it isn't parked, held or on a live deal.",
             "in": "query",
             "name": "outreach",
             "required": false,
@@ -55816,7 +55841,8 @@
                     "on_time",
                     "not_started",
                     "finished",
-                    "none"
+                    "none",
+                    "idle"
                   ],
                   "type": "string"
                 },
@@ -55824,7 +55850,7 @@
                   "type": "null"
                 }
               ],
-              "description": "How its campaigns are going. on_time takes in those not started yet, as nothing's overdue on them either.",
+              "description": "How its campaigns are going. on_time takes in those not started yet, as nothing's overdue on them either. idle: no campaign was ever set up, and it isn't parked, held or on a live deal.",
               "title": "Outreach"
             }
           },
@@ -56343,7 +56369,7 @@
             }
           },
           {
-            "description": "How its campaigns are going. on_time takes in those not started yet, as nothing's overdue on them either.",
+            "description": "How its campaigns are going. on_time takes in those not started yet, as nothing's overdue on them either. idle: no campaign was ever set up, and it isn't parked, held or on a live deal.",
             "in": "query",
             "name": "outreach",
             "required": false,
@@ -56355,7 +56381,8 @@
                     "on_time",
                     "not_started",
                     "finished",
-                    "none"
+                    "none",
+                    "idle"
                   ],
                   "type": "string"
                 },
@@ -56363,7 +56390,7 @@
                   "type": "null"
                 }
               ],
-              "description": "How its campaigns are going. on_time takes in those not started yet, as nothing's overdue on them either.",
+              "description": "How its campaigns are going. on_time takes in those not started yet, as nothing's overdue on them either. idle: no campaign was ever set up, and it isn't parked, held or on a live deal.",
               "title": "Outreach"
             }
           },
@@ -57062,7 +57089,7 @@
             }
           },
           {
-            "description": "How its campaigns are going. on_time takes in those not started yet, as nothing's overdue on them either.",
+            "description": "How its campaigns are going. on_time takes in those not started yet, as nothing's overdue on them either. idle: no campaign was ever set up, and it isn't parked, held or on a live deal.",
             "in": "query",
             "name": "outreach",
             "required": false,
@@ -57074,7 +57101,8 @@
                     "on_time",
                     "not_started",
                     "finished",
-                    "none"
+                    "none",
+                    "idle"
                   ],
                   "type": "string"
                 },
@@ -57082,7 +57110,7 @@
                   "type": "null"
                 }
               ],
-              "description": "How its campaigns are going. on_time takes in those not started yet, as nothing's overdue on them either.",
+              "description": "How its campaigns are going. on_time takes in those not started yet, as nothing's overdue on them either. idle: no campaign was ever set up, and it isn't parked, held or on a live deal.",
               "title": "Outreach"
             }
           },
@@ -71034,6 +71062,28 @@
         ]
       }
     },
+    "/api/v2/my-day/no-campaign": {
+      "get": {
+        "description": "Accounts this person owns (AE or SDR) with no campaign set up yet, in the workspace they're in: a count, and the Accounts list shows which.",
+        "operationId": "get_no_campaign",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoCampaign"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get No Campaign",
+        "tags": [
+          "my day"
+        ]
+      }
+    },
     "/api/v2/my-day/overdue": {
       "get": {
         "description": "Several people's overdue counts, for a team table, without building each person's whole day.\n\nThe same number as ``counts.overdue`` on their My day: open tasks and follow-ups due since a week ago and before now, under the same ownership rules.",
@@ -74867,6 +74917,26 @@
                 }
               ],
               "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "no_campaign",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "No Campaign",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "mine",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Mine",
+              "type": "boolean"
             }
           },
           {

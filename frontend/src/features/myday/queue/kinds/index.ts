@@ -3,6 +3,7 @@ import { approveParts } from "./approve";
 import { dealParts } from "./deals";
 import { decideParts } from "./decide";
 import { deliveryParts, fitAccountParts } from "./delivery";
+import { noCampaignParts } from "./noCampaign";
 import { meetingParts } from "./meetings";
 import type { RowContext, RowParts } from "./shared";
 import { workParts } from "./work";
@@ -14,6 +15,8 @@ export function partsFor(item: QueueItem, ctx: RowContext): RowParts {
       return deliveryParts(item);
     case "fit_account":
       return fitAccountParts(item);
+    case "no_campaign":
+      return noCampaignParts(item);
     case "deal_drafts":
     case "campaign_steps":
     case "pricing":

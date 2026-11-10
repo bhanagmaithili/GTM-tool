@@ -8,7 +8,7 @@ from fastapi import APIRouter, Query
 
 from gtm.modules.partner_accounts import people, reads, routing, writes
 from gtm.modules.partner_accounts.schemas import BulkPartnerChange, BulkPartnerResult, PartnerActivityLine, PartnerContact, PartnerAccountChange, PartnerAccountPage, PartnerAccountRecord, PartnerPerson, RouteResult, RouteToPartnerships, SalesDealLink, SalesDealOption
-from gtm.platform.auth import require_capability
+from gtm.platform.auth import CurrentActor, require_capability
 from gtm.platform.db import DbSession
 from gtm.platform.errors import NotFound, Unprocessable
 from gtm.platform.types import utc_now_naive
@@ -32,14 +32,14 @@ def _ids(given: list[str] | None, name: str) -> tuple[uuid.UUID, ...]:
 
 @router.get("", response_model=PartnerAccountPage)
 async def list_partner_accounts(
-    session: DbSession, q: str | None = None, ae: Many = None, sdr: Many = None, partner_type: Many = None, platform: Many = None, tier: Many = None,
-    motion: Many = None, source: Many = None, status: Many = None, sort: Literal["name", "last_touch"] = "name",
+    session: DbSession, actor: CurrentActor, q: str | None = None, ae: Many = None, sdr: Many = None, partner_type: Many = None, platform: Many = None, tier: Many = None,
+    motion: Many = None, source: Many = None, status: Many = None, no_campaign: bool = False, mine: bool = False, sort: Literal["name", "last_touch"] = "name",
     limit: Annotated[int, Query(ge=1, le=200)] = 50, offset: Annotated[int, Query(ge=0)] = 0,
 ) -> PartnerAccountPage:  # fmt: skip
     """The partner accounts, with every tag filterable (46.4a)."""
     filters = reads.Filters(
         q=q, ae_ids=_ids(ae, "ae"), sdr_ids=_ids(sdr, "sdr"), partner_types=_values(partner_type), platforms=_values(platform), tiers=_values(tier),
-        motions=_values(motion), sources=_values(source), statuses=_values(status), show_stopped=False,
+        motions=_values(motion), sources=_values(source), statuses=_values(status), show_stopped=False, no_campaign=no_campaign, mine_for=actor.user_id if mine else None,
     )  # fmt: skip
     return await reads.page(session, filters, sort, limit, offset)
 

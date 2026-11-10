@@ -1,4 +1,4 @@
-import type { AlertView, DayReview, DeliveryItem, FitAccountView, InboxItem, MyDay, MyDealCycle, TaskItem } from "@/shared/api/generated/model";
+import type { AlertView, DayReview, DeliveryItem, FitAccountView, NoCampaign, InboxItem, MyDay, MyDealCycle, TaskItem } from "@/shared/api/generated/model";
 import { DAY, type DayPersona } from "../roleConfig";
 import { dealRows, qualifyRows } from "./dealRows";
 import { bucketFor, rank, type RankFacts } from "./rank";
@@ -18,6 +18,8 @@ export interface QueueInput {
   needsYou?: DeliveryItem[];
   /** Not a fit accounts with a campaign of theirs still running: one row each, every day until they pause or hold it. */
   fitAccounts?: FitAccountView[];
+  /** Accounts they own with no campaign yet: one row with the count (10 Nov 2026). */
+  noCampaign?: NoCampaign;
   /** "Not this week" on the close dates. */
   closeDatesSnoozed?: boolean;
   /** The held meetings whose ask to move the deal the AE answered Not yet. */
@@ -27,6 +29,7 @@ export interface QueueInput {
 const VERBS: Record<QueueKind, QueueVerb> = {
   needs_you: "do",
   fit_account: "do",
+  no_campaign: "do",
   deal_drafts: "approve",
   campaign_steps: "approve",
   pricing: "approve",
@@ -207,7 +210,8 @@ function bells({ day, dayReview }: QueueInput, shown: QueueItem[], hides: Readon
 /** Everything the agents and the CRM want from this person today, each thing once, in the order to do them. */
 export function buildQueue(input: QueueInput, persona: DayPersona, now: Date): QueueItem[] {
   const { hides } = DAY[persona];
-  const shown = [...(input.fitAccounts ?? []).map((item) => make("fit_account", item.company_id, item, now)), ...(input.needsYou ?? []).map((item) => make("needs_you", `${item.kind}:${item.id}`, item, now)), ...approvals(input, now), ...meetings(input, now), ...decisions(input, now), ...work(input, now), ...deals(input, now)].filter((item) => !hides.has(item.kind));
+  const idle = input.noCampaign && input.noCampaign.none_yet + input.noCampaign.not_enrolled > 0 ? [make("no_campaign", input.noCampaign.workspace, input.noCampaign, now)] : [];
+  const shown = [...idle, ...(input.fitAccounts ?? []).map((item) => make("fit_account", item.company_id, item, now)), ...(input.needsYou ?? []).map((item) => make("needs_you", `${item.kind}:${item.id}`, item, now)), ...approvals(input, now), ...meetings(input, now), ...decisions(input, now), ...work(input, now), ...deals(input, now)].filter((item) => !hides.has(item.kind));
   return rank([...shown, ...bells(input, shown, hides, now)]);
 }
 

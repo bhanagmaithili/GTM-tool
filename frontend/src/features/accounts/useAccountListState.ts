@@ -2,7 +2,7 @@ import { useCallback, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import type { ListAccountsParams, ListAccountsSort } from "@/shared/api/generated/model";
-import { OUTREACH_FILTERS, SET_ASIDE_FILTERS, type OutreachStatus, type SetAside } from "./outreach";
+import { OUTREACH_FILTERS, SET_ASIDE_FILTERS, type OutreachFilter, type SetAside } from "./outreach";
 
 type Touched = NonNullable<ListAccountsParams["touched"]>;
 const TOUCHED: Touched[] = ["never", "quiet", "recent"];
@@ -21,7 +21,7 @@ export interface AccountListState extends Record<ListField, string[]> {
   /** Has a live deal. */
   open_deal: "" | "true";
   /** How its campaign is going. */
-  outreach: "" | OutreachStatus;
+  outreach: "" | OutreachFilter;
   /** Someone's said to leave it alone. */
   set_aside: "" | SetAside;
   /** The view this state started from (views.ts). */

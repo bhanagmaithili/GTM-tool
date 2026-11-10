@@ -16,6 +16,8 @@ tier?: string[] | null;
 motion?: string[] | null;
 source?: string[] | null;
 status?: string[] | null;
+no_campaign?: boolean;
+mine?: boolean;
 sort?: ListPartnerAccountsSort;
 /**
  * @minimum 1

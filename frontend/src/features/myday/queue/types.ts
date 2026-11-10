@@ -11,6 +11,7 @@ import type {
   Meeting,
   MyMeddpicc,
   MyMoveAsk,
+  NoCampaign,
   MyMissingNotes,
   NewLead,
   Reply,
@@ -67,6 +68,7 @@ export interface ToFix {
 interface Sources {
   needs_you: DeliveryItem;
   fit_account: FitAccountView;
+  no_campaign: NoCampaign;
   deal_drafts: { count: number };
   campaign_steps: { count: number };
   pricing: InboxItem;

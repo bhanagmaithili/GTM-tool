@@ -18,6 +18,8 @@ from gtm.modules.accounts.models import AccountRecord as A
 from gtm.modules.accounts.models import CompanyWorkspaceRecord as W
 from gtm.modules.accounts.partner_vocabulary import ACTIVE, STATUSES, STOPPED
 from gtm.modules.deals import stages
+from gtm.modules.prospects.models import ProspectRecord as P
+from gtm.modules.sequences.models import EnrollmentRecord as E
 from gtm.modules.deals.models import DealRecord as D
 from gtm.modules.partner_accounts.schemas import SalesDealOption, AlsoSales, PartnerAccountPage, PartnerAccountRecord, PartnerAccountRow, PartnerDealRef, SourcedSalesDeal
 from gtm.platform import workspace
@@ -38,6 +40,8 @@ class Filters:
     motions: tuple[str, ...] = ()
     sources: tuple[str, ...] = ()
     statuses: tuple[str, ...] = ()
+    no_campaign: bool = False  # nobody at it was ever enrolled in a Partnerships campaign, and it has no live partner deal
+    mine_for: uuid.UUID | None = None  # the AE or the SDR
     show_stopped: bool = True  # the list's default hides them; a single record and the bulk change see every account
 
 
@@ -71,11 +75,24 @@ def _filtered(f: Filters) -> Any:
         stmt = stmt.where(or_(*picks, *([~func.coalesce(stopped, False)] if ACTIVE in wanted_status else [])))
     elif not f.show_stopped:
         stmt = stmt.where(~func.coalesce(stopped, False))
+    if f.mine_for:
+        stmt = stmt.where(or_(W.ae_id == f.mine_for, W.sdr_id == f.mine_for))
+    if f.no_campaign:
+        enrolled = select(P.company_id).join(E, E.contact_id == P.id).where(E.workspace == workspace.PARTNER, E.status != "removed").execution_options(**workspace.ALL_WORKSPACES)
+        stmt = stmt.where(A.id.not_in(enrolled.where(P.company_id.is_not(None))), func.coalesce(live.c.n, 0) == 0, ~func.coalesce(stopped, False))
     # A tag list holds several: a partner matches when it has any of the ones asked for.
     for column, wanted in ((W.partner_types, f.partner_types), (W.platforms, f.platforms)):
         if wanted:
             stmt = stmt.where(or_(*(column.contains([value]) for value in wanted)))
     return stmt
+
+
+async def no_campaign_count(session: AsyncSession, rep: uuid.UUID, *, has_prospects: bool) -> int:
+    """A partner owner's accounts with no campaign yet, with prospects or without any."""
+    stmt = _filtered(Filters(no_campaign=True, mine_for=rep, show_stopped=False))
+    people = select(P.company_id).where(P.company_id.is_not(None), P.prospect_status.in_(("ready", "pending_review")))
+    stmt = stmt.where(A.id.in_(people) if has_prospects else A.id.not_in(people))
+    return await session.scalar(select(func.count()).select_from(stmt.order_by(None).subquery())) or 0
 
 
 async def _people(session: AsyncSession, ids: set[Any]) -> dict[uuid.UUID, str]:

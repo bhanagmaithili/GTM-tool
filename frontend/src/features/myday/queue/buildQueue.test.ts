@@ -328,4 +328,11 @@ describe("Start calling with an unknown time zone (spec 53.6)", () => {
     expect(items.some((item) => item.kind === "needs_you")).toBe(false);
   });
 
+
+  it("adds one row with the count of accounts that have no campaign yet, and none when there are none", () => {
+    const some = buildQueue({ day: emptyDay(), noCampaign: { workspace: "sales", none_yet: 4, not_enrolled: 6 } }, "ae", NOW);
+    expect(some.filter((item) => item.kind === "no_campaign").map((item) => item.id)).toEqual(["no_campaign:sales"]);
+    expect(buildQueue({ day: emptyDay(), noCampaign: { workspace: "sales", none_yet: 0, not_enrolled: 0 } }, "ae", NOW).some((item) => item.kind === "no_campaign")).toBe(false);
+  });
+
 });

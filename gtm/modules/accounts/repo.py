@@ -26,6 +26,8 @@ from gtm.modules.accounts.schemas import AccountSort
 from gtm.modules.marketing.channels import channel_clause
 from gtm.modules.timeline.pace import late_before
 from gtm.modules.timeline.rollup import account_rollup
+from gtm.modules.outreach.pause_models import AccountHoldRecord
+from gtm.modules.sequences.holds import in_force
 from gtm.modules.accounts.vocabulary import (
     EMPTY,
     INACTIVE_STATUSES,
@@ -156,11 +158,18 @@ def _values_or_empty(col, values: tuple[str, ...]):
     return or_(*clauses) if clauses else None
 
 
+IDLE_PARKED = ("not_a_fit", "dnd", "cold", "reach_out_later")
+
+
 def _outreach_clause(status: str):
     """Not started counts as on time: nothing's overdue on it either."""
     accounts = account_rollup(late_before(utc_now_naive())).subquery()
     if status == "none":
         return AccountRecord.id.not_in(select(accounts.c.company_id))
+    if status == "idle":
+        # No campaign was ever set up, and nothing is parked, held or on a live deal: the accounts a rep still has to start (10 Nov 2026).
+        held = select(AccountHoldRecord.company_id).where(*in_force(utc_now_naive().date()))
+        return and_(AccountRecord.id.not_in(select(accounts.c.company_id)), AccountRecord.id.not_in(held), ~has_open_deal(), or_(AccountRecord.account_status.is_(None), AccountRecord.account_status.not_in(IDLE_PARKED)))
     wanted = ("on_time", "not_started") if status == "on_time" else (status,)
     return AccountRecord.id.in_(select(accounts.c.company_id).where(accounts.c.status.in_(wanted)))
 

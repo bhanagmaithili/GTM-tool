@@ -32,7 +32,7 @@ from gtm.modules.accounts.schemas import (
     AccountOptions,
     AccountPatch,
     AccountSort,
-    OutreachStatus,
+    OutreachFilter,
     AccountSummary,
     Option,
 )
@@ -96,7 +96,7 @@ def account_filters(
     researched: bool | None = None,
     domain_unresolved: bool | None = None,
     open_deal: Annotated[bool | None, Query(description="True: a live deal someone is working now; Reprospect doesn't count.")] = None,
-    outreach: Annotated[OutreachStatus | None, Query(description="How its campaigns are going. on_time takes in those not started yet, as nothing's overdue on them either.")] = None,
+    outreach: Annotated[OutreachFilter | None, Query(description="How its campaigns are going. on_time takes in those not started yet, as nothing's overdue on them either. idle: no campaign was ever set up, and it isn't parked, held or on a live deal.")] = None,
     set_aside: Annotated[Literal["do_not_target", "review_later"] | None, Query(description="Someone's said to leave it alone: marked do not target, or ignored until a later date.")] = None,
 ) -> AccountFilters:
     return AccountFilters(

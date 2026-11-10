@@ -3,7 +3,7 @@ import { useGetDayReview, useGetDealCycleCount, useGetMyDealCycle } from "@/shar
 import { useGetMyIntentAlerts } from "@/shared/api/generated/intent/intent";
 import { useGetMarketingSummary } from "@/shared/api/generated/marketing/marketing";
 import { useListOlderAccounts } from "@/shared/api/generated/migration/migration";
-import { useGetMyDay } from "@/shared/api/generated/my-day/my-day";
+import { useGetMyDay, useGetNoCampaign } from "@/shared/api/generated/my-day/my-day";
 import { useGetDeliveries, useGetReviewCount, useListPausesToReview } from "@/shared/api/generated/outreach/outreach";
 import { useGetTeamMailboxes } from "@/shared/api/generated/mailboxes/mailboxes";
 import type { LibraryPage, TeamMailboxes, TrainingReport } from "@/shared/api/generated/model";
@@ -59,6 +59,7 @@ export function useDayData(person: string | null, viewedRole: string | null | un
   const attainment = useGetAttainment({ offset: 0 }, { query: { enabled: seesTeam, staleTime: FIVE_MINUTES, retry: false } });
   const inbound = useGetMarketingSummary({ days: 30 }, { query: { enabled: mine && config.inbound !== null, staleTime: FIVE_MINUTES, retry: false } });
 
+  const noCampaign = useGetNoCampaign({ query: { enabled: sells, refetchInterval: FIVE_MINUTES, retry: false } });
   const deliveries = useGetDeliveries({ tz: TZ, state: "needs_you" }, { query: { enabled: sells, refetchInterval: TWO_MINUTES, retry: false } });
   const myCard = useMyScorecard(undefined, { query: { enabled: mine && config.sells, staleTime: FIVE_MINUTES, retry: false } });
   const theirCard = usePersonScorecard(person ?? "", undefined, { query: { enabled: Boolean(person) && !isMe, staleTime: FIVE_MINUTES, retry: false } });
@@ -108,6 +109,7 @@ export function useDayData(person: string | null, viewedRole: string | null | un
     review: mine ? { campaign: campaign.data?.count ?? 0, deal: deal.data?.count ?? 0 } : undefined,
     needsYou: sells ? deliveries.data?.items : undefined,
     fitAccounts: sells ? deliveries.data?.fit_accounts : undefined,
+    noCampaign: sells ? noCampaign.data : undefined,
     dayReview: dayReview.data,
     attainment: attainment.data,
     inbound: inbound.data,
