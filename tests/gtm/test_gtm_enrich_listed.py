@@ -4,14 +4,12 @@ from __future__ import annotations
 import csv
 import uuid
 from datetime import datetime, timedelta
-from typing import Any
 
 import pytest
 
 from gtm.modules.enrichment import hooks, providers
 from gtm.modules.prospect_runs import batches
-from gtm.modules.prospects.models import ProspectRecord
-from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
+from gtm.modules.sourcing.models import StudioJobSlotRecord
 from gtm.tools import enrich_listed_contacts as tool
 from tests.gtm.factories import make_account, make_prospect
 
