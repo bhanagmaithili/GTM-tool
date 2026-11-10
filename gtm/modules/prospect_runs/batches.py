@@ -47,8 +47,8 @@ def lookups_without_phones(contact: Any) -> list[str]:
     return _missing({"email": contact.email, "email_status": contact.email_status, "linkedin_url": contact.linkedin_url}, phones=False)
 
 
-def queue(session: AsyncSession, slot: StudioJobSlotRecord, accounts: list[tuple[uuid.UUID, str]], now: datetime, *, job: str, limits: dict[str, Any] | None = None, only_contacts: list[str] | None = None, started_by: uuid.UUID | None = None) -> StudioRunRecord:
-    request = {"mode": BATCH, "migration_job": job, "accounts": [{"company_id": str(company_id), "mode": mode} for company_id, mode in accounts], "company_ids": [str(company_id) for company_id, _ in accounts], "limits": limits or {}, **({"only_contacts": only_contacts} if only_contacts else {})}
+def queue(session: AsyncSession, slot: StudioJobSlotRecord, accounts: list[tuple[uuid.UUID, str]], now: datetime, *, job: str, limits: dict[str, Any] | None = None, only_contacts: list[str] | None = None, started_by: uuid.UUID | None = None, wanted: dict[str, list[str]] | None = None) -> StudioRunRecord:
+    request = {"mode": BATCH, "migration_job": job, "accounts": [{"company_id": str(company_id), "mode": mode} for company_id, mode in accounts], "company_ids": [str(company_id) for company_id, _ in accounts], "limits": limits or {}, **({"only_contacts": only_contacts} if only_contacts else {}), **({"wanted": wanted, "with_phones": True} if wanted else {})}
     run = StudioRunRecord(id=uuid.uuid4(), job_slot=SLOT, workflow_id=slot.studio_id, status="queued", section="sales", is_test=False, started_by_id=started_by, queued_at=now, counts={}, skipped=[], request=request)
     session.add(run)
     return run
@@ -72,7 +72,13 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
         found["target_count"] = LARGE_TARGET if (company.employee_count or 0) >= LARGE_ACCOUNT else TARGET_COUNT
         if item["mode"] == ENRICH:
             # With contacts listed, Studio skips the search and only looks up what's missing (spec 29.1, 31.17). A fill searches, skipping existing_contacts.
-            found["contacts"] = [{**contact, "missing": missing} for contact in found["existing_contacts"] if (only is None or contact["contact_id"] in only) and (missing := _missing(contact, phones=only is None, serve=serve))]
+            # A listed run names what each person needs (the fields their next campaign step uses): only those are asked of Studio, and a phone only for Director and above.
+            wanted = request.get("wanted") or {}
+            found["contacts"] = [
+                {**contact, "missing": missing} for contact in found["existing_contacts"]
+                if (only is None or contact["contact_id"] in only)
+                and (missing := [field for field in _missing(contact, phones=only is None or bool(wanted), serve=serve) if not wanted or field in wanted.get(contact["contact_id"], [])])
+            ]  # fmt: skip
             if not found["contacts"]:
                 # Nobody left to look up here (or MoltSets can't serve what's missing), and an empty list would have Studio search the account instead.
                 continue
