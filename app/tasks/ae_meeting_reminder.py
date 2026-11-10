@@ -10,12 +10,15 @@ Logic
 3. Keep only events that fall on tomorrow's IST date.
 4. For each event, match attendee email domains and event title against CRM
    companies (same 2-pass approach as calendar_sync.py).
-5. Apply filter:
-     INCLUDE  → company in CRM AND (deal stage == demo_scheduled OR no deal at all)
-     SKIP     → company in CRM AND deal exists at any other stage
-     SKIP     → company not found in CRM
-6. Get the AE name from the first attendee whose email ends in @beacon.li
-   (falls back to the organizer if no internal attendee is found).
+5. Apply the filter (``_decide``, every line carries its reason into the send log):
+     SKIP     → no outside attendee (internal only), or only vendor/advisor attendees
+     SKIP     → three or more outside companies (a board review, a webinar)
+     SKIP     → matched on the event title alone, or the account is a vendor/advisor
+     SKIP     → not a prospect account (not a fit, DND, or never worked by anyone)
+     INCLUDE  → prospect account AND (deal stage == demo_scheduled OR no deal at all)
+     SKIP     → deal exists at any other stage
+6. The AE is the account's or the deal's owner, never whoever attended. With no
+   owner the line says "No AE set" and John gets a bell to fix it.
 7. Build one combined message and POST to the rule's Google Chat space.
 
 Message format
@@ -52,6 +55,7 @@ from sqlalchemy.orm import sessionmaker
 from app.celery_app import celery_app
 from app.config import settings
 from app.services.zippy_tagging import BEACON_SENDING_DOMAINS
+from app.services.link_resolver import is_multi_party_event
 from gtm.platform.domains import is_test_prospect
 
 logger = logging.getLogger(__name__)
@@ -87,48 +91,51 @@ def _is_internal(email: str) -> bool:
     return not is_test_prospect(email) and _domain_from_email(email) in BEACON_SENDING_DOMAINS
 
 
-async def _get_ae_name(
-    session: AsyncSession,
-    attendee_emails: list[str],
-    organizer_email: str,
-    assigned_to_id=None,
-) -> str:
-    """Return the AE's first name.
+async def _get_ae_name(session: AsyncSession, assigned_to_id=None) -> str | None:
+    """The owner's first name: the account's AE, else the deal's. None when nobody owns it.
 
-    Priority:
-    1. Deal's assigned_to user (most reliable — set by the team in CRM)
-    2. First @beacon.li attendee found in the Users table
-    3. Organizer if @beacon.li
-    4. Fallback "AE"
+    It used to fall back to the first Beacon attendee, then the organizer, then the word "AE": a meeting
+    John merely attended named John as the AE of Treelife, our own legal firm. Whoever attended is not the owner.
     """
     from app.models.user import User  # local import to avoid circular
 
-    # 1. Use deal's assigned AE if available
-    if assigned_to_id:
-        user = (
-            await session.execute(select(User).where(User.id == assigned_to_id))
-        ).scalar_one_or_none()
-        if user:
-            return user.name.split()[0] if user.name else user.email
+    if not assigned_to_id:
+        return None
+    user = (await session.execute(select(User).where(User.id == assigned_to_id))).scalar_one_or_none()
+    if user is None:
+        return None
+    return user.name.split()[0] if user.name else user.email
 
-    # 2. First @beacon.li attendee
-    for email in attendee_emails:
-        if _is_internal(email):
-            user = (
-                await session.execute(select(User).where(User.email == email))
-            ).scalar_one_or_none()
-            if user:
-                return user.name.split()[0] if user.name else user.email
 
-    # 3. Fallback to organizer
-    if _is_internal(organizer_email):
-        user = (
-            await session.execute(select(User).where(User.email == organizer_email))
-        ).scalar_one_or_none()
-        if user:
-            return user.name.split()[0] if user.name else user.email
+def _norm_domain(value: str | None) -> str:
+    domain = (value or "").strip().lower()
+    return domain[4:] if domain.startswith("www.") else domain
 
-    return "AE"
+
+async def _vendor_domains(session: AsyncSession) -> frozenset[str]:
+    """Our own vendors, lawyers and advisors (Settings): never an account, whatever the CRM holds."""
+    from app.models.settings import WorkspaceSettings
+
+    row = (await session.execute(select(WorkspaceSettings).where(WorkspaceSettings.id == 1))).scalar_one_or_none()
+    listed = row.vendor_domains if row is not None and isinstance(row.vendor_domains, list) else []
+    return frozenset(d for d in (_norm_domain(str(x)) for x in listed) if d)
+
+
+def _company_domains(company) -> set[str]:
+    own = {_norm_domain(company.domain)}
+    own.update(_norm_domain(str(d)) for d in (company.additional_domains or []) if isinstance(d, str))
+    own.discard("")
+    return own
+
+
+def _is_prospect_account(company) -> bool:
+    """A real prospect: not parked as a bad fit, and somebody has worked it (a status, an owner, or the sourcing list it came from)."""
+    from app.models.company import INACTIVE_ACCOUNT_STATUSES
+
+    status = (company.account_status or "").strip().lower()
+    if status in INACTIVE_ACCOUNT_STATUSES:
+        return False
+    return bool(status or company.assigned_to_id or company.sdr_id or company.sourcing_batch_id)
 
 
 async def _match_company(
@@ -254,6 +261,62 @@ async def _get_deal_stage_for_company(
     return None, None
 
 
+def _outside_domains(attendee_emails: list[str], vendors: frozenset[str]) -> tuple[bool, set[str], bool]:
+    """(any outside attendee, outside company domains without vendors, any vendor among them)."""
+    outside = [e for e in attendee_emails if e and not _is_internal(e)]
+    domains = {_domain_from_email(e) for e in outside}
+    vendor_seen = bool(domains & vendors)
+    companies = {d for d in domains if d and d not in FREE_EMAIL_PROVIDERS and d not in vendors}
+    return bool(outside), companies, vendor_seen
+
+
+def _decide(*, has_outside: bool, vendor_seen: bool, domains: set[str], company, how: str | None, deal_stage: str | None, vendors: frozenset[str]) -> tuple[bool, str]:
+    """Whether the meeting is an account meeting worth the post, and the reason either way."""
+    if not has_outside:
+        return False, "internal only: no outside attendee"
+    if not domains:
+        return False, "only vendor or advisor attendees" if vendor_seen else "no outside company among the attendees"
+    if is_multi_party_event(sorted(domains)):
+        return False, f"multi-party event: {len(domains)} outside companies"
+    if company is None:
+        return False, "no account matches the attendees' domains"
+    if how != "domain":
+        return False, f"matched {company.name} on the event title only, not by an attendee's domain"
+    if _company_domains(company) & vendors:
+        return False, f"{company.name} is on the vendor and advisor list"
+    if not _is_prospect_account(company):
+        return False, f"{company.name} is not a prospect account (not a fit, DND, or nobody has worked it)"
+    if deal_stage is None:
+        return True, "prospect account with no deal yet"
+    if deal_stage == _INCLUDE_STAGE:
+        return True, "deal at demo_scheduled"
+    return False, f"deal is at {deal_stage}"
+
+
+async def _tell_john_no_owner(session: AsyncSession, found: list[tuple]) -> None:
+    """A bell to John for each account in tomorrow's post that has no AE, once a day each, so the owner is set before the meeting."""
+    if not found:
+        return
+    from gtm.modules.dealcycle import store, tell
+    from gtm.platform.identity import UserRecord
+    from gtm.platform.types import utc_now_naive
+
+    settings = await store.settings_of(session)
+    if not settings.john_email:
+        return
+    john = await session.scalar(select(UserRecord).where(UserRecord.email == settings.john_email).limit(1))
+    if john is None:
+        return
+    now = utc_now_naive()
+    for company_id, name, day in found:
+        await tell.bell(
+            session, john.id, "meeting_no_ae", f"No AE set for {name}",
+            f"{name} has a meeting on {day:%d %B}, in tomorrow's account meetings post, and nobody is set as its AE. Set the account's owner.",
+            None, now, dedupe=f"no-ae-post:{company_id}:{day.isoformat()}",
+        )
+    await session.commit()
+
+
 def _chat_space_id(webhook_url: str) -> str:
     """The space id in https://chat.googleapis.com/v1/spaces/<id>/messages?..."""
     match = re.search(r"/spaces/([^/?#]+)", webhook_url or "")
@@ -291,14 +354,14 @@ async def _configured_webhook(engine) -> str | None:
         return await demos_webhook(session)
 
 
-async def _log_digest(engine, webhook_url: str, text: str, status: str, error: str | None = None) -> None:
+async def _log_digest(engine, webhook_url: str, text: str, status: str, error: str | None = None, decisions: list[str] | None = None) -> None:
     """Into the send log, as every other notification is. A log that fails doesn't undo the post."""
     from gtm.modules.notifications.delivery import log_demos
 
     SessionLocal = sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
     try:
         async with SessionLocal() as session:
-            await log_demos(session, text, status, error)
+            await log_demos(session, text, status, error, decisions)
     except Exception:
         logger.exception("ae_meeting_reminder: couldn't log the digest")
 
@@ -383,54 +446,51 @@ async def _send_with_engine(engine, webhook_url: str) -> dict:
 
     # ── match events to CRM and build meeting list ───────────────────────────
     meeting_lines: list[str] = []
+    decisions: list[str] = []
+    no_owner: list[tuple] = []
 
     async with SessionLocal() as session:
         # A customer's repeating call or what a rep ignored isn't worth a reminder. The sync saves events as gcal:{id}.
         from gtm.modules.meetings.work import hidden_source_ids
 
         hidden = await hidden_source_ids(session, [f"gcal:{ev.event_id}" for ev in tomorrow_events])
+        vendors = await _vendor_domains(session)
         for ev in tomorrow_events:
             if f"gcal:{ev.event_id}" in hidden:
                 continue
-            company = await _match_company(session, ev.attendee_emails, ev.title)
-            if not company:
-                logger.debug("ae_meeting_reminder: no CRM match for event '%s'", ev.title)
-                continue
-
-            deal_stage, deal_assigned_to_id = await _get_deal_stage_for_company(session, company.id)
-
-            if deal_stage is None:
-                # Company in CRM but no deal yet — include ("slipped through")
-                include = True
-            elif deal_stage == _INCLUDE_STAGE:
-                # demo_scheduled — include
-                include = True
-            else:
-                # Any other stage — skip
-                logger.debug(
-                    "ae_meeting_reminder: skipping '%s' — deal stage '%s'",
-                    company.name,
-                    deal_stage,
-                )
-                include = False
-
-            if not include:
-                continue
-
-            # Prefer company's assigned AE (set in Account Sourcing),
-            # fall back to deal's assigned AE, then meeting attendees.
-            ae_assigned_id = company.assigned_to_id or deal_assigned_to_id
-            ae_name = await _get_ae_name(
-                session, ev.attendee_emails, ev.organizer_email,
-                assigned_to_id=ae_assigned_id,
+            has_outside, domains, vendor_seen = _outside_domains(ev.attendee_emails, vendors)
+            company, how = None, None
+            if domains and not is_multi_party_event(sorted(domains)):
+                keep = [e for e in ev.attendee_emails if _domain_from_email(e) not in vendors]
+                company = await _match_company(session, keep, "")
+                how = "domain" if company is not None else None
+                if company is None:
+                    company = await _match_company(session, [], ev.title)
+                    how = "title" if company is not None else None
+            deal_stage, deal_assigned_to_id = (await _get_deal_stage_for_company(session, company.id)) if company is not None else (None, None)
+            include, reason = _decide(
+                has_outside=has_outside, vendor_seen=vendor_seen, domains=domains, company=company, how=how,
+                deal_stage=deal_stage, vendors=vendors,
             )
+            label = (company.name if company is not None else None) or ev.title or "(untitled)"
+            decisions.append(f"{'posted' if include else 'skipped'}: {label}: {reason}")
+            if not include:
+                logger.info("ae_meeting_reminder: skipped %r: %s", label, reason)
+                continue
+
+            # The account's AE, else the deal's. Never whoever attended: nobody set means the post says so and John is told.
+            ae_name = await _get_ae_name(session, company.assigned_to_id or deal_assigned_to_id)
             time_ist = ev.start_dt.astimezone(IST).strftime("%-I:%M %p")
+            if ae_name is None:
+                no_owner.append((company.id, company.name, tomorrow_ist))
+                ae_name = "No AE set"
 
             meeting_lines.append(
                 f"Company Name: {company.name}\n"
                 f"Time: {time_ist}\n"
                 f"AE: {ae_name}"
             )
+        await _tell_john_no_owner(session, no_owner)
 
     if not meeting_lines:
         logger.info("ae_meeting_reminder: no includable meetings for tomorrow — nothing to send")
@@ -451,7 +511,7 @@ async def _send_with_engine(engine, webhook_url: str) -> dict:
     async with httpx.AsyncClient(timeout=15) as http:
         resp = await http.post(webhook_url, json={"text": message_text})
         resp.raise_for_status()
-    await _log_digest(engine, webhook_url, message_text, "sent")
+    await _log_digest(engine, webhook_url, message_text, "sent", decisions=decisions)
 
     logger.info(
         "ae_meeting_reminder: posted reminder with %d meeting(s) for %s",

@@ -220,6 +220,12 @@ class WorkspaceSettings(SQLModel, table=True):
             server_default='["beacon.li"]',
         ),
     )
+    # Our own vendors, lawyers and advisors (e.g. the legal firm). A meeting with only these is never an account meeting and
+    # a company on one of these domains is never posted as an account in the daily Chat digest.
+    vendor_domains: list[str] = Field(
+        default_factory=list,
+        sa_column=Column(JSON, nullable=False, server_default="[]"),
+    )
     # Set by the migration: meetings from before this keep what they had (gtm.modules.meetings.repo.judged_from).
     meetings_judged_from: Optional[datetime] = None
     prospect_funnel_config: dict = Field(

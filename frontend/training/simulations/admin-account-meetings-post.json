@@ -1,0 +1,29 @@
+{
+  "id": "admin-account-meetings-post",
+  "title": "Tomorrow's account meetings post",
+  "personas": ["ae", "sdr", "admin"],
+  "feature": "deal_cycle",
+  "spec_sections": ["10 Nov"],
+  "release": "v4.80-meetpost",
+  "version": "v4.80-meetpost",
+  "duration_min": 1,
+  "sandbox": "deal_keep_v1",
+  "routes": ["/deals"],
+  "summary": "The daily Chat post lists real prospect meetings with their own AE; vendors and internal meetings are left out.",
+  "learned": [
+    "What the daily account-meetings post lists",
+    "What No AE set means"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "text": "Tomorrow's Account Meetings in Chat now lists only meetings with a real prospect account. Our legal firm and other vendors, internal meetings and events with three or more companies are left out.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "The AE on each line is the account's or deal's own AE, not whoever was invited. If an account has no AE the line says No AE set and John gets a bell, so set the account's owner before the meeting.",
+      "action": "next"
+    }
+  ]
+}

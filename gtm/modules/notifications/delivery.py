@@ -75,11 +75,11 @@ async def demos_webhook(session: AsyncSession) -> str | None:
     return notification_settings.webhook_of(space)
 
 
-async def log_demos(session: AsyncSession, text: str, status: str, error: str | None = None) -> None:
+async def log_demos(session: AsyncSession, text: str, status: str, error: str | None = None, decisions: list[str] | None = None) -> None:
     rule = await session.scalar(select(NotificationRuleRecord).where(NotificationRuleRecord.key == DEMOS_RULE))
     now = utc_now_naive()
     session.add(_s(
-        id=uuid.uuid4(), rule_id=rule.id if rule else None, rule_name=rule.name if rule else "Demos tomorrow digest", event=DEMOS, channel="chat", chat_space_id=rule.chat_space_id if rule else None, recipients=[], body=text, payload={}, status=status, error=error,
+        id=uuid.uuid4(), rule_id=rule.id if rule else None, rule_name=rule.name if rule else "Demos tomorrow digest", event=DEMOS, channel="chat", chat_space_id=rule.chat_space_id if rule else None, recipients=[], body=text, payload={"why": decisions} if decisions else {}, status=status, error=error,
         sent_at=now if status == "sent" else None, created_at=now,
     ))  # fmt: skip
     await session.commit()
