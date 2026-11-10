@@ -1,0 +1,36 @@
+{
+  "id": "admin-waiting-menu",
+  "title": "Move someone waiting for room to another campaign",
+  "personas": [
+    "admin"
+  ],
+  "feature": "sequences",
+  "spec_sections": [
+    "10 Nov"
+  ],
+  "release": "v4.75-waiting",
+  "version": "v4.75-waiting",
+  "duration_min": 1,
+  "sandbox": "linkedin_verify_v1",
+  "routes": [
+    "/sequences"
+  ],
+  "summary": "People waiting for room on a campaign now have the three-dot menu, so you can take them out and add them to another campaign.",
+  "learned": [
+    "Where the menu is",
+    "How to move someone"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sequences",
+      "text": "Open a campaign and go to its People tab. Someone who is waiting for room now has the same three-dot menu as people who are running or paused.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "Choose Take out of the sequence to remove them from this campaign, then add them to another campaign from their prospect page or the other campaign's People tab.",
+      "action": "next"
+    }
+  ]
+}
