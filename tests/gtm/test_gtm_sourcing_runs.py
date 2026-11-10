@@ -68,6 +68,19 @@ async def test_payload_follows_the_contract(db_session, studio):
     assert data["past_context"]["comeback.com"]["deals"][0]["stage"] == "COLD"
 
 
+async def test_with_the_lookup_switched_on_the_payload_carries_no_lists_and_the_gate_still_drops_known_companies(db_session, studio, monkeypatch):
+    from gtm.platform.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "studio_known_lists_by_lookup", True)
+    await make_account(db_session, name="Syndigo", domain="syndigo.com")
+
+    await run_through(db_session, studio, "M1", result=output([account("syndigo.com", "Syndigo"), account("acme.com", "Acme")]))
+
+    _, payload = studio.started[0]
+    assert "known_domains" not in payload and "known_company_names" not in payload and payload["motion"] == "M1"
+    assert [row.domain for row in await rows(db_session)] == ["acme.com"]
+
+
 async def test_results_reach_the_queue_through_the_gate(db_session, studio):
     existing = await make_account(db_session, name="Syndigo", domain="syndigo.com")
     await make_account(db_session, name="Clarivate", domain="clarivate.com")

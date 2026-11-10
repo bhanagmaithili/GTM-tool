@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
 
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
@@ -89,6 +89,15 @@ class SkipList:
 
 
 @dataclass(frozen=True)
+class Candidates:
+    """What a lookup asks about: root domains, normalized names and the names as written (lower-case), for a build that reads only what could match."""
+
+    domains: frozenset[str]
+    names: frozenset[str]
+    written: frozenset[str]
+
+
+@dataclass(frozen=True)
 class _DealState:
     """A deal's hold on its company. ``until`` None means it holds for as long as the deal stays as it is."""
 
@@ -131,7 +140,9 @@ def _queue_hold(row: SourcingAccountRecord, today: date) -> bool:
     return not (row.status == "ignored" and row.review_after is not None and row.review_after <= today)
 
 
-async def build(session: AsyncSession, today: date) -> SkipList:
+async def build(session: AsyncSession, today: date, only: Candidates | None = None) -> SkipList:
+    """The skip list. With ``only``, the same rules over just the records that could match those candidates: the company table's narrow columns are read
+    whole, but deals, queue rows and ruled-out rows only for the companies, domains and names asked about, so a lookup costs the same as the CRM grows."""
     settings_row = await load_settings(session)
     windows = windows_of(settings_row)
     pipeline = await deal_stages.load(session)
@@ -145,9 +156,22 @@ async def build(session: AsyncSession, today: date) -> SkipList:
             )
         )
     ).all()
-    deals = list((await session.scalars(select(DealRecord).where(DealRecord.deleted_at.is_(None)))).all())
-    rows = list((await session.scalars(select(SourcingAccountRecord).where(SourcingAccountRecord.is_test.is_(False)))).all())
-    others = list((await session.scalars(select(SourcingOtherRecord))).all())
+    if only is not None:
+        companies = [company for company in companies if set(_company_domains(company)) & only.domains or normalize_name(company.name) in only.names]
+    matched_ids = [company.id for company in companies]
+    deal_query = select(DealRecord).where(DealRecord.deleted_at.is_(None))
+    row_query = select(SourcingAccountRecord).where(SourcingAccountRecord.is_test.is_(False))
+    other_query = select(SourcingOtherRecord)
+    if only is not None:
+        # A deal with no company is matched by the name in its title, which only Python can normalize: those are few.
+        deal_query = deal_query.where(or_(DealRecord.company_id.in_(matched_ids), DealRecord.company_id.is_(None)))
+        row_query = row_query.where(or_(SourcingAccountRecord.domain.in_(list(only.domains)), SourcingAccountRecord.company_id.in_(matched_ids), func.lower(SourcingAccountRecord.company_name).in_(list(only.written))))
+        other_query = other_query.where(or_(SourcingOtherRecord.domain.in_(list(only.domains)), func.lower(SourcingOtherRecord.company_name).in_(list(only.written))))
+    deals = list((await session.scalars(deal_query)).all())
+    rows = list((await session.scalars(row_query)).all())
+    others = list((await session.scalars(other_query)).all())
+    if only is not None:
+        deals = [deal for deal in deals if deal.company_id in matched_ids or deal_company_name(deal.name) in only.names]
 
     deals_by_company: dict[uuid.UUID, list[DealRecord]] = {}
     for deal in deals:
@@ -230,3 +254,38 @@ def entries_for_api(skip: SkipList) -> list[dict[str, Any]]:
         {"domain": entry.domain, "status": entry.status, "reason": entry.reason, "status_date": entry.status_date, "review_after": entry.review_after}
         for _, entry in sorted(skip.entries.items())
     ]
+
+
+def candidates_from(items: list[tuple[str, str]]) -> Candidates:
+    """From (domain, name) pairs as the caller wrote them."""
+    return Candidates(
+        domains=frozenset(domain for domain in (root_domain(raw) for raw, _ in items) if domain),
+        names=frozenset(norm for norm in (normalize_name(name) for _, name in items) if norm),
+        written=frozenset(name.strip().lower() for _, name in items if name.strip()),
+    )
+
+
+def verdict_for(skip: SkipList, domain_value: str, name_value: str) -> dict[str, Any]:
+    """What the gate and the skip list say about one candidate, in the order the gate decides: a returning company first, then a held domain, then a held name."""
+    domain, written = root_domain(domain_value), name_value.strip()
+    norm = normalize_name(written)
+    answer: dict[str, Any] = {"domain": domain or None, "name": written or None, "known": False, "returning": False, "match": None, "status": None, "reason": None, "review_after": None, "company_id": None, "matched_name": None}
+    if not domain and not norm:
+        return {**answer, "invalid": True}
+    by_domain = skip.crm_domains.get(domain) if domain else None
+    back = skip.returning_domains.get(domain) if domain else None
+    if by_domain is None and back is None and norm:
+        back = skip.returning_names.get(norm)
+    if back is not None:
+        return {**answer, "returning": True, "company_id": str(back.company_id), "matched_name": back.name, "status": "returning", "reason": "Its holds have expired; research may look again", "match": "domain" if domain in skip.returning_domains else "name"}
+    if by_domain is not None:
+        return {**answer, "known": True, "match": "domain", "status": by_domain.status, "reason": by_domain.reason, "review_after": by_domain.review_after, "company_id": str(by_domain.company_id) if by_domain.company_id else None, "matched_name": by_domain.name}
+    entry = skip.entries.get(domain) if domain else None
+    if entry is not None:
+        return {**answer, "known": True, "match": "domain", "status": entry.status, "reason": entry.reason, "review_after": entry.review_after}
+    by_name = skip.crm_names.get(norm) if norm else None
+    if by_name is not None:
+        return {**answer, "known": True, "match": "name", "status": by_name.status, "reason": by_name.reason, "review_after": by_name.review_after, "company_id": str(by_name.company_id) if by_name.company_id else None, "matched_name": by_name.name}
+    if norm and norm in {normalize_name(name) for name in skip.known_names}:
+        return {**answer, "known": True, "match": "name", "status": "other", "reason": "Already in a sourcing queue or ruled out by an earlier run"}
+    return answer

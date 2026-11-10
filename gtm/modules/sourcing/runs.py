@@ -127,8 +127,7 @@ async def build_payload(session: AsyncSession, run: StudioRunRecord, today: date
         "max_researched": run.max_researched,
         "max_rounds": run.max_rounds,
         "sources": ",".join(motion_settings.get("sources") or []),
-        "known_domains": skip.domains,
-        "known_company_names": skip.company_names,
+        **({} if get_settings().studio_known_lists_by_lookup else {"known_domains": skip.domains, "known_company_names": skip.company_names}),
         "mock_run": run.is_test,
         # The spec doesn't define category_map yet; Studio gets the key so its template resolves.
         "data": json.dumps({"past_context": _past_context_payload(skip, contexts), "category_map": []}, default=str),
