@@ -18,6 +18,7 @@ describe("what the queue counts", () => {
     expect(itemsIn(item("backlog", { unassigned: 9, thin: 2 }))).toBe(9);
     expect(itemsIn(item("to_fix", { key: "k", title: "t", to: "/x", action: "Fix", count: 23 }))).toBe(23);
     expect(itemsIn(item("to_fix", { key: "k", title: "t", to: "/x", action: "Fix" }))).toBe(1);
+    expect(itemsIn(item("no_campaign", { workspace: "sales", none_yet: 30, not_enrolled: 7 }))).toBe(37);
     expect(itemsIn(item("task", {}))).toBe(1);
     expect(itemsIn(item("fit_account", { company_id: "c" }))).toBe(1);
     const closeDates = Array.from({ length: 6 }, (_, at) => item("close_date", { id: at }, { groupKey: "close_dates" }));

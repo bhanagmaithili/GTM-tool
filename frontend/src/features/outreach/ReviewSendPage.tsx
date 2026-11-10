@@ -205,7 +205,7 @@ export default function ReviewSendPage() {
           ) : null
         }
       />
-      <div className="flex flex-col gap-5 overflow-y-auto px-4 pt-4 pb-24 md:px-6">
+      <div className="flex flex-col gap-5 px-4 pt-4 pb-24 md:px-6">
         <span data-tour="review-tabs">
           <Segmented label="Which drafts" value={tab} onChange={setTab} options={[{ value: "prospecting", label: "Prospecting" }, { value: "cycle", label: cycleLabel(cycleCount.data?.count ?? 0, cycleCount.data?.to_acknowledge ?? 0) }]} />
         </span>

@@ -80,6 +80,19 @@ describe("SectionNav", () => {
     expect(screen.getByRole("link", { name: /Gamma/ })).not.toHaveAttribute("aria-current");
   });
 
+  it("highlights the place being read, not one that is beside it and already above the bar", () => {
+    // Plan sits in a side column: it began above the bar and is still tall enough to be under it. Beta, the long list in the middle, began later and is the one in view.
+    const tops: Record<string, number> = { a: -900, c: -300, d: -600 };
+    const bottoms: Record<string, number> = { a: -800, c: 600, d: 400 };
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      const top = tops[this.id] ?? 0;
+      return { top, bottom: this.tagName === "NAV" ? 40 : bottoms[this.id] ?? top + 100, left: 0, right: 0, width: 0, height: 0, x: 0, y: top, toJSON: () => ({}) };
+    });
+    page(THREE);
+    expect(screen.getByRole("link", { name: /Gamma/ })).toHaveAttribute("aria-current", "true");
+    expect(screen.getByRole("link", { name: /Plan/ })).not.toHaveAttribute("aria-current");
+  });
+
   it("scrolls sideways in one row instead of wrapping", () => {
     page(THREE);
     const chips = screen.getAllByRole("link")[0].parentElement!;

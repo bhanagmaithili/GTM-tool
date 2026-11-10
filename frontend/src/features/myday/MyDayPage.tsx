@@ -148,7 +148,7 @@ export function MyDayPage() {
         engage: engaging,
         verbs,
         queueTab,
-        toFix: listed.filter((item) => item.kind === "to_fix" || item.kind === "fit_account").reduce((sum, item) => sum + itemsIn(item), 0),
+        toFix: listed.filter((item) => item.kind === "to_fix" || item.kind === "fit_account" || item.kind === "no_campaign").reduce((sum, item) => sum + itemsIn(item), 0),
         meetings: d?.meetings.length ?? 0,
         plan: Boolean(showPlan),
         sourcing: !showPlan && Boolean(data.reviewer),
@@ -161,7 +161,7 @@ export function MyDayPage() {
           setPicked({ tab: "do", at: Date.now() });
           // After the Do tab has been drawn.
           window.setTimeout(() => {
-            const row = document.querySelector<HTMLElement>('[data-queue-id^="to_fix:"], [data-queue-id^="fit_account:"]');
+            const row = document.querySelector<HTMLElement>('[data-queue-id^="to_fix:"], [data-queue-id^="fit_account:"], [data-queue-id^="no_campaign:"]');
             if (!row) return;
             row.style.scrollMarginTop = "3.5rem";
             row.scrollIntoView?.({ behavior: "smooth", block: "start" });

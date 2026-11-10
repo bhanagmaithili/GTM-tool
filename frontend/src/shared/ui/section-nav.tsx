@@ -37,10 +37,19 @@ export function SectionNav({ sections, label = "Sections on this page", classNam
     const find = () => {
       frame = 0;
       const line = (bar.current?.getBoundingClientRect().bottom ?? 0) + BAR_GAP;
+      // The place under the bar that began most recently. Not the last in the list: a side column's block sits beside the main one, so list order and page order differ.
       let current: string | null = null;
+      let best = -Infinity;
+      let spanning = false;
       for (const id of anchors) {
-        const top = document.getElementById(id)?.getBoundingClientRect().top;
-        if (top !== undefined && top <= line) current = id;
+        const box = document.getElementById(id)?.getBoundingClientRect();
+        if (!box || box.top > line) continue;
+        const under = box.bottom > line;
+        if ((under && !spanning) || (under === spanning && box.top > best)) {
+          current = id;
+          best = box.top;
+          spanning = under;
+        }
       }
       setActive(current ?? anchors[0] ?? null);
     };

@@ -18,6 +18,8 @@ export function itemsIn(item: QueueItem): number {
       return Math.max(item.source.unassigned, 0);
     case "to_fix":
       return Math.max(item.source.count ?? 1, 1);
+    case "no_campaign":
+      return Math.max(item.source.none_yet + item.source.not_enrolled, 1);
     default:
       return 1;
   }
