@@ -48,8 +48,8 @@ def lookups_without_phones(contact: Any) -> list[str]:
     return _missing({"email": contact.email, "email_status": contact.email_status, "linkedin_url": contact.linkedin_url}, phones=False)
 
 
-def queue(session: AsyncSession, slot: StudioJobSlotRecord, accounts: list[tuple[uuid.UUID, str]], now: datetime, *, job: str, limits: dict[str, Any] | None = None, only_contacts: list[str] | None = None, started_by: uuid.UUID | None = None, wanted: dict[str, list[str]] | None = None, phone_listed: list[str] | None = None) -> StudioRunRecord:
-    request = {"mode": BATCH, "migration_job": job, "accounts": [{"company_id": str(company_id), "mode": mode} for company_id, mode in accounts], "company_ids": [str(company_id) for company_id, _ in accounts], "limits": limits or {}, **({"only_contacts": only_contacts} if only_contacts else {}), **({"wanted": wanted, "with_phones": True} if wanted else {}), **({"phone_listed": phone_listed} if phone_listed else {})}
+def queue(session: AsyncSession, slot: StudioJobSlotRecord, accounts: list[tuple[uuid.UUID, str]], now: datetime, *, job: str, limits: dict[str, Any] | None = None, only_contacts: list[str] | None = None, started_by: uuid.UUID | None = None, wanted: dict[str, list[str]] | None = None, phone_listed: list[str] | None = None, no_studio_phone: list[str] | None = None) -> StudioRunRecord:
+    request = {"mode": BATCH, "migration_job": job, "accounts": [{"company_id": str(company_id), "mode": mode} for company_id, mode in accounts], "company_ids": [str(company_id) for company_id, _ in accounts], "limits": limits or {}, **({"only_contacts": only_contacts} if only_contacts else {}), **({"wanted": wanted, "with_phones": True} if wanted else {}), **({"phone_listed": phone_listed} if phone_listed else {}), **({"no_studio_phone": no_studio_phone} if no_studio_phone else {})}
     run = StudioRunRecord(id=uuid.uuid4(), job_slot=SLOT, workflow_id=slot.studio_id, status="queued", section="sales", is_test=False, started_by_id=started_by, queued_at=now, counts={}, skipped=[], request=request)
     session.add(run)
     return run
@@ -76,10 +76,11 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
             # A listed run names what each person needs (the fields their next campaign step uses): only those are asked of Studio, and a phone only for Director and above.
             wanted = request.get("wanted") or {}
             listed_phone = set(request.get("phone_listed") or [])
+            no_phone = set(request.get("no_studio_phone") or [])  # MoltSets has only so many phone tokens above the floor: these people's phones are left to Apollo
             found["contacts"] = [
                 {**contact, "missing": missing} for contact in found["existing_contacts"]
                 if (only is None or contact["contact_id"] in only)
-                and (missing := [field for field in _missing(contact, phones=only is None or bool(wanted), serve=serve, phone_listed=contact["contact_id"] in listed_phone) if not wanted or field in wanted.get(contact["contact_id"], [])])
+                and (missing := [field for field in _missing(contact, phones=only is None or bool(wanted), serve=serve, phone_listed=contact["contact_id"] in listed_phone) if (not wanted or field in wanted.get(contact["contact_id"], [])) and not (field == "phone" and contact["contact_id"] in no_phone)])
             ]  # fmt: skip
             if not found["contacts"]:
                 # Nobody left to look up here (or MoltSets can't serve what's missing), and an empty list would have Studio search the account instead.

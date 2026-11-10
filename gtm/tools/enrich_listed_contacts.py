@@ -28,12 +28,9 @@ import argparse
 import asyncio
 import csv
 import json
-import re
 import uuid
-import zipfile
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from html import unescape
 from typing import Any
 
 from sqlalchemy import func, select
@@ -50,21 +47,15 @@ from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sourcing.models import StudioRunRecord
 from gtm.modules.sourcing.vocabulary import ACTIVE_RUN_STATES
 from gtm.platform.db import get_engine, get_session_factory
+from gtm.tools.enrich_list_files import NEEDS, Entry, read_list  # noqa: F401  (the tests and callers use them from here)
 from gtm.platform.identity import UserRecord
 from gtm.platform.types import utc_now_naive
 
 JOB = "listed_enrich"
-NEEDS = "Needs (missing field the next step uses)"
 ASKED_LAST_30 = "Apollo asked in last 30 days"
 FIELD_OF = {"phone": "phone", "linkedin": "linkedin_url", "linkedin_url": "linkedin_url", "email": "email"}
 PRIOR_FIELDS = ("email", "linkedin_url", "phone", "phone_source", "phone_type", "email_verified", "email_status", "phone_status")
 RUN_WAIT, FILL_WAIT, POLL = timedelta(minutes=45), timedelta(minutes=30), 30
-
-
-@dataclass
-class Entry:
-    contact_id: uuid.UUID
-    needs: list[str] | None = None  # what the next step uses, from the sheet or the Data file; None for a plain id list
 
 
 @dataclass
@@ -83,75 +74,18 @@ class Row:
     company_id: uuid.UUID | None = None
     note: str = ""
     phone_listed: bool = False
-
-
-# --- reading the list -------------------------------------------------------------------------------------------------------
-
-
-def _xlsx_rows(path: str, sheet: str = "Main list") -> list[dict[str, str]]:
-    """The rows of one sheet as dicts by header, read without a spreadsheet library (the sheets are written with inline strings)."""
-    book = zipfile.ZipFile(path)
-    names = re.findall(r'<sheet [^>]*name="([^"]+)"[^>]*r:id="([^"]+)"', book.read("xl/workbook.xml").decode())
-    rels = dict(re.findall(r'<Relationship [^>]*Id="([^"]+)"[^>]*Target="([^"]+)"', book.read("xl/_rels/workbook.xml.rels").decode())) | {a: b for b, a in re.findall(r'<Relationship [^>]*Target="([^"]+)"[^>]*Id="([^"]+)"', book.read("xl/_rels/workbook.xml.rels").decode())}
-    target = next(rels[rid] for name, rid in names if unescape(name) == sheet)
-    shared = []
-    if "xl/sharedStrings.xml" in book.namelist():
-        shared = [unescape(re.sub(r"<[^>]+>", "", item)) for item in re.findall(r"<si>(.*?)</si>", book.read("xl/sharedStrings.xml").decode(), re.S)]
-    xml = book.read("xl/" + target.lstrip("/").removeprefix("xl/")).decode()
-
-    def column(ref: str) -> int:
-        number = 0
-        for char in re.match(r"[A-Z]+", ref).group(0):  # type: ignore[union-attr]
-            number = number * 26 + ord(char) - 64
-        return number - 1
-
-    rows = []
-    for row in re.findall(r"<row [^>]*>(.*?)</row>", xml, re.S):
-        cells: dict[int, str] = {}
-        for match in re.finditer(r'<c r="([A-Z]+\d+)"([^>]*?)(?:/>|>(.*?)</c>)', row, re.S):
-            body = match.group(3) or ""
-            inline = re.search(r"<t[^>]*>(.*?)</t>", body, re.S)
-            value = re.search(r"<v>(.*?)</v>", body, re.S)
-            text = unescape(inline.group(1)) if inline else (shared[int(value.group(1))] if value and 't="s"' in match.group(2) else unescape(value.group(1)) if value else "")
-            cells[column(match.group(1))] = text
-        rows.append(cells)
-    header = [rows[0].get(index, "") for index in range(max(rows[0]) + 1)]
-    return [{header[index]: row.get(index, "") for index in range(len(header))} for row in rows[1:]]
-
-
-def read_list(path: str) -> list[Entry]:
-    if path.lower().endswith(".json"):
-        # Data's snapshot: {"people": [{"contact_id", "field_needed": ["phone"], ...}]}. A snapshot: every person is checked again against the database before anything is asked.
-        with open(path) as handle:
-            people = json.load(handle)["people"]
-        return _dedupe(Entry(uuid.UUID(item["contact_id"]), [str(name) for name in item.get("field_needed") or []] or None) for item in people)
-    if path.lower().endswith(".xlsx"):
-        rows = _xlsx_rows(path)
-    elif path.lower().endswith(".csv"):
-        with open(path, newline="") as handle:
-            rows = list(csv.DictReader(handle))
-    else:
-        with open(path) as handle:
-            return _dedupe(Entry(uuid.UUID(line.strip())) for line in handle if line.strip())
-    wanted = [row for row in rows if not row.get("Bucket") or row.get("Bucket") == "Stuck now"]
-    return _dedupe(Entry(uuid.UUID(row["Contact id"].strip()), [(row.get(NEEDS) or "").strip()] if (row.get(NEEDS) or "").strip() else None) for row in wanted if (row.get("Contact id") or "").strip())
-
-
-def _dedupe(entries: Any) -> list[Entry]:
-    seen: dict[uuid.UUID, Entry] = {}
-    for entry in entries:
-        seen.setdefault(entry.contact_id, entry)
-    return list(seen.values())
+    no_studio_phone: bool = False
 
 
 # --- the plan ---------------------------------------------------------------------------------------------------------------
 
 
-async def plan(session: Any, entries: list[Entry], now: datetime, *, phone_for_listed: bool = False) -> list[Row]:
+async def plan(session: Any, entries: list[Entry], now: datetime, *, phone_for_listed: bool = False, phone_budget: int | None = None) -> list[Row]:
     """What each person would be asked for, of whom, and the most it could cost. Reads only."""
     settings = await providers.load_settings(session)
     serve = await providers.availability(session, now)
     out = []
+    phones_to_studio = 0
     for entry in entries:
         row = Row(entry)
         person = await session.get(ProspectRecord, entry.contact_id)
@@ -183,12 +117,40 @@ async def plan(session: Any, entries: list[Entry], now: datetime, *, phone_for_l
             out.append(row)
             continue
         row.studio = [field_ for field_ in row.wanted if providers.moltsets_first(settings.order, field_) and serve[field_]]
+        if "phone" in row.studio and phone_budget is not None:
+            # MoltSets can serve only as many phones as it has tokens above the floor: the first ones go to it, the rest to Apollo alone.
+            if phones_to_studio >= phone_budget:
+                row.studio.remove("phone")
+                row.no_studio_phone = True
+            else:
+                phones_to_studio += 1
         row.apollo = [field_ for field_ in row.wanted if providers.apollo_may_fill(settings.order, field_)]
         row.records = len(row.studio)
         row.credits = sum(providers.CREDITS[field_] for field_ in row.apollo)
         row.verdict = "asked"
         out.append(row)
     return out
+
+
+async def phone_budget(session: Any, now: datetime) -> int | None:
+    """How many more phones MoltSets can be asked for: its tokens above the floor, by the same count the Contact data providers card goes by. None when the count is unknown (too old to trust), which means it is asked."""
+    tokens = await providers.phone_tokens(session, now)
+    floor = (await providers.load_settings(session)).phone_token_floor
+    return None if tokens.value is None else max(0, tokens.value - floor)
+
+
+async def availability_lines(session: Any, now: datetime) -> list[str]:
+    """Exactly what decides whether Studio is asked, as the card shows it, so the plan and the card can be compared line by line."""
+    settings = await providers.load_settings(session)
+    tokens = await providers.phone_tokens(session, now)
+    serve = await providers.availability(session, now)
+    used = await guards.records_since(session, now - timedelta(hours=1))
+    blocked = {name: until for name, until in settings.blocked.items() if name in providers.FIELDS}
+    return [
+        f"MoltSets phone tokens: {tokens.value if tokens.value is not None else 'unknown'} (last count {tokens.last}, {tokens.source or 'none'}, at {tokens.at} UTC, {'too old to go by' if tokens.stale else 'current'}); floor {settings.phone_token_floor}; trusted for {settings.tokens_stale_hours} h.",
+        f"MoltSets records in the last hour: {used} of {settings.records_per_hour}. Switched off after an error: {blocked or 'nothing'}. Provider order: {settings.order}.",
+        f"Studio is asked for: {', '.join(name for name in providers.FIELDS if serve[name]) or 'nothing'} (the card's \"serving\"). Phone budget for MoltSets: {await phone_budget(session, now)}. Apollo switch: {'ON' if settings.apollo_fill_on else 'OFF'}.",
+    ]
 
 
 def chunks(rows: list[Row], size: int) -> list[list[Row]]:
@@ -205,11 +167,19 @@ def summary(rows: list[Row], size: int, settings: Any) -> list[str]:
         f"{len(rows)} people in the list; {len(asked)} would be asked, {len(rows) - len(asked)} not.",
         f"Studio (MoltSets): up to {records} records in {len(batches_)} batches of {size}; the hourly limit is {settings.records_per_hour}, so about {max(1, round(records / max(1, settings.records_per_hour) * 60))} minutes of limit.",
         f"Apollo: worst case {sum(row.credits for row in asked)} credits (1 an email, 5 a phone, LinkedIn 0), only for what Studio leaves blank and only after the identity check.",
-        f"Phone below Director, listed by Rakesh (--phone-for-listed): {sum(1 for row in asked if row.phone_listed)} people, worst case {sum(providers.CREDITS['phone'] for row in asked if row.phone_listed)} Apollo credits (included above).",
         "By field asked: " + ", ".join(f"{name} {sum(1 for row in asked if name in row.wanted)}" for name in ("phone", "linkedin_url", "email")),
-        f"Phone steps below Director and above: {sum(1 for row in rows if 'below Director' in row.note)} people. No phone is asked for them (the plan's rule); they stay without a phone, and the campaign's call step for them stays as it is until Rakesh decides (a rep can click Re-enrich, which does ask).",
+        _below_line(rows),
+        f"Phones: {sum(1 for row in asked if 'phone' in row.studio)} go to MoltSets first and {sum(1 for row in asked if 'phone' in row.wanted and 'phone' not in row.studio)} to Apollo alone (MoltSets tokens above the floor, or not served right now); Apollo covers whatever MoltSets leaves blank, so its worst case is for every phone.",
+        f"Phone below Director, listed by Rakesh (--phone-for-listed): {sum(1 for row in asked if row.phone_listed)} people, worst case {sum(providers.CREDITS['phone'] for row in asked if row.phone_listed)} Apollo credits (included above).",
         "Not asked: " + (", ".join(f"{count} {why}" for why, count in _counts(row.verdict for row in rows if row.verdict != "asked").items()) or "nobody"),
     ]
+
+
+def _below_line(rows: list[Row]) -> str:
+    left = sum(1 for row in rows if row.note.startswith("phone needed by the step"))
+    if not left:
+        return "Phone steps below Director: none are left out."
+    return f"Phone steps below Director and above, NOT asked: {left} people. They stay without a phone and their call step is untouched until Rakesh decides (a rep's Re-enrich click does ask); --phone-for-listed asks for them."
 
 
 def _counts(values: Any) -> dict[str, int]:
@@ -222,9 +192,9 @@ def _counts(values: Any) -> dict[str, int]:
 def write_plan(rows: list[Row], path: str) -> None:
     with open(path, "w", newline="") as handle:
         out = csv.writer(handle)
-        out.writerow(["contact_id", "name", "title", "account", "director_or_above", "step_needs", "wanted", "asked_of_studio", "apollo_may_fill", "worst_case_apollo_credits", "studio_records", "verdict", "phone_listed", "note"])
+        out.writerow(["contact_id", "name", "title", "account", "director_or_above", "step_needs", "wanted", "asked_of_studio", "apollo_may_fill", "worst_case_apollo_credits", "studio_records", "verdict", "phone_listed", "phone_to_apollo_alone", "note"])
         for row in rows:
-            out.writerow([row.entry.contact_id, row.name, row.title, row.account, int(row.director), " ".join(row.entry.needs or []), " ".join(row.wanted), " ".join(row.studio), " ".join(row.apollo), row.credits, row.records, row.verdict, int(row.phone_listed), row.note])
+            out.writerow([row.entry.contact_id, row.name, row.title, row.account, int(row.director), " ".join(row.entry.needs or []), " ".join(row.wanted), " ".join(row.studio), " ".join(row.apollo), row.credits, row.records, row.verdict, int(row.phone_listed), int(row.no_studio_phone), row.note])
 
 
 # --- running it -------------------------------------------------------------------------------------------------------------
@@ -278,8 +248,9 @@ async def apply(path: str, *, size: int, ceiling: int, started_by: str, journal:
         slot = await queueing.usable_slot(session)
         if slot is None:
             raise SystemExit("The prospecting slot isn't ready (switched off or no webhook).")
-        rows = await plan(session, entries, utc_now_naive(), phone_for_listed=phone_for_listed)
+        rows = await plan(session, entries, utc_now_naive(), phone_for_listed=phone_for_listed, phone_budget=await phone_budget(session, utc_now_naive()))
         todo = chunks(rows, size)
+        _journal(journal, {"event": "availability", "lines": await availability_lines(session, utc_now_naive())})
         _journal(journal, {"event": "start", "list": path, "people": len(entries), "batches": len(todo), "ceiling": ceiling, "by": started_by, "phone_for_listed": phone_for_listed})
         started = utc_now_naive()
         everyone = [row.entry.contact_id for row in rows]
@@ -305,7 +276,8 @@ async def apply(path: str, *, size: int, ceiling: int, started_by: str, journal:
             return 0
         # The snapshot is old: look at each person again now, and ask only those who still need something.
         async with get_session_factory()() as session:
-            again = await plan(session, [row.entry for row in batch], utc_now_naive(), phone_for_listed=phone_for_listed)
+            # MoltSets' phone tokens are counted again before every batch (the last batch's run reported its count): phones go to it while tokens stay above the floor, and to Apollo alone after.
+            again = await plan(session, [row.entry for row in batch], utc_now_naive(), phone_for_listed=phone_for_listed, phone_budget=await phone_budget(session, utc_now_naive()))
             batch = [row for row in again if row.verdict == "asked"]
             if not batch:
                 _journal(journal, {"event": "skipped", "batch": number, "why": "everyone in it was filled or changed since the snapshot"})
@@ -323,11 +295,11 @@ async def apply(path: str, *, size: int, ceiling: int, started_by: str, journal:
             run = batches.queue(
                 session, slot, [(company_id, batches.ENRICH) for company_id in accounts], now, job=JOB, started_by=user.id, only_contacts=[str(i) for i in ids],
                 limits={"exa_per_account": budgets["exa_per_account"], "moltsets_records_per_account": budgets["moltsets_records_per_account_stop"]}, wanted={str(row.entry.contact_id): row.wanted for row in batch},
-                phone_listed=[str(row.entry.contact_id) for row in batch if row.phone_listed],
+                phone_listed=[str(row.entry.contact_id) for row in batch if row.phone_listed], no_studio_phone=[str(row.entry.contact_id) for row in batch if row.no_studio_phone],
             )  # fmt: skip
             run_id = run.id
             await session.commit()
-        _journal(journal, {"event": "queued", "batch": number, "run": str(run_id), "people": len(ids), "accounts": len(accounts), "worst_case_credits": worst})
+        _journal(journal, {"event": "queued", "batch": number, "run": str(run_id), "people": len(ids), "accounts": len(accounts), "worst_case_credits": worst, "phones_to_studio": sum(1 for row in batch if "phone" in row.studio), "phones_to_apollo_alone": sum(1 for row in batch if row.no_studio_phone)})
         deadline = utc_now_naive() + RUN_WAIT
         while True:
             await asyncio.sleep(POLL)
@@ -357,9 +329,12 @@ async def apply(path: str, *, size: int, ceiling: int, started_by: str, journal:
 async def show(path: str, size: int, plan_csv: str | None, phone_for_listed: bool = False) -> None:
     entries = read_list(path)
     async with get_session_factory()() as session:
-        rows = await plan(session, entries, utc_now_naive(), phone_for_listed=phone_for_listed)
+        now = utc_now_naive()
+        rows = await plan(session, entries, now, phone_for_listed=phone_for_listed, phone_budget=await phone_budget(session, now))
         settings = await providers.load_settings(session)
         switch = settings.apollo_fill_on
+        header = await availability_lines(session, now)
+    print("\n".join(header))
     print("\n".join(summary(rows, size, settings)))
     print(f"Apollo switch: {'ON' if switch else 'OFF (turn it on before --apply)'}")
     if plan_csv:

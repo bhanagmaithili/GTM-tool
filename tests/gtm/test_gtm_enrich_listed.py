@@ -123,7 +123,7 @@ async def test_data_snapshot_json_is_read_and_the_below_director_phone_people_ar
     assert [(e.contact_id, e.needs) for e in entries][:2] == [(found["vp_phone"], ["phone"]), (found["junior_phone"], ["phone"])]
     rows = await tool.plan(db_session, entries, NOW)
     lines = tool.summary(rows, 25, await providers.load_settings(db_session))
-    assert any(line.startswith("Phone steps below Director and above: 1 people") for line in lines)
+    assert any(line.startswith("Phone steps below Director and above, NOT asked: 1 people") for line in lines)
 
 
 async def test_the_undo_puts_back_only_what_a_provider_wrote_and_leaves_a_persons_own_change(db_session, tmp_path, monkeypatch):
@@ -213,3 +213,56 @@ async def test_with_the_option_a_listed_person_below_director_is_asked_for_a_pho
         await hooks.after_run(db_session, run, NOW)
     assert marked.counts[hooks.KEY]["people"][str(found["junior_phone"])] == ["email", "phone"]
     assert plain.counts[hooks.KEY]["people"][str(found["junior_phone"])] == ["email"]
+
+
+async def test_phones_go_to_moltsets_while_its_tokens_stay_above_the_floor_and_the_rest_to_apollo_alone(db_session):
+    found = await people(db_session)
+    company = (await tool.plan(db_session, [tool.Entry(found["vp_phone"])], NOW))[0].company_id
+    more = [await make_prospect(db_session, company, first_name=f"Pat{i}", last_name="Dir", title="VP of Customer Success", email="x%d@acme.com" % i, linkedin_url="https://www.linkedin.com/in/p%d" % i, phone=None, prospect_status="ready", do_not_contact=False) for i in range(3)]
+    await db_session.commit()
+    entries = [tool.Entry(person, ["phone"]) for person in [found["vp_phone"], *more]]
+
+    unlimited = await tool.plan(db_session, entries, NOW)
+    assert all("phone" in row.studio for row in unlimited)  # no count, or plenty: all asked of MoltSets first
+    rows = await tool.plan(db_session, entries, NOW, phone_budget=2)
+    assert [("phone" in row.studio, row.no_studio_phone) for row in rows] == [(True, False), (True, False), (False, True), (False, True)]
+    assert all("phone" in row.apollo for row in rows) and sum(row.credits for row in rows) >= 20  # Apollo's worst case still covers every phone
+    lines = tool.summary(rows, 25, await providers.load_settings(db_session))
+    assert any("Phones: 2 go to MoltSets first and 2 to Apollo alone" in line for line in lines)
+
+    # The budget is the tokens above the floor, by the same count the card goes by.
+    await providers.save_settings(db_session, providers.DEFAULT_ORDER, 10, 1000, [], None, NOW, tokens_now=12)
+    assert await tool.phone_budget(db_session, NOW + timedelta(minutes=1)) == 2
+    await providers.save_settings(db_session, providers.DEFAULT_ORDER, 10, 1000, [], None, NOW + timedelta(minutes=2), tokens_now=9)
+    assert await tool.phone_budget(db_session, NOW + timedelta(minutes=3)) == 0  # at or below the floor: nothing more is asked of MoltSets
+    assert await tool.phone_budget(db_session, NOW + timedelta(days=3)) is None  # too old to trust: unknown, so it is asked
+
+
+async def test_a_batch_leaves_the_phones_beyond_the_budget_to_apollo_and_apollo_still_fills_them(db_session):
+    found = await people(db_session)
+    slot = await db_session.get(StudioJobSlotRecord, "prospecting")
+    entries = [tool.Entry(found["vp_phone"], ["phone"])]
+    row = (await tool.plan(db_session, entries, NOW, phone_budget=0))[0]
+    assert row.no_studio_phone and row.apollo == ["email", "phone"] and row.wanted == ["email", "phone"]
+    run = batches.queue(db_session, slot, [(row.company_id, batches.ENRICH)], NOW, job="listed_enrich", only_contacts=[str(found["vp_phone"])], wanted={str(found["vp_phone"]): row.wanted}, no_studio_phone=[str(found["vp_phone"])])
+    await db_session.commit()
+    sent = {item["contact_id"]: item["missing"] for item in (await batches.build(db_session, run, NOW))["accounts"][0]["contacts"]}
+    assert sent[str(found["vp_phone"])] == ["email"]  # the phone is not asked of Studio
+    await providers.save_settings(db_session, providers.DEFAULT_ORDER, 10, 1000, [], None, NOW, apollo_fill_on=True)
+    run.status, run.ended_at = "succeeded", NOW
+    await hooks.after_run(db_session, run, NOW)
+    assert run.counts[hooks.KEY]["people"][str(found["vp_phone"])] == ["email", "phone"]  # but Apollo is noted for it
+
+
+async def test_the_plan_says_what_decides_whether_studio_is_asked_and_the_listed_group_is_not_called_unasked(db_session):
+    found = await people(db_session)
+    await providers.save_settings(db_session, providers.DEFAULT_ORDER, 10, 1000, [], None, NOW, tokens_now=92)
+    lines = await tool.availability_lines(db_session, NOW + timedelta(minutes=1))
+    text = "\n".join(lines)
+    assert "phone tokens: 92" in text and "admin" in text and "floor 10" in text and "Studio is asked for: phone, email, linkedin_url" in text and "Phone budget for MoltSets: 82" in text
+    entries = [tool.Entry(found["junior_phone"], ["phone"])]
+    with_option = tool.summary(await tool.plan(db_session, entries, NOW, phone_for_listed=True), 25, await providers.load_settings(db_session))
+    assert not any("NOT asked" in line for line in with_option) and not any("No phone is asked" in line for line in with_option)
+    assert any("listed by Rakesh (--phone-for-listed): 1 people" in line for line in with_option)
+    without = tool.summary(await tool.plan(db_session, entries, NOW), 25, await providers.load_settings(db_session))
+    assert any("NOT asked: 1 people" in line for line in without)
