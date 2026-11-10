@@ -1,7 +1,7 @@
 """The deal alerts rule: off, and a dry run when it is switched on.
 
-Revision ID: 381
-Revises: 380
+Revision ID: 382
+Revises: 381
 Create Date: 2026-11-10
 
 One notification rule, ``deal_alerts``, to the AE daily briefing space at 07:00 Pacific. It is seeded OFF with Dry run on, so nothing posts at deploy: switching the
@@ -13,8 +13,8 @@ import uuid
 import sqlalchemy as sa
 from alembic import op
 
-revision = "381"
-down_revision = "380"
+revision = "382"
+down_revision = "381"
 branch_labels = None
 depends_on = None
 
