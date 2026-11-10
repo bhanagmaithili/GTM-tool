@@ -93,6 +93,20 @@ describe("SectionNav", () => {
     expect(screen.getByRole("link", { name: /Plan/ })).not.toHaveAttribute("aria-current");
   });
 
+  it("lights the last section while it is still low on a tall screen, before it could reach the bar", () => {
+    // 1000px-high window: Gamma began at 300, well under the bar but within a third of the way down, so it is the one being read. Plan is further down and not yet.
+    const tops: Record<string, number> = { a: -700, c: 300, d: 900 };
+    vi.spyOn(window, "innerHeight", "get").mockReturnValue(1000);
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      const top = tops[this.id] ?? 0;
+      return { top, bottom: this.tagName === "NAV" ? 40 : top + 400, left: 0, right: 0, width: 0, height: 0, x: 0, y: top, toJSON: () => ({}) };
+    });
+    page(THREE);
+    expect(screen.getByRole("link", { name: /Gamma/ })).toHaveAttribute("aria-current", "true");
+    expect(screen.getByRole("link", { name: /Alpha/ })).not.toHaveAttribute("aria-current");
+    expect(screen.getByRole("link", { name: /Plan/ })).not.toHaveAttribute("aria-current");
+  });
+
   it("scrolls sideways in one row instead of wrapping", () => {
     page(THREE);
     const chips = screen.getAllByRole("link")[0].parentElement!;

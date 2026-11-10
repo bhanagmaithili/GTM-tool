@@ -21,6 +21,8 @@ export interface NavSection {
 /** Put on whatever a chip jumps to, so the bar doesn't hide its title. */
 export const NAV_TARGET = "scroll-mt-14";
 
+/** A section counts as the one being read once its top is this far down the visible page (a share of the window, at least a little below the bar). On a tall screen a short last section can never reach the bar before the page ends. */
+const READING_LINE = 0.35;
 const BAR_GAP = 12;
 
 /** The sections of this page that have something in them, each with how many, always in view: a click goes straight there. Fewer than two and it isn't shown. */
@@ -36,7 +38,8 @@ export function SectionNav({ sections, label = "Sections on this page", classNam
     let frame = 0;
     const find = () => {
       frame = 0;
-      const line = (bar.current?.getBoundingClientRect().bottom ?? 0) + BAR_GAP;
+      const below = bar.current?.getBoundingClientRect().bottom ?? 0;
+      const line = below + Math.max(BAR_GAP, (window.innerHeight - below) * READING_LINE);
       // The place under the bar that began most recently. Not the last in the list: a side column's block sits beside the main one, so list order and page order differ.
       let current: string | null = null;
       let best = -Infinity;
