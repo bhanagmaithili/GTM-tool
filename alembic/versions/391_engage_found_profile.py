@@ -19,7 +19,7 @@ branch_labels = None
 depends_on = None
 
 VERSION = "v4.76-profile"
-_REP = "On Engage on LinkedIn, a Sales Navigator card with no profile link now gets one. The CRM searches for the person's name and company, takes the first result only when it is their LinkedIn page and the name and company match, and shows Open profile with a small 'found by search' note. Check it is the right person before you message them. If nothing matches for sure, the card stays as it was."
+_REP = "On Engage on LinkedIn, a Sales Navigator card with no profile link now gets one. The CRM searches for the person's name and company, takes the first result only when it is their LinkedIn page and the name and company match, and shows Open profile with a small 'found by search' note. Check it is the right person before you message them. If nothing matches for sure, the card stays as it was. It only fills a blank: a profile link the alert, the CRM or you already have is never replaced."
 _NOTES = {"ae": _REP, "sdr": _REP, "partner": _REP, "admin": _REP}
 _SIMULATIONS = {"rep-engage-profile-found": ["ae", "sdr", "partner", "admin"]}
 
