@@ -135,8 +135,6 @@ def _owners(d: Directory, row: parse.Row, tally: Tally) -> tuple[UserRecord | No
     owner, sdr = _person(d, row.get("owner"), tally, row, "Owner"), _person(d, row.get("sdr"), tally, row, "SDR")
     if owner is not None and owner.role == "sdr":
         tally.error(row, f"{owner.name} is an SDR, and an SDR can't be the owner.")
-    if owner is not None and sdr is not None and owner.id == sdr.id:
-        tally.error(row, f"{owner.name} is both the owner and the SDR. Pick someone else for one of them.")
     return owner, sdr
 
 

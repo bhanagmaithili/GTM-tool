@@ -76,7 +76,7 @@ def template_file() -> bytes:
     guide.title = "How to fill"
     for line in ("Partnerships: initial migration template", "Fill the tabs, then upload the file in Settings > Migration > Partnerships. The first step is a dry run: nothing is created until it is clean and an admin confirms.",
                  "Required columns are red. Rows that start with EXAMPLE are skipped. Separate several values in one cell with semicolons.",
-                 "Rows link by partner domain and by exact deal name. The owner and the partner's owner must be the same person, and an SDR can't be the owner."):
+                 "Rows link by partner domain and by exact deal name. The owner and the partner's owner must be the same person, and an SDR can't be the owner. The owner and the SDR may be the same person."):
         guide.append([line])
     for tab in TABS:
         sheet = book.create_sheet(tab.name)

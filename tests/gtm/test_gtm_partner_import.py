@@ -93,7 +93,7 @@ async def test_every_refusal_is_listed_by_row(api, db_session):
 
     assert got["ready"] is False
     messages = {t["tab"]: " | ".join(i["message"] for i in t["issues"]) for t in got["tabs"]}
-    assert "can't be the owner" in messages["Partners"] and "both the owner and the SDR" in messages["Partners"] and "isn't a person" in messages["Partners"] and "doesn't work in Partnerships" in messages["Partners"]
+    assert "can't be the owner" in messages["Partners"] and "both the owner and the SDR" not in messages["Partners"] and "isn't a person" in messages["Partners"] and "doesn't work in Partnerships" in messages["Partners"]
     assert "ghost.example isn't in the Partners tab" in messages["Contacts"]
     assert "isn't a partner stage" in messages["Deals"] and "isn't a number" in messages["Deals"]
     sourced = next(t for t in got["tabs"] if t["tab"] == "Partner-sourced sales deals")
