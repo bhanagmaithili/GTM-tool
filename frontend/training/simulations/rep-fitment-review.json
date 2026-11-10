@@ -1,0 +1,23 @@
+{
+  "id": "rep-fitment-review",
+  "title": "Accounts waiting for Annie",
+  "personas": ["ae", "sdr", "partner", "admin"],
+  "feature": "review_send",
+  "spec_sections": ["10 Nov"],
+  "release": "v4.73-fitmentreview",
+  "version": "v4.73-fitmentreview",
+  "duration_min": 1,
+  "sandbox": "review_send_v1",
+  "routes": ["/review-send"],
+  "summary": "An account you pause or hold waits at the bottom of Review & send while Annie reviews it, and leaves once she approves.",
+  "learned": ["Where an account you paused waits for Annie", "That it is not counted at the top, and leaves once approved"],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/review-send",
+      "target": "review-tabs",
+      "text": "When you pause or hold a whole account, it waits at the bottom of this page under Waiting for Fitment Review while Annie looks at it. It isn't counted in the bar at the top and there is nothing for you to do. Once she approves it, it is gone from this page. If she sends it back, the campaign comes back to you. Pausing a single campaign still shows under Paused with its Resume button.",
+      "action": "next"
+    }
+  ]
+}

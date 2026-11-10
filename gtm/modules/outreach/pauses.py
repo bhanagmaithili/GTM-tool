@@ -183,7 +183,7 @@ async def _views(session: AsyncSession, rows: list[CampaignPauseRecord]) -> list
     return [PauseView(
         id=row.id, enrollment_id=row.enrollment_id, contact_id=row.contact_id, contact_name=contacts[row.contact_id].name if row.contact_id in contacts else "", company_id=row.account_company_id, company_name=companies.get(row.account_company_id), rep_name=people.get(row.rep_user_id),
         reason=row.reason, reason_label=PAUSE_REASONS.get(row.reason, row.reason), comment=row.comment, resume_on=row.resume_on, created_at=row.created_at, resumed_at=row.resumed_at, resume_comment=row.resume_comment,
-        review_status=row.review_status, review_note=row.review_note,
+        review_status=row.review_status, review_note=row.review_note, scope=row.scope or "person",
     ) for row in rows]  # fmt: skip
 
 

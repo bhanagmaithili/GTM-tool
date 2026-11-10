@@ -31,4 +31,6 @@ export interface PauseView {
   review_note?: PauseViewReviewNote;
   /** pending, approved, sent_back or withdrawn: Annie's review of a rep's pause. */
   review_status?: PauseViewReviewStatus;
+  /** account when it came from Pause account (one decision for the whole account), person for one campaign. */
+  scope?: string;
 }

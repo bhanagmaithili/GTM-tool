@@ -1,14 +1,13 @@
 import type { ReviewPage } from "@/shared/api/generated/model";
 import type { NavSection } from "@/shared/ui";
 
-/** The sections of this page that have something in them, with how many things are in each. */
+/** The sections of this page that have something in them, with how many things are in each. A pause of one campaign is here. An account's pause or hold is not: once Annie approves it is decided, and until then it waits at the bottom, uncounted. */
 export function reviewSections(data: ReviewPage): NavSection[] {
   return [
     { key: "decisions", label: "Reply decisions", count: data.reply_decisions.length, anchor: "review-decisions" },
     { key: "starts", label: "Campaign starts", count: data.starts.length, anchor: "review-starts" },
-    { key: "paused", label: "Paused", count: data.paused.length, anchor: "review-paused" },
+    { key: "paused", label: "Paused", count: data.paused.filter((row) => row.scope !== "account").length, anchor: "review-paused" },
     { key: "fit", label: "Fit accounts", count: (data.fit_accounts ?? []).length, anchor: "review-fit" },
-    { key: "holds", label: "Account holds", count: (data.holds ?? []).length, anchor: "review-holds" },
     { key: "needs-you", label: "Needs you", count: (data.needs_you ?? []).length, urgent: true, anchor: "review-needs-you-section" },
     { key: "replies", label: "Replies", count: data.replies.length, anchor: "review-replies-section" },
     { key: "due-today", label: "Due today", count: data.due_today.length, anchor: "review-due-today-section" },

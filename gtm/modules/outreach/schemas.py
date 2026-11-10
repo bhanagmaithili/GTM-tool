@@ -231,6 +231,7 @@ class PauseView(BaseModel):
     resume_comment: str | None
     review_status: str | None = Field(None, description="pending, approved, sent_back or withdrawn: Annie's review of a rep's pause.")
     review_note: str | None = None
+    scope: str = Field("person", description="account when it came from Pause account (one decision for the whole account), person for one campaign.")
 
 
 class ReplyDecision(BaseModel):

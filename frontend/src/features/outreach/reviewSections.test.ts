@@ -12,9 +12,9 @@ describe("the sections of Review & send", () => {
     expect(sections.filter((section) => section.count).map((section) => [section.label, section.count])).toEqual([["Needs you", 2], ["Replies", 1], ["Due today", 18], ["Overdue", 1], ["Upcoming", 40]]);
   });
 
-  it("has a chip for the Not a fit accounts still in a campaign, between Paused and Account holds", () => {
-    const sections = reviewSections(page({ paused: [{} as never], fit_accounts: [{} as never, {} as never, {} as never], holds: [{} as never] }));
-    expect(sections.filter((section) => section.count).map((section) => [section.label, section.count])).toEqual([["Paused", 1], ["Fit accounts", 3], ["Account holds", 1]]);
+  it("has a chip for the Not a fit accounts still in a campaign, and a Paused chip only for one-campaign pauses, never for an account's pause or a hold", () => {
+    const sections = reviewSections(page({ paused: [{ scope: "person" } as never, { scope: "account" } as never], fit_accounts: [{} as never, {} as never, {} as never], holds: [{} as never] }));
+    expect(sections.filter((section) => section.count).map((section) => [section.label, section.count])).toEqual([["Paused", 1], ["Fit accounts", 3]]);
   });
 
   it("marks what can't go without the rep, and every chip jumps to a place the page has", () => {

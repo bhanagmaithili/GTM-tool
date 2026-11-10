@@ -18,8 +18,8 @@ import { Button, EmptyState, ErrorState, IconMark, NAV_TARGET, Page, PageHeader,
 import { CampaignStarts, FinishedCampaigns } from "./CampaignStarts";
 import { DraftRow } from "./DraftRow";
 import { FitAccounts } from "./FitAccounts";
-import { AccountHolds } from "./AccountHolds";
 import { PausedCampaigns } from "./PausedCampaigns";
+import { FitmentReview, personalPauses, waitingForReview } from "./FitmentReview";
 import { Anchor } from "./ReviewAnchor";
 import { reviewSections } from "./reviewSections";
 import { ReplyDecisions } from "./ReplyDecisions";
@@ -181,7 +181,7 @@ export default function ReviewSendPage() {
     />
   );
 
-  const nothing = data && !data.reply_decisions.length && !data.paused.length && !data.starts.length && !data.finished.length && !data.replies.length && !data.due_today.length && !data.overdue.length && !data.approved.length && !data.upcoming.length && !data.sent_today.length;
+  const nothing = data && !data.reply_decisions.length && !personalPauses(data.paused).length && !waitingForReview(data.paused, data.holds ?? []) && !data.starts.length && !data.finished.length && !data.replies.length && !data.due_today.length && !data.overdue.length && !data.approved.length && !data.upcoming.length && !data.sent_today.length;
   return (
     <Page>
       <PageHeader
@@ -226,9 +226,8 @@ export default function ReviewSendPage() {
             ) : null}
             <Anchor id="review-decisions"><ReplyDecisions decisions={data.reply_decisions} onChanged={refresh} /></Anchor>
             <Anchor id="review-starts"><CampaignStarts starts={data.starts} waiting={data.starts_waiting} onChanged={refresh} /></Anchor>
-            <Anchor id="review-paused"><PausedCampaigns paused={data.paused} onChanged={refresh} /></Anchor>
+            <Anchor id="review-paused"><PausedCampaigns paused={personalPauses(data.paused)} onChanged={refresh} /></Anchor>
             <Anchor id="review-fit"><FitAccounts accounts={data.fit_accounts ?? []} onChanged={refresh} /></Anchor>
-            <Anchor id="review-holds"><AccountHolds holds={data.holds ?? []} onChanged={refresh} /></Anchor>
             {data.waiting_for_room ? <p className="text-xs text-fg-muted">{formatNumber(data.waiting_for_room)} waiting for room in your day. They start on their own as your inboxes free up.</p> : null}
             <WaitingHeldList held={data.waiting_held} />
             {through && done.size ? (
@@ -278,6 +277,7 @@ export default function ReviewSendPage() {
             <Section id="review-sent-today-section" title="Sent today" count={data.sent_today.length}>
               {data.sent_today.map((card) => row(card, true))}
             </Section>
+            <FitmentReview paused={data.paused} holds={data.holds ?? []} onChanged={refresh} />
           </>
         ) : null}
       </div>
