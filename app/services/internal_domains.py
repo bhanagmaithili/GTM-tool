@@ -81,3 +81,11 @@ def is_internal_only(attendees: Iterable[dict[str, Any]], internal_domains: set[
     if not found_any_email:
         return True
     return not found_external
+
+
+async def get_vendor_domains(session: AsyncSession) -> frozenset[str]:
+    """Our own vendors, lawyers and advisors (Settings). They are never an account: a meeting is not linked to one,
+    and the daily account-meetings post ignores them."""
+    row = (await session.execute(select(WorkspaceSettings).where(WorkspaceSettings.id == 1))).scalar_one_or_none()
+    listed = row.vendor_domains if row is not None and isinstance(row.vendor_domains, list) else []
+    return frozenset(d for d in (_normalize_domain(str(x)) for x in listed) if d)

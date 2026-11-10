@@ -113,12 +113,9 @@ def _norm_domain(value: str | None) -> str:
 
 
 async def _vendor_domains(session: AsyncSession) -> frozenset[str]:
-    """Our own vendors, lawyers and advisors (Settings): never an account, whatever the CRM holds."""
-    from app.models.settings import WorkspaceSettings
+    from app.services.internal_domains import get_vendor_domains
 
-    row = (await session.execute(select(WorkspaceSettings).where(WorkspaceSettings.id == 1))).scalar_one_or_none()
-    listed = row.vendor_domains if row is not None and isinstance(row.vendor_domains, list) else []
-    return frozenset(d for d in (_norm_domain(str(x)) for x in listed) if d)
+    return await get_vendor_domains(session)
 
 
 def _company_domains(company) -> set[str]:

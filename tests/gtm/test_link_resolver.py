@@ -65,3 +65,14 @@ async def test_a_customer_with_an_advisor_links_but_an_event_of_three_companies_
     assert await link_resolver.resolve(db_session, ["ana@hubspoke.example"], title="Otherwise Inc and Beacon | Demo") == link_resolver.Link()  # the title names another
     assert await link_resolver.resolve(db_session, ["ana@hubspoke.example"], title="Hubspoke Systems and Beacon") == link_resolver.Link(hub, deal)
     assert third != hub
+
+
+async def test_a_vendor_or_advisor_on_the_invite_is_never_the_account_a_meeting_links_to(db_session):
+    """A Beeline legal call with a lawyer from our legal firm was linked to that firm, the only account among the guests."""
+    firm = await make_account(db_session, name="Lawfirm", domain="lawfirm.example")
+    await db_session.commit()
+    assert (await link_resolver.resolve(db_session, ["a@beeline.example", "counsel@lawfirm.example"])).company_id == firm  # until it is on the list
+    await db_session.execute(text("UPDATE workspace_settings SET vendor_domains = '[\"Lawfirm.example\"]'::json WHERE id = 1"))
+    assert await link_resolver.resolve(db_session, ["a@beeline.example", "counsel@lawfirm.example"]) == link_resolver.Link()
+    hub, _, deal, _ = await _setup(db_session)
+    assert await link_resolver.resolve(db_session, ["ana@hubspoke.example", "counsel@lawfirm.example"]) == link_resolver.Link(hub, deal)

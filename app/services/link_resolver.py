@@ -32,6 +32,7 @@ from app.models.company import Company
 from app.models.contact import Contact
 from app.models.deal import Deal
 from app.repositories.visibility import unscoped_for_background_job
+from app.services.internal_domains import get_vendor_domains
 from gtm.modules.partner_accounts import attach
 from gtm.platform import workspace
 from gtm.platform.account_check import is_work_domain, owner_of, real_domains
@@ -132,7 +133,10 @@ async def _open_deals(session, company_id: uuid.UUID) -> list[Deal]:
 async def resolve(session, outside_emails: list[str], *, title: str | None = None, name_candidates: list[tuple[str, uuid.UUID, str]] | None = None, owner_id: uuid.UUID | None = None) -> Link:
     """The account, its workspace, and its deal there if it has exactly one open, for a meeting with these outside people
     on it. ``owner_id`` is whose mailbox or calendar it's in."""
-    emails = list(dict.fromkeys(e.strip().lower() for e in outside_emails if e and "@" in e and not is_ours(e)))
+    # A vendor, lawyer or advisor on the invite (Settings) is never the account: a Beeline legal call with a Treelife lawyer was
+    # linked to Treelife, our own legal firm, because it was the only account among the guests.
+    vendors = await get_vendor_domains(session)
+    emails = list(dict.fromkeys(e.strip().lower() for e in outside_emails if e and "@" in e and not is_ours(e) and domain_of(e.strip().lower()).removeprefix("www.") not in vendors))
     domains = list(dict.fromkeys(d for e in emails if not is_test_prospect(e) and is_work_domain(d := domain_of(e).removeprefix("www."))))
     if not emails:
         return Link()
