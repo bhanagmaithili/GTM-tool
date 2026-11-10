@@ -203,7 +203,7 @@ async def undo(session: AsyncSession, actor: Actor, merge_id: uuid.UUID, now: da
 
 def _restore(name: str, value: Any) -> Any:
     """A date or time kept as text goes back to what the column holds."""
-    column = DealRecord.__table__.c[name]
+    column = DealRecord.__mapper__.columns[name]
     if isinstance(value, str) and "Date" in type(column.type).__name__:
         return datetime.fromisoformat(value) if "Time" in type(column.type).__name__ else datetime.fromisoformat(value).date()
     return value
