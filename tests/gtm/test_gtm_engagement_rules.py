@@ -254,3 +254,12 @@ def test_the_thank_you_still_counts_as_their_touch_and_an_earlier_question_we_an
     # Their question, our answer, their thank-you, and then another question: waiting again.
     again = row("email", days=1.5, email_from="ana@acme.com", email_to="rep@beacon.li", content="One more thing: what does it cost?")
     assert summarize(from_activities([ask, answered, thanks, again], KINDS), now=NOW, thresholds=Thresholds()).state == "waiting_on_us"
+
+
+def test_a_stored_read_of_whether_an_email_needs_an_answer_decides_waiting_on_us():
+    ours = row("email", days=3, email_from="rep@beacon.li", email_to="ana@acme.com")
+    thanks = dict(email_from="ana@acme.com", email_to="rep@beacon.li", email_subject="Re: Recap", days=2.9)
+    stored = lambda needs: {"needs_answer": {"v": 1, "answer": needs}}  # noqa: E731
+    assert _state_of(ours, row("email", content="Can you send the deck?", metadata=stored(False), **thanks)) != "waiting_on_us"   # read: nothing needed
+    assert _state_of(ours, row("email", content="ok", metadata=stored(True), **thanks)) == "waiting_on_us"                      # read: an answer is needed
+    assert _state_of(ours, row("email", content="Looks good, thank you!", **thanks)) != "waiting_on_us"                         # not read: the plain reading

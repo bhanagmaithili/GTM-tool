@@ -21,13 +21,14 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import DateTime, String, Text, column, select, table
+from sqlalchemy import DateTime, String, Text, cast, column, func, select, table, update
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.dealcycle import kept, tell
 from gtm.modules.dealcycle.models import CommitmentRecord, DealDraftRecord, ReminderRecord
 from gtm.modules.dealcycle.vocabulary import BEACON, DONE, EMAIL, ITEM_COMMITMENT, ITEM_DRAFT, ITEM_TAG, LADDER_TAGS, OPEN, OPEN_DRAFTS, PROSPECT, SENT_GMAIL
+from gtm.modules.engagement import answer
 from gtm.modules.engagement.rules import email_side
 from gtm.modules.mailboxes import privacy
 from gtm.platform.domains import addresses, is_bulk, is_ours
@@ -41,6 +42,7 @@ activities = table(
 # A reply from them answers these; any email of ours answers every one.
 _THEIRS_ANSWER = frozenset({LADDER_TAGS["gone_quiet"], LADDER_TAGS["not_started"]})
 Check = Callable[..., Awaitable[bool | None]]
+Read = Callable[..., Awaitable[bool | None]]
 
 
 @dataclass(frozen=True)
@@ -129,7 +131,18 @@ async def _answered(session: AsyncSession, row: Any, side: str, now: datetime, a
     return [Cleared("answered", str(row.deal_id), reminder.label)]
 
 
-async def on_email(session: AsyncSession, activity_id: uuid.UUID, now: datetime, *, check: Check = kept.check, apply: bool = True) -> list[Cleared]:
+async def _note_needs_answer(session: AsyncSession, row: Any, now: datetime, read: Read) -> None:
+    """A client's email is read once for whether it needs an answer from us, and the answer kept on it (gtm.modules.engagement.answer).
+    Not read again, and nothing is kept when it can't be read: the engagement rule then uses its plain-text reading."""
+    if answer.stored(row.metadata) is not None:
+        return
+    needed = await read(session, row.email_subject, row.content)
+    if needed is None:
+        return
+    await session.execute(update(activities).where(activities.c.id == row.id).values(metadata=func.coalesce(activities.c.metadata, cast({}, JSONB)).op("||")(cast(answer.record(needed, now), JSONB))))
+
+
+async def on_email(session: AsyncSession, activity_id: uuid.UUID, now: datetime, *, check: Check = kept.check, apply: bool = True, read: Read = answer.read) -> list[Cleared]:
     """What this email completes on its deal, cleared (or, without ``apply``, only found). The caller commits."""
     row = (await session.execute(select(activities).where(activities.c.id == activity_id))).one_or_none()
     if row is None or row.deal_id is None or (row.type or "").lower() != "email":
@@ -141,4 +154,6 @@ async def on_email(session: AsyncSession, activity_id: uuid.UUID, now: datetime,
     # Mail not clearly an account's still maps (drafts, the answered tags), but no AI reads what it says (mailboxes.privacy).
     if row.id in await privacy.mapped_emails(session, [row.id]):
         out += await _commitments(session, row, side, now, check, apply)
+        if side == "client" and apply:
+            await _note_needs_answer(session, row, now, read)
     return out + await _answered(session, row, side, now, apply)

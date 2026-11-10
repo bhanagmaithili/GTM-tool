@@ -26,11 +26,27 @@ def has_ask(body: str | None) -> bool:
     return bool(ASK.search(_QUOTE.split(body or "", 1)[0]))
 
 
-def is_ack(subject: str | None, body: str | None) -> bool:
-    """True for a calendar notice, or for a short message with no ask. With no body to read (an old row), never: it counts as before."""
+# Where a signature starts: a closing line, "Sent from", or a dashed line.
+_SIGNATURE = re.compile(r"(^\s*--\s*$|^\s*(best|best regards|kind regards|warm regards|regards|cheers|sincerely|thanks|thank you|many thanks),?\s*$|^\s*sent from my )", re.I | re.M)
+_ADDRESS = re.compile(r"\S+@\S+|https?://\S+")
+
+
+def fresh_text(body: str | None) -> str:
+    """What the sender just wrote: no quoted thread, no signature, no addresses or links, one run of words."""
+    text = _QUOTE.split(body or "", 1)[0]
+    head = _SIGNATURE.split(text, 1)[0] if _SIGNATURE.search(text) and _SIGNATURE.split(text, 1)[0].strip() else text
+    return " ".join(_ADDRESS.sub("", head).split())
+
+
+def is_ack(subject: str | None, body: str | None, *, read: bool | None = None) -> bool:
+    """True for a calendar notice, or for a message nobody has to answer. ``read`` is what the model said when it read this message
+    (gtm.modules.engagement.answer): False means nothing is needed, True means an answer is; no read falls back to the plain reading,
+    a short message with no ask. With no body to read either (an old row), never: it counts as before."""
     if is_notice(subject):
         return True
+    if read is not None:
+        return not read
     if not body:
         return False
-    fresh = _QUOTE.split(body, 1)[0]
+    fresh = fresh_text(body)
     return len(fresh.split()) <= SHORT and not ASK.search(fresh)

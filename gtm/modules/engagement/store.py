@@ -54,7 +54,8 @@ D = workspace.table("deals", column("id", UUID), column("company_id", UUID), col
 # metadata (which can hold whole transcripts) only the keys the rules read.
 _META = text("""jsonb_build_object('event_type', activities.metadata->'event_type', 'email_status', activities.metadata->'email_status',
     'direction', activities.metadata->'direction', 'data_direction', activities.metadata->'data'->'direction',
-    'call_disposition', activities.metadata->'call_disposition', 'meeting_id', activities.metadata->'meeting_id') AS metadata""")
+    'call_disposition', activities.metadata->'call_disposition', 'meeting_id', activities.metadata->'meeting_id',
+    'needs_answer', activities.metadata->'needs_answer') AS metadata""")
 _LIGHT = (A.c.id, A.c.deal_id, A.c.contact_id, A.c.type, A.c.source, A.c.medium, A.c.created_at, A.c.created_by_id, A.c.email_from,
           A.c.email_to, A.c.email_cc, A.c.email_bcc, A.c.call_id, A.c.call_outcome, A.c.call_duration, A.c.email_subject, _META,
           # A call's content is read for its disposition; of an email only the first words of a recent one, to tell a thank-you from a question.
