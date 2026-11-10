@@ -16364,6 +16364,31 @@
             "title": "Phone Token Floor",
             "type": "integer"
           },
+          "phone_tokens_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When that count was reported or typed.",
+            "title": "Phone Tokens At"
+          },
+          "phone_tokens_last": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The count as last given, even when too old to go by.",
+            "title": "Phone Tokens Last"
+          },
           "phone_tokens_left": {
             "anyOf": [
               {
@@ -16373,8 +16398,36 @@
                 "type": "null"
               }
             ],
-            "description": "The last count Studio reported, if it has.",
+            "description": "The count the CRM goes by: Studio's last report or the one an admin typed, unless it is older than tokens_stale_hours (then unknown, and phone is served).",
             "title": "Phone Tokens Left"
+          },
+          "phone_tokens_set_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who typed it, when an admin did.",
+            "title": "Phone Tokens Set By"
+          },
+          "phone_tokens_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "studio or admin.",
+            "title": "Phone Tokens Source"
+          },
+          "phone_tokens_stale": {
+            "title": "Phone Tokens Stale",
+            "type": "boolean"
           },
           "records_last_hour": {
             "title": "Records Last Hour",
@@ -16392,6 +16445,10 @@
             "description": "Whether Studio is asked for each field right now.",
             "title": "Serving",
             "type": "object"
+          },
+          "tokens_stale_hours": {
+            "title": "Tokens Stale Hours",
+            "type": "integer"
           }
         },
         "required": [
@@ -16400,6 +16457,12 @@
           "records_per_hour",
           "alert_emails",
           "phone_tokens_left",
+          "phone_tokens_last",
+          "phone_tokens_at",
+          "phone_tokens_source",
+          "phone_tokens_set_by",
+          "phone_tokens_stale",
+          "tokens_stale_hours",
           "records_last_hour",
           "serving"
         ],
@@ -16423,10 +16486,36 @@
             "title": "Phone Token Floor",
             "type": "integer"
           },
+          "phone_tokens_now": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The count MoltSets shows now; it stands until Studio reports a newer one.",
+            "title": "Phone Tokens Now"
+          },
           "records_per_hour": {
             "minimum": 1.0,
             "title": "Records Per Hour",
             "type": "integer"
+          },
+          "tokens_stale_hours": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A Studio count older than this is unknown.",
+            "title": "Tokens Stale Hours"
           }
         },
         "required": [

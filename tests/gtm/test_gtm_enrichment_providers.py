@@ -87,6 +87,37 @@ async def test_studio_is_asked_for_a_field_only_while_moltsets_can_serve_it(db_s
     assert (await providers.availability(db_session, NOW + timedelta(hours=1, minutes=2)))["phone"] is True
 
 
+async def test_a_phone_token_count_older_than_a_day_is_unknown_and_phone_is_served(db_session):
+    await report(db_session, tokens=0, ended=NOW - timedelta(days=5))
+    shown = await providers.phone_tokens(db_session, NOW)
+    assert (shown.value, shown.last, shown.stale, shown.source) == (None, 0, True, "studio")
+    assert (await providers.availability(db_session, NOW))["phone"] is True
+    # A fresh report of none left does switch phone off.
+    await report(db_session, tokens=0, ended=NOW - timedelta(minutes=30))
+    assert (await providers.availability(db_session, NOW))["phone"] is False
+    # And the trust window is the admin's.
+    await providers.save_settings(db_session, providers.DEFAULT_ORDER, 10, 1000, [], None, NOW, tokens_stale_hours=1)
+    assert (await providers.phone_tokens(db_session, NOW)).value == 0
+    assert (await providers.phone_tokens(db_session, NOW + timedelta(hours=2))).value is None
+
+
+async def test_a_count_an_admin_types_stands_until_studio_reports_a_newer_one(db_session):
+    admin = await make_user(db_session, role="admin", name="Ada Admin")
+    await report(db_session, tokens=0, ended=NOW - timedelta(hours=3))
+    await providers.save_settings(db_session, providers.DEFAULT_ORDER, 10, 1000, [], admin, NOW, tokens_now=364)
+    typed = await providers.phone_tokens(db_session, NOW + timedelta(minutes=5))
+    assert (typed.value, typed.source, typed.by_id, typed.at) == (364, "admin", admin, NOW)
+    assert (await providers.availability(db_session, NOW + timedelta(minutes=5)))["phone"] is True
+    # Saving the same number again doesn't make it look newer; a different one does.
+    await providers.save_settings(db_session, providers.DEFAULT_ORDER, 10, 1000, [], admin, NOW + timedelta(hours=1), tokens_now=364)
+    assert (await providers.phone_tokens(db_session, NOW + timedelta(hours=1))).at == NOW
+    # A newer Studio report takes over.
+    await report(db_session, tokens=2, ended=NOW + timedelta(hours=2))
+    later = await providers.phone_tokens(db_session, NOW + timedelta(hours=3))
+    assert (later.value, later.source) == (2, "studio")
+    assert (await providers.availability(db_session, NOW + timedelta(hours=3)))["phone"] is False
+
+
 async def test_a_limit_error_on_a_run_keeps_studio_from_being_asked_for_that_field_for_a_while(db_session):
     assert await providers.note_moltsets_error(db_session, "Some other failure", NOW) == []
     assert await providers.note_moltsets_error(db_session, "MoltSets: out of phone tokens", NOW) == ["phone"]
@@ -354,7 +385,7 @@ async def test_spend_and_the_settings_are_for_admins_and_the_spend_adds_up_per_p
     from gtm.platform.auth import Actor
     from gtm.platform.errors import Forbidden
 
-    admin = Actor(user_id=await make_user(db_session, role="admin"), email="a@beacon.li", name="A", role="admin")
+    admin = Actor(user_id=await make_user(db_session, role="admin", name="A"), email="a@beacon.li", name="A", role="admin")
     rep = Actor(user_id=await make_user(db_session, role="ae"), email="r@beacon.li", name="R", role="ae")
     contact = uuid.uuid4()
     for field, outcome, credits in (("email", "found", 1), ("phone", "found", 5), ("email", "none", 0), ("linkedin_url", "error", 0)):
@@ -368,7 +399,10 @@ async def test_spend_and_the_settings_are_for_admins_and_the_spend_adds_up_per_p
     with pytest.raises(Forbidden):
         await enrichment_api.get_enrichment_settings(db_session, rep)
     shown = await enrichment_api.get_enrichment_settings(db_session, admin)
+    assert shown.tokens_stale_hours == 24 and shown.phone_tokens_left is None and shown.phone_tokens_source is None
     assert shown.serving == {"phone": True, "email": True, "linkedin_url": True} and (shown.phone_token_floor, shown.records_per_hour) == (10, 1000)
     change = enrichment_api.EnrichmentSettingsChange(order=shown.order, phone_token_floor=20, records_per_hour=800, alert_emails=["john@beacon.li"])
     saved = await enrichment_api.put_enrichment_settings(change, db_session, admin)
     assert (saved.phone_token_floor, saved.records_per_hour, saved.alert_emails) == (20, 800, ["john@beacon.li"])
+    typed = await enrichment_api.put_enrichment_settings(enrichment_api.EnrichmentSettingsChange(order=shown.order, phone_token_floor=20, records_per_hour=800, alert_emails=[], tokens_stale_hours=12, phone_tokens_now=364), db_session, admin)
+    assert (typed.phone_tokens_left, typed.phone_tokens_source, typed.phone_tokens_set_by, typed.tokens_stale_hours) == (364, "admin", "A", 12)

@@ -5,12 +5,18 @@
  * OpenAPI spec version: 2
  */
 import type { ProviderOrder } from './providerOrder';
+import type { EnrichmentSettingsChangePhoneTokensNow } from './enrichmentSettingsChangePhoneTokensNow';
+import type { EnrichmentSettingsChangeTokensStaleHours } from './enrichmentSettingsChangeTokensStaleHours';
 
 export interface EnrichmentSettingsChange {
   alert_emails?: string[];
   order: ProviderOrder;
   /** @minimum 0 */
   phone_token_floor: number;
+  /** The count MoltSets shows now; it stands until Studio reports a newer one. */
+  phone_tokens_now?: EnrichmentSettingsChangePhoneTokensNow;
   /** @minimum 1 */
   records_per_hour: number;
+  /** A Studio count older than this is unknown. */
+  tokens_stale_hours?: EnrichmentSettingsChangeTokensStaleHours;
 }

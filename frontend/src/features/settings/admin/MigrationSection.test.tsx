@@ -100,7 +100,7 @@ describe("Settings: Migration", () => {
     const numbers = within(screen.getByRole("table", { name: "Part 1, the held accounts and the older accounts, side by side" }));
     expect(within(numbers.getByRole("row", { name: /^Accounts/ })).getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["300export 434", "20export 133", "0"]);
     expect(numbers.getByRole("rowheader", { name: /^Enrich:/ })).toBeTruthy();
-    expect(numbers.getByRole("rowheader", { name: "FullEnrich credits, at most" })).toBeTruthy();
+    expect(numbers.queryByRole("rowheader", { name: "FullEnrich credits, at most" })).toBeNull();
     expect(screen.getByText(/Part 1: about 33.4 hours at the 5-hour MoltSets budget/)).toBeTruthy();
     expect(screen.getByRole("alert").textContent).toContain("900 are left");
     expect(screen.getByText("900 MoltSets phone tokens left, as Studio last reported.")).toBeTruthy();

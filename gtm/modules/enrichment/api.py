@@ -1,7 +1,7 @@
 """The provider order and what each provider has spent, for admins."""
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 from fastapi import APIRouter
@@ -13,6 +13,7 @@ from gtm.modules.enrichment.models import ProviderCallRecord
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Forbidden
+from gtm.platform.identity import UserRecord
 from gtm.platform.types import utc_now_naive
 
 router = APIRouter(prefix="/enrichment", tags=["enrichment"])
@@ -30,7 +31,13 @@ class EnrichmentSettings(BaseModel):
     phone_token_floor: int = Field(description="MoltSets isn't asked for a phone at or below this many phone tokens left.")
     records_per_hour: int = Field(description="MoltSets isn't asked for an email or LinkedIn address past this many records in an hour.")
     alert_emails: list[str] = Field(description="Told, besides the sales reviewers, when a provider fails or MoltSets can't serve a field.")
-    phone_tokens_left: int | None = Field(description="The last count Studio reported, if it has.")
+    phone_tokens_left: int | None = Field(description="The count the CRM goes by: Studio's last report or the one an admin typed, unless it is older than tokens_stale_hours (then unknown, and phone is served).")
+    phone_tokens_last: int | None = Field(description="The count as last given, even when too old to go by.")
+    phone_tokens_at: datetime | None = Field(description="When that count was reported or typed.")
+    phone_tokens_source: str | None = Field(description="studio or admin.")
+    phone_tokens_set_by: str | None = Field(description="Who typed it, when an admin did.")
+    phone_tokens_stale: bool
+    tokens_stale_hours: int
     records_last_hour: int
     serving: dict[str, bool] = Field(description="Whether Studio is asked for each field right now.")
 
@@ -40,6 +47,8 @@ class EnrichmentSettingsChange(BaseModel):
     phone_token_floor: int = Field(ge=0)
     records_per_hour: int = Field(ge=1)
     alert_emails: list[str] = Field(default_factory=list)
+    tokens_stale_hours: int | None = Field(None, ge=1, description="A Studio count older than this is unknown.")
+    phone_tokens_now: int | None = Field(None, ge=0, description="The count MoltSets shows now; it stands until Studio reports a newer one.")
 
 
 class SpendRow(BaseModel):
@@ -71,9 +80,11 @@ async def _view(session: Any) -> EnrichmentSettings:
 
     now = utc_now_naive()
     settings = await providers.load_settings(session)
+    tokens = await providers.phone_tokens(session, now)
+    who = await session.scalar(select(UserRecord.name).where(UserRecord.id == tokens.by_id)) if tokens.by_id else None
     return EnrichmentSettings(
         order=ProviderOrder(**settings.order), phone_token_floor=settings.phone_token_floor, records_per_hour=settings.records_per_hour, alert_emails=settings.alert_emails,
-        phone_tokens_left=await guards.tokens_left(session), records_last_hour=await guards.records_since(session, now - _td(hours=1)), serving=await providers.availability(session, now),
+        phone_tokens_left=tokens.value, phone_tokens_last=tokens.last, phone_tokens_at=tokens.at, phone_tokens_source=tokens.source, phone_tokens_set_by=who, phone_tokens_stale=tokens.stale, tokens_stale_hours=settings.tokens_stale_hours, records_last_hour=await guards.records_since(session, now - _td(hours=1)), serving=await providers.availability(session, now),
     )  # fmt: skip
 
 
@@ -86,7 +97,7 @@ async def get_enrichment_settings(session: DbSession, actor: CurrentActor) -> En
 @router.put("/settings", response_model=EnrichmentSettings)
 async def put_enrichment_settings(body: EnrichmentSettingsChange, session: DbSession, actor: CurrentActor) -> EnrichmentSettings:
     _admin(actor)
-    await providers.save_settings(session, body.order.model_dump(), body.phone_token_floor, body.records_per_hour, body.alert_emails, actor.user_id, utc_now_naive())
+    await providers.save_settings(session, body.order.model_dump(), body.phone_token_floor, body.records_per_hour, body.alert_emails, actor.user_id, utc_now_naive(), tokens_stale_hours=body.tokens_stale_hours, tokens_now=body.phone_tokens_now)
     await session.commit()
     return await _view(session)
 

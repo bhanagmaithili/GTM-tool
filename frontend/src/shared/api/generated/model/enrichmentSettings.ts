@@ -5,7 +5,11 @@
  * OpenAPI spec version: 2
  */
 import type { ProviderOrder } from './providerOrder';
+import type { EnrichmentSettingsPhoneTokensAt } from './enrichmentSettingsPhoneTokensAt';
+import type { EnrichmentSettingsPhoneTokensLast } from './enrichmentSettingsPhoneTokensLast';
 import type { EnrichmentSettingsPhoneTokensLeft } from './enrichmentSettingsPhoneTokensLeft';
+import type { EnrichmentSettingsPhoneTokensSetBy } from './enrichmentSettingsPhoneTokensSetBy';
+import type { EnrichmentSettingsPhoneTokensSource } from './enrichmentSettingsPhoneTokensSource';
 import type { EnrichmentSettingsServing } from './enrichmentSettingsServing';
 
 export interface EnrichmentSettings {
@@ -14,11 +18,21 @@ export interface EnrichmentSettings {
   order: ProviderOrder;
   /** MoltSets isn't asked for a phone at or below this many phone tokens left. */
   phone_token_floor: number;
-  /** The last count Studio reported, if it has. */
+  /** When that count was reported or typed. */
+  phone_tokens_at: EnrichmentSettingsPhoneTokensAt;
+  /** The count as last given, even when too old to go by. */
+  phone_tokens_last: EnrichmentSettingsPhoneTokensLast;
+  /** The count the CRM goes by: Studio's last report or the one an admin typed, unless it is older than tokens_stale_hours (then unknown, and phone is served). */
   phone_tokens_left: EnrichmentSettingsPhoneTokensLeft;
+  /** Who typed it, when an admin did. */
+  phone_tokens_set_by: EnrichmentSettingsPhoneTokensSetBy;
+  /** studio or admin. */
+  phone_tokens_source: EnrichmentSettingsPhoneTokensSource;
+  phone_tokens_stale: boolean;
   records_last_hour: number;
   /** MoltSets isn't asked for an email or LinkedIn address past this many records in an hour. */
   records_per_hour: number;
   /** Whether Studio is asked for each field right now. */
   serving: EnrichmentSettingsServing;
+  tokens_stale_hours: number;
 }

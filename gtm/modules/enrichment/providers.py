@@ -44,6 +44,22 @@ class Settings:
     records_per_hour: int
     alert_emails: list[str]
     blocked: dict[str, Any]
+    tokens_stale_hours: int = 24
+    tokens_override: int | None = None
+    tokens_override_at: datetime | None = None
+    tokens_override_by_id: uuid.UUID | None = None
+
+
+@dataclasses.dataclass(frozen=True)
+class Tokens:
+    """The phone-token count the CRM goes by. ``value`` None means unknown: no recent report, so phone is served and the failure switch is what guards against a real shortage."""
+
+    value: int | None
+    at: datetime | None
+    source: str | None  # "studio", "admin", or None when there is no count at all
+    by_id: uuid.UUID | None = None
+    stale: bool = False  # a count exists but is too old to trust
+    last: int | None = None  # the count as last given, even when too old to go by
 
 
 async def load_settings(session: AsyncSession) -> Settings:
@@ -53,6 +69,8 @@ async def load_settings(session: AsyncSession) -> Settings:
     return Settings(
         order=order, phone_token_floor=row.phone_token_floor if row is not None else 10, records_per_hour=row.records_per_hour if row is not None else 1000,
         alert_emails=[str(email) for email in (row.alert_emails if row is not None and isinstance(row.alert_emails, list) else [])], blocked=dict(row.blocked or {}) if row is not None else {},
+        tokens_stale_hours=row.tokens_stale_hours if row is not None else 24, tokens_override=row.tokens_override if row is not None else None,
+        tokens_override_at=row.tokens_override_at if row is not None else None, tokens_override_by_id=row.tokens_override_by_id if row is not None else None,
     )  # fmt: skip
 
 
@@ -60,7 +78,7 @@ async def load_order(session: AsyncSession) -> dict[str, list[str]]:
     return (await load_settings(session)).order
 
 
-async def save_settings(session: AsyncSession, order: dict[str, list[str]], phone_token_floor: int, records_per_hour: int, alert_emails: list[str], by: uuid.UUID | None, now: datetime) -> Settings:
+async def save_settings(session: AsyncSession, order: dict[str, list[str]], phone_token_floor: int, records_per_hour: int, alert_emails: list[str], by: uuid.UUID | None, now: datetime, *, tokens_stale_hours: int | None = None, tokens_now: int | None = None) -> Settings:
     clean: dict[str, list[str]] = {}
     for field in FIELDS:
         names = order.get(field)
@@ -75,6 +93,15 @@ async def save_settings(session: AsyncSession, order: dict[str, list[str]], phon
         session.add(row)
     row.provider_order, row.phone_token_floor, row.records_per_hour, row.alert_emails = clean, phone_token_floor, records_per_hour, sorted({email.strip().lower() for email in alert_emails if email.strip()})
     row.updated_at, row.updated_by_id = now, by
+    if tokens_stale_hours is not None:
+        if tokens_stale_hours < 1:
+            raise Unprocessable("A phone-token count can't be trusted for less than an hour.")
+        row.tokens_stale_hours = tokens_stale_hours
+    if tokens_now is not None:
+        if tokens_now < 0:
+            raise Unprocessable("A token count can't be negative.")
+        if tokens_now != row.tokens_override or row.tokens_override_at is None:
+            row.tokens_override, row.tokens_override_at, row.tokens_override_by_id = tokens_now, now, by
     await session.flush()
     return await load_settings(session)
 
@@ -87,6 +114,22 @@ def moltsets_first(order: dict[str, list[str]], field: str) -> bool:
     return order.get(field, [None])[0] == "moltsets"
 
 
+async def phone_tokens(session: AsyncSession, now: datetime) -> Tokens:
+    """Studio's last report, or the count an admin typed after it, whichever is newer, and unknown once it is older than the settings say."""
+    from gtm.modules.migration import guards
+
+    settings = await load_settings(session)
+    value, at = await guards.reported_tokens(session)
+    chosen = Tokens(value, at, "studio" if value is not None else None, None, False, value)
+    if settings.tokens_override is not None and settings.tokens_override_at is not None and (at is None or value is None or settings.tokens_override_at >= at):
+        chosen = Tokens(settings.tokens_override, settings.tokens_override_at, "admin", settings.tokens_override_by_id, False, settings.tokens_override)
+    if chosen.value is None or chosen.at is None:
+        return Tokens(None, chosen.at, chosen.source, chosen.by_id)
+    if chosen.at < now - timedelta(hours=settings.tokens_stale_hours):
+        return dataclasses.replace(chosen, value=None, stale=True)
+    return chosen
+
+
 async def availability(session: AsyncSession, now: datetime) -> dict[str, bool]:
     """Whether Studio is asked for each field: MoltSets can serve a phone while its phone tokens are above the floor, and email or LinkedIn while under the hourly limit.
 
@@ -95,7 +138,7 @@ async def availability(session: AsyncSession, now: datetime) -> dict[str, bool]:
     from gtm.modules.migration import guards
 
     settings = await load_settings(session)
-    left = await guards.tokens_left(session)
+    left = (await phone_tokens(session, now)).value
     used = await guards.records_since(session, now - timedelta(hours=1))
     phone = (left is None or left > settings.phone_token_floor) and moltsets_first(settings.order, "phone")
     lookup = used < settings.records_per_hour

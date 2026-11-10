@@ -6,6 +6,6 @@
  */
 
 /**
- * The last count Studio reported, if it has.
+ * The count the CRM goes by: Studio's last report or the one an admin typed, unless it is older than tokens_stale_hours (then unknown, and phone is served).
  */
 export type EnrichmentSettingsPhoneTokensLeft = number | null;

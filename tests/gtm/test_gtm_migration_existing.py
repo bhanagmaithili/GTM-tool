@@ -24,6 +24,15 @@ from tests.gtm.factories import make_account, make_deal, make_prospect, make_use
 from tests.gtm.test_gtm_migration_jobs import FakeInstantly, job, sessions_of, workbook
 
 NOW = datetime(2026, 11, 1, 22, 0)
+
+
+@pytest.fixture(autouse=True)
+async def old_token_counts_still_count(db_session):
+    """These tests run on a clock of their own, so a count reported "then" is not too old to go by (the real rule: gtm/modules/enrichment/providers.phone_tokens)."""
+    from gtm.modules.enrichment.models import EnrichmentSettingsRecord
+
+    db_session.add(EnrichmentSettingsRecord(id=1, provider_order={}, blocked={}, alert_emails=[], tokens_stale_hours=1_000_000))
+    await db_session.flush()
 FOLDER = "https://drive.google.com/drive/folders/folder123"
 HEADERS = ["First name", "Last name", "Title", "Company", "Domain", "Email", "Email status", "Mobile", "LinkedIn", "Deal name", "Stage", "Amount", "Close date", "Next step", "Owner", "Industry", "Employees", "HQ", "Favourite colour"]
 

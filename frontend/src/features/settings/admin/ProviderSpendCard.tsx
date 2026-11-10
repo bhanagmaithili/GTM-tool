@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { getEnrichmentSettings, getGetEnrichmentSettingsQueryKey, putEnrichmentSettings, useGetEnrichmentSettings, useGetProviderSpend } from "@/shared/api/generated/enrichment/enrichment";
 import { isApiError } from "@/shared/api/http";
-import { formatNumber } from "@/shared/lib/format";
+import { formatNumber, formatStoredTime } from "@/shared/lib/format";
 import { Field, Input, Select, Skeleton, toast } from "@/shared/ui";
 import { SettingsCard } from "@/features/settings/ui/SettingsCard";
 
@@ -23,7 +23,7 @@ export function ProviderSpendCard() {
   const queryClient = useQueryClient();
   const settings = useGetEnrichmentSettings();
   const spend = useGetProviderSpend({ days: 30 });
-  const [edits, setEdits] = useState<{ phone_token_floor?: string; records_per_hour?: string; alert_emails?: string; order?: Record<string, string> }>({});
+  const [edits, setEdits] = useState<{ phone_token_floor?: string; records_per_hour?: string; alert_emails?: string; tokens_stale_hours?: string; phone_tokens_now?: string; order?: Record<string, string> }>({});
   const [busy, setBusy] = useState(false);
   if (settings.isLoading) return <Skeleton className="h-48" />;
   const view = settings.data;
@@ -39,6 +39,8 @@ export function ProviderSpendCard() {
         phone_token_floor: Number(edits.phone_token_floor ?? view.phone_token_floor),
         records_per_hour: Number(edits.records_per_hour ?? view.records_per_hour),
         alert_emails: emails.split(/[,\s]+/).filter(Boolean),
+        tokens_stale_hours: Number(edits.tokens_stale_hours ?? view.tokens_stale_hours),
+        phone_tokens_now: edits.phone_tokens_now === undefined || edits.phone_tokens_now === "" ? null : Number(edits.phone_tokens_now),
       });
       queryClient.setQueryData(getGetEnrichmentSettingsQueryKey(), next);
       setEdits({});
@@ -50,6 +52,14 @@ export function ProviderSpendCard() {
       setBusy(false);
     }
   };
+  const when = view.phone_tokens_at ? formatStoredTime(view.phone_tokens_at) : null;
+  const tokensNote = !when
+    ? "No count reported yet"
+    : view.phone_tokens_stale
+      ? `Last count ${formatNumber(view.phone_tokens_last)}, from ${when}: older than ${view.tokens_stale_hours} hours, so phone is asked of MoltSets`
+      : view.phone_tokens_source === "admin"
+        ? `Set by ${view.phone_tokens_set_by ?? "an admin"} on ${when}, until Studio reports again`
+        : `Reported by Studio on ${when}`;
   const totals = Object.entries(spend.data?.totals ?? {});
   return (
     <SettingsCard
@@ -68,7 +78,10 @@ export function ProviderSpendCard() {
         ))}
         <div>
           <dt className="text-xs text-fg-muted">Phone tokens left</dt>
-          <dd className="text-fg tabular-nums">{view.phone_tokens_left === null || view.phone_tokens_left === undefined ? "Not reported yet" : formatNumber(view.phone_tokens_left)}</dd>
+          <dd className="text-fg tabular-nums">{view.phone_tokens_left === null || view.phone_tokens_left === undefined ? "Unknown" : formatNumber(view.phone_tokens_left)}</dd>
+          <dd className="text-xs text-fg-muted" data-testid="tokens-source">
+            {tokensNote}
+          </dd>
         </div>
       </dl>
       <div className="grid grid-cols-1 gap-3 border-t border-line-subtle px-4 py-3 md:grid-cols-3">
@@ -88,6 +101,12 @@ export function ProviderSpendCard() {
         </Field>
         <Field label={`MoltSets records an hour for email and LinkedIn (${formatNumber(view.records_last_hour)} used in the last hour)`}>
           <Input type="number" inputMode="numeric" min={1} value={edits.records_per_hour ?? String(view.records_per_hour)} onChange={(event) => setEdits((current) => ({ ...current, records_per_hour: event.target.value }))} />
+        </Field>
+        <Field label="Phone tokens MoltSets shows now (stands until Studio reports a newer count)">
+          <Input type="number" inputMode="numeric" min={0} placeholder="Leave blank to keep the current count" value={edits.phone_tokens_now ?? ""} onChange={(event) => setEdits((current) => ({ ...current, phone_tokens_now: event.target.value }))} />
+        </Field>
+        <Field label="Treat a Studio count older than this many hours as unknown">
+          <Input type="number" inputMode="numeric" min={1} value={edits.tokens_stale_hours ?? String(view.tokens_stale_hours)} onChange={(event) => setEdits((current) => ({ ...current, tokens_stale_hours: event.target.value }))} />
         </Field>
         <Field label="Also tell, when a provider fails (emails, comma separated)">
           <Input value={emails} onChange={(event) => setEdits((current) => ({ ...current, alert_emails: event.target.value }))} />

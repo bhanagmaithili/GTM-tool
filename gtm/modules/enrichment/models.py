@@ -23,6 +23,11 @@ class EnrichmentSettingsRecord(Base):
     records_per_hour: Mapped[int] = mapped_column(Integer, default=1000)
     # Who hears when a provider fails or MoltSets can't serve a field, besides the sales reviewers.
     alert_emails: Mapped[list[str]] = mapped_column(JSONB, default=list)
+    # A Studio phone-token count older than this many hours is treated as unknown (and phone is served); an admin can type the current count until the next Studio report.
+    tokens_stale_hours: Mapped[int] = mapped_column(Integer, default=24)
+    tokens_override: Mapped[int | None] = mapped_column(Integer)
+    tokens_override_at: Mapped[datetime | None] = mapped_column(DateTime)
+    tokens_override_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     # A field MoltSets said it couldn't serve (a token or rate-limit error on a run), and until when Studio isn't asked for it.
     blocked: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
     updated_at: Mapped[datetime | None] = mapped_column(DateTime)

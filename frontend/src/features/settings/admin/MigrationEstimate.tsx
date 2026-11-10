@@ -21,7 +21,6 @@ const ROWS: [string, keyof EstimateSide][] = [
   ["MoltSets records, at most", "moltsets_records"],
   ["MoltSets phone tokens, at most", "moltsets_phone_tokens"],
   ["Exa searches, at most", "exa_searches"],
-  ["FullEnrich credits, at most", "fullenrich_credits"],
 ];
 
 const REASONS: Record<string, string> = {
@@ -95,7 +94,7 @@ function RepTable({ title, reps }: { title: string; reps: RepEstimate[] }) {
         <caption className="pb-1 text-left text-sm font-medium text-fg">{title}</caption>
         <thead className="text-fg-muted">
           <tr>
-            {["Rep", "New", "Fill", "Enrich", "Skip", "Records", "Tokens", "Exa", "FullEnrich"].map((label) => (
+            {["Rep", "New", "Fill", "Enrich", "Skip", "Records", "Tokens", "Exa"].map((label) => (
               <th key={label} scope="col" className="py-1 pr-3 font-medium">
                 {label}
               </th>
@@ -113,7 +112,6 @@ function RepTable({ title, reps }: { title: string; reps: RepEstimate[] }) {
               <td className="py-1.5 pr-3">{number(rep.moltsets_records ?? 0)}</td>
               <td className="py-1.5 pr-3">{number(rep.moltsets_phone_tokens ?? 0)}</td>
               <td className="py-1.5 pr-3">{number(rep.exa_searches ?? 0)}</td>
-              <td className="py-1.5 pr-3">{number(rep.fullenrich_credits ?? 0)}</td>
             </tr>
           ))}
         </tbody>

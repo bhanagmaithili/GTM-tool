@@ -11,7 +11,7 @@ import { EstimateNumbers, EstimatePanel } from "./MigrationEstimate";
 const WHAT_IT_SPENDS: Record<string, string> = {
   intent: "M6 starts Agency triage and baseline checks, silently, spending Exa searches within the budgets. Holds don't apply: it doesn't touch contacts.",
   resourcing: "M8 looks up the real domain for companies that don't have one, spending Exa searches within the budgets.",
-  prospecting: "M7 runs Part 1: every eligible account that isn't held, spending MoltSets records, phone tokens, Exa searches and FullEnrich credits within the budgets. The numbers below are the most it could use.",
+  prospecting: "M7 runs Part 1: every eligible account that isn't held, spending MoltSets records, phone tokens, and Exa searches within the budgets. The numbers below are the most it could use.",
 };
 
 /** Who waits for Part 2, chosen before Start prospecting, with the estimate following the choice (spec 31.17). */

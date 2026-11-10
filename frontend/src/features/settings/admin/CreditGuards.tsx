@@ -15,14 +15,11 @@ const BUDGETS: { key: string; label: string }[] = [
   { key: "exa_per_account", label: "Exa searches per account" },
   { key: "exa_per_account_stop", label: "Stop over this many searches for one account" },
   { key: "exa_per_day", label: "Exa searches per day" },
-  { key: "fullenrich_per_day", label: "FullEnrich credits per day" },
-  { key: "fullenrich_per_account_stop", label: "Stop over this many FullEnrich credits for one account" },
 ];
 const USED: { key: string; label: string }[] = [
   { key: "moltsets_records", label: "MoltSets records" },
   { key: "moltsets_phone_tokens", label: "Phone tokens" },
   { key: "exa_searches", label: "Exa searches" },
-  { key: "fullenrich_credits", label: "FullEnrich credits" },
 ];
 
 /** What the migration's Studio runs have used and how far they can go (spec 31.10). HeyReach stays at zero, so it isn't a field. */

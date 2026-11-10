@@ -22,7 +22,7 @@ _RECENT_USAGE = text("SELECT usage FROM studio_run_log WHERE usage IS NOT NULL A
 # The newest run that said how many are left, in its total or for any of its accounts.
 _LATEST_TOKENS = text(
     """
-    SELECT usage, counts->'account_usage' AS accounts FROM studio_run_log
+    SELECT usage, counts->'account_usage' AS accounts, coalesce(ended_at, started_at, queued_at) AS at FROM studio_run_log
     WHERE usage->>:key IS NOT NULL OR jsonb_path_exists(counts, '$.account_usage.* ? (@.moltsets_tokens_left != null)')
     ORDER BY coalesce(ended_at, started_at, queued_at) DESC LIMIT 1
     """
@@ -59,15 +59,23 @@ async def records_since(session: AsyncSession, since: datetime) -> int:
     return await _used_since(session, since, RECORDS)
 
 
-async def tokens_left(session: AsyncSession) -> int | None:
-    """The lowest count in the last run that reported one, as each account looked it up in turn. It arrives when the run ends, so what's already in Studio finishes (spec 31.10)."""
+async def reported_tokens(session: AsyncSession) -> tuple[int | None, datetime | None]:
+    """The lowest count in the last run that reported one, as each account looked it up in turn, and when that run ended. It arrives when the run ends, so what's already in Studio finishes (spec 31.10)."""
     row = (await session.execute(_LATEST_TOKENS, {"key": TOKENS_LEFT})).first()
     if row is None:
-        return None
+        return None, None
     accounts = row.accounts if isinstance(row.accounts, dict) else {}
     # Studio can send the key with nothing in it. That says nothing, and isn't none left.
     found = [source[TOKENS_LEFT] for source in (row.usage, *accounts.values()) if isinstance(source, dict) and source.get(TOKENS_LEFT) is not None]
-    return min(number(value) for value in found) if found else None
+    return (min(number(value) for value in found) if found else None), row.at
+
+
+async def tokens_left(session: AsyncSession) -> int | None:
+    """What the CRM believes is left: Studio's last report, or the count an admin typed since, and nothing at all once either is too old to trust (gtm/modules/enrichment)."""
+    from gtm.modules.enrichment import providers
+    from gtm.platform.types import utc_now_naive
+
+    return (await providers.phone_tokens(session, utc_now_naive())).value
 
 
 async def out_of_room(session: AsyncSession, state: MigrationSettingsRecord, now: datetime) -> str | None:
