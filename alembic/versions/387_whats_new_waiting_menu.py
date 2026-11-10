@@ -1,6 +1,6 @@
 """What's new: a three-dot menu for people waiting for room on a campaign (10 Nov).
 
-Revision ID: 385
+Revision ID: 387
 Revises: 384
 Create Date: 2026-11-10
 
@@ -13,7 +13,7 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "385"
+revision = "387"
 down_revision = "384"
 branch_labels = None
 depends_on = None
