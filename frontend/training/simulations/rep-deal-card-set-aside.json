@@ -1,0 +1,23 @@
+{
+  "id": "rep-deal-card-set-aside",
+  "title": "Ignore or snooze a Deal cycle card",
+  "personas": ["ae", "sdr", "partner", "admin"],
+  "feature": "review_send",
+  "spec_sections": ["10 Nov"],
+  "release": "v4.74-setaside",
+  "version": "v4.74-setaside",
+  "duration_min": 1,
+  "sandbox": "review_send_v1",
+  "routes": ["/review-send"],
+  "summary": "Every Deal cycle card can be ignored, with a reason, or snoozed to a day and come back.",
+  "learned": ["Ignore takes a card off for good and asks why", "Snooze brings it back on the day you pick"],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/review-send",
+      "target": "review-tabs",
+      "text": "On the Deal cycle tab, every card now has Ignore and Snooze. Ignore asks why and takes the card off for good. Snooze asks for a day, and a remark if you want one, and the card comes back on that day. A snoozed card isn't counted, and its reminders start again when it returns.",
+      "action": "next"
+    }
+  ]
+}

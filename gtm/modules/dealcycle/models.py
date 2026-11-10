@@ -103,6 +103,12 @@ class DealDraftRecord(Base):
     # Send later (6 Nov 2026): approved, and goes at this time or after. Migration 352.
     send_after: Mapped[datetime | None] = mapped_column(DateTime)
     sent_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # Set aside from Review & send (10 Nov 2026): ignored with a reason (it leaves for good), or snoozed to a day with an optional remark (it comes back then).
+    ignore_reason: Mapped[str | None] = mapped_column(Text)
+    ignored_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    ignored_at: Mapped[datetime | None] = mapped_column(DateTime)
+    snoozed_until: Mapped[datetime | None] = mapped_column(DateTime)
+    snooze_note: Mapped[str | None] = mapped_column(Text)
     gmail_message_id: Mapped[str | None] = mapped_column(Text)
     gmail_thread_id: Mapped[str | None] = mapped_column(Text)
     replied_at: Mapped[datetime | None] = mapped_column(DateTime)
@@ -145,6 +151,12 @@ class DealDocumentRecord(Base):
     pricing_approved_at: Mapped[datetime | None] = mapped_column(DateTime)
     approved_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     approved_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # Set aside from Review & send (10 Nov 2026): ignored with a reason (it leaves for good), or snoozed to a day with an optional remark (it comes back then).
+    ignore_reason: Mapped[str | None] = mapped_column(Text)
+    ignored_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    ignored_at: Mapped[datetime | None] = mapped_column(DateTime)
+    snoozed_until: Mapped[datetime | None] = mapped_column(DateTime)
+    snooze_note: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 

@@ -9,7 +9,7 @@ from sqlalchemy import and_, func, not_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
-from gtm.modules.dealcycle import acknowledge, contract, emails, momentum, qualification, reading, repoint, store
+from gtm.modules.dealcycle import acknowledge, contract, emails, momentum, qualification, reading, repoint, set_aside, store
 from gtm.modules.dealcycle.senders import sender_for
 from gtm.modules.dealcycle.models import CommitmentRecord, DealDocumentRecord, DealDraftRecord, DealStateRecord, MeetingStateRecord
 from gtm.modules.dealcycle.schemas import (
@@ -30,6 +30,7 @@ from gtm.platform.auth import Actor
 from gtm.platform.errors import NotFound
 from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import PersonRef
+from gtm.platform.types import utc_now_naive
 
 _d = DealDraftRecord
 _doc = DealDocumentRecord
@@ -101,12 +102,12 @@ async def page(session: AsyncSession, actor: Actor, *, rep_id: uuid.UUID | None,
     approver_names = await _names_of(session, approvers)
     email = actor.email.lower()
     approver = email in approvers
-    draft_filter = _d.status.in_(OPEN_DRAFTS)
+    draft_filter = and_(_d.status.in_(OPEN_DRAFTS), set_aside.awake(_d, now))
     who = _mine(person)
     query = select(_d, DealRecord).join(DealRecord, DealRecord.id == _d.deal_id).where(DealRecord.deleted_at.is_(None), draft_filter, or_(who, _d.status == "needs_pricing") if approver and person == actor.user_id else who).order_by(_d.created_at.desc()).limit(100)
     drafts = (await session.execute(query)).all()
     failed = (await session.execute(select(_d, DealRecord).join(DealRecord, DealRecord.id == _d.deal_id).where(DealRecord.deleted_at.is_(None), _d.status.in_(("approved", "sending", "failed")), who).order_by(_d.updated_at.desc()).limit(30))).all()
-    docs = (await session.execute(select(_doc, DealRecord).join(DealRecord, DealRecord.id == _doc.deal_id).where(DealRecord.deleted_at.is_(None), _doc.status.in_(DOC_OPEN), who).order_by(_doc.created_at.desc()).limit(50))).all()
+    docs = (await session.execute(select(_doc, DealRecord).join(DealRecord, DealRecord.id == _doc.deal_id).where(DealRecord.deleted_at.is_(None), _doc.status.in_(DOC_OPEN), set_aside.awake(_doc, now), who).order_by(_doc.created_at.desc()).limit(50))).all()
     sent = (await session.execute(select(_d, DealRecord).join(DealRecord, DealRecord.id == _d.deal_id).where(DealRecord.deleted_at.is_(None), _d.status.in_((SENT, SENT_GMAIL)), who).order_by(func.coalesce(_d.sent_at, _d.updated_at).desc()).limit(SHOW_SENT))).all()
     proof = await emails.proofs(session, {row.cleared_by_activity_id for row, _ in sent if row.cleared_by_activity_id}, actor.user_id)
     # The SDR's drafts are theirs to send: once the AE has seen one, or it's on its way, it leaves the AE's queue (spec 52).
@@ -156,14 +157,14 @@ async def page(session: AsyncSession, actor: Actor, *, rep_id: uuid.UUID | None,
     return CyclePage(rep=PersonRef(id=person, name=names.get(person, "Former teammate")), can_choose_rep=can_choose, cards=cards, sent=[draft_card(row, deal) for row, deal in sent], count=len(cards))
 
 
-async def count_for(session: AsyncSession, actor: Actor) -> tuple[int, int]:
+async def count_for(session: AsyncSession, actor: Actor, now: datetime | None = None) -> tuple[int, int]:
     """What you can act on, and, apart from it, your SDR's drafts you're copied on and haven't acknowledged (spec 52)."""
-    who = _mine(actor.user_id)
-    open_drafts = select(func.count()).select_from(_d).join(DealRecord, DealRecord.id == _d.deal_id).where(DealRecord.deleted_at.is_(None), _d.status.in_(OPEN_DRAFTS), who)
+    who, now = _mine(actor.user_id), now or utc_now_naive()
+    open_drafts = select(func.count()).select_from(_d).join(DealRecord, DealRecord.id == _d.deal_id).where(DealRecord.deleted_at.is_(None), _d.status.in_(OPEN_DRAFTS), set_aside.awake(_d, now), who)
     reads = acknowledge.ae_only_reads(actor.user_id)
     drafts = await session.scalar(open_drafts if actor.is_admin else open_drafts.where(not_(reads))) or 0
     to_acknowledge = 0 if actor.is_admin else await session.scalar(open_drafts.where(and_(reads, _d.acknowledged_at.is_(None)))) or 0
-    docs = await session.scalar(select(func.count()).select_from(_doc).join(DealRecord, DealRecord.id == _doc.deal_id).where(DealRecord.deleted_at.is_(None), _doc.status == DOC_READY, who)) or 0
+    docs = await session.scalar(select(func.count()).select_from(_doc).join(DealRecord, DealRecord.id == _doc.deal_id).where(DealRecord.deleted_at.is_(None), _doc.status == DOC_READY, set_aside.awake(_doc, now), who)) or 0
     return drafts + docs, to_acknowledge
 
 
@@ -179,8 +180,8 @@ async def deal_view(session: AsyncSession, actor: Actor, deal_id: uuid.UUID, now
     contact_names = {row.id: row.name for row in (await session.scalars(select(ProspectRecord).where(ProspectRecord.id.in_(contacts)))).all()} if contacts else {}
     meeting_rows = (await session.execute(select(MeetingStateRecord, meetings.c.title).join(meetings, meetings.c.id == MeetingStateRecord.meeting_id).where(MeetingStateRecord.deal_id == deal_id).order_by(MeetingStateRecord.scheduled_at.desc()).limit(10))).all()
     kept_by = await emails.proofs(session, {row.done_activity_id for row in commitments if row.done_activity_id}, actor.user_id)
-    open_drafts = await session.scalar(select(func.count()).select_from(_d).where(_d.deal_id == deal_id, _d.status.in_(OPEN_DRAFTS))) or 0
-    open_docs = await session.scalar(select(func.count()).select_from(_doc).where(_doc.deal_id == deal_id, _doc.status == DOC_READY)) or 0
+    open_drafts = await session.scalar(select(func.count()).select_from(_d).where(_d.deal_id == deal_id, _d.status.in_(OPEN_DRAFTS), set_aside.awake(_d, now))) or 0
+    open_docs = await session.scalar(select(func.count()).select_from(_doc).where(_doc.deal_id == deal_id, _doc.status == DOC_READY, set_aside.awake(_doc, now))) or 0
     running = await session.scalar(select(StudioRunRecord.id).where(StudioRunRecord.job_slot.in_(WHOLE_SLOTS), StudioRunRecord.status.in_(ACTIVE_RUN_STATES), StudioRunRecord.request["deal_id"].astext == str(deal_id)).limit(1))
     slot = await session.get(StudioJobSlotRecord, slot_for(deal.workspace))
     reading = (await momentum.live(session, now, [deal]))[deal_id]

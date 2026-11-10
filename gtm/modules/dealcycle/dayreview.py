@@ -10,7 +10,7 @@ from sqlalchemy import DateTime, String, Text, column, select, table
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.dealcycle import momentum, store, tell
+from gtm.modules.dealcycle import momentum, set_aside, store, tell
 from gtm.modules.dealcycle.models import CommitmentRecord, DealDocumentRecord, DealDraftRecord, DealStateRecord, ReminderRecord
 from gtm.modules.dealcycle.schemas import DayReview, ReviewDeal, ReviewItem
 from gtm.modules.dealcycle.vocabulary import AE_STEPS, BELL_ANSWERED, BELL_UPDATE, DOC_READY, DRAFT_WAITING_HOURS, OPEN, OPEN_DRAFTS, REVIEW_TAGS
@@ -72,11 +72,11 @@ async def build(session: AsyncSession, now: datetime) -> DayReview:
     old = now - timedelta(hours=DRAFT_WAITING_HOURS)
     drafts = [
         item(live[row.deal_id], row.subject or row.prompt_key, row.updated_at)
-        for row in (await session.scalars(select(DealDraftRecord).where(DealDraftRecord.status.in_(OPEN_DRAFTS), DealDraftRecord.updated_at < old))).all() if row.deal_id in live
+        for row in (await session.scalars(select(DealDraftRecord).where(DealDraftRecord.status.in_(OPEN_DRAFTS), set_aside.awake(DealDraftRecord, now), DealDraftRecord.updated_at < old))).all() if row.deal_id in live
     ]  # fmt: skip
     drafts += [
         item(live[row.deal_id], row.title, row.updated_at)
-        for row in (await session.scalars(select(DealDocumentRecord).where(DealDocumentRecord.status == DOC_READY, DealDocumentRecord.updated_at < old))).all() if row.deal_id in live
+        for row in (await session.scalars(select(DealDocumentRecord).where(DealDocumentRecord.status == DOC_READY, set_aside.awake(DealDocumentRecord, now), DealDocumentRecord.updated_at < old))).all() if row.deal_id in live
     ]  # fmt: skip
     no_owner = sorted(
         (item(deal, owners.NO_OWNER, deal.created_at) for deal in live.values() if deal.pipeline_type == "deal" and owners.live(deal.stage) and owner(deal) is None),

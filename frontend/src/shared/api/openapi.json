@@ -21444,6 +21444,21 @@
         "title": "IgnoreAccounts",
         "type": "object"
       },
+      "IgnoreBody": {
+        "properties": {
+          "reason": {
+            "description": "Why it is being ignored. Required.",
+            "maxLength": 2000,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "IgnoreBody",
+        "type": "object"
+      },
       "IgnoreMeetingIn": {
         "properties": {
           "span": {
@@ -48369,6 +48384,34 @@
         "title": "SnoozeAlert",
         "type": "object"
       },
+      "SnoozeBody": {
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional remark.",
+            "title": "Note"
+          },
+          "until": {
+            "description": "The card is back on the tab at this time.",
+            "format": "date-time",
+            "title": "Until",
+            "type": "string"
+          }
+        },
+        "required": [
+          "until"
+        ],
+        "title": "SnoozeBody",
+        "type": "object"
+      },
       "SourceInfo": {
         "properties": {
           "is_demo": {
@@ -62081,6 +62124,52 @@
         ]
       }
     },
+    "/api/v2/deal-cycle/documents/{document_id}/ignore": {
+      "post": {
+        "operationId": "ignore_deal_document",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IgnoreBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ignore Deal Document",
+        "tags": [
+          "deal-cycle"
+        ]
+      }
+    },
     "/api/v2/deal-cycle/documents/{document_id}/regenerate": {
       "post": {
         "operationId": "regenerate_deal_document",
@@ -62158,6 +62247,52 @@
           }
         },
         "summary": "Skip Deal Document",
+        "tags": [
+          "deal-cycle"
+        ]
+      }
+    },
+    "/api/v2/deal-cycle/documents/{document_id}/snooze": {
+      "post": {
+        "operationId": "snooze_deal_document",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SnoozeBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Snooze Deal Document",
         "tags": [
           "deal-cycle"
         ]
@@ -62402,6 +62537,53 @@
         ]
       }
     },
+    "/api/v2/deal-cycle/drafts/{draft_id}/ignore": {
+      "post": {
+        "description": "Ignore, with the reason: it leaves the tab for good.",
+        "operationId": "ignore_deal_draft",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draft_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Draft Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IgnoreBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ignore Deal Draft",
+        "tags": [
+          "deal-cycle"
+        ]
+      }
+    },
     "/api/v2/deal-cycle/drafts/{draft_id}/regenerate": {
       "post": {
         "operationId": "regenerate_deal_draft",
@@ -62579,6 +62761,53 @@
           }
         },
         "summary": "Skip Deal Draft",
+        "tags": [
+          "deal-cycle"
+        ]
+      }
+    },
+    "/api/v2/deal-cycle/drafts/{draft_id}/snooze": {
+      "post": {
+        "description": "Snooze to a day, with an optional remark: it is back on the tab then.",
+        "operationId": "snooze_deal_draft",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draft_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Draft Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SnoozeBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Snooze Deal Draft",
         "tags": [
           "deal-cycle"
         ]

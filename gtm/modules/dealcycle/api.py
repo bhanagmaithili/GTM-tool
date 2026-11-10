@@ -6,7 +6,7 @@ from typing import Any
 
 from fastapi import APIRouter, Query, Response
 
-from gtm.modules.dealcycle import acknowledge, commitments, dayreview, drafts, notes, stages, store, views
+from gtm.modules.dealcycle import acknowledge, commitments, dayreview, drafts, notes, set_aside, stages, store, views
 from gtm.modules.dealcycle.schemas import (
     CommitmentChange, CycleCount, CyclePage, CycleSettings, CycleSettingsChange, DayReview, DealCycleView, LossReview, MyDealCycle, OwnerChoice, PastedNotes, QualifiedDecision,
 )  # fmt: skip
@@ -102,6 +102,28 @@ async def regenerate_deal_draft(draft_id: uuid.UUID, body: drafts.CycleRegenerat
 @router.post("/documents/{document_id}/approve", **_NO_CONTENT)
 async def approve_deal_document(document_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> None:
     await drafts.approve_document(session, actor, document_id, utc_now_naive())
+
+
+@router.post("/drafts/{draft_id}/ignore", **_NO_CONTENT)
+async def ignore_deal_draft(draft_id: uuid.UUID, body: set_aside.IgnoreBody, session: DbSession, actor: CurrentActor) -> None:
+    """Ignore, with the reason: it leaves the tab for good."""
+    await set_aside.ignore_draft(session, actor, draft_id, body, utc_now_naive())
+
+
+@router.post("/drafts/{draft_id}/snooze", **_NO_CONTENT)
+async def snooze_deal_draft(draft_id: uuid.UUID, body: set_aside.SnoozeBody, session: DbSession, actor: CurrentActor) -> None:
+    """Snooze to a day, with an optional remark: it is back on the tab then."""
+    await set_aside.snooze_draft(session, actor, draft_id, body, utc_now_naive())
+
+
+@router.post("/documents/{document_id}/ignore", **_NO_CONTENT)
+async def ignore_deal_document(document_id: uuid.UUID, body: set_aside.IgnoreBody, session: DbSession, actor: CurrentActor) -> None:
+    await set_aside.ignore_document(session, actor, document_id, body, utc_now_naive())
+
+
+@router.post("/documents/{document_id}/snooze", **_NO_CONTENT)
+async def snooze_deal_document(document_id: uuid.UUID, body: set_aside.SnoozeBody, session: DbSession, actor: CurrentActor) -> None:
+    await set_aside.snooze_document(session, actor, document_id, body, utc_now_naive())
 
 
 @router.post("/documents/{document_id}/skip", **_NO_CONTENT)

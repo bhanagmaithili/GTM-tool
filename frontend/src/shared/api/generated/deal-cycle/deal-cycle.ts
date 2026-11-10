@@ -37,12 +37,14 @@ import type {
   GetDealCycleReviewParams,
   GetDealDraftSendSlotsParams,
   HTTPValidationError,
+  IgnoreBody,
   LossReview,
   MyDealCycle,
   OwnerChoice,
   PastedNotes,
   QualifiedDecision,
-  SendSlots
+  SendSlots,
+  SnoozeBody
 } from '.././model';
 
 import { apiFetch } from '../../http';
@@ -898,6 +900,78 @@ export const useApproveDealDocumentPricing = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * @summary Ignore Deal Document
+ */
+export const getIgnoreDealDocumentUrl = (documentId: string,) => {
+
+
+  
+
+  return `/api/v2/deal-cycle/documents/${documentId}/ignore`
+}
+
+export const ignoreDealDocument = async (documentId: string,
+    ignoreBody: IgnoreBody, options?: RequestInit): Promise<void> => {
+  
+  return apiFetch<void>(getIgnoreDealDocumentUrl(documentId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      ignoreBody,)
+  }
+);}
+
+
+
+
+export const getIgnoreDealDocumentMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof ignoreDealDocument>>, TError,{documentId: string;data: IgnoreBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof ignoreDealDocument>>, TError,{documentId: string;data: IgnoreBody}, TContext> => {
+
+const mutationKey = ['ignoreDealDocument'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof ignoreDealDocument>>, {documentId: string;data: IgnoreBody}> = (props) => {
+          const {documentId,data} = props ?? {};
+
+          return  ignoreDealDocument(documentId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type IgnoreDealDocumentMutationResult = NonNullable<Awaited<ReturnType<typeof ignoreDealDocument>>>
+    export type IgnoreDealDocumentMutationBody = IgnoreBody
+    export type IgnoreDealDocumentMutationError = HTTPValidationError
+
+    /**
+ * @summary Ignore Deal Document
+ */
+export const useIgnoreDealDocument = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof ignoreDealDocument>>, TError,{documentId: string;data: IgnoreBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof ignoreDealDocument>>,
+        TError,
+        {documentId: string;data: IgnoreBody},
+        TContext
+      > => {
+
+      const mutationOptions = getIgnoreDealDocumentMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary Regenerate Deal Document
  */
 export const getRegenerateDealDocumentUrl = (documentId: string,) => {
@@ -1036,6 +1110,78 @@ export const useSkipDealDocument = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getSkipDealDocumentMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Snooze Deal Document
+ */
+export const getSnoozeDealDocumentUrl = (documentId: string,) => {
+
+
+  
+
+  return `/api/v2/deal-cycle/documents/${documentId}/snooze`
+}
+
+export const snoozeDealDocument = async (documentId: string,
+    snoozeBody: SnoozeBody, options?: RequestInit): Promise<void> => {
+  
+  return apiFetch<void>(getSnoozeDealDocumentUrl(documentId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      snoozeBody,)
+  }
+);}
+
+
+
+
+export const getSnoozeDealDocumentMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof snoozeDealDocument>>, TError,{documentId: string;data: SnoozeBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof snoozeDealDocument>>, TError,{documentId: string;data: SnoozeBody}, TContext> => {
+
+const mutationKey = ['snoozeDealDocument'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof snoozeDealDocument>>, {documentId: string;data: SnoozeBody}> = (props) => {
+          const {documentId,data} = props ?? {};
+
+          return  snoozeDealDocument(documentId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SnoozeDealDocumentMutationResult = NonNullable<Awaited<ReturnType<typeof snoozeDealDocument>>>
+    export type SnoozeDealDocumentMutationBody = SnoozeBody
+    export type SnoozeDealDocumentMutationError = HTTPValidationError
+
+    /**
+ * @summary Snooze Deal Document
+ */
+export const useSnoozeDealDocument = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof snoozeDealDocument>>, TError,{documentId: string;data: SnoozeBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof snoozeDealDocument>>,
+        TError,
+        {documentId: string;data: SnoozeBody},
+        TContext
+      > => {
+
+      const mutationOptions = getSnoozeDealDocumentMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }
@@ -1467,6 +1613,79 @@ export const useCancelDealDraftSendLater = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * Ignore, with the reason: it leaves the tab for good.
+ * @summary Ignore Deal Draft
+ */
+export const getIgnoreDealDraftUrl = (draftId: string,) => {
+
+
+  
+
+  return `/api/v2/deal-cycle/drafts/${draftId}/ignore`
+}
+
+export const ignoreDealDraft = async (draftId: string,
+    ignoreBody: IgnoreBody, options?: RequestInit): Promise<void> => {
+  
+  return apiFetch<void>(getIgnoreDealDraftUrl(draftId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      ignoreBody,)
+  }
+);}
+
+
+
+
+export const getIgnoreDealDraftMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof ignoreDealDraft>>, TError,{draftId: string;data: IgnoreBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof ignoreDealDraft>>, TError,{draftId: string;data: IgnoreBody}, TContext> => {
+
+const mutationKey = ['ignoreDealDraft'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof ignoreDealDraft>>, {draftId: string;data: IgnoreBody}> = (props) => {
+          const {draftId,data} = props ?? {};
+
+          return  ignoreDealDraft(draftId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type IgnoreDealDraftMutationResult = NonNullable<Awaited<ReturnType<typeof ignoreDealDraft>>>
+    export type IgnoreDealDraftMutationBody = IgnoreBody
+    export type IgnoreDealDraftMutationError = HTTPValidationError
+
+    /**
+ * @summary Ignore Deal Draft
+ */
+export const useIgnoreDealDraft = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof ignoreDealDraft>>, TError,{draftId: string;data: IgnoreBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof ignoreDealDraft>>,
+        TError,
+        {draftId: string;data: IgnoreBody},
+        TContext
+      > => {
+
+      const mutationOptions = getIgnoreDealDraftMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary Regenerate Deal Draft
  */
 export const getRegenerateDealDraftUrl = (draftId: string,) => {
@@ -1792,6 +2011,79 @@ export const useSkipDealDraft = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getSkipDealDraftMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Snooze to a day, with an optional remark: it is back on the tab then.
+ * @summary Snooze Deal Draft
+ */
+export const getSnoozeDealDraftUrl = (draftId: string,) => {
+
+
+  
+
+  return `/api/v2/deal-cycle/drafts/${draftId}/snooze`
+}
+
+export const snoozeDealDraft = async (draftId: string,
+    snoozeBody: SnoozeBody, options?: RequestInit): Promise<void> => {
+  
+  return apiFetch<void>(getSnoozeDealDraftUrl(draftId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      snoozeBody,)
+  }
+);}
+
+
+
+
+export const getSnoozeDealDraftMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof snoozeDealDraft>>, TError,{draftId: string;data: SnoozeBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof snoozeDealDraft>>, TError,{draftId: string;data: SnoozeBody}, TContext> => {
+
+const mutationKey = ['snoozeDealDraft'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof snoozeDealDraft>>, {draftId: string;data: SnoozeBody}> = (props) => {
+          const {draftId,data} = props ?? {};
+
+          return  snoozeDealDraft(draftId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SnoozeDealDraftMutationResult = NonNullable<Awaited<ReturnType<typeof snoozeDealDraft>>>
+    export type SnoozeDealDraftMutationBody = SnoozeBody
+    export type SnoozeDealDraftMutationError = HTTPValidationError
+
+    /**
+ * @summary Snooze Deal Draft
+ */
+export const useSnoozeDealDraft = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof snoozeDealDraft>>, TError,{draftId: string;data: SnoozeBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof snoozeDealDraft>>,
+        TError,
+        {draftId: string;data: SnoozeBody},
+        TContext
+      > => {
+
+      const mutationOptions = getSnoozeDealDraftMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

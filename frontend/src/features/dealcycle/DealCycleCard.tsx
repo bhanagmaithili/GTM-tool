@@ -10,6 +10,7 @@ import { isApiError } from "@/shared/api/http";
 import { RepNotAFitDialog } from "@/features/accounts/RepNotAFitDialog";
 import { MessageCheckBox } from "@/features/reach/MessageCheckBox";
 import { ClearedByEmail } from "./EmailProof";
+import { SetAsideDialog, type SetAside } from "./SetAsideDialog";
 import { useToneGate } from "@/features/reach/useToneGate";
 import { goesOut } from "@/features/outreach/goesOut";
 import { SendLater } from "@/features/outreach/SendLater";
@@ -74,6 +75,7 @@ export function DealCycleCard({ card, tour, onChanged, onNext }: { card: CycleCa
   const [body, setBody] = useState(card.body ?? "");
   const [busy, setBusy] = useState(false);
   const [notFit, setNotFit] = useState(false);
+  const [aside, setAside] = useState<SetAside | null>(null);
   const isDoc = card.type === "doc" || card.type === "roi_model";
   const Icon = ICON[card.type as keyof typeof ICON] ?? Mail;
   // ``next``: it finished the card, so go on to the next one (53.5). A failed one stays put.
@@ -212,7 +214,13 @@ export function DealCycleCard({ card, tour, onChanged, onNext }: { card: CycleCa
             </>
           ) : (
             <>
-              {/* Rakesh, 4 Nov: no Skip on a card. Clear and Regenerate change the words; Mark not fit goes to Annie. */}
+              <Button size="sm" variant="ghost" disabled={busy} data-tour="cycle-ignore" onClick={() => setAside("ignore")}>
+                Ignore
+              </Button>
+              <Button size="sm" variant="ghost" disabled={busy} data-tour="cycle-snooze" onClick={() => setAside("snooze")}>
+                Snooze
+              </Button>
+              {/* Rakesh, 4 Nov: no bare Skip on a card; 10 Nov: Ignore (it asks why) and Snooze (a day) instead. Clear and Regenerate change the words; Mark not fit goes to Annie. */}
               {card.account_id ? (
                 <Button size="sm" variant="ghost" disabled={busy} data-tour="cycle-not-fit" onClick={() => setNotFit(true)}>
                   <Ban aria-hidden className="size-3.5" /> Mark not fit
@@ -255,6 +263,7 @@ export function DealCycleCard({ card, tour, onChanged, onNext }: { card: CycleCa
       ) : null}
       {!card.acknowledge_only && card.acknowledged_by ? <p className="text-xs text-fg-muted">{card.acknowledged_by.split(" ")[0]} saw this</p> : null}
       {watchtower.notice}
+      {aside ? <SetAsideDialog cardId={card.id} isDoc={isDoc} kind={aside} onClose={() => setAside(null)} onDone={() => { setAside(null); onChanged(); onNext?.(); }} /> : null}
       {notFit && card.account_id ? <RepNotAFitDialog account={{ id: card.account_id, name: card.account }} onClose={() => setNotFit(false)} onDone={() => { setNotFit(false); onChanged(); }} /> : null}
     </article>
   );
