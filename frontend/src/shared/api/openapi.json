@@ -28722,6 +28722,65 @@
         "title": "MergeIn",
         "type": "object"
       },
+      "MergeLine": {
+        "properties": {
+          "basis": {
+            "description": "How they were matched: domain, deal name, email, LinkedIn, or the same name on one partner.",
+            "title": "Basis",
+            "type": "string"
+          },
+          "fills": {
+            "description": "Fields empty on the existing record that the sheet would fill.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Fills",
+            "type": "array"
+          },
+          "into": {
+            "description": "The existing record, or the earlier sheet row, it merges into.",
+            "title": "Into",
+            "type": "string"
+          },
+          "keeps": {
+            "description": "Fields where the sheet differs and the existing value stays.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Keeps",
+            "type": "array"
+          },
+          "row": {
+            "description": "The row number in the sheet.",
+            "title": "Row",
+            "type": "integer"
+          },
+          "tab": {
+            "title": "Tab",
+            "type": "string"
+          },
+          "unsure": {
+            "default": "",
+            "description": "Why a person should look at this one. Empty when it is clear.",
+            "title": "Unsure",
+            "type": "string"
+          },
+          "what": {
+            "description": "The sheet row, in words.",
+            "title": "What",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tab",
+          "row",
+          "what",
+          "into",
+          "basis"
+        ],
+        "title": "MergeLine",
+        "type": "object"
+      },
       "MergePreview": {
         "properties": {
           "fills": {
@@ -33114,6 +33173,14 @@
           "errors": {
             "title": "Errors",
             "type": "integer"
+          },
+          "merges": {
+            "description": "Every row that merges into something that exists or into an earlier row, and the cases to look at.",
+            "items": {
+              "$ref": "#/components/schemas/MergeLine"
+            },
+            "title": "Merges",
+            "type": "array"
           },
           "new_tags": {
             "additionalProperties": {

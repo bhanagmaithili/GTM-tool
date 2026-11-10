@@ -4,11 +4,14 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { MergeLine } from './mergeLine';
 import type { PartnerImportDryRunNewTags } from './partnerImportDryRunNewTags';
 import type { TabDryRun } from './tabDryRun';
 
 export interface PartnerImportDryRun {
   errors: number;
+  /** Every row that merges into something that exists or into an earlier row, and the cases to look at. */
+  merges?: MergeLine[];
   /** Values typed in the sheet that aren't on the tag lists yet; the import would add them. */
   new_tags: PartnerImportDryRunNewTags;
   /** No errors anywhere. A dry run never creates anything: the real import is a separate, confirmed step. */

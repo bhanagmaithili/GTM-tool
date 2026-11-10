@@ -1873,6 +1873,7 @@ export * from './memberPresence';
 export * from './memberPresenceLastActiveAt';
 export * from './memberPresenceLastSeenAt';
 export * from './memberPresenceState';
+export * from './mergeLine';
 export * from './messageCheck';
 export * from './messageCheckFixedText';
 export * from './messageToCheck';
