@@ -8,6 +8,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.studio import StudioError
+from gtm.modules.enrichment import hooks as enrichment_hooks
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.prospect_runs import payload, results
 from gtm.modules.prospect_runs.vocabulary import MIN_READY, SLOT, TARGET_COUNT
@@ -65,7 +66,8 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
         found["target_count"] = LARGE_TARGET if (company.employee_count or 0) >= LARGE_ACCOUNT else TARGET_COUNT
         if item["mode"] == ENRICH:
             # With contacts listed, Studio skips the search and only looks up what's missing (spec 29.1, 31.17). A fill searches, skipping existing_contacts.
-            found["contacts"] = [{**contact, "missing": missing} for contact in found["existing_contacts"] if (only is None or contact["contact_id"] in only) and (missing := _missing(contact, phones=only is None))]
+            # Phones are never asked of Studio (10 Nov): they come from Apollo, so no MoltSets phone token is spent.
+            found["contacts"] = [{**contact, "missing": missing} for contact in found["existing_contacts"] if (only is None or contact["contact_id"] in only) and (missing := _missing(contact, phones=False))]
             if only is not None and not found["contacts"]:
                 # Nobody left to look up here, and an empty list would have Studio search the account instead.
                 continue
@@ -120,6 +122,7 @@ async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, ou
             company.prospect_state, company.prospect_error = "failed", failed[company_id][:500]
     run.counts = {**(run.counts or {}), **totals, "partial": partial, "accounts_done": done, "accounts_failed": failed, "account_usage": usage, "duration_sec": int((now - run.started_at).total_seconds()) if run.started_at else None}
     run.status, run.ended_at, run.error = status, now, error
+    await enrichment_hooks.after_run(session, run, now)
 
 
 async def note_failure(session: AsyncSession, run: StudioRunRecord) -> None:

@@ -284,8 +284,12 @@ def re_enrich_contact_task(self, contact_id: str) -> dict:
 
 
 async def _async_re_enrich_contact(contact_id: UUID) -> None:
-    from app.services.account_sourcing import re_enrich_contact_service
-    await _run_with_fresh_session(lambda session: re_enrich_contact_service(contact_id, session))
+    """Goes through the CRM's shared provider order like every other re-enrich (gtm/modules/enrichment), not the old Apollo-only path."""
+    from gtm.modules.prospecting import people
+    from gtm.modules.prospecting.people_sources import get_people_source
+    from gtm.platform.db import background_sessions
+
+    await people.reenrich_in_background(background_sessions(), contact_id, get_people_source())
 
 
 # ── ICP Intelligence Pipeline Tasks ──────────────────────────────────────────

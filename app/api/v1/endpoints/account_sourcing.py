@@ -3457,26 +3457,6 @@ async def add_contact_note(contact_id: UUID, payload: NoteCreate, session: DBSes
     return {"notes_log": (contact.enrichment_data or {}).get("notes_log", [])}
 
 
-# ── Contact Re-enrich ─────────────────────────────────────────────────────────
-
-@router.post("/contacts/{contact_id}/re-enrich")
-async def re_enrich_contact(contact_id: UUID, _user: CurrentUser, session: DBSession = None):
-    """Re-enrich a single contact via Apollo + AI persona classification."""
-    await get_actionable_contact(session, _user, contact_id)
-    try:
-        from app.tasks.enrichment import re_enrich_contact_task
-
-        task = re_enrich_contact_task.delay(str(contact_id))
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail="Failed to queue contact re-enrichment") from exc
-    return {
-        "contact_id": str(contact_id),
-        "task_id": task.id,
-        "status": "queued",
-        "message": "Contact re-enrichment started",
-    }
-
-
 # ── Push to Instantly (placeholder) ───────────────────────────────────────────
 
 @router.post("/companies/{company_id}/push-instantly")

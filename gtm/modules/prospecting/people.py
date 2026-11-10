@@ -10,6 +10,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.accounts.vocabulary import UNRESOLVED_DOMAIN_SUFFIX
+from gtm.modules.enrichment import providers
+from gtm.modules.prospect_runs import queueing
 from gtm.modules.prospecting.models import EnrichmentRun
 from gtm.modules.prospecting.people_sources import PeopleCriteria, PeopleSource
 from gtm.modules.prospecting.schemas import (
@@ -29,6 +31,7 @@ from gtm.platform.audit import bind_actor
 from gtm.platform.auth import Actor
 from gtm.platform.db import SessionFactory
 from gtm.platform.errors import NotFound, Unprocessable
+from gtm.platform.types import utc_now_naive
 
 log = logging.getLogger(__name__)
 
@@ -143,8 +146,12 @@ async def queue_bulk_prospect_enrichment(
     return runs, len(wanted) - len(runs)
 
 
-async def run_prospect_enrichment(sessions: SessionFactory, run_id: uuid.UUID, source: PeopleSource) -> None:
-    """Execute one queued prospect run after the response; every outcome is recorded on the run."""
+async def run_prospect_enrichment(sessions: SessionFactory, run_id: uuid.UUID, source: PeopleSource, bulk: bool = False) -> None:
+    """Execute one queued prospect run after the response; every outcome is recorded on the run.
+
+    The provider order is the CRM's (gtm/modules/enrichment): a missing email or LinkedIn goes to MoltSets first, through the Contact Fixer, and Apollo fills what that
+    leaves blank when its run ends; a phone is Apollo's, and only a person's own click asks for one. A bulk selection asks for email and LinkedIn only.
+    """
     async with sessions() as session:
         run = await session.get(EnrichmentRun, run_id)
         if run is None or run.status != "queued" or run.prospect_id is None:
@@ -155,21 +162,23 @@ async def run_prospect_enrichment(sessions: SessionFactory, run_id: uuid.UUID, s
             prospect = await session.get(ProspectRecord, run.prospect_id)
             if prospect is None:
                 raise NotFound("The prospect was deleted.")
-            account = await session.get(AccountRecord, prospect.company_id) if prospect.company_id else None
-            domain = account.domain if account and not account.domain.endswith(UNRESOLVED_DOMAIN_SUFFIX) else None
-            facts = await source.enrich_person(
-                first_name=prospect.first_name,
-                last_name=prospect.last_name,
-                domain=domain,
-                email=prospect.email,
-                linkedin_url=prospect.linkedin_url,
-            )
             if run.requested_by_id:
                 await bind_actor(session, run.requested_by_id)
-            updated = []
-            if facts is not None:
-                raw = {"provider_id": facts.provider_id} if facts.provider_id else {}
-                updated = await prospects.apply_enrichment(session, prospect.id, facts, source=source.name, raw=raw)
+            now = utc_now_naive()
+            order = await providers.load_order(session)
+            blank = providers.blank_fields(prospect)
+            moltsets = {field for field in blank if providers.moltsets_first(order, field)}
+            slot = await queueing.usable_slot(session, "fix_contact") if moltsets and prospect.company_id else None
+            if slot is not None:
+                await queueing.queue_run(session, slot, prospect.company_id, "fix_contact", now, section=await queueing.section_for(session, prospect.company_id), contact_id=prospect.id, started_by=run.requested_by_id)
+                asked_moltsets = moltsets
+            else:
+                asked_moltsets = set()
+            now_apollo = {field for field in blank if providers.apollo_may_fill(order, field) and field not in asked_moltsets}
+            if not bulk and providers.apollo_may_fill(order, "phone") and not (prospect.phone or "").strip():
+                now_apollo.add("phone")
+            reason = "MoltSets (the Contact Fixer) isn't available" if moltsets and slot is None else None
+            updated = await providers.apollo_fill(session, prospect.id, now_apollo, now, by=run.requested_by_id, reason=reason, force=not bulk, rest=not bulk, source=source)
             run.status, run.fields_updated = "succeeded", updated
         except Exception as exc:  # noqa: BLE001 - recorded on the run for the user to see
             await session.rollback()
@@ -182,10 +191,20 @@ async def run_prospect_enrichment(sessions: SessionFactory, run_id: uuid.UUID, s
         await session.commit()
 
 
+async def reenrich_in_background(sessions: SessionFactory, prospect_id: uuid.UUID, source: PeopleSource) -> None:
+    """A re-enrich nobody clicked a button for: someone accepted a suggested task. The same order and the same run row as the button's."""
+    async with sessions() as session:
+        run = EnrichmentRun(id=uuid.uuid4(), prospect_id=prospect_id, status="queued", source=source.name, fields_updated=[], created_at=datetime.now(timezone.utc))
+        session.add(run)
+        await session.commit()
+        run_id = run.id
+    await run_prospect_enrichment(sessions, run_id, source)
+
+
 async def run_prospect_batch(sessions: SessionFactory, run_ids: list[uuid.UUID], source: PeopleSource) -> None:
-    """One after another, so a large selection doesn't burst the provider's rate limit."""
+    """One after another, so a large selection doesn't burst the provider's rate limit. One person is a rep's click (the call queue's Re-enrich sends one); two or more are a bulk selection."""
     for run_id in run_ids:
-        await run_prospect_enrichment(sessions, run_id, source)
+        await run_prospect_enrichment(sessions, run_id, source, bulk=len(run_ids) > 1)
 
 
 async def latest_prospect_runs(session: AsyncSession, prospect_id: uuid.UUID, limit: int = 5) -> list[EnrichmentRunRead]:

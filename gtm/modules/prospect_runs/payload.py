@@ -70,6 +70,8 @@ async def account_payload(session: AsyncSession, company: AccountRecord, mode: s
         "target_count": TARGET_COUNT,
         "min_count": MIN_READY,
         "contact_id": contact_id,
+        # Phone numbers come from Apollo through the CRM, so the agent spends no MoltSets phone token (10 Nov).
+        "skip_phone_lookup": True,
     }  # fmt: skip
     if mode == "reverify":
         # With contacts listed, Prospecting 1 skips the search and only fills in what's missing (spec 29.1).

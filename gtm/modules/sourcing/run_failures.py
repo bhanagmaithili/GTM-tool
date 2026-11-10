@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.dealcycle import intake as deal_cycle_intake
 from gtm.modules.dealcycle.vocabulary import SLOTS as DEAL_CYCLE_SLOTS
+from gtm.modules.enrichment import hooks as enrichment_hooks
 from gtm.modules.migration import unknown_domains
 from gtm.modules.outreach import drafter as outreach_drafter
 from gtm.modules.outreach import replies as outreach_replies
@@ -22,6 +23,7 @@ async def after_failure(session: AsyncSession, run: StudioRunRecord, now: dateti
     """A run that ended with nothing to take in. What it was working on shouldn't look as if it's still going."""
     if run.job_slot in PROSPECT_SLOTS:
         await (prospect_batches.note_failure(session, run) if prospect_batches.is_batch(run) else prospect_results.note_failure(session, run))
+        await enrichment_hooks.after_run(session, run, now)
     elif run.job_slot in DRAFTER_SLOTS.values():
         await outreach_drafter.note_failure(session, run)
     elif run.job_slot in REPLY_SLOTS.values():

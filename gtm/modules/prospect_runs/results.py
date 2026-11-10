@@ -15,6 +15,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
+from gtm.modules.enrichment import hooks as enrichment_hooks
 from gtm.modules.notifications import events as notification_events
 from gtm.modules.prospect_runs import email_check, readiness
 from gtm.modules.prospect_runs.payload import is_suppressed
@@ -352,6 +353,7 @@ async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, ou
             "elsewhere": tally.elsewhere, "left_company": tally.left_company, "conflicts": tally.conflicts, "partial": partial, "duration_sec": int((now - run.started_at).total_seconds()) if run.started_at else None,
         }  # fmt: skip
     run.status, run.ended_at, run.error = status, now, error
+    await enrichment_hooks.after_run(session, run, now)
     if company is None or request.get("mode") not in ACCOUNT_MODES:
         return
     if status == "succeeded":

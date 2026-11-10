@@ -39,6 +39,7 @@ async def _tick() -> dict:
         result["sdr_assignments_synced"] = await steps.run("SDR assignments", lambda: sync_sdr_assignments(session), 0)
         result["signal_assignments_synced"] = await steps.run("signal assignments", lambda: sync_signal_assignments(session), 0)
         result["pre_event_alerts"] = await steps.run("pre-event alerts", lambda: send_pre_event_alerts(session), 0)
+        result["apollo_looked_up"] = await steps.run("Apollo fallback", lambda: _apollo_fallback(session), 0)
         failed = [*result.get("failed_steps", []), *steps.failed]
         result["failed_steps"] = failed
         if failed:
@@ -177,6 +178,14 @@ async def sync_signal_assignments(session) -> int:
         done += 1
     await session.commit()
     return done
+
+
+async def _apollo_fallback(session) -> int:
+    """What MoltSets left blank on finished prospecting runs, filled from Apollo a few people a minute (gtm/modules/enrichment)."""
+    from gtm.modules.enrichment import hooks
+    from gtm.platform.types import utc_now_naive
+
+    return await hooks.process_pending(session, utc_now_naive())
 
 
 async def send_pre_event_alerts(session) -> int:
