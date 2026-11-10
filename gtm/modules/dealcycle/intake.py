@@ -144,6 +144,8 @@ async def save_draft(session: AsyncSession, run: StudioRunRecord | None, deal: D
         if row is not None and row.edited:
             # What a rep has changed stays theirs. A later run doesn't overwrite it.
             return row
+    if row is None and await session.scalar(select(_d.id).where(_d.deal_id == deal.id, _d.prompt_key == key, _d.channel == channel, _d.ignored_at.is_not(None), _d.meeting_id == meeting if meeting else _d.meeting_id.is_(None)).limit(1)):
+        return None  # The rep ignored this one, with a reason, and that stays: a later run doesn't bring it back (10 Nov 2026).
     if row is None:
         thread_id, in_reply_to = await _thread_of(session, deal.id, sender)
         row = _d(id=uuid.uuid4(), deal_id=deal.id, meeting_id=meeting, commitment_id=commitment_id, prompt_key=key, thread_id=_text(item.get("thread_id")) or thread_id, in_reply_to=in_reply_to, created_at=now)
@@ -177,6 +179,8 @@ async def _save_documents(session: AsyncSession, run: StudioRunRecord | None, de
         content = _text(item.get("content_markdown"))
         if content is None:
             continue
+        if into is None and await session.scalar(select(_doc.id).where(_doc.deal_id == deal.id, _doc.prompt_key == key, _doc.ignored_at.is_not(None)).limit(1)):
+            continue  # The rep ignored this document, with a reason, and that stays.
         pricing = bool(item.get("contains_pricing")) or guards.mentions_pricing(item.get("title"), content)
         row = into or _doc(id=uuid.uuid4(), deal_id=deal.id, created_at=now)
         row.run_id, row.prompt_key, row.prompt_version, row.kind, row.title, row.why = run.id if run is not None else None, key, versions.get(key), DOC, _text(item.get("title")) or (DEAL_PROMPTS[key].title if key in DEAL_PROMPTS else "Document"), _text(item.get("why")) or why_of(key)

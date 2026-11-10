@@ -8,13 +8,14 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.dealcycle import momentum, store, tell
+from gtm.modules.dealcycle import momentum, set_aside, store, tell
 from gtm.modules.dealcycle.models import CommitmentRecord, DealDocumentRecord, DealDraftRecord, DealStateRecord, MeetingStateRecord, ReminderRecord
 from gtm.modules.dealcycle.vocabulary import (
     AE_STEPS, BELL_NUDGE, DOC_READY, ITEM_COMMITMENT, ITEM_DRAFT, ITEM_LABELS, ITEM_NOTES, ITEM_QUALIFIED, ITEM_TAG, LADDER_TAGS, MISSING, OPEN, OPEN_DRAFTS, PROSPECT,
 )  # fmt: skip
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.meetings.work import hidden_ids, hold_ids
+from gtm.platform.types import utc_now_naive
 
 _r = ReminderRecord
 GONE = "deal_gone"   # the deal is deleted, or is not one this pass can see: nothing to chase
@@ -34,13 +35,15 @@ async def resolve(session: AsyncSession, item_type: str, item_id: str, now: date
         row.resolved_at = now
 
 
-async def _open_items(session: AsyncSession) -> dict[tuple[str, str], dict[str, Any]]:
+async def _open_items(session: AsyncSession, now: datetime | None = None) -> dict[tuple[str, str], dict[str, Any]]:
     """What's waiting on someone right now, with when its clock started."""
     items: dict[tuple[str, str], dict[str, Any]] = {}
-    for row in (await session.scalars(select(DealDraftRecord).where(DealDraftRecord.status.in_(OPEN_DRAFTS)))).all():
-        items[(ITEM_DRAFT, str(row.id))] = {"deal_id": row.deal_id, "label": f"Draft waiting: {row.subject or row.prompt_key}", "pre": row.prompt_key in PRE_MEETING_KEYS, "from": row.updated_at}
-    for row in (await session.scalars(select(DealDocumentRecord).where(DealDocumentRecord.status == DOC_READY))).all():
-        items[(ITEM_DRAFT, str(row.id))] = {"deal_id": row.deal_id, "label": f"Document waiting: {row.title}", "pre": False, "from": row.updated_at}
+    now = now or utc_now_naive()
+    # A snoozed card has no clock while it sleeps (its reminder is closed by sync), and starts one fresh on the day it wakes: one reminder, never a backlog (10 Nov 2026).
+    for row in (await session.scalars(select(DealDraftRecord).where(DealDraftRecord.status.in_(OPEN_DRAFTS), set_aside.awake(DealDraftRecord, now)))).all():
+        items[(ITEM_DRAFT, str(row.id))] = {"deal_id": row.deal_id, "label": f"Draft waiting: {row.subject or row.prompt_key}", "pre": row.prompt_key in PRE_MEETING_KEYS, "from": max(row.updated_at, row.snoozed_until or row.updated_at)}
+    for row in (await session.scalars(select(DealDocumentRecord).where(DealDocumentRecord.status == DOC_READY, set_aside.awake(DealDocumentRecord, now)))).all():
+        items[(ITEM_DRAFT, str(row.id))] = {"deal_id": row.deal_id, "label": f"Document waiting: {row.title}", "pre": False, "from": max(row.updated_at, row.snoozed_until or row.updated_at)}
     for row in (await session.scalars(select(DealStateRecord).where(DealStateRecord.qualified_status == "pending"))).all():
         items[(ITEM_QUALIFIED, str(row.deal_id))] = {"deal_id": row.deal_id, "label": ITEM_LABELS[ITEM_QUALIFIED], "pre": False, "from": row.updated_at}
     for row in (await session.scalars(select(MeetingStateRecord).where(MeetingStateRecord.notes_state == MISSING, MeetingStateRecord.meeting_id.not_in(hidden_ids()), MeetingStateRecord.meeting_id.not_in(hold_ids())))).all():
@@ -50,7 +53,7 @@ async def _open_items(session: AsyncSession) -> dict[tuple[str, str], dict[str, 
 
 async def sync(session: AsyncSession, now: datetime) -> int:
     """Start a clock for anything new, and stop it for anything that's gone."""
-    items = await _open_items(session)
+    items = await _open_items(session, now)
     for row in (await session.scalars(select(CommitmentRecord).where(CommitmentRecord.status == OPEN, CommitmentRecord.due_at.is_not(None), CommitmentRecord.due_at < now))).all():
         side = "They" if row.owner_side == PROSPECT else "We"
         items[(ITEM_COMMITMENT, str(row.id))] = {"deal_id": row.deal_id, "label": f"{side} said: {row.text}", "pre": False, "from": row.due_at}
