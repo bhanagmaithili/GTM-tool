@@ -67,7 +67,7 @@ async def open_deals_for_account(session, user, *, company_id: UUID | None, name
     clauses = [Deal.company_id.in_([company_id, *others])]
     if contact_ids:
         clauses.append(Deal.id.in_(select(DealContact.deal_id).where(DealContact.contact_id.in_(list(contact_ids)))))
-    base = DealRepository.visible_to(user) if user is not None else select(Deal).where(Deal.deleted_at.is_(None))  # no user: the system's own work
+    base = DealRepository.visible_to(user) if user is not None else DealRepository.unscoped_for_background_job("one deal per account: a prospect converted by the system joins the account's open deal").where(Deal.deleted_at.is_(None))
     rows = (await session.execute(
         base.where(Deal.pipeline_type == "deal", Deal.stage.not_in(CLOSED), or_(*clauses)).order_by(Deal.created_at.desc())
     )).scalars().all()
