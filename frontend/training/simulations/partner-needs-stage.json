@@ -1,0 +1,39 @@
+{
+  "id": "partner-needs-stage",
+  "title": "A deal that needs a partner stage",
+  "personas": [
+    "partner",
+    "admin"
+  ],
+  "feature": "partnerships",
+  "spec_sections": [
+    "46.9"
+  ],
+  "release": "v4.81-needstage",
+  "version": "v4.81-needstage",
+  "duration_min": 1,
+  "sandbox": "partner_pipeline_v1",
+  "routes": [
+    "/partners/deals"
+  ],
+  "summary": "The first two partner stages are now Meeting scheduled and Meeting done, and a deal in a Sales stage shows under Needs a stage.",
+  "learned": [
+    "The renamed partner stages",
+    "What Needs a stage means on the partner pipeline"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/partners/deals",
+      "target": "pipeline-page",
+      "text": "The stages are now Meeting scheduled and Meeting done, without \"First\". Nothing moved: every deal is where it was.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "pipeline-page",
+      "text": "A deal that sits in a Sales stage shows at the end of the board under \"Needs a stage\", not as a stage of its own. Open it and move it to a partner stage; cards can't be dropped onto that lane.",
+      "action": "next"
+    }
+  ]
+}
