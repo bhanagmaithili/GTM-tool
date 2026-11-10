@@ -14,6 +14,10 @@ import type { ListAccountsVerdictItem } from './listAccountsVerdictItem';
 export type ListAccountsParams = {
 sort?: ListAccountsSort;
 q?: string | null;
+/**
+ * With two or more names in q: each is an account's name or domain, ignoring case, spaces and endings like Inc.
+ */
+exact?: boolean;
 mine?: boolean;
 ae?: string[];
 sdr?: string[];

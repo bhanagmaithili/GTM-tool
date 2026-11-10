@@ -16,6 +16,7 @@ const empty: AccountListState = {
   hq: [],
   channel: [],
   q: "",
+  broad: false,
   mine: false,
   origin: "",
   touched: "",
@@ -62,5 +63,11 @@ describe("what a saved view keeps", () => {
 
   it("starts from every filter off", () => {
     expect(noFilters()).toMatchObject({ status: [], mine: false, outreach: "", open_deal: "" });
+  });
+
+  it("sends a list of names as an exact search unless the broad one is asked for", () => {
+    expect(toQuery({ ...empty, q: "PROS, Acme" }, false)).toMatchObject({ q: "PROS, Acme", exact: true });
+    expect(toQuery({ ...empty, q: "PROS, Acme", broad: true }, false)).not.toHaveProperty("exact");
+    expect(toQuery({ ...empty, q: "PROS" }, false)).not.toHaveProperty("exact");
   });
 });

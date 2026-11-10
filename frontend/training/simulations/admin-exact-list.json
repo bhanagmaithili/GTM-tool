@@ -13,9 +13,10 @@
   "duration_min": 1,
   "sandbox": "linkedin_verify_v1",
   "routes": [
-    "/prospects"
+    "/prospects",
+    "/accounts"
   ],
-  "summary": "A pasted list of account names finds those accounts exactly, with a count for each name and a flag for any that aren't found.",
+  "summary": "A pasted list of account names finds those accounts exactly on Prospects and Accounts, with what each name found and a flag for any that aren't found.",
   "learned": [
     "What a pasted list matches",
     "Which names weren't found"
@@ -30,6 +31,12 @@
     {
       "id": "s2",
       "text": "Each name shows how many people it found. A name no account has turns amber and is listed as not found, so you can fix it. Untick Match names exactly if you want the old search of words anywhere.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "route": "/accounts",
+      "text": "The Accounts search works the same way for a pasted list. A plain search there now looks at the account name, domain and owners, not the industry, so a word like Enable no longer finds accounts that only mention it in their industry.",
       "action": "next"
     }
   ]

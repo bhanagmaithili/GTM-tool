@@ -7,6 +7,7 @@ import { TooltipProvider } from "@/shared/ui";
 import { AccountsToolbar } from "./AccountsToolbar";
 import { blankListState, type AccountListState } from "./useAccountListState";
 
+vi.mock("@/shared/api/generated/accounts/accounts", () => ({ useGetAccountSearchTerms: () => ({ data: undefined }) }));
 vi.mock("@/features/marketing/useChannels", () => ({ useMarketingChannels: () => [] }));
 
 const show = (element: ReactElement) => render(element, { wrapper: ({ children }) => <TooltipProvider>{children}</TooltipProvider> });

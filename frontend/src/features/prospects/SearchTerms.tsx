@@ -4,57 +4,74 @@ import { useGetSearchTerms } from "@/shared/api/generated/prospects/prospects";
 import { formatNumber } from "@/shared/lib/format";
 import { termsOf, withoutTerm } from "./searchTerms";
 
-/**
- * Each account in a many-account search as a chip you can take out, so the box doesn't hide what's being searched. One term needs none.
- * A list is matched exactly (account name or domain, a person's full name, an email; case and spaces ignored) unless "Match exactly" is off,
- * and each chip says how many people it found: a name no account has is flagged, with one line adding it up (Rakesh, 10 Nov).
- */
-export function SearchTerms({
-  value,
-  onChange,
-  broad,
-  onBroad,
-}: {
+export interface TermCount {
+  term: string;
+  accounts: number;
+  /** Absent on a list of accounts, where the accounts are the count. */
+  people?: number;
+}
+interface Props {
   value: string;
   onChange: (next: string) => void;
   broad: boolean;
   onBroad: (next: boolean) => void;
-}) {
-  const terms = termsOf(value);
-  const listed = terms.length >= 2;
+  /** What the broad search looks in, in words. */
+  broadNote?: string;
+}
+
+/** What a chip says it found: the people (and how many accounts, when more than one), or just the accounts on the Accounts list. */
+function countWords(row: TermCount): string {
+  if (row.accounts === 0 && !row.people) return "not found";
+  if (row.people === undefined)
+    return row.accounts > 1 ? `${row.accounts} accounts` : "";
+  return row.accounts > 1
+    ? `${formatNumber(row.people)} · ${row.accounts} accounts`
+    : formatNumber(row.people);
+}
+
+/**
+ * Each account in a many-account search as a chip you can take out, so the box doesn't hide what's being searched. One term needs none.
+ * A list is matched exactly (account name or domain, a person's full name, an email; case and spaces ignored) unless "Match names exactly" is off,
+ * and each chip says what it found: a name no account has is flagged, with one line adding it up (Rakesh, 10 Nov).
+ */
+export function SearchTerms(props: Props) {
+  const listed = termsOf(props.value).length >= 2;
   const found = useGetSearchTerms(
-    { q: value },
-    { query: { enabled: listed && !broad, staleTime: 30_000 } },
+    { q: props.value },
+    { query: { enabled: listed && !props.broad, staleTime: 30_000 } },
   ).data;
-  if (!listed) return null;
+  return <TermChips {...props} found={found} />;
+}
+
+/** The chips and the toggle, given what each name found. Shared with the Accounts list. */
+export function TermChips({
+  value,
+  onChange,
+  broad,
+  onBroad,
+  broadNote = "Matching words anywhere: titles, emails and company names.",
+  found,
+}: Props & { found: TermCount[] | undefined }) {
+  const terms = termsOf(value);
+  if (terms.length < 2) return null;
   const byTerm = new Map((found ?? []).map((row) => [row.term, row]));
   const missing = (found ?? []).filter(
-    (row) => row.accounts === 0 && row.people === 0,
+    (row) => countWords(row) === "not found",
   );
   return (
     <div className="flex flex-col gap-1">
       <ul className="flex flex-wrap gap-1" aria-label="Searching for">
         {terms.map((term) => {
           const row = byTerm.get(term);
-          const none =
-            !broad &&
-            row !== undefined &&
-            row.accounts === 0 &&
-            row.people === 0;
+          const words = !broad && row ? countWords(row) : "";
           return (
             <li
               key={term}
-              className={`inline-flex max-w-full items-center gap-1 rounded-full border py-0.5 pr-1 pl-2 text-xs text-fg ${none ? "border-warning bg-warning-soft" : "border-line bg-surface-overlay"}`}
+              className={`inline-flex max-w-full items-center gap-1 rounded-full border py-0.5 pr-1 pl-2 text-xs text-fg ${words === "not found" ? "border-warning bg-warning-soft" : "border-line bg-surface-overlay"}`}
             >
               <span className="truncate">{term}</span>
-              {!broad && row ? (
-                <span className="text-fg-subtle tabular-nums">
-                  {none
-                    ? "not found"
-                    : row.accounts > 1
-                      ? `${formatNumber(row.people)} · ${row.accounts} accounts`
-                      : formatNumber(row.people)}
-                </span>
+              {words ? (
+                <span className="text-fg-subtle tabular-nums">{words}</span>
               ) : null}
               <button
                 type="button"
@@ -78,9 +95,7 @@ export function SearchTerms({
           Match names exactly
         </label>
         {broad ? (
-          <span>
-            Matching words anywhere: titles, emails and company names.
-          </span>
+          <span>{broadNote}</span>
         ) : found ? (
           <span className="inline-flex items-center gap-1">
             {missing.length ? (

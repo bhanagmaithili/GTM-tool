@@ -15,6 +15,7 @@ from gtm.modules.accounts.agents import LATEST_SCORE, LATEST_SOURCING, AgentView
 from gtm.modules.accounts.customers import customer_accounts, is_customer
 from gtm.modules.accounts.engagement import last_touch_subquery
 from gtm.modules.accounts.lifecycle import deals as _deals
+from gtm.modules.accounts.names import account_named, terms_of
 from gtm.modules.accounts.lifecycle import open_deal_accounts as _open_deal_accounts
 from gtm.modules.accounts.partner_only import outside_partner_only
 from gtm.modules.accounts.lifecycle import review_later_accounts, worked_out_status
@@ -49,6 +50,7 @@ _prospecting_plan = table("migration_account_plan", column("company_id", UUID), 
 @dataclass(frozen=True)
 class AccountFilters:
     q: str | None = None
+    exact: bool = False  # a pasted list of two or more names means those accounts: name or domain, case and spaces ignored
     mine_for: uuid.UUID | None = None
     ae_ids: tuple[str, ...] = ()
     sdr_ids: tuple[str, ...] = ()
@@ -161,6 +163,29 @@ def _values_or_empty(col, values: tuple[str, ...]):
 IDLE_PARKED = ("not_a_fit", "dnd", "cold", "reach_out_later")
 
 
+def _word_clause(term: str):
+    """What a plain search looks in: the account's name and domain and who owns it. Industry, disposition and lane have filters of their own (10 Nov)."""
+    like = f"%{term}%"
+    a = AccountRecord
+    return or_(
+        a.name.ilike(like),
+        a.domain.ilike(like),
+        a.assigned_rep.ilike(like),
+        a.assigned_rep_email.ilike(like),
+        # The real names, as the stored copy of the AE's can be blank and there's none of the SDR's.
+        a.assigned_to_id.in_(select(UserRecord.id).where(UserRecord.name.ilike(like))),
+        a.sdr_id.in_(select(UserRecord.id).where(UserRecord.name.ilike(like))),
+    )
+
+
+def _search_clause(q: str, exact: bool):
+    """One word is a plain search. A pasted list is each name in turn: exactly an account's name or domain, or as words."""
+    terms = terms_of(q) or [q]
+    if exact:
+        return or_(*[account_named(term) for term in terms])
+    return or_(*[_word_clause(term) for term in terms])
+
+
 def _outreach_clause(status: str):
     """Not started counts as on time: nothing's overdue on it either."""
     accounts = account_rollup(late_before(utc_now_naive())).subquery()
@@ -193,21 +218,7 @@ def apply_filters(stmt: Select, filters: AccountFilters) -> Select:
     if not shows_parked and not term and not filters.ids:
         stmt = stmt.where(or_(a.account_status.is_(None), a.account_status.not_in(INACTIVE_STATUSES), has_open_deal()))
     if term:
-        like = f"%{term}%"
-        stmt = stmt.where(
-            or_(
-                a.name.ilike(like),
-                a.domain.ilike(like),
-                a.industry.ilike(like),
-                a.assigned_rep.ilike(like),
-                a.assigned_rep_email.ilike(like),
-                # The real names, as the stored copy of the AE's can be blank and there's none of the SDR's.
-                a.assigned_to_id.in_(select(UserRecord.id).where(UserRecord.name.ilike(like))),
-                a.sdr_id.in_(select(UserRecord.id).where(UserRecord.name.ilike(like))),
-                a.disposition.ilike(like),
-                a.recommended_outreach_lane.ilike(like),
-            )
-        )
+        stmt = stmt.where(_search_clause(term, filters.exact))
     # In Marketing Inbound, "mine" and the AE and SDR filters go by a shared account's marketing pair.
     ae, sdr = owner_column("ae", filters.origin == "marketing"), owner_column("sdr", filters.origin == "marketing")
     if filters.mine_for:

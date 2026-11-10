@@ -17,6 +17,8 @@ from gtm.modules.accounts.export import MAX_ROWS, export_csv
 from gtm.modules.accounts.facets import CONTINENT_LABELS, VERDICT_LABELS
 from gtm.modules.accounts.intent import account_signals
 from gtm.modules.accounts.models import AccountRecord
+from gtm.modules.accounts import repo
+from gtm.modules.accounts.names import terms_of
 from gtm.modules.accounts.repo import AccountFilters
 from gtm.modules.meetings import records as meeting_records
 from gtm.modules.meetings.records import RecordMeetings
@@ -69,6 +71,7 @@ def _people(values: list[str], label: str) -> tuple[str, ...]:
 def account_filters(
     actor: CurrentActor,
     q: str | None = None,
+    exact: Annotated[bool, Query(description="With two or more names in q: each is an account's name or domain, ignoring case, spaces and endings like Inc.")] = False,
     mine: bool = False,
     ae: Annotated[list[str], Query()] = [],
     sdr: Annotated[list[str], Query()] = [],
@@ -101,6 +104,7 @@ def account_filters(
 ) -> AccountFilters:
     return AccountFilters(
         q=q,
+        exact=exact,
         mine_for=actor.user_id if mine else None,
         ae_ids=_people(ae, "ae"),
         sdr_ids=_people(sdr, "sdr"),
@@ -141,6 +145,20 @@ async def editable_account(account_id: uuid.UUID, actor: CurrentActor, session: 
 @router.get("", response_model=Page[AccountListItem])
 async def list_accounts(session: DbSession, filters: Filters, paging: Paging, sort: AccountSort = "recent"):
     return await service.list_accounts(session, filters, sort, paging)
+
+
+class AccountTermFound(BaseModel):
+    term: str
+    accounts: int = Field(description="Accounts with exactly this name or domain, before any other filter.")
+
+
+@router.get("/search-terms", response_model=list[AccountTermFound])
+async def get_account_search_terms(session: DbSession, filters: Filters) -> list[AccountTermFound]:
+    """For a list of names in q: how many accounts each found, so one that found nothing shows. Empty for a single search."""
+    terms = terms_of(filters.q or "")
+    if len(terms) < 2:
+        return []
+    return [AccountTermFound(term=term, accounts=(await repo.list_page(session, AccountFilters(q=term, exact=True), "recent", 1, 0))[1]) for term in terms]
 
 
 @router.get("/summary", response_model=AccountSummary)

@@ -1,18 +1,42 @@
 import { useCallback, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 
-import type { ListAccountsParams, ListAccountsSort } from "@/shared/api/generated/model";
-import { OUTREACH_FILTERS, SET_ASIDE_FILTERS, type OutreachFilter, type SetAside } from "./outreach";
+import { termsOf } from "@/features/prospects/searchTerms";
+import type {
+  ListAccountsParams,
+  ListAccountsSort,
+} from "@/shared/api/generated/model";
+import {
+  OUTREACH_FILTERS,
+  SET_ASIDE_FILTERS,
+  type OutreachFilter,
+  type SetAside,
+} from "./outreach";
 
 type Touched = NonNullable<ListAccountsParams["touched"]>;
 const TOUCHED: Touched[] = ["never", "quiet", "recent"];
 
 export const PAGE_SIZE = 50;
-const LIST_FIELDS = ["status", "tier", "fit", "ae", "sdr", "disposition", "event", "agent_intent", "intent", "journey", "hq", "channel"] as const;
+const LIST_FIELDS = [
+  "status",
+  "tier",
+  "fit",
+  "ae",
+  "sdr",
+  "disposition",
+  "event",
+  "agent_intent",
+  "intent",
+  "journey",
+  "hq",
+  "channel",
+] as const;
 type ListField = (typeof LIST_FIELDS)[number];
 
 export interface AccountListState extends Record<ListField, string[]> {
   q: string;
+  /** A list of names is matched exactly (account name or domain) unless this asks for the broad word search. */
+  broad: boolean;
   mine: boolean;
   origin: "" | "marketing" | "sales" | "all";
   touched: "" | Touched;
@@ -51,7 +75,9 @@ export const ACCOUNT_SORTS: { value: ListAccountsSort; label: string }[] = [
 
 /** A saved link can still name a sort that's gone, such as "Not enriched first". */
 function sortFrom(value: string | null): ListAccountsSort {
-  return ACCOUNT_SORTS.find((sort) => sort.value === value)?.value ?? DEFAULT_SORT;
+  return (
+    ACCOUNT_SORTS.find((sort) => sort.value === value)?.value ?? DEFAULT_SORT
+  );
 }
 
 /** A whole number of prospects, or "" when absent or not a number. */
@@ -59,21 +85,35 @@ function wholeNumber(value: string | null): string {
   return value !== null && /^\d+$/.test(value) ? value : "";
 }
 
-function parse(params: URLSearchParams, defaultMine: boolean): AccountListState {
-  const lists = Object.fromEntries(LIST_FIELDS.map((field) => [field, params.getAll(field)])) as Record<ListField, string[]>;
+function parse(
+  params: URLSearchParams,
+  defaultMine: boolean,
+): AccountListState {
+  const lists = Object.fromEntries(
+    LIST_FIELDS.map((field) => [field, params.getAll(field)]),
+  ) as Record<ListField, string[]>;
   const origin = params.get("origin");
   const touched = params.get("touched") as Touched | null;
   const mine = params.get("mine");
   return {
     ...lists,
     q: params.get("q") ?? "",
+    broad: params.get("broad") === "1",
     mine: mine === null ? defaultMine : mine === "1",
-    origin: origin === "marketing" || origin === "sales" || origin === "all" ? origin : "",
+    origin:
+      origin === "marketing" || origin === "sales" || origin === "all"
+        ? origin
+        : "",
     touched: touched && TOUCHED.includes(touched) ? touched : "",
     unresolved: params.get("unresolved") === "true" ? "true" : "",
     open_deal: params.get("open_deal") === "true" ? "true" : "",
-    outreach: OUTREACH_FILTERS.find((filter) => filter.value === params.get("outreach"))?.value ?? "",
-    set_aside: SET_ASIDE_FILTERS.find((filter) => filter.value === params.get("set_aside"))?.value ?? "",
+    outreach:
+      OUTREACH_FILTERS.find((filter) => filter.value === params.get("outreach"))
+        ?.value ?? "",
+    set_aside:
+      SET_ASIDE_FILTERS.find(
+        (filter) => filter.value === params.get("set_aside"),
+      )?.value ?? "",
     view: params.get("view") ?? "",
     pmin: wholeNumber(params.get("pmin")),
     pmax: wholeNumber(params.get("pmax")),
@@ -83,9 +123,13 @@ function parse(params: URLSearchParams, defaultMine: boolean): AccountListState 
   };
 }
 
-function serialize(state: AccountListState, defaultMine: boolean): URLSearchParams {
+function serialize(
+  state: AccountListState,
+  defaultMine: boolean,
+): URLSearchParams {
   const params = new URLSearchParams();
   if (state.q) params.set("q", state.q);
+  if (state.broad) params.set("broad", "1");
   if (state.mine !== defaultMine) params.set("mine", state.mine ? "1" : "0");
   if (state.origin) params.set("origin", state.origin);
   if (state.touched) params.set("touched", state.touched);
@@ -97,7 +141,8 @@ function serialize(state: AccountListState, defaultMine: boolean): URLSearchPara
   if (state.pmin) params.set("pmin", state.pmin);
   if (state.pmax) params.set("pmax", state.pmax);
   if (state.batch) params.set("batch", state.batch);
-  for (const field of LIST_FIELDS) state[field].forEach((value) => params.append(field, value));
+  for (const field of LIST_FIELDS)
+    state[field].forEach((value) => params.append(field, value));
   if (state.sort !== DEFAULT_SORT) params.set("sort", state.sort);
   if (state.page > 0) params.set("page", String(state.page));
   return params;
@@ -122,11 +167,22 @@ export function noFilters(): AccountFilters {
 }
 
 /** The query the list endpoint takes for a state: filters only, or with sort and paging. */
-export function toQuery(state: AccountListState, withPaging = true): ListAccountsParams {
-  const lists = Object.fromEntries(LIST_FIELDS.filter((field) => state[field].length).map((field) => [field, state[field]]));
+export function toQuery(
+  state: AccountListState,
+  withPaging = true,
+): ListAccountsParams {
+  const lists = Object.fromEntries(
+    LIST_FIELDS.filter((field) => state[field].length).map((field) => [
+      field,
+      state[field],
+    ]),
+  );
   return {
     ...(lists as Pick<ListAccountsParams, ListField>),
     ...(state.q ? { q: state.q } : {}),
+    ...(state.q && !state.broad && termsOf(state.q).length >= 2
+      ? { exact: true }
+      : {}),
     ...(state.mine ? { mine: true } : {}),
     ...(state.origin ? { origin: state.origin } : {}),
     ...(state.touched ? { touched: state.touched } : {}),
@@ -137,7 +193,9 @@ export function toQuery(state: AccountListState, withPaging = true): ListAccount
     ...(state.pmin ? { prospects_min: Number(state.pmin) } : {}),
     ...(state.pmax ? { prospects_max: Number(state.pmax) } : {}),
     ...(state.batch ? { batch_id: state.batch } : {}),
-    ...(withPaging ? { sort: state.sort, limit: PAGE_SIZE, offset: state.page * PAGE_SIZE } : {}),
+    ...(withPaging
+      ? { sort: state.sort, limit: PAGE_SIZE, offset: state.page * PAGE_SIZE }
+      : {}),
   };
 }
 
@@ -147,7 +205,10 @@ export function toQuery(state: AccountListState, withPaging = true): ListAccount
  */
 export function useAccountListState({ defaultMine }: { defaultMine: boolean }) {
   const [params, setParams] = useSearchParams();
-  const state = useMemo(() => parse(params, defaultMine), [params, defaultMine]);
+  const state = useMemo(
+    () => parse(params, defaultMine),
+    [params, defaultMine],
+  );
 
   const update = useCallback(
     (patch: Partial<AccountListState>) => {
@@ -161,14 +222,36 @@ export function useAccountListState({ defaultMine }: { defaultMine: boolean }) {
   /** Clear filters and search, keeping the My/All choice and sort. */
   const reset = useCallback(() => {
     const next = parse(new URLSearchParams(), defaultMine);
-    setParams(serialize({ ...next, mine: state.mine, sort: state.sort }, defaultMine), { replace: true });
+    setParams(
+      serialize({ ...next, mine: state.mine, sort: state.sort }, defaultMine),
+      { replace: true },
+    );
   }, [defaultMine, setParams, state.mine, state.sort]);
 
   const filterCount =
-    LIST_FIELDS.reduce((count, field) => count + (state[field].length ? 1 : 0), 0) +
-    [state.origin, state.touched, state.unresolved, state.outreach, state.set_aside, state.pmin || state.pmax, state.batch].filter(Boolean).length;
+    LIST_FIELDS.reduce(
+      (count, field) => count + (state[field].length ? 1 : 0),
+      0,
+    ) +
+    [
+      state.origin,
+      state.touched,
+      state.unresolved,
+      state.outreach,
+      state.set_aside,
+      state.pmin || state.pmax,
+      state.batch,
+    ].filter(Boolean).length;
   const query = useMemo(() => toQuery(state), [state]);
   const filters = useMemo(() => toQuery(state, false), [state]);
 
-  return { state, update, reset, query, filters, filterCount, hasFilters: filterCount > 0 || Boolean(state.q) };
+  return {
+    state,
+    update,
+    reset,
+    query,
+    filters,
+    filterCount,
+    hasFilters: filterCount > 0 || Boolean(state.q),
+  };
 }

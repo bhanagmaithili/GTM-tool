@@ -6,6 +6,8 @@ import type { AccountOptions, AccountSummary, TeamMember } from "@/shared/api/ge
 import { channelFilterOptions } from "@/shared/lib/channels";
 import { useSearchDraft } from "@/shared/lib/useSearchDraft";
 import { Button, Dialog, MultiSelect, Popover, PopoverContent, PopoverTrigger, SearchInput, SelectChip, Toolbar } from "@/shared/ui";
+import { termsOf } from "@/features/prospects/searchTerms";
+import { AccountSearchTerms } from "./AccountSearchTerms";
 import { INTENT_LABELS, coloured, intentColor, statusColor } from "./labels";
 import { ProspectCountFilter } from "./ProspectCountFilter";
 import { OUTREACH_FILTERS, SET_ASIDE_FILTERS } from "./outreach";
@@ -115,7 +117,22 @@ export function AccountsToolbar({ state, update, reset, hasFilters, options, sum
 
   return (
     <Toolbar className="gap-y-2" data-tour="accounts-filters">
-      <SearchInput value={search} onChange={onSearch} placeholder="Search name, domain, industry, owner…" className="w-full sm:w-64" aria-label="Search accounts" />
+      <div className="flex w-full flex-col gap-1 sm:w-64">
+        <SearchInput
+          value={search}
+          onChange={onSearch}
+          placeholder="Search name, domain, owner, or several accounts: Coupa, Docebo…"
+          aria-label="Search accounts"
+          onPaste={(event) => {
+            // A list pasted one per line would be joined into one word by a single-line box.
+            const pasted = event.clipboardData.getData("text");
+            if (!/[\r\n]/.test(pasted)) return;
+            event.preventDefault();
+            onSearch([search, ...termsOf(pasted)].filter(Boolean).join(", "));
+          }}
+        />
+        <AccountSearchTerms value={search} onChange={onSearch} broad={state.broad} onBroad={(broad) => update({ broad })} />
+      </div>
       <div className="hidden flex-wrap items-center gap-2 md:flex">
         {visible}
         <Popover>
