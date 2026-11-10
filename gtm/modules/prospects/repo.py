@@ -57,6 +57,7 @@ _activities = table(
 @dataclass(frozen=True)
 class ProspectFilters:
     q: str | None = None
+    exact: bool = False  # a pasted list of two or more names means those accounts, not words inside titles
     mine_for: uuid.UUID | None = None
     owner_ids: tuple[str, ...] = ()  # either slot, AE or SDR
     ae_ids: tuple[str, ...] = ()
@@ -249,7 +250,7 @@ def apply_filters(stmt: Select, f: ProspectFilters) -> Select:
     stmt = stmt.where(or_(P.company_id.is_(None), A.deleted_at.is_(None)))
 
     if f.q and f.q.strip():
-        stmt = stmt.where(_search(f.q.strip())[0])
+        stmt = stmt.where(_search(f.q.strip(), f.exact)[0])
     elif f.mine_for:
         # Search is global so a rep can find any prospect before claiming it.
         stmt = stmt.where(_owned_by([f.mine_for]))
@@ -363,7 +364,7 @@ async def list_page(session: AsyncSession, f: ProspectFilters, sort: str, limit:
     total = await session.scalar(select(func.count()).select_from(filtered.order_by(None).subquery()))
     order = SORTS.get(sort, SORTS["recent"])()
     if f.q and f.q.strip() and sort == "recent":
-        order = (_search(f.q.strip())[1].asc(), *order)
+        order = (_search(f.q.strip(), f.exact)[1].asc(), *order)
     owner, sdr = aliased(UserRecord), aliased(UserRecord)
     owner_id, sdr_id = P.assigned_to_id, P.sdr_id
     if workspace.current() == workspace.PARTNER:

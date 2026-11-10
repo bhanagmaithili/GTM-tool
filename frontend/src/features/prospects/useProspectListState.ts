@@ -1,10 +1,29 @@
 import { useCallback, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 
-import type { ListProspectsParams, ListProspectsSort } from "@/shared/api/generated/model";
+import type {
+  ListProspectsParams,
+  ListProspectsSort,
+} from "@/shared/api/generated/model";
+import { termsOf } from "./searchTerms";
 
 export const PAGE_SIZE = 50;
-const LIST_FIELDS = ["status", "account_status", "role", "prospect_status", "sequence", "call", "linkedin", "email", "event", "zone", "ae", "sdr", "owner", "channel"] as const;
+const LIST_FIELDS = [
+  "status",
+  "account_status",
+  "role",
+  "prospect_status",
+  "sequence",
+  "call",
+  "linkedin",
+  "email",
+  "event",
+  "zone",
+  "ae",
+  "sdr",
+  "owner",
+  "channel",
+] as const;
 type ListField = (typeof LIST_FIELDS)[number];
 
 export type ProspectSort = ListProspectsSort;
@@ -15,6 +34,8 @@ const ORIGINS = ["marketing", "all"] as const;
 
 export interface ProspectListState extends Record<ListField, string[]> {
   q: string;
+  /** A list of names is matched exactly (account name or domain, full name, email) unless this asks for the broad word search. */
+  broad: boolean;
   mine: boolean;
   origin: "" | (typeof ORIGINS)[number];
   followup: "" | (typeof FOLLOWUPS)[number];
@@ -53,16 +74,25 @@ export const PROSPECT_SORTS: { value: ProspectSort; label: string }[] = [
 // Follow-ups "due today" are whole days where the rep is.
 const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-function oneOf<T extends string>(value: string | null, allowed: readonly T[]): T | "" {
+function oneOf<T extends string>(
+  value: string | null,
+  allowed: readonly T[],
+): T | "" {
   return allowed.includes(value as T) ? (value as T) : "";
 }
 
-function parse(params: URLSearchParams, defaultMine: boolean): ProspectListState {
-  const lists = Object.fromEntries(LIST_FIELDS.map((field) => [field, params.getAll(field)])) as Record<ListField, string[]>;
+function parse(
+  params: URLSearchParams,
+  defaultMine: boolean,
+): ProspectListState {
+  const lists = Object.fromEntries(
+    LIST_FIELDS.map((field) => [field, params.getAll(field)]),
+  ) as Record<ListField, string[]>;
   const mine = params.get("mine");
   return {
     ...lists,
     q: params.get("q") ?? "",
+    broad: params.get("broad") === "1",
     mine: mine === null ? defaultMine : mine === "1",
     origin: oneOf(params.get("origin"), ORIGINS),
     followup: oneOf(params.get("followup"), FOLLOWUPS),
@@ -80,11 +110,15 @@ function parse(params: URLSearchParams, defaultMine: boolean): ProspectListState
   };
 }
 
-function serialize(state: ProspectListState, defaultMine: boolean): URLSearchParams {
+function serialize(
+  state: ProspectListState,
+  defaultMine: boolean,
+): URLSearchParams {
   const params = new URLSearchParams();
   if (state.q) params.set("q", state.q);
   if (state.mine !== defaultMine) params.set("mine", state.mine ? "1" : "0");
-  for (const key of ["origin", "followup", "calls"] as const) if (state[key]) params.set(key, state[key]);
+  for (const key of ["origin", "followup", "calls"] as const)
+    if (state[key]) params.set(key, state[key]);
   if (state.meetings) params.set("meetings", "1");
   if (state.phone) params.set("phone", state.phone);
   if (state.needs_data) params.set("needs_data", "1");
@@ -92,19 +126,32 @@ function serialize(state: ProspectListState, defaultMine: boolean): URLSearchPar
   if (state.open_deal) params.set("open_deal", "1");
   if (state.ceo) params.set("ceo", "1");
   if (state.working_now) params.set("working_now", "1");
+  if (state.broad) params.set("broad", "1");
   if (state.view) params.set("view", state.view);
-  for (const field of LIST_FIELDS) state[field].forEach((value) => params.append(field, value));
+  for (const field of LIST_FIELDS)
+    state[field].forEach((value) => params.append(field, value));
   if (state.sort !== DEFAULT_SORT) params.set("sort", state.sort);
   if (state.page > 0) params.set("page", String(state.page));
   return params;
 }
 
 /** The query the list endpoint takes for a state: filters only, or with sort and paging. */
-export function toQuery(state: ProspectListState, withPaging = true): ListProspectsParams {
-  const lists = Object.fromEntries(LIST_FIELDS.filter((field) => state[field].length).map((field) => [field, state[field]]));
+export function toQuery(
+  state: ProspectListState,
+  withPaging = true,
+): ListProspectsParams {
+  const lists = Object.fromEntries(
+    LIST_FIELDS.filter((field) => state[field].length).map((field) => [
+      field,
+      state[field],
+    ]),
+  );
   return {
     ...lists,
     ...(state.q ? { q: state.q } : {}),
+    ...(state.q && !state.broad && termsOf(state.q).length >= 2
+      ? { exact: true }
+      : {}),
     ...(state.mine ? { mine: true } : {}),
     ...(state.origin ? { origin: state.origin } : {}),
     ...(state.followup ? { followup: state.followup } : {}),
@@ -117,7 +164,9 @@ export function toQuery(state: ProspectListState, withPaging = true): ListProspe
     ...(state.ceo ? { ceo: true } : {}),
     ...(state.working_now ? { working_now: true } : {}),
     tz: TIME_ZONE,
-    ...(withPaging ? { sort: state.sort, limit: PAGE_SIZE, offset: state.page * PAGE_SIZE } : {}),
+    ...(withPaging
+      ? { sort: state.sort, limit: PAGE_SIZE, offset: state.page * PAGE_SIZE }
+      : {}),
   };
 }
 
@@ -144,9 +193,16 @@ export function noFilters(): ProspectFilters {
  * and Back from a prospect returns to the same view. Reps start on their own
  * prospects; anyone can switch to the whole team's.
  */
-export function useProspectListState({ defaultMine }: { defaultMine: boolean }) {
+export function useProspectListState({
+  defaultMine,
+}: {
+  defaultMine: boolean;
+}) {
   const [params, setParams] = useSearchParams();
-  const state = useMemo(() => parse(params, defaultMine), [params, defaultMine]);
+  const state = useMemo(
+    () => parse(params, defaultMine),
+    [params, defaultMine],
+  );
 
   const update = useCallback(
     (patch: Partial<ProspectListState>) => {
@@ -160,12 +216,24 @@ export function useProspectListState({ defaultMine }: { defaultMine: boolean }) 
   /** Clear filters and search, keeping the My/All choice and sort. */
   const reset = useCallback(() => {
     const next = parse(new URLSearchParams(), defaultMine);
-    setParams(serialize({ ...next, mine: state.mine, sort: state.sort }, defaultMine), { replace: true });
+    setParams(
+      serialize({ ...next, mine: state.mine, sort: state.sort }, defaultMine),
+      { replace: true },
+    );
   }, [defaultMine, setParams, state.mine, state.sort]);
 
   const filterCount =
-    LIST_FIELDS.reduce((count, field) => count + (state[field].length ? 1 : 0), 0) +
-    [state.origin, state.followup, state.calls, state.phone, state.campaign].filter(Boolean).length +
+    LIST_FIELDS.reduce(
+      (count, field) => count + (state[field].length ? 1 : 0),
+      0,
+    ) +
+    [
+      state.origin,
+      state.followup,
+      state.calls,
+      state.phone,
+      state.campaign,
+    ].filter(Boolean).length +
     (state.meetings ? 1 : 0) +
     (state.open_deal ? 1 : 0) +
     (state.ceo ? 1 : 0) +
@@ -173,5 +241,12 @@ export function useProspectListState({ defaultMine }: { defaultMine: boolean }) 
   const query = useMemo(() => toQuery(state), [state]);
   const filters = useMemo(() => toQuery(state, false), [state]);
 
-  return { state, update, reset, query, filters, hasFilters: filterCount > 0 || Boolean(state.q) };
+  return {
+    state,
+    update,
+    reset,
+    query,
+    filters,
+    hasFilters: filterCount > 0 || Boolean(state.q),
+  };
 }

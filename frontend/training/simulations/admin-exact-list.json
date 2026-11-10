@@ -1,0 +1,36 @@
+{
+  "id": "admin-exact-list",
+  "title": "Search a list of accounts exactly",
+  "personas": [
+    "admin"
+  ],
+  "feature": "prospects",
+  "spec_sections": [
+    "10 Nov"
+  ],
+  "release": "v4.76-exact-list",
+  "version": "v4.76-exact-list",
+  "duration_min": 1,
+  "sandbox": "linkedin_verify_v1",
+  "routes": [
+    "/prospects"
+  ],
+  "summary": "A pasted list of account names finds those accounts exactly, with a count for each name and a flag for any that aren't found.",
+  "learned": [
+    "What a pasted list matches",
+    "Which names weren't found"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/prospects",
+      "text": "Paste several account names into the Prospects search, separated by commas or one per line. They now match those accounts by name or domain, ignoring capitals, spaces and endings like Inc, so a word inside someone's title no longer brings them in.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "Each name shows how many people it found. A name no account has turns amber and is listed as not found, so you can fix it. Untick Match names exactly if you want the old search of words anywhere.",
+      "action": "next"
+    }
+  ]
+}

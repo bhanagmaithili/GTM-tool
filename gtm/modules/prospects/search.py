@@ -20,12 +20,58 @@ def terms_of(q: str) -> list[str]:
     return list(dict.fromkeys(term for term in found if term))[:MAX_TERMS]
 
 
-def search(q: str):
-    """What matches, and how well. Each term matches as one search does; the result is the union, ranked by its best match."""
+# Endings a company name can carry or lack: "Workforce Software, LLC" is "Workforce Software".
+_ENDINGS = ("incorporated", "corporation", "company", "limited", "technologies", "inc", "llc", "corp", "ltd", "plc", "gmbh", "co")
+
+
+def squash(text: str) -> str:
+    """Lower case with every space and mark taken out: "Work Force-Software" and "workforcesoftware" are the same."""
+    return re.sub(r"[^a-z0-9]", "", text.lower())
+
+
+def name_forms(term: str) -> list[str]:
+    """Every squashed spelling of an account name that an exact entry means: with or without a company ending."""
+    base = squash(term)
+    for ending in _ENDINGS:
+        if base.endswith(ending) and len(base) > len(ending) + 1:
+            base = base[: -len(ending)]
+            break
+    return [base, *[base + ending for ending in _ENDINGS]]
+
+
+def _squashed(column):
+    return func.regexp_replace(func.lower(func.coalesce(column, "")), r"[^a-z0-9]", "", "g")
+
+
+def account_named(term: str):
+    """Accounts whose name is this one (case, spaces and company endings ignored), or whose domain it is."""
+    lowered = term.strip().lower()
+    clause = _squashed(A.name).in_(name_forms(term))
+    if "." in lowered and " " not in lowered and "@" not in lowered:
+        clause = or_(clause, func.lower(func.coalesce(A.domain, "")) == lowered)
+    return clause
+
+
+def exact_one(term: str):
+    """An entry in a pasted list, taken exactly: an account's name or domain, a person's full name, or an email address. Never words inside a title."""
+    squashed = squash(term)
+    if not squashed:
+        return false(), 9
+    first, last = func.coalesce(P.first_name, ""), func.coalesce(P.last_name, "")
+    person = or_(_squashed(func.concat(first, last)) == squashed, _squashed(func.concat(last, first)) == squashed)
+    lowered = term.strip().lower()
+    email = func.lower(func.coalesce(P.email, "")) == lowered if "@" in lowered else false()
+    named = account_named(term)
+    return or_(named, person, email), case((person, 0), (email, 1), (named, 6), else_=9)
+
+
+def search(q: str, exact: bool = False):
+    """What matches, and how well. Each term matches as one search does; the result is the union, ranked by its best match.
+    Exact is only asked for by a list of two or more (the page drops it for one name); it is taken at its word if it comes with one."""
     terms = terms_of(q) or [q]
     if len(terms) == 1:
-        return _one(terms[0])
-    parts = [_one(term) for term in terms]
+        return exact_one(terms[0]) if exact else _one(terms[0])
+    parts = [exact_one(term) if exact else _one(term) for term in terms]
     return or_(*[matches for matches, _ in parts]), func.least(*[rank for _, rank in parts])
 
 

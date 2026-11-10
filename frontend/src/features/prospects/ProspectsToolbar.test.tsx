@@ -5,6 +5,7 @@ import { TooltipProvider } from "@/shared/ui";
 import { ProspectsToolbar } from "./ProspectsToolbar";
 import type { ProspectListState } from "./useProspectListState";
 
+vi.mock("@/shared/api/generated/prospects/prospects", () => ({ useGetSearchTerms: () => ({ data: undefined }) }));
 vi.mock("@/features/marketing/useChannels", () => ({ useMarketingChannels: () => [{ value: "events", label: "Events", flags: { needs_event: true } }, { value: "linkedin_ads", label: "LinkedIn Ads", flags: {}, items: [] }] }));
 
 const update = vi.fn();

@@ -53062,6 +53062,31 @@
         "title": "TemplateOption",
         "type": "object"
       },
+      "TermFound": {
+        "properties": {
+          "accounts": {
+            "description": "Accounts with exactly this name or domain.",
+            "title": "Accounts",
+            "type": "integer"
+          },
+          "people": {
+            "description": "People this name brings into the list, before any other filter.",
+            "title": "People",
+            "type": "integer"
+          },
+          "term": {
+            "title": "Term",
+            "type": "string"
+          }
+        },
+        "required": [
+          "term",
+          "accounts",
+          "people"
+        ],
+        "title": "TermFound",
+        "type": "object"
+      },
       "TestArchived": {
         "properties": {
           "items": {
@@ -78201,6 +78226,18 @@
             }
           },
           {
+            "description": "With two or more names in q: each is an account's name or domain, a person's full name or an email, ignoring case and spaces.",
+            "in": "query",
+            "name": "exact",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "With two or more names in q: each is an account's name or domain, a person's full name or an email, ignoring case and spaces.",
+              "title": "Exact",
+              "type": "boolean"
+            }
+          },
+          {
             "in": "query",
             "name": "mine",
             "required": false,
@@ -79083,6 +79120,509 @@
         ]
       }
     },
+    "/api/v2/prospects/search-terms": {
+      "get": {
+        "description": "For a list of names in q: how many accounts and people each found, so one that found nothing shows. Empty for a single search.",
+        "operationId": "get_search_terms",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "description": "With two or more names in q: each is an account's name or domain, a person's full name or an email, ignoring case and spaces.",
+            "in": "query",
+            "name": "exact",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "With two or more names in q: each is an account's name or domain, a person's full name or an email, ignoring case and spaces.",
+              "title": "Exact",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "mine",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Mine",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "owner",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Owner",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ae",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Ae",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sdr",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Sdr",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Status",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "account_status",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Account Status",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "persona",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Persona",
+              "type": "array"
+            }
+          },
+          {
+            "description": "Buying role, or none.",
+            "in": "query",
+            "name": "role",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Buying role, or none.",
+              "items": {
+                "type": "string"
+              },
+              "title": "Role",
+              "type": "array"
+            }
+          },
+          {
+            "description": "ready, pending_review, rejected, suppressed, none, or do_not_contact.",
+            "in": "query",
+            "name": "prospect_status",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "ready, pending_review, rejected, suppressed, none, or do_not_contact.",
+              "items": {
+                "type": "string"
+              },
+              "title": "Prospect Status",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sequence",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Sequence",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "call",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Call",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "linkedin",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Linkedin",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "email",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Email",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "event",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Event",
+              "type": "array"
+            }
+          },
+          {
+            "description": "Marketing channel: a key for any of its options, or key:option for one.",
+            "in": "query",
+            "name": "channel",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Marketing channel: a key for any of its options, or key:option for one.",
+              "items": {
+                "type": "string"
+              },
+              "title": "Channel",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "account_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Account Id"
+            }
+          },
+          {
+            "description": "late: a campaign step more than a working day past due and not done.",
+            "in": "query",
+            "name": "outreach",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "const": "late",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "late: a campaign step more than a working day past due and not done.",
+              "title": "Outreach"
+            }
+          },
+          {
+            "in": "query",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "marketing",
+                    "all"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          },
+          {
+            "in": "query",
+            "name": "followup",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "today",
+                    "overdue",
+                    "week"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Followup"
+            }
+          },
+          {
+            "description": "never: nobody has ever called them. not_since_sdr: called, but not since their current SDR took them. 3plus: three or more calls since then.",
+            "in": "query",
+            "name": "calls",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "never",
+                    "not_since_sdr",
+                    "3plus"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "never: nobody has ever called them. not_since_sdr: called, but not since their current SDR took them. 3plus: three or more calls since then.",
+              "title": "Calls"
+            }
+          },
+          {
+            "description": "Has a real meeting, coming up or held.",
+            "in": "query",
+            "name": "meetings_booked",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Has a real meeting, coming up or held.",
+              "title": "Meetings Booked",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "On a live deal someone is working now; Reprospect doesn't count.",
+            "in": "query",
+            "name": "open_deal",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "On a live deal someone is working now; Reprospect doesn't count.",
+              "title": "Open Deal",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Their title says CEO or Chief Executive. Nothing adds them to a campaign by itself.",
+            "in": "query",
+            "name": "ceo",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Their title says CEO or Chief Executive. Nothing adds them to a campaign by itself.",
+              "title": "Ceo",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "emails_opened",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Emails Opened",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Your time zone, for 'today' and 'overdue'.",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "default": "UTC",
+              "description": "Your time zone, for 'today' and 'overdue'.",
+              "maxLength": 64,
+              "title": "Tz",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Has a number we don't know to be wrong, or doesn't.",
+            "in": "query",
+            "name": "phone",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "has",
+                    "missing"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Has a number we don't know to be wrong, or doesn't.",
+              "title": "Phone"
+            }
+          },
+          {
+            "description": "Missing an email, LinkedIn or title, and not marked do not contact.",
+            "in": "query",
+            "name": "needs_data",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Missing an email, LinkedIn or title, and not marked do not contact.",
+              "title": "Needs Data",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "In a sequence right now.",
+            "in": "query",
+            "name": "campaign",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "const": "in",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "In a sequence right now.",
+              "title": "Campaign"
+            }
+          },
+          {
+            "description": "Where they are: us_pacific, us_mountain, us_central, us_eastern, canada, uk_ireland, europe, india, apac, other, unknown.",
+            "in": "query",
+            "name": "zone",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Where they are: us_pacific, us_mountain, us_central, us_eastern, canada, uk_ireland, europe, india, apac, other, unknown.",
+              "items": {
+                "type": "string"
+              },
+              "title": "Zone",
+              "type": "array"
+            }
+          },
+          {
+            "description": "A weekday, 08:00 to 17:30 where they are.",
+            "in": "query",
+            "name": "working_now",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "A weekday, 08:00 to 17:30 where they are.",
+              "title": "Working Now",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TermFound"
+                  },
+                  "title": "Response Get Search Terms",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Search Terms",
+        "tags": [
+          "prospects"
+        ]
+      }
+    },
     "/api/v2/prospects/summary": {
       "get": {
         "operationId": "get_prospect_summary",
@@ -79101,6 +79641,18 @@
                 }
               ],
               "title": "Q"
+            }
+          },
+          {
+            "description": "With two or more names in q: each is an account's name or domain, a person's full name or an email, ignoring case and spaces.",
+            "in": "query",
+            "name": "exact",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "With two or more names in q: each is an account's name or domain, a person's full name or an email, ignoring case and spaces.",
+              "title": "Exact",
+              "type": "boolean"
             }
           },
           {
@@ -79639,6 +80191,18 @@
                 }
               ],
               "title": "Q"
+            }
+          },
+          {
+            "description": "With two or more names in q: each is an account's name or domain, a person's full name or an email, ignoring case and spaces.",
+            "in": "query",
+            "name": "exact",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "With two or more names in q: each is an account's name or domain, a person's full name or an email, ignoring case and spaces.",
+              "title": "Exact",
+              "type": "boolean"
             }
           },
           {

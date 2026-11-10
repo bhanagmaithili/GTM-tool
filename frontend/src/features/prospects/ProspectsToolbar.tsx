@@ -167,7 +167,7 @@ export function ProspectsToolbar({ state, update, reset, hasFilters, options, te
             onSearch([search, ...termsOf(pasted)].filter(Boolean).join(", "));
           }}
         />
-        <SearchTerms value={search} onChange={onSearch} />
+        <SearchTerms value={search} onChange={onSearch} broad={state.broad} onBroad={(broad) => update({ broad })} />
       </div>
       <div className="hidden flex-wrap items-center gap-2 md:flex">
         {visible}

@@ -9,6 +9,10 @@ import type { ListProspectsSort } from './listProspectsSort';
 export type ListProspectsParams = {
 sort?: ListProspectsSort;
 q?: string | null;
+/**
+ * With two or more names in q: each is an account's name or domain, a person's full name or an email, ignoring case and spaces.
+ */
+exact?: boolean;
 mine?: boolean;
 owner?: string[];
 ae?: string[];

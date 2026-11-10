@@ -31,6 +31,7 @@ import type {
   FindStarted,
   GetProspectSummaryParams,
   GetProspectZoneCountsParams,
+  GetSearchTermsParams,
   GetTheirTimesParams,
   HTTPValidationError,
   ListContactEditsParams,
@@ -52,6 +53,7 @@ import type {
   Restored,
   RetryState,
   Reviewed,
+  TermFound,
   TheirTime,
   ZoneCount
 } from '.././model';
@@ -960,6 +962,122 @@ export const useReviewProspects = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * For a list of names in q: how many accounts and people each found, so one that found nothing shows. Empty for a single search.
+ * @summary Get Search Terms
+ */
+export const getGetSearchTermsUrl = (params?: GetSearchTermsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ["owner","ae","sdr","status","account_status","persona","role","prospect_status","sequence","call","linkedin","email","event","channel","zone"];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : v.toString());
+      });
+      return;
+    }
+      
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/prospects/search-terms?${stringifiedParams}` : `/api/v2/prospects/search-terms`
+}
+
+export const getSearchTerms = async (params?: GetSearchTermsParams, options?: RequestInit): Promise<TermFound[]> => {
+  
+  return apiFetch<TermFound[]>(getGetSearchTermsUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetSearchTermsQueryKey = (params?: GetSearchTermsParams,) => {
+    return [
+    `/api/v2/prospects/search-terms`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getGetSearchTermsQueryOptions = <TData = Awaited<ReturnType<typeof getSearchTerms>>, TError = HTTPValidationError>(params?: GetSearchTermsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSearchTerms>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSearchTermsQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSearchTerms>>> = ({ signal }) => getSearchTerms(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSearchTerms>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetSearchTermsQueryResult = NonNullable<Awaited<ReturnType<typeof getSearchTerms>>>
+export type GetSearchTermsQueryError = HTTPValidationError
+
+
+export function useGetSearchTerms<TData = Awaited<ReturnType<typeof getSearchTerms>>, TError = HTTPValidationError>(
+ params: undefined |  GetSearchTermsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSearchTerms>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSearchTerms>>,
+          TError,
+          Awaited<ReturnType<typeof getSearchTerms>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSearchTerms<TData = Awaited<ReturnType<typeof getSearchTerms>>, TError = HTTPValidationError>(
+ params?: GetSearchTermsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSearchTerms>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSearchTerms>>,
+          TError,
+          Awaited<ReturnType<typeof getSearchTerms>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSearchTerms<TData = Awaited<ReturnType<typeof getSearchTerms>>, TError = HTTPValidationError>(
+ params?: GetSearchTermsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSearchTerms>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Search Terms
+ */
+
+export function useGetSearchTerms<TData = Awaited<ReturnType<typeof getSearchTerms>>, TError = HTTPValidationError>(
+ params?: GetSearchTermsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSearchTerms>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetSearchTermsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
  * @summary Get Prospect Summary
  */
 export const getGetProspectSummaryUrl = (params?: GetProspectSummaryParams,) => {

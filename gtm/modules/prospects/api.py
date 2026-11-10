@@ -13,6 +13,7 @@ from gtm.modules.engagement.schemas import EngagementDetail
 from gtm.modules.meetings import records as meeting_records
 from gtm.modules.meetings.records import RecordMeetings
 from gtm.modules.prospect_runs.schemas import FindStarted
+from gtm.modules.prospects import terms as search_terms
 from gtm.modules.prospects import commands, decide, history, intel, more_contacts, reach, restore, service, zones
 from gtm.modules.prospects.repo import ProspectFilters
 from gtm.modules.prospects.schemas import (
@@ -43,6 +44,7 @@ async def prospect_filters(
     session: DbSession,
     actor: CurrentActor,
     q: str | None = None,
+    exact: Annotated[bool, Query(description="With two or more names in q: each is an account's name or domain, a person's full name or an email, ignoring case and spaces.")] = False,
     mine: bool = False,
     owner: Many = [],
     ae: Many = [],
@@ -78,6 +80,7 @@ async def prospect_filters(
     matched = await zones.matching(session, tuple(zone), working_now, utc_now_naive())
     return ProspectFilters(
         q=q,
+        exact=exact,
         mine_for=actor.user_id if mine else None,
         owner_ids=tuple(owner),
         ae_ids=tuple(ae),
@@ -119,6 +122,12 @@ Filters = Annotated[ProspectFilters, Depends(prospect_filters)]
 async def list_prospects(session: DbSession, filters: Filters, paging: Paging, sort: ProspectSort = "recent"):
     """Everyone on the team sees every prospect; automated noise and parked accounts' prospects are left out."""
     return await service.list_prospects(session, filters, sort, paging)
+
+
+@router.get("/search-terms", response_model=list[search_terms.TermFound])
+async def get_search_terms(session: DbSession, filters: Filters) -> list[search_terms.TermFound]:
+    """For a list of names in q: how many accounts and people each found, so one that found nothing shows. Empty for a single search."""
+    return await search_terms.found(session, filters.q or "", filters)
 
 
 @router.get("/summary", response_model=ProspectSummary)

@@ -20,6 +20,14 @@ describe("what the list asks for", () => {
   });
 });
 
+describe("a list of names", () => {
+  it("is matched exactly unless the broad search is asked for, and one name is never exact", () => {
+    expect(toQuery({ ...blankListState(), q: "PROS, Acme" }, false)).toMatchObject({ q: "PROS, Acme", exact: true });
+    expect(toQuery({ ...blankListState(), q: "PROS, Acme", broad: true }, false)).not.toHaveProperty("exact");
+    expect(toQuery({ ...blankListState(), q: "PROS" }, false)).not.toHaveProperty("exact");
+  });
+});
+
 describe("what a saved view keeps", () => {
   it("keeps filters, Mine or All and the sort, but not the search, the tab or the page", () => {
     const filters = filtersOf({ ...blankListState(), q: "acme", view: "mine", page: 3, mine: true, sort: "touched", role: ["champion"] });
