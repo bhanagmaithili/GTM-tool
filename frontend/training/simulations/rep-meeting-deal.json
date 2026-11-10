@@ -1,0 +1,38 @@
+{
+  "id": "rep-meeting-deal",
+  "title": "Which deal a new meeting goes to",
+  "personas": [
+    "ae",
+    "sdr",
+    "partner",
+    "admin"
+  ],
+  "feature": "deal_cycle",
+  "spec_sections": [
+    "10 Nov"
+  ],
+  "release": "v4.74-meetdeal",
+  "version": "v4.74-meetdeal",
+  "duration_min": 1,
+  "sandbox": "deal_keep_v1",
+  "routes": [
+    "/deals"
+  ],
+  "summary": "A new meeting joins the deal worked most recently, or the right separate deal by its invite, and the Sales owner is asked when it is not clear.",
+  "learned": [
+    "Where a new meeting lands",
+    "What to do when you are asked which deal it is for"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "text": "A new meeting at an account with more than one open deal joins the deal worked most recently. If the account has separate deals, a label in the title or the people invited decide.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "When it is still not clear you get a bell: Which deal is this meeting for? Open the meeting and link it to the right deal. John is told once a week of any account that has two open deals with no separate label.",
+      "action": "next"
+    }
+  ]
+}

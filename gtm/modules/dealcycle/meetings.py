@@ -11,7 +11,7 @@ from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
-from gtm.modules.dealcycle import store, tell, zones
+from gtm.modules.dealcycle import store, tell, which_deal, zones
 from gtm.modules.dealcycle.models import DealStateRecord, MeetingStateRecord
 from gtm.modules.dealcycle.vocabulary import (
     BELL_NUDGE, BOOKED, BRIEF_REFRESH, CLOSED, FIRST_DEAL_STAGE, FOLLOWUP, IMPORTED_SOURCE, MISSING, NO_SHOW, REPLY, SLOT, WAITING, WATCH_TIMEZONE, WON_STAGE,
@@ -101,10 +101,11 @@ async def _deal_for(session: AsyncSession, row: Any, accounts: list[tuple[uuid.U
     account = await session.get(AccountRecord, row.company_id) if row.company_id else await _title_match(session, row.title or "", accounts)
     if account is None:
         return None
-    existing = (await session.scalars(select(DealRecord).where(DealRecord.company_id == account.id, DealRecord.deleted_at.is_(None), DealRecord.stage.not_in(CLOSED)).order_by(DealRecord.updated_at.desc()).limit(2))).all()
-    if len(existing) > 1:
+    existing = (await session.scalars(select(DealRecord).where(DealRecord.company_id == account.id, DealRecord.deleted_at.is_(None), DealRecord.stage.not_in(CLOSED)).order_by(DealRecord.updated_at.desc()))).all()
+    # More than one open deal: the most recently worked, or by the invite when the account really has several threads, else the Sales owner is asked.
+    deal = (await which_deal.choose(session, row, account, list(existing), now)) if len(existing) > 1 else existing[0] if existing else None
+    if len(existing) > 1 and deal is None:
         return None
-    deal = existing[0] if existing else None
     if deal is None:
         if await session.scalar(select(DealRecord.id).where(DealRecord.company_id == account.id, DealRecord.stage == WON_STAGE, DealRecord.deleted_at.is_(None)).limit(1)):
             return None
