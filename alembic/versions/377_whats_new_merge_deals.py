@@ -1,7 +1,7 @@
 """What's new: merge two deals into one (10 Nov).
 
-Revision ID: 374
-Revises: 373
+Revision ID: 377
+Revises: 376
 Create Date: 2026-11-10
 
 No schema change: a What's new row only. Numbers from Deploy's file.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "374"
-down_revision = "373"
+revision = "377"
+down_revision = "376"
 branch_labels = None
 depends_on = None
 

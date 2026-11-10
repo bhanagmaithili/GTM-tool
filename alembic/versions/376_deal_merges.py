@@ -1,7 +1,7 @@
 """deal_merges: the journal of each deal merge, so a merge can be undone for 7 days.
 
-Revision ID: 373
-Revises: 372
+Revision ID: 376
+Revises: 375
 Create Date: 2026-11-10
 
 One row per merge (one deal folded into another): who, when, what moved (row ids per table, so an undo puts exactly those back), the
@@ -12,8 +12,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "373"
-down_revision = "372"
+revision = "376"
+down_revision = "375"
 branch_labels = None
 depends_on = None
 
