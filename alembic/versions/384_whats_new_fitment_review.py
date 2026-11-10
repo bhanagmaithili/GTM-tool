@@ -18,9 +18,10 @@ down_revision = "383"
 branch_labels = None
 depends_on = None
 
-VERSION = "v4.73-fitmentreview"
+VERSION = "v4.73-fitreview"
 _NOTE = "When you pause or hold a whole account, it now waits at the bottom of Review & send under Waiting for Fitment Review while Annie looks at it. It isn't counted in the bar at the top, and there is nothing for you to do. Once she approves it, it leaves Review & send altogether: there is no Paused or Account holds entry for it any more. If she sends it back, the campaign comes back to you as before. Pausing a single campaign still shows under Paused, now at the bottom just above it, with its Resume button."
-_NOTES = {"ae": _NOTE, "sdr": _NOTE, "partner": _NOTE, "admin": _NOTE}
+_ADMIN = _NOTE + " When you approve a whole-account pause in Pauses to review, a box (ticked) also marks the account Not a fit: its people are rejected with the rep's reason, an account with a live deal is left alone, and you can undo it. Untick it when the pause is for another reason, such as an acquisition."
+_NOTES = {"ae": _NOTE + " Once she approves, the account is also marked Not a fit.", "sdr": _NOTE + " Once she approves, the account is also marked Not a fit.", "partner": _NOTE, "admin": _ADMIN}
 _SIMULATIONS = {"rep-fitment-review": ["ae", "sdr", "partner", "admin"]}
 
 

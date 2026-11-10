@@ -58,3 +58,10 @@ class PauseToReview(BaseModel):
 
 class ReviewDecision(BaseModel):
     note: str | None = Field(None, max_length=2000, description="Sent to the rep with a send-back.")
+    mark_not_a_fit: bool = Field(False, description="On approve of a whole-account pause or hold: also mark the account Not a fit, with the rep's reason. An account with a live deal is left alone and named.")
+
+
+class Approved(BaseModel):
+    marked: int = Field(0, description="Accounts marked Not a fit by this approval.")
+    people_rejected: int = 0
+    left: list[str] = Field(default_factory=list, description="Accounts the approval did not mark, and why, one line each.")

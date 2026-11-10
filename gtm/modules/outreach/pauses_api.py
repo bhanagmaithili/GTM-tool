@@ -6,7 +6,7 @@ import uuid
 from fastapi import APIRouter
 
 from gtm.modules.outreach import pause_review, pauses
-from gtm.modules.outreach.pause_review_schemas import PauseReviewBody, PauseReviewResult, PauseToReview, ReviewDecision
+from gtm.modules.outreach.pause_review_schemas import Approved, PauseReviewBody, PauseReviewResult, PauseToReview, ReviewDecision
 from gtm.modules.outreach.schemas import KeepPausedBody, PauseAllResult, PauseBody, PauseView, ResumeBody
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
@@ -55,9 +55,10 @@ async def list_pauses_to_review(session: DbSession, actor: CurrentActor) -> list
     return await pause_review.to_review(session, actor)
 
 
-@router.post("/pause-reviews/{batch_id}/approve", status_code=204)
-async def approve_pause(batch_id: uuid.UUID, body: ReviewDecision, session: DbSession, actor: CurrentActor) -> None:
-    await pause_review.approve(session, actor, batch_id, body.note, utc_now_naive())
+@router.post("/pause-reviews/{batch_id}/approve", response_model=Approved)
+async def approve_pause(batch_id: uuid.UUID, body: ReviewDecision, session: DbSession, actor: CurrentActor) -> Approved:
+    """Approve keeps it paused. With mark_not_a_fit, a whole-account pause or hold also marks the account Not a fit."""
+    return await pause_review.approve(session, actor, batch_id, body.note, utc_now_naive(), mark_not_a_fit=body.mark_not_a_fit)
 
 
 @router.post("/pause-reviews/{batch_id}/send-back", status_code=204)

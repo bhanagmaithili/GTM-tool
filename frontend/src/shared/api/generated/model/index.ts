@@ -311,6 +311,7 @@ export * from './alsoSalesAe';
 export * from './alsoSalesDealStage';
 export * from './approveLater';
 export * from './approveOlderAccounts';
+export * from './approved';
 export * from './askToMove';
 export * from './assignAccounts';
 export * from './assignSdr';

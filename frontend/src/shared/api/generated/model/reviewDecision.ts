@@ -7,6 +7,8 @@
 import type { ReviewDecisionNote } from './reviewDecisionNote';
 
 export interface ReviewDecision {
+  /** On approve of a whole-account pause or hold: also mark the account Not a fit, with the rep's reason. An account with a live deal is left alone and named. */
+  mark_not_a_fit?: boolean;
   /** Sent to the rep with a send-back. */
   note?: ReviewDecisionNote;
 }

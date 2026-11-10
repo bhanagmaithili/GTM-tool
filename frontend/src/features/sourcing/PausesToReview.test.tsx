@@ -45,7 +45,26 @@ describe("Pauses to review", () => {
     expect(within(item).getByRole("link", { name: "Mo Lee" })).toBeInTheDocument();
   });
 
-  it("Approve keeps it paused", async () => {
+  it("Approve for a whole account asks, with Not a fit ticked, and sends the choice", async () => {
+    show();
+    api.approve.mockResolvedValue({ marked: 1, left: [] });
+    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+    const box = within(screen.getByRole("dialog")).getByRole("checkbox");
+    expect(box).toBeChecked();
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Approve" }));
+    await waitFor(() => expect(api.approve).toHaveBeenCalledWith("b1", { mark_not_a_fit: true }));
+  });
+
+  it("unticked, it approves without marking the account", async () => {
+    show();
+    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("checkbox"));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Approve" }));
+    await waitFor(() => expect(api.approve).toHaveBeenCalledWith("b1", { mark_not_a_fit: false }));
+  });
+
+  it("Approve for one person's pause is a single click and marks nothing", async () => {
+    api.rows = [{ ...row, scope: "person" }];
     show();
     fireEvent.click(screen.getByRole("button", { name: "Approve" }));
     await waitFor(() => expect(api.approve).toHaveBeenCalledWith("b1", {}));

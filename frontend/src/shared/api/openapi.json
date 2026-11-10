@@ -5178,6 +5178,31 @@
         "title": "ApproveOlderAccounts",
         "type": "object"
       },
+      "Approved": {
+        "properties": {
+          "left": {
+            "description": "Accounts the approval did not mark, and why, one line each.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Left",
+            "type": "array"
+          },
+          "marked": {
+            "default": 0,
+            "description": "Accounts marked Not a fit by this approval.",
+            "title": "Marked",
+            "type": "integer"
+          },
+          "people_rejected": {
+            "default": 0,
+            "title": "People Rejected",
+            "type": "integer"
+          }
+        },
+        "title": "Approved",
+        "type": "object"
+      },
       "AskToMove": {
         "properties": {
           "reason": {
@@ -43092,6 +43117,12 @@
       },
       "ReviewDecision": {
         "properties": {
+          "mark_not_a_fit": {
+            "default": false,
+            "description": "On approve of a whole-account pause or hold: also mark the account Not a fit, with the rep's reason. An account with a live deal is left alone and named.",
+            "title": "Mark Not A Fit",
+            "type": "boolean"
+          },
           "note": {
             "anyOf": [
               {
@@ -74393,6 +74424,7 @@
     },
     "/api/v2/outreach/pause-reviews/{batch_id}/approve": {
       "post": {
+        "description": "Approve keeps it paused. With mark_not_a_fit, a whole-account pause or hold also marks the account Not a fit.",
         "operationId": "approve_pause",
         "parameters": [
           {
@@ -74417,7 +74449,14 @@
           "required": true
         },
         "responses": {
-          "204": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Approved"
+                }
+              }
+            },
             "description": "Successful Response"
           },
           "422": {

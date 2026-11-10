@@ -10,11 +10,12 @@ from datetime import datetime
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.accounts import not_a_fit
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.inbox.service import NOTIFICATIONS
 from gtm.modules.outreach import holds, pauses, system_tasks
 from gtm.modules.outreach.pause_models import AccountHoldRecord, CampaignPauseRecord
-from gtm.modules.outreach.pause_review_schemas import PausedPerson, PauseReviewBody, PauseReviewResult, PauseSkipped, PauseToReview
+from gtm.modules.outreach.pause_review_schemas import Approved, PausedPerson, PauseReviewBody, PauseReviewResult, PauseSkipped, PauseToReview
 from gtm.modules.outreach.vocabulary import PAUSE_REASONS
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences import engine
@@ -123,11 +124,20 @@ async def _batch(session: AsyncSession, actor: Actor, batch_id: uuid.UUID) -> li
     return rows
 
 
-async def approve(session: AsyncSession, actor: Actor, batch_id: uuid.UUID, note: str | None, now: datetime) -> None:
-    """It stays paused, as the rep asked. A resume date still brings it back to them."""
-    for row in [*await _batch(session, actor, batch_id), *await _holds_of(session, batch_id)]:
+async def approve(session: AsyncSession, actor: Actor, batch_id: uuid.UUID, note: str | None, now: datetime, *, mark_not_a_fit: bool = False) -> Approved:
+    """It stays paused, as the rep asked. A resume date still brings it back to them. For a whole account, Annie can also mark it Not a fit with the rep's reason (people rejected, undoable by an admin); an account with a live deal is left and named."""
+    pauses_here, holds_here = await _batch(session, actor, batch_id), await _holds_of(session, batch_id)
+    for row in [*pauses_here, *holds_here]:
         row.review_status, row.reviewed_by, row.reviewed_at, row.review_note = APPROVED, actor.user_id, now, (note or "").strip() or None
+    out = Approved()
+    if mark_not_a_fit:
+        whole = [*[row for row in pauses_here if row.scope == "account"], *holds_here]
+        companies = list(dict.fromkeys(row.account_company_id if isinstance(row, _p) else row.company_id for row in whole))
+        if companies and whole:
+            result = await not_a_fit.mark_many(session, [c for c in companies if c], whole[0].comment.strip(), actor.user_id, now)
+            out = Approved(marked=result.changed, people_rejected=result.prospects_rejected, left=[f"{skip.company}: {skip.reason}" for skip in result.skipped])
     await session.commit()
+    return out
 
 
 async def send_back(session: AsyncSession, actor: Actor, batch_id: uuid.UUID, note: str | None, now: datetime) -> None:

@@ -27,6 +27,7 @@ import type {
   AliasAdd,
   AliasOptions,
   ApproveLater,
+  Approved,
   BulkApprove,
   BulkResult,
   ConnectLink,
@@ -3362,6 +3363,7 @@ export const usePauseForReview = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * Approve keeps it paused. With mark_not_a_fit, a whole-account pause or hold also marks the account Not a fit.
  * @summary Approve Pause
  */
 export const getApprovePauseUrl = (batchId: string,) => {
@@ -3373,9 +3375,9 @@ export const getApprovePauseUrl = (batchId: string,) => {
 }
 
 export const approvePause = async (batchId: string,
-    reviewDecision: ReviewDecision, options?: RequestInit): Promise<void> => {
+    reviewDecision: ReviewDecision, options?: RequestInit): Promise<Approved> => {
   
-  return apiFetch<void>(getApprovePauseUrl(batchId),
+  return apiFetch<Approved>(getApprovePauseUrl(batchId),
   {      
     ...options,
     method: 'POST',

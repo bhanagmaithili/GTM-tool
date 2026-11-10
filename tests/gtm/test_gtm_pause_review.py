@@ -106,3 +106,32 @@ async def test_nothing_running_holds_the_account_for_the_rep_and_pauses_nothing(
     with pytest.raises(Unprocessable, match="already on hold"):
         await pause_review.pause(db_session, rep, PauseReviewBody(scope="account", company_ids=[company], **body().model_dump()), now())
     assert len((await db_session.scalars(select(AccountHoldRecord))).all()) == 1
+
+
+async def test_approving_a_whole_account_can_mark_it_not_a_fit(db_session):
+    from gtm.modules.accounts.models import AccountRecord
+    from gtm.modules.prospects.models import ProspectRecord
+
+    rep, company, contact, _ = await scene(db_session)
+    result = await pause_review.pause(db_session, rep, PauseReviewBody(scope="account", company_ids=[company], **body().model_dump()), now())
+    annie = await _annie(db_session)
+    done = await pause_review.approve(db_session, annie, result.batch_id, None, now(), mark_not_a_fit=True)
+    assert (done.marked, done.left) == (1, []) and done.people_rejected >= 1
+    account = await db_session.get(AccountRecord, company, populate_existing=True)
+    assert account.account_status == "not_a_fit" and account.account_status_reason == WHY
+    person_row = await db_session.get(ProspectRecord, contact, populate_existing=True)
+    assert person_row.prospect_status == "rejected"
+
+
+async def test_approving_without_the_tick_or_for_one_person_marks_nothing(db_session):
+    from gtm.modules.accounts.models import AccountRecord
+
+    rep, company, _, enrollment = await scene(db_session)
+    result = await pause_review.pause(db_session, rep, PauseReviewBody(scope="account", company_ids=[company], **body().model_dump()), now())
+    annie = await _annie(db_session)
+    assert (await pause_review.approve(db_session, annie, result.batch_id, None, now())).marked == 0
+    assert (await db_session.get(AccountRecord, company, populate_existing=True)).account_status != "not_a_fit"
+    rep2, company2, _, enrollment2 = await scene(db_session)
+    view = await pauses.pause_one(db_session, rep2, enrollment2.id, body(), now())
+    row = await db_session.get(CampaignPauseRecord, view.id)
+    assert (await pause_review.approve(db_session, annie, row.batch_id, None, now(), mark_not_a_fit=True)).marked == 0  # one person's pause is not a verdict on the account

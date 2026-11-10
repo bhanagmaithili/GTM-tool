@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { approvePause, getListPausesToReviewQueryKey, sendPauseBack, useListPausesToReview } from "@/shared/api/generated/outreach/outreach";
-import type { PauseToReview } from "@/shared/api/generated/model";
+import type { Approved, PauseToReview } from "@/shared/api/generated/model";
 import { formatDate, formatRelative } from "@/shared/lib/format";
 import { useNow } from "@/shared/lib/useNow";
 import { Button, Dialog, EmptyState, ErrorState, Field, Skeleton, Tag, Textarea, toast } from "@/shared/ui";
@@ -18,6 +18,8 @@ export function PausesToReview() {
   const now = useNow();
   const query = useListPausesToReview({ query: { refetchInterval: 60_000 } });
   const [sending, setSending] = useState<PauseToReview | null>(null);
+  const [approving, setApproving] = useState<PauseToReview | null>(null);
+  const [markFit, setMarkFit] = useState(true);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -25,12 +27,13 @@ export function PausesToReview() {
   if (query.error || !query.data) return <ErrorState title="Pauses to review didn't load" />;
   const rows = query.data;
 
-  const run = async (work: () => Promise<void>, done: string, failed: string) => {
+  const run = async (work: () => Promise<unknown>, done: string | ((result: unknown) => string), failed: string) => {
     setBusy(true);
     try {
-      await work();
-      toast.success(done);
+      const result = await work();
+      toast.success(typeof done === "function" ? done(result) : done);
       setSending(null);
+      setApproving(null);
       setNote("");
       void queryClient.invalidateQueries({ queryKey: getListPausesToReviewQueryKey() });
     } catch (error) {
@@ -72,13 +75,53 @@ export function PausesToReview() {
               <Button size="sm" disabled={busy} onClick={() => setSending(row)}>
                 Send back
               </Button>
-              <Button size="sm" variant="primary" disabled={busy} onClick={() => void run(() => approvePause(row.batch_id, {}), "Approved: it stays paused", "It wasn't approved")}>
+              <Button size="sm" variant="primary" disabled={busy} onClick={() => (row.scope === "account" ? (setMarkFit(true), setApproving(row)) : void run(() => approvePause(row.batch_id, {}), "Approved: it stays paused", "It wasn't approved"))}>
                 Approve
               </Button>
             </span>
           </li>
         ))}
       </ul>
+      {approving ? (
+        <Dialog
+          open
+          onOpenChange={(open) => !open && !busy && setApproving(null)}
+          title={`Approve ${approving.rep_name ?? "the rep"}'s pause?`}
+          description="It stays paused, and leaves the rep's Review & send."
+          footer={
+            <>
+              <Button variant="ghost" disabled={busy} onClick={() => setApproving(null)}>
+                Cancel
+              </Button>
+              <Button
+                variant="primary"
+                disabled={busy}
+                onClick={() =>
+                  void run(
+                    () => approvePause(approving.batch_id, { mark_not_a_fit: markFit }),
+                    (result) => {
+                      const marked = (result as Approved | undefined)?.marked ?? 0;
+                      const left = (result as Approved | undefined)?.left ?? [];
+                      return marked ? `Approved. ${marked} marked Not a fit.${left.length ? ` Left alone: ${left.join("; ")}` : ""}` : left.length ? `Approved. Not marked: ${left.join("; ")}` : "Approved: it stays paused";
+                    },
+                    "It wasn't approved",
+                  )
+                }
+              >
+                Approve
+              </Button>
+            </>
+          }
+        >
+          <label className="flex items-start gap-2 text-sm text-fg">
+            <input type="checkbox" className="mt-0.5 size-4 accent-accent" checked={markFit} onChange={(event) => setMarkFit(event.target.checked)} />
+            <span>
+              Also mark {approving.accounts.length > 1 ? "these accounts" : approving.accounts[0] ?? "the account"} Not a fit
+              <span className="block text-xs text-fg-muted">Its people are rejected, with the rep's reason. An account with a live deal is left alone. An admin can undo it. Untick if the pause is for another reason, such as an acquisition.</span>
+            </span>
+          </label>
+        </Dialog>
+      ) : null}
       {sending ? (
         <Dialog
           open
