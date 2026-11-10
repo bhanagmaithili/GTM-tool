@@ -465,7 +465,7 @@ async def test_the_fill_only_covers_the_people_the_run_was_about_and_the_fields_
     assert str(elsewhere) not in run.counts[hooks.KEY]["people"]
 
 
-async def test_apollos_match_is_used_only_if_it_is_this_person_and_an_email_only_if_it_is_at_their_account(db_session):
+async def test_apollos_match_is_used_only_if_it_is_this_person(db_session):
     company = await make_account(db_session, name="Varian", domain="varian.com")
     contact = await make_prospect(db_session, company, first_name="Rachelle", last_name="Johnston", email=None, linkedin_url=None, phone=None, prospect_status="ready", do_not_contact=False)
     await db_session.commit()
@@ -479,14 +479,6 @@ async def test_apollos_match_is_used_only_if_it_is_this_person_and_an_email_only
     assert sorted((c.field, c.outcome, c.credits) for c in await calls(db_session)) == [("email", "mismatch", 0), ("linkedin_url", "mismatch", 0), ("phone", "mismatch", 0)]
     assert len(other.calls) == 1 and other.calls[0]["phone_webhook_url"] is None  # no phone reveal was asked for the wrong person
 
-    # The right person, but now at another company: their LinkedIn is kept, the other company's email is not.
+    # The right person at a sister company: the identity is strong, so the email is written (flagged other-domain; see test_gtm_enrichment_identity).
     same = FakeApollo(PersonFacts(first_name="Rachelle", last_name="Johnston", email="rachelle@siemens-healthineers.com", linkedin_url="https://www.linkedin.com/in/rachelle", provider_id="ap-y"))
-    assert await providers.apollo_fill(db_session, contact, {"email", "linkedin_url"}, NOW + timedelta(days=40), source=same) == ["linkedin_url"]
-    await db_session.commit()
-    await db_session.refresh(row)
-    assert row.email is None and row.linkedin_url == "https://www.linkedin.com/in/rachelle"
-    assert ("email", "mismatch") in {(c.field, c.outcome) for c in await calls(db_session)}
-    # A short form of the first name is still them.
-    assert providers._same_person(row, PersonFacts(first_name="Ray", last_name="Johnston")) is False
-    assert providers._same_person(row, PersonFacts(first_name="Rachel", last_name="Johnston")) is True
-    assert providers._same_person(row, PersonFacts()) is True
+    assert sorted(await providers.apollo_fill(db_session, contact, {"email", "linkedin_url"}, NOW + timedelta(days=40), source=same)) == ["email", "linkedin_url"]

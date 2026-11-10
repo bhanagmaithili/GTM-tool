@@ -16,6 +16,7 @@ from typing import Any
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.enrichment import identity
 from gtm.modules.enrichment.models import EnrichmentSettingsRecord, PhoneRevealRecord, ProviderCallRecord
 from gtm.modules.prospecting.people_sources import ApolloPeople, PeopleSource
 from gtm.modules.prospecting.sources import ProviderUnavailable
@@ -259,15 +260,30 @@ async def apollo_fill(session: AsyncSession, contact_id: uuid.UUID, fields: set[
         for field in sorted(asked):
             record(session, name, field, contact_id, "none", now, run_id=run_id, reason=reason, by=by)
         return []
-    if not _same_person(contact, facts):
+    level = identity.assess(contact.first_name, contact.last_name, facts.first_name, facts.last_name)
+    if level == identity.MISMATCH:
         # Apollo matched someone else (another surname, another first name): nothing from that match is used.
         for field in sorted(asked):
             record(session, name, field, contact_id, "mismatch", now, run_id=run_id, reason=f"Apollo matched {facts.first_name or ''} {facts.last_name or ''}".strip()[:200] + f", not {contact.first_name} {contact.last_name}", by=by)
         return []
     keep = set(asked)
-    if "email" in keep and facts.email and not _email_at_account(facts.email, account):
-        keep.discard("email")
-        record(session, name, "email", contact_id, "mismatch", now, run_id=run_id, reason=f"Apollo's email is at {facts.email.rsplit('@', 1)[-1]}, not the account's domain"[:200], by=by)
+    flags: list[str] = []
+    if "email" in keep and facts.email:
+        at_account = _email_at_account(facts.email, account)
+        kind = identity.email_kind(facts.email, (contact.first_name, contact.last_name), (facts.first_name, facts.last_name))
+        if kind == "role":
+            keep.discard("email")
+            record(session, name, "email", contact_id, "mismatch", now, run_id=run_id, reason="A role address (info@, sales@ and the like) is never written", by=by)
+        elif level == identity.WEAK and not at_account:
+            keep.discard("email")
+            record(session, name, "email", contact_id, "mismatch", now, run_id=run_id, reason=f"Only a weak name match, and the email is at {facts.email.rsplit('@', 1)[-1]}, not the account's domain"[:200], by=by)
+        else:
+            # A sister or parent company's domain is fine when the name matches: written, and flagged so it can be looked at. Nothing is added to the account's aliases.
+            if not at_account:
+                flags.append("other-domain")
+            if kind == "unusual":
+                flags.append("unusual-address")
+    notes = "; ".join(item for item in (reason, *flags) if item) or None
     waiting = False
     if "phone" in keep and not facts.phone and facts.provider_id and name == "apollo":
         # Now it is this person: ask Apollo to look up their mobile. It arrives by webhook (receive_phone), so nothing is spent or recorded for it until then.
@@ -277,32 +293,21 @@ async def apollo_fill(session: AsyncSession, contact_id: uuid.UUID, fields: set[
             keep.discard("phone")
             record(session, name, "phone", contact_id, "error", now, run_id=run_id, reason=str(error)[:300], by=by)
             again = None
-        if again is not None and again.provider_id == facts.provider_id and _same_person(contact, again):
+        if again is not None and again.provider_id == facts.provider_id and identity.assess(contact.first_name, contact.last_name, again.first_name, again.last_name) != identity.MISMATCH:
             waiting = True
             session.add(PhoneRevealRecord(id=uuid.uuid4(), contact_id=contact_id, apollo_person_id=str(facts.provider_id), status="pending", requested_at=now, run_id=run_id, triggered_by_id=by))
     allowed = keep | ({"title", "seniority", "timezone"} if rest else set())
     changed = await commands.apply_enrichment(session, contact_id, _restrict(facts, allowed), source=name, raw={"provider_id": facts.provider_id} if facts.provider_id else {})
     for field in sorted(keep - ({"phone"} if waiting else set())):
         got = bool(getattr(facts, field))
-        record(session, name, field, contact_id, "found" if got else "none", now, run_id=run_id, credits=CREDITS[field] if got else 0, reason=reason, by=by)
+        record(session, name, field, contact_id, "found" if got else "none", now, run_id=run_id, credits=CREDITS[field] if got else 0, reason=(notes if field == "email" else reason), by=by)
+    if flags and "email" in changed:
+        # For a person to review: where this email's flags are kept on the contact.
+        mine = await session.get(ProspectRecord, contact_id)
+        if mine is not None:
+            data = dict(mine.enrichment_data or {})
+            mine.enrichment_data = {**data, "review_flags": {**(data.get("review_flags") or {}), "email": flags}}
     return changed
-
-
-def _norm(value: Any) -> str:
-    import unicodedata
-
-    return "".join(ch for ch in unicodedata.normalize("NFKD", str(value or "")).lower() if ch.isalpha())
-
-
-def _same_person(contact: Any, facts: commands.PersonFacts) -> bool:
-    """Apollo's match is this person only if the names agree: the same surname, and the same first name or one a short form of the other (Rob, Robert). No name from Apollo says nothing."""
-    first, last = _norm(facts.first_name), _norm(facts.last_name)
-    mine_first, mine_last = _norm(contact.first_name), _norm(contact.last_name)
-    if last and mine_last and last != mine_last:
-        return False
-    if first and mine_first and first != mine_first and not (min(len(first), len(mine_first)) >= 3 and (first.startswith(mine_first) or mine_first.startswith(first))):
-        return False
-    return True
 
 
 def _email_at_account(email: str, account: Any) -> bool:
