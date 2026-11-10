@@ -146,7 +146,7 @@
           "id": "52000000-0000-4000-8000-000000000101",
           "name": "Northwind Consulting \u2013 SAP practice",
           "stage": "p_first_meeting_done",
-          "stage_label": "FIRST MEETING DONE",
+          "stage_label": "MEETING DONE",
           "value": null,
           "ae": {
             "id": "00000000-0000-4000-8000-000000000021",
@@ -709,7 +709,7 @@
           "id": "52000000-0000-4000-8000-000000000101",
           "name": "Northwind Consulting \u2013 SAP practice",
           "stage": "p_first_meeting_done",
-          "stage_label": "FIRST MEETING DONE",
+          "stage_label": "MEETING DONE",
           "value": null,
           "ae": {
             "id": "00000000-0000-4000-8000-000000000021",

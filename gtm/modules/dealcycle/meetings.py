@@ -23,12 +23,13 @@ from gtm.modules.meetings.work import hidden_ids, series_of, settled_ids
 from gtm.modules.outreach.models import OutreachInboxRecord
 from gtm.modules.sourcing.models import StudioRunRecord
 from gtm.platform.domains import is_ours, is_test_prospect
+from gtm.platform import workspace
 from gtm.platform.identity import UserRecord
 
 _s = MeetingStateRecord
 _m = table(
     "meetings", column("id", UUID(as_uuid=True)), column("title", String), column("company_id", UUID(as_uuid=True)), column("deal_id", UUID(as_uuid=True)), column("scheduled_at"), column("ends_at"), column("time_zone", String), column("status", String), column("attendees", JSONB),
-    column("owner_user_id", UUID(as_uuid=True)), column("is_internal"), column("external_source", String), column("external_source_id", String), column("created_at"),
+    column("owner_user_id", UUID(as_uuid=True)), column("is_internal"), column("external_source", String), column("external_source_id", String), column("created_at"), column("workspace", String),
 )  # fmt: skip
 _activities = table("activities", column("deal_id", UUID(as_uuid=True)), column("type", String), column("email_from", Text), column("created_at"))
 BATCH = 40
@@ -109,6 +110,8 @@ async def _deal_for(session: AsyncSession, row: Any, accounts: list[tuple[uuid.U
     if deal is None:
         if await session.scalar(select(DealRecord.id).where(DealRecord.company_id == account.id, DealRecord.stage == WON_STAGE, DealRecord.deleted_at.is_(None)).limit(1)):
             return None
+        if workspace.current(session) == workspace.PARTNER:
+            return None  # a Partnerships deal starts at a partner stage, by hand or the import: never at Sales' Demo scheduled
         owner = await session.get(UserRecord, account.assigned_to_id) if account.assigned_to_id else None
         if owner is None or owner.role not in ("ae", "sales_head"):
             return None
@@ -131,7 +134,7 @@ async def scan_booked(session: AsyncSession, now: datetime) -> int:
     """
     known = select(_s.meeting_id)
     rows = (await session.execute(
-        select(_m.c.id, _m.c.title, _m.c.company_id, _m.c.deal_id, _m.c.scheduled_at, _m.c.ends_at, _m.c.attendees, _m.c.external_source_id).where(_m.c.id.not_in(known), _m.c.external_source == "google_calendar", _m.c.status == "scheduled", _m.c.scheduled_at > now, func.coalesce(_m.c.is_internal, False).is_(False), _m.c.id.not_in(settled_ids())).order_by(_m.c.scheduled_at)
+        select(_m.c.id, _m.c.title, _m.c.company_id, _m.c.deal_id, _m.c.scheduled_at, _m.c.ends_at, _m.c.attendees, _m.c.external_source_id).where(_m.c.id.not_in(known), _m.c.external_source == "google_calendar", _m.c.status == "scheduled", _m.c.scheduled_at > now, func.coalesce(_m.c.is_internal, False).is_(False), _m.c.id.not_in(settled_ids()), workspace.mine(_m.c.workspace, session)).order_by(_m.c.scheduled_at)
     )).all()  # fmt: skip
     tracked = await _series_already_tracked(session)
     accounts = await _ae_accounts(session) if rows else []

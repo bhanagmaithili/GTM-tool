@@ -169,13 +169,13 @@
         },
         {
           "id": "p_first_meeting_scheduled",
-          "label": "First meeting scheduled",
+          "label": "Meeting scheduled",
           "group": "active",
           "color": "blue"
         },
         {
           "id": "p_first_meeting_done",
-          "label": "First meeting done",
+          "label": "Meeting done",
           "group": "active",
           "color": "blue"
         },

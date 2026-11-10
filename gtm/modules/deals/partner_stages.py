@@ -13,8 +13,8 @@ from sqlalchemy.dialects.postgresql import JSONB
 
 DEFAULT_STAGES: list[dict[str, str]] = [
     {"id": "p_identified", "label": "IDENTIFIED", "group": "active", "color": "#8b5cf6"},
-    {"id": "p_first_meeting_scheduled", "label": "FIRST MEETING SCHEDULED", "group": "active", "color": "#4f6ddf"},
-    {"id": "p_first_meeting_done", "label": "FIRST MEETING DONE", "group": "active", "color": "#1d4ed8"},
+    {"id": "p_first_meeting_scheduled", "label": "MEETING SCHEDULED", "group": "active", "color": "#4f6ddf"},
+    {"id": "p_first_meeting_done", "label": "MEETING DONE", "group": "active", "color": "#1d4ed8"},
     {"id": "p_fit_confirmed", "label": "PARTNER FIT CONFIRMED", "group": "active", "color": "#6d5efc"},
     {"id": "p_pilot_scoping", "label": "PILOT SCOPING", "group": "active", "color": "#0ea5e9"},
     {"id": "p_pilot_live", "label": "PILOT LIVE", "group": "active", "color": "#06b6d4"},

@@ -12,12 +12,13 @@ interface Column {
   ghost?: boolean;
 }
 
-export function boardColumns(options: DealOptions | undefined, deals: DealCard[], onlyStages: string[]): Column[] {
+/** On a Partnerships page a deal in a stage that isn't a partner stage is flagged "Needs a stage": it's never a lane of its own. */
+export function boardColumns(options: DealOptions | undefined, deals: DealCard[], onlyStages: string[], partner = false): Column[] {
   const configured: Column[] = (options?.stages ?? []).map((stage) => ({ id: stage.id, label: stage.label, color: stage.color as TagColor, closed: stage.group === "closed" }));
   const known = new Set(configured.map((column) => column.id));
   const ghosts = [...new Set(deals.map((deal) => deal.stage).filter((stage) => !known.has(stage)))].map((stage) => ({
     id: stage,
-    label: humanize(stage),
+    label: partner ? `Needs a stage: ${humanize(stage)}` : humanize(stage),
     color: "gray" as TagColor,
     closed: false,
     ghost: true,

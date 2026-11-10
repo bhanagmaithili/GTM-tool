@@ -7,6 +7,7 @@ import { formatNumber } from "@/shared/lib/format";
 import { describeTotals, totalsByCurrency } from "@/shared/lib/money";
 import { Button, Skeleton, Stagger, Tag, Tooltip } from "@/shared/ui";
 import { DealCard } from "./DealCard";
+import { usePageWorkspace } from "@/shared/session/workspace";
 import { boardColumns } from "./stageOrder";
 
 const PAGE = 20;
@@ -30,14 +31,15 @@ export function PipelineBoard({ deals, options, onlyStages, now, selected, activ
   const [shown, setShown] = useState<Record<string, number>>({});
   const [dragging, setDragging] = useState<Deal | null>(null);
   const [over, setOver] = useState<string | null>(null);
-  const columns = boardColumns(options, deals ?? [], onlyStages);
+  const partner = usePageWorkspace() === "partner";
+  const columns = boardColumns(options, deals ?? [], onlyStages, partner);
   const byStage = new Map<string, Deal[]>();
   for (const deal of deals ?? []) byStage.set(deal.stage, [...(byStage.get(deal.stage) ?? []), deal]);
 
   const drop = (event: DragEvent<HTMLElement>, stage: string) => {
     event.preventDefault();
     setOver(null);
-    if (dragging && dragging.stage !== stage) onMove(dragging, stage);
+    if (dragging && dragging.stage !== stage && !(partner && columns.some((column) => column.id === stage && column.ghost))) onMove(dragging, stage);
     setDragging(null);
   };
 
@@ -54,7 +56,7 @@ export function PipelineBoard({ deals, options, onlyStages, now, selected, activ
             role="listitem"
             aria-label={column.label}
             onDragOver={(event) => {
-              if (dragging && dragging.stage !== column.id) {
+              if (dragging && dragging.stage !== column.id && !(partner && column.ghost)) {
                 event.preventDefault();
                 setOver(column.id);
               }
@@ -74,8 +76,8 @@ export function PipelineBoard({ deals, options, onlyStages, now, selected, activ
               </Tag>
               <span className="text-xs text-fg-muted tabular-nums">{formatNumber(items.length)}</span>
               {column.ghost ? (
-                <Tooltip content="This stage isn't in the workspace's stage list any more. Move these deals to a current stage.">
-                  <span className="text-xs text-warning">Unlisted</span>
+                <Tooltip content={partner ? "These deals are in a Sales stage, which Partnerships doesn't use. Open each one and move it to a partner stage." : "This stage isn't in the workspace's stage list any more. Move these deals to a current stage."}>
+                  <span className="text-xs text-warning">{partner ? "Not a partner stage" : "Unlisted"}</span>
                 </Tooltip>
               ) : null}
               <div className="ml-auto flex items-center gap-1">

@@ -18,7 +18,7 @@ from gtm.modules.sourcing.vocabulary import AGENCY_REVIEW, OPEN_STATUSES
 from gtm.platform import workspace
 
 MILESTONES = (
-    ("first_meeting", "First meeting done", "p_first_meeting_done"),
+    ("first_meeting", "Meeting done", "p_first_meeting_done"),
     ("pilot_live", "Pilot live", "p_pilot_live"),
     ("signed", "Signed", "p_signed"),
     ("enabled", "Enabled", "p_enabled"),

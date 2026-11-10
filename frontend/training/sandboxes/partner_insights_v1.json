@@ -27,14 +27,14 @@
         },
         {
           "stage": "p_first_meeting_scheduled",
-          "label": "FIRST MEETING SCHEDULED",
+          "label": "MEETING SCHEDULED",
           "group": "active",
           "deals": 2,
           "value": 0
         },
         {
           "stage": "p_first_meeting_done",
-          "label": "FIRST MEETING DONE",
+          "label": "MEETING DONE",
           "group": "active",
           "deals": 2,
           "value": 0
@@ -99,7 +99,7 @@
       "milestones": [
         {
           "key": "first_meeting",
-          "label": "First meeting done",
+          "label": "Meeting done",
           "reached": 4,
           "now": 2
         },

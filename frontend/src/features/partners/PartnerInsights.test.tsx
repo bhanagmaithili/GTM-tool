@@ -15,7 +15,7 @@ const api = vi.hoisted(() => ({
       { stage: "p_not_a_fit", label: "NOT A FIT", group: "closed", deals: 2, value: 0 },
     ],
     milestones: [
-      { key: "first_meeting", label: "First meeting done", reached: 4, now: 2 },
+      { key: "first_meeting", label: "Meeting done", reached: 4, now: 2 },
       { key: "pilot_live", label: "Pilot live", reached: 1, now: 1 },
       { key: "signed", label: "Signed", reached: 1, now: 1 },
       { key: "enabled", label: "Enabled", reached: 0, now: 0 },
