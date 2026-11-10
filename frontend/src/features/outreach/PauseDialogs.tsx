@@ -58,9 +58,9 @@ export function PauseCampaignDialog({ target, scope: initialScope = "person", on
       const paused = result.paused === 1 ? "1 campaign paused" : `${result.paused} campaigns paused`;
       const where = result.accounts > 1 ? ` at ${result.accounts} accounts` : "";
       const left = result.skipped.length ? `. ${result.skipped.length} left as they were.` : "";
-      // Nothing was running there: the account is held for them instead, so nothing new starts or is written for it.
+      // The account is held too (10 Nov 2026): nothing new starts or is written for it, for any rep, until it's resumed.
       const held = result.held ? `${result.held === 1 ? "1 account" : `${result.held} accounts`} on hold${result.paused ? `, ${paused}` : ""}` : paused;
-      const why = result.held ? "No campaign was running, so nothing new starts for it until you resume. " : "";
+      const why = result.held ? (result.paused ? "Nothing new starts there for anyone until you resume it. " : "No campaign was running, so nothing new starts there for anyone until you resume. ") : "";
       toast.success(`${result.held ? held : paused}${where}${left}`, { description: `${why}${result.review_status === "pending" ? "It goes to Annie to review. Nothing goes meanwhile." : ""}`.trim() || undefined });
       onDone(reason);
     } catch (error) {

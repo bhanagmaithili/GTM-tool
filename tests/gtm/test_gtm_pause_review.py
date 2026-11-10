@@ -103,6 +103,6 @@ async def test_nothing_running_holds_the_account_for_the_rep_and_pauses_nothing(
     [hold] = (await db_session.scalars(select(AccountHoldRecord))).all()
     assert (hold.company_id, hold.rep_user_id, hold.review_status) == (company, rep.user_id, "pending")
     # Holding it again is still refused, in plain words, and writes nothing more.
-    with pytest.raises(Unprocessable, match="already have this account on hold"):
+    with pytest.raises(Unprocessable, match="already on hold"):
         await pause_review.pause(db_session, rep, PauseReviewBody(scope="account", company_ids=[company], **body().model_dump()), now())
     assert len((await db_session.scalars(select(AccountHoldRecord))).all()) == 1

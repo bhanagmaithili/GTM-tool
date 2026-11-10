@@ -172,7 +172,7 @@ async def release_queued(session: AsyncSession, now: datetime) -> int:
     released = 0
     full: set[uuid.UUID | None] = set()
     for enrollment in rows:
-        if enrollment.sender_id in full or enrollment.id in held or (company_of.get(enrollment.contact_id), enrollment.sender_id) in on_hold:
+        if enrollment.sender_id in full or enrollment.id in held or account_holds.on(on_hold, company_of.get(enrollment.contact_id)) is not None:
             continue
         if enrollment.sender_id is None or await capacity.room_today(session, enrollment.sender_id, conf, now) <= 0:
             full.add(enrollment.sender_id)

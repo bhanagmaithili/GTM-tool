@@ -1,0 +1,37 @@
+{
+  "id": "admin-hold-all",
+  "title": "Pause account holds it for every rep",
+  "personas": [
+    "admin"
+  ],
+  "feature": "review_send",
+  "spec_sections": [
+    "10 Nov"
+  ],
+  "release": "v4.74-hold-all",
+  "version": "v4.74-hold-all",
+  "duration_min": 1,
+  "sandbox": "linkedin_verify_v1",
+  "routes": [
+    "/review-send"
+  ],
+  "summary": "A rep's Pause account now holds the account for every rep, and you or the rep resume it.",
+  "learned": [
+    "What Pause account stops now",
+    "Who can resume it"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/review-send",
+      "target": "review-needs-you",
+      "text": "When a rep presses Pause account, the account is held for everyone who works it, not only for that rep, and no new campaign or draft starts there until it is resumed.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "Annie reviews it with the pause (a send back lifts the hold). An admin can resume any hold.",
+      "action": "next"
+    }
+  ]
+}

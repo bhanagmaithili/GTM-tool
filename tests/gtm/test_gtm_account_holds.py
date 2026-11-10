@@ -49,14 +49,15 @@ async def test_pause_account_with_nothing_running_holds_it_for_that_rep_and_is_r
     assert (await pause_review.pause(db_session, admin, _body(other), now())).review_status == "approved"
 
 
-async def test_the_hold_is_the_reps_own_and_stops_new_campaigns_only_for_them(db_session):
+async def test_the_hold_stops_new_campaigns_for_every_rep_who_works_the_account(db_session):
     ae, sdr, sequence, company, one = await _setup(db_session)
     await pause_review.pause(db_session, ae, _body(company), now())
     held = await _check(db_session, ae, sequence, one)
     assert (held.ok, held.blockers, held.can_override) == (False, [], False)
     assert held.reason == "Hold Co is on hold for you: Account on hold. Resume it on Review & send to add people."
-    # The SDR didn't hold it, so their own campaign isn't affected (6 Nov: each rep's own).
-    assert (await _check(db_session, sdr, sequence, one)).ok is True
+    # Held for everyone at the account (10 Nov 2026): the SDR can't start a campaign there either, and is told who resumes it.
+    blocked = await _check(db_session, sdr, sequence, one)
+    assert blocked.ok is False and blocked.reason == "Hold Co is on hold: Account on hold. The rep who put it on hold, or an admin, resumes it."
     assert (await enroll_module.enroll(db_session, ae, sequence, EnrollIn(prospect_ids=[one]))).enrolled == 0
 
 
@@ -87,15 +88,15 @@ async def test_pausing_again_while_held_says_so_and_a_running_campaign_still_pau
     await pause_review.pause(db_session, ae, _body(company), now())
     from gtm.platform.errors import Unprocessable
 
-    with pytest.raises(Unprocessable, match="already have this account on hold"):
+    with pytest.raises(Unprocessable, match="already on hold"):
         await pause_review.pause(db_session, ae, _body(company), now())
-    # A campaign running at another account: the pause is the old one, with no hold.
+    # A campaign running at another account: it is paused, and the account is held too, so nothing new starts there for anyone.
     other = await company_for(db_session, ae, name="Running Co")
     two = await person(db_session, ae, other, "Sam")
     await enroll_module.enroll(db_session, ae, sequence, EnrollIn(prospect_ids=[two]))
     result = await pause_review.pause(db_session, ae, _body(other), now())
-    assert (result.paused, result.held) == (1, 0)
-    assert len((await db_session.scalars(select(AccountHoldRecord))).all()) == 1
+    assert (result.paused, result.held) == (1, 1)
+    assert len((await db_session.scalars(select(AccountHoldRecord))).all()) == 2
 
 
 async def test_annie_sees_the_hold_in_pauses_to_review_and_a_send_back_lifts_it(db_session):
@@ -164,3 +165,18 @@ async def test_monday_drafts_leave_a_held_account_alone(db_session):
     await monday_drafts.run_drafts(db_session, await service.settings_of(db_session), NOW)
     assert [await _enrolled(db_session, one) for one in ids] == [None, None]
     assert await _enrolled(db_session, other_ids[0]) is not None
+
+
+async def test_pausing_a_running_account_pauses_every_campaign_there_and_holds_it_for_everyone(db_session):
+    """10 Nov 2026 (Rakesh): once a rep pauses an account, every campaign of its prospects stops together and nothing new starts for any rep."""
+    ae, sdr, sequence, company, one = await _setup(db_session)
+    two = await person(db_session, ae, company, "Sam", sdr_id=sdr.user_id)
+    await enroll_module.enroll(db_session, ae, sequence, EnrollIn(prospect_ids=[one]))
+    await enroll_module.enroll(db_session, sdr, sequence, EnrollIn(prospect_ids=[two]))
+    result = await pause_review.pause(db_session, ae, _body(company), now())
+    assert (result.paused, result.held, result.skipped) == (2, 1, [])
+    running = (await db_session.scalars(select(EnrollmentRecord).where(EnrollmentRecord.status == "active"))).all()
+    assert running == []
+    third = await person(db_session, ae, company, "Lee", sdr_id=sdr.user_id)
+    assert (await _check(db_session, sdr, sequence, third)).ok is False
+    assert (await _check(db_session, ae, sequence, third)).ok is False

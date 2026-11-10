@@ -46,16 +46,15 @@ async def pause(session: AsyncSession, actor: Actor, body: PauseReviewBody, now:
                 continue
             done = await pauses.pause_at(session, actor, company_id, body, now, batch_id=batch_id)
             paused += done.paused
-            if done.paused:
-                continue
-            if done.skipped:  # Campaigns are running there, but none that this rep may pause.
+            if not done.paused and done.skipped:  # Campaigns are running there, but none that this rep may pause.
                 skipped.append(PauseSkipped(company_id=company_id, why="No running campaign there that you can pause."))
                 continue
-            # Nothing is running there: the account is held for this rep instead (6 Nov 2026). Annie reviews it like any pause.
+            # Pause account also holds the account, for every rep who works it (10 Nov 2026, Rakesh): nothing new starts or is written there, by anyone, until it's resumed.
+            # Annie reviews it with the pause. An account already on hold has had its answer.
             if await holds.place(session, actor, company_id, body, now, review=pauses.review_of(actor), batch_id=batch_id) is not None:
                 held += 1
-            else:
-                skipped.append(PauseSkipped(company_id=company_id, why="You already have this account on hold."))
+            elif not done.paused:
+                skipped.append(PauseSkipped(company_id=company_id, why="This account is already on hold."))
     else:
         if not body.enrollment_ids:
             raise Unprocessable("Pick the campaign to pause.")

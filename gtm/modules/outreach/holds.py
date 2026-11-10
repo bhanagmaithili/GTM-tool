@@ -21,8 +21,8 @@ _h = AccountHoldRecord
 
 
 async def place(session: AsyncSession, actor: Actor, company_id: uuid.UUID, body: PauseBody, now: datetime, *, review: str, batch_id: uuid.UUID) -> AccountHoldRecord | None:
-    """The rep's hold on this account, or None when they already have one in force."""
-    if (company_id, actor.user_id) in await active(session, {company_id}, now.date()):
+    """A hold on this account for everyone who works it, or None when one is already in force (whoever placed it)."""
+    if await active(session, {company_id}, now.date()):
         return None
     hold = _h(id=uuid.uuid4(), company_id=company_id, rep_user_id=actor.user_id, reason=body.reason, comment=body.comment.strip(), resume_on=body.resume_on, created_at=now, batch_id=batch_id, review_status=review)
     if review == "approved":

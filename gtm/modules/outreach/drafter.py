@@ -107,7 +107,7 @@ async def plan(session: AsyncSession, now: datetime, *, allowed: bool) -> int:
     # A batch is one rep's drafts in one workspace, written by that workspace's agent.
     by_rep: dict[tuple[str, uuid.UUID | None], list[OutreachDraftRecord]] = {}
     for draft, sender in rows:
-        if str(draft.account_company_id) not in waiting and (draft.account_company_id, sender) not in on_hold and (draft.contact_id not in cooling or draft.enrollment_id in let_past):
+        if str(draft.account_company_id) not in waiting and account_holds.on(on_hold, draft.account_company_id) is None and (draft.contact_id not in cooling or draft.enrollment_id in let_past):
             by_rep.setdefault((draft.workspace, sender), []).append(draft)
     planned = 0
     for (name, rep_id), drafts in by_rep.items():

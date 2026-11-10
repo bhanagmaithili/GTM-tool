@@ -26,6 +26,14 @@ async def active(session: AsyncSession, company_ids: set[uuid.UUID | None], toda
     return {(row.company_id, row.rep_user_id): row for row in (await session.scalars(select(_h).where(_h.company_id.in_(ids), *in_force(today)))).all()}
 
 
-def words(hold: AccountHoldRecord, account: str | None = None) -> str:
+def on(held: dict[tuple[uuid.UUID, uuid.UUID], AccountHoldRecord], company_id: uuid.UUID | None) -> AccountHoldRecord | None:
+    """A hold on this account, whichever rep placed it: an account on hold is held for everyone who works it (Rakesh, 10 Nov 2026)."""
+    return next((hold for (company, _rep), hold in held.items() if company == company_id), None)
+
+
+def words(hold: AccountHoldRecord, account: str | None = None, *, rep: uuid.UUID | None = None) -> str:
     until = f" until {hold.resume_on:%d %b}" if hold.resume_on else ""
-    return f"{account or 'This account'} is on hold for you{until}: {PAUSE_REASONS.get(hold.reason, hold.reason)}. Resume it on Review & send to add people."
+    name, why = account or "This account", PAUSE_REASONS.get(hold.reason, hold.reason)
+    if rep is not None and hold.rep_user_id != rep:
+        return f"{name} is on hold{until}: {why}. The rep who put it on hold, or an admin, resumes it."
+    return f"{name} is on hold for you{until}: {why}. Resume it on Review & send to add people."

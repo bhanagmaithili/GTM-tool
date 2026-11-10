@@ -43,8 +43,8 @@ async def for_rep(session: AsyncSession, rep: uuid.UUID, now: datetime) -> list[
             why.setdefault(company_id, fit_hold.reason(fit_hold.current(note) or note))
     if not by_account:
         return []
-    # An account the rep already holds has been decided.
-    decided = {company for company, holder in await holds_active(session, set(by_account), now.date()) if holder == rep}
+    # An account on hold, by this rep or another, has been decided.
+    decided = {company for company, _holder in await holds_active(session, set(by_account), now.date())}
     names = dict((await session.execute(select(AccountRecord.id, AccountRecord.name).where(AccountRecord.id.in_(set(by_account) - decided)))).tuples().all())
     waiting = dict((await session.execute(
         select(_d.account_company_id, func.count()).where(_d.enrollment_id.in_([enrollment for company in names for enrollment, _ in by_account[company]]), _d.status == "held", _d.reason_code == fit_hold.CODE).group_by(_d.account_company_id)

@@ -290,8 +290,8 @@ async def checks(session: AsyncSession, *, actor_id: uuid.UUID, is_admin: bool, 
             reason = "Only their AE or SDR, or an admin, can add them."
         elif held := next((row for row in busy.get(prospect_id, []) if row.workspace != here or row.sender_id == sender), None):
             reason = held_by(held, here, actor_id)
-        elif (hold := on_hold.get((contact.company_id, sender))) is not None:
-            reason = account_holds.words(hold, account.name if account is not None else None)
+        elif (hold := account_holds.on(on_hold, contact.company_id)) is not None:
+            reason = account_holds.words(hold, account.name if account is not None else None, rep=sender)
         elif stop and not (let_stop and stop in stops.LET_PAST):
             reason = stops.REASONS[stop]
         elif lasting := never(contact, account):
