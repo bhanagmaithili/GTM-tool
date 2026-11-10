@@ -5,7 +5,7 @@ Docs: https://docs.apollo.io/reference/organization-search,
 /bulk-people-enrichment. Organization search costs a credit per page; people
 search is free but returns only a first name and a masked last name, so
 revealing someone (people/match, bulk_match) costs a credit each. Phone
-numbers only arrive later by webhook, so they aren't requested here.
+numbers only arrive later by webhook: they are requested only when match_person is given a webhook address (gtm/modules/enrichment).
 """
 from __future__ import annotations
 
@@ -113,9 +113,13 @@ class ApolloClient:
         domain: str | None = None,
         email: str | None = None,
         linkedin_url: str | None = None,
+        phone_webhook_url: str | None = None,
     ) -> dict[str, Any] | None:
+        """The person, if Apollo knows them. With ``phone_webhook_url`` it also asks Apollo to look up their mobile number: that arrives later, by a POST to that address."""
         params = [("first_name", first_name), ("last_name", last_name)]
         params += [(key, value) for key, value in (("domain", domain), ("email", email), ("linkedin_url", linkedin_url)) if value]
+        if phone_webhook_url:
+            params += [("reveal_phone_number", "true"), ("webhook_url", phone_webhook_url)]
         body = await self._send("POST", "/people/match", params)
         person = body.get("person")
         return person if isinstance(person, dict) else None

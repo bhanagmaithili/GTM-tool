@@ -173,14 +173,27 @@ async def run_prospect_enrichment(sessions: SessionFactory, run_id: uuid.UUID, s
             moltsets = {field for field in blank if providers.moltsets_first(settings.order, field) and serve[field]}
             slot = await queueing.usable_slot(session, "fix_contact") if moltsets and prospect.company_id else None
             asked_moltsets: set[str] = set()
+            holding = False
             if slot is not None:
-                await queueing.queue_run(session, slot, prospect.company_id, "fix_contact", now, section=await queueing.section_for(session, prospect.company_id), contact_id=prospect.id, started_by=run.requested_by_id, extra={"origin": "click"} if not bulk else None)
+                queued = await queueing.queue_run(session, slot, prospect.company_id, "fix_contact", now, section=await queueing.section_for(session, prospect.company_id), contact_id=prospect.id, started_by=run.requested_by_id, extra={"origin": "click", "enrichment_run": str(run.id)} if not bulk else None)
                 asked_moltsets = moltsets
+                # The click stays "looking" until the Contact Fixer's run ends and Apollo has filled what it left (gtm/modules/enrichment/hooks).
+                holding = queued is not None and not bulk
             now_apollo = {field for field in blank if providers.apollo_may_fill(settings.order, field) and field not in asked_moltsets}
             unserved = sorted(field for field in blank if field not in asked_moltsets)
             reason = ("MoltSets (the Contact Fixer) isn't available" if moltsets and slot is None else f"MoltSets can't serve {', '.join(unserved)} right now") if unserved else None
             updated = await providers.apollo_fill(session, prospect.id, now_apollo, now, by=run.requested_by_id, reason=reason, force=not bulk, rest=not bulk, source=source)
-            run.status, run.fields_updated = "succeeded", updated
+            run.fields_updated = updated
+            if holding:
+                await session.commit()
+                return
+            waiting = await providers.pending_reveal(session, prospect.id) if "phone" in now_apollo else None
+            if waiting is not None:
+                # Apollo is looking up the mobile number: it arrives by webhook, and the run stays "looking" until it does (or a few hours pass).
+                waiting.enrichment_run_id = run.id
+                await session.commit()
+                return
+            run.status = "succeeded"
         except Exception as exc:  # noqa: BLE001 - recorded on the run for the user to see
             await session.rollback()
             run = await session.get(EnrichmentRun, run_id)

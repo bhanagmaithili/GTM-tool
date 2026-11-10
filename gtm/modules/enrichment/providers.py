@@ -7,14 +7,16 @@ Apollo is not limited here (Rakesh, 10 Nov): what it spends is recorded for him 
 from __future__ import annotations
 
 import dataclasses
+import hashlib
+import hmac
 import uuid
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.enrichment.models import EnrichmentSettingsRecord, ProviderCallRecord
+from gtm.modules.enrichment.models import EnrichmentSettingsRecord, PhoneRevealRecord, ProviderCallRecord
 from gtm.modules.prospecting.people_sources import ApolloPeople, PeopleSource
 from gtm.modules.prospecting.sources import ProviderUnavailable
 from gtm.modules.prospects import commands
@@ -144,6 +146,8 @@ def _restrict(facts: commands.PersonFacts, fields: set[str]) -> commands.PersonF
 
 
 async def _asked_recently(session: AsyncSession, contact_id: uuid.UUID, field: str, now: datetime) -> bool:
+    if field == "phone" and await session.scalar(select(PhoneRevealRecord.id).where(PhoneRevealRecord.contact_id == contact_id, PhoneRevealRecord.requested_at >= now - RECHECK).limit(1)) is not None:
+        return True
     found = await session.scalar(
         select(ProviderCallRecord.id).where(
             ProviderCallRecord.contact_id == contact_id, ProviderCallRecord.provider == "apollo", ProviderCallRecord.field == field,
@@ -155,6 +159,23 @@ async def _asked_recently(session: AsyncSession, contact_id: uuid.UUID, field: s
 
 def record(session: AsyncSession, provider: str, field: str, contact_id: uuid.UUID | None, outcome: str, now: datetime, *, run_id: uuid.UUID | None = None, credits: int = 0, reason: str | None = None, by: uuid.UUID | None = None, estimated: bool = True) -> None:
     session.add(ProviderCallRecord(id=uuid.uuid4(), at=now, provider=provider, field=field, contact_id=contact_id, run_id=run_id, outcome=outcome, credits=credits, estimated=estimated, reason=reason, triggered_by_id=by))
+
+
+def webhook_token() -> str:
+    """The secret in the address Apollo posts a phone number to: derived from the app's signing secret, so there's nothing more to store or rotate by hand."""
+    return hmac.new(get_settings().jwt_secret.encode(), b"apollo-phone-webhook", hashlib.sha256).hexdigest()
+
+
+def webhook_ok(presented: str) -> bool:
+    return hmac.compare_digest(webhook_token().encode(), (presented or "").encode())
+
+
+def webhook_url() -> str:
+    return f"{get_settings().frontend_url.rstrip('/')}/api/v1/enrichment/apollo-phone/{webhook_token()}"
+
+
+async def pending_reveal(session: AsyncSession, contact_id: uuid.UUID) -> PhoneRevealRecord | None:
+    return await session.scalar(select(PhoneRevealRecord).where(PhoneRevealRecord.contact_id == contact_id, PhoneRevealRecord.status == "pending").order_by(PhoneRevealRecord.requested_at.desc()).limit(1))
 
 
 async def apollo_fill(session: AsyncSession, contact_id: uuid.UUID, fields: set[str], now: datetime, *, run_id: uuid.UUID | None = None, by: uuid.UUID | None = None, reason: str | None = None, force: bool = False, rest: bool = False, source: PeopleSource | None = None) -> list[str]:
@@ -179,7 +200,7 @@ async def apollo_fill(session: AsyncSession, contact_id: uuid.UUID, fields: set[
     account = await session.get(AccountRecord, contact.company_id) if contact.company_id else None
     domain = account.domain if account is not None and not account.domain.endswith(UNRESOLVED_DOMAIN_SUFFIX) else None
     try:
-        facts = await source.enrich_person(first_name=contact.first_name, last_name=contact.last_name, domain=domain, email=contact.email, linkedin_url=contact.linkedin_url)
+        facts = await source.enrich_person(first_name=contact.first_name, last_name=contact.last_name, domain=domain, email=contact.email, linkedin_url=contact.linkedin_url, phone_webhook_url=webhook_url() if "phone" in asked else None)
     except ProviderUnavailable as error:
         for field in sorted(asked):
             record(session, name, field, contact_id, "error", now, run_id=run_id, reason=str(error)[:300], by=by)
@@ -188,9 +209,81 @@ async def apollo_fill(session: AsyncSession, contact_id: uuid.UUID, fields: set[
         for field in sorted(asked):
             record(session, name, field, contact_id, "none", now, run_id=run_id, reason=reason, by=by)
         return []
+    # A phone Apollo hasn't got yet is being looked up: it arrives by webhook (receive_phone), so nothing is spent or recorded for it until then.
+    waiting = "phone" in asked and not facts.phone and bool(facts.provider_id) and name == "apollo"
+    if waiting:
+        session.add(PhoneRevealRecord(id=uuid.uuid4(), contact_id=contact_id, apollo_person_id=str(facts.provider_id), status="pending", requested_at=now, run_id=run_id, triggered_by_id=by))
     allowed = asked | ({"title", "seniority", "timezone"} if rest else set())
     changed = await commands.apply_enrichment(session, contact_id, _restrict(facts, allowed), source=name, raw={"provider_id": facts.provider_id} if facts.provider_id else {})
-    for field in sorted(asked):
+    for field in sorted(asked - ({"phone"} if waiting else set())):
         got = bool(getattr(facts, field))
         record(session, name, field, contact_id, "found" if got else "none", now, run_id=run_id, credits=CREDITS[field] if got else 0, reason=reason, by=by)
     return changed
+
+
+def _best_number(numbers: Any) -> tuple[str | None, str | None]:
+    """The number to keep from what Apollo sent: a mobile first, else the first one with a number."""
+    found = [item for item in (numbers if isinstance(numbers, list) else []) if isinstance(item, dict) and (item.get("sanitized_number") or item.get("raw_number"))]
+    found.sort(key=lambda item: 0 if "mobile" in str(item.get("type_cd") or item.get("type") or "").lower() else 1)
+    if not found:
+        return None, None
+    best = found[0]
+    kind = str(best.get("type_cd") or best.get("type") or "").lower()
+    return str(best.get("sanitized_number") or best.get("raw_number")), "mobile" if "mobile" in kind else "direct" if "direct" in kind else "hq" if "hq" in kind else None
+
+
+async def _close_run(session: AsyncSession, reveal: PhoneRevealRecord, changed: list[str], now: datetime) -> None:
+    """The re-enrich that was waiting on this number is done: found, or not found."""
+    from gtm.modules.prospecting.models import EnrichmentRun
+
+    run = await session.get(EnrichmentRun, reveal.enrichment_run_id) if reveal.enrichment_run_id else None
+    if run is not None and run.status == "running":
+        from datetime import timezone
+
+        run.status, run.fields_updated, run.finished_at = "succeeded", sorted({*(run.fields_updated or []), *changed}), datetime.now(timezone.utc)
+
+
+async def _resolve(session: AsyncSession, reveal: PhoneRevealRecord, number: str | None, kind: str | None, now: datetime, *, why: str | None = None) -> list[str]:
+    changed: list[str] = []
+    if number:
+        changed = await commands.apply_enrichment(session, reveal.contact_id, commands.PersonFacts(phone=number, provider_id=reveal.apollo_person_id), source="apollo", raw={"provider_id": reveal.apollo_person_id})
+        if "phone" in changed:
+            contact = await session.get(ProspectRecord, reveal.contact_id)
+            if contact is not None:
+                contact.phone_source, contact.phone_type = "apollo", kind
+    reveal.status, reveal.resolved_at = ("received" if number else ("expired" if why else "none")), now
+    record(session, "apollo", "phone", reveal.contact_id, "found" if number else "none", now, run_id=reveal.run_id, credits=CREDITS["phone"] if number else 0, reason=why, by=reveal.triggered_by_id)
+    await _close_run(session, reveal, changed, now)
+    return changed
+
+
+async def receive_phone(session: AsyncSession, body: dict[str, Any], now: datetime) -> int:
+    """What Apollo posts when it has looked up mobile numbers. Each person's pending request takes the number once; a repeat, an unknown person or a late one after the wait ran out does no harm."""
+    people = body.get("people") if isinstance(body.get("people"), list) else [body["person"]] if isinstance(body.get("person"), dict) else []
+    handled = 0
+    for person in people:
+        if not isinstance(person, dict) or not person.get("id"):
+            continue
+        reveal = await session.scalar(
+            select(PhoneRevealRecord).where(PhoneRevealRecord.apollo_person_id == str(person["id"]), or_(PhoneRevealRecord.status == "pending", (PhoneRevealRecord.status == "expired") & PhoneRevealRecord.resolved_at.is_not(None)))
+            .order_by(PhoneRevealRecord.requested_at.desc()).limit(1).with_for_update()
+        )  # fmt: skip
+        if reveal is None:
+            continue
+        number, kind = _best_number(person.get("phone_numbers"))
+        if reveal.status == "expired" and not number:
+            continue
+        await _resolve(session, reveal, number, kind, now)
+        handled += 1
+    return handled
+
+
+EXPIRE_AFTER = timedelta(hours=2)
+
+
+async def expire_stale(session: AsyncSession, now: datetime) -> int:
+    """A request Apollo never answered: the person is not found, and the re-enrich stops saying it is looking. A number that comes after all is still taken."""
+    stale = (await session.scalars(select(PhoneRevealRecord).where(PhoneRevealRecord.status == "pending", PhoneRevealRecord.requested_at < now - EXPIRE_AFTER).with_for_update(skip_locked=True).limit(50))).all()
+    for reveal in stale:
+        await _resolve(session, reveal, None, None, now, why="Apollo sent no number in time")
+    return len(stale)

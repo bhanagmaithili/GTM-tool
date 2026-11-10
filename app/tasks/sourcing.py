@@ -40,6 +40,7 @@ async def _tick() -> dict:
         result["signal_assignments_synced"] = await steps.run("signal assignments", lambda: sync_signal_assignments(session), 0)
         result["pre_event_alerts"] = await steps.run("pre-event alerts", lambda: send_pre_event_alerts(session), 0)
         result["apollo_looked_up"] = await steps.run("Apollo fallback", lambda: _apollo_fallback(session), 0)
+        result["apollo_phones_expired"] = await steps.run("Apollo phone wait", lambda: _expire_phone_waits(session), 0)
         failed = [*result.get("failed_steps", []), *steps.failed]
         result["failed_steps"] = failed
         if failed:
@@ -186,6 +187,16 @@ async def _apollo_fallback(session) -> int:
     from gtm.platform.types import utc_now_naive
 
     return await hooks.process_pending(session, utc_now_naive())
+
+
+async def _expire_phone_waits(session) -> int:
+    """A phone number Apollo was asked for and never sent: the person is "not found", and a late number is still taken (gtm/modules/enrichment)."""
+    from gtm.modules.enrichment import providers
+    from gtm.platform.types import utc_now_naive
+
+    count = await providers.expire_stale(session, utc_now_naive())
+    await session.commit()
+    return count
 
 
 async def send_pre_event_alerts(session) -> int:

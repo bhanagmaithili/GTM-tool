@@ -48,6 +48,18 @@ async def _tell(session: AsyncSession, run: StudioRunRecord | None, slot: str, k
         await notification_events.provider_problem(session, slot, problem, run.id if run else None, key, also_tell, now)
 
 
+async def _close_click(session: AsyncSession, run: StudioRunRecord) -> None:
+    """The rep's Re-enrich click that queued this Contact Fixer run stops saying it is looking."""
+    from datetime import timezone
+
+    from gtm.modules.prospecting.models import EnrichmentRun
+
+    ref = (run.request or {}).get("enrichment_run")
+    found = await session.get(EnrichmentRun, uuid.UUID(str(ref))) if ref else None
+    if found is not None and found.status == "running":
+        found.status, found.finished_at = "succeeded", datetime.now(timezone.utc)
+
+
 async def after_run(session: AsyncSession, run: StudioRunRecord, now: datetime) -> None:
     """Note the people this run left without an email, LinkedIn or phone, if Apollo may fill them. Once per run.
 
@@ -68,6 +80,7 @@ async def after_run(session: AsyncSession, run: StudioRunRecord, now: datetime) 
     blocked = await providers.note_moltsets_error(session, run.error, now) if failed else []
     run.counts = {**(run.counts or {}), KEY: {"state": "pending" if wanted else "none_needed", "people": wanted, "done": 0, "found": 0, "after_failure": failed}}
     if not wanted:
+        await _close_click(session, run)
         return
     unavailable = list((run.counts or {}).get("moltsets_unavailable") or [])
     if failed:
@@ -86,9 +99,15 @@ async def process_pending(session: AsyncSession, now: datetime) -> int:
         for person_id in list(people)[: max(0, PER_TICK - looked)]:
             fields = set(people.pop(person_id))
             changed = await providers.apollo_fill(session, uuid.UUID(person_id), fields, now, run_id=run.id, reason="MoltSets left it blank" if not state.get("after_failure") else "MoltSets failed on the run")
+            ref = (run.request or {}).get("enrichment_run")
+            held = await providers.pending_reveal(session, uuid.UUID(person_id)) if ref and "phone" in fields else None
+            if held is not None:
+                held.enrichment_run_id, state["holding"] = uuid.UUID(str(ref)), True
             state["done"], state["found"] = int(state.get("done") or 0) + 1, int(state.get("found") or 0) + len(changed)
             looked += 1
         state["people"], state["state"] = people, "pending" if people else "done"
+        if not people and not state.get("holding"):
+            await _close_click(session, run)
         failures = int((await session.scalar(select(func.count()).select_from(ProviderCallRecord).where(ProviderCallRecord.run_id == run.id, ProviderCallRecord.outcome.in_(("error", "out_of_credits"))))) or 0)
         if failures:
             await _tell(session, run, run.job_slot, "apollo", f"Apollo returned errors on {failures} lookups for this run, so those people kept what they had", (await providers.load_settings(session)).alert_emails, now)

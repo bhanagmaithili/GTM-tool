@@ -50,7 +50,7 @@ class PeopleSource(Protocol):
     async def reveal(self, source_ids: list[str]) -> dict[str, PersonFacts]: ...
 
     async def enrich_person(
-        self, *, first_name: str, last_name: str, domain: str | None, email: str | None, linkedin_url: str | None
+        self, *, first_name: str, last_name: str, domain: str | None, email: str | None, linkedin_url: str | None, phone_webhook_url: str | None = None
     ) -> PersonFacts | None: ...
 
 
@@ -129,12 +129,12 @@ class ApolloPeople:
         return revealed
 
     async def enrich_person(
-        self, *, first_name: str, last_name: str, domain: str | None, email: str | None, linkedin_url: str | None
+        self, *, first_name: str, last_name: str, domain: str | None, email: str | None, linkedin_url: str | None, phone_webhook_url: str | None = None
     ) -> PersonFacts | None:
         try:
             async with ApolloClient(self._api_key) as client:
                 person = await client.match_person(
-                    first_name=first_name, last_name=last_name, domain=domain, email=email, linkedin_url=linkedin_url
+                    first_name=first_name, last_name=last_name, domain=domain, email=email, linkedin_url=linkedin_url, phone_webhook_url=phone_webhook_url
                 )
         except ApolloError as exc:
             raise ProviderUnavailable(str(exc)) from exc
@@ -207,7 +207,7 @@ class DemoPeople:
         return revealed
 
     async def enrich_person(
-        self, *, first_name: str, last_name: str, domain: str | None, email: str | None, linkedin_url: str | None
+        self, *, first_name: str, last_name: str, domain: str | None, email: str | None, linkedin_url: str | None, phone_webhook_url: str | None = None
     ) -> PersonFacts | None:
         item = random.Random(f"{first_name}-{last_name}-{domain}")
         return PersonFacts(

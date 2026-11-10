@@ -45,3 +45,22 @@ class ProviderCallRecord(Base):
     estimated: Mapped[bool] = mapped_column(Boolean, default=True)
     reason: Mapped[str | None] = mapped_column(Text)
     triggered_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+
+
+class PhoneRevealRecord(Base):
+    """One request to Apollo for a person's mobile number. The number arrives later, by webhook, so it waits here as ``pending`` until it does, or a few hours pass (``expired``).
+
+    ``received`` and ``none`` are final: a repeat of the same callback does nothing. An ``expired`` one still takes a late number, as long as the person has none.
+    """
+
+    __tablename__ = "enrichment_phone_reveals"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    contact_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), index=True)
+    apollo_person_id: Mapped[str] = mapped_column(String(64), index=True)
+    status: Mapped[str] = mapped_column(String(10), default="pending")
+    requested_at: Mapped[datetime] = mapped_column(DateTime)
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime)
+    enrichment_run_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    run_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    triggered_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
