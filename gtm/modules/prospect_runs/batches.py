@@ -21,7 +21,7 @@ LARGE_TARGET = 12
 LARGE_ACCOUNT = 1000
 
 
-def _missing(contact: dict[str, Any], phones: bool = True, serve: dict[str, bool] | None = None) -> list[str]:
+def _missing(contact: dict[str, Any], phones: bool = True, serve: dict[str, bool] | None = None, phone_listed: bool = False) -> list[str]:
     """What may be looked up for someone: an email for anyone, a mobile only for Director and above. A field that's filled never is (spec 31.17).
 
     ``serve`` says which fields MoltSets can take right now (providers.availability). One it can't isn't asked of Studio, so a shortage can't fail the run, and Apollo fills it.
@@ -31,7 +31,8 @@ def _missing(contact: dict[str, Any], phones: bool = True, serve: dict[str, bool
     found = []
     if (not (contact.get("email") or "").strip() or contact.get("email_status") == "bounced") and (serve or {}).get("email", True):
         found.append("email")
-    if phones and not (contact.get("phone") or "").strip() and seniority(contact.get("title")) and (serve or {}).get("phone", True):
+    # A phone is for Director and above, unless this person was named for one by the list the run was made from (``phone_listed``, set only by the listed-enrichment tool).
+    if phones and not (contact.get("phone") or "").strip() and (seniority(contact.get("title")) or phone_listed) and (serve or {}).get("phone", True):
         found.append("phone")
     if not (contact.get("linkedin_url") or "").strip() and (serve or {}).get("linkedin_url", True):
         found.append("linkedin_url")
@@ -47,8 +48,8 @@ def lookups_without_phones(contact: Any) -> list[str]:
     return _missing({"email": contact.email, "email_status": contact.email_status, "linkedin_url": contact.linkedin_url}, phones=False)
 
 
-def queue(session: AsyncSession, slot: StudioJobSlotRecord, accounts: list[tuple[uuid.UUID, str]], now: datetime, *, job: str, limits: dict[str, Any] | None = None, only_contacts: list[str] | None = None, started_by: uuid.UUID | None = None, wanted: dict[str, list[str]] | None = None) -> StudioRunRecord:
-    request = {"mode": BATCH, "migration_job": job, "accounts": [{"company_id": str(company_id), "mode": mode} for company_id, mode in accounts], "company_ids": [str(company_id) for company_id, _ in accounts], "limits": limits or {}, **({"only_contacts": only_contacts} if only_contacts else {}), **({"wanted": wanted, "with_phones": True} if wanted else {})}
+def queue(session: AsyncSession, slot: StudioJobSlotRecord, accounts: list[tuple[uuid.UUID, str]], now: datetime, *, job: str, limits: dict[str, Any] | None = None, only_contacts: list[str] | None = None, started_by: uuid.UUID | None = None, wanted: dict[str, list[str]] | None = None, phone_listed: list[str] | None = None) -> StudioRunRecord:
+    request = {"mode": BATCH, "migration_job": job, "accounts": [{"company_id": str(company_id), "mode": mode} for company_id, mode in accounts], "company_ids": [str(company_id) for company_id, _ in accounts], "limits": limits or {}, **({"only_contacts": only_contacts} if only_contacts else {}), **({"wanted": wanted, "with_phones": True} if wanted else {}), **({"phone_listed": phone_listed} if phone_listed else {})}
     run = StudioRunRecord(id=uuid.uuid4(), job_slot=SLOT, workflow_id=slot.studio_id, status="queued", section="sales", is_test=False, started_by_id=started_by, queued_at=now, counts={}, skipped=[], request=request)
     session.add(run)
     return run
@@ -74,10 +75,11 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
             # With contacts listed, Studio skips the search and only looks up what's missing (spec 29.1, 31.17). A fill searches, skipping existing_contacts.
             # A listed run names what each person needs (the fields their next campaign step uses): only those are asked of Studio, and a phone only for Director and above.
             wanted = request.get("wanted") or {}
+            listed_phone = set(request.get("phone_listed") or [])
             found["contacts"] = [
                 {**contact, "missing": missing} for contact in found["existing_contacts"]
                 if (only is None or contact["contact_id"] in only)
-                and (missing := [field for field in _missing(contact, phones=only is None or bool(wanted), serve=serve) if not wanted or field in wanted.get(contact["contact_id"], [])])
+                and (missing := [field for field in _missing(contact, phones=only is None or bool(wanted), serve=serve, phone_listed=contact["contact_id"] in listed_phone) if not wanted or field in wanted.get(contact["contact_id"], [])])
             ]  # fmt: skip
             if not found["contacts"]:
                 # Nobody left to look up here (or MoltSets can't serve what's missing), and an empty list would have Studio search the account instead.

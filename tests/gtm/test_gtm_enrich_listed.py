@@ -177,3 +177,39 @@ class _Home:
 
         return PersonFacts(first_name=kwargs["first_name"], last_name=kwargs["last_name"], email=f"{kwargs['first_name'].lower()}.{kwargs['last_name'].lower()}@acme.com", provider_id="x")
 
+
+
+async def test_with_the_option_a_listed_person_below_director_is_asked_for_a_phone_and_nothing_else_leaks(db_session):
+    found = await people(db_session)
+    entries = [tool.Entry(found["vp_phone"], ["phone"]), tool.Entry(found["junior_phone"], ["phone"]), tool.Entry(found["junior_linkedin"], ["LinkedIn"])]
+
+    without = {row.entry.contact_id: row for row in await tool.plan(db_session, entries, NOW)}
+    assert "phone" not in without[found["junior_phone"]].wanted and not without[found["junior_phone"]].phone_listed
+
+    with_it = {row.entry.contact_id: row for row in await tool.plan(db_session, entries, NOW, phone_for_listed=True)}
+    junior = with_it[found["junior_phone"]]
+    assert (junior.wanted, junior.studio, junior.apollo, junior.credits, junior.phone_listed) == (["email", "phone"], ["email", "phone"], ["email", "phone"], 6, True)
+    assert junior.note == "listed by Rakesh: a phone is asked although below Director"
+    # A person whose step needs LinkedIn does not get a phone because of the option.
+    assert "phone" not in with_it[found["junior_linkedin"]].wanted and not with_it[found["junior_linkedin"]].phone_listed
+    lines = tool.summary(list(with_it.values()), 25, await providers.load_settings(db_session))
+    assert any("listed by Rakesh (--phone-for-listed): 1 people, worst case 5 Apollo credits" in line for line in lines)
+
+    # The run asks Studio for that phone for that person only, and Apollo is noted for it too; the same person in a run without the mark gets none.
+    slot = await db_session.get(StudioJobSlotRecord, "prospecting")
+    rows = list(with_it.values())
+    wanted = {str(row.entry.contact_id): row.wanted for row in rows}
+    marked = batches.queue(db_session, slot, [(rows[0].company_id, batches.ENRICH)], NOW, job="listed_enrich", only_contacts=list(wanted), wanted=wanted, phone_listed=[str(found["junior_phone"])])
+    plain = batches.queue(db_session, slot, [(rows[0].company_id, batches.ENRICH)], NOW, job="listed_enrich", only_contacts=list(wanted), wanted=wanted)
+    await db_session.commit()
+    sent = {item["contact_id"]: item["missing"] for item in (await batches.build(db_session, marked, NOW))["accounts"][0]["contacts"]}
+    assert "phone" in sent[str(found["junior_phone"])] and "phone" in sent[str(found["vp_phone"])] and "phone" not in sent[str(found["junior_linkedin"])]
+    other = {item["contact_id"]: item["missing"] for item in (await batches.build(db_session, plain, NOW))["accounts"][0]["contacts"]}
+    assert "phone" not in other[str(found["junior_phone"])]
+
+    await providers.save_settings(db_session, providers.DEFAULT_ORDER, 10, 1000, [], None, NOW, apollo_fill_on=True)
+    for run in (marked, plain):
+        run.status, run.ended_at = "succeeded", NOW
+        await hooks.after_run(db_session, run, NOW)
+    assert marked.counts[hooks.KEY]["people"][str(found["junior_phone"])] == ["email", "phone"]
+    assert plain.counts[hooks.KEY]["people"][str(found["junior_phone"])] == ["email"]

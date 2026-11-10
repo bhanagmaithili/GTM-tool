@@ -7,7 +7,8 @@ so the provider order, the identity rules, the spend table and the Apollo switch
 
 The list: a .xlsx with the "Main list" sheet (its "Stuck now" rows), a .csv with the same headers, or a .txt of contact ids. Each person is asked
 for the fields their next campaign step needs ("Needs" column), or every blank one for a plain id list: an email if it is blank, a LinkedIn
-address if blank, a phone only for Director and above. Someone whose step needs a phone but is below Director is listed as "not asked".
+address if blank, a phone only for Director and above. Someone whose step needs a phone but is below Director is listed as "not asked", unless --phone-for-listed is given: then a person this list says needs a phone is asked for one
+whether or not they are Director and above (Rakesh, 10 Nov, "enrich them"), MoltSets first then Apollo, the dry run shows them with the reason "listed by Rakesh", and the runs are marked so no other run gets it.
 
 --apply needs: the Apollo switch ON (Settings > Agents & Workflows > Contact data providers), a Studio prospecting slot that is ready, and
 --started-by EMAIL (the person the runs are credited to). It queues one Studio run per --batch people (default 25), waits for it to end and
@@ -81,6 +82,7 @@ class Row:
     verdict: str = ""  # asked, not asked, or why not
     company_id: uuid.UUID | None = None
     note: str = ""
+    phone_listed: bool = False
 
 
 # --- reading the list -------------------------------------------------------------------------------------------------------
@@ -145,7 +147,7 @@ def _dedupe(entries: Any) -> list[Entry]:
 # --- the plan ---------------------------------------------------------------------------------------------------------------
 
 
-async def plan(session: Any, entries: list[Entry], now: datetime) -> list[Row]:
+async def plan(session: Any, entries: list[Entry], now: datetime, *, phone_for_listed: bool = False) -> list[Row]:
     """What each person would be asked for, of whom, and the most it could cost. Reads only."""
     settings = await providers.load_settings(session)
     serve = await providers.availability(session, now)
@@ -168,8 +170,12 @@ async def plan(session: Any, entries: list[Entry], now: datetime) -> list[Row]:
         needed = {FIELD_OF.get(name.lower(), name.lower()) for name in entry.needs} if entry.needs else set(blank)
         row.wanted = sorted(field_ for field_ in needed if field_ in blank)
         if "phone" in row.wanted and not row.director:
-            row.wanted.remove("phone")
-            row.note = "phone needed by the step, but below Director: not asked"
+            if phone_for_listed and entry.needs and any(FIELD_OF.get(name.lower(), name.lower()) == "phone" for name in entry.needs):
+                # Only for a person this list says needs a phone for their call step, and only with the option: Rakesh, 10 Nov.
+                row.phone_listed, row.note = True, "listed by Rakesh: a phone is asked although below Director"
+            else:
+                row.wanted.remove("phone")
+                row.note = "phone needed by the step, but below Director: not asked"
         if entry.needs is not None and "email" in blank and "email" not in row.wanted:
             row.wanted = sorted({*row.wanted, "email"})  # an email is asked whenever it is blank
         if not row.wanted:
@@ -199,6 +205,7 @@ def summary(rows: list[Row], size: int, settings: Any) -> list[str]:
         f"{len(rows)} people in the list; {len(asked)} would be asked, {len(rows) - len(asked)} not.",
         f"Studio (MoltSets): up to {records} records in {len(batches_)} batches of {size}; the hourly limit is {settings.records_per_hour}, so about {max(1, round(records / max(1, settings.records_per_hour) * 60))} minutes of limit.",
         f"Apollo: worst case {sum(row.credits for row in asked)} credits (1 an email, 5 a phone, LinkedIn 0), only for what Studio leaves blank and only after the identity check.",
+        f"Phone below Director, listed by Rakesh (--phone-for-listed): {sum(1 for row in asked if row.phone_listed)} people, worst case {sum(providers.CREDITS['phone'] for row in asked if row.phone_listed)} Apollo credits (included above).",
         "By field asked: " + ", ".join(f"{name} {sum(1 for row in asked if name in row.wanted)}" for name in ("phone", "linkedin_url", "email")),
         f"Phone steps below Director and above: {sum(1 for row in rows if 'below Director' in row.note)} people. No phone is asked for them (the plan's rule); they stay without a phone, and the campaign's call step for them stays as it is until Rakesh decides (a rep can click Re-enrich, which does ask).",
         "Not asked: " + (", ".join(f"{count} {why}" for why, count in _counts(row.verdict for row in rows if row.verdict != "asked").items()) or "nobody"),
@@ -215,9 +222,9 @@ def _counts(values: Any) -> dict[str, int]:
 def write_plan(rows: list[Row], path: str) -> None:
     with open(path, "w", newline="") as handle:
         out = csv.writer(handle)
-        out.writerow(["contact_id", "name", "title", "account", "director_or_above", "step_needs", "wanted", "asked_of_studio", "apollo_may_fill", "worst_case_apollo_credits", "studio_records", "verdict", "note"])
+        out.writerow(["contact_id", "name", "title", "account", "director_or_above", "step_needs", "wanted", "asked_of_studio", "apollo_may_fill", "worst_case_apollo_credits", "studio_records", "verdict", "phone_listed", "note"])
         for row in rows:
-            out.writerow([row.entry.contact_id, row.name, row.title, row.account, int(row.director), " ".join(row.entry.needs or []), " ".join(row.wanted), " ".join(row.studio), " ".join(row.apollo), row.credits, row.records, row.verdict, row.note])
+            out.writerow([row.entry.contact_id, row.name, row.title, row.account, int(row.director), " ".join(row.entry.needs or []), " ".join(row.wanted), " ".join(row.studio), " ".join(row.apollo), row.credits, row.records, row.verdict, int(row.phone_listed), row.note])
 
 
 # --- running it -------------------------------------------------------------------------------------------------------------
@@ -259,7 +266,7 @@ def stop_reason(done: dict[str, Any], accounts_in_batch: int) -> str | None:
     return None
 
 
-async def apply(path: str, *, size: int, ceiling: int, started_by: str, journal: str | None) -> int:
+async def apply(path: str, *, size: int, ceiling: int, started_by: str, journal: str | None, phone_for_listed: bool = False) -> int:
     entries = read_list(path)
     async with get_session_factory()() as session:
         user = await session.scalar(select(UserRecord).where(func.lower(UserRecord.email) == started_by.lower()))
@@ -271,9 +278,9 @@ async def apply(path: str, *, size: int, ceiling: int, started_by: str, journal:
         slot = await queueing.usable_slot(session)
         if slot is None:
             raise SystemExit("The prospecting slot isn't ready (switched off or no webhook).")
-        rows = await plan(session, entries, utc_now_naive())
+        rows = await plan(session, entries, utc_now_naive(), phone_for_listed=phone_for_listed)
         todo = chunks(rows, size)
-        _journal(journal, {"event": "start", "list": path, "people": len(entries), "batches": len(todo), "ceiling": ceiling, "by": started_by})
+        _journal(journal, {"event": "start", "list": path, "people": len(entries), "batches": len(todo), "ceiling": ceiling, "by": started_by, "phone_for_listed": phone_for_listed})
         started = utc_now_naive()
         everyone = [row.entry.contact_id for row in rows]
         state = await session.get(MigrationSettingsRecord, 1)
@@ -298,7 +305,7 @@ async def apply(path: str, *, size: int, ceiling: int, started_by: str, journal:
             return 0
         # The snapshot is old: look at each person again now, and ask only those who still need something.
         async with get_session_factory()() as session:
-            again = await plan(session, [row.entry for row in batch], utc_now_naive())
+            again = await plan(session, [row.entry for row in batch], utc_now_naive(), phone_for_listed=phone_for_listed)
             batch = [row for row in again if row.verdict == "asked"]
             if not batch:
                 _journal(journal, {"event": "skipped", "batch": number, "why": "everyone in it was filled or changed since the snapshot"})
@@ -316,6 +323,7 @@ async def apply(path: str, *, size: int, ceiling: int, started_by: str, journal:
             run = batches.queue(
                 session, slot, [(company_id, batches.ENRICH) for company_id in accounts], now, job=JOB, started_by=user.id, only_contacts=[str(i) for i in ids],
                 limits={"exa_per_account": budgets["exa_per_account"], "moltsets_records_per_account": budgets["moltsets_records_per_account_stop"]}, wanted={str(row.entry.contact_id): row.wanted for row in batch},
+                phone_listed=[str(row.entry.contact_id) for row in batch if row.phone_listed],
             )  # fmt: skip
             run_id = run.id
             await session.commit()
@@ -346,10 +354,10 @@ async def apply(path: str, *, size: int, ceiling: int, started_by: str, journal:
     return 0
 
 
-async def show(path: str, size: int, plan_csv: str | None) -> None:
+async def show(path: str, size: int, plan_csv: str | None, phone_for_listed: bool = False) -> None:
     entries = read_list(path)
     async with get_session_factory()() as session:
-        rows = await plan(session, entries, utc_now_naive())
+        rows = await plan(session, entries, utc_now_naive(), phone_for_listed=phone_for_listed)
         settings = await providers.load_settings(session)
         switch = settings.apollo_fill_on
     print("\n".join(summary(rows, size, settings)))
@@ -361,7 +369,7 @@ async def show(path: str, size: int, plan_csv: str | None) -> None:
 
 
 async def _apply_and_close(args: Any) -> int:
-    code = await apply(args.list, size=args.batch, ceiling=args.ceiling, started_by=args.started_by, journal=args.journal)
+    code = await apply(args.list, size=args.batch, ceiling=args.ceiling, started_by=args.started_by, journal=args.journal, phone_for_listed=args.phone_for_listed)
     await get_engine().dispose()
     return code
 
@@ -375,12 +383,13 @@ def main() -> None:
     parser.add_argument("--started-by", default="")
     parser.add_argument("--journal", default=None)
     parser.add_argument("--plan-csv", default=None)
+    parser.add_argument("--phone-for-listed", action="store_true", help="Ask for a phone for a listed person whose call step needs one even below Director (Rakesh, 10 Nov). Off otherwise; it applies to nothing but this list.")
     args = parser.parse_args()
     if args.apply:
         if not args.started_by:
             raise SystemExit("--apply needs --started-by EMAIL")
         raise SystemExit(asyncio.run(_apply_and_close(args)))
-    asyncio.run(show(args.list, args.batch, args.plan_csv))
+    asyncio.run(show(args.list, args.batch, args.plan_csv, args.phone_for_listed))
 
 
 if __name__ == "__main__":

@@ -83,10 +83,11 @@ async def after_run(session: AsyncSession, run: StudioRunRecord, now: datetime) 
         return
     wanted: dict[str, list[str]] = {}
     listed = (run.request or {}).get("wanted") or {}
+    phone_listed = set((run.request or {}).get("phone_listed") or [])
     for person in await _people_for(session, run):
         if listed and str(person.id) not in listed:
             continue
-        fields = {field for field in providers.blank_fields(person, phone=clicked or bool(seniority(person.title))) if providers.apollo_may_fill(settings.order, field)}
+        fields = {field for field in providers.blank_fields(person, phone=clicked or bool(seniority(person.title)) or str(person.id) in phone_listed) if providers.apollo_may_fill(settings.order, field)}
         if listed:
             # A run for a list of people names what each needs: Apollo fills only that, for only them.
             fields &= set(listed.get(str(person.id), []))
