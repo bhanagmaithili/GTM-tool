@@ -128,13 +128,15 @@ async def test_review_and_send_shows_them_in_needs_you_before_and_after_approval
     rep, contact, _ = await scene(db_session)
     draft = await written(db_session, contact, "Hello Dana", "Quick question")
     await _not_a_fit(db_session, rep, contact, moment())
+    account = await _account_of(db_session, contact)
     shown = await page.build(db_session, rep, None, "UTC", moment())
-    assert [card.id for card in shown.needs_you] == [draft.id] and shown.needs_you[0].reason_code == fit_hold.CODE
-    assert draft.id not in {card.id for card in [*shown.due_today, *shown.overdue, *shown.upcoming]}
+    # One card for the account (10 Nov 2026), not one for each person and step.
+    assert shown.needs_you == [] and [(one.company_id, one.people) for one in shown.fit_accounts] == [(account.id, 1)]
+    assert draft.id not in {card.id for card in [*shown.needs_you, *shown.due_today, *shown.overdue, *shown.upcoming]}
     with pytest.raises(Unprocessable):
         await actions.approve(db_session, rep, draft.id, moment())
     after = await page.build(db_session, rep, None, "UTC", moment())
-    assert [card.id for card in after.needs_you] == [draft.id] and "Not a fit" in after.needs_you[0].delivery_reason
+    assert after.needs_you == [] and [one.company_id for one in after.fit_accounts] == [account.id] and "Not a fit" in after.fit_accounts[0].why
 
 
 async def test_skip_closes_the_held_step(db_session, gmail):
@@ -167,7 +169,7 @@ async def test_skip_on_a_held_step_leaves_the_campaign_running_and_the_next_step
         await actions.approve(db_session, rep, following.id, moment(days=1))
     assert (await tick(db_session, gmail, moment(days=1)))["sent"] == 0 and gmail.sent == []
     shown = await page.build(db_session, rep, None, "UTC", moment(days=1))
-    assert [card.id for card in shown.needs_you] == [following.id]
+    assert shown.needs_you == [] and [one.company_id for one in shown.fit_accounts] == [account.id]
 
 
 # LinkedIn
@@ -239,8 +241,30 @@ async def test_held_steps_show_on_my_day_with_the_reason(db_session, gmail):
     account = await _not_a_fit(db_session, rep, contact, moment())
     await tick(db_session, gmail, moment())
     board = await deliveries.build(db_session, rep, None, "UTC", None, delivery.NEEDS_YOU, moment())
-    shown = [item for item in board.items if item.id == draft.id]
-    assert len(shown) == 1 and shown[0].reason_code == fit_hold.CODE and account.name in shown[0].reason
+    # The account has one card (10 Nov 2026), and the step has none of its own.
+    assert [item for item in board.items if item.id == draft.id] == [] and board.counts.needs_you == 0
+    assert len(board.fit_accounts) == 1 and board.fit_accounts[0].company_id == account.id and account.name in board.fit_accounts[0].why
+
+
+async def test_a_hold_the_rep_placed_takes_the_account_card_away(db_session, gmail):
+    import uuid
+
+    from gtm.modules.outreach import deliveries, holds
+    from gtm.modules.outreach.schemas import PauseBody
+
+    rep, contact, _ = await scene(db_session)
+    await approved(db_session, rep, contact, moment())
+    account = await _not_a_fit(db_session, rep, contact, moment())
+    await tick(db_session, gmail, moment())
+    assert len((await deliveries.build(db_session, rep, None, "UTC", None, None, moment())).fit_accounts) == 1
+    await holds.place(db_session, rep, account.id, PauseBody(reason="other", comment="Not a fit, so holding it for now."), moment(), review="approved", batch_id=uuid.uuid4())
+    await db_session.flush()
+    assert (await deliveries.build(db_session, rep, None, "UTC", None, None, moment())).fit_accounts == []
+
+
+def test_only_a_hold_about_the_account_gets_the_account_card():
+    assert fit_hold.is_account_level(fit_hold.ACCOUNT_NOTE.format(account="Acme")) and fit_hold.is_account_level(fit_hold.PARTNER_NOTE.format(account="Acme", status="Not a fit"))
+    assert not fit_hold.is_account_level(fit_hold.PERSON_NOTE) and not fit_hold.is_account_level(fit_hold.FINANCE_NOTE) and not fit_hold.is_account_level(None)
 
 
 # Waiting for room
@@ -312,16 +336,17 @@ async def test_a_held_step_leaves_my_day_once_its_campaign_is_paused_and_comes_b
     await _not_a_fit(db_session, rep, contact, moment())
     await tick(db_session, gmail, moment())
 
-    async def listed() -> tuple[bool, int]:
+    async def listed() -> tuple[bool, int, int]:
         board = await deliveries.build(db_session, rep, None, "UTC", None, None, moment())
-        return draft.id in {item.id for item in board.items}, board.counts.needs_you
+        return draft.id in {item.id for item in board.items}, board.counts.needs_you, len(board.fit_accounts)
 
-    assert await listed() == (True, 1)
+    # The account's one card stands in for the step (10 Nov 2026), until the campaign is paused.
+    assert await listed() == (False, 0, 1)
     pause = await pauses.pause_one(db_session, rep, enrollment.id, PauseBody(reason="other", comment="Company: not a fit for us, so paused."), moment())
-    assert await listed() == (False, 0)
+    assert await listed() == (False, 0, 0)
     await pauses.resume(db_session, rep, pause.id, ResumeBody(comment="Back on, they're a fit again."), moment())
     # Resumed with the account still Not a fit: it's the rep's again.
-    assert await listed() == (True, 1)
+    assert await listed() == (False, 0, 1)
 
 
 @pytest.mark.parametrize("hold", ["finance title", "deleted account", "rejected person"])

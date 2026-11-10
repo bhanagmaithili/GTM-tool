@@ -6,6 +6,7 @@
  */
 import type { DraftCard } from './draftCard';
 import type { FinishedCampaign } from './finishedCampaign';
+import type { FitAccountView } from './fitAccountView';
 import type { AccountHoldView } from './accountHoldView';
 import type { ReviewPageInboxNote } from './reviewPageInboxNote';
 import type { PauseView } from './pauseView';
@@ -19,6 +20,8 @@ export interface ReviewPage {
   can_choose_rep: boolean;
   due_today: DraftCard[];
   finished: FinishedCampaign[];
+  /** Accounts that are Not a fit while a campaign of the rep's is still running: one card each, until they pause or hold it. */
+  fit_accounts?: FitAccountView[];
   /** Accounts the rep holds because no campaign was running there: nothing new starts for them until the resume date or they resume. */
   holds?: AccountHoldView[];
   /** Why this rep's campaign email can't go, when none of their inboxes can send. */

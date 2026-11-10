@@ -6,6 +6,7 @@
  */
 import type { DeliveryCounts } from './deliveryCounts';
 import type { EmailLine } from './emailLine';
+import type { FitAccountView } from './fitAccountView';
 import type { DeliveryItem } from './deliveryItem';
 import type { PersonRef } from './personRef';
 
@@ -13,6 +14,8 @@ export interface Deliveries {
   can_choose_rep: boolean;
   counts: DeliveryCounts;
   email_lines: EmailLine[];
+  /** Not a fit accounts with a campaign still running, one each: the rep decides once for the account. */
+  fit_accounts?: FitAccountView[];
   items: DeliveryItem[];
   /** None of this rep's outreach inboxes can send today. */
   no_inbox: boolean;

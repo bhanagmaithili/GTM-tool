@@ -89,12 +89,12 @@ export function MyDayPage() {
     () =>
       d
         ? buildQueue(
-            { day: d, needsYou: data.needsYou, cycle: data.cycle, alerts: data.alerts, review: data.review, reviewer: data.reviewerCounts, dayReview: data.dayReview, prospectsToReview: data.prospectsToReview, closeDatesSnoozed: isMe && closeDatesSnoozed === weekOf(now), moveAsksSkipped: isMe ? moveAsksSkipped : [] },
+            { day: d, needsYou: data.needsYou, fitAccounts: data.fitAccounts, cycle: data.cycle, alerts: data.alerts, review: data.review, reviewer: data.reviewerCounts, dayReview: data.dayReview, prospectsToReview: data.prospectsToReview, closeDatesSnoozed: isMe && closeDatesSnoozed === weekOf(now), moveAsksSkipped: isMe ? moveAsksSkipped : [] },
             persona,
             now,
           )
         : [],
-    [d, data.needsYou, data.cycle, data.alerts, data.review, data.reviewerCounts, data.dayReview, data.prospectsToReview, closeDatesSnoozed, moveAsksSkipped, isMe, persona, now],
+    [d, data.needsYou, data.fitAccounts, data.cycle, data.alerts, data.review, data.reviewerCounts, data.dayReview, data.prospectsToReview, closeDatesSnoozed, moveAsksSkipped, isMe, persona, now],
   );
   const state = useMemo(() => (d ? nowState(d, data.cycle, groupQueue(items), now) : null), [d, data.cycle, items, now]);
   const listed = useMemo(() => (state ? items.filter((item) => !shownByNow(state)(item.id)) : items), [items, state]);

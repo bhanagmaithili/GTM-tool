@@ -52,6 +52,11 @@ def note_for(contact: Any, account: Any) -> str | None:
     return finance_note(contact)
 
 
+def is_account_level(note: str | None) -> bool:
+    """A hold that is about the account (Not a fit here, or Not a fit / Do not contact in Partnerships), not about one person: the rep decides it once for the whole account (fit_accounts)."""
+    return bool(note) and note.startswith(NOTE_START) and " is marked " in note
+
+
 def finance_note(contact: Any) -> str | None:
     return FINANCE_NOTE if contact is not None and is_finance_title(contact.title) else None
 

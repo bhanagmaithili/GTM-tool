@@ -13218,6 +13218,14 @@
             "title": "Email Lines",
             "type": "array"
           },
+          "fit_accounts": {
+            "description": "Not a fit accounts with a campaign still running, one each: the rep decides once for the account.",
+            "items": {
+              "$ref": "#/components/schemas/FitAccountView"
+            },
+            "title": "Fit Accounts",
+            "type": "array"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/DeliveryItem"
@@ -19644,6 +19652,41 @@
           "vp_attended_hint"
         ],
         "title": "FirstMeetingDetail",
+        "type": "object"
+      },
+      "FitAccountView": {
+        "description": "One card for an account that is Not a fit (or Do not contact) while someone's campaign there is still running: the rep decides once, for the whole account.",
+        "properties": {
+          "company_id": {
+            "format": "uuid",
+            "title": "Company Id",
+            "type": "string"
+          },
+          "company_name": {
+            "title": "Company Name",
+            "type": "string"
+          },
+          "people": {
+            "title": "People",
+            "type": "integer"
+          },
+          "steps_waiting": {
+            "title": "Steps Waiting",
+            "type": "integer"
+          },
+          "why": {
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "company_id",
+          "company_name",
+          "why",
+          "people",
+          "steps_waiting"
+        ],
+        "title": "FitAccountView",
         "type": "object"
       },
       "FlagGroupRead": {
@@ -42783,6 +42826,14 @@
               "$ref": "#/components/schemas/FinishedCampaign"
             },
             "title": "Finished",
+            "type": "array"
+          },
+          "fit_accounts": {
+            "description": "Accounts that are Not a fit while a campaign of the rep's is still running: one card each, until they pause or hold it.",
+            "items": {
+              "$ref": "#/components/schemas/FitAccountView"
+            },
+            "title": "Fit Accounts",
             "type": "array"
           },
           "holds": {

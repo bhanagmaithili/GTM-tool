@@ -2,7 +2,7 @@ import type { QueueItem } from "../types";
 import { approveParts } from "./approve";
 import { dealParts } from "./deals";
 import { decideParts } from "./decide";
-import { deliveryParts } from "./delivery";
+import { deliveryParts, fitAccountParts } from "./delivery";
 import { meetingParts } from "./meetings";
 import type { RowContext, RowParts } from "./shared";
 import { workParts } from "./work";
@@ -12,6 +12,8 @@ export function partsFor(item: QueueItem, ctx: RowContext): RowParts {
   switch (item.kind) {
     case "needs_you":
       return deliveryParts(item);
+    case "fit_account":
+      return fitAccountParts(item);
     case "deal_drafts":
     case "campaign_steps":
     case "pricing":

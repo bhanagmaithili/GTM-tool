@@ -26,3 +26,13 @@ class AccountHoldView(BaseModel):
 class PauseAllResult(BaseModel):
     paused: int
     skipped: int
+
+
+class FitAccountView(BaseModel):
+    """One card for an account that is Not a fit (or Do not contact) while someone's campaign there is still running: the rep decides once, for the whole account."""
+
+    company_id: uuid.UUID
+    company_name: str
+    why: str
+    people: int
+    steps_waiting: int

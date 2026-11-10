@@ -320,4 +320,12 @@ describe("Start calling with an unknown time zone (spec 53.6)", () => {
     const dials = dialList([item("unknown", "America/New_York", "fallback"), item("london", "Europe/London", "inferred"), item("ny", "America/New_York", "verified")], at);
     expect(dials.map((dial) => dial.prospectId)).toEqual(["ny", "unknown", "london"]);
   });
+
+  it("gives a Not a fit account one row in Do now, and none for its people", () => {
+    const fit = { company_id: "a1", company_name: "Fit Co", why: "Fit Co is marked Not a fit.", people: 3, steps_waiting: 5 };
+    const items = buildQueue({ day: emptyDay(), fitAccounts: [fit] }, "ae", NOW);
+    expect(items.filter((item) => item.kind === "fit_account").map((item) => item.id)).toEqual(["fit_account:a1"]);
+    expect(items.some((item) => item.kind === "needs_you")).toBe(false);
+  });
+
 });

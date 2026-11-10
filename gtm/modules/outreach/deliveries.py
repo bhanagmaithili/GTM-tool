@@ -12,7 +12,7 @@ from gtm.modules.accounts import gone
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.linkedin_send import states as linkedin_states
 from gtm.modules.linkedin_send.models import LinkedInSendItemRecord
-from gtm.modules.outreach import delivery, fit_hold, inbox_limits
+from gtm.modules.outreach import delivery, fit_accounts, fit_hold, inbox_limits
 from gtm.modules.outreach.catchup import GO_LIVE
 from gtm.modules.outreach.delivery_schemas import ContactDeliveries, Deliveries, DeliveryCounts, DeliveryItem, EmailLine, StepAttempt, StepDelivery
 from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord, SendAttemptRecord
@@ -97,8 +97,8 @@ async def _steps(session: AsyncSession, rep: uuid.UUID, start: datetime, end: da
     for draft, _enrollment, contact, account, inbox in rows:
         item = items.get(draft.id)
         state = delivery.of_draft(draft, item)
-        if state in (delivery.NEEDS_REVIEW, delivery.SKIPPED):
-            continue
+        if state in (delivery.NEEDS_REVIEW, delivery.SKIPPED) or (state == delivery.NEEDS_YOU and draft.reason_code == fit_hold.CODE and fit_hold.is_account_level(draft.reason_text)):
+            continue  # A Not a fit account has one card of its own (fit_accounts), not one for each step.
         linkedin = draft.channel in LINKEDIN_CHANNELS
         link_state, clicked, confirmed = linkedin_states.state_of(draft) if linkedin else (None, None, None)
         out.append(DeliveryItem(linkedin_state=link_state, linkedin_clicked_at=clicked, linkedin_confirmed_at=confirmed, linkedin_running=linkedin and running,
@@ -121,7 +121,7 @@ async def _tasks(session: AsyncSession, rep: uuid.UUID, start: datetime, end: da
     out = []
     for task_id, _status, _title, completed, updated, stored, code, words, kind, contact, account, enrollment_id in rows:
         state = stored or delivery.DONE_BY_HAND
-        if state == delivery.SKIPPED:
+        if state == delivery.SKIPPED or (state == delivery.NEEDS_YOU and code == fit_hold.CODE and fit_hold.is_account_level(words)):
             continue
         out.append(DeliveryItem(
             kind="task", id=task_id, contact_id=contact.id, enrollment_id=enrollment_id, account_id=contact.company_id, name=contact.name or "Someone", account=account, channel="call_task" if kind == "call" else "linkedin_task", channel_label="Call" if kind == "call" else "LinkedIn", state=state, reason=fit_hold.current(words), reason_code=code, at=completed or updated, email=contact.email, linkedin_url=contact.linkedin_url, timezone=contact.timezone,
@@ -169,7 +169,7 @@ async def build(session: AsyncSession, actor: Actor, rep_id: uuid.UUID | None, t
         retrying=sum(item.state == delivery.RETRYING for item in items), needs_you=sum(item.state == delivery.NEEDS_YOU for item in items),
     )  # fmt: skip
     lines, no_inbox = await _email_lines(session, rep, now)
-    return Deliveries(rep=PersonRef(id=person.id, name=person.name), can_choose_rep=may_choose_rep(actor), counts=counts, items=[item for item in items if not state or item.state == state], email_lines=lines, no_inbox=no_inbox)
+    return Deliveries(rep=PersonRef(id=person.id, name=person.name), can_choose_rep=may_choose_rep(actor), counts=counts, fit_accounts=await fit_accounts.for_rep(session, rep, now), items=[item for item in items if not state or item.state == state], email_lines=lines, no_inbox=no_inbox)
 
 
 async def for_contact(session: AsyncSession, contact_id: uuid.UUID) -> ContactDeliveries:

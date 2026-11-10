@@ -4,6 +4,7 @@ import type {
   CloseDate,
   DeliveryItem,
   EngagementBrief,
+  FitAccountView,
   FirstMeeting,
   FollowUp,
   InboxItem,
@@ -63,6 +64,7 @@ export interface ToFix {
 
 interface Sources {
   needs_you: DeliveryItem;
+  fit_account: FitAccountView;
   deal_drafts: { count: number };
   campaign_steps: { count: number };
   pricing: InboxItem;

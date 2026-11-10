@@ -1189,6 +1189,7 @@ export * from './firstMeetingPoints';
 export * from './firstMeetingQualification';
 export * from './firstMeetingSdr';
 export * from './firstMeetingStatus';
+export * from './fitAccountView';
 export * from './flagGroupRead';
 export * from './flagGroupReadFlags';
 export * from './flaggedPeople';

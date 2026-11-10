@@ -2,6 +2,7 @@ import type { Bucket, QueueItem, QueueKind } from "./types";
 
 const BY_KIND: Record<QueueKind, Bucket> = {
   needs_you: 1,
+  fit_account: 1,
   missing_notes: 1,
   reply: 2,
   deal_drafts: 2,

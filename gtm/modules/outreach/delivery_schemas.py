@@ -6,6 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from gtm.modules.outreach.hold_schemas import FitAccountView
 from gtm.platform.schemas import PersonRef
 from gtm.platform.types import UtcDatetime
 
@@ -60,6 +61,7 @@ class Deliveries(BaseModel):
     rep: PersonRef
     can_choose_rep: bool
     counts: DeliveryCounts
+    fit_accounts: list[FitAccountView] = Field(default_factory=list, description="Not a fit accounts with a campaign still running, one each: the rep decides once for the account.")
     items: list[DeliveryItem]
     email_lines: list[EmailLine]
     no_inbox: bool = Field(description="None of this rep's outreach inboxes can send today.")
