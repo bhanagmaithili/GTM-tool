@@ -9,10 +9,11 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.enrichment import providers
+from gtm.modules.enrichment.models import ProviderCallRecord
 from gtm.modules.notifications import events as notification_events
 from gtm.modules.notifications.models import NotificationSendRecord
 from gtm.modules.prospect_runs import payload
@@ -40,22 +41,39 @@ async def _people_for(session: AsyncSession, run: StudioRunRecord) -> list[Prosp
     return [person for person in rows if (not only or str(person.id) in only) and not payload.is_suppressed(person, today)]
 
 
+async def _tell(session: AsyncSession, run: StudioRunRecord | None, slot: str, kind: str, problem: str, also_tell: list[str], now: datetime) -> None:
+    """Once a day per job and kind, whatever the rule's own dedupe window is."""
+    key = f"provider:{kind}:{now.date()}:{slot}"
+    if await session.scalar(select(NotificationSendRecord.id).where(NotificationSendRecord.dedupe_key == key).limit(1)) is None:
+        await notification_events.provider_problem(session, slot, problem, run.id if run else None, key, also_tell, now)
+
+
 async def after_run(session: AsyncSession, run: StudioRunRecord, now: datetime) -> None:
-    """Note the people this run left without an email or LinkedIn, if Apollo may fill them. Once per run."""
+    """Note the people this run left without an email, LinkedIn or phone, if Apollo may fill them. Once per run.
+
+    A phone is Apollo's to fill for Director and above, or for the person a rep clicked Re-enrich on; email and LinkedIn for anyone the run was asked about.
+    """
+    from gtm.modules.meetings.levels import seniority
+
     if run.job_slot not in SLOTS or (run.request or {}).get("mode") == VERIFY_EMAIL or (run.counts or {}).get(KEY) is not None or run.is_test:
         return
-    order = await providers.load_order(session)
+    settings = await providers.load_settings(session)
+    clicked = (run.request or {}).get("origin") == "click"
     wanted: dict[str, list[str]] = {}
     for person in await _people_for(session, run):
-        fields = {field for field in providers.blank_fields(person) if providers.apollo_may_fill(order, field)}
+        fields = {field for field in providers.blank_fields(person, phone=clicked or bool(seniority(person.title))) if providers.apollo_may_fill(settings.order, field)}
         if fields:
             wanted[str(person.id)] = sorted(fields)
     failed = run.status in FAILED or bool(run.error)
+    blocked = await providers.note_moltsets_error(session, run.error, now) if failed else []
     run.counts = {**(run.counts or {}), KEY: {"state": "pending" if wanted else "none_needed", "people": wanted, "done": 0, "found": 0, "after_failure": failed}}
-    key = f"provider-switch:{now.date()}:{run.job_slot}"
-    if wanted and failed and await session.scalar(select(NotificationSendRecord.id).where(NotificationSendRecord.dedupe_key == key).limit(1)) is None:
-        # Once a day per job, whatever the rule's own dedupe window is.
-        await notification_events.provider_switched(session, run.job_slot, "returned nothing (the run failed)", len(wanted), run.id, key, now)
+    if not wanted:
+        return
+    unavailable = list((run.counts or {}).get("moltsets_unavailable") or [])
+    if failed:
+        await _tell(session, run, run.job_slot, "failed", f"MoltSets returned nothing (the run failed{': ' + ', '.join(blocked) + ' now off for a while' if blocked else ''}): Apollo is filling {len(wanted)} {'person' if len(wanted) == 1 else 'people'} instead", settings.alert_emails, now)
+    elif unavailable:
+        await _tell(session, run, run.job_slot, "unavailable", f"MoltSets can't serve {', '.join(unavailable)} right now (tokens at the floor or the hourly limit reached): Apollo is filling {len(wanted)} {'person' if len(wanted) == 1 else 'people'} instead", settings.alert_emails, now)
 
 
 async def process_pending(session: AsyncSession, now: datetime) -> int:
@@ -71,6 +89,9 @@ async def process_pending(session: AsyncSession, now: datetime) -> int:
             state["done"], state["found"] = int(state.get("done") or 0) + 1, int(state.get("found") or 0) + len(changed)
             looked += 1
         state["people"], state["state"] = people, "pending" if people else "done"
+        failures = int((await session.scalar(select(func.count()).select_from(ProviderCallRecord).where(ProviderCallRecord.run_id == run.id, ProviderCallRecord.outcome.in_(("error", "out_of_credits"))))) or 0)
+        if failures:
+            await _tell(session, run, run.job_slot, "apollo", f"Apollo returned errors on {failures} lookups for this run, so those people kept what they had", (await providers.load_settings(session)).alert_emails, now)
         run.counts = {**(run.counts or {}), KEY: state}
         await session.commit()
         if looked >= PER_TICK:

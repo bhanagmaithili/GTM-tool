@@ -187,7 +187,7 @@ async def test_what_studio_is_told_for_each_mode_and_what_comes_back(db_session)
     assert by_name["Thin Co"]["mode"] == "new" and by_name["Thin Co"]["existing_contacts"] == [] and "contacts" not in by_name["Thin Co"]
     # Enrichment lists who's missing something and what, and nothing that's filled gets looked up (spec 31.17).
     assert by_name["Gaps Co"]["mode"] == "enrich"
-    assert {item["name"]: item["missing"] for item in by_name["Gaps Co"]["contacts"]} == {"Bee Lee": ["linkedin_url"], "Cee Lee": ["linkedin_url"], "Dee Lee": ["email", "linkedin_url"]}
+    assert {item["name"]: item["missing"] for item in by_name["Gaps Co"]["contacts"]} == {"Bee Lee": ["phone", "linkedin_url"], "Cee Lee": ["linkedin_url"], "Dee Lee": ["email", "linkedin_url"]}
     assert sent["limits"]["exa_per_account"] == 6 and sent["crm_run_id"]
 
     run = (await queued_runs(db_session))[0]

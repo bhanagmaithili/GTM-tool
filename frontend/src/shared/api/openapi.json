@@ -16321,6 +16321,97 @@
         "title": "EnrichmentRunRead",
         "type": "object"
       },
+      "EnrichmentSettings": {
+        "properties": {
+          "alert_emails": {
+            "description": "Told, besides the sales reviewers, when a provider fails or MoltSets can't serve a field.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Alert Emails",
+            "type": "array"
+          },
+          "order": {
+            "$ref": "#/components/schemas/ProviderOrder"
+          },
+          "phone_token_floor": {
+            "description": "MoltSets isn't asked for a phone at or below this many phone tokens left.",
+            "title": "Phone Token Floor",
+            "type": "integer"
+          },
+          "phone_tokens_left": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The last count Studio reported, if it has.",
+            "title": "Phone Tokens Left"
+          },
+          "records_last_hour": {
+            "title": "Records Last Hour",
+            "type": "integer"
+          },
+          "records_per_hour": {
+            "description": "MoltSets isn't asked for an email or LinkedIn address past this many records in an hour.",
+            "title": "Records Per Hour",
+            "type": "integer"
+          },
+          "serving": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "description": "Whether Studio is asked for each field right now.",
+            "title": "Serving",
+            "type": "object"
+          }
+        },
+        "required": [
+          "order",
+          "phone_token_floor",
+          "records_per_hour",
+          "alert_emails",
+          "phone_tokens_left",
+          "records_last_hour",
+          "serving"
+        ],
+        "title": "EnrichmentSettings",
+        "type": "object"
+      },
+      "EnrichmentSettingsChange": {
+        "properties": {
+          "alert_emails": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Alert Emails",
+            "type": "array"
+          },
+          "order": {
+            "$ref": "#/components/schemas/ProviderOrder"
+          },
+          "phone_token_floor": {
+            "minimum": 0.0,
+            "title": "Phone Token Floor",
+            "type": "integer"
+          },
+          "records_per_hour": {
+            "minimum": 1.0,
+            "title": "Records Per Hour",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "order",
+          "phone_token_floor",
+          "records_per_hour"
+        ],
+        "title": "EnrichmentSettingsChange",
+        "type": "object"
+      },
       "EnrollCheck": {
         "properties": {
           "also": {
@@ -39305,6 +39396,71 @@
         "title": "ProspectingEstimate",
         "type": "object"
       },
+      "ProviderOrder": {
+        "properties": {
+          "email": {
+            "description": "Tried in this order: moltsets, then apollo.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Email",
+            "type": "array"
+          },
+          "linkedin_url": {
+            "description": "Tried in this order: moltsets, then apollo.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Linkedin Url",
+            "type": "array"
+          },
+          "phone": {
+            "description": "Tried in this order: moltsets (the Studio agents), then apollo.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Phone",
+            "type": "array"
+          }
+        },
+        "required": [
+          "phone",
+          "email",
+          "linkedin_url"
+        ],
+        "title": "ProviderOrder",
+        "type": "object"
+      },
+      "ProviderSpend": {
+        "properties": {
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/SpendRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "totals": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Credits by provider over the period.",
+            "title": "Totals",
+            "type": "object"
+          }
+        },
+        "required": [
+          "days",
+          "rows",
+          "totals"
+        ],
+        "title": "ProviderSpend",
+        "type": "object"
+      },
       "Publish": {
         "properties": {
           "note": {
@@ -49259,6 +49415,55 @@
           "share"
         ],
         "title": "Speaker",
+        "type": "object"
+      },
+      "SpendRow": {
+        "properties": {
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "credits": {
+            "description": "The provider's own credits. An estimate for Apollo (1 an email, 5 a phone): its API doesn't report what a call cost.",
+            "title": "Credits",
+            "type": "integer"
+          },
+          "day": {
+            "title": "Day",
+            "type": "string"
+          },
+          "errors": {
+            "title": "Errors",
+            "type": "integer"
+          },
+          "field": {
+            "title": "Field",
+            "type": "string"
+          },
+          "found": {
+            "title": "Found",
+            "type": "integer"
+          },
+          "none": {
+            "title": "None",
+            "type": "integer"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "required": [
+          "day",
+          "provider",
+          "field",
+          "calls",
+          "found",
+          "none",
+          "errors",
+          "credits"
+        ],
+        "title": "SpendRow",
         "type": "object"
       },
       "StageCount": {
@@ -64242,6 +64447,110 @@
         "summary": "Mark Engage Item Done",
         "tags": [
           "linkedin-watch"
+        ]
+      }
+    },
+    "/api/v2/enrichment/provider-spend": {
+      "get": {
+        "description": "Provider calls by day, provider and field, newest first.",
+        "operationId": "get_provider_spend",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderSpend"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Provider Spend",
+        "tags": [
+          "enrichment"
+        ]
+      }
+    },
+    "/api/v2/enrichment/settings": {
+      "get": {
+        "operationId": "get_enrichment_settings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrichmentSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Enrichment Settings",
+        "tags": [
+          "enrichment"
+        ]
+      },
+      "put": {
+        "operationId": "put_enrichment_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnrichmentSettingsChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrichmentSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Enrichment Settings",
+        "tags": [
+          "enrichment"
         ]
       }
     },

@@ -149,8 +149,9 @@ async def queue_bulk_prospect_enrichment(
 async def run_prospect_enrichment(sessions: SessionFactory, run_id: uuid.UUID, source: PeopleSource, bulk: bool = False) -> None:
     """Execute one queued prospect run after the response; every outcome is recorded on the run.
 
-    The provider order is the CRM's (gtm/modules/enrichment): a missing email or LinkedIn goes to MoltSets first, through the Contact Fixer, and Apollo fills what that
-    leaves blank when its run ends; a phone is Apollo's, and only a person's own click asks for one. A bulk selection asks for email and LinkedIn only.
+    One order for all three fields (gtm/modules/enrichment): what MoltSets can serve goes to it first, through the Contact Fixer, and Apollo fills what that leaves blank when
+    its run ends. What MoltSets can't serve right now (phone tokens at the floor, the hourly limit, the fixer off) goes to Apollo straight away. Only a person's own click asks
+    for a phone; a bulk selection asks for email and LinkedIn only.
     """
     async with sessions() as session:
         run = await session.get(EnrichmentRun, run_id)
@@ -165,19 +166,19 @@ async def run_prospect_enrichment(sessions: SessionFactory, run_id: uuid.UUID, s
             if run.requested_by_id:
                 await bind_actor(session, run.requested_by_id)
             now = utc_now_naive()
-            order = await providers.load_order(session)
-            blank = providers.blank_fields(prospect)
-            moltsets = {field for field in blank if providers.moltsets_first(order, field)}
+            settings = await providers.load_settings(session)
+            serve = await providers.availability(session, now)
+            # A rep's click may ask for a phone; a bulk selection never does.
+            blank = providers.blank_fields(prospect, phone=not bulk)
+            moltsets = {field for field in blank if providers.moltsets_first(settings.order, field) and serve[field]}
             slot = await queueing.usable_slot(session, "fix_contact") if moltsets and prospect.company_id else None
+            asked_moltsets: set[str] = set()
             if slot is not None:
-                await queueing.queue_run(session, slot, prospect.company_id, "fix_contact", now, section=await queueing.section_for(session, prospect.company_id), contact_id=prospect.id, started_by=run.requested_by_id)
+                await queueing.queue_run(session, slot, prospect.company_id, "fix_contact", now, section=await queueing.section_for(session, prospect.company_id), contact_id=prospect.id, started_by=run.requested_by_id, extra={"origin": "click"} if not bulk else None)
                 asked_moltsets = moltsets
-            else:
-                asked_moltsets = set()
-            now_apollo = {field for field in blank if providers.apollo_may_fill(order, field) and field not in asked_moltsets}
-            if not bulk and providers.apollo_may_fill(order, "phone") and not (prospect.phone or "").strip():
-                now_apollo.add("phone")
-            reason = "MoltSets (the Contact Fixer) isn't available" if moltsets and slot is None else None
+            now_apollo = {field for field in blank if providers.apollo_may_fill(settings.order, field) and field not in asked_moltsets}
+            unserved = sorted(field for field in blank if field not in asked_moltsets)
+            reason = ("MoltSets (the Contact Fixer) isn't available" if moltsets and slot is None else f"MoltSets can't serve {', '.join(unserved)} right now") if unserved else None
             updated = await providers.apollo_fill(session, prospect.id, now_apollo, now, by=run.requested_by_id, reason=reason, force=not bulk, rest=not bulk, source=source)
             run.status, run.fields_updated = "succeeded", updated
         except Exception as exc:  # noqa: BLE001 - recorded on the run for the user to see

@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.studio import StudioError
 from gtm.modules.enrichment import hooks as enrichment_hooks
+from gtm.modules.enrichment import providers
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.prospect_runs import payload, results
 from gtm.modules.prospect_runs.vocabulary import MIN_READY, SLOT, TARGET_COUNT
@@ -20,16 +21,19 @@ LARGE_TARGET = 12
 LARGE_ACCOUNT = 1000
 
 
-def _missing(contact: dict[str, Any], phones: bool = True) -> list[str]:
-    """What may be looked up for someone: an email for anyone, a mobile only for Director and above. A field that's filled never is (spec 31.17)."""
+def _missing(contact: dict[str, Any], phones: bool = True, serve: dict[str, bool] | None = None) -> list[str]:
+    """What may be looked up for someone: an email for anyone, a mobile only for Director and above. A field that's filled never is (spec 31.17).
+
+    ``serve`` says which fields MoltSets can take right now (providers.availability). One it can't isn't asked of Studio, so a shortage can't fail the run, and Apollo fills it.
+    """
     from gtm.modules.meetings.levels import seniority
 
     found = []
-    if not (contact.get("email") or "").strip() or contact.get("email_status") == "bounced":
+    if (not (contact.get("email") or "").strip() or contact.get("email_status") == "bounced") and (serve or {}).get("email", True):
         found.append("email")
-    if phones and not (contact.get("phone") or "").strip() and seniority(contact.get("title")):
+    if phones and not (contact.get("phone") or "").strip() and seniority(contact.get("title")) and (serve or {}).get("phone", True):
         found.append("phone")
-    if not (contact.get("linkedin_url") or "").strip():
+    if not (contact.get("linkedin_url") or "").strip() and (serve or {}).get("linkedin_url", True):
         found.append("linkedin_url")
     return found
 
@@ -58,18 +62,18 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
     kept = []
     directors = 0
     only = request.get("only_contacts")
+    serve = await providers.availability(session, now)
     for item in request.get("accounts", []):
         company = await session.get(AccountRecord, uuid.UUID(str(item["company_id"])))
         if company is None or company.deleted_at is not None:
             continue
-        found = await payload.account_payload(session, company, item["mode"], None, now)
+        found = await payload.account_payload(session, company, item["mode"], None, now, serve=serve)
         found["target_count"] = LARGE_TARGET if (company.employee_count or 0) >= LARGE_ACCOUNT else TARGET_COUNT
         if item["mode"] == ENRICH:
             # With contacts listed, Studio skips the search and only looks up what's missing (spec 29.1, 31.17). A fill searches, skipping existing_contacts.
-            # Phones are never asked of Studio (10 Nov): they come from Apollo, so no MoltSets phone token is spent.
-            found["contacts"] = [{**contact, "missing": missing} for contact in found["existing_contacts"] if (only is None or contact["contact_id"] in only) and (missing := _missing(contact, phones=False))]
-            if only is not None and not found["contacts"]:
-                # Nobody left to look up here, and an empty list would have Studio search the account instead.
+            found["contacts"] = [{**contact, "missing": missing} for contact in found["existing_contacts"] if (only is None or contact["contact_id"] in only) and (missing := _missing(contact, phones=only is None, serve=serve))]
+            if not found["contacts"]:
+                # Nobody left to look up here (or MoltSets can't serve what's missing), and an empty list would have Studio search the account instead.
                 continue
         directors += sum(1 for contact in found["existing_contacts"] if seniority(contact.get("title")))
         accounts.append(found)
@@ -77,7 +81,7 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
         company.prospect_state, company.prospect_error = "finding", None
     if not accounts:
         raise StudioError("Every account in that batch was deleted before prospecting started.")
-    run.counts = {**(run.counts or {}), "directors_sent": directors}
+    run.counts = {**(run.counts or {}), "directors_sent": directors, "moltsets_unavailable": sorted(field for field, ok in serve.items() if not ok)}
     if only is not None:
         run.request = {**request, "accounts": kept, "company_ids": [item["company_id"] for item in kept]}
     return {"mode": BATCH, "accounts": accounts, "target_count": TARGET_COUNT, "min_count": MIN_READY, "limits": request.get("limits") or {}}

@@ -18,6 +18,13 @@ class EnrichmentSettingsRecord(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, default=1)
     provider_order: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    # MoltSets can't serve a phone at or below this many phone tokens left, nor email or LinkedIn past this many records in an hour. Studio then isn't asked for them.
+    phone_token_floor: Mapped[int] = mapped_column(Integer, default=10)
+    records_per_hour: Mapped[int] = mapped_column(Integer, default=1000)
+    # Who hears when a provider fails or MoltSets can't serve a field, besides the sales reviewers.
+    alert_emails: Mapped[list[str]] = mapped_column(JSONB, default=list)
+    # A field MoltSets said it couldn't serve (a token or rate-limit error on a run), and until when Studio isn't asked for it.
+    blocked: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
     updated_at: Mapped[datetime | None] = mapped_column(DateTime)
     updated_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
 

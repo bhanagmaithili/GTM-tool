@@ -22,6 +22,7 @@ import { SalesNavCard } from "./SalesNavCard";
 import { SlotsCard } from "./SlotsCard";
 import { WatchListCard } from "@/features/settings/workspace/watchlist/WatchListCard";
 import { CreditGuards } from "@/features/settings/admin/CreditGuards";
+import { ProviderSpendCard } from "@/features/settings/admin/ProviderSpendCard";
 
 const WINDOWS: { key: keyof ExclusionWindows; label: string; description?: string; max: number; unit: string }[] = [
   { key: "not_a_fit", label: "Not a fit", description: "Deals in Not fit, and accounts ignored as not a fit.", max: 120, unit: "months" },
@@ -93,6 +94,7 @@ export function AgentsSection({ me }: SectionProps) {
       <LinkedInHistoryCard />
       {me.is_admin ? <WatchListCard /> : null}
       <CreditGuards />
+      {me.is_admin ? <ProviderSpendCard /> : null}
       <WindowsCard view={view} onSaved={onSaved} />
       <RatesCard view={view} onSaved={onSaved} />
       <div ref={log} className="scroll-mt-20">

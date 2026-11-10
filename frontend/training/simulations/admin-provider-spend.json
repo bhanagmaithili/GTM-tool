@@ -1,0 +1,38 @@
+{
+  "id": "admin-provider-spend",
+  "title": "Contact data providers and what they cost",
+  "personas": [
+    "admin"
+  ],
+  "feature": "settings",
+  "spec_sections": [
+    "10 Nov"
+  ],
+  "release": "v4.83-providers",
+  "version": "v4.83-providers",
+  "duration_min": 1,
+  "sandbox": "settings_admin_v1",
+  "routes": [
+    "/settings/agents"
+  ],
+  "summary": "MoltSets is asked first for a phone, email and LinkedIn; Apollo fills what it leaves blank. This card shows the order, the limits and what each provider spent.",
+  "learned": [
+    "Which provider is asked first",
+    "Who is told when one fails",
+    "Where the spend is"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings/agents",
+      "target": "provider-spend",
+      "text": "Each contact field is looked up through MoltSets first. When it has no data, errors, or is out of tokens, Apollo fills what is still blank, and the people named here are told. Phone tokens at or below the floor, or the hourly limit, turn MoltSets off for that field for a while.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "Below the settings, the last 30 days: calls, what was found, errors and credits for each provider and field. Apollo's credits are an estimate, and it has no limit.",
+      "action": "next"
+    }
+  ]
+}

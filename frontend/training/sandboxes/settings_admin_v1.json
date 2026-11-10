@@ -265,6 +265,62 @@
           "ready": true
         }
       ]
+    },
+    "/api/v2/enrichment/settings": {
+      "order": {
+        "phone": [
+          "moltsets",
+          "apollo"
+        ],
+        "email": [
+          "moltsets",
+          "apollo"
+        ],
+        "linkedin_url": [
+          "moltsets",
+          "apollo"
+        ]
+      },
+      "phone_token_floor": 10,
+      "records_per_hour": 1000,
+      "alert_emails": [
+        "rakesh@example.com"
+      ],
+      "phone_tokens_left": 364,
+      "records_last_hour": 120,
+      "serving": {
+        "phone": true,
+        "email": true,
+        "linkedin_url": true
+      }
+    },
+    "/api/v2/enrichment/provider-spend": {
+      "days": 30,
+      "rows": [
+        {
+          "day": "2026-11-10",
+          "provider": "apollo",
+          "field": "email",
+          "calls": 12,
+          "found": 9,
+          "none": 3,
+          "errors": 0,
+          "credits": 9
+        },
+        {
+          "day": "2026-11-10",
+          "provider": "apollo",
+          "field": "phone",
+          "calls": 4,
+          "found": 2,
+          "none": 2,
+          "errors": 0,
+          "credits": 10
+        }
+      ],
+      "totals": {
+        "apollo": 19
+      }
     }
   }
 }

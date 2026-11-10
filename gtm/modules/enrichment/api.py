@@ -20,9 +20,26 @@ _c = ProviderCallRecord
 
 
 class ProviderOrder(BaseModel):
-    phone: list[str] = Field(description="Phone numbers come from Apollo only.")
-    email: list[str] = Field(description="Tried in this order: moltsets (the Studio agents), then apollo.")
+    phone: list[str] = Field(description="Tried in this order: moltsets (the Studio agents), then apollo.")
+    email: list[str] = Field(description="Tried in this order: moltsets, then apollo.")
     linkedin_url: list[str] = Field(description="Tried in this order: moltsets, then apollo.")
+
+
+class EnrichmentSettings(BaseModel):
+    order: ProviderOrder
+    phone_token_floor: int = Field(description="MoltSets isn't asked for a phone at or below this many phone tokens left.")
+    records_per_hour: int = Field(description="MoltSets isn't asked for an email or LinkedIn address past this many records in an hour.")
+    alert_emails: list[str] = Field(description="Told, besides the sales reviewers, when a provider fails or MoltSets can't serve a field.")
+    phone_tokens_left: int | None = Field(description="The last count Studio reported, if it has.")
+    records_last_hour: int
+    serving: dict[str, bool] = Field(description="Whether Studio is asked for each field right now.")
+
+
+class EnrichmentSettingsChange(BaseModel):
+    order: ProviderOrder
+    phone_token_floor: int = Field(ge=0)
+    records_per_hour: int = Field(ge=1)
+    alert_emails: list[str] = Field(default_factory=list)
 
 
 class SpendRow(BaseModel):
@@ -47,18 +64,31 @@ def _admin(actor: Any) -> None:
         raise Forbidden("The provider order and spend are for admins.")
 
 
-@router.get("/provider-order", response_model=ProviderOrder)
-async def get_provider_order(session: DbSession, actor: CurrentActor) -> ProviderOrder:
-    _admin(actor)
-    return ProviderOrder(**await providers.load_order(session))
+async def _view(session: Any) -> EnrichmentSettings:
+    from datetime import timedelta as _td
+
+    from gtm.modules.migration import guards
+
+    now = utc_now_naive()
+    settings = await providers.load_settings(session)
+    return EnrichmentSettings(
+        order=ProviderOrder(**settings.order), phone_token_floor=settings.phone_token_floor, records_per_hour=settings.records_per_hour, alert_emails=settings.alert_emails,
+        phone_tokens_left=await guards.tokens_left(session), records_last_hour=await guards.records_since(session, now - _td(hours=1)), serving=await providers.availability(session, now),
+    )  # fmt: skip
 
 
-@router.put("/provider-order", response_model=ProviderOrder)
-async def put_provider_order(body: ProviderOrder, session: DbSession, actor: CurrentActor) -> ProviderOrder:
+@router.get("/settings", response_model=EnrichmentSettings)
+async def get_enrichment_settings(session: DbSession, actor: CurrentActor) -> EnrichmentSettings:
     _admin(actor)
-    saved = await providers.save_order(session, body.model_dump(), actor.user_id, utc_now_naive())
+    return await _view(session)
+
+
+@router.put("/settings", response_model=EnrichmentSettings)
+async def put_enrichment_settings(body: EnrichmentSettingsChange, session: DbSession, actor: CurrentActor) -> EnrichmentSettings:
+    _admin(actor)
+    await providers.save_settings(session, body.order.model_dump(), body.phone_token_floor, body.records_per_hour, body.alert_emails, actor.user_id, utc_now_naive())
     await session.commit()
-    return ProviderOrder(**saved)
+    return await _view(session)
 
 
 @router.get("/provider-spend", response_model=ProviderSpend)

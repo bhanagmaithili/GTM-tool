@@ -53,6 +53,9 @@ def _reach(spec: dict[str, Any], details: dict[str, Any], settings: Notification
         found.add(email, "This rule names you.")
     for email in clean_emails(spec.get("exclude")):
         found.people.pop(email, None)
+    # Named by the event itself, so a rule's exclude list doesn't take them off: they asked to hear (Settings → Agents & Workflows).
+    for email in clean_emails(details.get("also_tell")):
+        found.add(email, "You asked to hear when a provider fails.")
     return found
 
 

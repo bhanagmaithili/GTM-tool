@@ -54,6 +54,11 @@ async def _used_since(session: AsyncSession, since: datetime, name: str) -> int:
     return sum(number((row.usage or {}).get(name)) for row in rows)
 
 
+async def records_since(session: AsyncSession, since: datetime) -> int:
+    """MoltSets records the Studio runs reported since then."""
+    return await _used_since(session, since, RECORDS)
+
+
 async def tokens_left(session: AsyncSession) -> int | None:
     """The lowest count in the last run that reported one, as each account looked it up in turn. It arrives when the run ends, so what's already in Studio finishes (spec 31.10)."""
     row = (await session.execute(_LATEST_TOKENS, {"key": TOKENS_LEFT})).first()

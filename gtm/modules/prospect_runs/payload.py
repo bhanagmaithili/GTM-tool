@@ -9,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.studio import StudioError
+from gtm.modules.enrichment import providers
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.prospect_runs import email_check
 from gtm.modules.prospect_runs.vocabulary import ACCOUNT_MODES, MIN_READY, TARGET_COUNT, VERIFY_EMAIL
@@ -38,14 +39,17 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
     company = await session.get(AccountRecord, uuid.UUID(str(request.get("company_id"))))
     if company is None or company.deleted_at is not None:
         raise StudioError("That company was deleted before prospecting started.")
-    found = await account_payload(session, company, request.get("mode"), request.get("contact_id"), now)
+    serve = await providers.availability(session, now)
+    found = await account_payload(session, company, request.get("mode"), request.get("contact_id"), now, serve=serve)
+    run.counts = {**(run.counts or {}), "moltsets_unavailable": sorted(field for field, ok in serve.items() if not ok)}
     if request.get("mode") in ACCOUNT_MODES and "accounts" not in found:
         # The workflow works through its accounts list, as in a batch. Without one it found no account, did nothing and said failed (3 Nov on).
         found["accounts"] = [dict(found)]
     return found
 
 
-async def account_payload(session: AsyncSession, company: AccountRecord, mode: str | None, contact_id: str | None, now: datetime) -> dict[str, Any]:
+async def account_payload(session: AsyncSession, company: AccountRecord, mode: str | None, contact_id: str | None, now: datetime, serve: dict[str, bool] | None = None) -> dict[str, Any]:
+    serve = serve if serve is not None else await providers.availability(session, now)
     row = await latest_research(session, company.id)
     research = row.research if row is not None and isinstance(row.research, dict) else {}
     contacts = (await session.scalars(select(ProspectRecord).where(ProspectRecord.company_id == company.id).order_by(ProspectRecord.created_at))).all()
@@ -70,8 +74,8 @@ async def account_payload(session: AsyncSession, company: AccountRecord, mode: s
         "target_count": TARGET_COUNT,
         "min_count": MIN_READY,
         "contact_id": contact_id,
-        # Phone numbers come from Apollo through the CRM, so the agent spends no MoltSets phone token (10 Nov).
-        "skip_phone_lookup": True,
+        # MoltSets is asked for a phone while it has tokens above the floor. At or below it the agent is told to leave phones out, so a shortage can't fail the run, and Apollo fills them.
+        "skip_phone_lookup": not serve["phone"],
     }  # fmt: skip
     if mode == "reverify":
         # With contacts listed, Prospecting 1 skips the search and only fills in what's missing (spec 29.1).

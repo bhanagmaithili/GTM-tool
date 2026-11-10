@@ -143,11 +143,11 @@ async def slot_unhealthy(session: AsyncSession, slot: str, count: int, error: st
     }, now)  # fmt: skip
 
 
-async def provider_switched(session: AsyncSession, slot: str, why: str, count: int, run_id: uuid.UUID, key: str, now: datetime) -> int:
-    """MoltSets couldn't answer a prospecting run, so Apollo is filling the people's email and LinkedIn (gtm/modules/enrichment). Rides the run-problem rules, once a day per job."""
+async def provider_problem(session: AsyncSession, slot: str, problem: str, run_id: uuid.UUID | None, key: str, also_tell: list[str], now: datetime) -> int:
+    """A contact provider failed, or MoltSets can't serve a field so Apollo fills it (gtm/modules/enrichment). Rides the run-problem rules, and also tells the people Settings names."""
     return await service.emit(session, RUN_PROBLEM, {
-        "run_id": str(run_id), "motion": slot, "section": "sales", "failed": True, "qualified": None, "dedupe": key,
-        "tokens": {"motion": slot, "problem": f"MoltSets {why}: Apollo is filling the email and LinkedIn of {count} {'person' if count == 1 else 'people'} instead", "qualified": "0", "target": "0", "error": None, "url": crm_url("/settings/agents")},
+        "run_id": str(run_id) if run_id else None, "motion": slot, "section": "sales", "failed": True, "qualified": None, "dedupe": key, "also_tell": also_tell,
+        "tokens": {"motion": slot, "problem": problem, "qualified": "0", "target": "0", "error": None, "url": crm_url("/settings/integrations")},
     }, now)  # fmt: skip
 
 
