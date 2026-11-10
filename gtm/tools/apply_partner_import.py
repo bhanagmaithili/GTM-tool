@@ -21,17 +21,14 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import Text, column, delete, func, insert, select, table
+from sqlalchemy.dialects.postgresql import UUID as PGUUID
 
 import gtm.app  # noqa: F401  so every table is known
-from app.models.activity import Activity
-from app.repositories.deal import DealRepository
-from app.services.company_stage_milestones import record_deal_stage_milestone
-from app.services.deal_stage_history import record_stage_transition
 from gtm.modules.accounts.models import AccountRecord, CompanyWorkspaceRecord
 from gtm.modules.accounts.service import NewAccount, create_accounts
 from gtm.modules.deals import stage_notes
-from gtm.modules.deals.models import DealRecord
+from gtm.modules.deals.models import DealRecord, StageHistoryRecord
 from gtm.modules.partner_import import parse, plan
 from gtm.modules.partner_import.plan import Directory, norm
 from gtm.modules.prospecting.sources import normalize_domain
@@ -43,6 +40,8 @@ from gtm.platform.auth import Actor
 from gtm.platform.db import get_engine, get_session_factory
 from gtm.platform.identity import UserRecord
 from gtm.platform.types import utc_now_naive
+
+_activities = table("activities", column("id", PGUUID(as_uuid=True)), column("deal_id", PGUUID(as_uuid=True)), column("type"), column("source"), column("content", Text), column("created_at"), column("created_by_id", PGUUID(as_uuid=True)))
 
 ALL = workspace.ALL_WORKSPACES
 BATCH = "Partnerships migration (10 Nov)"
@@ -157,10 +156,13 @@ async def _deal(session, d: Directory, row: parse.Row, company_id: uuid.UUID, ow
         "next_step_due_at": datetime.combine(due, datetime.min.time()) if due else None, "next_step_updated_at": now if row.get("next_step") else None,
         "assigned_to_id": owner.id if owner else None, "sdr_id": sdr.id if sdr else None, "stage_entered_at": now, "source": SOURCE,
     }  # fmt: skip
-    deal = await DealRepository(session).create({k: v for k, v in data.items() if v is not None}, commit=False)
-    session.add(Activity(deal_id=deal.id, type="deal_created", source="system", content="Deal created by the Partnerships migration", created_by_id=actor.user_id, created_at=now))
-    await record_deal_stage_milestone(session, deal=deal, stage=deal.stage, reached_at=now, source="deal_created")
-    await record_stage_transition(session, deal_id=deal.id, from_stage=None, to_stage=deal.stage, changed_by_id=actor.user_id, source="deal_created", changed_at=now)
+    deal_id = uuid.uuid4()
+    deal = DealRecord(id=deal_id, email_cc_alias=f"deal-{deal_id.hex[:12]}", tags=[], use_case=[], days_in_stage=0, created_at=now, updated_at=now, **{k: v for k, v in data.items() if v is not None})
+    session.add(deal)
+    await session.flush()
+    await session.execute(insert(_activities).values(id=uuid.uuid4(), deal_id=deal.id, type="deal_created", source="system", content="Deal created by the Partnerships migration", created_by_id=actor.user_id, created_at=now))
+    # Partner stages (p_*) are not on the Sales milestone map, so no company milestone is written.
+    session.add(StageHistoryRecord(id=uuid.uuid4(), deal_id=deal.id, from_stage=None, to_stage=deal.stage, changed_by_id=actor.user_id, changed_at=now, reason=None, source="deal_created"))
     if row.get("stage_note"):
         stage_notes.add(session, deal.id, None, deal.stage, actor.user_id, stage_notes.StageNoteIn(note=row.get("stage_note"), reason_category="other", keep_watching="yes"), now)
     journal.add("created", "deals", deal.id, company_id=str(company_id), name=name)
@@ -171,12 +173,11 @@ async def _activity(session, row: parse.Row, deal: DealRecord, actor: Actor, jou
     kind = plan.ACTIVITY_TYPE_OF.get(row.get("type").lower(), row.get("type").lower())
     when = datetime.combine(_day(row.get("date")), datetime.min.time())
     text = (f"{row.get('summary')}" + (f"\nFollow-up: {row.get('commitment')}" if row.get("commitment") else "") + (f" (by {row.get('commitment_due')})" if row.get("commitment_due") else ""))
-    if await session.scalar(select(Activity.id).where(Activity.deal_id == deal.id, Activity.type == kind, Activity.created_at == when, Activity.content == text).limit(1)):
+    if await session.scalar(select(_activities.c.id).where(_activities.c.deal_id == deal.id, _activities.c.type == kind, _activities.c.created_at == when, _activities.c.content == text).limit(1)):
         return False
-    a = Activity(deal_id=deal.id, type=kind, source="import", content=text, created_by_id=actor.user_id, created_at=when)
-    session.add(a)
-    await session.flush()
-    journal.add("created", "activities", a.id, deal_id=str(deal.id))
+    activity_id = uuid.uuid4()
+    await session.execute(insert(_activities).values(id=activity_id, deal_id=deal.id, type=kind, source="import", content=text, created_by_id=actor.user_id, created_at=when))
+    journal.add("created", "activities", activity_id, deal_id=str(deal.id))
     return True
 
 
@@ -304,15 +305,13 @@ def _report(result, *, apply: bool):
 
 async def undo(path: Path, by: str, factory=None) -> None:
     """Reverse a run: what it created goes (accounts and deals are marked deleted, the rest removed), what it filled goes back to empty."""
-    from sqlalchemy import delete
-
     lines = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
     async with (factory or get_session_factory())() as session:
         actor = await _by(session, by)
         workspace.scope(session, workspace.PARTNER)
         await bind_actor(session, actor.user_id)
         now = utc_now_naive()
-        models = {"companies": AccountRecord, "company_workspace": CompanyWorkspaceRecord, "contacts": ProspectRecord, "deals": DealRecord, "activities": Activity}
+        models = {"companies": AccountRecord, "company_workspace": CompanyWorkspaceRecord, "contacts": ProspectRecord, "deals": DealRecord}
         count: Counter[str] = Counter()
         for line in reversed(lines):
             if line["table"] == "picklists":
@@ -325,6 +324,10 @@ async def undo(path: Path, by: str, factory=None) -> None:
                 else:
                     row.options = line["before"]
                 count[f"picklists {line['kind']} undone"] += 1
+                continue
+            if line["table"] == "activities":
+                await session.execute(delete(_activities).where(_activities.c.id == uuid.UUID(line["id"])))
+                count[f"activities {line['kind']} undone"] += 1
                 continue
             model, row_id = models[line["table"]], uuid.UUID(line["id"])
             if line["kind"] == "updated":
