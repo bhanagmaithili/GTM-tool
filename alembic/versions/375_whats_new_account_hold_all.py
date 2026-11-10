@@ -1,7 +1,7 @@
 """What's new: Pause account holds the account for every rep (10 Nov).
 
 Revision ID: 371
-Revises: 369
+Revises: 374
 Create Date: 2026-11-10
 
 No schema change: a What's new row only. Number and down_revision from Deploy's file.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "371"
-down_revision = "369"
+revision = "375"
+down_revision = "374"
 branch_labels = None
 depends_on = None
 
