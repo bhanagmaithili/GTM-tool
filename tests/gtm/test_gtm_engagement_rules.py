@@ -261,7 +261,7 @@ def test_a_stored_read_of_whether_an_email_needs_an_answer_decides_waiting_on_us
     thanks = dict(email_from="ana@acme.com", email_to="rep@beacon.li", email_subject="Re: Recap", days=2.9)
     stored = lambda needs: {"needs_answer": {"v": 1, "answer": needs}}  # noqa: E731
     assert _state_of(ours, row("email", content="Can you send the deck?", metadata=stored(False), **thanks)) != "waiting_on_us"   # read: nothing needed
-    assert _state_of(ours, row("email", content="ok", metadata=stored(True), **thanks)) == "waiting_on_us"                      # read: an answer is needed
+    assert _state_of(ours, row("email", content="We have a few changes to the contract and would like to talk them through", metadata=stored(True), **thanks)) == "waiting_on_us"                      # read: an answer is needed
     assert _state_of(ours, row("email", content="Looks good, thank you!", **thanks)) != "waiting_on_us"                         # not read: the plain reading
 
 
@@ -274,5 +274,14 @@ def test_a_thank_you_filed_as_a_reply_is_read_like_any_other_client_email():
         assert _state_of(ours, thanks) != "waiting_on_us", filed
         asked = row("email", days=2.9, email_from="ana@acme.com", email_to="rep@beacon.li", email_subject="Re: Recap", content="Can you send the pricing?", **filed)
         assert _state_of(ours, asked) == "waiting_on_us", filed
-        read = row("email", days=2.9, email_from="ana@acme.com", email_to="rep@beacon.li", email_subject="Re: Recap", content="ok", **{**filed, "metadata": {**filed.get("metadata", {}), "needs_answer": {"v": 1, "answer": True}}})
+        read = row("email", days=2.9, email_from="ana@acme.com", email_to="rep@beacon.li", email_subject="Re: Recap", content="We have a few changes to the contract and would like to talk them through", **{**filed, "metadata": {**filed.get("metadata", {}), "needs_answer": {"v": 1, "answer": True}}})
         assert _state_of(ours, read) == "waiting_on_us", filed   # the model's read decides here too
+
+
+def test_the_leadoo_thank_you_with_a_stored_yes_is_still_not_waiting_on_us():
+    """The real shape (10 Nov): filed as a reply, a model read of True stored on it, a quoted thread whose subject talks of questions."""
+    ours = row("email", days=3, email_from="rep@beacon.li", email_to="ana@acme.com")
+    quoted = "Looks good, thank you!\r\n\r\nHelen\r\n\r\nOn Fri, 6 Nov 2026 at 12:26, Sam <sam@beacon.li> wrote:\r\n\r\n> 3 quick questions"
+    thanks = row("email", days=2.9, email_from="ana@acme.com", email_to="rep@beacon.li", email_subject="Re: Recap and 3 quick questions", content=quoted,
+                 metadata={"event_type": "reply_received", "needs_answer": {"v": 1, "answer": True}})
+    assert _state_of(ours, thanks) != "waiting_on_us"

@@ -32,7 +32,7 @@ VERSION = 1
 DAILY_CAP = 300
 CHARS = 700
 
-SYSTEM = """You read one email a client or prospect sent to a sales team, and say whether it needs an answer or an action from the team. Say yes when they ask a question, request something, ask for a document, a call or a date, or expect the team to do something. Say no when nothing is needed from the team: a thank-you, "looks good", an acknowledgement, a calendar notice, an out-of-office, a signature. Read only the text given; if it is unclear, say yes."""
+SYSTEM = """You read one email a client or prospect sent to a sales team, and say whether it needs an answer or an action from the team. Say yes when they ask a question, request something, ask for a document, a call or a date, or expect the team to do something. Say no when nothing is needed from the team: a thank-you, "looks good", an acknowledgement, a calendar notice, an out-of-office, a signature. Judge only the words of the message itself, not what the conversation is about; a short thank-you or "looks good" needs nothing. If it is really unclear, say yes."""
 
 _TOOL = {
     "name": "say_if_an_answer_is_needed",
@@ -57,7 +57,8 @@ async def read(session: AsyncSession, subject: str | None, body: str | None, *, 
         return None
     model = get_settings().meddpicc_read_model
     started = time.monotonic()
-    content = f"Subject: {(subject or '')[:200]}\n\nThe message:\n{text[:CHARS]}"
+    # Only what they wrote: the subject is not sent. A reply under "3 quick questions" made a bare thank-you read as a request (Leadoo, 10 Nov).
+    content = f"The message:\n{text[:CHARS]}"
     try:
         reply = await asyncio.wait_for(
             client.messages.create(model=model, max_tokens=60, system=SYSTEM, tools=[_TOOL], tool_choice={"type": "tool", "name": _TOOL["name"]}, messages=[{"role": "user", "content": content}]),

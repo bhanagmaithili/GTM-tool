@@ -10,7 +10,8 @@ import re
 
 # What mail from a calendar says. The reply to these is the calendar's, not an email.
 NOTICES = ("new time proposed", "invitation:", "updated invitation", "accepted:", "declined:", "tentatively accepted", "canceled event", "cancelled event", "invitation from google calendar")
-SHORT = 30  # a message with no ask and no more words than this (once the quoted thread is cut) is an acknowledgement
+SHORT = 30  # a message with no ask and no more words than this (once the quoted thread is cut) is an acknowledgement, when nobody has read it
+TINY = 8  # a message this short with no ask can hold no request, whatever a read said of it
 ASK = re.compile(
     r"(\?|please (send|share|provide|sign|review|confirm|resend|forward|find|check|let)|can you|could you|would you|need (you|to|a|the)|we need|"
     r"(sign|signed|signing|nda|msa|redline|security (review|questionnaire)|invoice|w-?9|order form|sow)\b)", re.I)
@@ -44,9 +45,10 @@ def is_ack(subject: str | None, body: str | None, *, read: bool | None = None) -
     a short message with no ask. With no body to read either (an old row), never: it counts as before."""
     if is_notice(subject):
         return True
+    fresh = fresh_text(body)
     if read is not None:
-        return not read
+        # A read that says "needs an answer" is trusted, except for a few words with no question or ask word in them ("Looks good, thank you!").
+        return not read or (bool(body) and len(fresh.split()) <= TINY and not ASK.search(fresh))
     if not body:
         return False
-    fresh = fresh_text(body)
     return len(fresh.split()) <= SHORT and not ASK.search(fresh)

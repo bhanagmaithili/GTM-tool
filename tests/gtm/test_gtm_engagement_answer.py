@@ -51,6 +51,7 @@ async def test_only_the_fresh_words_are_sent_without_the_thread_the_signature_or
     await answer.read(db_session, "Re: Recap", body)
     [sent] = client.asked
     assert "Looks good, thank you!" in sent and "Friday walkthrough" not in sent and "Head of Marketing" not in sent and "@" not in sent
+    assert "Recap" not in sent and "Subject" not in sent  # the subject isn't sent: "3 quick questions" made a thank-you read as a request
 
 
 async def test_a_calendar_notice_needs_no_model_and_an_unreadable_message_is_none(db_session, monkeypatch):
@@ -115,7 +116,7 @@ async def test_nothing_is_kept_when_it_cant_be_read_and_our_own_email_or_a_dry_r
 def test_the_stored_answer_decides_and_without_one_the_plain_reading_does():
     long_thanks = "Thank you so much for the recap, it was very helpful to the whole team and we are all happy with how the call went and what we agreed to do next week"
     assert asks.is_ack("Re: x", "Can you send it?", read=False) is True      # the model said nothing is needed
-    assert asks.is_ack("Re: x", "ok", read=True) is False                    # the model said an answer is needed
+    assert asks.is_ack("Re: x", "We have a few changes to the contract and would like to talk them through", read=True) is False   # the model said an answer is needed
     assert asks.is_ack("Re: x", long_thanks, read=False) is True             # no word limit when it has been read
     assert asks.is_ack("Re: x", "Looks good, thank you!") is True            # unread: the plain reading
     assert asks.is_ack("Re: x", f"Looks good, thank you!\n\nBest,\n{SIGNATURE}") is True   # a signature doesn't make it long
@@ -134,3 +135,13 @@ async def test_the_tool_counts_what_it_would_read_without_changing_anything_then
     _use(monkeypatch, Said(False))
     await emails.on_email(db_session, theirs, NOW)  # what the sync does for a new email
     assert (await _metadata(db_session, theirs))["needs_answer"]["answer"] is False and (await _metadata(db_session, already))["needs_answer"]["answer"] is True
+
+
+def test_a_few_words_with_no_ask_are_never_a_request_whatever_the_read_said():
+    """Leadoo, 10 Nov: the read said "needs an answer" for 'Looks good, thank you! Helen', under a subject that says "3 quick questions"."""
+    thanks = "Looks good, thank you!\r\n\r\nHelen\r\n\r\nOn Fri, 6 Nov 2026 at 12:26, Sandeep Sinha <sandeep@beacon.li> wrote:\r\n\r\n> What I heard today:\r\n> 3 quick questions: can you confirm the walkthrough?"
+    assert asks.is_ack("Re: Beacon + Leadoo | Fri, Nov 6 and 3 quick questions", thanks, read=True) is True
+    assert asks.is_ack("Re: x", "Can you send it?", read=True) is False                       # a real ask the read confirmed
+    assert asks.is_ack("Re: x", "Sounds good, we will get back to you by Friday with our list", read=True) is False   # longer than a few words: the read decides
+    assert asks.is_ack("Re: x", "Quick one?", read=True) is False                             # a question mark is an ask
+    assert asks.is_ack("Re: x", None, read=True) is False                                      # no text to check: the read stands
