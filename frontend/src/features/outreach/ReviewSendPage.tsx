@@ -226,7 +226,6 @@ export default function ReviewSendPage() {
             ) : null}
             <Anchor id="review-decisions"><ReplyDecisions decisions={data.reply_decisions} onChanged={refresh} /></Anchor>
             <Anchor id="review-starts"><CampaignStarts starts={data.starts} waiting={data.starts_waiting} onChanged={refresh} /></Anchor>
-            <Anchor id="review-paused"><PausedCampaigns paused={personalPauses(data.paused)} onChanged={refresh} /></Anchor>
             <Anchor id="review-fit"><FitAccounts accounts={data.fit_accounts ?? []} onChanged={refresh} /></Anchor>
             {data.waiting_for_room ? <p className="text-xs text-fg-muted">{formatNumber(data.waiting_for_room)} waiting for room in your day. They start on their own as your inboxes free up.</p> : null}
             <WaitingHeldList held={data.waiting_held} />
@@ -277,6 +276,7 @@ export default function ReviewSendPage() {
             <Section id="review-sent-today-section" title="Sent today" count={data.sent_today.length}>
               {data.sent_today.map((card) => row(card, true))}
             </Section>
+            <Anchor id="review-paused"><PausedCampaigns paused={personalPauses(data.paused)} onChanged={refresh} /></Anchor>
             <FitmentReview paused={data.paused} holds={data.holds ?? []} onChanged={refresh} />
           </>
         ) : null}

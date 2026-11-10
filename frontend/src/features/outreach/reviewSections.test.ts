@@ -14,7 +14,7 @@ describe("the sections of Review & send", () => {
 
   it("has a chip for the Not a fit accounts still in a campaign, and a Paused chip only for one-campaign pauses, never for an account's pause or a hold", () => {
     const sections = reviewSections(page({ paused: [{ scope: "person" } as never, { scope: "account" } as never], fit_accounts: [{} as never, {} as never, {} as never], holds: [{} as never] }));
-    expect(sections.filter((section) => section.count).map((section) => [section.label, section.count])).toEqual([["Paused", 1], ["Fit accounts", 3]]);
+    expect(sections.filter((section) => section.count).map((section) => [section.label, section.count])).toEqual([["Fit accounts", 3], ["Paused", 1]]);
   });
 
   it("marks what can't go without the rep, and every chip jumps to a place the page has", () => {

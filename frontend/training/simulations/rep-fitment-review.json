@@ -16,7 +16,7 @@
       "id": "s1",
       "route": "/review-send",
       "target": "review-tabs",
-      "text": "When you pause or hold a whole account, it waits at the bottom of this page under Waiting for Fitment Review while Annie looks at it. It isn't counted in the bar at the top and there is nothing for you to do. Once she approves it, it is gone from this page. If she sends it back, the campaign comes back to you. Pausing a single campaign still shows under Paused with its Resume button.",
+      "text": "When you pause or hold a whole account, it waits at the bottom of this page under Waiting for Fitment Review while Annie looks at it. It isn't counted in the bar at the top and there is nothing for you to do. Once she approves it, it is gone from this page. If she sends it back, the campaign comes back to you. Pausing a single campaign still shows under Paused, now at the bottom just above it, with its Resume button.",
       "action": "next"
     }
   ]
