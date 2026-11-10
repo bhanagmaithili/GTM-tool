@@ -152,6 +152,24 @@ async def test_the_account_s_ae_can_override_for_someone_with_no_ae_of_their_own
     assert (await add(api, sequence, person, ae))["enrolled"] == 1
 
 
+async def test_the_account_s_own_sdr_isnt_held_by_a_teammate_s_early_deal_but_is_by_a_later_one_and_an_outsider_is_held(api, db_session):
+    sdr_id = await make_user(db_session, role="sdr")
+    sdr = bearer(token_for(sdr_id, "sdr"))
+    outsider = bearer(token_for(await make_user(db_session, role="sdr"), "sdr"))
+    sequence = await live(api, await admin_headers(db_session))
+    deal_owner = await make_user(db_session, role="ae")
+    account = await make_account(db_session, name="Descartes Co", sdr_id=sdr_id)
+    deal = await make_deal(db_session, account, name="vertex", stage="reprospect", assigned_to_id=deal_owner)
+    person = await make_prospect(db_session, account, sdr_id=sdr_id)
+    await db_session.commit()
+
+    assert (await check_one(api, sequence, person, sdr))["blockers"] == []  # Reprospect, owned by a teammate: the account's SDR isn't held
+    assert (await check_one(api, sequence, person, outsider))["reason"].startswith("Only their AE or SDR")  # someone not on the account can't add them at all
+    await db_session.execute(text("UPDATE deals SET stage = 'demo_done' WHERE id = :id"), {"id": deal})
+    await db_session.commit()
+    assert "open_deal" in (await check_one(api, sequence, person, sdr))["blockers"]  # a deal at demo done or later holds the SDR too
+
+
 async def test_someone_on_an_open_deal_can_be_added_when_adding_everyone(api, db_session):
     ae_id = await make_user(db_session, role="ae")
     ae = bearer(token_for(ae_id, "ae"))

@@ -319,7 +319,11 @@ async def checks(session: AsyncSession, *, actor_id: uuid.UUID, is_admin: bool, 
                 judged.append(("ceo", NOT_BY_ITSELF if automatic else "A CEO: add them on their own if you mean to."))
             if prospect_id not in on_open_deal and late is not None:
                 judged.append(("late_deal", f"Their account has a deal in a late stage ({deal_label(late, here)})."))
-            elif prospect_id not in on_open_deal and deals and not any(d.assigned_to_id == actor_id for d in deals):
+            # The account's own AE and SDR aren't held back by a teammate's deal either, unless it's at demo done or later (Rakesh, 10 Nov 2026:
+            # Mahesh is Descartes' SDR and was held by a Reprospect deal Pravalika owns). A deal in the other workspace still holds everyone.
+            elif prospect_id not in on_open_deal and deals and not any(d.assigned_to_id == actor_id for d in deals) and not (
+                stops.on_the_account(actor_id, who[1]) and all(d.workspace == here for d in deals) and not any(d.stage in {*late_stages, *stops.DEAL_STAGES_HOLDING} for d in deals)
+            ):
                 judged.append(("open_deal", f"Their account has an open deal ({deal_label(deals[0], here)})."))
             # The account's own AE and SDR aren't held back by what a teammate did, unless a deal there is at demo done or later (5 Nov 2026).
             if touched and not (stops.on_the_account(actor_id, who[1]) and not any(d.stage in {*late_stages, *stops.DEAL_STAGES_HOLDING} for d in deals)):

@@ -1,0 +1,36 @@
+{
+  "id": "admin-sdr-deal",
+  "title": "Add your account's people despite a teammate's early deal",
+  "personas": [
+    "admin"
+  ],
+  "feature": "sequences",
+  "spec_sections": [
+    "10 Nov"
+  ],
+  "release": "v4.77-sdr-deal",
+  "version": "v4.77-sdr-deal",
+  "duration_min": 1,
+  "sandbox": "linkedin_verify_v1",
+  "routes": [
+    "/prospects"
+  ],
+  "summary": "The account's own SDR or AE can add its people to a campaign even when a teammate's deal there is still early, such as Reprospect.",
+  "learned": [
+    "When a deal still holds people",
+    "Who is still held"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/prospects",
+      "text": "Select people at an account you are the SDR or AE on and choose Add to a sequence. A teammate's deal at that account that is still early, such as Reprospect, no longer holds them, so they can join without an override.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "A deal at demo done or later, or one in the other workspace, still holds them with the reason shown, and someone who isn't on the account still can't add them. Admins can still override with a reason.",
+      "action": "next"
+    }
+  ]
+}
