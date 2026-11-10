@@ -141,6 +141,20 @@ class TregClient:
             reply.error = "the search providers didn't answer"
         return reply
 
+    async def search_exa(self, query: str, *, domain: str | None = None, count: int = 5) -> Reply:
+        """Exa's index through treg ($0.007 a call): for what Google's results didn't settle. ``domain`` keeps it to one site."""
+        reply = Reply()
+        body: dict[str, Any] = {"query": query, "numResults": count, **({"includeDomains": [domain]} if domain else {})}
+        data, call, stop = await self._call("exa.web.search", body=body)
+        reply.calls.append(call)
+        if stop:
+            reply.error = stop
+        elif isinstance(data, dict):
+            reply.hits = [hit for row in data.get("results") or [] if (hit := _hit(row))][:count]
+        else:
+            reply.error = "Exa didn't answer"
+        return reply
+
     async def read(self, url: str) -> Reply:
         """One page as text, from TinyFish's reader or, when that fails or finds next to nothing, Crawl4AI's."""
         reply = Reply()

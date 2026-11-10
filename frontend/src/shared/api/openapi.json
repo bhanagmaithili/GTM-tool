@@ -15528,6 +15528,12 @@
             "title": "Priority",
             "type": "integer"
           },
+          "profile_found": {
+            "default": false,
+            "description": "profile_url came from a web search (name and company), not from the alert or the CRM: say so, so a rep can check it.",
+            "title": "Profile Found",
+            "type": "boolean"
+          },
           "profile_url": {
             "anyOf": [
               {

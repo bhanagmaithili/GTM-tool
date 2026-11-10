@@ -187,6 +187,7 @@ class EngageRow(BaseModel):
     engage_angle: str | None
     engaged_by: list[EngagedBy]
     profile_url: str | None = Field(None, description="The person's own LinkedIn page (linkedin.com/in/...), never a Sales Navigator address: from the alert, the post's author or the prospect.")
+    profile_found: bool = Field(False, description="profile_url came from a web search (name and company), not from the alert or the CRM: say so, so a rep can check it.")
     company_page_url: str | None = Field(None, description="The company's own LinkedIn page (linkedin.com/company/...), when the alert carries one.")
     competitor_post: bool = Field(False, description="The post's author, or their company, is an active competitor on the watch list: engage on this person's own posts instead.")
     created_at: UtcDatetime

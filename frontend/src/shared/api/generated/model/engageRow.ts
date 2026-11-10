@@ -38,6 +38,8 @@ export interface EngageRow {
   post_text: EngageRowPostText;
   post_url: EngageRowPostUrl;
   priority: number;
+  /** profile_url came from a web search (name and company), not from the alert or the CRM: say so, so a rep can check it. */
+  profile_found?: boolean;
   /** The person's own LinkedIn page (linkedin.com/in/...), never a Sales Navigator address: from the alert, the post's author or the prospect. */
   profile_url?: EngageRowProfileUrl;
   route: string;

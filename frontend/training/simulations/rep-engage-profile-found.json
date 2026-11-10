@@ -1,0 +1,23 @@
+{
+  "id": "rep-engage-profile-found",
+  "title": "Profile links on Engage on LinkedIn",
+  "personas": ["ae", "sdr", "partner", "admin"],
+  "feature": "my_day",
+  "spec_sections": ["10 Nov"],
+  "release": "v4.76-profile",
+  "version": "v4.76-profile",
+  "duration_min": 1,
+  "sandbox": "my_day_v1",
+  "routes": ["/my-day"],
+  "summary": "Engage cards with no profile link now get one from a search, marked found by search.",
+  "learned": ["Where a found profile link comes from", "To check it is the right person"],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/my-day",
+      "target": "engage-row-0",
+      "text": "A Sales Navigator card with no profile link now gets one. The CRM searches for the person's name and company and uses the first result only when it is their LinkedIn page and the name and company match. It shows Open profile with a small found by search note, so check it is the right person before you message them. If nothing matches for sure, the card stays as it was.",
+      "action": "next"
+    }
+  ]
+}

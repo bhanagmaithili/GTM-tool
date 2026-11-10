@@ -66,6 +66,11 @@ function Row({ row, index, ownList, onDone }: { row: EngageRow; index: number; o
                 </a>
               </Button>
             ) : null}
+            {person && row.profile_found ? (
+              <span className="text-xs text-fg-muted" title="Found by searching their name and company. Check it's the right person before you message them.">
+                found by search
+              </span>
+            ) : null}
             {company ? (
               <Button asChild size="sm" variant="secondary">
                 <a href={company} target="_blank" rel="noreferrer noopener">

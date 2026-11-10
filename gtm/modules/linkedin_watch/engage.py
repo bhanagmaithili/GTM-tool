@@ -85,6 +85,8 @@ async def mine(session: AsyncSession, user_id: uuid.UUID, now: datetime, *, show
     def row_of(item: EngageItemRecord, post: PostRecord | None, account: str | None, signal_url: str | None, contact_url: str | None) -> EngageRow:
         row = _row(item, post, account, engaged.get(post.id, []) if post is not None else [], signal_url)
         row.profile_url = _public(PROFILE, item.person_url, post.author_url if post is not None else None, contact_url, by_name.get((item.company_id, (item.person_name or "").strip().lower())))
+        if row.profile_url is None and (found := _public(PROFILE, item.found_profile_url)):
+            row.profile_url, row.profile_found = found, True
         row.company_page_url = _public(COMPANY, item.person_url)
         row.competitor_post = competitors.wrote(post.author_url, post.author_company) if post is not None else competitors.wrote(item.person_url, None)
         return row

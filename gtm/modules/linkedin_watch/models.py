@@ -195,6 +195,10 @@ class EngageItemRecord(Base):
     engage_angle: Mapped[str | None] = mapped_column(Text)
     person_name: Mapped[str | None] = mapped_column(Text)
     person_url: Mapped[str | None] = mapped_column(Text)
+    # The person's own LinkedIn page, found by a web search when nothing in the CRM had one (profile_finder, 10 Nov 2026). via: google, exa, crm (already known) or none (searched, nothing sure).
+    found_profile_url: Mapped[str | None] = mapped_column(Text)
+    found_profile_via: Mapped[str | None] = mapped_column(String(8))
+    found_profile_at: Mapped[datetime | None] = mapped_column(DateTime)
     created_at: Mapped[datetime] = mapped_column(DateTime)
     expires_at: Mapped[datetime | None] = mapped_column(DateTime)
     closed_at: Mapped[datetime | None] = mapped_column(DateTime)

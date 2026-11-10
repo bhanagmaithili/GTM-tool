@@ -115,4 +115,13 @@ describe("Engage on LinkedIn", () => {
     expect(within(unknown).queryByRole("link", { name: "Open company" })).toBeNull();
     expect(within(unknown).getByRole("link", { name: "Open link" })).toHaveAttribute("href", sales);
   });
+
+  it("says a profile link was found by search, and says nothing for one the CRM already had", () => {
+    api.data = { test_items: 0, engage: [row({ id: "found", kind: "profile", post_url: null, profile_url: "https://www.linkedin.com/in/jo-lee/", profile_found: true }), row({ id: "known", kind: "profile", post_url: null, profile_url: "https://www.linkedin.com/in/al-ray/" })], thought_leadership: [] };
+    show();
+    const [found, known] = screen.getAllByRole("listitem");
+    expect(within(found).getByText("found by search")).toBeInTheDocument();
+    expect(within(found).getByRole("link", { name: "Open profile" })).toHaveAttribute("href", "https://www.linkedin.com/in/jo-lee/");
+    expect(within(known).queryByText("found by search")).toBeNull();
+  });
 });
