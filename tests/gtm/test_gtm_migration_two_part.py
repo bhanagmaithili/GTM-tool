@@ -22,7 +22,7 @@ from tests.gtm.factories import bearer, make_account, make_deal, make_prospect, 
 from tests.gtm.sourcing_helpers import FakeStudio
 from tests.gtm.test_gtm_migration_existing import XLSX, Folder, read_and_import, tick as folder_tick
 from tests.gtm.test_gtm_migration_jobs import workbook
-from tests.gtm.test_gtm_migration_studio import NOW, end_with, job, person_out, plan_of, queued_runs, slots_wired, start, tick  # noqa: F401
+from tests.gtm.test_gtm_migration_studio import NOW, end_with, old_token_counts_still_count, job, person_out, plan_of, queued_runs, slots_wired, start, tick  # noqa: F401
 
 @pytest.fixture(autouse=True)
 def _batches_of_ten(monkeypatch, request):
