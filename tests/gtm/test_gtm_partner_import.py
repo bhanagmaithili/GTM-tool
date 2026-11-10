@@ -113,3 +113,32 @@ async def test_example_rows_are_skipped_and_a_missing_required_column_is_named(a
     partners = next(t for t in got["tabs"] if t["tab"] == "Partners")
     assert partners["skipped"] == 1 and partners["rows"] == 0 and any("Owner" in i["message"] for i in partners["issues"])
     assert (await _post(api, admin, b"not a workbook")).status_code == 422
+
+
+async def test_duplicates_merge_into_what_exists_and_into_earlier_rows_and_nothing_is_written(api, db_session):
+    admin, ae, _sdr = await _team(db_session)
+    partner = await make_account(db_session, name="Kantata Inc", domain="kantata.example")
+    await db_session.execute(text("INSERT INTO company_workspace (id, company_id, workspace, ae_id, tier, partner_types, platforms, created_at, updated_at) VALUES (gen_random_uuid(), :c, 'partner', :ae, 'B', '[]', '[]', now(), now())"), {"c": partner, "ae": ae})
+    await make_deal(db_session, partner, name="Kantata - Partnership", stage="p_identified", assigned_to_id=ae)
+    await db_session.execute(text("UPDATE deals SET workspace = 'partner' WHERE name = 'Kantata - Partnership'"))
+    await make_account(db_session, name="Sales Co", domain="salesco.example")
+    sheets = dict([
+        _tab("Partners", {"domain": "kantata.example", "name": "Kantata", "owner": "Shahrukh Ae", "tier": "A", "motion": "Implementation Studio"},
+             {"domain": "salesco.example", "name": "Sales Co", "owner": "Shahrukh Ae"},
+             {"domain": "dup.example", "name": "Dup", "owner": "Shahrukh Ae"}, {"domain": "DUP.example", "name": "Dup", "owner": "Shahrukh Ae", "tier": "B"}),
+        _tab("Deals", {"domain": "kantata.example", "deal_name": "Kantata - Partnership", "stage": "Identified", "owner": "Shahrukh Ae", "value": "5000"},
+             {"domain": "kantata.example", "deal_name": "Kantata - Second", "stage": "Identified", "owner": "Shahrukh Ae"}),
+    ])
+    before = (await db_session.execute(text("SELECT (SELECT count(*) FROM companies), (SELECT count(*) FROM deals), (SELECT count(*) FROM company_workspace)"))).one()
+
+    got = (await _post(api, admin, _book(**sheets))).json()
+
+    by = {(m["tab"], m["what"].split(" (")[0]): m for m in got["merges"]}
+    kantata = by[("Partners", "Kantata")]
+    assert kantata["into"].startswith("Partnerships record") and any(k.startswith("Tier: stays B") for k in kantata["keeps"]) and any(f.startswith("Motion") for f in kantata["fills"])
+    assert by[("Partners", "Sales Co")]["into"].startswith("Sales account") and by[("Partners", "Sales Co")]["unsure"]
+    assert by[("Partners", "Dup")]["into"] == "Partners row 4" and any(f.startswith("tier") for f in by[("Partners", "Dup")]["fills"])
+    assert any(f.startswith("Value") for f in by[("Deals", "Kantata - Partnership")]["fills"])
+    assert by[("Deals", "Kantata - Second")]["unsure"]
+    assert not any("twice" in i["message"] for t in got["tabs"] for i in t["issues"])
+    assert tuple(before) == tuple((await db_session.execute(text("SELECT (SELECT count(*) FROM companies), (SELECT count(*) FROM deals), (SELECT count(*) FROM company_workspace)"))).one())
