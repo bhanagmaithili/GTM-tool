@@ -38,7 +38,7 @@ from gtm.modules.prospect_runs import payload as prospect_payload
 from gtm.modules.prospect_runs import planning as prospect_planning
 from gtm.modules.prospect_runs import results as prospect_results
 from gtm.modules.prospect_runs.vocabulary import SLOT as PROSPECT_SLOT, SLOTS as PROSPECT_SLOTS
-from gtm.modules.sourcing import backlog, connection, ingest, known, pacing, past_context, qualify, returning, review, rework
+from gtm.modules.sourcing import backlog, connection, ingest, known, pacing, past_context, qualify, returning, review, rework, slot_health, tick_steps
 from gtm.modules.sourcing.run_failures import after_failure as _after_failure
 from gtm.modules.sourcing import settings as sourcing_settings
 from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
@@ -365,29 +365,36 @@ async def _fire_schedules(session: AsyncSession, now: datetime) -> int:
     return fired
 
 
-async def tick(session: AsyncSession, studio: Studio | None = None, now: datetime | None = None) -> dict[str, int]:
-    """Fire what's due, start what's queued, and notice anything that's gone quiet. Results themselves arrive at the results endpoint."""
+async def tick(session: AsyncSession, studio: Studio | None = None, now: datetime | None = None) -> dict[str, Any]:
+    """Fire what's due, start what's queued, and notice anything that's gone quiet. Results themselves arrive at the results endpoint.
+
+    Each step runs on its own (sourcing/tick_steps.py): one that fails is rolled back and named in ``failed_steps``, and the rest still run, so a bad
+    step can't stop queued runs from starting or silent ones from timing out."""
     current = now or utc_now_naive()
     client = studio or studio_client()
-    await intent_watchlist.reconcile(session, current)
-    fired = await _fire_schedules(session, current)
-    await watch_queue.nightly_if_due(session, current)
-    planned = await intent_schedule.plan_if_due(session, current, allowed=schedule_allowed(), sweep=intent_sweep.run)
-    await event_sweeps.plan_due(session, current, allowed=schedule_allowed())
-    await prospect_planning.plan_backlogged(session, current, allowed=schedule_allowed())
-    outreach = await outreach_tick.run(session, current, allowed=schedule_allowed())
-    reworks = await rework.plan(session, current)
+    steps = tick_steps.Steps(session)
+    run = steps.run
+    allowed = schedule_allowed()
+    await run("intent watch list", lambda: intent_watchlist.reconcile(session, current), None)
+    fired = await run("scheduled runs", lambda: _fire_schedules(session, current), 0)
+    await run("watch queue", lambda: watch_queue.nightly_if_due(session, current), None)
+    planned = await run("intent plan", lambda: intent_schedule.plan_if_due(session, current, allowed=allowed, sweep=intent_sweep.run), 0)
+    await run("event sweeps", lambda: event_sweeps.plan_due(session, current, allowed=allowed), None)
+    await run("prospect batches", lambda: prospect_planning.plan_backlogged(session, current, allowed=allowed), None)
+    outreach = await run("outreach", lambda: outreach_tick.run(session, current, allowed=allowed), {})
+    reworks = await run("reworks", lambda: rework.plan(session, current), 0)
     # Returning accounts are re-qualified before anything's spent on them, at most a day's cap (sourcing/returning.py).
-    if schedule_allowed():
-        await returning.scan(session, current)
-        await returning.send_due(session, current)
-    await qualify.plan(session, current, allowed=schedule_allowed())
-    await pacing.hold_over_limit(session, current)
-    started = await _each(session, "queued", lambda run: _start(session, run, client, current), due_by=current)
-    checked = await _each(session, "running", lambda run: _check_time(session, run, current), due_by=current)
-    await _give_up_on_stale(session, current)
-    await intent_schedule.release_finished(session, utc_now_naive())
-    await review.fail_stale_transcripts(session, current)
-    await stage_notes.fail_stale_transcripts(session, current)
-    woken = await backlog.wake_snoozed(session, current.date())
-    return {"fired": fired, "intent_runs_planned": planned, "reworks_planned": reworks, "started": started, "checked": checked, "woken": woken, **outreach}
+    if allowed:
+        await run("returning scan", lambda: returning.scan(session, current), None)
+        await run("returning send", lambda: returning.send_due(session, current), None)
+    await run("qualify", lambda: qualify.plan(session, current, allowed=allowed), None)
+    await run("pacing", lambda: pacing.hold_over_limit(session, current), 0)
+    started = await run("start queued runs", lambda: _each(session, "queued", lambda row: _start(session, row, client, current), due_by=current), 0)
+    checked = await run("time running runs", lambda: _each(session, "running", lambda row: _check_time(session, row, current), due_by=current), 0)
+    await run("stale queued runs", lambda: _give_up_on_stale(session, current), None)
+    await run("intent release", lambda: intent_schedule.release_finished(session, utc_now_naive()), None)
+    await run("voice transcripts", lambda: review.fail_stale_transcripts(session, current), None)
+    await run("stage-note transcripts", lambda: stage_notes.fail_stale_transcripts(session, current), None)
+    woken = await run("snoozed accounts", lambda: backlog.wake_snoozed(session, current.date()), 0)
+    slots_told = await run("slot health", lambda: slot_health.check(session, current), 0)
+    return {"fired": fired, "intent_runs_planned": planned, "reworks_planned": reworks, "started": started, "checked": checked, "woken": woken, "slots_told": slots_told, **steps.summary(), **outreach}

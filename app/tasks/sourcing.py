@@ -29,13 +29,21 @@ def sourcing_tick(self) -> dict:
 async def _tick() -> dict:
     from app.database import task_session
     from gtm.modules.sourcing.runs import tick
+    from gtm.modules.sourcing.tick_steps import Steps, TickStepsFailed
 
     async with task_session() as session:
         result = await tick(session)
-        result["assignments_synced"] = await sync_assignments(session)
-        result["sdr_assignments_synced"] = await sync_sdr_assignments(session)
-        result["signal_assignments_synced"] = await sync_signal_assignments(session)
-        result["pre_event_alerts"] = await send_pre_event_alerts(session)
+        # The syncs go on one at a time too: a failing one doesn't hold back the others (sourcing/tick_steps.py).
+        steps = Steps(session)
+        result["assignments_synced"] = await steps.run("assignments", lambda: sync_assignments(session), 0)
+        result["sdr_assignments_synced"] = await steps.run("SDR assignments", lambda: sync_sdr_assignments(session), 0)
+        result["signal_assignments_synced"] = await steps.run("signal assignments", lambda: sync_signal_assignments(session), 0)
+        result["pre_event_alerts"] = await steps.run("pre-event alerts", lambda: send_pre_event_alerts(session), 0)
+        failed = [*result.get("failed_steps", []), *steps.failed]
+        result["failed_steps"] = failed
+        if failed:
+            # Everything that could run has. Failing the task keeps a step that never works visible in its failures, not hidden by the rest.
+            raise TickStepsFailed(failed)
         return result
 
 

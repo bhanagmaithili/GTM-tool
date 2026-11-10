@@ -1982,7 +1982,9 @@ async def create_manual_company(
     batch = SourcingBatch(
         filename=filename,
         total_rows=1,
-        status="pending",
+        processed_rows=1,
+        # Saved as it's made: nothing runs after it, so "pending" would leave it waiting for research that no longer exists (health check, 10 Nov).
+        status="completed",
         created_by_id=current_user.id,
         created_by_name=current_user.name,
         created_by_email=current_user.email,

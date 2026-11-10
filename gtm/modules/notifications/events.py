@@ -135,6 +135,14 @@ async def run_stopped(session: AsyncSession, run: StudioRunRecord, problem: str,
     }, now)  # fmt: skip
 
 
+async def slot_unhealthy(session: AsyncSession, slot: str, count: int, error: str | None, run_id: uuid.UUID, key: str, now: datetime) -> int:
+    """A Studio job whose last runs all failed (sourcing/slot_health.py). Rides the run-problem rules, so it goes to whoever those tell, research slots included."""
+    return await service.emit(session, RUN_PROBLEM, {
+        "run_id": str(run_id), "motion": slot, "section": "sales", "failed": True, "qualified": None, "dedupe": key,
+        "tokens": {"motion": slot, "problem": f"stopped working: its last {count} runs all failed", "qualified": "0", "target": "0", "error": error, "url": crm_url("/settings/agents")},
+    }, now)  # fmt: skip
+
+
 async def waiting_counts(session: AsyncSession, section: str) -> dict[str, int]:
     rows = await session.execute(
         select(SourcingAccountRecord.motion, func.count()).where(SourcingAccountRecord.section == section, SourcingAccountRecord.is_test.is_(False), SourcingAccountRecord.status.in_(OPEN_STATUSES)).group_by(SourcingAccountRecord.motion)
