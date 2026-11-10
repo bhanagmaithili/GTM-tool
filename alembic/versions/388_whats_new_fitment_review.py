@@ -1,7 +1,7 @@
 """What's new: accounts you paused or held leave Review & send once Annie approves (10 Nov).
 
-Revision ID: 384
-Revises: 383
+Revision ID: 388
+Revises: 387
 Create Date: 2026-11-10
 
 No schema change: a What's new row only. Number from Deploy's file.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "384"
-down_revision = "383"
+revision = "388"
+down_revision = "387"
 branch_labels = None
 depends_on = None
 
