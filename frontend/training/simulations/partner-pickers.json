@@ -1,0 +1,39 @@
+{
+  "id": "partner-pickers",
+  "title": "Picking an account on a Partnerships page",
+  "personas": [
+    "partner",
+    "admin"
+  ],
+  "feature": "partnerships",
+  "spec_sections": [
+    "46.4"
+  ],
+  "release": "v4.78-pickers",
+  "version": "v4.78-pickers",
+  "duration_min": 1,
+  "sandbox": "partner_accounts_v1",
+  "routes": [
+    "/partners/accounts"
+  ],
+  "summary": "Every account field on a Partnerships page now offers Partnerships' accounts, not the Sales list.",
+  "learned": [
+    "Which accounts the pickers offer on a Partnerships page",
+    "Where the new-deal dialog starts its owners"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/partners/accounts",
+      "target": "partner-accounts-list",
+      "text": "On any Partnerships page, an account field (a new deal, a task, a prospect) now searches the partners your team works. Before, it searched the Sales list.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "partner-accounts-list",
+      "text": "The new-deal dialog starts from the partner's own AE and SDR, not the Sales owners. Change them if the deal needs someone else. Sales pages are unchanged.",
+      "action": "next"
+    }
+  ]
+}
