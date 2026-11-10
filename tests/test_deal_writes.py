@@ -422,6 +422,7 @@ def create_env(monkeypatch, published):
 
     monkeypatch.setattr(deals.DealRepository, "create", fake_create)
     monkeypatch.setattr(deals.DealRepository, "get_with_joins", AsyncMock(return_value=None))
+    monkeypatch.setattr(deals.open_deals, "open_deals_for_account", AsyncMock(return_value=[]))  # the one-deal-per-account lookup is tested in tests/gtm/test_gtm_one_deal_per_account.py
     monkeypatch.setattr(deals, "_valid_stages", AsyncMock(return_value=frozenset({"demo_scheduled"})))
     monkeypatch.setattr(deals, "record_deal_stage_milestone", AsyncMock(side_effect=lambda *a, **k: order.append("milestone")))
     monkeypatch.setattr(deals, "record_stage_transition", AsyncMock(side_effect=lambda *a, **k: order.append("history")))

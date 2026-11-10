@@ -64,6 +64,7 @@ class DealRecord(Base):
     meeting_booked_with: Mapped[str | None] = mapped_column(String)
     meeting_booked_from: Mapped[str | None] = mapped_column(String)
     email_cc_alias: Mapped[str | None] = mapped_column(String)
+    separate_label: Mapped[str | None] = mapped_column(String(40))  # what makes it a separate deal at an account with another open one; None = the account's deal
     external_source: Mapped[str | None] = mapped_column(String)
     # When the company may be researched again (gtm.modules.sourcing.known).
     do_not_target: Mapped[bool] = mapped_column(Boolean, default=False)

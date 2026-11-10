@@ -29,14 +29,15 @@ class ConflictError(BeaconError):
 
 
 class DuplicateDealError(ConflictError):
-    """A live deal with the same name already exists on this account.
+    """An open deal already exists on this account (or one with its domain, or with the same people): one deal per account.
 
     Carries the existing deal's id/stage/created_at so the frontend can show
     it in the warning popup and link straight to it, instead of a bare
     conflict message.
     """
-    def __init__(self, message: str, *, existing_deal: dict):
+    def __init__(self, message: str, *, existing_deal: dict, existing_deals: list[dict] | None = None):
         self.existing_deal = existing_deal
+        self.existing_deals = existing_deals or [existing_deal]
         super().__init__(message)
 
 
@@ -66,6 +67,7 @@ async def beacon_exception_handler(request: Request, exc: BeaconError) -> JSONRe
     existing_deal = getattr(exc, "existing_deal", None)
     if existing_deal is not None:
         content["existing_deal"] = existing_deal
+        content["existing_deals"] = getattr(exc, "existing_deals", [existing_deal])
     return JSONResponse(
         status_code=exc.status_code,
         content=content,

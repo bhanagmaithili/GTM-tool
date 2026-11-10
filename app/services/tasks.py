@@ -3296,6 +3296,15 @@ async def apply_task_action(
             raise ValueError("Prospect no longer exists")
         company = await session.get(Company, contact.company_id) if contact.company_id else None
         company_name = company.name if company else "Account"
+        # One deal per account: with an open deal at this account (or one with its domain, or with this person on it), the prospect joins
+        # that deal's people instead of starting a second one.
+        from app.services import open_deals
+
+        open_here = open_deals.blockers(await open_deals.open_deals_for_account(session, None, company_id=contact.company_id, name=company_name, contact_ids=[contact.id]), None)
+        if open_here:
+            if await session.get(DealContact, (open_here[0].id, contact.id)) is None:
+                await DealRepository(session).add_contact(open_here[0].id, contact.id, contact.persona_type or "champion")
+            return {"message": f"Added to the open deal {open_here[0].name}", "deal_id": str(open_here[0].id)}
         deal = await DealRepository(session).create(
             {
                 "name": f"{company_name} - {contact.first_name} {contact.last_name}".strip(),

@@ -8,7 +8,7 @@ from uuid import UUID
 from fastapi import APIRouter, BackgroundTasks, File, Query, Response, UploadFile
 from fastapi.responses import RedirectResponse, StreamingResponse
 from pydantic import BaseModel, ValidationError as PydanticValidationError, field_validator
-from sqlalchemy import func, or_, select
+from sqlalchemy import or_, select
 
 from app.core.dependencies import AdminUser, CurrentUser, DBSession, Pagination
 from app.core.exceptions import DuplicateDealError, NotFoundError, ValidationError
@@ -22,7 +22,7 @@ from app.models.deal import (
 from app.models.user import User
 from app.repositories.deal import DealRepository, can_see_deal, deal_visibility_filter
 from app.schemas.common import PaginatedResponse
-from app.services import deal_documents_gmail
+from app.services import deal_documents_gmail, open_deals
 from app.services.close_reason_backfill import backfill_close_reasons
 from app.services.company_stage_milestones import record_deal_stage_milestone
 from app.services.contact_access import get_visible_contact
@@ -544,6 +544,24 @@ async def backfill_deal_close_reasons(
     return await backfill_close_reasons(session, dry_run=dry_run, limit=limit)
 
 
+class SimilarDeal(BaseModel):
+    id: UUID
+    name: str
+    stage: str
+    created_at: Optional[datetime] = None
+    separate_label: Optional[str] = None
+    why: list[str] = []
+
+
+@router.get("/similar", response_model=list[SimilarDeal])
+async def similar_deals(session: DBSession, _user: CurrentUser, company_id: UUID, name: Optional[str] = None, separate_label: Optional[str] = None):
+    """The open deals a new deal at this account would duplicate (one deal per account), for the warning shown as soon as the account is picked.
+    With a label, only a deal with that same label counts."""
+    found = await open_deals.open_deals_for_account(session, _user, company_id=company_id, name=name)
+    return [SimilarDeal(id=d.id, name=d.name, stage=d.stage, created_at=d.created_at, separate_label=d.label, why=d.why)
+            for d in open_deals.blockers(found, open_deals.clean_label(separate_label))]
+
+
 @router.get("/trash", response_model=list[DealTrashRow])
 async def list_deal_trash(
     session: DBSession,
@@ -593,7 +611,7 @@ async def list_deal_trash(
 @router.post("/", response_model=DealRead, status_code=201)
 async def create_deal(payload: DealCreate, session: DBSession, _user: CurrentUser):
     data = payload.model_dump()
-    confirm_duplicate = data.pop("confirm_duplicate", False)
+    data.pop("confirm_duplicate", None)  # no longer a way round it: a separate deal needs its label
 
     # Company is mandatory — every deal must be linked to an account so pipeline,
     # analytics and stakeholder linking have an anchor (Annie 2026-06-17).
@@ -601,35 +619,17 @@ async def create_deal(payload: DealCreate, session: DBSession, _user: CurrentUse
         raise ValidationError("A company is required to create a deal.")
     await _not_an_sdr(session, data.get("assigned_to_id"))
 
-    # Same account + same name (case-insensitive) as a live deal — almost
-    # always an accidental duplicate (a rep manually creating a deal for a
-    # booking that already has one, e.g. Infor 2026-09-08: two "Infor" deals
-    # both entered demo_scheduled the same day). Blocked unless the caller has
-    # already seen this warning and explicitly confirmed via the frontend's
-    # "Create anyway" button — a genuine second opportunity at the same
-    # account with the same name is rare but real.
-    if not confirm_duplicate and data.get("name"):
-        existing = (
-            await session.execute(
-                DealRepository.visible_to(_user).with_only_columns(
-                    Deal.id, Deal.name, Deal.stage, Deal.created_at,
-                ).where(
-                    Deal.company_id == data["company_id"],
-                    func.lower(Deal.name) == data["name"].strip().lower(),
-                    Deal.deleted_at.is_(None),
-                )
-            )
-        ).first()
-        if existing:
-            raise DuplicateDealError(
-                f"A deal named '{existing.name}' already exists for this account.",
-                existing_deal={
-                    "id": str(existing.id),
-                    "name": existing.name,
-                    "stage": existing.stage,
-                    "created_at": existing.created_at.isoformat() if existing.created_at else None,
-                },
-            )
+    # One deal per account (Rakesh, 10 Nov): an open deal at this account (or an account with its domain, or with the same people on it)
+    # means this is not a new deal. A separate deal is for a legitimate separate thread, and says what is separate in a short label.
+    label = open_deals.clean_label(data.pop("separate_label", None))
+    existing = await open_deals.open_deals_for_account(session, _user, company_id=data["company_id"], name=data.get("name"))
+    if blocking := open_deals.blockers(existing, label):
+        first = blocking[0]
+        raise DuplicateDealError(
+            f"{first.name} is already open at this account. Add to it, or say what makes this a separate deal." if not label else f"A deal labelled '{first.label}' is already open at this account.",
+            existing_deal=first.as_dict(), existing_deals=[d.as_dict() for d in blocking],
+        )
+    data["separate_label"] = label
 
     # Default stage based on pipeline type
     if not data.get("stage"):

@@ -197,6 +197,9 @@ class Deal(DealBase, table=True):
     keep_watching: str = Field(default="yes")
     watch_until: Optional[date] = None
     revisit_date: Optional[date] = None
+    # Set only when this is a legitimate SEPARATE deal at an account that already has one (a pilot, a second product): what is separate.
+    # An unlabelled open deal is "the" deal for its account, and a second one is refused (app.services.open_deals).
+    separate_label: Optional[str] = Field(default=None, sa_column=Column(String(40)))
     deleted_at: Optional[datetime] = Field(default=None, index=True)
     email_cc_alias: Optional[str] = Field(default=None, index=True)
     external_source: Optional[str] = Field(default=None, index=True)
@@ -277,6 +280,8 @@ class DealCreate(SQLModel):
     # seen and dismissed the duplicate-deal warning (see create_deal /
     # DuplicateDealError). False on every normal submit.
     confirm_duplicate: bool = False
+    # What makes this a separate deal when the account already has an open one ("Pilot", "GetPaid"): without it, the create is refused.
+    separate_label: Optional[str] = None
 
     @field_validator("next_step_due_at", mode="before")
     @classmethod
@@ -296,6 +301,7 @@ class DealRead(DealBase):
     sdr_id: Optional[UUID] = None
     deleted_at: Optional[datetime] = None
     email_cc_alias: Optional[str] = None
+    separate_label: Optional[str] = None
     value: Optional[MoneyDecimal] = None
     currency_code: Optional[str] = None
     qualification: Optional[Any] = None

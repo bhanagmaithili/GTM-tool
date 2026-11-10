@@ -1,0 +1,38 @@
+{
+  "id": "rep-one-deal",
+  "title": "One deal per account",
+  "personas": [
+    "ae",
+    "sdr",
+    "partner",
+    "admin"
+  ],
+  "feature": "pipeline",
+  "spec_sections": [
+    "10 Nov"
+  ],
+  "release": "v4.73-onedeal",
+  "version": "v4.73-onedeal",
+  "duration_min": 1,
+  "sandbox": "deal_keep_v1",
+  "routes": [
+    "/deals"
+  ],
+  "summary": "An account has one deal to keep managing. Starting another is warned about at once, and adding to the existing deal is the default.",
+  "learned": [
+    "Why a second deal at an account is refused",
+    "When to choose a separate deal and what to write"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "text": "When you start a new deal and pick an account that already has an open one, you see it straight away, with why it matches: the same account, the same domain, or the same people. Add to the existing deal is the default.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "Only when it really is a separate thread, such as a pilot or a second product, choose This is a separate deal and write what is separate in a few words. That label stays on the deal.",
+      "action": "next"
+    }
+  ]
+}

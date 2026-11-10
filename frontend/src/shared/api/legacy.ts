@@ -176,15 +176,26 @@ export interface NewDeal extends DealWrite {
   name: string;
   company_id: string;
   stage?: string;
-  /** Create even though the account already has a live deal with this name. */
-  confirm_duplicate?: boolean;
+  /** What makes this a separate deal when the account already has an open one ("Pilot", "GetPaid"). Without it that create is refused. */
+  separate_label?: string | null;
 }
 
+/** An open deal a new deal would duplicate, and why it looks like one: same account, same domain, shared contact, similar name. */
 export interface DuplicateDeal {
   id: string;
   name: string;
   stage: string;
   created_at: string | null;
+  separate_label?: string | null;
+  why?: string[];
+}
+
+/** The open deals a new deal at this account would duplicate, for the warning shown as soon as the account is picked. */
+export function similarDeals(companyId: string, name: string, separateLabel?: string) {
+  const params = new URLSearchParams({ company_id: companyId });
+  if (name) params.set("name", name);
+  if (separateLabel) params.set("separate_label", separateLabel);
+  return apiFetch<DuplicateDeal[]>(`/api/v1/deals/similar?${params.toString()}`);
 }
 
 export function createDeal(deal: NewDeal) {
