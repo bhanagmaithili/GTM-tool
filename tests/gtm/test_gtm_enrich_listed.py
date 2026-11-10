@@ -34,8 +34,8 @@ async def people(session) -> dict[str, uuid.UUID]:
 async def test_the_plan_asks_each_person_for_what_their_step_needs_and_a_phone_only_for_director_and_above(db_session):
     found = await people(db_session)
     entries = [
-        tool.Entry(found["vp_phone"], "phone"), tool.Entry(found["junior_phone"], "phone"), tool.Entry(found["junior_linkedin"], "LinkedIn"),
-        tool.Entry(found["complete"], "phone"), tool.Entry(found["dnc"], "LinkedIn"), tool.Entry(uuid.uuid4(), "LinkedIn"),
+        tool.Entry(found["vp_phone"], ["phone"]), tool.Entry(found["junior_phone"], ["phone"]), tool.Entry(found["junior_linkedin"], ["LinkedIn"]),
+        tool.Entry(found["complete"], ["phone"]), tool.Entry(found["dnc"], ["LinkedIn"]), tool.Entry(uuid.uuid4(), ["LinkedIn"]),
     ]  # fmt: skip
     rows = {row.entry.contact_id: row for row in await tool.plan(db_session, entries, NOW)}
 
@@ -59,7 +59,7 @@ async def test_a_plain_id_list_asks_for_every_blank_field_and_a_shortage_moves_p
 
 async def test_the_summary_counts_batches_records_and_the_worst_case_and_the_batches_are_cut_by_account_and_size(db_session):
     found = await people(db_session)
-    rows = await tool.plan(db_session, [tool.Entry(found["vp_phone"], "phone"), tool.Entry(found["junior_linkedin"], "LinkedIn"), tool.Entry(found["dnc"], "LinkedIn")], NOW)
+    rows = await tool.plan(db_session, [tool.Entry(found["vp_phone"], ["phone"]), tool.Entry(found["junior_linkedin"], ["LinkedIn"]), tool.Entry(found["dnc"], ["LinkedIn"])], NOW)
     lines = tool.summary(rows, 25, await providers.load_settings(db_session))
     assert "3 people in the list; 2 would be asked, 1 not." in lines[0] and "worst case 7 credits" in lines[2]
     assert [len(batch) for batch in tool.chunks(rows * 20, 25)] == [25, 15] and tool.chunks(rows, 1)[0][0].verdict == "asked"
@@ -68,7 +68,7 @@ async def test_the_summary_counts_batches_records_and_the_worst_case_and_the_bat
 async def test_a_listed_batch_asks_studio_only_for_what_each_person_needs_and_apollo_fills_only_that_for_only_them(db_session):
     found = await people(db_session)
     slot = await db_session.get(StudioJobSlotRecord, "prospecting")
-    rows = await tool.plan(db_session, [tool.Entry(found["vp_phone"], "phone"), tool.Entry(found["junior_linkedin"], "LinkedIn")], NOW)
+    rows = await tool.plan(db_session, [tool.Entry(found["vp_phone"], ["phone"]), tool.Entry(found["junior_linkedin"], ["LinkedIn"])], NOW)
     account = rows[0].company_id
     run = batches.queue(db_session, slot, [(account, batches.ENRICH)], NOW, job="listed_enrich", only_contacts=[str(found["vp_phone"]), str(found["junior_linkedin"])], wanted={str(row.entry.contact_id): row.wanted for row in rows})
     await db_session.commit()
@@ -92,7 +92,7 @@ def test_the_list_can_be_a_csv_with_the_sheets_headers_or_plain_ids(tmp_path):
         out.writerow(["Stuck now", one, "phone"])
         out.writerow(["Later", two, "phone"])
         out.writerow(["Stuck now", one, "phone"])
-    assert [(e.contact_id, e.needs) for e in tool.read_list(str(csv_path))] == [(one, "phone")]
+    assert [(e.contact_id, e.needs) for e in tool.read_list(str(csv_path))] == [(one, ["phone"])]
     ids = tmp_path / "ids.txt"
     ids.write_text(f"{one}\n\n{two}\n")
     assert [(e.contact_id, e.needs) for e in tool.read_list(str(ids))] == [(one, None), (two, None)]
@@ -111,3 +111,69 @@ def test_the_list_can_be_a_csv_with_the_sheets_headers_or_plain_ids(tmp_path):
 )
 def test_the_tool_stops_on_a_failed_run_failed_accounts_apollo_errors_or_a_wave_of_wrong_people(done, accounts, stops):
     assert (tool.stop_reason(done, accounts) is not None) is stops
+
+
+async def test_data_snapshot_json_is_read_and_the_below_director_phone_people_are_counted_and_left_without_a_phone(db_session, tmp_path):
+    import json
+
+    found = await people(db_session)
+    snapshot = tmp_path / "stuck.json"
+    snapshot.write_text(json.dumps({"people": [{"contact_id": str(found["vp_phone"]), "field_needed": ["phone"]}, {"contact_id": str(found["junior_phone"]), "field_needed": ["phone"]}, {"contact_id": str(found["junior_linkedin"]), "field_needed": ["linkedin_url"]}]}))
+    entries = tool.read_list(str(snapshot))
+    assert [(e.contact_id, e.needs) for e in entries][:2] == [(found["vp_phone"], ["phone"]), (found["junior_phone"], ["phone"])]
+    rows = await tool.plan(db_session, entries, NOW)
+    lines = tool.summary(rows, 25, await providers.load_settings(db_session))
+    assert any(line.startswith("Phone steps below Director and above: 1 people") for line in lines)
+
+
+async def test_the_undo_puts_back_only_what_a_provider_wrote_and_leaves_a_persons_own_change(db_session, tmp_path, monkeypatch):
+    import json
+
+    from gtm.tools import undo_listed_contacts as undo
+
+    found = await people(db_session)
+    filled, typed = found["vp_phone"], found["junior_phone"]
+    await providers.apollo_fill(db_session, filled, {"email"}, NOW, source=_Home(), force=True)
+    await providers.apollo_fill(db_session, typed, {"email"}, NOW, source=_Home(), force=True)
+    from gtm.modules.prospects.models import ProspectRecord as Prospect
+
+    own = await db_session.get(Prospect, typed)
+    own.email, own.enrichment_data = "mine@acme.com", {"_provenance": {"email": {"source": "manual", "at": NOW.isoformat()}}}
+    await db_session.commit()
+    db_session.expire_all()
+    journal = tmp_path / "j.jsonl"
+    prior = {str(i): {"email": None, "linkedin_url": None, "phone": None, "wanted": ["email"]} for i in (filled, typed)}
+    journal.write_text(json.dumps({"event": "prior", "batch": 1, "contacts": prior}) + "\n")
+
+    class Factory:
+        def __call__(self):
+            class Context:
+                async def __aenter__(self_c):
+                    return db_session
+
+                async def __aexit__(self_c, *exc):
+                    return None
+
+            return Context()
+
+    monkeypatch.setattr(undo, "get_session_factory", lambda: Factory())
+    dry = await undo.run(str(journal), apply_it=False)
+    assert any("would put back email" in line and str(filled) in line for line in dry) and any("left alone" in line and str(typed) in line for line in dry)
+    await undo.run(str(journal), apply_it=True)
+    from gtm.modules.prospects.models import ProspectRecord
+
+    mine, theirs = await db_session.get(ProspectRecord, typed), await db_session.get(ProspectRecord, filled)
+    await db_session.refresh(mine)
+    await db_session.refresh(theirs)
+    assert mine.email == "mine@acme.com" and theirs.email is None
+
+
+class _Home:
+    name = "apollo"
+    is_demo = False
+
+    async def enrich_person(self, **kwargs):
+        from gtm.modules.prospects.commands import PersonFacts
+
+        return PersonFacts(first_name=kwargs["first_name"], last_name=kwargs["last_name"], email=f"{kwargs['first_name'].lower()}.{kwargs['last_name'].lower()}@acme.com", provider_id="x")
+

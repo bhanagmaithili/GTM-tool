@@ -56,13 +56,14 @@ JOB = "listed_enrich"
 NEEDS = "Needs (missing field the next step uses)"
 ASKED_LAST_30 = "Apollo asked in last 30 days"
 FIELD_OF = {"phone": "phone", "linkedin": "linkedin_url", "linkedin_url": "linkedin_url", "email": "email"}
+PRIOR_FIELDS = ("email", "linkedin_url", "phone", "phone_source", "phone_type", "email_verified", "email_status", "phone_status")
 RUN_WAIT, FILL_WAIT, POLL = timedelta(minutes=45), timedelta(minutes=30), 30
 
 
 @dataclass
 class Entry:
     contact_id: uuid.UUID
-    needs: str | None = None  # what the next step uses, from the sheet; None for a plain id list
+    needs: list[str] | None = None  # what the next step uses, from the sheet or the Data file; None for a plain id list
 
 
 @dataclass
@@ -117,6 +118,11 @@ def _xlsx_rows(path: str, sheet: str = "Main list") -> list[dict[str, str]]:
 
 
 def read_list(path: str) -> list[Entry]:
+    if path.lower().endswith(".json"):
+        # Data's snapshot: {"people": [{"contact_id", "field_needed": ["phone"], ...}]}. A snapshot: every person is checked again against the database before anything is asked.
+        with open(path) as handle:
+            people = json.load(handle)["people"]
+        return _dedupe(Entry(uuid.UUID(item["contact_id"]), [str(name) for name in item.get("field_needed") or []] or None) for item in people)
     if path.lower().endswith(".xlsx"):
         rows = _xlsx_rows(path)
     elif path.lower().endswith(".csv"):
@@ -126,7 +132,7 @@ def read_list(path: str) -> list[Entry]:
         with open(path) as handle:
             return _dedupe(Entry(uuid.UUID(line.strip())) for line in handle if line.strip())
     wanted = [row for row in rows if not row.get("Bucket") or row.get("Bucket") == "Stuck now"]
-    return _dedupe(Entry(uuid.UUID(row["Contact id"].strip()), (row.get(NEEDS) or "").strip() or None) for row in wanted if (row.get("Contact id") or "").strip())
+    return _dedupe(Entry(uuid.UUID(row["Contact id"].strip()), [(row.get(NEEDS) or "").strip()] if (row.get(NEEDS) or "").strip() else None) for row in wanted if (row.get("Contact id") or "").strip())
 
 
 def _dedupe(entries: Any) -> list[Entry]:
@@ -159,7 +165,7 @@ async def plan(session: Any, entries: list[Entry], now: datetime) -> list[Row]:
             out.append(row)
             continue
         blank = providers.blank_fields(person, phone=True)
-        needed = {FIELD_OF.get(entry.needs.lower(), entry.needs.lower())} if entry.needs else set(blank)
+        needed = {FIELD_OF.get(name.lower(), name.lower()) for name in entry.needs} if entry.needs else set(blank)
         row.wanted = sorted(field_ for field_ in needed if field_ in blank)
         if "phone" in row.wanted and not row.director:
             row.wanted.remove("phone")
@@ -194,6 +200,7 @@ def summary(rows: list[Row], size: int, settings: Any) -> list[str]:
         f"Studio (MoltSets): up to {records} records in {len(batches_)} batches of {size}; the hourly limit is {settings.records_per_hour}, so about {max(1, round(records / max(1, settings.records_per_hour) * 60))} minutes of limit.",
         f"Apollo: worst case {sum(row.credits for row in asked)} credits (1 an email, 5 a phone, LinkedIn 0), only for what Studio leaves blank and only after the identity check.",
         "By field asked: " + ", ".join(f"{name} {sum(1 for row in asked if name in row.wanted)}" for name in ("phone", "linkedin_url", "email")),
+        f"Phone steps below Director and above: {sum(1 for row in rows if 'below Director' in row.note)} people. No phone is asked for them (the plan's rule); they stay without a phone, and the campaign's call step for them stays as it is until Rakesh decides (a rep can click Re-enrich, which does ask).",
         "Not asked: " + (", ".join(f"{count} {why}" for why, count in _counts(row.verdict for row in rows if row.verdict != "asked").items()) or "nobody"),
     ]
 
@@ -210,7 +217,7 @@ def write_plan(rows: list[Row], path: str) -> None:
         out = csv.writer(handle)
         out.writerow(["contact_id", "name", "title", "account", "director_or_above", "step_needs", "wanted", "asked_of_studio", "apollo_may_fill", "worst_case_apollo_credits", "studio_records", "verdict", "note"])
         for row in rows:
-            out.writerow([row.entry.contact_id, row.name, row.title, row.account, int(row.director), row.entry.needs or "", " ".join(row.wanted), " ".join(row.studio), " ".join(row.apollo), row.credits, row.records, row.verdict, row.note])
+            out.writerow([row.entry.contact_id, row.name, row.title, row.account, int(row.director), " ".join(row.entry.needs or []), " ".join(row.wanted), " ".join(row.studio), " ".join(row.apollo), row.credits, row.records, row.verdict, row.note])
 
 
 # --- running it -------------------------------------------------------------------------------------------------------------
@@ -289,7 +296,20 @@ async def apply(path: str, *, size: int, ceiling: int, started_by: str, journal:
         if spent + worst > ceiling:
             _journal(journal, {"event": "stopped", "batch": number, "why": f"Apollo estimate would pass the ceiling: {spent} spent + {worst} worst case > {ceiling}"})
             return 0
+        # The snapshot is old: look at each person again now, and ask only those who still need something.
+        async with get_session_factory()() as session:
+            again = await plan(session, [row.entry for row in batch], utc_now_naive())
+            batch = [row for row in again if row.verdict == "asked"]
+            if not batch:
+                _journal(journal, {"event": "skipped", "batch": number, "why": "everyone in it was filled or changed since the snapshot"})
+                continue
+            prior = {}
+            for row in batch:
+                person = await session.get(ProspectRecord, row.entry.contact_id)
+                prior[str(row.entry.contact_id)] = {name: getattr(person, name) for name in PRIOR_FIELDS} | {"wanted": row.wanted}
+        _journal(journal, {"event": "prior", "batch": number, "contacts": prior})  # what the undo tool puts back
         ids = [row.entry.contact_id for row in batch]
+        worst = sum(row.credits for row in batch)
         async with get_session_factory()() as session:
             now = utc_now_naive()
             accounts = sorted({row.company_id for row in batch if row.company_id}, key=str)
