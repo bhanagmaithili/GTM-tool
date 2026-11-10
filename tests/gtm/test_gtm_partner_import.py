@@ -142,3 +142,65 @@ async def test_duplicates_merge_into_what_exists_and_into_earlier_rows_and_nothi
     assert by[("Deals", "Kantata - Second")]["unsure"]
     assert not any("twice" in i["message"] for t in got["tabs"] for i in t["issues"])
     assert tuple(before) == tuple((await db_session.execute(text("SELECT (SELECT count(*) FROM companies), (SELECT count(*) FROM deals), (SELECT count(*) FROM company_workspace)"))).one())
+
+
+class _Shared:
+    """The test's one session as a session factory, so the tool's per-partner transactions land in it."""
+
+    def __init__(self, session):
+        self.session = session
+
+    def __call__(self):
+        return self
+
+    async def __aenter__(self):
+        return self.session
+
+    async def __aexit__(self, *_):
+        return False
+
+
+async def test_apply_creates_partnerships_rows_only_merges_on_a_rerun_and_undoes(db_session, tmp_path):
+    from gtm.tools import apply_partner_import as tool
+
+    admin, ae, _sdr = await _team(db_session)
+    existing = await make_account(db_session, name="Kantata Inc", domain="kantata.example")
+    await db_session.execute(text("INSERT INTO company_workspace (id, company_id, workspace, ae_id, tier, partner_types, platforms, created_at, updated_at) VALUES (gen_random_uuid(), :c, 'partner', :ae, 'B', '[]', '[]', now(), now())"), {"c": existing, "ae": ae})
+    await db_session.commit()
+    sheets = dict([
+        _tab("Partners", {"domain": "northwind.example", "name": "Northwind", "owner": "Shahrukh Ae", "sdr": "Shahrukh Ae", "partner_types": "GSI (global SI)", "motion": "M3 SI Partner Suite", "notes": "Met at an event"},
+             {"domain": "kantata.example", "name": "Kantata", "owner": "Shahrukh Ae", "tier": "A", "motion": "Implementation Studio"}),
+        _tab("Contacts", {"domain": "northwind.example", "first_name": "Dana", "last_name": "Lee", "title": "VP Partnerships", "email": "dana@northwind.example"}),
+        _tab("Deals", {"domain": "northwind.example", "deal_name": "Northwind - Pilot", "stage": "Pilot scoping", "owner": "Shahrukh Ae", "value": "12,000", "next_step": "Send scope", "next_step_due": "2026-11-20", "stage_note": "Agreed a 14-day trial on demo data"}),
+        _tab("Activities", {"domain": "northwind.example", "deal_name": "Northwind - Pilot", "date": "2026-11-01", "type": "Document shared", "summary": "Shared the scope document"}),
+    ])
+    sheet = tmp_path / "s.xlsx"
+    sheet.write_bytes(_book(**sheets))
+    async def snapshot():
+        out = []
+        for q in ("SELECT count(*) FROM companies", "SELECT count(*) FROM company_workspace", "SELECT count(*) FROM deals", "SELECT count(*) FROM contacts", "SELECT count(*) FROM activities WHERE source = 'import'"):
+            out.append((await db_session.execute(text(q))).scalar_one())
+        return tuple(out)
+
+    before = await snapshot()
+    journal = tmp_path / "j.jsonl"
+    await tool.run(sheet, "rakesh@beacon.li", tmp_path / "r.xlsx", False, None, factory=_Shared(db_session))
+    assert await snapshot() == before and (tmp_path / "r.xlsx").exists()
+
+    await tool.run(sheet, "rakesh@beacon.li", None, True, journal, factory=_Shared(db_session))
+    after = await snapshot()
+    assert after == (before[0] + 1, before[1] + 1, before[2] + 1, before[3] + 1, before[4] + 1)
+    deal = (await db_session.execute(text("SELECT workspace, stage, value, assigned_to_id FROM deals WHERE name = 'Northwind - Pilot'"))).one()
+    assert deal.workspace == "partner" and deal.stage == "p_pilot_scoping" and float(deal.value) == 12000 and str(deal.assigned_to_id) == str(ae)
+    row = (await db_session.execute(text("SELECT w.partner_types, w.motion, w.tier FROM company_workspace w JOIN companies c ON c.id = w.company_id WHERE c.domain = 'kantata.example'"))).one()
+    assert row.tier == "B" and row.motion == "Implementation Studio"  # tier kept, the empty motion filled
+    notes = (await db_session.execute(text("SELECT w.partner_types FROM company_workspace w JOIN companies c ON c.id = w.company_id WHERE c.domain = 'northwind.example'"))).scalar_one()
+    assert notes == ["GSI"]
+
+    await tool.run(sheet, "rakesh@beacon.li", None, True, tmp_path / "j2.jsonl", factory=_Shared(db_session))
+    assert await snapshot() == after  # a re-run changes nothing
+
+    await tool.undo(journal, "rakesh@beacon.li", factory=_Shared(db_session))
+    assert (await db_session.execute(text("SELECT count(*) FROM deals WHERE name = 'Northwind - Pilot' AND deleted_at IS NULL"))).scalar_one() == 0
+    assert (await db_session.execute(text("SELECT count(*) FROM contacts WHERE email = 'dana@northwind.example'"))).scalar_one() == 0
+    assert (await db_session.execute(text("SELECT w.motion FROM company_workspace w JOIN companies c ON c.id = w.company_id WHERE c.domain = 'kantata.example'"))).scalar_one() is None

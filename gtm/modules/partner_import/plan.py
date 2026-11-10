@@ -23,6 +23,13 @@ from gtm.platform.identity import UserRecord
 
 _TAG_FIELDS = {"partner_types": "partner_type", "platforms": "platforms", "tier": "tier", "motion": "motion", "source": "source"}
 _ALL = workspace.ALL_WORKSPACES
+# The sheet's words for what the CRM's lists call differently.
+TAG_ALIASES = {
+    "partner_types": {"gsi global si": "GSI", "bsi boutique si": "BSI"},
+    "platforms": {"microsoft dynamics": "Dynamics", "dynamics 365": "Dynamics"},
+    "motion": {"m3 si partner suite": "M3", "m5 agent studio via si": "M5"},
+}
+ACTIVITY_TYPE_OF = {"document shared": "note"}
 _ACTIVITY_TYPE = {"document shared": "note"}  # the team's sheet type, kept as a note
 
 
@@ -161,7 +168,19 @@ def _compare(row: parse.Row, existing: dict[str, object], keys: tuple[tuple[str,
     return fills, keeps
 
 
+def canonical(sheets: dict[str, parse.Sheet]) -> None:
+    """The sheet's tag words in the CRM's own (GSI (global SI) is GSI, M3 SI Partner Suite is M3), on every tab that has them."""
+    for sheet in sheets.values():
+        for row in sheet.rows:
+            for key, aliases in TAG_ALIASES.items():
+                if not row.get(key):
+                    continue
+                parts = [aliases.get(norm(part), part) for part in row.many(key)] if key != "motion" else [aliases.get(norm(row.get(key)), row.get(key))]
+                row.values[key] = "; ".join(dict.fromkeys(parts))
+
+
 def run(sheets: dict[str, parse.Sheet], d: Directory) -> PartnerImportDryRun:
+    canonical(sheets)
     partners, contacts, deals, activities, sourced = (Tally(t.name, sheets[t.name]) for t in TABS)
     sheet_owner: dict[str, uuid.UUID | None] = {}
     new_tags: dict[str, set[str]] = {key: set() for key in _TAG_FIELDS}
