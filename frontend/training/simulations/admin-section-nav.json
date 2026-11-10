@@ -25,7 +25,7 @@
       "id": "s1",
       "route": "/my-day",
       "target": "section-nav",
-      "text": "The bar under the greeting lists what's on your day: Approve, Decide and Do for the queue, the team, sourcing and To fix (accounts to tidy, such as not a fit, or with no campaign). It stays in view as you scroll, the chip for where you are is highlighted, and a click jumps straight to that section. A section with nothing in it has no chip, so the bar shows just what you have. On a phone the chips scroll sideways.",
+      "text": "The bar under the greeting lists what's on your day: Approve, Decide and Do for the queue, the team and sourcing, and a To fix chip when you have accounts to deal with. It stays in view as you scroll, the chip for where you are is highlighted, and a click jumps straight to that section. A section with nothing in it has no chip, so the bar shows just what you have. On a phone the chips scroll sideways.",
       "action": "next"
     },
     {

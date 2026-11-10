@@ -19,8 +19,8 @@ branch_labels = None
 depends_on = None
 
 VERSION = "v4.72-sectionbar"
-_REP = "My day and Review & send now have a bar at the top that lists the sections you have, with how many things are in each. It stays in view as you scroll, shows where you are, and a click jumps straight to a section. A section with nothing in it isn't listed, so the bar shows only what you have, and on a phone it scrolls sideways. The numbers now count things, the same everywhere: six close dates to fix is 6, even though they show as one row, and the Approve, Decide and Do tabs say the same. They were counting rows before, so some tab numbers are higher than they were."
-_ADMIN = _REP + " For admins the bar also has the team, sourcing and To fix, the accounts to tidy."
+_REP = "My day and Review & send now have a bar at the top that lists the sections you have, with how many things are in each. It stays in view as you scroll, shows where you are, and a click jumps straight to a section. A section with nothing in it isn't listed, so the bar shows only what you have, and on a phone it scrolls sideways. The numbers now count things, the same everywhere: six close dates to fix is 6, even though they show as one row, and the Approve, Decide and Do tabs say the same. They were counting rows before, so some tab numbers are higher than they were. When you have accounts to deal with (a Not a fit account still in a campaign), a To fix chip takes you to them."
+_ADMIN = _REP + " For admins the bar also has the team and sourcing."
 _NOTES = {"ae": _REP, "sdr": _REP, "partner": _REP, "admin": _ADMIN}
 _SIMULATIONS = {"rep-section-nav": ["ae", "sdr"], "partner-section-nav": ["partner"], "admin-section-nav": ["admin"]}
 
