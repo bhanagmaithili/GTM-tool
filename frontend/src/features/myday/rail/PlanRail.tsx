@@ -90,7 +90,7 @@ function planSummary(card: Scorecard): string {
 export function PlanRail({ card, isMe }: { card: Scorecard | undefined; isMe: boolean }) {
   if (!card || (!card.sdr && !card.ae)) return null;
   return (
-    <RailBlock label={`${isMe ? "Your" : "Their"} plan`} summary={planSummary(card)} tour="myday-plan">
+    <RailBlock id="myday-plan" label={`${isMe ? "Your" : "Their"} plan`} summary={planSummary(card)} tour="myday-plan">
       {card.sdr ? <SdrPlan card={card.sdr} showCalls={isMe} /> : card.ae ? <AePlan card={card.ae} /> : null}
       <Link to="/plan" className="text-xs text-fg-muted hover:text-fg hover:underline">
         Sales plan →

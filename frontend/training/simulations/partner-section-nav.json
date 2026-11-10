@@ -1,0 +1,37 @@
+{
+  "id": "partner-section-nav",
+  "title": "The sections of your day",
+  "personas": [
+    "partner"
+  ],
+  "feature": "my_day",
+  "spec_sections": [
+    "10 Nov"
+  ],
+  "release": "v4.72-sectionbar",
+  "version": "v4.72-sectionbar",
+  "duration_min": 1,
+  "sandbox": "partner_my_day_v1",
+  "routes": [
+    "/my-day"
+  ],
+  "summary": "A bar at the top of My day and Review & send lists the sections you have, with how many things are in each, and jumps to one when you click it.",
+  "learned": [
+    "What the bar at the top shows",
+    "Why the numbers count things, not rows"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/my-day",
+      "target": "section-nav",
+      "text": "The bar under the greeting lists what's on your day: Approve, Decide and Do for the queue, plus What went out, LinkedIn and Today when you have them. It stays in view as you scroll, the chip for where you are is highlighted, and a click jumps straight to that section. A section with nothing in it has no chip, so the bar shows just what you have. On a phone the chips scroll sideways.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "The numbers count things, everywhere: six close dates to fix is 6, even though they show as one row, and the Approve, Decide and Do tabs now say the same. Review & send has the same bar for its own sections: Needs you, Replies, Due today, Overdue, Approved and the rest.",
+      "action": "next"
+    }
+  ]
+}

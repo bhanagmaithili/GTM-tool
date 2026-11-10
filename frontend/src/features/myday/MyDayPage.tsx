@@ -10,7 +10,9 @@ import { useListTeamMembers } from "@/shared/api/generated/team/team";
 import { useNow } from "@/shared/lib/useNow";
 import { useMe } from "@/shared/session/me";
 import { usePreference } from "@/shared/session/preferences";
-import { Button, ErrorState, Page, Skeleton } from "@/shared/ui";
+import { useGetMyEngageItems } from "@/shared/api/generated/linkedin-watch/linkedin-watch";
+import { useGetDeliveries } from "@/shared/api/generated/outreach/outreach";
+import { Button, ErrorState, NAV_TARGET, Page, SectionNav, Skeleton } from "@/shared/ui";
 import { weekOf } from "./dayItems";
 import { WhatWentOut } from "@/features/delivery/WhatWentOut";
 import { EngageOnLinkedIn } from "./EngageOnLinkedIn";
@@ -23,17 +25,21 @@ import { NowCard } from "./now/NowCard";
 import { nowHoldsInk, nowState, shownByNow } from "./now/nowState";
 import { buildQueue, dialList, noNumberList } from "./queue/buildQueue";
 import type { DayFilter } from "./queue/dayFilter";
+import { itemsIn, verbCounts } from "./queue/count";
 import { groupQueue } from "./queue/group";
-import { Queue } from "./queue/Queue";
+import { Queue, type Tab } from "./queue/Queue";
 import { PlanRail } from "./rail/PlanRail";
 import { RailBlock } from "./rail/RailBlock";
 import { SourcingRail } from "./rail/SourcingRail";
 import { TodayRail } from "./rail/TodayRail";
+import { daySections } from "./daySections";
 import { StepRunner } from "./StepRunner";
 import { InboundBlock } from "./team/InboundBlock";
 import { TeamBlock } from "./team/TeamBlock";
 import { useDayActions } from "./useDayActions";
 import { useDayData } from "./useDayData";
+
+const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 function greeting(now: Date): string {
   const hour = now.getHours();
@@ -72,6 +78,8 @@ export function MyDayPage() {
   const [shortcuts, setShortcuts] = useState(false);
   const [moved, setMoved] = useState(false);
   const [asked, setAsked] = useState<{ filter: DayFilter; at: number } | null>(null);
+  const [picked, setPicked] = useState<{ tab: Tab; at: number } | null>(null);
+  const [queueTab] = usePreference<Tab>("myday.queue_tab", "all");
   const phone = useIsPhone();
   const { ctx, work, actions, windows, following, dial } = useDayActions({
     now,
@@ -127,6 +135,42 @@ export function MyDayPage() {
   const tasksHref = isMe ? "/tasks" : `/tasks?scope=team&assignee=${person}`;
   const catchUp = d ? d.catch_up.tasks + d.catch_up.followups : 0;
   const showPlan = data.scorecard?.sdr || data.scorecard?.ae;
+  // The same two requests the cards below make, so asking again costs nothing.
+  const delivered = useGetDeliveries({ tz: TZ }, { query: { enabled: isMe && config.sells } }).data?.counts;
+  const engaging = useGetMyEngageItems(undefined, { query: { enabled: isMe } }).data?.engage.length ?? 0;
+  const sections = useMemo(() => {
+    const verbs = verbCounts(groupQueue(listed));
+    return daySections(
+      {
+        team: Boolean(config.team && isMe),
+        inbound: config.inbound === "own" && isMe ? waitingInbound : null,
+        wentOut: isMe && config.sells && delivered ? { needsYou: delivered.needs_you, waiting: delivered.queued + delivered.retrying } : null,
+        engage: engaging,
+        verbs,
+        queueTab,
+        toFix: listed.filter((item) => item.kind === "to_fix" || item.kind === "fit_account").reduce((sum, item) => sum + itemsIn(item), 0),
+        meetings: d?.meetings.length ?? 0,
+        plan: Boolean(showPlan),
+        sourcing: !showPlan && Boolean(data.reviewer),
+        catchUp,
+        foldedTeam: Boolean(data.seesTeam && !config.team),
+      },
+      {
+        pickTab: (tab) => setPicked({ tab, at: Date.now() }),
+        showFixes: () => {
+          setPicked({ tab: "do", at: Date.now() });
+          // After the Do tab has been drawn.
+          window.setTimeout(() => {
+            const row = document.querySelector<HTMLElement>('[data-queue-id^="to_fix:"], [data-queue-id^="fit_account:"]');
+            if (!row) return;
+            row.style.scrollMarginTop = "3.5rem";
+            row.scrollIntoView?.({ behavior: "smooth", block: "start" });
+          }, 60);
+          return "handled";
+        },
+      },
+    );
+  }, [config, isMe, waitingInbound, delivered, engaging, listed, queueTab, d?.meetings.length, showPlan, data.reviewer, data.seesTeam, catchUp]);
 
   return (
     <Page>
@@ -147,6 +191,7 @@ export function MyDayPage() {
           onDial={startCalling}
           onShortcuts={() => setShortcuts(true)}
         />
+        <SectionNav sections={sections} />
         {canAct ? <NoNumber people={noNumber} onFound={() => void day.refetch()} /> : null}
         {day.isLoading || !me ? (
           <div className="flex flex-col gap-4">
@@ -171,7 +216,7 @@ export function MyDayPage() {
               {showPlan ? <PlanRail card={data.scorecard} isMe={isMe} /> : null}
               {!showPlan && data.reviewer ? <SourcingRail motions={data.motions} /> : null}
               {catchUp ? (
-                <RailBlock label="Catch up" summary={`${catchUp} older ${catchUp === 1 ? "item" : "items"}`}>
+                <RailBlock id="myday-catch-up" label="Catch up" summary={`${catchUp} older ${catchUp === 1 ? "item" : "items"}`}>
                   <Link to={isMe ? "/tasks?due=overdue" : `/tasks?scope=team&assignee=${person}&due=overdue`} className="text-sm text-fg-muted hover:text-fg hover:underline">
                     {catchUp} older {catchUp === 1 ? "item" : "items"} →
                   </Link>
@@ -179,19 +224,23 @@ export function MyDayPage() {
               ) : null}
             </aside>
             {config.team && isMe ? (
-              <div className="min-w-0 xl:col-start-1">
+              <div id="myday-team" className={`min-w-0 xl:col-start-1 ${NAV_TARGET}`}>
                 <TeamBlock attainment={data.attainment} review={data.dayReview} team={team} canAct={canAct} inboundWaiting={config.inbound === "line" ? waitingInbound : null} now={now} />
               </div>
             ) : null}
             {config.inbound === "own" && isMe ? (
-              <div className="min-w-0 xl:col-start-1">
+              <div id="myday-inbound" className={`min-w-0 xl:col-start-1 ${NAV_TARGET}`}>
                 <InboundBlock summary={data.inbound} canAssign={persona === "marketing_lead"} />
               </div>
             ) : null}
             <div className="flex min-w-0 flex-col gap-4 xl:col-start-1">
               {isMe ? <LinkedInNudge /> : null}
               {isMe && config.sells ? <WhatWentOut /> : null}
-              {isMe ? <EngageOnLinkedIn /> : null}
+              {isMe ? (
+                <div id="myday-engage" className={`flex flex-col gap-4 empty:hidden ${NAV_TARGET}`}>
+                  <EngageOnLinkedIn />
+                </div>
+              ) : null}
               <Queue
                 items={listed}
                 ctx={ctx}
@@ -199,13 +248,14 @@ export function MyDayPage() {
                 nowHoldsInk={phone || nowHoldsInk(state)}
                 upNext={!phone && state.kind === "next" ? state.entry : null}
                 asked={asked}
+                pick={picked}
                 everything={items}
                 moved={moved && !phone}
                 onMoved={() => setMoved(true)}
                 onHelp={() => setShortcuts(true)}
               />
               {data.seesTeam && !config.team ? (
-                <details className="mt-6 min-w-0">
+                <details id="myday-folded-team" className={`mt-6 min-w-0 ${NAV_TARGET}`}>
                   <summary className="cursor-pointer text-xs font-medium tracking-wide text-fg-subtle uppercase">The team</summary>
                   <div className="mt-3">
                     <TeamBlock attainment={data.attainment} review={data.dayReview} team={team} canAct={canAct} now={now} />

@@ -7,6 +7,7 @@ import { usePreference } from "@/shared/session/preferences";
 import { Button, Segmented } from "@/shared/ui";
 import { anchors } from "./anchors";
 import { dialOf } from "./buildQueue";
+import { verbCounts } from "./count";
 import { FILTER_LABEL, matches, type DayFilter } from "./dayFilter";
 import { groupQueue, isCallGroup, tasksOf, type QueueEntry } from "./group";
 import { partsFor } from "./kinds";
@@ -19,7 +20,7 @@ import { useQueueKeys } from "./useQueueKeys";
 
 export const SHOWN = 10;
 
-type Tab = "all" | QueueVerb;
+export type Tab = "all" | QueueVerb;
 const TABS: { value: Tab; label: string }[] = [
   { value: "all", label: "All" },
   { value: "approve", label: "Approve" },
@@ -35,6 +36,8 @@ interface Props {
   nowHoldsInk: boolean;
   /** The row in the Now card while it holds that ink: the keys act on it until someone moves through the list. */
   upNext?: QueueEntry | null;
+  /** The section bar asks for a tab: show it, with nothing filtered, and bring the queue into view. */
+  pick?: { tab: Tab; at: number } | null;
   /** The header's counts: filter the queue to exactly what was clicked, and bring it into view. */
   asked?: { filter: DayFilter; at: number } | null;
   /** Everything, the row in the Now card too, so a filter shows every item its count counts. */
@@ -45,7 +48,7 @@ interface Props {
 }
 
 /** One ranked list of what needs this person: approve, decide or do. */
-export function Queue({ items, ctx, tasksHref, nowHoldsInk, upNext, asked, everything, onHelp, onMoved, moved }: Props) {
+export function Queue({ items, ctx, tasksHref, nowHoldsInk, upNext, asked, pick, everything, onHelp, onMoved, moved }: Props) {
   const [stored, setStored] = usePreference<Tab>("myday.queue_tab", "all");
   const [all, setAll] = useState(false);
   const [focusId, setFocusId] = useState<string | null>(null);
@@ -53,11 +56,8 @@ export function Queue({ items, ctx, tasksHref, nowHoldsInk, upNext, asked, every
   const section = useRef<HTMLElement>(null);
   const filtered = useMemo(() => (filter ? groupQueue((everything ?? items).filter((item) => matches(filter, item, ctx.now))) : null), [filter, everything, items, ctx.now]);
   const entries = useMemo(() => groupQueue(items), [items]);
-  const counts = useMemo(() => {
-    const out: Record<Tab, number> = { all: entries.length, approve: 0, decide: 0, do: 0 };
-    for (const entry of entries) out[entry.verb] += 1;
-    return out;
-  }, [entries]);
+  // Things, not rows: "6 close dates to fix" is one row and six things, and the numbers say six.
+  const counts = useMemo(() => verbCounts(entries), [entries]);
   const shownTabs = TABS.filter((tab) => tab.value === "all" || counts[tab.value] > 0);
   const tab: Tab = counts[stored] ? stored : "all";
   const visible = filtered ?? (tab === "all" ? entries : entries.filter((entry) => entry.verb === tab));
@@ -77,6 +77,12 @@ export function Queue({ items, ctx, tasksHref, nowHoldsInk, upNext, asked, every
     section.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
     // Only when the header asks again.
   }, [asked?.at]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!pick) return;
+    setFilter(null);
+    setStored(pick.tab);
+    // Only when the section bar asks again.
+  }, [pick?.at]); // eslint-disable-line react-hooks/exhaustive-deps
   const pickTab = (next: Tab) => {
     setFilter(null);
     setStored(next);
@@ -136,7 +142,7 @@ export function Queue({ items, ctx, tasksHref, nowHoldsInk, upNext, asked, every
   const intentIndex = { at: 0 };
   const label = ctx.canAct ? "Your queue" : "Their queue";
   return (
-    <section ref={section} aria-label={label} data-tour="myday-queue" className="flex min-w-0 scroll-mt-4 flex-col gap-3">
+    <section ref={section} id="myday-queue" aria-label={label} data-tour="myday-queue" className="flex min-w-0 scroll-mt-14 flex-col gap-3">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <h2 className="shrink-0 text-xs font-medium tracking-wide whitespace-nowrap text-fg-subtle uppercase">{label}</h2>
         {filter ? (

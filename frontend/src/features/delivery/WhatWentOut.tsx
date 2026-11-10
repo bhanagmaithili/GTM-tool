@@ -99,7 +99,7 @@ export function WhatWentOut() {
   const landed = shown.some((item) => hash === `#delivery-${item.kind}-${item.id}` && item.state === "needs_you");
   const nothing = { needs_you: "Nothing needs you.", queued: "Nothing's waiting to go.", sent: "Nothing's gone yet today." }[tab];
   return (
-    <section id="what-went-out" data-tour="what-went-out" aria-label="What went out today" className={cn("flex flex-col gap-3 rounded-lg border bg-surface p-4", counts.needs_you ? "border-danger" : "border-line")}>
+    <section id="what-went-out" data-tour="what-went-out" aria-label="What went out today" className={cn("flex scroll-mt-14 flex-col gap-3 rounded-lg border bg-surface p-4", counts.needs_you ? "border-danger" : "border-line")}>
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <div className="min-w-0">
           <h2 className="text-sm font-semibold text-fg">What went out today</h2>

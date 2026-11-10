@@ -13,7 +13,7 @@ export function SourcingRail({ motions }: { motions: MotionOverview[] }) {
   if (!motions.length) return null;
   const running = motions.filter((motion) => motion.active_run).length;
   return (
-    <RailBlock tour="myday-sourcing" label="Sourcing today" summary={running ? `${running} running` : `${motions.length} motions`}>
+    <RailBlock id="myday-sourcing" tour="myday-sourcing" label="Sourcing today" summary={running ? `${running} running` : `${motions.length} motions`}>
       <ul className="flex flex-col gap-1.5">
         {motions.map((motion) => (
           <li key={motion.motion} className="flex min-w-0 items-baseline gap-2 text-xs">

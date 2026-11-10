@@ -21,7 +21,7 @@ export function TodayRail({ meetings, briefs, upcomingWeek, tasksHref, now, onOp
   const count = meetings.length;
   const summary = count ? `${count} ${count === 1 ? "meeting" : "meetings"}` : "No meetings";
   return (
-    <RailBlock label="Today" summary={summary} tour="myday-briefs">
+    <RailBlock id="myday-today" label="Today" summary={summary} tour="myday-briefs">
       {count ? (
         <ul className="flex flex-col gap-1.5">
           {meetings.map((m) => {

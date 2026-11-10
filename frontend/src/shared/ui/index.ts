@@ -22,6 +22,7 @@ export { InlineEdit } from "./inline-edit";
 export { Card, CardBody, CardHeader, IconMark, KeyValue, Page, PageHeader, Toolbar } from "./layout";
 export { MultiSelect, SelectChip, type MultiSelectOption } from "./multi-select";
 export { PersonPicker, type Pickable } from "./person-picker";
+export { NAV_TARGET, SectionNav, type NavSection } from "./section-nav";
 export { Segmented } from "./segmented";
 export { SortableList } from "./sortable-list";
 export { SortMenu } from "./sort-menu";

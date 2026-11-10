@@ -60,6 +60,8 @@ export interface ToFix {
   subtitle?: string;
   to: string;
   action: string;
+  /** How many things it stands for, when it is a list ("23 accounts with no campaign"). One when left out. */
+  count?: number;
 }
 
 interface Sources {

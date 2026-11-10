@@ -14,12 +14,14 @@ import { bulkApproveOutreachDrafts, getGetReviewCountQueryKey, getGetReviewPageQ
 import { useListTeamMembers } from "@/shared/api/generated/team/team";
 import { isApiError } from "@/shared/api/http";
 import { formatNumber } from "@/shared/lib/format";
-import { Button, EmptyState, ErrorState, IconMark, Page, PageHeader, Segmented, Select, Skeleton, Tag, toast } from "@/shared/ui";
+import { Button, EmptyState, ErrorState, IconMark, NAV_TARGET, Page, PageHeader, SectionNav, Segmented, Select, Skeleton, Tag, toast } from "@/shared/ui";
 import { CampaignStarts, FinishedCampaigns } from "./CampaignStarts";
 import { DraftRow } from "./DraftRow";
 import { FitAccounts } from "./FitAccounts";
 import { AccountHolds } from "./AccountHolds";
 import { PausedCampaigns } from "./PausedCampaigns";
+import { Anchor } from "./ReviewAnchor";
+import { reviewSections } from "./reviewSections";
 import { ReplyDecisions } from "./ReplyDecisions";
 import { clockLine, reviewPollInterval } from "./linkedinProgress";
 import { SendBackAll } from "./SendBackAll";
@@ -29,10 +31,10 @@ import { WaitingHeldList } from "./WaitingHeldList";
 
 const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-function Section({ title, count, hint, tour, action, children }: { title: string; count: number; hint?: string; tour?: string; action?: ReactNode; children: ReactNode }) {
+function Section({ id, title, count, hint, tour, action, children }: { id: string; title: string; count: number; hint?: string; tour?: string; action?: ReactNode; children: ReactNode }) {
   if (!count) return null;
   return (
-    <section aria-label={title} className="flex flex-col gap-2" data-tour={tour}>
+    <section id={id} aria-label={title} className={`flex flex-col gap-2 ${NAV_TARGET}`} data-tour={tour}>
       <h2 className="flex flex-wrap items-center gap-2 text-sm font-semibold text-fg">
         {title} <Tag className="tabular-nums">{formatNumber(count)}</Tag>
         {hint ? <span className="text-xs font-normal text-fg-muted">{hint}</span> : null}
@@ -207,6 +209,7 @@ export default function ReviewSendPage() {
         <span data-tour="review-tabs">
           <Segmented label="Which drafts" value={tab} onChange={setTab} options={[{ value: "prospecting", label: "Prospecting" }, { value: "cycle", label: cycleLabel(cycleCount.data?.count ?? 0, cycleCount.data?.to_acknowledge ?? 0) }]} />
         </span>
+        {data && tab !== "cycle" ? <SectionNav sections={reviewSections(data)} /> : null}
         {tab === "cycle" ? <DealCycleTab repId={repId} onOpenProspecting={() => setTab("prospecting")} /> : null}
         {tab === "cycle" ? null : query.isLoading ? <Skeleton className="h-64" /> : null}
         {tab === "cycle" ? null : query.error ? <ErrorState title="Review & send didn't load" action={<Button onClick={() => void query.refetch()}>Try again</Button>} /> : null}
@@ -221,11 +224,11 @@ export default function ReviewSendPage() {
                 </Link>
               </p>
             ) : null}
-            <ReplyDecisions decisions={data.reply_decisions} onChanged={refresh} />
-            <CampaignStarts starts={data.starts} waiting={data.starts_waiting} onChanged={refresh} />
-            <PausedCampaigns paused={data.paused} onChanged={refresh} />
-            <FitAccounts accounts={data.fit_accounts ?? []} onChanged={refresh} />
-            <AccountHolds holds={data.holds ?? []} onChanged={refresh} />
+            <Anchor id="review-decisions"><ReplyDecisions decisions={data.reply_decisions} onChanged={refresh} /></Anchor>
+            <Anchor id="review-starts"><CampaignStarts starts={data.starts} waiting={data.starts_waiting} onChanged={refresh} /></Anchor>
+            <Anchor id="review-paused"><PausedCampaigns paused={data.paused} onChanged={refresh} /></Anchor>
+            <Anchor id="review-fit"><FitAccounts accounts={data.fit_accounts ?? []} onChanged={refresh} /></Anchor>
+            <Anchor id="review-holds"><AccountHolds holds={data.holds ?? []} onChanged={refresh} /></Anchor>
             {data.waiting_for_room ? <p className="text-xs text-fg-muted">{formatNumber(data.waiting_for_room)} waiting for room in your day. They start on their own as your inboxes free up.</p> : null}
             <WaitingHeldList held={data.waiting_held} />
             {through && done.size ? (
@@ -250,29 +253,29 @@ export default function ReviewSendPage() {
                 ))}
               </section>
             ) : null}
-            <Section title="Needs you" count={data.needs_you?.length ?? 0} hint="These can't go without you." tour="review-needs-you">
+            <Section id="review-needs-you-section" title="Needs you" count={data.needs_you?.length ?? 0} hint="These can't go without you." tour="review-needs-you">
               {data.needs_you?.map((card) => row(card))}
             </Section>
-            <Section title="Replies to answer" count={data.replies.length} tour="review-replies">
+            <Section id="review-replies-section" title="Replies to answer" count={data.replies.length} tour="review-replies">
               {data.replies.map((card, index) => row(card, false, `reply-row-${index}`))}
             </Section>
-            <Section title="Due today" count={data.due_today.length} tour="review-due-today">
+            <Section id="review-due-today-section" title="Due today" count={data.due_today.length} tour="review-due-today">
               {data.due_today.map((card, index) => row(card, false, `draft-row-${index}`))}
             </Section>
-            <Section title="Overdue" count={data.overdue.length}>
+            <Section id="review-overdue-section" title="Overdue" count={data.overdue.length}>
               {data.overdue.map((card) => row(card))}
             </Section>
-            <FinishedCampaigns finished={data.finished} onChanged={refresh} />
-            <Section title="Approved" count={data.approved.length} hint="They can be cancelled until they go." tour="review-approved">
+            <Anchor id="review-finished"><FinishedCampaigns finished={data.finished} onChanged={refresh} /></Anchor>
+            <Section id="review-approved-section" title="Approved" count={data.approved.length} hint="They can be cancelled until they go." tour="review-approved">
               {data.approved.map((card) => row(card))}
             </Section>
-            <Section title="Waiting for Watchtower" count={data.waiting_for_watchtower?.length ?? 0} hint="They go from your LinkedIn while your tab is open." tour="review-watchtower" action={<SendBackAll count={data.waiting_for_watchtower?.length ?? 0} />}>
+            <Section id="review-watchtower-section" title="Waiting for Watchtower" count={data.waiting_for_watchtower?.length ?? 0} hint="They go from your LinkedIn while your tab is open." tour="review-watchtower" action={<SendBackAll count={data.waiting_for_watchtower?.length ?? 0} />}>
               {data.waiting_for_watchtower?.map((card) => row(card))}
             </Section>
-            <Section title="Upcoming" count={data.upcoming.length}>
+            <Section id="review-upcoming-section" title="Upcoming" count={data.upcoming.length}>
               {data.upcoming.map((card) => row(card, true))}
             </Section>
-            <Section title="Sent today" count={data.sent_today.length}>
+            <Section id="review-sent-today-section" title="Sent today" count={data.sent_today.length}>
               {data.sent_today.map((card) => row(card, true))}
             </Section>
           </>

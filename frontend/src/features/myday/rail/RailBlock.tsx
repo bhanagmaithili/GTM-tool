@@ -8,14 +8,16 @@ interface Props {
   /** Below xl the block folds to this one line. */
   summary: string;
   tour?: string;
+  /** What the section bar jumps to. */
+  id?: string;
   children: ReactNode;
 }
 
 /** A quiet block in the rail: a label and what's under it, no box. Narrower than xl, one line until it's tapped. */
-export function RailBlock({ label, summary, tour, children }: Props) {
+export function RailBlock({ label, summary, tour, id, children }: Props) {
   const [open, setOpen] = useState(false);
   return (
-    <section data-tour={tour} aria-label={label} className="flex min-w-0 flex-col gap-2">
+    <section id={id} data-tour={tour} aria-label={label} className="flex min-w-0 scroll-mt-14 flex-col gap-2">
       <h2 className="text-xs font-medium tracking-wide text-fg-subtle uppercase max-xl:hidden">{label}</h2>
       <button type="button" aria-expanded={open} onClick={() => setOpen((current) => !current)} className="flex min-w-0 items-center gap-1.5 text-left text-sm text-fg-muted xl:hidden">
         <ChevronRight aria-hidden className={cn("size-3.5 shrink-0 transition-transform", open && "rotate-90")} />
