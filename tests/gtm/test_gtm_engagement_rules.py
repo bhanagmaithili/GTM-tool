@@ -263,3 +263,16 @@ def test_a_stored_read_of_whether_an_email_needs_an_answer_decides_waiting_on_us
     assert _state_of(ours, row("email", content="Can you send the deck?", metadata=stored(False), **thanks)) != "waiting_on_us"   # read: nothing needed
     assert _state_of(ours, row("email", content="ok", metadata=stored(True), **thanks)) == "waiting_on_us"                      # read: an answer is needed
     assert _state_of(ours, row("email", content="Looks good, thank you!", **thanks)) != "waiting_on_us"                         # not read: the plain reading
+
+
+def test_a_thank_you_filed_as_a_reply_is_read_like_any_other_client_email():
+    """Leadoo, 6 Nov: the CRM filed "Looks good, thank you!" as a reply (event_type reply_received), a branch that never asked."""
+    ours = row("email", days=3, email_from="rep@beacon.li", email_to="ana@acme.com")
+    quoted = "Looks good, thank you!\r\n\r\nHelen\r\n\r\nOn Fri, 6 Nov 2026 at 12:26, Sam <sam@beacon.li> wrote:\r\n\r\n> Can you confirm the Friday walkthrough?"
+    for filed in ({"metadata": {"event_type": "reply_received"}}, {"source": "email_reply"}):
+        thanks = row("email", days=2.9, email_from="ana@acme.com", email_to="rep@beacon.li", email_subject="Re: Recap", content=quoted, **filed)
+        assert _state_of(ours, thanks) != "waiting_on_us", filed
+        asked = row("email", days=2.9, email_from="ana@acme.com", email_to="rep@beacon.li", email_subject="Re: Recap", content="Can you send the pricing?", **filed)
+        assert _state_of(ours, asked) == "waiting_on_us", filed
+        read = row("email", days=2.9, email_from="ana@acme.com", email_to="rep@beacon.li", email_subject="Re: Recap", content="ok", **{**filed, "metadata": {**filed.get("metadata", {}), "needs_answer": {"v": 1, "answer": True}}})
+        assert _state_of(ours, read) == "waiting_on_us", filed   # the model's read decides here too

@@ -66,11 +66,17 @@ def _meta(row: Any) -> dict[str, Any]:
     return row.metadata if isinstance(row.metadata, dict) else {}
 
 
+def _ack(row: Any, meta: dict[str, Any]) -> bool:
+    """One reading for every kind of client email (a reply the CRM filed as one, or plain mail): nothing for us to answer? What the model
+    read of it when it has been read, else the plain reading (gtm.modules.engagement.asks)."""
+    return asks.is_ack(getattr(row, "email_subject", None), getattr(row, "content", None), read=answer.stored(meta))
+
+
 def _email(row: Any) -> list[Event]:
     meta = _meta(row)
     event = str(meta.get("event_type") or "").strip().lower()
     if event == "reply_received" or (row.source or "").lower() == "email_reply":
-        return [Event(row.created_at, "client", "email", "reply", row.contact_id, row.id, rep_id=row.created_by_id)]
+        return [Event(row.created_at, "client", "email", "reply", row.contact_id, row.id, rep_id=row.created_by_id, ack=_ack(row, meta))]
     if event == "manual_email_logged":
         sent = str(meta.get("email_status") or "").strip().lower() in MANUAL_LOG_SEND_STATUSES
         return [Event(row.created_at, "rep", "email", "email_sent", row.contact_id, row.id, rep_id=row.created_by_id)] if sent else []
@@ -84,7 +90,7 @@ def _email(row: Any) -> list[Event]:
         if recipients and all(is_ours(address) for address in recipients):
             return []  # between teammates
         return [Event(row.created_at, "rep", "email", "email_sent", row.contact_id, row.id, rep_id=row.created_by_id)]
-    return [Event(row.created_at, "client", "email", "reply", row.contact_id, row.id, rep_id=row.created_by_id, ack=asks.is_ack(getattr(row, "email_subject", None), getattr(row, "content", None), read=answer.stored(_meta(row))))]
+    return [Event(row.created_at, "client", "email", "reply", row.contact_id, row.id, rep_id=row.created_by_id, ack=_ack(row, meta))]
 
 
 def email_side(row: Any) -> Side | None:

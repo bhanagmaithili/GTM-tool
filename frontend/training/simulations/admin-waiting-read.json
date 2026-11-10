@@ -1,0 +1,29 @@
+{
+  "id": "admin-waiting-read",
+  "title": "Waiting on us in the Day review",
+  "personas": [
+    "admin"
+  ],
+  "feature": "deal_cycle",
+  "spec_sections": [
+    "10 Nov"
+  ],
+  "release": "v4.72-waitread",
+  "version": "v4.72-waitread",
+  "duration_min": 1,
+  "sandbox": "deal_keep_v1",
+  "routes": [
+    "/day-review"
+  ],
+  "summary": "The Day review and its morning email list a deal under Waiting on us only when what the client wrote needs an answer.",
+  "learned": [
+    "What the Waiting on us list means now"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "text": "The Day review page and its morning email use the same reading: a deal is under Waiting on us only when the client's latest email needs an answer or an action. Thank-yous and calendar notices do not put it there.",
+      "action": "next"
+    }
+  ]
+}

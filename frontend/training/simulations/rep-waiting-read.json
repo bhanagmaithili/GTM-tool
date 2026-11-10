@@ -1,0 +1,37 @@
+{
+  "id": "rep-waiting-read",
+  "title": "What puts a deal under Waiting on us",
+  "personas": [
+    "ae",
+    "sdr",
+    "partner"
+  ],
+  "feature": "deal_cycle",
+  "spec_sections": [
+    "10 Nov"
+  ],
+  "release": "v4.72-waitread",
+  "version": "v4.72-waitread",
+  "duration_min": 1,
+  "sandbox": "deal_keep_v1",
+  "routes": [
+    "/deals"
+  ],
+  "summary": "A deal says Waiting on us when what the client wrote needs an answer or an action from you, and not for a thank-you.",
+  "learned": [
+    "What makes a deal say Waiting on us",
+    "Why a thank-you no longer does"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "text": "Each email a client sends is read once for whether it needs an answer or an action from you: a question, a request, something they ask you to send or do.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "A thank-you, a \"looks good\" or a note with nothing needed no longer puts the deal under Waiting on us, however it arrived. A short note with a real ask still does.",
+      "action": "next"
+    }
+  ]
+}
