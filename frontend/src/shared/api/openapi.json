@@ -28684,6 +28684,177 @@
         "title": "MemberPresence",
         "type": "object"
       },
+      "MergeDealRef": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "stage"
+        ],
+        "title": "MergeDealRef",
+        "type": "object"
+      },
+      "MergeIn": {
+        "properties": {
+          "other_id": {
+            "format": "uuid",
+            "title": "Other Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "other_id"
+        ],
+        "title": "MergeIn",
+        "type": "object"
+      },
+      "MergePreview": {
+        "properties": {
+          "fills": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Fills",
+            "type": "array"
+          },
+          "moves": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Moves",
+            "type": "object"
+          },
+          "other": {
+            "$ref": "#/components/schemas/MergeDealRef"
+          },
+          "survivor": {
+            "$ref": "#/components/schemas/MergeDealRef"
+          },
+          "undo_days": {
+            "title": "Undo Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "survivor",
+          "other",
+          "moves",
+          "fills",
+          "undo_days"
+        ],
+        "title": "MergePreview",
+        "type": "object"
+      },
+      "MergeView": {
+        "properties": {
+          "can_undo": {
+            "title": "Can Undo",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "loser_id": {
+            "format": "uuid",
+            "title": "Loser Id",
+            "type": "string"
+          },
+          "merged_at": {
+            "format": "date-time",
+            "title": "Merged At",
+            "type": "string"
+          },
+          "merged_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Merged By"
+          },
+          "moved": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Moved",
+            "type": "object"
+          },
+          "other_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Other Name"
+          },
+          "survivor_id": {
+            "format": "uuid",
+            "title": "Survivor Id",
+            "type": "string"
+          },
+          "survivor_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Survivor Name"
+          },
+          "undo_until": {
+            "format": "date-time",
+            "title": "Undo Until",
+            "type": "string"
+          },
+          "undone_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Undone At"
+          }
+        },
+        "required": [
+          "id",
+          "survivor_id",
+          "loser_id",
+          "merged_at",
+          "undo_until",
+          "can_undo",
+          "moved"
+        ],
+        "title": "MergeView",
+        "type": "object"
+      },
       "MessageCheck": {
         "description": "How the words read, from the one check on everything that goes out.",
         "properties": {
@@ -62708,6 +62879,49 @@
         ]
       }
     },
+    "/api/v2/deals/merges/{merge_id}/undo": {
+      "post": {
+        "operationId": "undo_merge",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "merge_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Merge Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MergeView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Undo Merge",
+        "tags": [
+          "deals"
+        ]
+      }
+    },
     "/api/v2/deals/options": {
       "get": {
         "operationId": "get_deal_options",
@@ -63114,6 +63328,160 @@
           }
         },
         "summary": "Get Deal Meetings",
+        "tags": [
+          "deals"
+        ]
+      }
+    },
+    "/api/v2/deals/{deal_id}/merge": {
+      "post": {
+        "description": "Fold the other deal into this one (this deal survives).",
+        "operationId": "merge_deals",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Deal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MergeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MergeView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Merge Deals",
+        "tags": [
+          "deals"
+        ]
+      }
+    },
+    "/api/v2/deals/{deal_id}/merge-preview": {
+      "get": {
+        "operationId": "merge_preview",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Deal Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "other_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Other Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MergePreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Merge Preview",
+        "tags": [
+          "deals"
+        ]
+      }
+    },
+    "/api/v2/deals/{deal_id}/merges": {
+      "get": {
+        "operationId": "deal_merges",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Deal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MergeView"
+                  },
+                  "title": "Response Deal Merges",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Deal Merges",
         "tags": [
           "deals"
         ]
