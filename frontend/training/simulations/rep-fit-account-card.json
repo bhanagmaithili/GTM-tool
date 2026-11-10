@@ -1,0 +1,38 @@
+{
+  "id": "rep-fit-account-card",
+  "title": "One card for a Not a fit account",
+  "personas": [
+    "ae",
+    "sdr"
+  ],
+  "feature": "review_send",
+  "spec_sections": [
+    "10 Nov"
+  ],
+  "release": "v4.72-fit-card",
+  "version": "v4.72-fit-card",
+  "duration_min": 1,
+  "sandbox": "linkedin_verify_v1",
+  "routes": [
+    "/review-send"
+  ],
+  "summary": "A Not a fit account with a campaign of yours still running has one card, every day, until you pause or hold it.",
+  "learned": [
+    "What the account card replaces",
+    "How to clear it"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/review-send",
+      "target": "review-needs-you",
+      "text": "When an account is marked Not a fit but a campaign of yours is still running there, you now get one card for the account, under Not a fit, still running on Review & send and on My day. You no longer get a card for each person and each step.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "The card comes back every day until you decide. Press Pause account to stop every campaign there (or hold it if none is running). The card goes the moment you do, and Annie reviews the pause like any other.",
+      "action": "next"
+    }
+  ]
+}
