@@ -9,7 +9,7 @@ import anthropic
 from sqlalchemy import text
 
 from gtm.modules.dealcycle import emails
-from gtm.modules.engagement import answer, asks
+from gtm.modules.engagement import answer, asks, store
 from gtm.platform import ai
 from gtm.platform.types import utc_now_naive
 from tests.gtm.factories import add_activity, make_account, make_deal, make_user
@@ -137,11 +137,25 @@ async def test_the_tool_counts_what_it_would_read_without_changing_anything_then
     assert (await _metadata(db_session, theirs))["needs_answer"]["answer"] is False and (await _metadata(db_session, already))["needs_answer"]["answer"] is True
 
 
-def test_a_few_words_with_no_ask_are_never_a_request_whatever_the_read_said():
-    """Leadoo, 10 Nov: the read said "needs an answer" for 'Looks good, thank you! Helen', under a subject that says "3 quick questions"."""
-    thanks = "Looks good, thank you!\r\n\r\nHelen\r\n\r\nOn Fri, 6 Nov 2026 at 12:26, Sandeep Sinha <sandeep@beacon.li> wrote:\r\n\r\n> What I heard today:\r\n> 3 quick questions: can you confirm the walkthrough?"
-    assert asks.is_ack("Re: Beacon + Leadoo | Fri, Nov 6 and 3 quick questions", thanks, read=True) is True
-    assert asks.is_ack("Re: x", "Can you send it?", read=True) is False                       # a real ask the read confirmed
-    assert asks.is_ack("Re: x", "Sounds good, we will get back to you by Friday with our list", read=True) is False   # longer than a few words: the read decides
-    assert asks.is_ack("Re: x", "Quick one?", read=True) is False                             # a question mark is an ask
-    assert asks.is_ack("Re: x", None, read=True) is False                                      # no text to check: the read stands
+async def test_rereading_replaces_a_stored_answer_for_the_email_that_leaves_a_deal_waiting(db_session):
+    """Leadoo, 10 Nov: a thank-you read as 'needs an answer' under a subject about questions; read again with the fixed prompt, the stored answer is replaced."""
+    from gtm.tools import read_client_emails
+
+    deal = await _deal(db_session)
+    ours = await add_activity(db_session, type="email", source="personal_email_sync", deal_id=deal, email_from="ada@beacon.li", email_to="helen@leadoo.example", email_subject="Recap", content="Here is the recap.", created_at=NOW - timedelta(days=4), metadata={})
+    thanks = await add_activity(db_session, type="email", source="personal_email_sync", deal_id=deal, email_from="helen@leadoo.example", email_to="ada@beacon.li", email_subject="Re: Recap and 3 quick questions", content="Looks good, thank you!\r\n\r\nHelen", created_at=NOW - timedelta(days=3), metadata={"event_type": "reply_received", "needs_answer": {"v": 1, "answer": True}})
+    del ours
+    assert (await read_client_emails.waiting(db_session, NOW)) == [thanks]  # the stored yes leaves the deal waiting
+    asked: list[str] = []
+
+    async def now_no(session, subject, body, **_):
+        asked.append(body)
+        return False
+
+    await emails.on_email(db_session, thanks, NOW, read=now_no)
+    assert asked == [] and (await _metadata(db_session, thanks))["needs_answer"]["answer"] is True  # a stored answer is not asked again...
+    await emails.on_email(db_session, thanks, NOW, read=now_no, reread=True)
+    assert asked == ["Looks good, thank you!\r\n\r\nHelen"] and (await _metadata(db_session, thanks))["needs_answer"]["answer"] is False  # ...unless it is read again on purpose
+    store._DEALS.clear()  # the board's cache is keyed by the rows' transaction ids, which don't change inside one test transaction; in production the update changes them
+    assert (await read_client_emails.waiting(db_session, NOW)) == []  # the deal is no longer waiting
+

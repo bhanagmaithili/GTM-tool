@@ -72,6 +72,7 @@ class Summary:
     weeks: list[Week] = field(default_factory=list)
     channels: dict[str, tuple[int, int]] = field(default_factory=dict)
     engaged_people: set[uuid.UUID] = field(default_factory=set)
+    last_asking: Event | None = None  # the client's newest message that waits on an answer (what "waiting on us" is judged by)
 
     @property
     def label(self) -> str:
@@ -120,6 +121,7 @@ def summarize(events: list[Event], *, now: datetime, thresholds: Thresholds, upc
     state, reason = _state(last_rep, last_client, since_reply, nxt, now, thresholds, last_asking)
 
     summary = Summary(state, reason, last_rep, last_client, since_reply, nxt)
+    summary.last_asking = last_asking
     month, quarter = now - MONTH, now - QUARTER
     summary.rep_30d = sum(1 for e in rep if e.at >= month)
     summary.client_30d = sum(1 for e in client if e.at >= month)

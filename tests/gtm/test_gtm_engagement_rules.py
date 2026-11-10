@@ -278,10 +278,12 @@ def test_a_thank_you_filed_as_a_reply_is_read_like_any_other_client_email():
         assert _state_of(ours, read) == "waiting_on_us", filed   # the model's read decides here too
 
 
-def test_the_leadoo_thank_you_with_a_stored_yes_is_still_not_waiting_on_us():
-    """The real shape (10 Nov): filed as a reply, a model read of True stored on it, a quoted thread whose subject talks of questions."""
+def test_the_leadoo_thank_you_is_not_waiting_once_it_is_read_as_needing_nothing_in_its_real_shape():
+    """The real shape (10 Nov): filed as a reply, a quoted thread whose subject talks of questions."""
     ours = row("email", days=3, email_from="rep@beacon.li", email_to="ana@acme.com")
     quoted = "Looks good, thank you!\r\n\r\nHelen\r\n\r\nOn Fri, 6 Nov 2026 at 12:26, Sam <sam@beacon.li> wrote:\r\n\r\n> 3 quick questions"
-    thanks = row("email", days=2.9, email_from="ana@acme.com", email_to="rep@beacon.li", email_subject="Re: Recap and 3 quick questions", content=quoted,
-                 metadata={"event_type": "reply_received", "needs_answer": {"v": 1, "answer": True}})
-    assert _state_of(ours, thanks) != "waiting_on_us"
+    kwargs = dict(days=2.9, email_from="ana@acme.com", email_to="rep@beacon.li", email_subject="Re: Recap and 3 quick questions", content=quoted)
+    assert _state_of(ours, row("email", metadata={"event_type": "reply_received", "needs_answer": {"v": 1, "answer": False}}, **kwargs)) != "waiting_on_us"
+    assert _state_of(ours, row("email", metadata={"event_type": "reply_received"}, **kwargs)) != "waiting_on_us"  # not read: the plain reading
+    assert _state_of(ours, row("email", metadata={"event_type": "reply_received", "needs_answer": {"v": 1, "answer": True}}, **kwargs)) == "waiting_on_us"  # a read of yes still counts
+

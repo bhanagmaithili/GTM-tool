@@ -131,10 +131,10 @@ async def _answered(session: AsyncSession, row: Any, side: str, now: datetime, a
     return [Cleared("answered", str(row.deal_id), reminder.label)]
 
 
-async def _note_needs_answer(session: AsyncSession, row: Any, now: datetime, read: Read) -> None:
+async def _note_needs_answer(session: AsyncSession, row: Any, now: datetime, read: Read, *, reread: bool = False) -> None:
     """A client's email is read once for whether it needs an answer from us, and the answer kept on it (gtm.modules.engagement.answer).
     Not read again, and nothing is kept when it can't be read: the engagement rule then uses its plain-text reading."""
-    if answer.stored(row.metadata) is not None:
+    if answer.stored(row.metadata) is not None and not reread:
         return
     needed = await read(session, row.email_subject, row.content)
     if needed is None:
@@ -142,7 +142,7 @@ async def _note_needs_answer(session: AsyncSession, row: Any, now: datetime, rea
     await session.execute(update(activities).where(activities.c.id == row.id).values(metadata=func.coalesce(activities.c.metadata, cast({}, JSONB)).op("||")(cast(answer.record(needed, now), JSONB))))
 
 
-async def on_email(session: AsyncSession, activity_id: uuid.UUID, now: datetime, *, check: Check = kept.check, apply: bool = True, read: Read = answer.read) -> list[Cleared]:
+async def on_email(session: AsyncSession, activity_id: uuid.UUID, now: datetime, *, check: Check = kept.check, apply: bool = True, read: Read = answer.read, reread: bool = False) -> list[Cleared]:
     """What this email completes on its deal, cleared (or, without ``apply``, only found). The caller commits."""
     row = (await session.execute(select(activities).where(activities.c.id == activity_id))).one_or_none()
     if row is None or row.deal_id is None or (row.type or "").lower() != "email":
@@ -155,5 +155,5 @@ async def on_email(session: AsyncSession, activity_id: uuid.UUID, now: datetime,
     if row.id in await privacy.mapped_emails(session, [row.id]):
         out += await _commitments(session, row, side, now, check, apply)
         if side == "client" and apply:
-            await _note_needs_answer(session, row, now, read)
+            await _note_needs_answer(session, row, now, read, reread=reread)
     return out + await _answered(session, row, side, now, apply)

@@ -11,6 +11,11 @@ the answers on the emails: it writes, so it waits for Rakesh's own word.
     python -m gtm.tools.read_client_emails              # the count and the cost, changing nothing
     python -m gtm.tools.read_client_emails --apply      # read them and keep the answers
     python -m gtm.tools.read_client_emails --days 7
+    python -m gtm.tools.read_client_emails --reread-waiting          # the count and the cost of re-reading
+    python -m gtm.tools.read_client_emails --reread-waiting --apply  # re-read the emails that leave deals "waiting on us" and keep the new answers
+
+--reread-waiting is for after the prompt changed (10 Nov, Leadoo): the one email that leaves each deal "waiting on us" is read again and
+its stored answer replaced. A handful of emails, a fraction of a cent.
 """
 from __future__ import annotations
 
@@ -51,9 +56,33 @@ def estimate(count: int) -> float:
     return count * (TOKENS_IN * price[0] + TOKENS_OUT * price[1]) / 1_000_000
 
 
-async def main(apply: bool, days: int) -> None:
+async def waiting(session: AsyncSession, now: datetime) -> list:
+    """The email that leaves each open deal "waiting on us": the client's newest message that needs an answer, by the engagement rule."""
+    from gtm.modules.dealcycle.vocabulary import CLOSED
+    from gtm.modules.deals.models import DealRecord
+    from gtm.modules.engagement import service
+
+    ids = list((await session.scalars(select(DealRecord.id).where(DealRecord.deleted_at.is_(None), DealRecord.pipeline_type == "deal", DealRecord.stage.not_in(CLOSED)))).all())
+    board = await service.board(session, ids, now)
+    return [summary.last_asking.activity_id for summary, _ in board.values() if summary.state == "waiting_on_us" and summary.last_asking and summary.last_asking.activity_id]
+
+
+async def main(apply: bool, days: int, reread_waiting: bool = False) -> None:
     async with get_session_factory()() as session:
         now = utc_now_naive()
+        if reread_waiting:
+            found = await waiting(session, now)
+            print(f"{len(found)} emails leave deals 'waiting on us': about ${estimate(len(found)):.5f} to read them again ({get_settings().meddpicc_read_model}).")
+            if apply:
+                for activity_id in found:
+                    await emails.on_email(session, activity_id, now, read=answer.read, reread=True)
+                await session.commit()
+                print("Read again; the new answers replace the stored ones. Any that couldn't be read keep what they had.")
+            else:
+                await session.rollback()
+                print("Dry run: nothing changed. --apply re-reads them.")
+            await get_engine().dispose()
+            return
         rows = await unread(session, now, days)
         print(f"{len(rows)} client emails of the last {days} days have no read yet: about ${estimate(len(rows)):.4f} to read them ({get_settings().meddpicc_read_model}).")
         if apply:
@@ -71,5 +100,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--apply", action="store_true", help="Read them and keep the answers. Without it, only the count and the cost.")
     parser.add_argument("--days", type=int, default=DAYS)
+    parser.add_argument("--reread-waiting", action="store_true", help="Read again the email that leaves each deal waiting on us, replacing its stored answer.")
     arguments = parser.parse_args()
-    asyncio.run(main(arguments.apply, arguments.days))
+    asyncio.run(main(arguments.apply, arguments.days, arguments.reread_waiting))
