@@ -11,7 +11,7 @@ describe("a step's delivery status in words", () => {
   });
 
   it("says why a LinkedIn step is waiting", () => {
-    expect(deliveryLine({ state: "queued", channel: "linkedin_connect" }, now)).toBe("Waiting for Watchtower.");
+    expect(deliveryLine({ state: "queued", channel: "linkedin_connect" }, now)).toBe("Send it on LinkedIn yourself, then press Mark sent. Watchtower checks that it went.");
     expect(deliveryLine({ state: "queued", channel: "linkedin_connect", reason: "Today's LinkedIn limit is used up. Goes tomorrow." }, now)).toContain("limit is used up");
   });
 

@@ -267,7 +267,7 @@ export default function ReviewSendPage() {
             <Section id="review-approved-section" title="Approved" count={data.approved.length} hint="They can be cancelled until they go." tour="review-approved">
               {data.approved.map((card) => row(card))}
             </Section>
-            <Section id="review-watchtower-section" title="Waiting for Watchtower" count={data.waiting_for_watchtower?.length ?? 0} hint="They go from your LinkedIn while your tab is open." tour="review-watchtower" action={<SendBackAll count={data.waiting_for_watchtower?.length ?? 0} />}>
+            <Section id="review-watchtower-section" title="To send on LinkedIn" count={data.waiting_for_watchtower?.length ?? 0} hint="Open each one on LinkedIn and send it yourself, then press Mark sent. Watchtower checks that it went." tour="review-watchtower" action={<SendBackAll count={data.waiting_for_watchtower?.length ?? 0} />}>
               {data.waiting_for_watchtower?.map((card) => row(card))}
             </Section>
             <Section id="review-upcoming-section" title="Upcoming" count={data.upcoming.length}>

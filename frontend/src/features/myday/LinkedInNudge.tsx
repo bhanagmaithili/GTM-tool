@@ -44,7 +44,7 @@ export function LinkedInNudge() {
         <p className="font-medium text-fg">
           Open LinkedIn to send {count} approved {count === 1 ? "step" : "steps"}
         </p>
-        <p className="mt-0.5 text-fg-muted">Watchtower sends them while your LinkedIn tab is open and "Send approved LinkedIn steps" is on.</p>
+        <p className="mt-0.5 text-fg-muted">Send each one yourself (Open link), then press Mark sent. Watchtower, running in Chrome, checks that it went.</p>
       </div>
       <Button asChild size="sm">
         <a href="https://www.linkedin.com/feed/" target="_blank" rel="noreferrer">

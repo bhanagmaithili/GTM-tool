@@ -12,6 +12,7 @@ from gtm.modules.accounts import gone
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.linkedin_send import states as linkedin_states
 from gtm.modules.linkedin_send.models import LinkedInSendItemRecord
+from gtm.modules.linkedin_send.vocabulary import current_note
 from gtm.modules.outreach import delivery, fit_accounts, fit_hold, inbox_limits
 from gtm.modules.outreach.catchup import GO_LIVE
 from gtm.modules.outreach.delivery_schemas import ContactDeliveries, Deliveries, DeliveryCounts, DeliveryItem, EmailLine, StepAttempt, StepDelivery
@@ -71,7 +72,7 @@ def _reason(draft: OutreachDraftRecord, state: str) -> str | None:
     stored = fit_hold.current(draft.reason_text)
     if draft.reason_code in SEND_NOW_CODES and draft.send_now_at is None and state not in (delivery.SENT, delivery.DONE_BY_HAND):
         stored = None
-    return stored or (draft.send_note if state in (delivery.QUEUED, delivery.RETRYING) else None) or (draft.error if state == delivery.NEEDS_YOU else None)
+    return stored or (current_note(draft.send_note) if state in (delivery.QUEUED, delivery.RETRYING) else None) or (draft.error if state == delivery.NEEDS_YOU else None)
 
 
 def _when(draft: OutreachDraftRecord, item: LinkedInSendItemRecord | None, state: str) -> datetime | None:

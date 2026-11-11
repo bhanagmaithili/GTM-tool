@@ -43,14 +43,27 @@ RETRY_AFTER = timedelta(minutes=30)
 # Versions before this missed Connect links on LinkedIn's new profile page, so their "not connected" can't be believed (spec 40.2).
 CONNECT_FIXED_IN = "0.3.3"
 
-WAITING_NOTE = "Waiting for Watchtower to send it from your LinkedIn."
+# Watchtower 0.3.9 and later reads the rep's own LinkedIn and no longer sends (Rakesh, 5 Nov): the rep sends by hand, presses Mark sent, Watchtower checks.
+WAITING_NOTE = "Send this on LinkedIn yourself: Open link, send it, then press Mark sent. Watchtower checks that it went."
 # Interim Mark sent on a connection request (3 Nov 2026): Watchtower checks LinkedIn before the step counts as done.
-MARKED_NOTE = "Watchtower will check LinkedIn. If your invitation is already there, the step is marked done. If it isn't, Watchtower sends this note now."
+MARKED_NOTE = "Watchtower will check LinkedIn for your invitation. If it is there, the step is marked done."
 CONFIRMED_EARLIER = "Sent on LinkedIn by the rep earlier, confirmed by Watchtower"
 NOT_FOUND_NOTE = "Marked sent, but Watchtower found no invitation and sent it now"
 # In the activity's metadata as "marked": what Watchtower found for a step the rep marked sent.
 CONFIRMED_VIA, NOT_FOUND_VIA = "confirmed_earlier", "not_found_sent_now"
-NOT_SENT_NOTE = "Not sent yet: Watchtower hasn't sent this in 3 working days. Approve it again, or skip it."
-NO_PROFILE_NOTE = "They have no LinkedIn profile on file, so Watchtower can't send this. Send it by hand, or skip it."
+NOT_SENT_NOTE = "Not marked sent in 3 working days. Send it on LinkedIn and press Mark sent, or skip it."
+NO_PROFILE_NOTE = "They have no LinkedIn profile on file. Send it by hand, or skip it."
+# Notes stored on steps before the wording changed: the card shows today's words for them.
+OLD_NOTES = {
+    "Waiting for Watchtower to send it from your LinkedIn.": WAITING_NOTE,
+    "Watchtower will check LinkedIn. If your invitation is already there, the step is marked done. If it isn't, Watchtower sends this note now.": MARKED_NOTE,
+    "Not sent yet: Watchtower hasn't sent this in 3 working days. Approve it again, or skip it.": NOT_SENT_NOTE,
+    "They have no LinkedIn profile on file, so Watchtower can't send this. Send it by hand, or skip it.": NO_PROFILE_NOTE,
+}
 BLOCKED_NOTE = "Not queued: outside production, Watchtower only sends to listed test addresses."
 RETRIED_NOTE = "Retried after a Watchtower fix."
+
+
+def current_note(note: str | None) -> str | None:
+    """A stored send note in today's words: the old ones describe Watchtower sending, which it no longer does."""
+    return OLD_NOTES.get(note, note) if note else note

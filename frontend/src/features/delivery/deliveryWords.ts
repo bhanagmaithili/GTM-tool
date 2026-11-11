@@ -30,7 +30,7 @@ export function deliveryLine({ state, channel, reason, at, next_attempt_at: next
     case "retrying":
       return `Didn't go: ${reason ?? "it'll be tried again."}${next ? ` Trying again at ${clockTime(next, now)} (attempt ${Math.min(attempt + 1, most)} of ${most}).` : ""}`;
     case "queued":
-      if (isLinkedIn(channel)) return `Waiting for Watchtower${reason ? `: ${reason}` : "."}`;
+      if (isLinkedIn(channel)) return reason ?? "Send it on LinkedIn yourself, then press Mark sent. Watchtower checks that it went.";
       return at ? `${goesOut(at, now)}.${after}` : (reason ?? "Finding it a slot.");
     case "sending":
       return isLinkedIn(channel) ? "Sending from your LinkedIn now" : "Sending now";
