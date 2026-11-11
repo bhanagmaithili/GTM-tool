@@ -266,3 +266,17 @@ async def test_the_plan_says_what_decides_whether_studio_is_asked_and_the_listed
     assert any("listed by Rakesh (--phone-for-listed): 1 people" in line for line in with_option)
     without = tool.summary(await tool.plan(db_session, entries, NOW), 25, await providers.load_settings(db_session))
     assert any("NOT asked: 1 people" in line for line in without)
+
+
+async def test_apollo_only_asks_studio_for_nothing_and_leaves_apollo_every_field_at_the_same_worst_case(db_session):
+    found = await people(db_session)
+    entries = [tool.Entry(found["vp_phone"], ["phone"]), tool.Entry(found["junior_linkedin"], ["LinkedIn"]), tool.Entry(found["complete"], ["phone"])]
+    normal = {row.entry.contact_id: row for row in await tool.plan(db_session, entries, NOW)}
+    only = {row.entry.contact_id: row for row in await tool.plan(db_session, entries, NOW, apollo_only=True)}
+    for contact_id, row in only.items():
+        assert row.studio == [] and row.records == 0 and row.verdict == normal[contact_id].verdict
+        assert (row.wanted, row.apollo, row.credits) == (normal[contact_id].wanted, normal[contact_id].apollo, normal[contact_id].credits)
+    vp = only[found["vp_phone"]]
+    assert vp.no_studio_phone is True and vp.credits == 6  # a phone goes to Apollo alone: it is all Apollo's, at its usual 5 credits (+1 email)
+    lines = tool.summary(list(only.values()), 25, await providers.load_settings(db_session))
+    assert any("0 go to MoltSets first" in line for line in lines)

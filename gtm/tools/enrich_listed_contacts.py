@@ -80,7 +80,7 @@ class Row:
 # --- the plan ---------------------------------------------------------------------------------------------------------------
 
 
-async def plan(session: Any, entries: list[Entry], now: datetime, *, phone_for_listed: bool = False, phone_budget: int | None = None) -> list[Row]:
+async def plan(session: Any, entries: list[Entry], now: datetime, *, phone_for_listed: bool = False, phone_budget: int | None = None, apollo_only: bool = False) -> list[Row]:
     """What each person would be asked for, of whom, and the most it could cost. Reads only."""
     settings = await providers.load_settings(session)
     serve = await providers.availability(session, now)
@@ -117,6 +117,8 @@ async def plan(session: Any, entries: list[Entry], now: datetime, *, phone_for_l
             out.append(row)
             continue
         row.studio = [field_ for field_ in row.wanted if providers.moltsets_first(settings.order, field_) and serve[field_]]
+        if apollo_only:
+            row.studio = []  # Studio isn't asked at all (--apollo-only): Apollo has every field alone
         if "phone" in row.studio and phone_budget is not None:
             # MoltSets can serve only as many phones as it has tokens above the floor: the first ones go to it, the rest to Apollo alone.
             if phones_to_studio >= phone_budget:
@@ -248,7 +250,7 @@ async def _ask_apollo_directly(rows: list[Row], user_id: uuid.UUID, number: int,
         await asyncio.sleep(0.5)
 
 
-async def apply(path: str, *, size: int, ceiling: int, started_by: str, journal: str | None, phone_for_listed: bool = False) -> int:
+async def apply(path: str, *, size: int, ceiling: int, started_by: str, journal: str | None, phone_for_listed: bool = False, apollo_only: bool = False) -> int:
     entries = read_list(path)
     async with get_session_factory()() as session:
         user = await session.scalar(select(UserRecord).where(func.lower(UserRecord.email) == started_by.lower()))
@@ -258,12 +260,12 @@ async def apply(path: str, *, size: int, ceiling: int, started_by: str, journal:
         if not settings.apollo_fill_on:
             raise SystemExit("The Apollo switch is off: turn on 'Apollo fills after Studio runs' on the Contact data providers card first.")
         slot = await queueing.usable_slot(session)
-        if slot is None:
+        if slot is None and not apollo_only:
             raise SystemExit("The prospecting slot isn't ready (switched off or no webhook).")
-        rows = await plan(session, entries, utc_now_naive(), phone_for_listed=phone_for_listed, phone_budget=await phone_budget(session, utc_now_naive()))
+        rows = await plan(session, entries, utc_now_naive(), phone_for_listed=phone_for_listed, phone_budget=await phone_budget(session, utc_now_naive()), apollo_only=apollo_only)
         todo = chunks(rows, size)
         _journal(journal, {"event": "availability", "lines": await availability_lines(session, utc_now_naive())})
-        _journal(journal, {"event": "start", "list": path, "people": len(entries), "batches": len(todo), "ceiling": ceiling, "by": started_by, "phone_for_listed": phone_for_listed})
+        _journal(journal, {"event": "start", "list": path, "people": len(entries), "batches": len(todo), "ceiling": ceiling, "by": started_by, "phone_for_listed": phone_for_listed, "apollo_only": apollo_only})
         started = utc_now_naive()
         everyone = [row.entry.contact_id for row in rows]
         state = await session.get(MigrationSettingsRecord, 1)
@@ -289,7 +291,7 @@ async def apply(path: str, *, size: int, ceiling: int, started_by: str, journal:
         # The snapshot is old: look at each person again now, and ask only those who still need something.
         async with get_session_factory()() as session:
             # MoltSets' phone tokens are counted again before every batch (the last batch's run reported its count): phones go to it while tokens stay above the floor, and to Apollo alone after.
-            again = await plan(session, [row.entry for row in batch], utc_now_naive(), phone_for_listed=phone_for_listed, phone_budget=await phone_budget(session, utc_now_naive()))
+            again = await plan(session, [row.entry for row in batch], utc_now_naive(), phone_for_listed=phone_for_listed, phone_budget=await phone_budget(session, utc_now_naive()), apollo_only=apollo_only)
             batch = [row for row in again if row.verdict == "asked"]
             if not batch:
                 _journal(journal, {"event": "skipped", "batch": number, "why": "everyone in it was filled or changed since the snapshot"})
@@ -351,11 +353,11 @@ async def apply(path: str, *, size: int, ceiling: int, started_by: str, journal:
     return 0
 
 
-async def show(path: str, size: int, plan_csv: str | None, phone_for_listed: bool = False) -> None:
+async def show(path: str, size: int, plan_csv: str | None, phone_for_listed: bool = False, apollo_only: bool = False) -> None:
     entries = read_list(path)
     async with get_session_factory()() as session:
         now = utc_now_naive()
-        rows = await plan(session, entries, now, phone_for_listed=phone_for_listed, phone_budget=await phone_budget(session, now))
+        rows = await plan(session, entries, now, phone_for_listed=phone_for_listed, phone_budget=await phone_budget(session, now), apollo_only=apollo_only)
         settings = await providers.load_settings(session)
         switch = settings.apollo_fill_on
         header = await availability_lines(session, now)
@@ -369,7 +371,7 @@ async def show(path: str, size: int, plan_csv: str | None, phone_for_listed: boo
 
 
 async def _apply_and_close(args: Any) -> int:
-    code = await apply(args.list, size=args.batch, ceiling=args.ceiling, started_by=args.started_by, journal=args.journal, phone_for_listed=args.phone_for_listed)
+    code = await apply(args.list, size=args.batch, ceiling=args.ceiling, started_by=args.started_by, journal=args.journal, phone_for_listed=args.phone_for_listed, apollo_only=args.apollo_only)
     await get_engine().dispose()
     return code
 
@@ -384,12 +386,13 @@ def main() -> None:
     parser.add_argument("--journal", default=None)
     parser.add_argument("--plan-csv", default=None)
     parser.add_argument("--phone-for-listed", action="store_true", help="Ask for a phone for a listed person whose call step needs one even below Director (Rakesh, 10 Nov). Off otherwise; it applies to nothing but this list.")
+    parser.add_argument("--apollo-only", action="store_true", help="Don't ask Studio at all (its Enricher is down): Apollo is asked directly for everything it may fill, with the same identity check, spend rows, journal and ceiling.")
     args = parser.parse_args()
     if args.apply:
         if not args.started_by:
             raise SystemExit("--apply needs --started-by EMAIL")
         raise SystemExit(asyncio.run(_apply_and_close(args)))
-    asyncio.run(show(args.list, args.batch, args.plan_csv, args.phone_for_listed))
+    asyncio.run(show(args.list, args.batch, args.plan_csv, args.phone_for_listed, args.apollo_only))
 
 
 if __name__ == "__main__":
