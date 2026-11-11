@@ -29,7 +29,7 @@ def upgrade() -> None:
     op.get_bind().execute(
         sa.text(
             "INSERT INTO release (id, version, released_at, title, notes_by_persona, simulation_ids, simulation_personas, required) "
-            "VALUES (:id, :version, :at, 'A campaign's People tab loads a page at a time', CAST(:notes AS jsonb), CAST(:ids AS jsonb), CAST(:personas AS jsonb), false) ON CONFLICT DO NOTHING"
+            "VALUES (:id, :version, :at, 'The People tab on a campaign loads a page at a time', CAST(:notes AS jsonb), CAST(:ids AS jsonb), CAST(:personas AS jsonb), false) ON CONFLICT DO NOTHING"
         ),
         {"id": uuid.uuid4(), "version": VERSION, "at": datetime(2026, 11, 12), "notes": json.dumps(_NOTES), "ids": json.dumps(list(_SIMULATIONS)), "personas": json.dumps(_SIMULATIONS)},
     )

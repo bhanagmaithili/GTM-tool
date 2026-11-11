@@ -192,7 +192,7 @@ export function PeopleTab({ detail, onEnroll }: { detail: SequenceDetail; onEnro
           />
         }
       />
-      {people.data && people.data.total > PAGE_SIZE ? <Pagination total={people.data.total} limit={PAGE_SIZE} offset={offset} onOffsetChange={setOffset} /> : null}
+      {people.data && (people.data.total ?? 0) > PAGE_SIZE ? <Pagination total={people.data.total ?? 0} limit={PAGE_SIZE} offset={offset} onOffsetChange={setOffset} /> : null}
     </div>
   );
 }
