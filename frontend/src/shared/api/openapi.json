@@ -21664,6 +21664,11 @@
             "title": "Title",
             "type": "string"
           },
+          "vague": {
+            "default": false,
+            "title": "Vague",
+            "type": "boolean"
+          },
           "who": {
             "anyOf": [
               {
@@ -21726,6 +21731,11 @@
             },
             "title": "Signals",
             "type": "array"
+          },
+          "top_reasons": {
+            "default": "",
+            "title": "Top Reasons",
+            "type": "string"
           }
         },
         "required": [
@@ -31573,6 +31583,11 @@
           "person_id": {
             "format": "uuid",
             "title": "Person Id",
+            "type": "string"
+          },
+          "reasons": {
+            "default": "",
+            "title": "Reasons",
             "type": "string"
           }
         },

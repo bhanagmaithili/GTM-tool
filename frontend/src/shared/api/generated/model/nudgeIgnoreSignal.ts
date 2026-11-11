@@ -14,4 +14,5 @@ export interface NudgeIgnoreSignal {
   made_30: number;
   person: string;
   person_id: string;
+  reasons?: string;
 }

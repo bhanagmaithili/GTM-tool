@@ -6,6 +6,7 @@ the auto-clear never counts)."""
 from __future__ import annotations
 
 import uuid
+from collections import Counter
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -23,6 +24,21 @@ from gtm.platform.identity import UserRecord
 from gtm.platform.types import UtcDatetime
 
 SHOWN = 200
+KNOWN = ("Already handled outside the CRM", "Not relevant", "Deal is dead", "Wrong owner")  # the dialog's short list; anything else is "Other"
+VAGUE = 10  # an Other reason with fewer characters than this is flagged
+
+
+def _top(tally: "Counter[str]", n: int = 4) -> str:
+    return ", ".join(f"{why} {count}" for why, count in tally.most_common(n))
+
+
+def category(reason: str) -> str:
+    head = reason.split(":", 1)[0].strip()
+    return head if head in KNOWN else "Other"
+
+
+def is_vague(reason: str) -> bool:
+    return category(reason) == "Other" and len(reason.strip()) < VAGUE
 IGNORED, RESTORED = "nudge_ignored", "nudge_restored"
 
 
@@ -37,6 +53,7 @@ class IgnoredNudge(BaseModel):
     at: UtcDatetime
     reason: str
     can_restore: bool
+    vague: bool = False  # an Other reason of only a few characters
 
 
 class NudgeIgnoreSignal(BaseModel):
@@ -47,12 +64,14 @@ class NudgeIgnoreSignal(BaseModel):
     last_7: int
     last_30: int
     made_30: int
+    reasons: str = ""  # their most used reasons, e.g. "Not relevant 9, Other 3"
 
 
 class IgnoredNudgesPage(BaseModel):
     items: list[IgnoredNudge]
     signals: list[NudgeIgnoreSignal]
     people: list[dict[str, Any]]
+    top_reasons: str = ""  # everyone's most used reasons in the last 30 days (admins)
 
 
 async def audit(session: AsyncSession, deal_id: uuid.UUID, kind: str, actor: Actor, text: str, now: datetime, card_id: uuid.UUID) -> None:
@@ -79,27 +98,32 @@ async def listing(session: AsyncSession, actor: Actor, person: uuid.UUID | None,
     rows = await _page(session, actor, person)
     ids = {row.ignored_by_id for row, _, _ in rows if row.ignored_by_id}
     signals: list[NudgeIgnoreSignal] = []
+    used: dict[uuid.UUID, Counter[str]] = {}
     if actor.is_admin:
         since7, since30 = now - timedelta(days=7), now - timedelta(days=30)
         counts: dict[uuid.UUID, list[int]] = {}
         for model in (_d, _doc):
-            for who, at in (await session.execute(select(model.ignored_by_id, model.ignored_at).where(model.ignored_at >= since30, model.ignored_by_id.is_not(None)))).all():
+            for who, at, why in (await session.execute(select(model.ignored_by_id, model.ignored_at, model.ignore_reason).where(model.ignored_at >= since30, model.ignored_by_id.is_not(None)))).all():
                 got = counts.setdefault(who, [0, 0, 0])
                 got[1] += 1
                 got[0] += at >= since7
+                used.setdefault(who, Counter())[category(why or "")] += 1
         made: dict[uuid.UUID, int] = {}
         for model, column in ((_d, _d.sender_id), (_doc, _doc.owner_id)):
             for who, n in (await session.execute(select(column, func.count()).where(model.created_at >= since30, column.is_not(None)).group_by(column))).all():
                 made[who] = made.get(who, 0) + n
         ids |= set(counts)
         names_for = dict((await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_(ids)))).tuples().all()) if ids else {}
-        signals = sorted((NudgeIgnoreSignal(person_id=who, person=names_for.get(who, "Former teammate"), last_7=n[0], last_30=n[1], made_30=max(made.get(who, 0), n[1])) for who, n in counts.items()), key=lambda s: -s.last_30)
+        signals = sorted((NudgeIgnoreSignal(person_id=who, person=names_for.get(who, "Former teammate"), last_7=n[0], last_30=n[1], made_30=max(made.get(who, 0), n[1]), reasons=_top(used[who])) for who, n in counts.items()), key=lambda s: -s.last_30)
     names = dict((await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_(ids)))).tuples().all()) if ids else {}
+    overall: Counter[str] = Counter()
+    for tally in used.values():
+        overall.update(tally)
     items = [
-        IgnoredNudge(id=row.id, kind="draft" if is_draft else "document", deal_id=deal.id, deal=deal.name, title=_title(row, is_draft), who_id=row.ignored_by_id, who=names.get(row.ignored_by_id), at=row.ignored_at, reason=row.ignore_reason or "", can_restore=row.status in (SKIPPED, DOC_SKIPPED))
+        IgnoredNudge(id=row.id, kind="draft" if is_draft else "document", deal_id=deal.id, deal=deal.name, title=_title(row, is_draft), who_id=row.ignored_by_id, who=names.get(row.ignored_by_id), at=row.ignored_at, reason=row.ignore_reason or "", can_restore=row.status in (SKIPPED, DOC_SKIPPED), vague=is_vague(row.ignore_reason or ""))
         for row, is_draft, deal in rows
     ]  # fmt: skip
-    return IgnoredNudgesPage(items=items, signals=signals, people=[{"id": str(who), "name": names.get(who, "Former teammate")} for who in ids] if actor.is_admin else [])
+    return IgnoredNudgesPage(items=items, signals=signals, people=[{"id": str(who), "name": names.get(who, "Former teammate")} for who in ids] if actor.is_admin else [], top_reasons=_top(overall))
 
 
 async def restore(session: AsyncSession, actor: Actor, kind: str, card_id: uuid.UUID, now: datetime) -> None:

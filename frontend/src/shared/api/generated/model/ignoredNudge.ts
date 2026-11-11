@@ -16,6 +16,7 @@ export interface IgnoredNudge {
   kind: string;
   reason: string;
   title: string;
+  vague?: boolean;
   who: IgnoredNudgeWho;
   who_id: IgnoredNudgeWhoId;
 }

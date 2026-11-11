@@ -12,4 +12,5 @@ export interface IgnoredNudgesPage {
   items: IgnoredNudge[];
   people: IgnoredNudgesPagePeopleItem[];
   signals: NudgeIgnoreSignal[];
+  top_reasons?: string;
 }

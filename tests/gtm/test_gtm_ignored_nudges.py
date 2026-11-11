@@ -79,3 +79,15 @@ async def test_a_plain_re_trigger_does_not_bring_an_ignored_card_back_and_a_rest
         await ignored.restore(db_session, ae, "draft", (await _draft(db_session, deal, ae.user_id)).id, NOW)  # an open one has no ignore to undo
     await ignored.restore(db_session, ae, "draft", row.id, NOW + timedelta(hours=3))  # restoring the ignored one is the way back
     assert row.status == DRAFT
+
+
+async def test_admins_see_the_most_used_reasons_and_a_short_other_reason_is_flagged(db_session):
+    ae, _, _, deal = await scene(db_session)
+    admin = await _admin(db_session)
+    for why in ("Not relevant", "Not relevant: they asked us to wait", "Deal is dead", "n/a", "They went with a competitor last week"):
+        row = await _draft(db_session, deal, ae.user_id)
+        await set_aside.ignore_draft(db_session, ae, row.id, set_aside.IgnoreBody(reason=why), NOW)
+    page = await ignored.listing(db_session, admin, None, NOW + timedelta(days=1))
+    assert "Not relevant 2" in page.top_reasons and "Other 2" in page.top_reasons and "Deal is dead 1" in page.top_reasons and page.signals[0].reasons == page.top_reasons
+    assert {item.reason: item.vague for item in page.items} == {"Not relevant": False, "Not relevant: they asked us to wait": False, "Deal is dead": False, "n/a": True, "They went with a competitor last week": False}
+    assert (await ignored.listing(db_session, ae, None, NOW)).top_reasons == ""  # reps don't get the tally

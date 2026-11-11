@@ -28,11 +28,12 @@ export function IgnoredNudges() {
   return (
     <details className="rounded-lg border border-line p-3 text-sm" data-tour="ignored-nudges">
       <summary className="cursor-pointer font-medium text-fg">Ignored nudges ({page.items.length})</summary>
+      {page.top_reasons ? <p className="mt-2 text-xs text-fg-muted">Reasons used in the last 30 days: {page.top_reasons}</p> : null}
       {page.signals.length ? (
         <ul className="mt-2 flex flex-col gap-0.5 text-xs text-fg-muted" aria-label="Ignores by person">
           {page.signals.map((signal) => (
             <li key={signal.person_id}>
-              {signal.person}: {signal.last_30} ignored of {signal.made_30} in 30 days ({signal.last_7} in the last 7)
+              {signal.person}: {signal.last_30} ignored of {signal.made_30} in 30 days ({signal.last_7} in the last 7){signal.reasons ? `. ${signal.reasons}` : ""}
             </li>
           ))}
         </ul>
@@ -59,6 +60,7 @@ export function IgnoredNudges() {
               <span className="text-fg-muted"> · {item.title}</span>
               <span className="block text-xs text-fg-muted">
                 {item.who ?? "Someone"} ignored it on {formatDateTime(item.at)}: {item.reason}
+                {item.vague ? <span className="ml-1.5 rounded bg-tag-amber-bg px-1.5 py-0.5 text-tag-amber-fg">Very short reason</span> : null}
               </span>
             </span>
             {item.can_restore ? (

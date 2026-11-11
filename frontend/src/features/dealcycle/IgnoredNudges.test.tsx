@@ -33,10 +33,17 @@ describe("ignored nudges", () => {
     await waitFor(() => expect(api.restore).toHaveBeenCalledWith("draft", "c1"));
   });
 
-  it("shows admins the count per person and a filter, and shows nothing when nothing is ignored", () => {
-    api.ignored.mockReturnValue({ data: { items: [item], signals: [{ person_id: "u1", person: "Bhavya", last_7: 3, last_30: 12, made_30: 20 }], people: [{ id: "u1", name: "Bhavya" }] } });
+  it("shows admins the reasons used, and flags a very short Other reason", () => {
+    api.ignored.mockReturnValue({ data: { items: [{ ...item, reason: "n/a", vague: true }, item], signals: [], people: [], top_reasons: "Not relevant 9, Already handled outside the CRM 5" } });
     show();
-    expect(screen.getByText("Bhavya: 12 ignored of 20 in 30 days (3 in the last 7)")).toBeTruthy();
+    expect(screen.getByText("Reasons used in the last 30 days: Not relevant 9, Already handled outside the CRM 5")).toBeTruthy();
+    expect(screen.getAllByText("Very short reason")).toHaveLength(1);
+  });
+
+  it("shows admins the count per person and a filter, and shows nothing when nothing is ignored", () => {
+    api.ignored.mockReturnValue({ data: { items: [item], signals: [{ person_id: "u1", person: "Bhavya", last_7: 3, last_30: 12, made_30: 20, reasons: "Not relevant 9" }], people: [{ id: "u1", name: "Bhavya" }] } });
+    show();
+    expect(screen.getByText("Bhavya: 12 ignored of 20 in 30 days (3 in the last 7). Not relevant 9")).toBeTruthy();
     expect(screen.getByRole("combobox", { name: "Show ignored by" })).toBeTruthy();
   });
 
