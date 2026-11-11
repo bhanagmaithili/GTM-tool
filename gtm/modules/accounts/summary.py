@@ -40,36 +40,59 @@ async def _counts(session: AsyncSession, filters: AccountFilters, *columns: Colu
     return [int(value or 0) for value in (await session.execute(stmt)).one()]
 
 
+async def _batched(session: AsyncSession, wanted: list[tuple[AccountFilters, dict[str, ColumnElement]]]) -> dict[str, int]:
+    """Each count is wanted under its own filters (a facet leaves out its own). Counts under the same filters, which is all of them while
+    no facet is picked, are asked of the database together, so the filtered list isn't worked out again for each one. The numbers are the same."""
+    groups: list[tuple[AccountFilters, dict[str, ColumnElement]]] = []
+    for filters, columns in wanted:
+        for kept, together in groups:
+            if kept == filters:
+                together.update(columns)
+                break
+        else:
+            groups.append((filters, dict(columns)))
+    found: dict[str, int] = {}
+    for filters, columns in groups:
+        found.update(zip(columns, await _counts(session, filters, *columns.values())))
+    return found
+
+
 async def summarize(session: AsyncSession, filters: AccountFilters) -> dict:
     a = AccountRecord
-    total, hot, warm, engaged, unenriched = await _counts(
+    verdict = verdict_expr()
+    score = intent_score_subquery(a.id)
+    got = await _batched(
         session,
-        filters,
-        func.count(),
-        _n(a.icp_tier == "hot"),
-        _n(a.icp_tier == "warm"),
-        _n(func.lower(a.disposition).in_(ENGAGED_DISPOSITIONS)),
-        _n(a.enriched_at.is_(None)),
+        [
+            (filters, {"total": func.count(), "hot": _n(a.icp_tier == "hot"), "warm": _n(a.icp_tier == "warm"), "engaged": _n(func.lower(a.disposition).in_(ENGAGED_DISPOSITIONS)), "unenriched": _n(a.enriched_at.is_(None))}),
+            (replace(filters, domain_unresolved=None), {"unresolved": _n(a.domain.endswith(UNRESOLVED_DOMAIN_SUFFIX))}),
+            (replace(filters, researched=None), {"researched": _n(researched_expr())}),
+            (replace(filters, verdicts=()), {"target": _n(verdict == "target"), "watch": _n(verdict == "watch")}),
+            (replace(filters, intent=()), {"intent_hot": _n(score >= INTENT_HOT), "intent_warm": _n(and_(score >= INTENT_WARM, score < INTENT_HOT))}),
+            (replace(filters, touched=None), {"never": _n(last_touch_subquery(a.id).is_(None))}),
+        ],
     )
     prospects = await session.scalar(
         select(func.count()).select_from(_contacts).where(_contacts.c.company_id.in_(_filtered(filters).with_only_columns(a.id)))
     )
-    [unresolved] = await _counts(session, replace(filters, domain_unresolved=None), _n(a.domain.endswith(UNRESOLVED_DOMAIN_SUFFIX)))
-    [researched] = await _counts(session, replace(filters, researched=None), _n(researched_expr()))
-    verdict = verdict_expr()
-    target, watch = await _counts(session, replace(filters, verdicts=()), _n(verdict == "target"), _n(verdict == "watch"))
+    by_stage = _filtered(replace(filters, journey=())).subquery()
+    stage = journey_subquery(by_stage.c.id).label("stage")
+    staged = dict((await session.execute(select(stage, func.count()).select_from(by_stage).group_by(stage))).all())
     return {
-        "total": total,
-        "hot": hot,
-        "warm": warm,
-        "engaged": engaged,
-        "unresolved_domains": unresolved,
-        "unenriched": unenriched,
+        "total": got["total"],
+        "hot": got["hot"],
+        "warm": got["warm"],
+        "engaged": got["engaged"],
+        "unresolved_domains": got["unresolved"],
+        "unenriched": got["unenriched"],
         "prospects": int(prospects or 0),
-        "researched": researched,
-        "target": target,
-        "watch": watch,
-        **await _recotap_counts(session, filters),
+        "researched": got["researched"],
+        "target": got["target"],
+        "watch": got["watch"],
+        "intent_hot": got["intent_hot"],
+        "intent_warm": got["intent_warm"],
+        "journey": [{"stage": name, "count": int(staged.get(name) or 0)} for name in JOURNEY_STAGES],
+        "never_touched": got["never"],
         **await _agent_counts(session, filters),
         **await _outreach_counts(session, filters),
     }
@@ -98,22 +121,3 @@ async def _agent_counts(session: AsyncSession, filters: AccountFilters) -> dict:
         select(_n(LATEST_SCORE.c.score >= HIGH_INTENT)).select_from(by_intent.outerjoin(LATEST_SCORE, LATEST_SCORE.c.domain == func.lower(by_intent.c.domain)))
     )
     return {"tier_a": int(tier_a or 0), "tier_b": int(tier_b or 0), "intent_high": int(high or 0)}
-
-
-async def _recotap_counts(session: AsyncSession, filters: AccountFilters) -> dict:
-    by_intent = _filtered(replace(filters, intent=())).subquery()
-    score = intent_score_subquery(by_intent.c.id)
-    hot, warm = (
-        await session.execute(select(_n(score >= INTENT_HOT), _n(and_(score >= INTENT_WARM, score < INTENT_HOT))).select_from(by_intent))
-    ).one()
-    by_touch = _filtered(replace(filters, touched=None)).subquery()
-    never = await session.scalar(select(func.count()).select_from(by_touch).where(last_touch_subquery(by_touch.c.id).is_(None)))
-    by_stage = _filtered(replace(filters, journey=())).subquery()
-    stage = journey_subquery(by_stage.c.id).label("stage")
-    staged = dict((await session.execute(select(stage, func.count()).select_from(by_stage).group_by(stage))).all())
-    return {
-        "intent_hot": int(hot or 0),
-        "intent_warm": int(warm or 0),
-        "journey": [{"stage": name, "count": int(staged.get(name) or 0)} for name in JOURNEY_STAGES],
-        "never_touched": int(never or 0),
-    }
