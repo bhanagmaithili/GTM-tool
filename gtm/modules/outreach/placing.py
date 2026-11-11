@@ -85,6 +85,13 @@ class _Book:
         if (mailbox := limits.mailbox_of(inbox)) is not None:
             self.on_mailbox[(mailbox, self._day(moment))] += 1
 
+    def release(self, inbox: OutreachInboxRecord, moment: datetime) -> None:
+        """Gives back a place taken by hold."""
+        self.taken[inbox.id].remove(moment)
+        self.on_day[(inbox.id, self._day(moment))] -= 1
+        if (mailbox := limits.mailbox_of(inbox)) is not None:
+            self.on_mailbox[(mailbox, self._day(moment))] -= 1
+
     def still_good(self, inbox: OutreachInboxRecord, moment: datetime, tz: ZoneInfo, window: timing.Window) -> bool:
         """A time already given holds while it's inside their hours and that day has room. Anything late goes next, so it's judged as of now."""
         when = max(moment, self.now)
@@ -122,14 +129,25 @@ def _clock(enrollment: EnrollmentRecord, sequence: SequenceRecord, conf: dict[st
     return timing.zone(enrollment.timezone, conf["workspace_timezone"]), engine.window_of(conf, sequence, enrollment.timezone)
 
 
-async def _check_placed(session: AsyncSession, book: _Book, inboxes: dict[uuid.UUID, OutreachInboxRecord], conf: dict[str, Any], now: datetime) -> None:
-    """What's been placed and can no longer go when it said comes back to be placed again. Earliest first, so the first ones keep their day."""
+async def _heard_from(session: AsyncSession, contact_ids: list[uuid.UUID]) -> set[uuid.UUID]:
+    """Who has already had an email from us, so what's next for them is a follow-up and not a first email."""
+    if not contact_ids:
+        return set()
+    rows = await session.scalars(select(_d.contact_id).where(_d.contact_id.in_(contact_ids), _d.channel == "email", _d.outreach_inbox_id.is_not(None), _d.sent_at.is_not(None)).distinct())
+    return set(rows.all())
+
+
+async def _check_placed(session: AsyncSession, book: _Book, inboxes: dict[uuid.UUID, OutreachInboxRecord], conf: dict[str, Any], now: datetime) -> dict[uuid.UUID, list[tuple]]:
+    """What's been placed and can no longer go when it said comes back to be placed again. Earliest first, so the first ones keep their day.
+    Returns, by inbox, the first emails to people who haven't heard from us that keep a place today: the ones a follow-up due can take the place of (Rakesh, 12 Nov)."""
     placed = (await session.execute(
         select(_d, _e, SequenceRecord).join(_e, _e.id == _d.enrollment_id).join(SequenceRecord, SequenceRecord.id == _e.sequence_id)
         .where(_d.status == "scheduled", _d.claimed_at.is_(None), _d.channel.in_(EMAIL_CHANNELS), or_(_d.send_via.is_(None), _d.send_via != own_mailbox.OWN)).order_by(func.coalesce(_d.scheduled_for, now))
     )).all()  # fmt: skip
     await _fill_zones(session, [row[1] for row in placed])
     moved_on = await own_mailbox.on_live_deals(session, [row[0].contact_id for row in placed])
+    heard = await _heard_from(session, [row[0].contact_id for row in placed])
+    firsts: dict[uuid.UUID, list[tuple]] = {}
     for draft, enrollment, sequence in placed:
         inbox = inboxes.get(draft.outreach_inbox_id)
         when = draft.scheduled_for or now
@@ -139,6 +157,9 @@ async def _check_placed(session: AsyncSession, book: _Book, inboxes: dict[uuid.U
             draft.status, draft.send_now_at, draft.send_now_by, draft.updated_at = "approved", None, None, now
             continue
         book.hold(inbox, max(when, now))
+        if draft.contact_id not in heard and draft.channel != REPLY_EMAIL and not pressed and book._day(max(when, now)) == book.today:
+            firsts.setdefault(inbox.id, []).append((max(when, now), draft, enrollment, sequence))
+    return firsts
 
 
 async def plan(session: AsyncSession, now: datetime) -> int:
@@ -146,7 +167,7 @@ async def plan(session: AsyncSession, now: datetime) -> int:
     outreach = outreach_settings(conf)
     inboxes = {inbox.id: inbox for inbox in (await session.scalars(select(_i))).all()}
     book = _Book(conf, outreach, now, inboxes.values())
-    await _check_placed(session, book, inboxes, conf, now)
+    firsts = await _check_placed(session, book, inboxes, conf, now)
     rows = (await session.execute(
         select(_d, _e, SequenceRecord, RunRecord).join(_e, _e.id == _d.enrollment_id).join(SequenceRecord, SequenceRecord.id == _e.sequence_id).outerjoin(RunRecord, RunRecord.id == _d.run_id)
         .where(_d.status == "approved", _d.channel.in_(EMAIL_CHANNELS), or_(_d.send_via.is_(None), _d.send_via != PERSONAL), or_(_e.status == "active", _d.channel == REPLY_EMAIL), SequenceRecord.reviewed.is_(True))
@@ -159,7 +180,9 @@ async def plan(session: AsyncSession, now: datetime) -> int:
     live = await own_mailbox.on_live_deals(session, [row[0].contact_id for row in rows])
     mains = await own_mailbox.main_addresses(session, [row[1].sender_id for row in rows])
     placed_count = 0
-    for (draft, enrollment, sequence, run), sticky in sorted(found, key=lambda item: item[1] is None):
+    queue = sorted(found, key=lambda item: item[1] is None)
+    while queue:
+        (draft, enrollment, sequence, run), sticky = queue.pop(0)
         if draft.thread == "reply" and draft.channel != REPLY_EMAIL and await last_sent(session, enrollment.id) is None:
             # What it was to follow never went out. A new thread needs a subject, so a rep has to look.
             draft.status, draft.thread, draft.approved_at, draft.approved_by, draft.updated_at = "draft", "new", None, None, now
@@ -188,6 +211,15 @@ async def plan(session: AsyncSession, now: datetime) -> int:
         # Most room first; on a tie, the inbox that can send soonest, never the database's row order (it once picked the one still in its gap).
         best = max(choices, key=lambda item: (book.room(item, now), -max(item.next_send_at or now, now).timestamp()))
         full_today = book.room(best, now) <= 0
+        if full_today and sticky is not None and firsts.get(best.id):
+            # A follow-up that's due goes before a first email to someone new: it takes the place of the latest of those placed today, which is placed again behind it.
+            slot_taken, other, other_enrollment, other_sequence = max(firsts[best.id], key=lambda item: item[0])
+            firsts[best.id].remove((slot_taken, other, other_enrollment, other_sequence))
+            book.release(best, slot_taken)
+            other.status, other.send_now_at, other.send_now_by, other.updated_at = "approved", None, None, now
+            other_run = await session.get(RunRecord, other.run_id) if other.run_id else None
+            queue.append(((other, other_enrollment, other_sequence, other_run), None))
+            full_today = book.room(best, now) <= 0
         earliest = max(now, best.next_send_at or now, run.due_at if run is not None and run.due_at else now, draft.send_after or now)
         slot = book.next_slot(best, earliest, *_clock(enrollment, sequence, conf))
         book.hold(best, slot)
