@@ -29,12 +29,14 @@ RETRY_AFTER = timedelta(days=30)
 SLOTS = (RESEARCH_SLOT, PARTNER_SLOT)
 _ID = re.compile(r"^[a-z0-9][a-z0-9_.-]{1,79}$")
 _s = SourcingSourceRecord
+# The CRM's own note on how a row was checked: for people, not for the run, and the biggest free text in a row.
+NOT_SENT = frozenset({"verified"})
 
 
 def row_for_run(source: SourcingSourceRecord) -> dict[str, Any]:
     """One source as the run is told it, the spec's keys."""
     return {
-        "source_id": source.source_id, "channel": source.channel, "name": source.name, "url_or_query": source.url_or_query, "geo": source.geo, "params": source.params or {},
+        "source_id": source.source_id, "channel": source.channel, "name": source.name, "url_or_query": source.url_or_query, "geo": source.geo, "params": {key: value for key, value in (source.params or {}).items() if key not in NOT_SENT},
         "next_page": source.next_page, "total_pages": source.total_pages, "last_mined_at": source.last_mined_at.date().isoformat() if source.last_mined_at else None,
         "last_new_count": source.last_new_count, "empty_streak": source.empty_streak,
     }  # fmt: skip
@@ -48,15 +50,33 @@ def _ready(motion: str, today: date):
     return select(_s).where(_s.motion == motion, _s.enabled.is_(True), or_(_s.exhausted.is_(False), _s.exhausted_until <= today)).order_by(_s.last_mined_at.asc().nulls_first(), _s.priority, _s.source_id)
 
 
+def _channel_turns(sources: list[SourcingSourceRecord]) -> list[SourcingSourceRecord]:
+    """Each channel keeps its own order (read longest ago, then priority, then id) and the channels take turns, so a long run of one kind can't use up the budget (11 Nov: 24 conferences and 4 page lists, nothing else).
+
+    The channel whose first row comes first goes first in each round.
+    """
+    by_channel: dict[str, list[SourcingSourceRecord]] = {}
+    for source in sources:
+        by_channel.setdefault(source.channel, []).append(source)
+    queues = sorted(by_channel.values(), key=lambda rows: (rows[0].last_mined_at is not None, rows[0].last_mined_at or datetime.min, rows[0].priority, rows[0].channel))
+    turns: list[SourcingSourceRecord] = []
+    for position in range(max((len(rows) for rows in queues), default=0)):
+        turns.extend(rows[position] for rows in queues if position < len(rows))
+    return turns
+
+
 async def payload_rows(session: AsyncSession, motion: str, today: date) -> list[dict[str, Any]]:
-    """The rows a run of this motion is told about, within the row and byte limits."""
+    """The rows a run of this motion is told about, within the row and byte limits: every channel in turn, each from its longest-unread end."""
     out: list[dict[str, Any]] = []
     size = 2
-    for source in (await session.scalars(_ready(motion, today).limit(MAX_ROWS))).all():
-        row = row_for_run(source)
-        size += len(json.dumps(row, default=str)) + 1
-        if size > BYTE_BUDGET:
+    for source in _channel_turns((await session.scalars(_ready(motion, today))).all()):
+        if len(out) >= MAX_ROWS:
             break
+        row = row_for_run(source)
+        cost = len(json.dumps(row, default=str)) + 1
+        if size + cost > BYTE_BUDGET:
+            continue  # a long row doesn't stop a shorter one after it
+        size += cost
         out.append(row)
     return out
 

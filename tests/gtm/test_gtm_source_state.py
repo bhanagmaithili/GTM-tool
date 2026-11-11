@@ -241,3 +241,25 @@ async def test_the_switch_and_the_sizes_are_shown_and_only_an_admin_changes_the_
     with pytest.raises(Forbidden):
         await sources_api.set_send_state(sources_api.SendChange(on=True), db_session, rep)
     assert (await sources_api.set_send_state(sources_api.SendChange(on=True), db_session, admin)).send_state is True
+
+
+async def test_every_channel_gets_its_turn_so_conferences_cannot_use_up_the_budget(db_session):
+    """The 11 Nov shape: ~140 never-read M1 rows over 8 channels, ties on last read and priority; the old order sent 24 conferences and 4 page lists only."""
+    sizes = {"conference": 50, "page_list": 20, "g2_gartner": 20, "hiring": 10, "marketplace": 15, "lookalike": 10, "tech_list": 8, "feed": 8}
+    long_note = {"verified": "checked 10 Nov 2026 by curl from the Studio host (200); proven in test runs " * 2, "organiser": "x" * 120}
+    db_session.add_all([source(f"{channel}_{index:03d}", channel=channel, priority=90 if channel in ("feed", "tech_list") else 10, name=f"{channel} {index} " + "n" * 60, params=long_note, url_or_query=f"https://example.com/{channel}/{index}/" + "u" * 100)
+                        for channel, count in sizes.items() for index in range(count)])  # fmt: skip
+    await db_session.commit()
+    rows = await source_state.payload_rows(db_session, "M1", TODAY)
+    mix: dict[str, int] = {}
+    for row in rows:
+        mix[row["channel"]] = mix.get(row["channel"], 0) + 1
+    assert set(mix) == set(sizes) and min(mix.values()) >= 3 and max(mix.values()) - min(mix.values()) <= 1
+    assert len(json.dumps(rows)) <= source_state.BYTE_BUDGET and all("verified" not in row["params"] and row["params"]["organiser"] for row in rows)
+    # Within a channel the longest-unread goes first: after one is read it goes to the back of its own channel's line.
+    first = next(row["source_id"] for row in rows if row["channel"] == "hiring")
+    assert first == "hiring_000"
+    mined = await state_of(db_session, "hiring_000")
+    mined.last_mined_at = NOW
+    await db_session.commit()
+    assert "hiring_000" not in [row["source_id"] for row in await source_state.payload_rows(db_session, "M1", TODAY)][: len(sizes) * 2]
