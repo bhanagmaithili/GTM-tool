@@ -21,6 +21,7 @@ NAME = "ix_contacts_enrichment_source"
 
 
 def upgrade() -> None:
+    op.execute("SET LOCAL lock_timeout = '5s'")  # the rewrite needs an exclusive lock: fail fast, not queue every contacts read and write behind a long transaction; on a timeout just rerun
     op.execute("ALTER TABLE contacts ADD COLUMN IF NOT EXISTS enrichment_source text GENERATED ALWAYS AS (enrichment_data ->> 'source') STORED")
     with op.get_context().autocommit_block():
         op.execute(f"CREATE INDEX CONCURRENTLY IF NOT EXISTS {NAME} ON contacts (enrichment_source)")
