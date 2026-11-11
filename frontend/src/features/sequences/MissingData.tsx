@@ -79,8 +79,11 @@ export function MissingData({ sequenceId, picked, onPick }: { sequenceId: string
                 <ul className="flex flex-col gap-0.5 text-xs text-fg-muted">
                   <li>{plural(asked.phones, "phone", "phones")} · {plural(asked.linkedins, "LinkedIn address", "LinkedIn addresses")}{asked.emails ? ` · ${plural(asked.emails, "email", "emails")} (blank)` : ""}</li>
                   <li>Apollo: up to {formatNumber(asked.apollo_credits_worst_case)} credits at most (an estimate)</li>
-                  {asked.note ? <li>{asked.note}</li> : null}
-                  {asked.not_asked ? <li>{plural(asked.not_asked, "person is", "people are")} left out: {Object.entries(asked.not_asked_why ?? {}).map(([why, n]) => `${n} ${why}`).join("; ")}</li> : null}
+                  {asked.not_asked ? (
+                    <li>
+                      {plural(asked.not_asked, "person is", "people are")} left out: {Object.entries(asked.not_asked_why ?? {}).map(([why, n]) => `${why.replace(/: not asked$/, "")} (${n})`).join("; ")}
+                    </li>
+                  ) : null}
                 </ul>
                 {!asked.apollo_on ? <p className="text-xs text-danger">Apollo is switched off in Settings, so this can't run yet.</p> : null}
                 {!asked.studio_ready ? <p className="text-xs text-danger">The prospecting workflow isn't ready right now.</p> : null}
