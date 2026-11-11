@@ -312,6 +312,12 @@ def apply_sort(stmt: Select, sort: AccountSort) -> Select:
     return stmt.order_by(*order, a.id)
 
 
+async def count_matching(session: AsyncSession, filters: AccountFilters) -> int:
+    """Just how many accounts the filters find: no owners, scores or sort, so a long pasted list can check each name quickly."""
+    filtered = apply_filters(visible_accounts(), filters)
+    return int(await session.scalar(select(func.count()).select_from(filtered.order_by(None).subquery())) or 0)
+
+
 async def list_page(session: AsyncSession, filters: AccountFilters, sort: AccountSort, limit: int, offset: int) -> tuple[list[ListRow], int]:
     filtered = apply_filters(visible_accounts(), filters)
     total = await session.scalar(select(func.count()).select_from(filtered.order_by(None).subquery()))

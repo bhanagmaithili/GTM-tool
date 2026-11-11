@@ -158,7 +158,7 @@ async def get_account_search_terms(session: DbSession, filters: Filters) -> list
     terms = terms_of(filters.q or "")
     if len(terms) < 2:
         return []
-    return [AccountTermFound(term=term, accounts=(await repo.list_page(session, AccountFilters(q=term, exact=True), "recent", 1, 0))[1]) for term in terms]
+    return [AccountTermFound(term=term, accounts=await repo.count_matching(session, AccountFilters(q=term, exact=True))) for term in terms]
 
 
 @router.get("/summary", response_model=AccountSummary)
