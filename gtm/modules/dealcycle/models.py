@@ -252,4 +252,6 @@ class DealCycleSettingsRecord(Base):
     meddpicc_digest_on: Mapped[date | None] = mapped_column(Date)
     # Nothing from before the deal cycle went live gets reminders or decisions asked of it.
     started_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # Admin switch (11 Nov 2026): cards clear themselves on the rep's activity (rep_acted). Off until an admin turns it on, after seeing the sweep's list.
+    clear_on_activity: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

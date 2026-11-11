@@ -9,6 +9,8 @@ import type { CycleSettingsRakeshEmail } from './cycleSettingsRakeshEmail';
 
 export interface CycleSettings {
   can_edit: boolean;
+  /** Cards clear themselves when the rep acts on the deal. Off until an admin turns it on. */
+  clear_on_activity?: boolean;
   document_editors: string[];
   john_email: CycleSettingsJohnEmail;
   ladder: number[];

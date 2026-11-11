@@ -18,6 +18,7 @@ export function DealLadderCard({ editable }: { editable: boolean }) {
   const [rakesh, setRakesh] = useState("");
   const [approvers, setApprovers] = useState("");
   const [editors, setEditors] = useState("");
+  const [clear, setClear] = useState(false);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     if (data) {
@@ -26,6 +27,7 @@ export function DealLadderCard({ editable }: { editable: boolean }) {
       setRakesh(data.rakesh_email ?? "");
       setApprovers(data.pricing_approvers.join(", "));
       setEditors(data.document_editors.join(", "));
+      setClear(Boolean(data.clear_on_activity));
     }
   }, [data]);
   if (!data) return null;
@@ -33,7 +35,7 @@ export function DealLadderCard({ editable }: { editable: boolean }) {
   const save = async () => {
     setBusy(true);
     try {
-      const saved = await saveDealCycleSettings({ ladder, john_email: john || null, rakesh_email: rakesh || null, pricing_approvers: approvers.split(",").map((item) => item.trim()).filter(Boolean), document_editors: editors.split(",").map((item) => item.trim()).filter(Boolean) });
+      const saved = await saveDealCycleSettings({ ladder, john_email: john || null, rakesh_email: rakesh || null, pricing_approvers: approvers.split(",").map((item) => item.trim()).filter(Boolean), document_editors: editors.split(",").map((item) => item.trim()).filter(Boolean), clear_on_activity: clear });
       queryClient.setQueryData(getGetDealCycleSettingsQueryKey(), saved);
       toast.success("Saved");
     } catch (error) {
@@ -66,6 +68,13 @@ export function DealLadderCard({ editable }: { editable: boolean }) {
         <Field label="Who can edit deal folders" hint="Given edit access to each new deal folder in the AE's Drive, so the files survive staff changes. Separate with commas.">
           <Input value={editors} disabled={!canSave} onChange={(event) => setEditors(event.target.value)} />
         </Field>
+        <label className="flex items-start gap-2 text-sm text-fg">
+          <input type="checkbox" className="mt-1" checked={clear} disabled={!canSave} onChange={(event) => setClear(event.target.checked)} />
+          <span>
+            Clear cards when the rep acts on the deal
+            <span className="block text-xs text-fg-muted">A card in Review &amp; send goes away once the rep emailed, called, noted, met or moved the deal after it was made. Turn on after checking the sweep's list.</span>
+          </span>
+        </label>
         {canSave ? (
           <span className="flex justify-end">
             <Button size="sm" variant="primary" disabled={busy} onClick={() => void save()}>

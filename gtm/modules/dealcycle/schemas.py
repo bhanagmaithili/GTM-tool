@@ -272,6 +272,7 @@ class CycleSettings(BaseModel):
     rakesh_email: str | None
     pricing_approvers: list[str]
     document_editors: list[str]
+    clear_on_activity: bool = Field(False, description="Cards clear themselves when the rep acts on the deal. Off until an admin turns it on.")
 
 
 class CycleSettingsChange(BaseModel):
@@ -280,5 +281,6 @@ class CycleSettingsChange(BaseModel):
     rakesh_email: str | None = Field(default=None, max_length=320)
     pricing_approvers: list[str] = Field(default_factory=list, max_length=10)
     document_editors: list[str] = Field(default_factory=list, max_length=20)
+    clear_on_activity: bool | None = Field(default=None, description="Leave out to keep the setting as it is.")
 
 

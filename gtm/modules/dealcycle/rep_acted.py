@@ -25,7 +25,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.dealcycle import emails, set_aside, tell
+from gtm.modules.dealcycle import emails, set_aside, store, tell
 from gtm.modules.dealcycle.models import DealDocumentRecord, DealDraftRecord, ReminderRecord
 from gtm.modules.dealcycle.vocabulary import CLOSED, DOC_READY, EMAIL, ITEM_DRAFT, OPEN_DRAFTS
 from gtm.modules.deals.models import DealContactRecord, DealRecord, StageHistoryRecord
@@ -199,8 +199,15 @@ async def apply(session: AsyncSession, found: list[Found], now: datetime) -> int
     return done
 
 
+async def enabled(session: AsyncSession) -> bool:
+    """An admin turns this on (Settings > Notifications), after seeing the sweep's list. Until then the live passes do nothing; the tool's dry run does not need it."""
+    return bool((await store.settings_of(session)).clear_on_activity)
+
+
 async def run(session: AsyncSession, now: datetime, *, deal_id: uuid.UUID | None = None) -> int:
-    """The minute's pass (and the email hook's, for one deal): returns how many cards it settled."""
+    """The minute's pass (and the email hook's, for one deal): returns how many cards it settled. Nothing while the setting is off."""
+    if not await enabled(session):
+        return 0
     done = await apply(session, await find(session, now, deal_id=deal_id), now)
     await session.commit()
     return done

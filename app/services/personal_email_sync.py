@@ -810,7 +810,7 @@ async def process_personal_emails(
             async with session.begin_nested():
                 await session.flush()
                 stats["deal_cycle_cleared"] += len(await dealcycle_emails.on_email(session, activity.id, datetime.utcnow()))
-                if activity.deal_id:  # Anything else on the deal that this email settles (rep_acted: the rep's other cards there).
+                if activity.deal_id and await dealcycle_rep_acted.enabled(session):  # Anything else on the deal that this email settles (rep_acted: the rep's other cards there).
                     now = datetime.utcnow()
                     stats["deal_cycle_cleared"] += await dealcycle_rep_acted.apply(session, await dealcycle_rep_acted.find(session, now, deal_id=activity.deal_id), now)
         except Exception:

@@ -242,7 +242,7 @@ async def get_day_review(session: DbSession, actor: CurrentActor) -> DayReview:
 
 
 def _settings_view(row: Any, can_edit: bool) -> CycleSettings:
-    return CycleSettings(can_edit=can_edit, ladder=list(row.ladder or []), john_email=row.john_email, rakesh_email=row.rakesh_email, pricing_approvers=list(row.pricing_approvers or []), document_editors=list(row.document_editors or []))
+    return CycleSettings(can_edit=can_edit, ladder=list(row.ladder or []), john_email=row.john_email, rakesh_email=row.rakesh_email, pricing_approvers=list(row.pricing_approvers or []), document_editors=list(row.document_editors or []), clear_on_activity=bool(row.clear_on_activity))
 
 
 @router.get("/settings", response_model=CycleSettings)
@@ -260,5 +260,7 @@ async def save_deal_cycle_settings(body: CycleSettingsChange, session: DbSession
     row = await store.settings_of(session)
     row.ladder, row.john_email, row.rakesh_email, row.pricing_approvers = body.ladder, (body.john_email or "").strip().lower() or None, (body.rakesh_email or "").strip().lower() or None, [email.strip().lower() for email in body.pricing_approvers if "@" in email]
     row.document_editors = [email.strip().lower() for email in body.document_editors if "@" in email]
+    if body.clear_on_activity is not None:
+        row.clear_on_activity = body.clear_on_activity
     await session.commit()
     return _settings_view(row, True)

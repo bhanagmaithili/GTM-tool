@@ -4,7 +4,7 @@ from __future__ import annotations
 import uuid
 from datetime import timedelta
 
-from gtm.modules.dealcycle import drafts, rep_acted, views
+from gtm.modules.dealcycle import drafts, rep_acted, store, views
 from gtm.modules.dealcycle.models import DealDraftRecord, ReminderRecord
 from gtm.modules.dealcycle.vocabulary import DRAFT, ITEM_DRAFT
 from tests.gtm.factories import add_activity, make_user
@@ -18,11 +18,17 @@ async def _card(session, deal, sender, *, to=("dana@buyer.example",), thread=Non
     )  # fmt: skip
     session.add(row)
     await session.commit()
+    await _on(session)
     return row
 
 
 async def _sent(session, deal, ae, when, *, to="dana@buyer.example", thread=None):
     return await add_activity(session, deal_id=deal.id, type="email", source="gmail", email_from="ada@beacon.li", email_to=to, created_by_id=ae.user_id, created_at=when, **({"metadata": {"gmail_thread_id": thread}} if thread else {}))
+
+
+async def _on(session) -> None:
+    (await store.settings_of(session)).clear_on_activity = True
+    await session.commit()
 
 
 async def _state(session, row) -> str:
@@ -145,3 +151,16 @@ async def test_snoozed_and_ignored_cards_are_left_and_reopen_sticks_until_someth
     assert await rep_acted.run(db_session, again + timedelta(hours=1)) == 0  # the same old email does not clear it again
     await _sent(db_session, deal, ae, again + timedelta(hours=2))
     assert await rep_acted.run(db_session, again + timedelta(days=1)) == 1
+
+
+async def test_the_live_pass_does_nothing_while_the_setting_is_off_but_the_dry_run_still_lists(db_session):
+    ae, _, _, deal = await scene(db_session)
+    row = await _card(db_session, deal, ae.user_id)
+    (await store.settings_of(db_session)).clear_on_activity = False
+    await db_session.commit()
+    await _sent(db_session, deal, ae, NOW + timedelta(hours=5))
+    assert await rep_acted.run(db_session, NOW + timedelta(days=1)) == 0
+    assert await _state(db_session, row) == DRAFT
+    assert [hit.rule for hit in await rep_acted.find(db_session, NOW + timedelta(days=1))] == ["email"]  # the sweep's list does not need the switch
+    await _on(db_session)
+    assert await rep_acted.run(db_session, NOW + timedelta(days=1)) == 1

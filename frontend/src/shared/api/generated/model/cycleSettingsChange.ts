@@ -4,10 +4,13 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { CycleSettingsChangeClearOnActivity } from './cycleSettingsChangeClearOnActivity';
 import type { CycleSettingsChangeJohnEmail } from './cycleSettingsChangeJohnEmail';
 import type { CycleSettingsChangeRakeshEmail } from './cycleSettingsChangeRakeshEmail';
 
 export interface CycleSettingsChange {
+  /** Leave out to keep the setting as it is. */
+  clear_on_activity?: CycleSettingsChangeClearOnActivity;
   /** @maxItems 20 */
   document_editors?: string[];
   john_email?: CycleSettingsChangeJohnEmail;

@@ -10785,6 +10785,12 @@
             "title": "Can Edit",
             "type": "boolean"
           },
+          "clear_on_activity": {
+            "default": false,
+            "description": "Cards clear themselves when the rep acts on the deal. Off until an admin turns it on.",
+            "title": "Clear On Activity",
+            "type": "boolean"
+          },
           "document_editors": {
             "items": {
               "type": "string"
@@ -10842,6 +10848,18 @@
       },
       "CycleSettingsChange": {
         "properties": {
+          "clear_on_activity": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Leave out to keep the setting as it is.",
+            "title": "Clear On Activity"
+          },
           "document_editors": {
             "items": {
               "type": "string"
