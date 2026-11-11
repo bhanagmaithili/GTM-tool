@@ -92,16 +92,7 @@ async def edit(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, body: C
     if body.cc is not None:
         row.cc_emails = await copies.without_sender(session, row.sender_id, body.cc)
     if body.attachments is not None:
-        made_here = frozenset(url for url in (await session.scalars(select(_doc.url).where(_doc.deal_id == deal.id, _doc.url.is_not(None)))).all())
-        wanted = [item for item in body.attachments if isinstance(item, dict)]
-        links, flags = await guards.clean_attachments(session, [item for item in wanted if not deal_files.is_file(item)], made_here=made_here)
-        held, file_flags = await deal_files.keep(session, deal.id, [item for item in wanted if deal_files.is_file(item)])
-        before = {one for item in row.attachments or [] for one in deal_files.keys(item)}
-        row.attachments = [*links, *held]  # this list is exactly what goes
-        now_on = {one for item in row.attachments for one in deal_files.keys(item)}
-        # What the rep took off stays off: a later run or a regenerate doesn't put it back, and putting it on again lifts that.
-        row.removed_attachments = sorted(({*(row.removed_attachments or []), *(before - now_on)}) - now_on)
-        row.flags = list(dict.fromkeys([*(row.flags or []), *flags, *file_flags]))
+        await deal_files.set_list(session, row, deal.id, body.attachments)
     pricing = guards.mentions_pricing(row.subject, row.body, *[item["name"] for item in row.attachments or []])
     row.pricing_required = pricing or row.pricing_required
     if row.pricing_required:
@@ -307,12 +298,6 @@ async def regenerate_document(session: AsyncSession, actor: Actor, document_id: 
     return row
 
 
-def _with_attachments(row: DealDraftRecord, attached: set[str] = frozenset()) -> str:
-    # What the body already links to isn't listed again, and a file that goes as a real attachment isn't a link.
-    links = [f"- [{item.get('name')}]({item.get('url')})" for item in row.attachments or [] if item.get("url") and item["url"] not in (row.body or "") and str(item.get("document_id") or "") not in attached]
-    return f"{row.body or ''}\n\n" + "\n".join(links) if links else (row.body or "")
-
-
 async def _first_contact(session: AsyncSession, row: DealDraftRecord) -> uuid.UUID | None:
     """Who it went to, so it's on their record too. Their own account's person, if two share an address."""
     addresses = [email.strip().lower() for email in row.to_emails or [] if email]
@@ -346,7 +331,7 @@ async def _send_email(session: AsyncSession, row: DealDraftRecord, gmail: Gmail,
         row.body = checked.text
     row.cc_emails = await copies.without_sender(session, row.sender_id, row.cc_emails)
     files, attached = await deal_files.to_attach(session, row.deal_id, row.attachments)  # a plain refusal here, before anything is sent
-    raw = build_raw(from_email=sender, from_name=name, to=", ".join(row.to_emails), cc=", ".join(row.cc_emails or []) or None, subject=row.subject or "", body=with_signature(_with_attachments(row, attached), (await own_mailbox.main_signatures(session, [row.sender_id])).get(row.sender_id)), in_reply_to=row.in_reply_to, files=files)
+    raw = build_raw(from_email=sender, from_name=name, to=", ".join(row.to_emails), cc=", ".join(row.cc_emails or []) or None, subject=row.subject or "", body=with_signature(deal_files.with_links(row, attached), (await own_mailbox.main_signatures(session, [row.sender_id])).get(row.sender_id)), in_reply_to=row.in_reply_to, files=files)
     token = await tokens.access_token(row.sender_id)
     sent = await gmail.send(token, raw, row.thread_id)
     row.gmail_thread_id, row.gmail_message_id = sent.get("threadId"), await gmail.rfc_message_id(token, sent["id"])

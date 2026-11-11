@@ -12,6 +12,8 @@ from sqlalchemy import DateTime, Integer, LargeBinary, String, Text, column, sel
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.dealcycle import guards
+from gtm.modules.dealcycle.models import DealDocumentRecord
 from gtm.modules.deals.documents import MAX_BYTES
 
 _docs = table(
@@ -93,3 +95,22 @@ async def to_attach(session: AsyncSession, deal_id: uuid.UUID, attachments: list
     if total > MAX_BYTES:
         raise GoogleError(f"The attached files add up to {total // (1024 * 1024)} MB and Gmail takes at most 25 MB in one email. Take one off the draft, then approve it again.")
     return files, covered
+
+
+async def set_list(session: AsyncSession, row: Any, deal_id: uuid.UUID, raw: list[Any]) -> None:
+    """A rep's edited list becomes the draft's attachments: this list is exactly what goes, and what they took off stays off (a later run or a regenerate doesn't put it back; adding it again lifts that)."""
+    made_here = frozenset(url for url in (await session.scalars(select(DealDocumentRecord.url).where(DealDocumentRecord.deal_id == deal_id, DealDocumentRecord.url.is_not(None)))).all())
+    wanted = [item for item in raw if isinstance(item, dict)]
+    links, flags = await guards.clean_attachments(session, [item for item in wanted if not is_file(item)], made_here=made_here)
+    held, file_flags = await keep(session, deal_id, [item for item in wanted if is_file(item)])
+    before = {one for item in row.attachments or [] for one in keys(item)}
+    row.attachments = [*links, *held]
+    now_on = {one for item in row.attachments for one in keys(item)}
+    row.removed_attachments = sorted(({*(row.removed_attachments or []), *(before - now_on)}) - now_on)
+    row.flags = list(dict.fromkeys([*(row.flags or []), *flags, *file_flags]))
+
+
+def with_links(row: Any, attached: set[str] = frozenset()) -> str:
+    # What the body already links to isn't listed again, and a file that goes as a real attachment isn't a link.
+    links = [f"- [{item.get('name')}]({item.get('url')})" for item in row.attachments or [] if item.get("url") and item["url"] not in (row.body or "") and str(item.get("document_id") or "") not in attached]
+    return f"{row.body or ''}\n\n" + "\n".join(links) if links else (row.body or "")

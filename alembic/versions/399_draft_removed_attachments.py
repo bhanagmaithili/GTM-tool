@@ -1,7 +1,7 @@
 """A deal-cycle draft remembers the attachments the rep took off (12 Nov), and What's new.
 
 Revision ID: 399
-Revises: 397
+Revises: 398
 Create Date: 2026-11-12
 
 Adds deal_cycle_drafts.removed_attachments (JSONB, nullable, existing rows read as an empty list) and a What's new row. Number and parent from Deploy's file.
@@ -15,7 +15,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision = "399"
-down_revision = "397"
+down_revision = "398"
 branch_labels = None
 depends_on = None
 
