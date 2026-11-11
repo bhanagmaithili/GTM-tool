@@ -215,7 +215,7 @@ async def test_emails_are_claimed_once_filled_in_and_follow_ups_reply_in_the_thr
     assert follow.subject == "Re: Hi Ada" and follow.in_reply_to == "<m1@mail>" and follow.gmail_thread_id == "t1"
 
 
-async def test_a_blank_merge_field_waits_for_the_rep_instead_of_sending(api, db_session):
+async def test_a_blank_merge_field_waits_for_the_rep_instead_of_sending(api, db_session, pinned_clock):
     rep_id = await make_user(db_session, role="sdr")
     rep = bearer(token_for(rep_id, "sdr"))
     sequence_id = await live(api, rep, [{**EMAIL, "body": "Hi {{first_name}}, as {{title}} you..."}])
@@ -229,7 +229,7 @@ async def test_a_blank_merge_field_waits_for_the_rep_instead_of_sending(api, db_
     assert fixed["runs"][0]["status"] in ("waiting", "scheduled")
 
 
-async def test_the_daily_cap_holds_the_rest_for_another_day(api, db_session):
+async def test_the_daily_cap_holds_the_rest_for_another_day(api, db_session, pinned_clock):
     rep_id = await make_user(db_session, role="sdr")
     rep = bearer(token_for(rep_id, "sdr"))
     await db_session.execute(text("INSERT INTO sequence_settings (id, settings) VALUES (1, '{\"daily_cap\": 1, \"min_gap_minutes\": 1, \"max_gap_minutes\": 1}') "
@@ -244,7 +244,7 @@ async def test_the_daily_cap_holds_the_rest_for_another_day(api, db_session):
     await due_now(db_session)
     assert await sending.claim_due(db_session) == []
     held = (await db_session.scalars(select(RunRecord).where(RunRecord.status == "scheduled"))).all()
-    assert len(held) == 1 and held[0].due_at > datetime.utcnow()
+    assert len(held) == 1 and held[0].due_at > PINNED
 
 
 async def test_a_reply_stops_the_sequence_and_pauses_the_rest_of_the_account(api, db_session):
@@ -279,7 +279,7 @@ async def test_an_out_of_office_pauses_until_they_are_back(api, db_session):
     assert enrollment.status == "active" and run.task_id is not None
 
 
-async def test_a_bounce_stops_the_sequence_and_marks_the_address(api, db_session):
+async def test_a_bounce_stops_the_sequence_and_marks_the_address(api, db_session, pinned_clock):
     rep_id = await make_user(db_session, role="sdr")
     rep = bearer(token_for(rep_id, "sdr"))
     sequence_id = await live(api, rep, [EMAIL, FOLLOW_UP])
@@ -413,7 +413,7 @@ async def test_a_step_skipped_while_paused_carries_on_after_resume(api, db_sessi
     assert first.status == "skipped" and second.status == "waiting" and second.task_id is not None
 
 
-async def test_an_email_sent_just_as_they_paused_still_leads_to_the_next_step_on_resume(api, db_session):
+async def test_an_email_sent_just_as_they_paused_still_leads_to_the_next_step_on_resume(api, db_session, pinned_clock):
     rep_id = await make_user(db_session, role="sdr")
     rep = bearer(token_for(rep_id, "sdr"))
     sequence_id = await live(api, rep, [EMAIL, CALL])
@@ -429,7 +429,7 @@ async def test_an_email_sent_just_as_they_paused_still_leads_to_the_next_step_on
     assert sent.status == "sent" and call.status == "waiting" and call.task_id is not None
 
 
-async def test_a_zippy_draft_waits_for_the_rep_even_on_a_step_that_sends_on_its_own(api, db_session, gtm_app):
+async def test_a_zippy_draft_waits_for_the_rep_even_on_a_step_that_sends_on_its_own(api, db_session, gtm_app, pinned_clock):
     from types import SimpleNamespace
 
     from gtm.platform import ai
@@ -500,7 +500,7 @@ async def test_spacing_the_starts_applies_without_treating_them_as_one_account(a
     assert groups == {None}  # not one account: a reply from one doesn't pause the other
 
 
-async def test_an_email_gmail_took_is_never_sent_again_when_recording_it_fails(api, db_session, monkeypatch):
+async def test_an_email_gmail_took_is_never_sent_again_when_recording_it_fails(api, db_session, monkeypatch, pinned_clock):
     from contextlib import asynccontextmanager
 
     from app.clients import gmail_sender
@@ -547,7 +547,7 @@ async def test_an_email_gmail_took_is_never_sent_again_when_recording_it_fails(a
     assert follow.status == "scheduled"
 
 
-async def test_outside_production_a_sequence_email_only_reaches_whos_listed(api, db_session, monkeypatch):
+async def test_outside_production_a_sequence_email_only_reaches_whos_listed(api, db_session, monkeypatch, pinned_clock):
     """Staging runs on a copy of production's contacts, and this is what stops it emailing them."""
     from contextlib import asynccontextmanager
 

@@ -16,6 +16,7 @@ from gtm.modules.migration.models import MigrationSettingsRecord
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Forbidden, NotFound, Unprocessable
+from gtm.platform.types import utc_now_naive
 from tests.gtm.factories import bearer, make_account, make_deal, make_prospect, make_user, token_for
 from tests.gtm.test_gtm_migration_studio import NOW, job, plan_of, queued_runs, rep_account, slots_wired, start, tick  # noqa: F401
 
@@ -386,6 +387,6 @@ async def test_the_routes(api, db_session):
     found = await api.get("/api/v2/migration/older-accounts", headers=as_admin)
     assert found.status_code == 200 and [item["company"] for item in found.json()["items"]] == ["Older Co"]
     assert (await api.post(f"/api/v2/migration/older-accounts/{company}/not-now", json={"on": str(NOW.date())}, headers=as_admin)).status_code == 422
-    assert (await api.post(f"/api/v2/migration/older-accounts/{company}/not-now", json={"on": str(NOW.date() + timedelta(days=30))}, headers=as_admin)).status_code == 204
+    assert (await api.post(f"/api/v2/migration/older-accounts/{company}/not-now", json={"on": str(utc_now_naive().date() + timedelta(days=30))}, headers=as_admin)).status_code == 204
     approved = await api.post("/api/v2/migration/older-accounts/approve", json={"company_ids": [str(company)]}, headers=as_admin)
     assert approved.status_code == 200 and approved.json() == {"approved": 1, "nothing_to_do": 0}

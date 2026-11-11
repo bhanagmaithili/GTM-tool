@@ -23,6 +23,13 @@ pytestmark = pytest.mark.asyncio
 NOW = datetime(2026, 11, 4, 12, 0)
 
 
+@pytest.fixture(autouse=True)
+def the_tools_clock(monkeypatch):
+    """The tools and the tick under test read the real clock for "in the last 7 days"; these tests' signals were captured at NOW, so the clock they read is NOW."""
+    monkeypatch.setattr("gtm.platform.types.utc_now_naive", lambda: NOW)
+    monkeypatch.setattr(rematch, "utc_now_naive", lambda: NOW)
+
+
 def alert(**fields: Any) -> IncomingSignal:
     return IncomingSignal(**{"type": "post", "key": "a1", "person": "Jane Doe", "person_url": "https://www.linkedin.com/in/jane-doe", "company": "Acme", "detail": "Our go-live backlog", "captured_at": "2026-11-04T10:00:00Z", **fields})
 
