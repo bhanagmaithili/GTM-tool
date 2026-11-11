@@ -109,3 +109,53 @@ async def test_files_over_25_mb_together_are_refused_in_plain_words_before_anyth
     draft.status = "approved"
     await db_session.commit()
     assert (await drafts.run_sends(db_session, gmail, FakeWorkspace(), FakeTokens(), NOW))["failed"] == 1 and gmail.sent == [] and "25 MB" in (draft.error or "")
+
+
+async def _send_with(session, monkeypatch, sdr, ae, deal, drive_rows, workspace):
+    await connected(session, sdr)
+    await allow(monkeypatch, "dana@acme.example", ae.email.lower())
+    gmail = FakeGmail()
+    draft = await _draft(session, deal, prompt_key="deal.intro_email")
+    await drafts.edit(session, sdr, draft.id, CycleDraftEdit(attachments=[_one(one) for one in drive_rows]), NOW)
+    await drafts.approve(session, sdr, draft.id, NOW)
+    assert (await drafts.run_sends(session, gmail, workspace, FakeTokens(), NOW))["sent"] == 1
+    return gmail.sent[0]["message"]
+
+
+async def test_a_drive_file_the_rep_can_read_goes_as_the_file_and_a_google_doc_as_a_pdf_with_no_link_left_in_the_words(db_session, monkeypatch):
+    from gtm.integrations.google_workspace import DriveBlob
+
+    ae, sdr, _, deal = await scene(db_session)
+    sheet = await _file(db_session, deal, "Plan.xlsx", source="drive", drive_file_id="f1", drive_web_view_link="https://drive.google.com/file/d/f1/view")
+    doc = await _file(db_session, deal, "Notes", source="drive", drive_file_id="f2", drive_web_view_link="https://docs.google.com/document/d/f2/edit")
+    google = FakeWorkspace()
+    google.blobs = {"f1": DriveBlob("Plan.xlsx", "application/vnd.ms-excel", b"xlsx-bytes"), "f2": DriveBlob("Notes.pdf", "application/pdf", b"%PDF-notes")}
+    message = await _send_with(db_session, monkeypatch, sdr, ae, deal, [sheet, doc], google)
+    assert sorted((part.get_filename(), part.get_content()) for part in message.iter_attachments()) == [("Notes.pdf", b"%PDF-notes"), ("Plan.xlsx", b"xlsx-bytes")]
+    assert "drive.google.com" not in message.get_body().get_content() and "docs.google.com" not in message.get_body().get_content()
+
+
+async def test_a_drive_file_that_cannot_be_fetched_stays_a_link_and_one_over_what_is_left_of_25_mb_does_too(db_session, monkeypatch):
+    from gtm.integrations.google_workspace import DriveBlob
+
+    ae, sdr, _, deal = await scene(db_session)
+    hidden = await _file(db_session, deal, "Hidden", source="drive", drive_file_id="h1", drive_web_view_link="https://drive.google.com/file/d/h1/view")
+    big = await _file(db_session, deal, "Big", source="drive", drive_file_id="b1", drive_web_view_link="https://drive.google.com/file/d/b1/view")
+    google = FakeWorkspace()
+    google.blobs = {"b1": DriveBlob("Big.pdf", "application/pdf", b"x" * (25 * MB + 1))}  # h1 isn't readable by the rep
+    message = await _send_with(db_session, monkeypatch, sdr, ae, deal, [hidden, big], google)
+    body = message.get_body().get_content()
+    assert list(message.iter_attachments()) == [] and "https://drive.google.com/file/d/h1/view" in body and "https://drive.google.com/file/d/b1/view" in body
+
+
+async def test_a_google_link_on_a_draft_that_is_not_a_deal_file_is_attached_at_the_send_too_and_a_folder_or_video_never_is(db_session):
+    from gtm.integrations.google_workspace import DriveBlob
+
+    ae, _, _, deal = await scene(db_session, with_sdr=False)
+    google = FakeWorkspace()
+    google.blobs = {"d1": DriveBlob("Deck.pdf", "application/pdf", b"deck")}
+    items = [{"name": "Deck", "url": "https://docs.google.com/presentation/d/d1/edit"}, {"name": "Folder", "url": "https://drive.google.com/drive/folders/fo1"}, {"name": "Video", "url": "https://youtu.be/abc"}]
+    attach, covered = await files.to_attach(db_session, deal.id, items, google, ae.user_id)
+    assert [name for name, _, _ in attach] == ["Deck.pdf"] and covered == {items[0]["url"]} and google.fetched == ["d1"]
+    attach, covered = await files.to_attach(db_session, deal.id, items)  # at Approve nothing is fetched
+    assert attach == [] and covered == set()

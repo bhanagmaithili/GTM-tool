@@ -21,6 +21,7 @@ CALENDAR = "https://www.googleapis.com/calendar/v3"
 DOC_MIME = "application/vnd.google-apps.document"
 FOLDER_MIME = "application/vnd.google-apps.folder"
 _CELLS = "properties(title),sheets(properties(title,sheetId),data(rowData(values(formattedValue,hyperlink,userEnteredValue(formulaValue),textFormatRuns(format(link(uri)))))))"
+_NOT_FILES = ("application/vnd.google-apps.form", "application/vnd.google-apps.site", "application/vnd.google-apps.map", "application/vnd.google-apps.shortcut")
 _GOOGLE_FILE_HOSTS = ("docs.google.com", "drive.google.com")
 
 
@@ -64,6 +65,15 @@ class DriveFile:
 
 
 @dataclass(frozen=True)
+class DriveBlob:
+    """A Drive file's bytes, ready to attach. A Google Doc, Sheet or Slides file comes as a PDF."""
+
+    name: str
+    mime: str
+    data: bytes
+
+
+@dataclass(frozen=True)
 class DriveEntry:
     """A file somewhere under a folder. Its path says where, for people reading a list of them."""
 
@@ -89,6 +99,7 @@ class Workspace(Protocol):
     async def link_opens(self, user_id: uuid.UUID, url: str) -> bool: ...
     async def list_folder(self, user_id: uuid.UUID, folder_id: str) -> list[DriveEntry]: ...
     async def download(self, user_id: uuid.UUID, file_id: str) -> bytes: ...
+    async def fetch_for_attach(self, user_id: uuid.UUID, file_id: str, max_bytes: int) -> DriveBlob | None: ...
     async def create_folder(self, user_id: uuid.UUID, name: str, parent_id: str | None) -> DriveFile: ...
     async def share_with_editors(self, user_id: uuid.UUID, file_id: str, emails: list[str]) -> None: ...
     async def copy_file(self, user_id: uuid.UUID, file_id: str, name: str, parent_id: str | None) -> DriveFile: ...
@@ -252,6 +263,26 @@ class GoogleWorkspace:
     async def download(self, user_id: uuid.UUID, file_id: str) -> bytes:
         response = await self._call(user_id, "GET", f"{DRIVE}/files/{file_id}", "reading a file", params={"alt": "media", "supportsAllDrives": "true"})
         return response.content
+
+    async def fetch_for_attach(self, user_id: uuid.UUID, file_id: str, max_bytes: int) -> DriveBlob | None:
+        """The file as bytes, or None when it can't be attached (not readable by this person, a folder or a form, too big): the caller then leaves it as a link."""
+        try:
+            info = (await self._call(user_id, "GET", f"{DRIVE}/files/{file_id}", "reading a file's details", params={"fields": "name,mimeType,size", "supportsAllDrives": "true"})).json()
+            mime, name = info.get("mimeType") or "", info.get("name") or "file"
+            if mime == FOLDER_MIME or mime in _NOT_FILES:
+                return None
+            if mime.startswith("application/vnd.google-apps."):
+                data = (await self._call(user_id, "GET", f"{DRIVE}/files/{file_id}/export", "exporting a file as a PDF", params={"mimeType": "application/pdf"})).content
+                name, mime = (name if name.lower().endswith(".pdf") else f"{name}.pdf"), "application/pdf"
+            else:
+                if int(info.get("size") or 0) > max_bytes:
+                    return None
+                data = await self.download(user_id, file_id)
+        except GoogleError as error:
+            if error.status in (400, 401, 403, 404):
+                return None  # not theirs to read, gone, or too big for Google to export: it stays a link
+            raise
+        return DriveBlob(name=name, mime=mime, data=data) if len(data) <= max_bytes else None
 
     async def create_folder(self, user_id: uuid.UUID, name: str, parent_id: str | None) -> DriveFile:
         metadata = {"name": name, "mimeType": FOLDER_MIME, **({"parents": [parent_id]} if parent_id else {})}

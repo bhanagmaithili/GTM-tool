@@ -318,7 +318,7 @@ async def _record(session: AsyncSession, row: DealDraftRecord, sender: str, mess
         deal.last_activity_at = now
 
 
-async def _send_email(session: AsyncSession, row: DealDraftRecord, gmail: Gmail, tokens: TokenSource, now: datetime) -> None:
+async def _send_email(session: AsyncSession, row: DealDraftRecord, gmail: Gmail, google: Workspace, tokens: TokenSource, now: datetime) -> None:
     # Their main mailbox, the same one the token below is for. Never an outreach inbox.
     sender = (await own_mailbox.main_addresses(session, [row.sender_id])).get(row.sender_id)
     name = await session.scalar(select(UserRecord.name).where(UserRecord.id == row.sender_id))
@@ -330,7 +330,7 @@ async def _send_email(session: AsyncSession, row: DealDraftRecord, gmail: Gmail,
     if not row.edited:
         row.body = checked.text
     row.cc_emails = await copies.without_sender(session, row.sender_id, row.cc_emails)
-    files, attached = await deal_files.to_attach(session, row.deal_id, row.attachments)  # a plain refusal here, before anything is sent
+    files, attached = await deal_files.to_attach(session, row.deal_id, row.attachments, google, row.sender_id)  # a plain refusal here, before anything is sent
     raw = build_raw(from_email=sender, from_name=name, to=", ".join(row.to_emails), cc=", ".join(row.cc_emails or []) or None, subject=row.subject or "", body=with_signature(deal_files.with_links(row, attached), (await own_mailbox.main_signatures(session, [row.sender_id])).get(row.sender_id)), in_reply_to=row.in_reply_to, files=files)
     token = await tokens.access_token(row.sender_id)
     sent = await gmail.send(token, raw, row.thread_id)
@@ -384,7 +384,7 @@ async def run_sends(session: AsyncSession, gmail: Gmail, google: Workspace, toke
                 if row.channel == INVITE:
                     await _send_invite(row, google)
                 else:
-                    await _send_email(session, row, gmail, tokens, now)
+                    await _send_email(session, row, gmail, google, tokens, now)
                 row.status, row.sent_at, row.error = SENT, now, None
                 sent += 1
             except (GmailError, GoogleError) as error:

@@ -7,11 +7,13 @@ from __future__ import annotations
 
 import uuid
 from typing import Any
+from urllib.parse import urlparse
 
 from sqlalchemy import DateTime, Integer, LargeBinary, String, Text, column, select, table
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.integrations.google_workspace import Workspace, file_id_of
 from gtm.modules.dealcycle import guards
 from gtm.modules.dealcycle.models import DealDocumentRecord
 from gtm.modules.deals.documents import MAX_BYTES
@@ -19,9 +21,10 @@ from gtm.modules.deals.documents import MAX_BYTES
 _docs = table(
     "deal_documents",
     column("id", UUID(as_uuid=True)), column("deal_id", UUID(as_uuid=True)), column("filename", String), column("content_type", String), column("size_bytes", Integer),
-    column("data", LargeBinary), column("source", String), column("drive_web_view_link", Text), column("archived_at", DateTime), column("offloaded_at", DateTime),
+    column("data", LargeBinary), column("source", String), column("drive_file_id", String), column("drive_web_view_link", Text), column("archived_at", DateTime), column("offloaded_at", DateTime),
 )  # fmt: skip
 USER_REASON = "Added by you"
+_DRIVE_HOSTS = ("docs.google.com", "drive.google.com")
 
 
 def keys(item: dict[str, Any]) -> set[str]:
@@ -73,27 +76,54 @@ async def keep(session: AsyncSession, deal_id: uuid.UUID, items: list[dict[str, 
     return kept, flags
 
 
-async def to_attach(session: AsyncSession, deal_id: uuid.UUID, attachments: list[dict[str, Any]] | None) -> tuple[list[tuple[str, str, bytes]], set[str]]:
-    """The files that go as real attachments, and the document ids they cover, or a plain refusal before anything is sent. Re-read now, so a file taken off the deal since is never sent."""
+def _drive_id(item: dict[str, Any]) -> str | None:
+    """The Drive file a link item points at. A folder, a published form or a video link has none that can be attached."""
+    url = urlparse(str(item.get("url") or ""))
+    return file_id_of(item["url"]) if url.hostname in _DRIVE_HOSTS and "/folders/" not in url.path else None
+
+
+async def to_attach(
+    session: AsyncSession, deal_id: uuid.UUID, attachments: list[dict[str, Any]] | None, google: Workspace | None = None, user_id: uuid.UUID | None = None,
+) -> tuple[list[tuple[str, str, bytes]], set[str]]:
+    """The files that go as real attachments, and what they cover (document ids and links), or a plain refusal before anything is sent. Re-read now, so a file taken off the deal since is never sent.
+
+    With ``google`` (at the send), a Drive file the rep can read also goes as bytes when it fits in what is left of the 25 MB, a Google Doc, Sheet or Slides file as a PDF. One that can't
+    (not theirs to read, too big, a folder) stays a link."""
     from gtm.integrations.google_workspace import GoogleError
 
     files: list[tuple[str, str, bytes]] = []
     covered: set[str] = set()
+    from_drive: list[tuple[str, dict[str, Any], str | None]] = []
     total = 0
     for item in attachments or []:
         if not is_file(item):
+            if file_id := _drive_id(item):
+                from_drive.append((file_id, item, None))
             continue
         row = await _row(session, deal_id, item["document_id"])
         why = _why_not(row)
         if why:
             raise GoogleError(f'"{item.get("name") or "A file"}" {why}, so this can\'t go yet. Take it off the draft or add it again, then approve.')
         if row.source == "drive":
-            continue  # a link, not a file
+            if file_id := row.drive_file_id or _drive_id({"url": row.drive_web_view_link}):
+                from_drive.append((file_id, item, str(row.id)))
+            continue  # else a link, not a file
         total += len(row.data)
         files.append((row.filename, row.content_type or "application/octet-stream", bytes(row.data)))
         covered.add(str(row.id))
     if total > MAX_BYTES:
         raise GoogleError(f"The attached files add up to {total // (1024 * 1024)} MB and Gmail takes at most 25 MB in one email. Take one off the draft, then approve it again.")
+    done: set[str] = set()
+    for file_id, item, document_id in from_drive if google is not None and user_id is not None else []:
+        if file_id in done:
+            continue
+        blob = await google.fetch_for_attach(user_id, file_id, MAX_BYTES - total)
+        if blob is None:
+            continue
+        done.add(file_id)
+        total += len(blob.data)
+        files.append((blob.name, blob.mime, blob.data))
+        covered.update(one for one in (document_id, item.get("url")) if one)
     return files, covered
 
 
@@ -112,5 +142,5 @@ async def set_list(session: AsyncSession, row: Any, deal_id: uuid.UUID, raw: lis
 
 def with_links(row: Any, attached: set[str] = frozenset()) -> str:
     # What the body already links to isn't listed again, and a file that goes as a real attachment isn't a link.
-    links = [f"- [{item.get('name')}]({item.get('url')})" for item in row.attachments or [] if item.get("url") and item["url"] not in (row.body or "") and str(item.get("document_id") or "") not in attached]
+    links = [f"- [{item.get('name')}]({item.get('url')})" for item in row.attachments or [] if item.get("url") and item["url"] not in (row.body or "") and str(item.get("document_id") or "") not in attached and item["url"] not in attached]
     return f"{row.body or ''}\n\n" + "\n".join(links) if links else (row.body or "")

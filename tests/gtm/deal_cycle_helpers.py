@@ -38,6 +38,8 @@ class FakeWorkspace:
         self.reads = 0
         self.fail: str | None = None
         self.replaced: dict[str, str] = {}
+        self.blobs: dict[str, Any] = {}
+        self.fetched: list[str] = []
 
     def _maybe_fail(self, name: str) -> None:
         if self.fail == name:
@@ -54,6 +56,11 @@ class FakeWorkspace:
 
     async def link_opens(self, user_id, url):
         return url not in self.broken
+
+    async def fetch_for_attach(self, user_id, file_id, max_bytes):
+        self.fetched.append(file_id)
+        blob = self.blobs.get(file_id)
+        return blob if blob is not None and len(blob.data) <= max_bytes else None
 
     async def create_folder(self, user_id, name, parent_id):
         self.folders.append(name)
