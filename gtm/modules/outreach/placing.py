@@ -158,7 +158,7 @@ async def _check_placed(session: AsyncSession, book: _Book, inboxes: dict[uuid.U
             continue
         book.hold(inbox, max(when, now))
         if draft.contact_id not in heard and draft.channel != REPLY_EMAIL and not pressed and book._day(max(when, now)) == book.today:
-            firsts.setdefault(inbox.id, []).append((max(when, now), draft, enrollment, sequence))
+            firsts.setdefault(inbox.id, []).append((max(when, now), draft, enrollment, sequence, inbox))
     return firsts
 
 
@@ -210,17 +210,21 @@ async def plan(session: AsyncSession, now: datetime) -> int:
                 continue
         # Most room first; on a tie, the inbox that can send soonest, never the database's row order (it once picked the one still in its gap).
         best = max(choices, key=lambda item: (book.room(item, now), -max(item.next_send_at or now, now).timestamp()))
-        full_today = book.room(best, now) <= 0
-        if full_today and sticky is not None and firsts.get(best.id):
-            # A follow-up that's due goes before a first email to someone new: it takes the place of the latest of those placed today, which is placed again behind it.
-            slot_taken, other, other_enrollment, other_sequence = max(firsts[best.id], key=lambda item: item[0])
-            firsts[best.id].remove((slot_taken, other, other_enrollment, other_sequence))
-            book.release(best, slot_taken)
-            other.status, other.send_now_at, other.send_now_by, other.updated_at = "approved", None, None, now
-            other_run = await session.get(RunRecord, other.run_id) if other.run_id else None
-            queue.append(((other, other_enrollment, other_sequence, other_run), None))
-            full_today = book.room(best, now) <= 0
         earliest = max(now, best.next_send_at or now, run.due_at if run is not None and run.due_at else now, draft.send_after or now)
+        full_today = book.room(best, now) <= 0
+        if full_today and sticky is not None:
+            # A follow-up that's due goes before a first email to someone new: it takes the place of the latest of those placed today on this inbox, which is placed again
+            # behind it. Only when it can really go today; otherwise nobody's place is taken for nothing.
+            for slot_taken, other, other_enrollment, other_sequence, other_inbox in sorted(firsts.get(best.id, []), key=lambda item: item[0], reverse=True):
+                book.release(other_inbox, slot_taken)
+                if book.room(best, now) > 0 and book._day(book.next_slot(best, earliest, *_clock(enrollment, sequence, conf))) == book.today:
+                    firsts[other_inbox.id].remove((slot_taken, other, other_enrollment, other_sequence, other_inbox))
+                    other.status, other.send_now_at, other.send_now_by, other.updated_at = "approved", None, None, now
+                    other_run = await session.get(RunRecord, other.run_id) if other.run_id else None
+                    queue.append(((other, other_enrollment, other_sequence, other_run), None))
+                    full_today = False
+                    break
+                book.hold(other_inbox, slot_taken)
         slot = book.next_slot(best, earliest, *_clock(enrollment, sequence, conf))
         book.hold(best, slot)
         if full_today:

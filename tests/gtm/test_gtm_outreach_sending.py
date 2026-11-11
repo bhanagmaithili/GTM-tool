@@ -515,6 +515,27 @@ async def test_a_follow_up_due_takes_the_place_of_a_new_persons_first_email_plac
     assert first_email.status == "approved" and first_email.capacity_wait and first_email.send_note == placing.FULL
 
 
+async def test_a_follow_up_not_due_until_tomorrow_leaves_todays_first_email_where_it_is(db_session, gmail):
+    rep = await rep_actor(db_session, inboxes=0)
+    inbox = await make_inbox(db_session, rep, "ada@trybeacon.co")
+    old = await _heard_once(db_session, gmail, rep, "Old")
+    _, new, _ = await scene(db_session, first="Sam", rep=rep)
+    first_email = await approved(db_session, rep, new, moment())
+    await fresh(db_session, inbox)
+    inbox.sent_today, inbox.daily_cap, inbox.counted_on, inbox.next_send_at = 29, 30, moment().date(), None
+    await sender.plan(db_session, moment(hour=8))
+    await db_session.flush()
+    placed_for = (await fresh(db_session, first_email)).scheduled_for
+    assert first_email.status == "scheduled"
+    followup = await approved(db_session, rep, old, moment(hour=9), subject=None)
+    await db_session.execute(text("UPDATE sequence_step_runs SET due_at = :due WHERE id = (SELECT run_id FROM outreach_draft WHERE id = :d)"), {"due": moment(days=1, hour=10), "d": followup.id})
+    await sender.plan(db_session, moment(hour=9))
+    await db_session.flush()
+    await fresh(db_session, followup), await fresh(db_session, first_email)
+    assert first_email.status == "scheduled" and first_email.scheduled_for == placed_for  # nobody's place is taken for nothing
+    assert followup.status == "approved" and followup.capacity_wait and followup.scheduled_for.date() == moment(days=1).date()  # as before: waits for tomorrow, when it's due
+
+
 async def test_the_oldest_follow_up_due_goes_first_and_a_new_first_email_still_goes_when_none_is_due(db_session, gmail):
     rep = await rep_actor(db_session, inboxes=0)
     inbox = await make_inbox(db_session, rep, "ada@trybeacon.co")
