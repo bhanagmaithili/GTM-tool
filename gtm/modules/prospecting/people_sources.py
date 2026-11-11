@@ -12,7 +12,7 @@ from typing import Any, Protocol
 
 from gtm.integrations.apollo import ApolloClient, ApolloError
 from gtm.modules.prospecting.sources import ProviderUnavailable
-from gtm.modules.prospects.commands import PersonFacts
+from gtm.modules.prospects.commands import PersonFacts, phone_kind
 from gtm.platform.config import get_settings
 
 # Apollo's search accepts these seniorities, and returns them on people.
@@ -57,7 +57,8 @@ class PeopleSource(Protocol):
 def facts_from_apollo(person: dict[str, Any]) -> PersonFacts:
     contact = person.get("contact") if isinstance(person.get("contact"), dict) else {}
     phones = contact.get("phone_numbers") or person.get("phone_numbers") or []
-    phone = next((p.get("sanitized_number") or p.get("raw_number") for p in phones if isinstance(p, dict)), None)
+    first = next((p for p in phones if isinstance(p, dict) and (p.get("sanitized_number") or p.get("raw_number"))), None)
+    phone = (first.get("sanitized_number") or first.get("raw_number")) if first else None
     email = person.get("email")
     # Apollo shows a placeholder until an email is unlocked.
     if not email or "not_unlocked" in email or person.get("email_status") == "unavailable":
@@ -70,6 +71,7 @@ def facts_from_apollo(person: dict[str, Any]) -> PersonFacts:
         email=email,
         email_verified=person.get("email_status") == "verified",
         phone=phone,
+        phone_type=phone_kind((first or {}).get("type_cd") or (first or {}).get("type")),
         linkedin_url=person.get("linkedin_url"),
         timezone=contact.get("time_zone") or person.get("time_zone"),
         provider_id=person.get("id"),

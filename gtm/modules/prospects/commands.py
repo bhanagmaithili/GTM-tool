@@ -68,6 +68,22 @@ def normalize_linkedin(url: str | None) -> str | None:
     return value if value.lower().startswith(("http://", "https://")) else f"https://{value}"
 
 
+def same_linkedin(one: str | None, other: str | None) -> bool:
+    """The same profile, however the address is written: http or https, www or a country prefix, a trailing slash, a query."""
+    def key(value: str | None) -> str:
+        text = re.sub(r"^https?://", "", (value or "").strip().lower())
+        text = re.sub(r"^(www\.|[a-z]{2}\.)", "", text)
+        return text.split("?", 1)[0].split("#", 1)[0].rstrip("/")
+
+    return bool(key(one)) and key(one) == key(other)
+
+
+def phone_kind(type_cd: str | None) -> str | None:
+    """Apollo's number type as ours: mobile, direct or hq."""
+    kind = str(type_cd or "").lower()
+    return "mobile" if "mobile" in kind else "direct" if "direct" in kind else "hq" if "hq" in kind else None
+
+
 async def email_taken(session: AsyncSession, email: str, *, except_id: uuid.UUID | None = None) -> bool:
     stmt = select(ProspectRecord.id).where(func.lower(ProspectRecord.email) == email.strip().lower())
     if except_id:
@@ -172,6 +188,7 @@ class PersonFacts:
     email: str | None = None
     email_verified: bool = False
     phone: str | None = None
+    phone_type: str | None = None  # mobile, direct or hq, when the provider says
     linkedin_url: str | None = None
     timezone: str | None = None
     provider_id: str | None = None
@@ -197,6 +214,8 @@ async def apply_enrichment(session: AsyncSession, prospect_id: uuid.UUID, facts:
         mark = marks.get(field)
         if current not in (None, "") and (mark is None or mark.source not in ENRICHMENT_SOURCES):
             continue
+        if field == "linkedin_url" and current and same_linkedin(current, value):
+            continue  # the same profile written another way: nothing to change
         if field == "email" and taken:
             continue
         if current != value:

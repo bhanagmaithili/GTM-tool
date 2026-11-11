@@ -185,3 +185,69 @@ async def test_a_zero_count_from_a_run_that_never_called_moltsets_is_not_a_count
     assert (await guards.reported_tokens(db_session))[0] == 0
     await report(db_session, 7, None, NOW + timedelta(minutes=2))  # an older workflow that doesn't say how many calls: trusted as before
     assert (await guards.reported_tokens(db_session))[0] == 7
+
+
+@pytest.mark.parametrize(
+    ("one", "other", "same"),
+    [
+        ("http://linkedin.com/in/jane-doe", "https://www.linkedin.com/in/jane-doe", True),
+        ("https://www.linkedin.com/in/jane-doe/", "linkedin.com/in/jane-doe", True),
+        ("https://uk.linkedin.com/in/Jane-Doe?trk=x", "https://www.linkedin.com/in/jane-doe", True),
+        ("https://www.linkedin.com/in/jane-doe", "https://www.linkedin.com/in/jane-doe-2", False),
+        ("", "https://www.linkedin.com/in/jane-doe", False),
+        (None, None, False),
+    ],
+)
+def test_a_linkedin_address_written_another_way_is_the_same_profile(one, other, same):
+    from gtm.modules.prospects.commands import same_linkedin
+
+    assert same_linkedin(one, other) is same
+
+
+async def test_a_phone_apollo_already_had_is_written_with_its_source_and_type(db_session):
+    from gtm.modules.prospecting.people_sources import facts_from_apollo
+
+    assert facts_from_apollo({"id": "x", "phone_numbers": [{"sanitized_number": "+15125550111", "type_cd": "mobile"}]}).phone_type == "mobile"
+    assert facts_from_apollo({"id": "x", "phone_numbers": [{"raw_number": "5125550111", "type_cd": "work_hq"}]}).phone_type == "hq"
+    assert facts_from_apollo({"id": "x", "phone_numbers": []}).phone_type is None
+
+    company = await make_account(db_session, name="Coupa", domain="coupa.com")
+    contact = await director(db_session, company, first_name="Stephen", last_name="Knipe", email="s@coupa.com")
+    await db_session.commit()
+
+    class Apollo:
+        name = "apollo"
+        is_demo = False
+
+        async def enrich_person(self, **kwargs: Any) -> PersonFacts | None:
+            return PersonFacts(first_name="Stephen", last_name="Knipe", phone="+15125550123", phone_type="mobile", provider_id="x")
+
+    assert await providers.apollo_fill(db_session, contact, {"phone"}, NOW, source=Apollo()) == ["phone"]
+    await db_session.commit()
+    row = await db_session.get(ProspectRecord, contact)
+    await db_session.refresh(row)
+    assert (row.phone, row.phone_source, row.phone_type) == ("+15125550123", "apollo", "mobile")
+
+
+async def test_the_same_profile_written_another_way_is_never_rewritten_by_apollo_or_studio(db_session):
+    from gtm.modules.prospect_runs.results import _Fields
+
+    company = await make_account(db_session, name="Coupa", domain="coupa.com")
+    contact = await director(db_session, company, first_name="Stephen", last_name="Knipe", email="s@coupa.com", linkedin_url="http://linkedin.com/in/stephen-knipe", phone="+15125550123")
+    await db_session.commit()
+
+    class Apollo:
+        name = "apollo"
+        is_demo = False
+
+        async def enrich_person(self, **kwargs: Any) -> PersonFacts | None:
+            return PersonFacts(first_name="Stephen", last_name="Knipe", linkedin_url="https://www.linkedin.com/in/stephen-knipe/", provider_id="x")
+
+    assert await providers.apollo_fill(db_session, contact, {"linkedin_url"}, NOW, source=Apollo(), force=True) == []
+    row = await db_session.get(ProspectRecord, contact)
+    fields = _Fields(row, uuid.uuid4(), NOW)
+    assert fields.take("linkedin_url", "https://www.linkedin.com/in/stephen-knipe") is True
+    assert row.linkedin_url == "http://linkedin.com/in/stephen-knipe" and not fields.changed and "linkedin_url" not in fields.conflicts
+    # A different profile is still handled as before: it never replaces a value somebody chose, and is kept beside it.
+    assert fields.take("linkedin_url", "https://www.linkedin.com/in/someone-else") is False
+    assert row.linkedin_url == "http://linkedin.com/in/stephen-knipe" and "linkedin_url" in fields.conflicts

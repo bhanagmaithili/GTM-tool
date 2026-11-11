@@ -20,8 +20,7 @@ def _best_number(numbers: Any) -> tuple[str | None, str | None]:
     if not found:
         return None, None
     best = found[0]
-    kind = str(best.get("type_cd") or best.get("type") or "").lower()
-    return str(best.get("sanitized_number") or best.get("raw_number")), "mobile" if "mobile" in kind else "direct" if "direct" in kind else "hq" if "hq" in kind else None
+    return str(best.get("sanitized_number") or best.get("raw_number")), commands.phone_kind(best.get("type_cd") or best.get("type"))
 
 
 async def _close_run(session: AsyncSession, reveal: PhoneRevealRecord, changed: list[str], now: datetime) -> None:

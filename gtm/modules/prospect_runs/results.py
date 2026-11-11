@@ -20,7 +20,7 @@ from gtm.modules.notifications import events as notification_events
 from gtm.modules.prospect_runs import email_check, readiness
 from gtm.modules.prospect_runs.payload import is_suppressed
 from gtm.modules.prospect_runs.vocabulary import ACCOUNT_MODES, BUYING_ROLES, CONFLICTS_KEY, EMAIL_GRADES, PERSONA_MATCHES, PHONE_TYPES, PROSPECTING_KEY, SENDABLE_GRADES, STUDIO_SOURCE, VERIFY_EMAIL, WRITTEN_KEY
-from gtm.modules.prospects.commands import ENRICHMENT_SOURCES, email_taken, is_email, mark_provenance, normalize_linkedin, refresh_derived
+from gtm.modules.prospects.commands import ENRICHMENT_SOURCES, email_taken, is_email, mark_provenance, normalize_linkedin, refresh_derived, same_linkedin
 from gtm.modules.prospects import zone_trust
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.prospects.service import provenance_of
@@ -175,7 +175,8 @@ class _Fields:
         if value in (None, ""):
             return False
         current = getattr(self.contact, name)
-        if current == value:
+        if current == value or (name == "linkedin_url" and same_linkedin(current, value)):
+            # The same value, or the same profile written another way: nothing changes.
             self.conflicts.pop(name, None)
             return True
         if current not in (None, "") and not self._ours(name, current):

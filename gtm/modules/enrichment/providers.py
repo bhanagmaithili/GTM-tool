@@ -308,6 +308,11 @@ async def apollo_fill(session: AsyncSession, contact_id: uuid.UUID, fields: set[
             session.add(PhoneRevealRecord(id=uuid.uuid4(), contact_id=contact_id, apollo_person_id=str(facts.provider_id), status="pending", requested_at=now, run_id=run_id, triggered_by_id=by))
     allowed = keep | ({"title", "seniority", "timezone"} if rest else set())
     changed = await commands.apply_enrichment(session, contact_id, _restrict(facts, allowed), source=name, raw={"provider_id": facts.provider_id} if facts.provider_id else {})
+    if "phone" in changed:
+        # Where the number came from and what kind it is, as the other paths set them.
+        mine = await session.get(ProspectRecord, contact_id)
+        if mine is not None:
+            mine.phone_source, mine.phone_type = name, facts.phone_type
     for field in sorted(keep - ({"phone"} if waiting else set())):
         got = bool(getattr(facts, field))
         # Apollo had a value but it wasn't written (the person already has one of their own, or the address belongs to another contact): still a credit spent, and said so.
