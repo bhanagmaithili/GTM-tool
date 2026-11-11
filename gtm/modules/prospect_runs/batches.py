@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.studio import StudioError
 from gtm.modules.enrichment import hooks as enrichment_hooks
-from gtm.modules.enrichment import providers
+from gtm.modules.enrichment import in_flight, providers
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.prospect_runs import payload, results
 from gtm.modules.prospect_runs.vocabulary import MIN_READY, SLOT, TARGET_COUNT
@@ -65,6 +65,8 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
     directors = 0
     only = request.get("only_contacts")
     serve = await providers.availability(session, now)
+    if serve["phone"] and not await in_flight.phones_have_room(session, run, SLOT, now):
+        serve = {**serve, "phone": False}
     for item in request.get("accounts", []):
         company = await session.get(AccountRecord, uuid.UUID(str(item["company_id"])))
         if company is None or company.deleted_at is not None:
@@ -95,7 +97,7 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
     run.counts = {**(run.counts or {}), "directors_sent": directors, "asked_contacts": asked_contacts, "moltsets_unavailable": sorted(field for field, ok in serve.items() if not ok)}
     if only is not None:
         run.request = {**request, "accounts": kept, "company_ids": [item["company_id"] for item in kept]}
-    return {"mode": BATCH, "accounts": accounts, "target_count": TARGET_COUNT, "min_count": MIN_READY, "limits": request.get("limits") or {}}
+    return {"mode": BATCH, "accounts": accounts, "target_count": TARGET_COUNT, "min_count": MIN_READY, "limits": request.get("limits") or {}, "skip_phone_lookup": not serve["phone"]}
 
 
 async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, output: dict[str, Any] | None, error: str | None, now: datetime, partial: bool = False) -> None:
