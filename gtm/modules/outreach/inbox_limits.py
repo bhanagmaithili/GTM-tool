@@ -28,12 +28,12 @@ def ready_from(inbox: OutreachInboxRecord) -> datetime:
 
 
 def cap_today(inbox: OutreachInboxRecord, outreach: dict[str, Any], now: datetime) -> int:
-    """How many it can send today. The ramp runs from when the CRM could first send from it, so one connected long after its warm-up still climbs."""
+    """How many it can send today. The ramp runs from when its warm-up ended (the admin's warm-up date plus 21 days, or the waiver if earlier), not from when
+    it was connected: an inbox warmed elsewhere with an old warm-up date is at its full cap, and a recent one climbs (Rakesh, 12 Nov)."""
     if inbox.status != INBOX_ACTIVE or now < ready_from(inbox):
         return 0
     full = int(inbox.daily_cap or outreach["inbox_cap"])
-    started = max(ready_from(inbox), inbox.created_at or ready_from(inbox))
-    age = (now - started).days
+    age = (now - ready_from(inbox)).days
     ramp = int(outreach["ramp_week_1"]) if age < 7 else int(outreach["ramp_week_2"]) if age < 14 else full
     return min(ramp, full)
 

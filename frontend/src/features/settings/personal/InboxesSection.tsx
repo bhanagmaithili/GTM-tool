@@ -86,7 +86,7 @@ function InboxCard({ inbox, isAdmin, showOwner, defaultCap, onChange }: { inbox:
         </span>
       </SettingRow>
       {isAdmin ? (
-        <SettingRow label="Cap for this inbox" description={inbox.daily_cap ? "Its own. The ramp still applies." : "From Settings → Outreach, until it's changed here. The ramp still applies."}>
+        <SettingRow label="Cap for this inbox" description={inbox.daily_cap ? "Its own. The ramp counts from the warm-up date above, and an old date means the full cap." : "From Settings → Outreach, until it's changed here. The ramp counts from the warm-up date above, and an old date means the full cap."}>
           <NumberField label={`Cap for ${inbox.email}`} value={inbox.daily_cap ?? defaultCap} min={1} max={200} disabled={busy} onChange={(daily_cap) => void act(() => changeOutreachInbox(inbox.id, { daily_cap }), "Cap changed")} />
         </SettingRow>
       ) : null}

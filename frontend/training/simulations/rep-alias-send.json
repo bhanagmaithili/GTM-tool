@@ -40,7 +40,7 @@
     },
     {
       "id": "s3",
-      "text": "Picking one adds it at once. On an already warmed domain it can send today, and it climbs the ramp to its own cap. It also counts toward your inboxes, mailboxes and aliases together.",
+      "text": "Picking one adds it at once. On an already warmed domain it can send today, and it climbs the ramp to its own cap, counted from its warm-up date. It also counts toward your inboxes, mailboxes and aliases together.",
       "action": "next",
       "after": {
         "notify": {

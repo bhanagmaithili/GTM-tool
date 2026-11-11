@@ -12,7 +12,7 @@ import pytest
 from sqlalchemy import select, text
 
 from gtm.integrations.gmail import MailMessage
-from gtm.modules.outreach import inbox_health
+from gtm.modules.outreach import inbox_health, inbox_limits
 from gtm.modules.outreach import actions, alias_send, alias_sync, aliases, capacity, from_choice, inbox_sync, inboxes, main_mailbox, page
 from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord
 from gtm.modules.prospects.models import ProspectRecord
@@ -205,6 +205,21 @@ async def test_over_the_per_mailbox_limit_the_next_email_waits_for_tomorrow(db_s
     # The rep's own mail from the main address is never outreach, so the sync never counts or holds it.
     own = MailMessage(id="own1", thread_id="tx", labels=["SENT"], headers={"from": "Ada <ada@beacon.li>", "to": "dana@acme.example"}, text="hi")
     assert await alias_sync.route(db_session, rep.user_id, own) is None
+
+
+async def test_an_alias_ramps_from_its_warm_up_date_and_shares_the_mailbox_limit(db_session, gmail):
+    rep = await alias_rep(db_session, gmail, add=())
+    for address in ("ada@beaconli.com", "ada@beaconli.co"):
+        await aliases.add(db_session, rep, gmail, address, moment())  # turned on today: waived today, so week 1
+    conf = outreach_settings(await engine.settings(db_session))
+    both = [await alias_of(db_session, rep, "ada@beaconli.com"), await alias_of(db_session, rep, "ada@beaconli.co")]
+    assert [inbox_limits.cap_today(alias, conf, moment()) for alias in both] == [conf["ramp_week_1"]] * 2
+    both[0].warmup_started_at = moment() - timedelta(days=60)  # an admin set the date it was really warmed
+    assert inbox_limits.cap_today(both[0], conf, moment()) == conf["inbox_cap"]
+    assert await capacity.daily_capacity(db_session, rep.user_id, conf, moment()) == min(conf["inbox_cap"] + conf["ramp_week_1"], conf["alias_mailbox_cap"])
+    today = inbox_limits.today_of(conf, moment())
+    both[1].sent_today, both[1].counted_on = conf["alias_mailbox_cap"] - 10, today  # its sibling used most of the mailbox's day
+    assert inbox_limits.room_with_mailbox(both[0], both, conf, moment(), today) == 10
 
 
 # 49.5 Replies, sent mail and bounces

@@ -313,10 +313,32 @@ async def test_the_warm_up_gate_and_the_ramp(db_session):
     assert inbox_limits.cap_today(inbox, conf, start + timedelta(days=28)) == 20 and inbox_limits.cap_today(inbox, conf, start + timedelta(days=60)) == 20
 
 
-async def test_an_inbox_connected_long_after_its_warm_up_still_ramps(db_session):
+async def test_the_ramp_counts_from_the_warm_up_date_not_from_when_it_was_connected(db_session):
+    """Rakesh, 12 Nov: a warm-up date set to when it was really warmed. An old date is the full cap, a recent one ramps 15 then 25."""
     rep = await rep_actor(db_session, inboxes=0)
-    inbox = await make_inbox(db_session, rep, "ada@trybeacon.co", started=moment() - timedelta(days=60), created=moment())
-    assert inbox_limits.cap_today(inbox, outreach_settings({}), moment() + timedelta(days=1)) == 15
+    conf = outreach_settings({})
+    today = moment()
+    ago = lambda days: today - timedelta(days=days)  # noqa: E731
+    cap = lambda inbox: inbox_limits.cap_today(inbox, conf, today)  # noqa: E731
+    connected_today = dict(created=today)
+    old = await make_inbox(db_session, rep, "old@trybeacon.co", started=ago(41), **connected_today)  # warm-up ended 20 days ago
+    assert cap(old) == conf["inbox_cap"]
+    just_over = await make_inbox(db_session, rep, "k@trybeacon.co", started=ago(22), **connected_today)  # ended yesterday: week 1
+    assert cap(just_over) == conf["ramp_week_1"]
+    week_2 = await make_inbox(db_session, rep, "w2@trybeacon.co", started=ago(30), **connected_today)  # ended 9 days ago
+    assert cap(week_2) == conf["ramp_week_2"]
+    recent = await make_inbox(db_session, rep, "new@trybeacon.co", started=ago(8), **connected_today)  # still warming
+    assert cap(recent) == 0
+    old.daily_cap = 45
+    assert cap(old) == 45  # its own cap
+    # A waiver counts as the end of its warm-up: it ramps from the waiver, unless the date says it ended earlier.
+    waived = await make_inbox(db_session, rep, "wv@trybeacon.co", started=today, **connected_today)
+    waived.warmup_waived_at = today
+    assert cap(waived) == conf["ramp_week_1"]
+    waived.warmup_started_at = ago(60)
+    assert cap(waived) == conf["inbox_cap"]  # the admin then set the date it was really warmed
+    waived.status = "paused"
+    assert cap(waived) == 0
 
 
 async def test_a_warming_inbox_never_sends_until_an_admin_says(db_session, gmail):
