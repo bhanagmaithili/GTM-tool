@@ -11,7 +11,7 @@ import { SettingsCard } from "@/features/settings/ui/SettingsCard";
 const BUDGETS: { key: string; label: string }[] = [
   { key: "moltsets_records_per_5_hours", label: "MoltSets records per 5 hours" },
   { key: "moltsets_records_per_account_stop", label: "Stop over this many records for one account" },
-  { key: "moltsets_tokens_floor", label: "Stop at this many phone tokens left" },
+  { key: "moltsets_tokens_floor", label: "Phones go to Apollo at this many tokens left" },
   { key: "exa_per_account", label: "Exa searches per account" },
   { key: "exa_per_account_stop", label: "Stop over this many searches for one account" },
   { key: "exa_per_day", label: "Exa searches per day" },

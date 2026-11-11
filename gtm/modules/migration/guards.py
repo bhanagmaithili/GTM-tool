@@ -111,9 +111,7 @@ async def out_of_room(session: AsyncSession, state: MigrationSettingsRecord, now
     credits = await _used_since(session, now - timedelta(days=1), FULLENRICH)
     if credits >= budgets["fullenrich_per_day"]:
         return f"FullEnrich: {credits} credits in the last day, at the budget of {budgets['fullenrich_per_day']}."
-    left = await tokens_left(session)
-    if left is not None and left <= budgets["moltsets_tokens_floor"]:
-        return f"MoltSets: {left} phone tokens left, at the floor of {budgets['moltsets_tokens_floor']}."
+    # Phone tokens at the floor don't hold a batch back (11 Nov, Rakesh: Apollo is the backup, no top-up). The batch is built with skip_phone_lookup, and Apollo fills the phones after.
     return None
 
 

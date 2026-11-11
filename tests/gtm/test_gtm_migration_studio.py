@@ -17,6 +17,7 @@ from gtm.modules.migration import agency, guards, runner, service, studio_jobs, 
 from gtm.modules.migration.models import MigrationAccountPlanRecord, MigrationJobRecord, MigrationSettingsRecord
 from gtm.modules.migration.schemas import MigrationSettingsChange, SnapshotConfirm
 from gtm.modules.notifications.models import NotificationSendRecord
+from gtm.modules.prospect_runs import batches
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sourcing import backlog, results, review, runs
 from gtm.modules.sourcing.models import SourcingAccountRecord, StudioJobSlotRecord, StudioRunRecord
@@ -260,7 +261,7 @@ async def test_a_budget_pauses_the_job_and_it_carries_on_when_the_window_allows(
     assert state.status == "running" and state.stop_reason is None and len(await queued_runs(db_session)) == 1
 
 
-async def test_exa_and_fullenrich_per_day_and_tokens_left_also_pause_it(db_session):
+async def test_exa_and_fullenrich_per_day_pause_it_and_phone_tokens_at_the_floor_do_not(db_session):
     admin = await start(db_session, go=False)
     state = await service.settings_of(db_session)
     await _used(db_session, fullenrich_credits=5_000)
@@ -270,9 +271,8 @@ async def test_exa_and_fullenrich_per_day_and_tokens_left_also_pause_it(db_sessi
     later = NOW + timedelta(days=1, minutes=1)
     assert await guards.out_of_room(db_session, state, later) is None
     await _used(db_session, moltsets_tokens_left=9)
-    assert "phone tokens left" in await guards.out_of_room(db_session, state, later)
-    await service.change_settings(db_session, admin, MigrationSettingsChange(budgets={"moltsets_tokens_floor": 5, "exa_per_day": 9_000}), NOW)
-    assert await guards.out_of_room(db_session, await service.settings_of(db_session), later) is None
+    # Phone tokens at or below the floor don't hold anything back: phones go to Apollo (11 Nov, Rakesh: no top-up).
+    assert await guards.out_of_room(db_session, state, later) is None
 
 
 async def test_the_token_guard_reads_each_accounts_figure_and_takes_the_lowest(db_session):
@@ -289,9 +289,11 @@ async def test_the_token_guard_reads_each_accounts_figure_and_takes_the_lowest(d
     assert await guards.tokens_left(db_session) == 4
     await tick(db_session)
     state = await job(db_session, "M7")
-    assert state.status == "paused_budget" and "4 phone tokens left, at the floor of 10" in state.stop_reason
-    # What's in Studio finishes, and no new batch goes.
-    assert len(await queued_runs(db_session)) == 3 and len(companies) == 31
+    # Tokens at 4, under the floor of 10: the job keeps going, and what it sends next says skip_phone_lookup.
+    assert state.status == "running" and state.stop_reason is None and len(await queued_runs(db_session)) > 3 and len(companies) == 31
+    newest = [run for run in await queued_runs(db_session) if run.id not in {first_run.id for first_run in first}][0]
+    sent = await batches.build(db_session, newest, NOW + timedelta(minutes=1))
+    assert sent["skip_phone_lookup"] is True and all(account["skip_phone_lookup"] for account in sent["accounts"])
     # The panel shows the same figure.
     view = await service.overview(db_session, await rakesh(db_session))
     assert view.estimate.moltsets_tokens_left == 4

@@ -108,6 +108,6 @@ async def build(session: AsyncSession, state: MigrationSettingsRecord, hold: set
     wanted = first.moltsets_phone_tokens + held.moltsets_phone_tokens
     warning = None
     if left is not None and wanted > left:
-        warning = f"These could use up to {wanted:,} phone tokens, and {left:,} are left. The run still stops at the {budgets['moltsets_tokens_floor']}-token guard."
+        warning = f"These could use up to {wanted:,} phone tokens, and {left:,} are left. Below {budgets['moltsets_tokens_floor']} left, phones are no longer asked of MoltSets and Apollo fills them instead."
     planning = await session.get(MigrationJobRecord, M5)
     return ProspectingEstimate(part_1=first, held=held, older_review=older, left_out=(planning.report or {}).get("left_out_by_reason") or {} if planning is not None else {}, moltsets_tokens_left=left, tokens_warning=warning, export_31_oct=EXPORT_31_OCT)
