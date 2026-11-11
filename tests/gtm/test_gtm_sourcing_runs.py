@@ -375,18 +375,13 @@ async def test_one_bad_result_does_not_stop_the_others(db_session, studio, monke
 
     monkeypatch.setattr(ingest, "apply", explode_for_first)
     body = {"status": "succeeded", "output": json.dumps(output([account("first.com", "First")]))}
-    with pytest.raises(RuntimeError):
-        await results.receive(db_session, {**body, "crm_run_id": first_id}, NOW + timedelta(minutes=2))
-    await db_session.rollback()
+    # The bad one is answered 200 and kept whole on its run (not lost, not an error to Studio), and the other still goes in.
+    assert (await results.receive(db_session, {**body, "crm_run_id": first_id}, NOW + timedelta(minutes=2)))["stored"] is True
     await results.receive(db_session, {"status": "succeeded", "output": json.dumps(output([account("second.com", "Second")])), "crm_run_id": second_id}, NOW + timedelta(minutes=2))
     await db_session.refresh(first)
     await db_session.refresh(second)
 
-    assert first.status == "running" and second.status == "succeeded"
-    # Studio gets an error, so it can post again. If it never does, the time limit ends the run.
-    await runs.tick(db_session, studio, NOW + timedelta(minutes=200))
-    await db_session.refresh(first)
-    assert first.status == "no_result"
+    assert first.status == "failed" and first.output["crm_run_id"] == first_id and second.status == "succeeded"
 
 
 async def grant(session, user_id, capability: str) -> None:
