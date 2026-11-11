@@ -8,6 +8,10 @@ import type { PeopleCounts } from './peopleCounts';
 import type { PersonRow } from './personRow';
 
 export interface PeoplePage {
+  /** How many at each state for the people picked (all, mine, or by AE, SDR or rep), across everyone, not just this page. */
   counts: PeopleCounts;
+  /** One page of the people, newest first. */
   items: PersonRow[];
+  /** How many people match the state, search and picks: the size of the whole list this page is cut from. */
+  total?: number;
 }

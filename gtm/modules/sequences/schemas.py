@@ -287,8 +287,9 @@ class PersonRow(BaseModel):
 
 
 class PeoplePage(BaseModel):
-    items: list[PersonRow]
-    counts: PeopleCounts
+    items: list[PersonRow] = Field(description="One page of the people, newest first.")
+    counts: PeopleCounts = Field(description="How many at each state for the people picked (all, mine, or by AE, SDR or rep), across everyone, not just this page.")
+    total: int = Field(0, description="How many people match the state, search and picks: the size of the whole list this page is cut from.")
 
 
 class StepResult(BaseModel):

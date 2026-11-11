@@ -18,11 +18,12 @@ import { isApiError } from "@/shared/api/http";
 import { formatDateTime, formatNumber, formatRelative } from "@/shared/lib/format";
 import { useDebounced } from "@/shared/lib/useDebounced";
 import { useNow } from "@/shared/lib/useNow";
-import { Button, DataTable, EmptyState, Menu, MenuContent, MenuItem, MenuTrigger, MultiSelect, Person, SearchInput, Segmented, Tag, toast } from "@/shared/ui";
+import { Button, DataTable, EmptyState, Menu, MenuContent, MenuItem, MenuTrigger, MultiSelect, Pagination, Person, SearchInput, Segmented, Tag, toast } from "@/shared/ui";
 import { ENROLLMENT_COLOR, toneOf } from "./labels";
 import { MissingData, type Missing } from "./MissingData";
 import { ValidateFlagged } from "./ValidateFlagged";
 
+const PAGE_SIZE = 100;
 const FILTERS = [
   { value: "all", label: "All" },
   { value: "active", label: "In progress" },
@@ -83,7 +84,13 @@ export function PeopleTab({ detail, onEnroll }: { detail: SequenceDetail; onEnro
   const team = useListTeamMembers({ query: { staleTime: 5 * 60_000 } }).data ?? [];
   // The Head of Sales can be an account's AE too; anyone can be the rep sending.
   const options = (roles: string[] | null) => team.filter((member) => !roles || roles.includes(member.role)).map((member) => ({ value: member.id, label: member.name }));
-  const params = { status: filter === "all" ? undefined : filter, q: search || undefined, ...(whose === "mine" ? { mine: true } : {}), ...(ae.length ? { ae } : {}), ...(sdr.length ? { sdr } : {}), ...(rep.length ? { rep } : {}), ...(missing ? { missing } : {}) };
+  // One page at a time; every choice below applies to everyone in the campaign, and going back to the first page when one changes.
+  const [offset, setOffset] = useState(0);
+  const first = <T,>(set: (value: T) => void) => (value: T) => {
+    set(value);
+    setOffset(0);
+  };
+  const params = { limit: PAGE_SIZE, offset, status: filter === "all" ? undefined : filter, q: search || undefined, ...(whose === "mine" ? { mine: true } : {}), ...(ae.length ? { ae } : {}), ...(sdr.length ? { sdr } : {}), ...(rep.length ? { rep } : {}), ...(missing ? { missing } : {}) };
   const people = useListSequencePeople(detail.id, params);
   const refresh = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: getListSequencePeopleQueryKey(detail.id) });
@@ -157,17 +164,17 @@ export function PeopleTab({ detail, onEnroll }: { detail: SequenceDetail; onEnro
           <Segmented
             label="Show"
             value={filter}
-            onChange={setFilter}
+            onChange={first(setFilter)}
             options={FILTERS.map((option) => ({ value: option.value, label: `${option.label} ${formatNumber(countOf(option.value))}` }))}
           />
         </div>
-        <Segmented label="Whose" options={[{ value: "all", label: "All" }, { value: "mine", label: "Mine" }]} value={whose} onChange={setWhose} />
-        <MultiSelect label="AE" options={options(["ae", "sales_head"])} value={ae} onChange={setAe} />
-        <MultiSelect label="SDR" options={options(["sdr"])} value={sdr} onChange={setSdr} />
-        <MultiSelect label="Rep" options={options(null)} value={rep} onChange={setRep} />
-        <SearchInput value={query} onChange={setQuery} placeholder="Search people or companies" aria-label="Search people" className="w-full sm:w-64" />
+        <Segmented label="Whose" options={[{ value: "all", label: "All" }, { value: "mine", label: "Mine" }]} value={whose} onChange={first(setWhose)} />
+        <MultiSelect label="AE" options={options(["ae", "sales_head"])} value={ae} onChange={first(setAe)} />
+        <MultiSelect label="SDR" options={options(["sdr"])} value={sdr} onChange={first(setSdr)} />
+        <MultiSelect label="Rep" options={options(null)} value={rep} onChange={first(setRep)} />
+        <SearchInput value={query} onChange={first(setQuery)} placeholder="Search people or companies" aria-label="Search people" className="w-full sm:w-64" />
         <ValidateFlagged sequenceId={detail.id} />
-        <MissingData sequenceId={detail.id} picked={missing} onPick={setMissing} />
+        <MissingData sequenceId={detail.id} picked={missing} onPick={first(setMissing)} />
       </div>
       <DataTable
         columns={columns}
@@ -185,6 +192,7 @@ export function PeopleTab({ detail, onEnroll }: { detail: SequenceDetail; onEnro
           />
         }
       />
+      {people.data && people.data.total > PAGE_SIZE ? <Pagination total={people.data.total} limit={PAGE_SIZE} offset={offset} onOffsetChange={setOffset} /> : null}
     </div>
   );
 }

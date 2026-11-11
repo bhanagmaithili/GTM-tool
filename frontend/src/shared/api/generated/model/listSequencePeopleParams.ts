@@ -22,4 +22,13 @@ rep?: string[] | null;
  * Only people still in the campaign with no phone, or no LinkedIn address.
  */
 missing?: 'phone' | 'linkedin' | null;
+/**
+ * @minimum 1
+ * @maximum 500
+ */
+limit?: number;
+/**
+ * @minimum 0
+ */
+offset?: number;
 };

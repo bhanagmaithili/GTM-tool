@@ -1,0 +1,36 @@
+{
+  "id": "admin-people-pages",
+  "title": "A campaign's People tab, a page at a time",
+  "personas": [
+    "admin"
+  ],
+  "feature": "sequences",
+  "spec_sections": [
+    "12 Nov"
+  ],
+  "release": "v4.85-people-pg",
+  "version": "v4.85-people-pg",
+  "duration_min": 1,
+  "sandbox": "linkedin_verify_v1",
+  "routes": [
+    "/sequences"
+  ],
+  "summary": "The People tab loads 100 people at a time with page buttons; search and filters cover everyone, and the counts agree.",
+  "learned": [
+    "How to reach everyone",
+    "Why the counts agree"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sequences",
+      "text": "Open a campaign and its People tab. It shows 100 people at a time, with page buttons at the bottom, so you can reach every person however big the campaign is.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "Search and the filters (In progress, Paused, Mine, AE, SDR, Rep) look at everyone in the campaign, not only the page you are on. The count on the tab, the pills and the header now agree; people on merged or deleted accounts are left out of all of them.",
+      "action": "next"
+    }
+  ]
+}

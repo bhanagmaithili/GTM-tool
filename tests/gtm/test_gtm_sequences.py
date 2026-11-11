@@ -615,3 +615,27 @@ async def test_people_on_a_merged_or_deleted_account_stay_out_of_the_people_tab_
     await api.post(f"/api/v2/sequences/{sequence_id}/enroll", json={"prospect_ids": [str(here), str(merged)]}, headers=rep)
     people = (await api.get(f"/api/v2/sequences/{sequence_id}/people", headers=rep)).json()
     assert [row["prospect"]["id"] for row in people["items"]] == [str(here)] and people["counts"]["active"] == 1
+
+
+async def test_the_people_tab_pages_through_everyone_and_its_counts_agree_with_the_header(api, db_session):
+    rep_id = await make_user(db_session, role="sdr", name="Pager Rep")
+    rep = bearer(token_for(rep_id, "sdr"))
+    sequence_id = await live(api, rep, [CALL, EMAIL])
+    account = await make_account(db_session, name="Pages Co")
+    names = ["Ana", "Ben", "Cy", "Dee", "Eli"]
+    people = [await make_prospect(db_session, account, first_name=n, sdr_id=rep_id) for n in names]
+    gone = await make_prospect(db_session, await make_account(db_session, name="Merged Away Pages", merged_into_id=account), first_name="Gone", sdr_id=rep_id)
+    await api.post(f"/api/v2/sequences/{sequence_id}/enroll", json={"prospect_ids": [str(p) for p in [*people, gone]]}, headers=rep)
+
+    first = (await api.get(f"/api/v2/sequences/{sequence_id}/people", params={"limit": 2, "offset": 0}, headers=rep)).json()
+    second = (await api.get(f"/api/v2/sequences/{sequence_id}/people", params={"limit": 2, "offset": 2}, headers=rep)).json()
+    last = (await api.get(f"/api/v2/sequences/{sequence_id}/people", params={"limit": 2, "offset": 4}, headers=rep)).json()
+    shown = [row["prospect"]["id"] for page in (first, second, last) for row in page["items"]]
+    assert len(shown) == 5 and len(set(shown)) == 5 and str(gone) not in shown  # every person once, none from a gone account
+    assert first["total"] == second["total"] == last["total"] == 5 and len(last["items"]) == 1
+    # A search applies to everyone, not only the page: its total is the matches' and its page starts from the first of them.
+    found = (await api.get(f"/api/v2/sequences/{sequence_id}/people", params={"q": "Dee", "limit": 2}, headers=rep)).json()
+    assert found["total"] == 1 and found["items"][0]["prospect"]["name"].startswith("Dee")
+    # The header's count (the sequence detail) is the same as the tab's pills and total.
+    detail = (await api.get(f"/api/v2/sequences/{sequence_id}", headers=rep)).json()
+    assert sum(detail["people"].values()) == sum(first["counts"].values()) == 5

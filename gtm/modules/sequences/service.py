@@ -11,6 +11,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.accounts import gone
 from gtm.modules.sequences.merge import unknown_fields
 from gtm.modules.sequences.models import EnrollmentRecord, SequenceRecord, StepRecord, VersionRecord
 from gtm.modules.sequences.schemas import (
@@ -119,7 +120,8 @@ async def get(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, *, ed
 
 async def counts(session: AsyncSession, sequence_ids: list[uuid.UUID]) -> dict[uuid.UUID, dict[str, int]]:
     rows = (await session.execute(select(EnrollmentRecord.sequence_id, EnrollmentRecord.status, EnrollmentRecord.stop_reason, func.count())
-                                  .where(EnrollmentRecord.sequence_id.in_(sequence_ids))
+                                  # People on a merged or deleted account aren't shown on the People tab, so they aren't counted here either: the tab, its pills and the header agree.
+                                  .where(EnrollmentRecord.sequence_id.in_(sequence_ids), gone.not_gone(EnrollmentRecord.contact_id))
                                   .group_by(EnrollmentRecord.sequence_id, EnrollmentRecord.status, EnrollmentRecord.stop_reason))).all()  # fmt: skip
     out: dict[uuid.UUID, dict[str, int]] = {}
     for sequence_id, status, reason, n in rows:
@@ -175,7 +177,7 @@ async def detail(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID) ->
     live = await _steps(session, sequence.current_version_id)
     draft = await _steps(session, sequence.draft_version_id) if sequence.draft_version_id else None
     version_rows = (await session.scalars(select(VersionRecord).where(VersionRecord.sequence_id == sequence.id).order_by(VersionRecord.number.desc()))).all()
-    people = dict((await session.execute(select(EnrollmentRecord.version_id, func.count()).where(EnrollmentRecord.sequence_id == sequence.id)
+    people = dict((await session.execute(select(EnrollmentRecord.version_id, func.count()).where(EnrollmentRecord.sequence_id == sequence.id, gone.not_gone(EnrollmentRecord.contact_id))
                                          .group_by(EnrollmentRecord.version_id))).all())  # fmt: skip
     by = dict((await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_({v.created_by_id for v in version_rows if v.created_by_id}))))
               .all()) if version_rows else {}  # fmt: skip

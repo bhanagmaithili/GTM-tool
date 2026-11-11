@@ -44,14 +44,24 @@ describe("a campaign's people", () => {
 
   it("filters to Mine, or by AE, SDR or rep", () => {
     show();
-    expect(api.people).toHaveBeenLastCalledWith("s1", { status: undefined, q: undefined });
+    expect(api.people).toHaveBeenLastCalledWith("s1", { limit: 100, offset: 0, status: undefined, q: undefined });
     fireEvent.click(screen.getByRole("radio", { name: "Mine" }));
-    expect(api.people).toHaveBeenLastCalledWith("s1", { status: undefined, q: undefined, mine: true });
+    expect(api.people).toHaveBeenLastCalledWith("s1", { limit: 100, offset: 0, status: undefined, q: undefined, mine: true });
     fireEvent.click(screen.getByRole("radio", { name: "All" }));
     fireEvent.click(screen.getByRole("button", { name: /^SDR/ }));
     expect(screen.queryByRole("menuitemcheckbox", { name: /Pravalika/ })).toBeNull();
     fireEvent.click(screen.getByRole("menuitemcheckbox", { name: /Mahesh/ }));
-    expect(api.people).toHaveBeenLastCalledWith("s1", { status: undefined, q: undefined, sdr: ["u-sdr"] });
+    expect(api.people).toHaveBeenLastCalledWith("s1", { limit: 100, offset: 0, status: undefined, q: undefined, sdr: ["u-sdr"] });
+  });
+
+  it("pages through everyone, and a changed choice goes back to the first page", async () => {
+    const row = (id: string) => ({ enrollment_id: id, status: "active", status_label: "In progress", prospect: { id: `p-${id}`, name: `Person ${id}` }, step: 0, total: 3, enrolled_at: "2026-11-10T10:00:00", sender: null });
+    api.people.mockReturnValue({ data: { items: [row("a")], counts: detail.people, total: 250 }, isLoading: false });
+    show();
+    await userEvent.click(screen.getByRole("button", { name: /next/i }));
+    expect(api.people).toHaveBeenLastCalledWith("s1", { limit: 100, offset: 100, status: undefined, q: undefined });
+    fireEvent.click(screen.getByRole("radio", { name: "Mine" }));
+    expect(api.people).toHaveBeenLastCalledWith("s1", { limit: 100, offset: 0, status: undefined, q: undefined, mine: true });
   });
 
   it("someone waiting for room has the same menu, with Take out and no Pause", async () => {

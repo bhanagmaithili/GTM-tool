@@ -34652,14 +34652,22 @@
       "PeoplePage": {
         "properties": {
           "counts": {
-            "$ref": "#/components/schemas/PeopleCounts"
+            "$ref": "#/components/schemas/PeopleCounts",
+            "description": "How many at each state for the people picked (all, mine, or by AE, SDR or rep), across everyone, not just this page."
           },
           "items": {
+            "description": "One page of the people, newest first.",
             "items": {
               "$ref": "#/components/schemas/PersonRow"
             },
             "title": "Items",
             "type": "array"
+          },
+          "total": {
+            "default": 0,
+            "description": "How many people match the state, search and picks: the size of the whole list this page is cut from.",
+            "title": "Total",
+            "type": "integer"
           }
         },
         "required": [
@@ -84145,6 +84153,29 @@
               ],
               "description": "Only people still in the campaign with no phone, or no LinkedIn address.",
               "title": "Missing"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
             }
           }
         ],

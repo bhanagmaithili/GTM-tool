@@ -172,7 +172,8 @@ def whose(actor: Actor, *, mine: bool = False, ae: list[uuid.UUID] | None = None
     ]
 
 
-async def people(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, status: str | None, q: str | None, who: list[Any] | None = None, missing: str | None = None) -> PeoplePage:
+async def people(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, status: str | None, q: str | None, who: list[Any] | None = None, missing: str | None = None,
+                 limit: int = 100, offset: int = 0) -> PeoplePage:  # fmt: skip
     sequence = await get(session, actor, sequence_id)
     base = select(EnrollmentRecord, ProspectRecord, AccountRecord).join(ProspectRecord, ProspectRecord.id == EnrollmentRecord.contact_id) \
         .outerjoin(AccountRecord, AccountRecord.id == ProspectRecord.company_id).where(EnrollmentRecord.sequence_id == sequence.id, gone.not_gone(EnrollmentRecord.contact_id), *(who or ()))  # fmt: skip
@@ -185,7 +186,9 @@ async def people(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, st
     if q and q.strip():
         like = f"%{q.strip()}%"
         base = base.where(or_(ProspectRecord.first_name.ilike(like), ProspectRecord.last_name.ilike(like), ProspectRecord.email.ilike(like), AccountRecord.name.ilike(like)))
-    rows = (await session.execute(base.order_by(EnrollmentRecord.enrolled_at.desc()).limit(500))).all()
+    # One page at a time, newest first; the status, search, whose and missing-data choices all apply to everyone in the campaign, and the total is theirs.
+    total = int(await session.scalar(base.with_only_columns(func.count(EnrollmentRecord.id)).order_by(None)) or 0)
+    rows = (await session.execute(base.order_by(EnrollmentRecord.enrolled_at.desc(), EnrollmentRecord.id).limit(limit).offset(offset))).all()
     ids = [e.id for e, _c, _a in rows]
     upcoming: dict[uuid.UUID, Any] = {}
     if ids:
@@ -206,7 +209,7 @@ async def people(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, st
             stop_label=STOP_REASONS.get(enrollment.stop_reason or "") if enrollment.status not in OPEN_ENROLLMENT else None,
             replied_at=enrollment.replied_at, reply_tone=enrollment.reply_tone, enrolled_at=enrollment.enrolled_at,
         ))  # fmt: skip
-    return PeoplePage(items=items, counts=counts)
+    return PeoplePage(items=items, counts=counts, total=total)
 
 
 async def _tally(session: AsyncSession, sequence_id: uuid.UUID, who: list[Any] | None = None) -> dict[str, int]:
