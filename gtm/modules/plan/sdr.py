@@ -43,7 +43,7 @@ def _mine(meetings: list[FirstMeeting], user_id: uuid.UUID, span: Span, ctx: Con
     return [m for m in meetings if m.sdr and m.sdr.id == user_id and in_month(m, span.start, span.end, ctx.tz)]
 
 
-def card(ctx: Context, user_id: uuid.UUID, starts_on: date | None, day: date, meetings: list[FirstMeeting], activity: Activity, period: str = "month") -> SdrCard:
+def card(ctx: Context, user_id: uuid.UUID, starts_on: date | None, day: date, meetings: list[FirstMeeting], activity: Activity, period: str = "month", scored_recorded: bool = True) -> SdrCard:
     rules = ctx.settings
     month = month_of(day)
     _, quarter = quarter_of(day, rules.fiscal_year_start_month)
@@ -62,7 +62,8 @@ def card(ctx: Context, user_id: uuid.UUID, starts_on: date | None, day: date, me
     scale = len(months_of(quarter)) if period == "quarter" else 1
     in_span = mine if period != "quarter" else _mine(meetings, user_id, quarter, ctx)
     activity_measures = [
-        measure("accounts_scored", "Accounts researched and scored", activity.accounts_scored[user_id], targets.accounts_scored * scale),
+        measure("accounts_scored", "Accounts researched and scored", activity.accounts_scored[user_id], targets.accounts_scored * scale,
+                tracked=scored_recorded),  # untracked until the CRM records who scored accounts, so it is neither shown as 0 nor held against anyone
         measure("touches", "Touches (email, calls, LinkedIn, WhatsApp)", activity.touches(user_id), targets.touches * scale),
         measure("dials", "Call dials", activity.calls[user_id], targets.dials * scale),
         measure("qualified_meetings", "Qualified meetings held", sum(1 for m in in_span if m.counted), targets.qualified_meetings * scale),

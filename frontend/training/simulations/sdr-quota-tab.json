@@ -31,7 +31,7 @@
     {
       "id": "s2",
       "target": "quota-activity",
-      "text": "Activity sits beside it: accounts researched, touches, dials and qualified meetings against the month's targets. Reach 80% of every target to be paid points for the month. Use Month or Quarter at the top to switch.",
+      "text": "Activity sits beside it: accounts researched, touches, dials and qualified meetings against the month's targets, counted from what is logged in the CRM. Accounts researched shows Not recorded yet until the CRM records who scored accounts, so it is left out of the gate for now. Reach 80% of every target that is counted to be paid points for the month. Use Month or Quarter at the top to switch.",
       "action": "next"
     }
   ]

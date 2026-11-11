@@ -46,6 +46,6 @@ describe("the quota view", () => {
     );
     expect(screen.getByText(/2 deals won this quarter have no amount/)).toBeInTheDocument();
     expect(screen.getByText("Pipeline for Q4 FY26")).toBeInTheDocument();
-    expect(screen.getByText("Not measured yet")).toBeInTheDocument();
+    expect(screen.getByText("Not recorded yet")).toBeInTheDocument();
   });
 });

@@ -6,6 +6,11 @@ import { Meter } from "@/features/plan/Meter";
 import { percentText } from "@/features/plan/planFormat";
 import { Card, CardBody, CardHeader, Tag, Tooltip } from "@/shared/ui";
 
+const NOTES: Record<string, string> = {
+  touches: "Counted from what is logged in the CRM: emails sent, calls, LinkedIn and WhatsApp touches.",
+  dials: "Counted from the calls logged in the CRM.",
+};
+
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <div className="flex flex-col gap-0.5">
@@ -62,7 +67,7 @@ export function SdrQuota({ card, bands, gateLine }: { card: SdrCard; bands: numb
           }
         />
         <CardBody data-tour="quota-activity">
-          <MeasureList measures={card.activity} line={gateLine} />
+          <MeasureList measures={card.activity} line={gateLine} notes={NOTES} />
         </CardBody>
       </Card>
 

@@ -344,3 +344,12 @@ async def test_an_ae_marks_an_roi_review_and_the_target_is_measured_only_once_on
     assert any(m["id"] == later and m["roi_review"] for m in after["ae"]["held"])
     assert (await api.put(url, json={"roi_review": False}, headers=mine)).status_code == 200
     assert roi((await api.get(f"/api/v2/plan/people/{ae}", headers=bearer(admin))).json())["value"] == 0
+
+
+async def test_accounts_scored_is_not_recorded_yet_until_the_crm_records_someone_scoring_and_stays_out_of_the_gate(api, db_session):
+    admin = token_for(await make_user(db_session, role="admin"), "admin")
+    sdr = await make_user(db_session, role="sdr", name="Scorer")
+    await _on_plan(api, admin, (sdr, "sdr", "2025-01-01"))
+    card = (await api.get(f"/api/v2/plan/people/{sdr}", headers=bearer(admin))).json()["sdr"]
+    scored = next(m for m in card["activity"] if m["key"] == "accounts_scored")
+    assert scored["tracked"] is False  # nothing writes it today: not shown as 0 of 200
