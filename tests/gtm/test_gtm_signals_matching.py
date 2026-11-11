@@ -124,7 +124,7 @@ async def test_the_rematch_tool_counts_then_moves_only_when_applied(db_session):
 
 
 async def nudge_tasks(session, account) -> list:
-    return list((await session.execute(text("SELECT title, status, assigned_to_id, source FROM tasks WHERE entity_id = :id AND system_key LIKE 'signal:%' ORDER BY created_at"), {"id": account})).all())
+    return list((await session.execute(text("SELECT title, status, assigned_to_id, source FROM tasks WHERE entity_id = :id AND system_key LIKE 'signal:%' ORDER BY created_at, status"), {"id": account})).all())
 
 
 async def test_a_matched_signal_nudges_the_owners_in_my_day_once_while_open(db_session):
