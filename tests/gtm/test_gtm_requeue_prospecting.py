@@ -35,8 +35,8 @@ async def test_the_dry_run_queues_only_accounts_with_no_people_no_run_going_and_
     assert rows[going].verdict == "skip: a run is already going"
     assert "Retry" in rows[failed_plan].verdict
     assert [row.verdict for row in rows.values()][-1] == "skip: not found or deleted"
-    lines = tool.summary(list(rows.values()))
-    assert "1 would each get one single-account 'new' run, 4 skipped" in lines[0] and "15 Exa searches and about 6 Apollo credits" in lines[2]
+    lines = tool.summary(list(rows.values()), 15, 48)
+    assert "1 would each get one single-account 'new' run, 4 skipped" in lines[0] and "up to 15 searches" in lines[2] and "typical 15 credits" in lines[3] and "worst 48" in lines[3]
 
 
 async def test_phones_are_left_out_while_moltsets_tokens_are_at_the_floor_and_asked_when_they_are_not(db_session):
@@ -46,7 +46,7 @@ async def test_phones_are_left_out_while_moltsets_tokens_are_at_the_floor_and_as
     assert (await tool.plan(db_session, [account], NOW))[0].skip_phone_lookup is True
     await report(db_session, tokens=500, ended=NOW - timedelta(minutes=1))
     assert (await tool.plan(db_session, [account], NOW))[0].skip_phone_lookup is False
-    assert "left out" not in tool.summary(await tool.plan(db_session, [account], NOW))[1]
+    assert "left out" not in tool.summary(await tool.plan(db_session, [account], NOW), 15, 48)[1]
     assert providers.DEFAULT_ORDER  # the order the plan reads is the one every run is built with
 
 

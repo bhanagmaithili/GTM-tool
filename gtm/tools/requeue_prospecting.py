@@ -1,8 +1,8 @@
 """Queue one single-account 'new' prospecting run for each account in a list whose first request failed and was never asked again (11 Nov: 37 accounts, 60 runs ended no_result).
 
 An account is asked once (prospect_requested_at is set at the first request), so nothing retries these. Dry run by default: for each account, what would be queued, whether
-phones would be left out (skip_phone_lookup: MoltSets tokens at or below the floor, the same availability every run is built with), and the worst case (Exa searches and about
-APOLLO_PER_ACCOUNT Apollo credits; Apollo fills only after the identity check). Nothing is changed.
+phones would be left out (skip_phone_lookup: MoltSets tokens at or below the floor, the same availability every run is built with), and the worst case (Exa searches, and Apollo credits per account both typical, from what
+the last 30 days of runs really spent, and worst, a full target of people at an email and a phone each; Apollo fills only after the identity check). Nothing is changed.
 
     python -m gtm.tools.requeue_prospecting LIST [--sheet NAME] [--plan-csv FILE]                                   # the dry run
     python -m gtm.tools.requeue_prospecting LIST --apply --started-by EMAIL [--journal FILE] [--in-flight 4]        # on Rakesh's typed word only
@@ -26,7 +26,7 @@ from sqlalchemy import func, select
 
 import gtm.app  # noqa: F401  so every table is known
 from gtm.modules.accounts.models import AccountRecord
-from gtm.modules.enrichment import providers
+from gtm.modules.enrichment import providers, spend
 from gtm.modules.migration import guards
 from gtm.modules.migration.models import MigrationAccountPlanRecord
 from gtm.modules.prospect_runs import queueing
@@ -38,7 +38,6 @@ from gtm.platform.identity import UserRecord
 from gtm.platform.types import utc_now_naive
 from gtm.tools.enrich_list_files import _xlsx_rows
 
-APOLLO_PER_ACCOUNT = 6
 EXA_PER_ACCOUNT = 15
 POLL, WAIT_LIMIT, FAILURES_IN_A_ROW = 30, timedelta(hours=3), 3
 FAILED = ("failed", "failed_to_start", "no_result")
@@ -93,7 +92,7 @@ async def plan(session: Any, ids: list[uuid.UUID], now: datetime) -> list[Row]:
     return out
 
 
-def summary(rows: list[Row]) -> list[str]:
+def summary(rows: list[Row], typical: int, worst: int) -> list[str]:
     queue = [row for row in rows if row.verdict == "queue"]
     skipped: dict[str, int] = {}
     for row in rows:
@@ -102,17 +101,18 @@ def summary(rows: list[Row]) -> list[str]:
     return [
         f"{len(rows)} accounts in the list: {len(queue)} would each get one single-account 'new' run, {len(rows) - len(queue)} skipped" + (" (" + "; ".join(f"{count} {why}" for why, count in sorted(skipped.items())) + ")" if skipped else "") + ".",
         f"Phones: {'left out of every run (skip_phone_lookup true: MoltSets tokens at or below the floor), Apollo fills them after for Director and above' if queue and queue[0].skip_phone_lookup else 'asked of MoltSets while its tokens are above the floor'}.",
-        f"Worst case: {len(queue) * EXA_PER_ACCOUNT} Exa searches and about {len(queue) * APOLLO_PER_ACCOUNT} Apollo credits ({EXA_PER_ACCOUNT} and about {APOLLO_PER_ACCOUNT} an account).",
+        f"Exa: up to {len(queue) * EXA_PER_ACCOUNT} searches ({EXA_PER_ACCOUNT} an account).",
+        f"Apollo is paid per contact (1 an email, 5 a phone for Director and above), so per account: typical {typical} credits (the last 30 days' real spend per account), worst {worst} (a full target of people, each email and phone). For these {len(queue)}: typical about {len(queue) * typical}, worst {len(queue) * worst}.",
     ]
 
 
-def write_plan(rows: list[Row], path: str) -> None:
+def write_plan(rows: list[Row], path: str, typical: int, worst: int) -> None:
     with open(path, "w", newline="") as handle:
         out = csv.writer(handle)
-        out.writerow(["company_id", "name", "people_now", "verdict", "skip_phone_lookup", "worst_case_exa", "worst_case_apollo_credits"])
+        out.writerow(["company_id", "name", "people_now", "verdict", "skip_phone_lookup", "worst_case_exa", "typical_apollo_credits", "worst_case_apollo_credits"])
         for row in rows:
             queued = row.verdict == "queue"
-            out.writerow([row.company_id, row.name, row.people, row.verdict, int(row.skip_phone_lookup), EXA_PER_ACCOUNT if queued else 0, APOLLO_PER_ACCOUNT if queued else 0])
+            out.writerow([row.company_id, row.name, row.people, row.verdict, int(row.skip_phone_lookup), EXA_PER_ACCOUNT if queued else 0, typical if queued else 0, worst if queued else 0])
 
 
 def _journal(path: str | None, entry: dict[str, Any]) -> None:
@@ -172,10 +172,12 @@ async def apply(path: str, sheet: str, *, started_by: str, journal: str | None, 
 
 async def show(path: str, sheet: str, plan_csv: str | None) -> None:
     async with get_session_factory()() as session:
-        rows = await plan(session, read_ids(path, sheet), utc_now_naive())
-    print("\n".join(summary(rows)))
+        now = utc_now_naive()
+        rows = await plan(session, read_ids(path, sheet), now)
+        typical, worst = await spend.per_account(session, now)
+    print("\n".join(summary(rows, typical, worst)))
     if plan_csv:
-        write_plan(rows, plan_csv)
+        write_plan(rows, plan_csv, typical, worst)
         print(f"Per account: {plan_csv}")
     await get_engine().dispose()
 
