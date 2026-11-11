@@ -331,6 +331,24 @@ async def test_starts_at_the_day_roll_never_pass_the_room_even_as_earlier_starts
     assert left == 3
 
 
+async def test_one_pass_starts_exactly_the_room_even_with_many_waiting(db_session):
+    """Each start's first run is made and flushed inside the pass, before the next person's room check, so the pass stops at the room."""
+    rep = await rep_actor(db_session, inboxes=1)
+    await _store(db_session, rep, {"outreach": {"inboxes_per_rep": 1, "inbox_cap": 2}})
+    sequence = await sequence_with(db_session, rep, [email_step()])
+    company = await company_for(db_session, rep)
+    people = [await person(db_session, rep, company, f"P{number}") for number in range(7)]
+    result = await enroll.enroll(db_session, rep, sequence, EnrollIn(prospect_ids=people))
+    assert result.enrolled == 2 and result.queued == 5
+    conf = await engine.settings(db_session)
+    tomorrow = now() + timedelta(days=1)
+    await db_session.execute(text("UPDATE sequence_step_runs SET due_at = :due"), {"due": tomorrow + timedelta(days=5)})
+    assert await campaign.release_queued(db_session, tomorrow) == 2
+    assert await db_session.scalar(select(func.count()).select_from(EnrollmentRecord).where(EnrollmentRecord.status == "queued")) == 3
+    assert await campaign.release_queued(db_session, tomorrow) == 0  # and the same minute again starts nobody
+    assert await capacity.room_today(db_session, rep.user_id, conf, tomorrow) == 0
+
+
 async def test_a_follow_up_sent_today_keeps_its_place_so_no_new_person_takes_it(db_session):
     """11 Nov: Will started 36 against a cap of 25. Each follow-up that went out left the count of what's due and opened a place for a new person."""
     rep = await rep_actor(db_session, inboxes=1)

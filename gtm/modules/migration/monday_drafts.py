@@ -94,7 +94,7 @@ async def run_drafts(session: AsyncSession, state: MigrationSettingsRecord, now:
     reasons: dict[str, int] = {}
     left = 0
     touched = await _recently_touched(session, [person.id for people in found.values() for person in people], now)
-    for rep, people in found.items():
+    for rep, people in sorted(found.items(), key=lambda item: str(item[0])):  # a fixed order, as each rep's lock is held to the end of this transaction
         await capacity.lock_rep(session, rep)  # the minute's release may be starting people for them too: wait for it, then count what it started
         started = await _started_today(session, conf, now)
         room = max(0, state.drafts_per_rep_per_day - started.get(str(rep), 0))
