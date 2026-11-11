@@ -95,7 +95,7 @@ async def payload_rows(session: AsyncSession, motion: str, today: date) -> list[
         if len(out) >= MAX_ROWS:
             break
         row = row_for_run(source)
-        cost = len(json.dumps(row, default=str)) + 1
+        cost = len(json.dumps(row, default=str)) + (2 if out else 0)  # the list as the request sends it: ", " between rows, "[" and "]" around
         if size + cost > BYTE_BUDGET:
             continue  # a long row doesn't stop a shorter one after it
         size += cost

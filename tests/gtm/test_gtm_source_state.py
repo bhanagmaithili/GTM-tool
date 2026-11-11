@@ -285,3 +285,12 @@ async def test_the_first_four_rows_are_four_different_channels_and_the_ones_read
 def test_a_params_string_is_still_sent_as_an_object():
     sent = source_state.row_for_run(source("s", params='{"days": 7}'))  # type: ignore[arg-type]
     assert sent["params"] == {"days": 7}
+
+
+async def test_the_budget_is_measured_on_the_list_exactly_as_the_request_sends_it(db_session):
+    """11 Nov: 37 rows were 16,417 bytes by json.dumps (", " between rows, which httpx's json= sends) against a budget of 16,384: the old count allowed 1 byte a row for the separator, not 2."""
+    db_session.add_all([source(f"s_{index:03d}", channel=("g2_gartner", "hiring", "marketplace", "conference")[index % 4], name="n" * 83, params={"note": "y" * 120}) for index in range(120)])
+    await db_session.commit()
+    rows = await source_state.payload_rows(db_session, "M1", TODAY)
+    body = json.dumps(rows, default=str)
+    assert len(body.encode()) <= source_state.BYTE_BUDGET and len(body.encode()) > source_state.BYTE_BUDGET - 700 and len(rows) < source_state.MAX_ROWS
