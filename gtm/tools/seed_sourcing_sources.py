@@ -33,6 +33,8 @@ from gtm.platform.db import get_engine, get_session_factory
 from gtm.platform.types import utc_now_naive
 
 _ID = re.compile(r"^[a-z0-9][a-z0-9_.-]{1,79}$")
+# Lower is read first (the payload orders by last mined, then priority). A row without the column keeps the table's own default.
+DEFAULT_PRIORITY = 100
 REQUIRED = ("source_id", "channel", "motion", "name", "url_or_query")
 
 
@@ -46,6 +48,7 @@ class Row:
     url_or_query: str = ""
     geo: str | None = None
     params: dict[str, Any] = field(default_factory=dict)
+    priority: int = DEFAULT_PRIORITY
     problems: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     action: str = ""  # new, changed, unchanged, refused, parked
@@ -98,6 +101,14 @@ def _read(line: int, raw: dict[str, str]) -> Row:
     if len(json.dumps(params)) > MAX_PARAMS_BYTES:
         row.problems.append(f"the extra settings are over {MAX_PARAMS_BYTES} bytes")
     row.params = params
+    given = (raw.get("priority") or "").strip()
+    if given:
+        try:
+            row.priority = int(given)
+            if not 1 <= row.priority <= 1000:
+                raise ValueError
+        except ValueError:
+            row.problems.append("priority is not a whole number from 1 to 1000")
     return row
 
 
@@ -130,7 +141,7 @@ async def decide(session: Any, rows: list[Row]) -> None:
         elif row.enable and not found.enabled:
             row.action = "changed"
             row.notes.append("switched on")
-        elif (found.channel, found.motion, found.name, found.url_or_query, found.geo, found.params or {}) == (row.channel, row.motion, row.name, row.url_or_query, row.geo, row.params):
+        elif (found.channel, found.motion, found.name, found.url_or_query, found.geo, found.params or {}, found.priority) == (row.channel, row.motion, row.name, row.url_or_query, row.geo, row.params, row.priority):
             row.action = "unchanged"
         else:
             row.action = "changed"
@@ -141,11 +152,11 @@ async def decide(session: Any, rows: list[Row]) -> None:
 async def apply(session: Any, rows: list[Row]) -> None:
     for row in rows:
         if row.action == "new":
-            session.add(SourcingSourceRecord(source_id=row.source_id, channel=row.channel, motion=row.motion, name=row.name[:200], url_or_query=row.url_or_query, geo=row.geo, params=row.params, enabled=row.enable))
+            session.add(SourcingSourceRecord(source_id=row.source_id, channel=row.channel, motion=row.motion, name=row.name[:200], url_or_query=row.url_or_query, geo=row.geo, params=row.params, priority=row.priority, enabled=row.enable))
         elif row.action == "changed":
             found = await session.scalar(select(SourcingSourceRecord).where(SourcingSourceRecord.source_id == row.source_id))
             restart = found.url_or_query != row.url_or_query
-            found.channel, found.motion, found.name, found.url_or_query, found.geo, found.params, found.updated_at = row.channel, row.motion, row.name[:200], row.url_or_query, row.geo, row.params, utc_now_naive()
+            found.channel, found.motion, found.name, found.url_or_query, found.geo, found.params, found.priority, found.updated_at = row.channel, row.motion, row.name[:200], row.url_or_query, row.geo, row.params, row.priority, utc_now_naive()
             if row.enable:
                 found.enabled = True
             if restart:

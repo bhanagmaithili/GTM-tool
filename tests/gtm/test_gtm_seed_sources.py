@@ -108,3 +108,10 @@ async def test_the_partner_side_is_parked_and_enable_switches_the_rest_on_except
     assert "partner_row" not in got and got["a_row"].enabled is True and got["kept_off"].enabled is False
     assert got["had"].enabled is True and got["had"].next_page == 3  # switched on, state kept
     assert "1 parked" in seed.report(rows, offline=False, applied=True)[0]
+
+
+def test_priority_is_read_as_a_whole_number_and_a_bad_one_refuses_the_row(tmp_path):
+    path = tmp_path / "p.csv"
+    path.write_text("source_id,channel,motion,name,url_or_query,priority,status\nrow_a,page_list,M1,A,https://a.example.com,90,ok\nrow_b,page_list,M1,B,https://b.example.com,,ok\nrow_c,page_list,M1,C,https://c.example.com,soon,ok\n")
+    a, b, c = seed.read_rows(str(path))
+    assert (a.priority, b.priority) == (90, seed.DEFAULT_PRIORITY) and not a.problems and c.problems == ["priority is not a whole number from 1 to 1000"]
