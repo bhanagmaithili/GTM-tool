@@ -18,4 +18,8 @@ sdr?: string[] | null;
  * The rep sending.
  */
 rep?: string[] | null;
+/**
+ * Only people still in the campaign with no phone, or no LinkedIn address.
+ */
+missing?: 'phone' | 'linkedin' | null;
 };

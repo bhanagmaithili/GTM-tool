@@ -20,6 +20,7 @@ import { useDebounced } from "@/shared/lib/useDebounced";
 import { useNow } from "@/shared/lib/useNow";
 import { Button, DataTable, EmptyState, Menu, MenuContent, MenuItem, MenuTrigger, MultiSelect, Person, SearchInput, Segmented, Tag, toast } from "@/shared/ui";
 import { ENROLLMENT_COLOR, toneOf } from "./labels";
+import { MissingData, type Missing } from "./MissingData";
 import { ValidateFlagged } from "./ValidateFlagged";
 
 const FILTERS = [
@@ -76,10 +77,11 @@ export function PeopleTab({ detail, onEnroll }: { detail: SequenceDetail; onEnro
   const [ae, setAe] = useState<string[]>([]);
   const [sdr, setSdr] = useState<string[]>([]);
   const [rep, setRep] = useState<string[]>([]);
+  const [missing, setMissing] = useState<Missing>(null);
   const team = useListTeamMembers({ query: { staleTime: 5 * 60_000 } }).data ?? [];
   // The Head of Sales can be an account's AE too; anyone can be the rep sending.
   const options = (roles: string[] | null) => team.filter((member) => !roles || roles.includes(member.role)).map((member) => ({ value: member.id, label: member.name }));
-  const params = { status: filter === "all" ? undefined : filter, q: search || undefined, ...(whose === "mine" ? { mine: true } : {}), ...(ae.length ? { ae } : {}), ...(sdr.length ? { sdr } : {}), ...(rep.length ? { rep } : {}) };
+  const params = { status: filter === "all" ? undefined : filter, q: search || undefined, ...(whose === "mine" ? { mine: true } : {}), ...(ae.length ? { ae } : {}), ...(sdr.length ? { sdr } : {}), ...(rep.length ? { rep } : {}), ...(missing ? { missing } : {}) };
   const people = useListSequencePeople(detail.id, params);
   const refresh = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: getListSequencePeopleQueryKey(detail.id) });
@@ -163,6 +165,7 @@ export function PeopleTab({ detail, onEnroll }: { detail: SequenceDetail; onEnro
         <MultiSelect label="Rep" options={options(null)} value={rep} onChange={setRep} />
         <SearchInput value={query} onChange={setQuery} placeholder="Search people or companies" aria-label="Search people" className="w-full sm:w-64" />
         <ValidateFlagged sequenceId={detail.id} />
+        <MissingData sequenceId={detail.id} picked={missing} onPick={setMissing} />
       </div>
       <DataTable
         columns={columns}

@@ -55,6 +55,7 @@ from gtm.modules.outreach.pauses_api import router as outreach_pauses_router
 from gtm.modules.prompts.api import router as prompts_router
 from gtm.modules.prospect_runs.api import router as prospect_runs_router
 from gtm.modules.prospect_runs.email_check_api import router as email_check_router
+from gtm.modules.prospect_runs.re_enrich_api import router as re_enrich_router
 from gtm.modules.sequences.api import router as sequences_router
 from gtm.modules.dealcycle.api import router as deal_cycle_router
 from gtm.modules.notifications.api import router as notifications_router
@@ -107,6 +108,7 @@ MODULE_ROUTERS: tuple[APIRouter, ...] = (
     studio_connection_router,
     prospect_runs_router,
     email_check_router,
+    re_enrich_router,
     sequences_router,
     tasks_router,
     myday_router,

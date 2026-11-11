@@ -172,12 +172,16 @@ def whose(actor: Actor, *, mine: bool = False, ae: list[uuid.UUID] | None = None
     ]
 
 
-async def people(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, status: str | None, q: str | None, who: list[Any] | None = None) -> PeoplePage:
+async def people(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, status: str | None, q: str | None, who: list[Any] | None = None, missing: str | None = None) -> PeoplePage:
     sequence = await get(session, actor, sequence_id)
     base = select(EnrollmentRecord, ProspectRecord, AccountRecord).join(ProspectRecord, ProspectRecord.id == EnrollmentRecord.contact_id) \
         .outerjoin(AccountRecord, AccountRecord.id == ProspectRecord.company_id).where(EnrollmentRecord.sequence_id == sequence.id, EnrollmentRecord.contact_id.not_in(gone.people()), *(who or ()))  # fmt: skip
     if status:
         base = base.where(EnrollmentRecord.status == status)
+    if missing in ("phone", "linkedin"):  # the People tab's "missing a phone / LinkedIn" strip: the same blank rule as its counts
+        from gtm.modules.prospect_runs.re_enrich import lacking
+
+        base = base.where(lacking(missing), EnrollmentRecord.status.in_(OPEN_ENROLLMENT))
     if q and q.strip():
         like = f"%{q.strip()}%"
         base = base.where(or_(ProspectRecord.first_name.ilike(like), ProspectRecord.last_name.ilike(like), ProspectRecord.email.ilike(like), AccountRecord.name.ilike(like)))

@@ -169,9 +169,10 @@ async def set_sequence_status(sequence_id: uuid.UUID, body: StatusChange, sessio
 @router.get("/{sequence_id}/people", response_model=PeoplePage)
 async def list_sequence_people(sequence_id: uuid.UUID, session: DbSession, actor: CurrentActor, status: str | None = None,
                                q: str | None = Query(None, max_length=200), mine: bool = Query(False, description="Only people I'm the AE, SDR or sender of."),
-                               ae: list[uuid.UUID] | None = Query(None), sdr: list[uuid.UUID] | None = Query(None), rep: list[uuid.UUID] | None = Query(None, description="The rep sending.")) -> PeoplePage:  # fmt: skip
+                               ae: list[uuid.UUID] | None = Query(None), sdr: list[uuid.UUID] | None = Query(None), rep: list[uuid.UUID] | None = Query(None, description="The rep sending."),
+                               missing: Literal["phone", "linkedin"] | None = Query(None, description="Only people still in the campaign with no phone, or no LinkedIn address.")) -> PeoplePage:  # fmt: skip
     """Everyone in the campaign, and how many at each state, for the people picked: all, mine, or by AE, SDR or rep."""
-    return await views.people(session, actor, sequence_id, status, q, views.whose(actor, mine=mine, ae=ae, sdr=sdr, rep=rep))
+    return await views.people(session, actor, sequence_id, status, q, views.whose(actor, mine=mine, ae=ae, sdr=sdr, rep=rep), missing)
 
 
 @router.get("/{sequence_id}/results", response_model=Results)

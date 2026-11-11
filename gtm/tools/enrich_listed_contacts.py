@@ -218,7 +218,11 @@ async def _ask_apollo_directly(rows: list[Row], user_id: uuid.UUID, number: int,
 
 
 async def apply(path: str, *, size: int, ceiling: int, started_by: str, journal: str | None, phone_for_listed: bool = False, apollo_only: bool = False) -> int:
-    entries = read_list(path)
+    return await apply_entries(read_list(path), path, size=size, ceiling=ceiling, started_by=started_by, journal=journal, phone_for_listed=phone_for_listed, apollo_only=apollo_only)
+
+
+async def apply_entries(entries: list[Entry], path: str, *, size: int, ceiling: int, started_by: str, journal: str | None, phone_for_listed: bool = False, apollo_only: bool = False, tag: dict[str, Any] | None = None) -> int:
+    """Run a list of people through the batches. ``tag`` is added to every Studio run's request: a campaign's Re-enrich marks its runs with its sequence so the page can show progress."""
     async with get_session_factory()() as session:
         user = await session.scalar(select(UserRecord).where(func.lower(UserRecord.email) == started_by.lower()))
         if user is None:
@@ -281,7 +285,7 @@ async def apply(path: str, *, size: int, ceiling: int, started_by: str, journal:
                 run = batches.queue(
                     session, slot, [(company_id, batches.ENRICH) for company_id in accounts], now, job=JOB, started_by=user.id, only_contacts=[str(i) for i in ids],
                     limits={"exa_per_account": budgets["exa_per_account"], "moltsets_records_per_account": budgets["moltsets_records_per_account_stop"]}, wanted={str(row.entry.contact_id): row.wanted for row in via},
-                    phone_listed=[str(row.entry.contact_id) for row in via if row.phone_listed], no_studio_phone=[str(row.entry.contact_id) for row in via if row.no_studio_phone],
+                    phone_listed=[str(row.entry.contact_id) for row in via if row.phone_listed], no_studio_phone=[str(row.entry.contact_id) for row in via if row.no_studio_phone], extra=tag,
                 )  # fmt: skip
                 run_id = run.id
                 await session.commit()

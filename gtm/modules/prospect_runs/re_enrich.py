@@ -1,0 +1,162 @@
+"""Re-enrich from a campaign's People tab (Rakesh, 12 Nov 2026): the people enrolled who have no phone or no LinkedIn address, looked up again by the
+enricher that already exists (gtm.tools.enrich_listed_contacts: MoltSets in a Studio run first, then Apollo for what is still blank, with the
+identity check, the phone rules, the token-floor guard and the hourly and Apollo limits). Nothing here asks a provider by itself.
+
+Missing is blank (or a phone known to be wrong); a campaign counts the people still in it. Admins only. The confirm step is a dry run (``plan``)."""
+from __future__ import annotations
+
+import logging
+import uuid
+from datetime import datetime, timedelta
+from typing import Any
+
+from sqlalchemy import and_, func, or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.modules.accounts import gone
+from gtm.modules.enrichment import providers
+from gtm.modules.prospect_runs import queueing
+from gtm.modules.prospect_runs.re_enrich_schemas import MissingData, ReEnrichPlan, ReEnrichStarted, ReEnrichStatus
+from gtm.modules.prospects.models import ProspectRecord
+from gtm.modules.sequences.models import EnrollmentRecord, SequenceRecord
+from gtm.modules.sequences.vocabulary import OPEN_ENROLLMENT
+from gtm.modules.sourcing.models import StudioRunRecord
+from gtm.modules.sourcing.vocabulary import ACTIVE_RUN_STATES
+from gtm.platform.auth import Actor
+from gtm.platform.errors import Forbidden, NotFound, Unprocessable
+
+log = logging.getLogger(__name__)
+BATCH = 25
+NEEDS = {"phone": "phone", "linkedin": "linkedin_url"}
+FRESH = timedelta(minutes=10)  # a job with no run yet (Apollo asked directly) still counts as running for this long
+_p = ProspectRecord
+
+
+def no_phone():
+    return or_(_p.phone.is_(None), func.trim(_p.phone) == "", _p.phone_status == "invalid")
+
+
+def no_linkedin():
+    return or_(_p.linkedin_url.is_(None), func.trim(_p.linkedin_url) == "")
+
+
+def lacking(which: str):
+    """The SQL for one kind of missing, for the People list's filter."""
+    return no_phone() if which == "phone" else no_linkedin()
+
+
+def _in_play(sequence_id: uuid.UUID):
+    return and_(EnrollmentRecord.sequence_id == sequence_id, EnrollmentRecord.status.in_(OPEN_ENROLLMENT), EnrollmentRecord.contact_id.not_in(gone.people()), _p.do_not_contact.is_not(True), _p.prospect_status != "rejected")
+
+
+async def _sequence(session: AsyncSession, sequence_id: uuid.UUID) -> None:
+    if await session.get(SequenceRecord, sequence_id) is None:
+        raise NotFound("No such sequence.")
+
+
+async def counts(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID) -> MissingData:
+    await _sequence(session, sequence_id)
+    row = (await session.execute(
+        select(func.count(func.distinct(_p.id)), func.count(func.distinct(_p.id)).filter(no_phone()), func.count(func.distinct(_p.id)).filter(no_linkedin()))
+        .select_from(EnrollmentRecord).join(_p, _p.id == EnrollmentRecord.contact_id).where(_in_play(sequence_id))
+    )).one()  # fmt: skip
+    return MissingData(people=row[0], phone=row[1], linkedin=row[2], can_re_enrich=actor.is_admin)
+
+
+async def _missing_ids(session: AsyncSession, sequence_id: uuid.UUID, fields: list[str]) -> list[uuid.UUID]:
+    wanted = or_(*[lacking(name) for name in fields])
+    rows = await session.scalars(select(_p.id).join(EnrollmentRecord, EnrollmentRecord.contact_id == _p.id).where(_in_play(sequence_id), wanted).distinct())
+    return list(rows.all())
+
+
+def _admin(actor: Actor) -> None:
+    if not actor.is_admin:
+        raise Forbidden("Re-enriching is for admins.")
+    if actor.impersonated_by:
+        raise Forbidden("You're viewing as someone else, so switch back to do this.")
+
+
+async def _planned(session: AsyncSession, sequence_id: uuid.UUID, fields: list[str], now: datetime) -> list[Any]:
+    from gtm.tools import enrich_listed_contacts as tool
+    from gtm.tools.enrich_list_files import Entry
+
+    ids = await _missing_ids(session, sequence_id, fields)
+    needs = [NEEDS[name] for name in fields]
+    return await tool.plan(session, [Entry(contact_id=one, needs=list(needs)) for one in ids], now, phone_budget=await tool.phone_budget(session, now))
+
+
+async def plan(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, fields: list[str], now: datetime) -> ReEnrichPlan:
+    _admin(actor)
+    await _sequence(session, sequence_id)
+    rows = await _planned(session, sequence_id, fields, now)
+    asked = [row for row in rows if row.verdict == "asked"]
+    why: dict[str, int] = {}
+    for row in rows:
+        if row.verdict != "asked":
+            why[row.verdict.replace("not asked: ", "")] = why.get(row.verdict.replace("not asked: ", ""), 0) + 1
+    settings = await providers.load_settings(session)
+    slot = await queueing.usable_slot(session)
+    below = sum(1 for row in rows if "phone" in fields and row.note.startswith("phone needed by the step, but below Director"))
+    return ReEnrichPlan(
+        people=len(rows), asked=len(asked), not_asked=len(rows) - len(asked), not_asked_why=why,
+        phones=sum(1 for row in asked if "phone" in row.wanted), linkedins=sum(1 for row in asked if "linkedin_url" in row.wanted), emails=sum(1 for row in asked if "email" in row.wanted),
+        apollo_credits_worst_case=sum(row.credits for row in asked), batches=-(-len(asked) // BATCH), apollo_on=settings.apollo_fill_on, studio_ready=slot is not None,
+        note=f"Phones are only asked for Director and above: {below} below Director are left out of the phone lookup." if below else None,
+    )  # fmt: skip
+
+
+async def start(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, fields: list[str], now: datetime, background: Any) -> ReEnrichStarted:
+    _admin(actor)
+    await _sequence(session, sequence_id)
+    settings = await providers.load_settings(session)
+    if not settings.apollo_fill_on:
+        raise Unprocessable("Apollo is switched off (Settings, Contact data providers), so a re-enrich can't fill from it. Turn it on first.")
+    if await queueing.usable_slot(session) is None:
+        raise Unprocessable("The prospecting workflow isn't ready right now, so nothing can be looked up.")
+    if (await status(session, actor, sequence_id, now)).running:
+        raise Unprocessable("A re-enrich is already running on this campaign.")
+    rows = [row for row in await _planned(session, sequence_id, fields, now) if row.verdict == "asked"]
+    if not rows:
+        raise Unprocessable("Nobody here can be looked up for that right now.")
+    job = uuid.uuid4().hex
+    batches = -(-len(rows) // BATCH)
+    present = await counts(session, actor, sequence_id)
+    tag = {"sequence_id": str(sequence_id), "job_id": job, "job_batches": batches, "job_people": len(rows), "job_started_at": now.isoformat(), "job_by": actor.name, "job_fields": list(fields), "job_phone_missing": present.phone, "job_linkedin_missing": present.linkedin}
+    background.add_task(_run, [row.entry for row in rows], tag, actor.email, sum(row.credits for row in rows))
+    return ReEnrichStarted(job_id=job, asked=len(rows), batches=batches)
+
+
+async def _run(entries: list[Any], tag: dict[str, Any], by: str, worst: int) -> None:
+    """The existing enricher, over these people. Its stop reasons and limits apply; it ends quietly with a note in the log."""
+    from gtm.tools import enrich_listed_contacts as tool
+
+    try:
+        code = await tool.apply_entries(entries, f"campaign {tag['sequence_id']}", size=BATCH, ceiling=max(worst, 1), started_by=by, journal=None, tag=tag)
+        log.info("campaign re-enrich %s ended with %s", tag["job_id"], code)
+    except SystemExit as stop:  # the tool's own refusals (a switch off, no slot)
+        log.warning("campaign re-enrich %s did not run: %s", tag["job_id"], stop)
+    except Exception:
+        log.exception("campaign re-enrich %s failed", tag["job_id"])
+
+
+async def status(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, now: datetime) -> ReEnrichStatus:
+    await _sequence(session, sequence_id)
+    runs = (await session.scalars(select(StudioRunRecord).where(StudioRunRecord.request["sequence_id"].astext == str(sequence_id)).order_by(StudioRunRecord.queued_at.desc()).limit(200))).all()
+    if not runs:
+        return ReEnrichStatus()
+    latest = runs[0].request.get("job_id")
+    mine = [run for run in runs if run.request.get("job_id") == latest]
+    first = mine[-1].request
+    started = datetime.fromisoformat(first["job_started_at"])
+    active = any(run.status in ACTIVE_RUN_STATES for run in mine)
+    batches = int(first.get("job_batches") or len(mine))
+    done = sum(1 for run in mine if run.status not in ACTIVE_RUN_STATES)
+    now_counts = await counts(session, actor, sequence_id)
+    running = active or (done < batches and now - max(run.queued_at for run in mine) < timedelta(hours=2)) or now - started < FRESH
+    stopped = None if running or done >= batches else "It stopped before every batch ran (a limit or an error): the log says why."
+    return ReEnrichStatus(
+        job_id=latest, running=running, started_at=first["job_started_at"], started_by=first.get("job_by"), asked=int(first.get("job_people") or 0), batches=batches, batches_done=done,
+        phone_found=max(0, int(first.get("job_phone_missing") or 0) - now_counts.phone) if "phone" in (first.get("job_fields") or []) else 0,
+        linkedin_found=max(0, int(first.get("job_linkedin_missing") or 0) - now_counts.linkedin) if "linkedin" in (first.get("job_fields") or []) else 0,
+        phone_missing=now_counts.phone, linkedin_missing=now_counts.linkedin, stopped=stopped,
+    )  # fmt: skip

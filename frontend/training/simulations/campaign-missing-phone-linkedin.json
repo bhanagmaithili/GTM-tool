@@ -1,0 +1,23 @@
+{
+  "id": "campaign-missing-phone-linkedin",
+  "title": "Who is missing a phone or LinkedIn on a campaign",
+  "personas": ["ae", "sdr", "partner", "admin"],
+  "feature": "sequences",
+  "spec_sections": ["12 Nov"],
+  "release": "v4.80-missingdata",
+  "version": "v4.80-missingdata",
+  "duration_min": 1,
+  "sandbox": "review_send_v1",
+  "routes": ["/sequences"],
+  "summary": "A campaign's People tab counts the people missing a phone or a LinkedIn address, and admins can look them up again.",
+  "learned": ["That the People tab counts people missing a phone or LinkedIn", "How an admin re-enriches them in one step"],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sequences",
+      "target": "missing-data",
+      "text": "Open a campaign and its People tab. Next to the email check you now see how many of its people have no phone number and how many have no LinkedIn address. Press a count to show only those people. Admins also see Re-enrich: it tells you how many people it would look up and the most Apollo could cost, then runs in the background and shows how many it found and how many are still missing.",
+      "action": "next"
+    }
+  ]
+}

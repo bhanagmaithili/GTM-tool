@@ -29855,6 +29855,36 @@
         "title": "MineAnswer",
         "type": "object"
       },
+      "MissingData": {
+        "properties": {
+          "can_re_enrich": {
+            "description": "Admins only.",
+            "title": "Can Re Enrich",
+            "type": "boolean"
+          },
+          "linkedin": {
+            "title": "Linkedin",
+            "type": "integer"
+          },
+          "people": {
+            "description": "People still in the campaign (running, paused or waiting), not do-not-contact or rejected.",
+            "title": "People",
+            "type": "integer"
+          },
+          "phone": {
+            "title": "Phone",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "people",
+          "phone",
+          "linkedin",
+          "can_re_enrich"
+        ],
+        "title": "MissingData",
+        "type": "object"
+      },
       "MoneyGroup": {
         "properties": {
           "deals": {
@@ -40780,6 +40810,217 @@
           "pct"
         ],
         "title": "Rate",
+        "type": "object"
+      },
+      "ReEnrichBody": {
+        "properties": {
+          "fields": {
+            "items": {
+              "enum": [
+                "phone",
+                "linkedin"
+              ],
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Fields",
+            "type": "array"
+          }
+        },
+        "title": "ReEnrichBody",
+        "type": "object"
+      },
+      "ReEnrichPlan": {
+        "description": "What Re-enrich would do, before anything is asked or spent.",
+        "properties": {
+          "apollo_credits_worst_case": {
+            "title": "Apollo Credits Worst Case",
+            "type": "integer"
+          },
+          "apollo_on": {
+            "title": "Apollo On",
+            "type": "boolean"
+          },
+          "asked": {
+            "description": "Who would be looked up.",
+            "title": "Asked",
+            "type": "integer"
+          },
+          "batches": {
+            "title": "Batches",
+            "type": "integer"
+          },
+          "emails": {
+            "title": "Emails",
+            "type": "integer"
+          },
+          "linkedins": {
+            "title": "Linkedins",
+            "type": "integer"
+          },
+          "not_asked": {
+            "title": "Not Asked",
+            "type": "integer"
+          },
+          "not_asked_why": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Not Asked Why",
+            "type": "object"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "people": {
+            "description": "Missing what was picked.",
+            "title": "People",
+            "type": "integer"
+          },
+          "phones": {
+            "title": "Phones",
+            "type": "integer"
+          },
+          "studio_ready": {
+            "title": "Studio Ready",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "people",
+          "asked",
+          "not_asked",
+          "phones",
+          "linkedins",
+          "emails",
+          "apollo_credits_worst_case",
+          "batches",
+          "apollo_on",
+          "studio_ready"
+        ],
+        "title": "ReEnrichPlan",
+        "type": "object"
+      },
+      "ReEnrichStarted": {
+        "properties": {
+          "asked": {
+            "title": "Asked",
+            "type": "integer"
+          },
+          "batches": {
+            "title": "Batches",
+            "type": "integer"
+          },
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id",
+          "asked",
+          "batches"
+        ],
+        "title": "ReEnrichStarted",
+        "type": "object"
+      },
+      "ReEnrichStatus": {
+        "description": "The latest Re-enrich on this campaign; none yet has job_id null.",
+        "properties": {
+          "asked": {
+            "default": 0,
+            "title": "Asked",
+            "type": "integer"
+          },
+          "batches": {
+            "default": 0,
+            "title": "Batches",
+            "type": "integer"
+          },
+          "batches_done": {
+            "default": 0,
+            "title": "Batches Done",
+            "type": "integer"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
+          "linkedin_found": {
+            "default": 0,
+            "title": "Linkedin Found",
+            "type": "integer"
+          },
+          "linkedin_missing": {
+            "default": 0,
+            "title": "Linkedin Missing",
+            "type": "integer"
+          },
+          "phone_found": {
+            "default": 0,
+            "title": "Phone Found",
+            "type": "integer"
+          },
+          "phone_missing": {
+            "default": 0,
+            "title": "Phone Missing",
+            "type": "integer"
+          },
+          "running": {
+            "default": false,
+            "title": "Running",
+            "type": "boolean"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "started_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started By"
+          },
+          "stopped": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stopped"
+          }
+        },
+        "title": "ReEnrichStatus",
         "type": "object"
       },
       "Readiness": {
@@ -83387,6 +83628,50 @@
         ]
       }
     },
+    "/api/v2/sequences/{sequence_id}/missing-data": {
+      "get": {
+        "description": "How many people in the campaign have no phone and no LinkedIn address.",
+        "operationId": "get_missing_data",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sequence_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sequence Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MissingData"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Missing Data",
+        "tags": [
+          "re-enrich"
+        ]
+      }
+    },
     "/api/v2/sequences/{sequence_id}/people": {
       "get": {
         "description": "Everyone in the campaign, and how many at each state, for the people picked: all, mine, or by AE, SDR or rep.",
@@ -83507,6 +83792,28 @@
               ],
               "description": "The rep sending.",
               "title": "Rep"
+            }
+          },
+          {
+            "description": "Only people still in the campaign with no phone, or no LinkedIn address.",
+            "in": "query",
+            "name": "missing",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "phone",
+                    "linkedin"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only people still in the campaign with no phone, or no LinkedIn address.",
+              "title": "Missing"
             }
           }
         ],
@@ -83643,6 +83950,156 @@
         "summary": "Publish Sequence",
         "tags": [
           "sequences"
+        ]
+      }
+    },
+    "/api/v2/sequences/{sequence_id}/re-enrich": {
+      "get": {
+        "description": "The latest re-enrich here: running or not, and how many were found and are still missing.",
+        "operationId": "get_re_enrich",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sequence_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sequence Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReEnrichStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Re Enrich",
+        "tags": [
+          "re-enrich"
+        ]
+      },
+      "post": {
+        "description": "Look the missing ones up again, in the background: MoltSets first, then Apollo for what is still blank. Admins only.",
+        "operationId": "start_re_enrich",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sequence_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sequence Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReEnrichBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReEnrichStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Re Enrich",
+        "tags": [
+          "re-enrich"
+        ]
+      }
+    },
+    "/api/v2/sequences/{sequence_id}/re-enrich/plan": {
+      "post": {
+        "description": "The confirm step: who would be looked up, the most Apollo could cost, and who is left out and why. Asks nothing.",
+        "operationId": "plan_re_enrich",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sequence_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sequence Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReEnrichBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReEnrichPlan"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Plan Re Enrich",
+        "tags": [
+          "re-enrich"
         ]
       }
     },

@@ -20,6 +20,7 @@ vi.mock("@/shared/api/generated/team/team", () => ({
   useListTeamMembers: () => ({ data: [{ id: "u-ae", name: "Pravalika", role: "ae" }, { id: "u-sdr", name: "Mahesh", role: "sdr" }] }),
 }));
 vi.mock("./ValidateFlagged", () => ({ ValidateFlagged: () => null }));
+vi.mock("./MissingData", () => ({ MissingData: () => null }));
 
 const detail = { id: "s1", reviewed: true, people: { queued: 0, active: 2, paused: 0, completed: 0, stopped: 0, removed: 0 } } as unknown as SequenceDetail;
 
