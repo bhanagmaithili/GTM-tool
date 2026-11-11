@@ -1,7 +1,7 @@
 """What's new: the Account Backlog cards open and close, and the page scrolls (11 Nov).
 
 Revision ID: 395
-Revises: 390
+Revises: 393
 Create Date: 2026-11-11
 
 No schema change: a What's new row only. Number and parent from Deploy's file.
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "395"
-down_revision = "390"
+down_revision = "393"
 branch_labels = None
 depends_on = None
 

@@ -1,7 +1,7 @@
 """What's new: an account's own SDR or AE isn't held by a teammate's early deal (10 Nov).
 
-Revision ID: 392
-Revises: 389
+Revision ID: 393
+Revises: 394
 Create Date: 2026-11-10
 
 No schema change: a What's new row only. Number from Deploy's file.
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "392"
-down_revision = "389"
+revision = "393"
+down_revision = "394"
 branch_labels = None
 depends_on = None
 
