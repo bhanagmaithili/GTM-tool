@@ -332,7 +332,7 @@ async def _send_email(session: AsyncSession, row: DealDraftRecord, gmail: Gmail,
     row.cc_emails = await copies.without_sender(session, row.sender_id, row.cc_emails)
     left: list[tuple[str, dict[str, Any]]] = []
     files, attached = await deal_files.to_attach(session, row.deal_id, row.attachments, google, row.sender_id, left)  # a plain refusal here, before anything is sent
-    swap, notes = await shared_copies.make(google, row.sender_id, left, [*row.to_emails, *(row.cc_emails or [])])
+    swap, notes = await shared_copies.make(google, row.sender_id, left, [*row.to_emails, *(row.cc_emails or [])], sender)
     row.flags = list(dict.fromkeys([*(row.flags or []), *notes]))
     raw = build_raw(from_email=sender, from_name=name, to=", ".join(row.to_emails), cc=", ".join(row.cc_emails or []) or None, subject=row.subject or "", body=with_signature(deal_files.with_links(row, attached, swap), (await own_mailbox.main_signatures(session, [row.sender_id])).get(row.sender_id)), in_reply_to=row.in_reply_to, files=files)
     token = await tokens.access_token(row.sender_id)

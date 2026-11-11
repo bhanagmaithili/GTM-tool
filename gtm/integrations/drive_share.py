@@ -55,3 +55,7 @@ class DriveSharing:
         except GoogleError:
             pass  # nobody but the owner can write it, so there is nothing to lock
         return refused
+
+    async def trash_copy(self, user_id: uuid.UUID, file_id: str) -> None:
+        """Take a copy the CRM made off everyone it was shared with (a failed share must not leave one behind)."""
+        await self._call(user_id, "PATCH", f"{_DRIVE}/files/{file_id}", "trashing a copy", params={"supportsAllDrives": "true"}, json={"trashed": True})  # type: ignore[attr-defined]

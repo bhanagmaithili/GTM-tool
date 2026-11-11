@@ -188,6 +188,7 @@ async def test_when_google_will_not_share_the_copy_with_someone_the_original_lin
 
     draft = (await db_session.scalars(select(DealDraftRecord.flags).order_by(DealDraftRecord.created_at.desc()).limit(1))).first()
     assert any("would not share a copy with dana@acme.example" in flag for flag in draft)
+    assert google.trashed == ["up-0"]  # no copy left behind, shared with whoever Google did accept
 
 
 async def test_google_refusing_to_share_with_an_address_is_reported_per_address_and_other_failures_are_not_swallowed():
@@ -221,3 +222,9 @@ async def test_google_refusing_to_share_with_an_address_is_reported_per_address_
     assert all(call[2] == "false" and b'"role": "reader"' in call[3] and b'"type": "user"' in call[3] for call in shares)  # view only, by address, no notice
     with _pytest.raises(GoogleError):
         await google.share_view_only(uuid.uuid4(), "f1", ["x@boom.example"])
+
+
+async def test_the_copy_is_shared_with_the_to_and_cc_once_in_lower_case_and_never_the_sender():
+    from gtm.modules.dealcycle import shared_copies
+
+    assert shared_copies.people(["Dana@Acme.example", "dana@acme.example ", "Sam@beacon.li", "", "bob@acme.example"], "sam@Beacon.li") == ["dana@acme.example", "bob@acme.example"]
