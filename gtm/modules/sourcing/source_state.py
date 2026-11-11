@@ -33,10 +33,21 @@ _s = SourcingSourceRecord
 NOT_SENT = frozenset({"verified"})
 
 
+def _params_of(source: SourcingSourceRecord) -> dict[str, Any]:
+    """Always a JSON object: Studio ignores include_domains, keywords, days and page_size when params arrives as a string."""
+    found = source.params
+    if isinstance(found, str):
+        try:
+            found = json.loads(found)
+        except ValueError:
+            found = {}
+    return {key: value for key, value in (found if isinstance(found, dict) else {}).items() if key not in NOT_SENT}
+
+
 def row_for_run(source: SourcingSourceRecord) -> dict[str, Any]:
     """One source as the run is told it, the spec's keys."""
     return {
-        "source_id": source.source_id, "channel": source.channel, "name": source.name, "url_or_query": source.url_or_query, "geo": source.geo, "params": {key: value for key, value in (source.params or {}).items() if key not in NOT_SENT},
+        "source_id": source.source_id, "channel": source.channel, "name": source.name, "url_or_query": source.url_or_query, "geo": source.geo, "params": _params_of(source),
         "next_page": source.next_page, "total_pages": source.total_pages, "last_mined_at": source.last_mined_at.date().isoformat() if source.last_mined_at else None,
         "last_new_count": source.last_new_count, "empty_streak": source.empty_streak,
     }  # fmt: skip
@@ -50,15 +61,26 @@ def _ready(motion: str, today: date):
     return select(_s).where(_s.motion == motion, _s.enabled.is_(True), or_(_s.exhausted.is_(False), _s.exhausted_until <= today)).order_by(_s.last_mined_at.asc().nulls_first(), _s.priority, _s.source_id)
 
 
+# Which channel goes first when none has been read more recently than another. The production planner takes only the first four sources of a run (Studio, 11 Nov),
+# so these go first and the rest follow.
+CHANNEL_ORDER = ("g2_gartner", "hiring", "marketplace", "lookalike", "conference", "page_list", "tech_list", "feed", "tracxn", "yc")
+
+
 def _channel_turns(sources: list[SourcingSourceRecord]) -> list[SourcingSourceRecord]:
     """Each channel keeps its own order (read longest ago, then priority, then id) and the channels take turns, so a long run of one kind can't use up the budget (11 Nov: 24 conferences and 4 page lists, nothing else).
 
-    The channel whose first row comes first goes first in each round.
+    The channel read least recently goes first in each round (one never read at all before any that was), and ties go by CHANNEL_ORDER. So the first four rows are four
+    different channels, and the ones read today go to the back tomorrow: every channel is mined over the days.
     """
     by_channel: dict[str, list[SourcingSourceRecord]] = {}
     for source in sources:
         by_channel.setdefault(source.channel, []).append(source)
-    queues = sorted(by_channel.values(), key=lambda rows: (rows[0].last_mined_at is not None, rows[0].last_mined_at or datetime.min, rows[0].priority, rows[0].channel))
+
+    def touched(rows: list[SourcingSourceRecord]) -> datetime:
+        return max((row.last_mined_at for row in rows if row.last_mined_at is not None), default=datetime.min)
+
+    order = {name: place for place, name in enumerate(CHANNEL_ORDER)}
+    queues = sorted(by_channel.values(), key=lambda rows: (touched(rows), order.get(rows[0].channel, len(order)), rows[0].channel))
     turns: list[SourcingSourceRecord] = []
     for position in range(max((len(rows) for rows in queues), default=0)):
         turns.extend(rows[position] for rows in queues if position < len(rows))

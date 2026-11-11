@@ -263,3 +263,25 @@ async def test_every_channel_gets_its_turn_so_conferences_cannot_use_up_the_budg
     mined.last_mined_at = NOW
     await db_session.commit()
     assert "hiring_000" not in [row["source_id"] for row in await source_state.payload_rows(db_session, "M1", TODAY)][: len(sizes) * 2]
+
+
+async def test_the_first_four_rows_are_four_different_channels_and_the_ones_read_today_go_back_tomorrow_and_params_are_objects(db_session):
+    """Studio's planner takes only the first four sources of a run (11 Nov)."""
+    names = ("conference", "page_list", "g2_gartner", "hiring", "marketplace", "lookalike", "tech_list", "feed")
+    db_session.add_all([source(f"{channel}_{index}", channel=channel, params={"include_domains": ["a.com"], "page_size": 20}) for channel in names for index in range(6)])
+    db_session.add(source("jsonstr", channel="yc", params={}))
+    await db_session.commit()
+    today_rows = await source_state.payload_rows(db_session, "M1", TODAY)
+    assert [row["channel"] for row in today_rows[:4]] == ["g2_gartner", "hiring", "marketplace", "lookalike"]
+    assert all(isinstance(row["params"], dict) for row in today_rows) and isinstance(json.loads(json.dumps(today_rows))[0]["params"], dict)
+    # Those four were read today: tomorrow the next four lead, and the first four are behind them (never-read yc stays ahead of read ones).
+    for row in today_rows[:4]:
+        (await state_of(db_session, row["source_id"])).last_mined_at = NOW
+    await db_session.commit()
+    tomorrow = [row["channel"] for row in await source_state.payload_rows(db_session, "M1", TODAY + timedelta(days=1))]
+    assert set(tomorrow[:4]) <= {"conference", "page_list", "tech_list", "feed", "yc"} and len(set(tomorrow[:4])) == 4 and {"g2_gartner", "hiring"} <= set(tomorrow)
+
+
+def test_a_params_string_is_still_sent_as_an_object():
+    sent = source_state.row_for_run(source("s", params='{"days": 7}'))  # type: ignore[arg-type]
+    assert sent["params"] == {"days": 7}
