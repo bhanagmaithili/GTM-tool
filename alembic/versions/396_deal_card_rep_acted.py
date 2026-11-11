@@ -33,7 +33,6 @@ def upgrade() -> None:
         op.add_column(table, sa.Column("resolved_reason", sa.Text(), nullable=True))
         op.add_column(table, sa.Column("resolved_activity_id", UUID(as_uuid=True), nullable=True))
         op.add_column(table, sa.Column("resolved_at", sa.DateTime(), nullable=True))
-    op.add_column("deal_cycle_settings", sa.Column("clear_on_activity", sa.Boolean(), nullable=False, server_default=sa.false()))
     op.drop_constraint("ck_deal_cycle_drafts_status", "deal_cycle_drafts", type_="check")
     op.create_check_constraint("ck_deal_cycle_drafts_status", "deal_cycle_drafts", f"status IN ({_STATUSES}, 'resolved')")
     op.get_bind().execute(
@@ -50,7 +49,6 @@ def downgrade() -> None:
     op.execute("UPDATE deal_cycle_drafts SET status = 'skipped' WHERE status = 'resolved'")
     op.drop_constraint("ck_deal_cycle_drafts_status", "deal_cycle_drafts", type_="check")
     op.create_check_constraint("ck_deal_cycle_drafts_status", "deal_cycle_drafts", f"status IN ({_STATUSES})")
-    op.drop_column("deal_cycle_settings", "clear_on_activity")
     for table in TABLES:
         for column in ("resolved_at", "resolved_activity_id", "resolved_reason"):
             op.drop_column(table, column)
