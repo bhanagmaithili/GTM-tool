@@ -11,6 +11,7 @@ import { SettingRow, SettingsCard } from "@/features/settings/ui/SettingsCard";
 import { useDraft } from "@/features/settings/useDraft";
 import { AeNumbers, PlanRules, SdrNumbers } from "./PlanNumbers";
 import { PlanPeople } from "./PlanPeople";
+import { PlanQuotas } from "./PlanQuotas";
 import { ScorecardTargets } from "./ScorecardTargets";
 import { fullPlan, type FullPlan } from "./planDefaults";
 
@@ -91,6 +92,7 @@ export function SalesPlanSection({ canEdit }: SectionProps) {
       <AeNumbers plan={plan} set={draft.setDraft} disabled={!editable} />
       <ScorecardTargets editable={editable} />
       <PlanRules plan={plan} set={draft.setDraft} disabled={!editable} />
+      <PlanQuotas quotas={view.quotas ?? []} people={view.people} canEdit={editable} />
       <PlanPeople people={view.people} canEdit={editable} />
       {editable && draft.dirty ? (
         <div className="flex justify-end">

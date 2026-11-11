@@ -5,12 +5,14 @@
  * OpenAPI spec version: 2
  */
 import type { Scorecard } from './scorecard';
+import type { TeamPlanShowing } from './teamPlanShowing';
 import type { FirstMeeting } from './firstMeeting';
 
 export interface TeamPlan {
   cards: Scorecard[];
   month_label: string;
   quarter_label: string;
+  showing: TeamPlanShowing;
   /** Every first meeting still waiting on an AE's call. */
   waiting: FirstMeeting[];
 }

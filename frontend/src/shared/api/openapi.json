@@ -3333,6 +3333,14 @@
             "title": "Gate Met",
             "type": "boolean"
           },
+          "held": {
+            "description": "Held client meetings in the period, newest first, so an ROI review can be marked.",
+            "items": {
+              "$ref": "#/components/schemas/HeldMeeting"
+            },
+            "title": "Held",
+            "type": "array"
+          },
           "month_label": {
             "title": "Month Label",
             "type": "string"
@@ -3348,12 +3356,37 @@
             ],
             "title": "Next Gate"
           },
+          "next_quarter_label": {
+            "title": "Next Quarter Label",
+            "type": "string"
+          },
+          "next_quarter_quota": {
+            "title": "Next Quarter Quota",
+            "type": "number"
+          },
+          "open_pipeline": {
+            "title": "Open Pipeline",
+            "type": "number"
+          },
+          "period": {
+            "enum": [
+              "month",
+              "quarter"
+            ],
+            "title": "Period",
+            "type": "string"
+          },
           "pipeline": {
             "items": {
               "$ref": "#/components/schemas/Measure"
             },
             "title": "Pipeline",
             "type": "array"
+          },
+          "pipeline_needed": {
+            "description": "The coverage multiple times next quarter's quota.",
+            "title": "Pipeline Needed",
+            "type": "number"
           },
           "quarter_attainment": {
             "anyOf": [
@@ -3377,6 +3410,14 @@
           "quarter_quota": {
             "title": "Quarter Quota",
             "type": "number"
+          },
+          "quarter_won": {
+            "description": "Deals won in the quarter that count toward quota, newest first.",
+            "items": {
+              "$ref": "#/components/schemas/AeDeal"
+            },
+            "title": "Quarter Won",
+            "type": "array"
           },
           "ramp": {
             "anyOf": [
@@ -3405,6 +3446,11 @@
             "title": "Won",
             "type": "array"
           },
+          "won_without_amount": {
+            "description": "Deals won in the quarter that carry no amount, so they count as nothing.",
+            "title": "Won Without Amount",
+            "type": "integer"
+          },
           "year_attainment": {
             "anyOf": [
               {
@@ -3430,6 +3476,7 @@
           }
         },
         "required": [
+          "period",
           "quarter_label",
           "year_label",
           "month_label",
@@ -3446,6 +3493,13 @@
           "gate_met",
           "ramp",
           "won",
+          "quarter_won",
+          "won_without_amount",
+          "next_quarter_label",
+          "next_quarter_quota",
+          "pipeline_needed",
+          "open_pipeline",
+          "held",
           "waiting"
         ],
         "title": "AeCard",
@@ -19971,6 +20025,18 @@
             "title": "Motions",
             "type": "array"
           },
+          "suggested_motion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The account's motion from the ICP check, to pre-select; the AE confirms.",
+            "title": "Suggested Motion"
+          },
           "vp_attended_hint": {
             "anyOf": [
               {
@@ -21011,6 +21077,49 @@
           "status"
         ],
         "title": "HeldAccount",
+        "type": "object"
+      },
+      "HeldMeeting": {
+        "description": "A held client meeting of an AE's, so an ROI review can be marked.",
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "roi_review": {
+            "title": "Roi Review",
+            "type": "boolean"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "at",
+          "account",
+          "roi_review"
+        ],
+        "title": "HeldMeeting",
         "type": "object"
       },
       "HistoryEntry": {
@@ -36251,6 +36360,127 @@
         "title": "PlanPersonUpdate",
         "type": "object"
       },
+      "PlanQuota": {
+        "description": "One quota row: an AE's closure quota for a quarter, or an SDR's points for a month; for the whole role or one person.",
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "number"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "ae_closure",
+              "sdr_points"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "period_start": {
+            "format": "date",
+            "title": "Period Start",
+            "type": "string"
+          },
+          "person": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty: it applies to everyone in the role."
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "period_start",
+          "amount",
+          "note",
+          "person"
+        ],
+        "title": "PlanQuota",
+        "type": "object"
+      },
+      "PlanQuotaIn": {
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty clears the row.",
+            "title": "Amount"
+          },
+          "kind": {
+            "enum": [
+              "ae_closure",
+              "sdr_points"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "period_start": {
+            "description": "The first day of the quarter (AE) or month (SDR).",
+            "format": "date",
+            "title": "Period Start",
+            "type": "string"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty: everyone in the role. A person's own row wins, and covers their ramp.",
+            "title": "User Id"
+          }
+        },
+        "required": [
+          "kind",
+          "period_start"
+        ],
+        "title": "PlanQuotaIn",
+        "type": "object"
+      },
       "PlanRecord": {
         "description": "An account or deal as a plan row links to it.",
         "properties": {
@@ -36639,6 +36869,13 @@
             "title": "People",
             "type": "array"
           },
+          "quotas": {
+            "items": {
+              "$ref": "#/components/schemas/PlanQuota"
+            },
+            "title": "Quotas",
+            "type": "array"
+          },
           "settings": {
             "$ref": "#/components/schemas/PlanSettings"
           },
@@ -36662,6 +36899,7 @@
         },
         "required": [
           "settings",
+          "quotas",
           "version",
           "versions",
           "people",
@@ -44451,6 +44689,19 @@
         "title": "Risks",
         "type": "object"
       },
+      "RoiReviewIn": {
+        "properties": {
+          "roi_review": {
+            "title": "Roi Review",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "roi_review"
+        ],
+        "title": "RoiReviewIn",
+        "type": "object"
+      },
       "RoleTotals": {
         "properties": {
           "open_deals": {
@@ -46396,10 +46647,16 @@
                 "type": "null"
               }
             ]
+          },
+          "start_date_needed": {
+            "description": "On the plan with no start date: ramp can't be told until one is set.",
+            "title": "Start Date Needed",
+            "type": "boolean"
           }
         },
         "required": [
           "person",
+          "start_date_needed",
           "plan_role",
           "sdr",
           "ae"
@@ -46410,6 +46667,7 @@
       "SdrCard": {
         "properties": {
           "activity": {
+            "description": "For the period asked for: the month, or the quarter at three months of targets.",
             "items": {
               "$ref": "#/components/schemas/Measure"
             },
@@ -46457,6 +46715,14 @@
             "title": "Pending Points",
             "type": "integer"
           },
+          "period": {
+            "enum": [
+              "month",
+              "quarter"
+            ],
+            "title": "Period",
+            "type": "string"
+          },
           "points": {
             "title": "Points",
             "type": "integer"
@@ -46487,6 +46753,7 @@
           }
         },
         "required": [
+          "period",
           "month_label",
           "points",
           "pending_points",
@@ -53596,6 +53863,14 @@
             "title": "Quarter Label",
             "type": "string"
           },
+          "showing": {
+            "enum": [
+              "month",
+              "quarter"
+            ],
+            "title": "Showing",
+            "type": "string"
+          },
           "waiting": {
             "description": "Every first meeting still waiting on an AE's call.",
             "items": {
@@ -53606,6 +53881,7 @@
           }
         },
         "required": [
+          "showing",
           "month_label",
           "quarter_label",
           "cards",
@@ -78416,7 +78692,7 @@
         "operationId": "my_scorecard",
         "parameters": [
           {
-            "description": "A day in the month to show.",
+            "description": "A day in the period to show.",
             "in": "query",
             "name": "on",
             "required": false,
@@ -78430,8 +78706,30 @@
                   "type": "null"
                 }
               ],
-              "description": "A day in the month to show.",
+              "description": "A day in the period to show.",
               "title": "On"
+            }
+          },
+          {
+            "description": "Month or quarter; an AE opens on the quarter, an SDR on the month.",
+            "in": "query",
+            "name": "period",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "month",
+                    "quarter"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Month or quarter; an AE opens on the quarter, an SDR on the month.",
+              "title": "Period"
             }
           }
         ],
@@ -78557,6 +78855,60 @@
         ]
       }
     },
+    "/api/v2/plan/meetings/{meeting_id}/roi-review": {
+      "put": {
+        "description": "Mark a held client meeting as an ROI review (or take it back): the meeting's AE, admins and the Head of Sales.",
+        "operationId": "mark_roi_review",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "meeting_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Meeting Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoiReviewIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoiReviewIn"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mark Roi Review",
+        "tags": [
+          "plan"
+        ]
+      }
+    },
     "/api/v2/plan/partners": {
       "get": {
         "description": "The Partnerships team target and how far the team is (spec 46.9). For anyone working in Partnerships.",
@@ -78654,6 +79006,26 @@
               ],
               "title": "On"
             }
+          },
+          {
+            "in": "query",
+            "name": "period",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "month",
+                    "quarter"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Period"
+            }
           }
         ],
         "responses": {
@@ -78679,6 +79051,48 @@
           }
         },
         "summary": "Person Scorecard",
+        "tags": [
+          "plan"
+        ]
+      }
+    },
+    "/api/v2/plan/quotas": {
+      "put": {
+        "description": "Set or clear one quota: an AE's for a quarter or an SDR's for a month, for the whole role or one person (their own row wins and covers ramp).",
+        "operationId": "update_quota",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanQuotaIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Quota",
         "tags": [
           "plan"
         ]
@@ -78763,6 +79177,20 @@
                 }
               ],
               "title": "On"
+            }
+          },
+          {
+            "in": "query",
+            "name": "period",
+            "required": false,
+            "schema": {
+              "default": "month",
+              "enum": [
+                "month",
+                "quarter"
+              ],
+              "title": "Period",
+              "type": "string"
             }
           }
         ],

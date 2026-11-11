@@ -6,6 +6,7 @@
  */
 import type { FirstMeetingDetailFirstMeeting } from './firstMeetingDetailFirstMeeting';
 import type { PlanMotion } from './planMotion';
+import type { FirstMeetingDetailSuggestedMotion } from './firstMeetingDetailSuggestedMotion';
 import type { FirstMeetingDetailVpAttendedHint } from './firstMeetingDetailVpAttendedHint';
 
 /**
@@ -16,6 +17,8 @@ export interface FirstMeetingDetail {
   /** None when the meeting isn't a held first meeting with an account. */
   first_meeting: FirstMeetingDetailFirstMeeting;
   motions: PlanMotion[];
+  /** The account's motion from the ICP check, to pre-select; the AE confirms. */
+  suggested_motion?: FirstMeetingDetailSuggestedMotion;
   /** Whether someone at VP level or above was on the invite, when known. */
   vp_attended_hint: FirstMeetingDetailVpAttendedHint;
 }

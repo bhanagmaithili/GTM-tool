@@ -144,7 +144,7 @@ class PlanQuotaIn(BaseModel):
 
 class PlanView(BaseModel):
     settings: PlanSettings
-    quotas: list[PlanQuota] = []
+    quotas: list[PlanQuota]
     version: PlanVersion | None
     versions: list[PlanVersion]
     people: list[PlanPerson]
@@ -237,7 +237,7 @@ Period = Literal["month", "quarter"]
 
 
 class SdrCard(BaseModel):
-    period: Period = "month"
+    period: Period
     month_label: str
     points: int
     pending_points: int = Field(description="Meetings waiting on the AE's call, at the account's motion.")
@@ -275,7 +275,7 @@ class HeldMeeting(BaseModel):
 
 
 class AeCard(BaseModel):
-    period: Period = "quarter"
+    period: Period
     quarter_label: str
     year_label: str
     month_label: str
@@ -292,25 +292,26 @@ class AeCard(BaseModel):
     gate_met: bool
     ramp: str | None = Field(description="Where a new AE is in ramp, if they are.")
     won: list[AeDeal]
-    won_without_amount: int = Field(0, description="Deals won in the quarter that carry no amount, so they count as nothing.")
-    next_quarter_label: str = ""
-    next_quarter_quota: float = 0
-    pipeline_needed: float = Field(0, description="The coverage multiple times next quarter's quota.")
-    open_pipeline: float = 0
-    held: list[HeldMeeting] = Field([], description="Held client meetings in the period, newest first, so an ROI review can be marked.")
+    quarter_won: list[AeDeal] = Field(description="Deals won in the quarter that count toward quota, newest first.")
+    won_without_amount: int = Field(description="Deals won in the quarter that carry no amount, so they count as nothing.")
+    next_quarter_label: str
+    next_quarter_quota: float
+    pipeline_needed: float = Field(description="The coverage multiple times next quarter's quota.")
+    open_pipeline: float
+    held: list[HeldMeeting] = Field(description="Held client meetings in the period, newest first, so an ROI review can be marked.")
     waiting: list[FirstMeeting] = Field(description="First meetings waiting on this AE's call.")
 
 
 class Scorecard(BaseModel):
     person: PersonRef
-    start_date_needed: bool = Field(False, description="On the plan with no start date: ramp can't be told until one is set.")
+    start_date_needed: bool = Field(description="On the plan with no start date: ramp can't be told until one is set.")
     plan_role: PlanRole | None
     sdr: SdrCard | None
     ae: AeCard | None
 
 
 class TeamPlan(BaseModel):
-    period: Period = "month"
+    showing: Period
     month_label: str
     quarter_label: str
     cards: list[Scorecard]

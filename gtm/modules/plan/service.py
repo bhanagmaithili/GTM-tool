@@ -83,9 +83,9 @@ async def for_person(session: AsyncSession, user_id: uuid.UUID, day: date | None
     if person is None or not person.active:
         user = await session.get(UserRecord, user_id)
         name = (user.name or user.email) if user else "Teammate"
-        return Scorecard(person=PersonRef(id=user_id, name=name), plan_role=None, sdr=None, ae=None)
+        return Scorecard(person=PersonRef(id=user_id, name=name), plan_role=None, sdr=None, ae=None, start_date_needed=False)
     cards, _, _ = await scorecards(session, [person], day, period or "month")
-    return cards[0] if cards else Scorecard(person=PersonRef(id=user_id, name="Teammate"), plan_role=None, sdr=None, ae=None)
+    return cards[0] if cards else Scorecard(person=PersonRef(id=user_id, name="Teammate"), plan_role=None, sdr=None, ae=None, start_date_needed=False)
 
 
 async def team(session: AsyncSession, day: date | None = None, period: str = "month") -> TeamPlan:
@@ -95,7 +95,7 @@ async def team(session: AsyncSession, day: date | None = None, period: str = "mo
     order = {"sdr": 0, "ae": 1}
     cards.sort(key=lambda c: (order.get(c.plan_role or "", 2), c.person.name.lower()))
     _, quarter = quarter_of(on, ctx.settings.fiscal_year_start_month)
-    return TeamPlan(period="quarter" if period == "quarter" else "month", month_label=month_of(on).label, quarter_label=quarter.label, cards=cards, waiting=[m for m in meetings if m.status == "waiting"])
+    return TeamPlan(showing="quarter" if period == "quarter" else "month", month_label=month_of(on).label, quarter_label=quarter.label, cards=cards, waiting=[m for m in meetings if m.status == "waiting"])
 
 
 async def default_period(session: AsyncSession, user_id: uuid.UUID) -> str:

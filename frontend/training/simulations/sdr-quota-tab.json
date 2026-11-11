@@ -1,0 +1,38 @@
+{
+  "id": "sdr-quota-tab",
+  "title": "Your quota: points and activity",
+  "personas": [
+    "sdr"
+  ],
+  "feature": "sales_plan",
+  "spec_sections": [
+    "12 Nov"
+  ],
+  "release": "v4.84-quota",
+  "version": "v4.84-quota",
+  "duration_min": 2,
+  "sandbox": "quota_sdr_v1",
+  "routes": [
+    "/sales-analytics/quota"
+  ],
+  "summary": "Points and activity against quota for the month or the quarter.",
+  "learned": [
+    "Where your points and pending points are",
+    "What the 80% activity gate needs"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sales-analytics/quota",
+      "target": "quota-closures",
+      "text": "Sales analytics opens on your quota. Points are your closures: qualified meetings count once the AE marks them and picks the account's motion (M1 is 2 points, M2 and M4 are 1). Pending points are meetings still waiting on the AE's call.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "quota-activity",
+      "text": "Activity sits beside it: accounts researched, touches, dials and qualified meetings against the month's targets. Reach 80% of every target to be paid points for the month. Use Month or Quarter at the top to switch.",
+      "action": "next"
+    }
+  ]
+}

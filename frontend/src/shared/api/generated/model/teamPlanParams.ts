@@ -4,7 +4,9 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { TeamPlanPeriod } from './teamPlanPeriod';
 
 export type TeamPlanParams = {
 on?: string | null;
+period?: TeamPlanPeriod;
 };

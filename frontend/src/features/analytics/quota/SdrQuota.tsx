@@ -1,0 +1,77 @@
+import type { SdrCard } from "@/shared/api/generated/model";
+import { formatNumber } from "@/shared/lib/format";
+import { FirstMeetingRows } from "@/features/plan/FirstMeetingRows";
+import { MeasureList } from "@/features/plan/MeasureList";
+import { Meter } from "@/features/plan/Meter";
+import { percentText } from "@/features/plan/planFormat";
+import { Card, CardBody, CardHeader, Tag, Tooltip } from "@/shared/ui";
+
+function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
+  return (
+    <div className="flex flex-col gap-0.5">
+      <span className="text-xs text-fg-muted">{label}</span>
+      <span className="text-xl font-semibold tracking-tight text-fg tabular-nums">{value}</span>
+      {hint ? <span className="text-xs text-fg-subtle">{hint}</span> : null}
+    </div>
+  );
+}
+
+/** An SDR's closures (points from qualified meetings) and activity for the month or the quarter, side by side. */
+export function SdrQuota({ card, bands, gateLine }: { card: SdrCard; bands: number[]; gateLine: number }) {
+  const quarter = card.period === "quarter";
+  const points = quarter ? card.quarter_points : card.points;
+  const quota = quarter ? card.quarter_quota : card.quota;
+  const attainment = quarter ? card.quarter_attainment : card.attainment;
+  const label = quarter ? card.quarter_label : card.month_label;
+  const behind = !quarter && card.points < card.expected_by_now;
+  return (
+    <div className="flex flex-col gap-4">
+      <Card>
+        <CardHeader title={`Closures: points · ${label}`} actions={card.ramp ? <Tag color="blue">Ramp month</Tag> : null} />
+        <CardBody className="flex flex-col gap-4" data-tour="quota-closures">
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+            <Stat label="Points" value={`${formatNumber(points)} of ${formatNumber(quota)}`} hint={percentText(attainment)} />
+            <Stat label="Waiting on the AE's call" value={formatNumber(card.pending_points)} hint="Points if they're marked qualified" />
+            {quarter ? null : <Stat label="On pace for today" value={formatNumber(Math.round(card.expected_by_now))} hint={behind ? "Behind pace" : "On pace"} />}
+            <Stat label={quarter ? `Month · ${card.month_label}` : `Quarter · ${card.quarter_label}`} value={quarter ? `${formatNumber(card.points)} of ${formatNumber(card.quota)}` : `${formatNumber(card.quarter_points)} of ${formatNumber(card.quarter_quota)}`} hint={percentText(quarter ? card.attainment : card.quarter_attainment)} />
+          </div>
+          <div className="flex flex-col gap-1">
+            <Meter percent={attainment} marks={quarter ? undefined : bands} />
+            {quarter ? null : (
+              <div className="flex justify-between text-xs text-fg-subtle">
+                {bands.map((band) => (
+                  <span key={band}>{band}%</span>
+                ))}
+              </div>
+            )}
+          </div>
+        </CardBody>
+      </Card>
+
+      <Card>
+        <CardHeader
+          title={`Activity · ${label}`}
+          actions={
+            <Tooltip content={`Each month counts for pay once you reach ${gateLine}% of every activity target.`}>
+              <span>
+                <Tag color={card.gate_met ? "green" : "amber"} dot>
+                  {card.gate_met ? "Gate met" : `Below the ${gateLine}% gate`}
+                </Tag>
+              </span>
+            </Tooltip>
+          }
+        />
+        <CardBody data-tour="quota-activity">
+          <MeasureList measures={card.activity} line={gateLine} />
+        </CardBody>
+      </Card>
+
+      <Card>
+        <CardHeader title={`First meetings · ${label}`} />
+        <CardBody>
+          <FirstMeetingRows meetings={card.meetings} who="ae" empty="No first meetings held yet." />
+        </CardBody>
+      </Card>
+    </div>
+  );
+}

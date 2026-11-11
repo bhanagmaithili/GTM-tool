@@ -50,7 +50,8 @@ export function QualifyMeeting({ meetingId, onSaved }: { meetingId: string; onSa
   if (!d || !first) return null;
   const decided = first.qualification !== null && first.qualification !== undefined;
   const open = d.can_decide && (editing || (!decided && first.status === "waiting"));
-  const chosen = motion ?? first.motion ?? null;
+  const suggested = !first.motion ? (d.suggested_motion ?? null) : null;
+  const chosen = motion ?? first.motion ?? suggested;
   const ticked = (key: string) => checks[key] ?? (key === "vp_attended" ? Boolean(d.vp_attended_hint) : false);
   const allTicked = CHECKS.every((c) => ticked(c.key));
 
@@ -62,7 +63,7 @@ export function QualifyMeeting({ meetingId, onSaved }: { meetingId: string; onSa
           setEditing(false);
           toast.success(result.counted ? `Qualified: ${result.points} point${result.points === 1 ? "" : "s"} for ${result.sdr?.name ?? "the SDR"}` : "Saved");
           void queryClient.invalidateQueries({ queryKey: getFirstMeetingQueryKey(meetingId) });
-          void queryClient.invalidateQueries({ queryKey: ["/api/v2/plan/me"] });
+          void queryClient.invalidateQueries({ predicate: (query) => String(query.queryKey[0]).startsWith("/api/v2/plan") });
           onSaved?.();
         },
         onError: (error) => toast.error(isApiError(error) ? error.message : "Couldn't save that"),
@@ -86,6 +87,7 @@ export function QualifyMeeting({ meetingId, onSaved }: { meetingId: string; onSa
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm text-fg-muted">Motion</span>
+            {suggested && motion === null ? <span className="text-xs text-fg-subtle">{suggested} suggested from the ICP check: confirm or change it</span> : null}
             {d.motions.map((m) => (
               <button
                 key={m.key}

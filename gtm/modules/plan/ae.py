@@ -226,7 +226,7 @@ def card(ctx: Context, user_id: uuid.UUID, starts_on: date | None, day: date, me
         year_booked=round(year_booked, 2), year_quota=year_quota, year_attainment=year_attainment, gate=max((g for g in gates if (year_attainment or 0) >= g), default=None),
         next_gate=min((g for g in gates if (year_attainment or 0) < g), default=None), activity=activity, pipeline=pipe,
         gate_met=gate(activity, rules.ae.activity_gate, rules.gate_rule) and pipeline_met, ramp=ramp_label(rules, starts_on, day),
-        won=sorted(won, key=lambda w: w.won_on or date.min, reverse=True), won_without_amount=sum(1 for w in in_quarter if not w.acv_usd),
+        won=sorted(won, key=lambda w: w.won_on or date.min, reverse=True), quarter_won=sorted(in_quarter, key=lambda w: w.won_on or date.min, reverse=True), won_without_amount=sum(1 for w in in_quarter if not w.acv_usd),
         next_quarter_label=upcoming.label, next_quarter_quota=next_quota, pipeline_needed=needed, open_pipeline=round(open_pipeline, 2), held=held.meetings,
         waiting=[f for f in mine if f.status == "waiting"],
     )  # fmt: skip
