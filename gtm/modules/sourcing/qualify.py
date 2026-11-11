@@ -60,7 +60,7 @@ async def plan(session: AsyncSession, now: datetime, *, allowed: bool) -> int:
     waiting = or_(returning_ones, icp_verdict.gated()) if SWEEP_GATED else returning_ones
     accounts = (await session.scalars(
         select(AccountRecord).where(waiting, AccountRecord.icp_check.is_distinct_from(icp_verdict.CHECKING), AccountRecord.icp_check.is_distinct_from(icp_verdict.FAILED), AccountRecord.deleted_at.is_(None), ~AccountRecord.domain.endswith(UNRESOLVED_DOMAIN_SUFFIX))
-        .order_by(AccountRecord.created_at).limit(BATCH)
+        .order_by(AccountRecord.created_at, AccountRecord.id).limit(BATCH)
     )).all()  # fmt: skip
     if not accounts:
         return 0

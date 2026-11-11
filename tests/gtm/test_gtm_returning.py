@@ -145,11 +145,12 @@ async def test_by_default_only_returning_accounts_are_qualified_not_the_gated_up
 async def test_the_qualifier_sends_the_real_payload_and_reads_both_the_accounts_and_the_others_lists(db_session):
     """Claude, 5 Nov: the workflow reads company_name, drops past 20, and answers {accounts: qualified with a tier, others: the rest}."""
     await slot_on(db_session)
-    hot = await make_account(db_session, name="Hot Co", domain="hot.com", icp_verdict="Needs review", icp_reason="Last year: unclear")
-    maybe = await make_account(db_session, name="Maybe Co", domain="maybe.com")
-    never = await make_account(db_session, name="Never Co", domain="never.com")
+    hot = await make_account(db_session, name="Hot Co", domain="hot.com", icp_verdict="Needs review", icp_reason="Last year: unclear", created_at=NOW - timedelta(days=3))
+    maybe = await make_account(db_session, name="Maybe Co", domain="maybe.com", created_at=NOW - timedelta(days=3))
+    never = await make_account(db_session, name="Never Co", domain="never.com", created_at=NOW - timedelta(days=3))
     rows = [sourcing("Hot Co", hot, back=NOW.date()), sourcing("Maybe Co", maybe, back=NOW.date()), sourcing("Never Co", never, reason="not_a_fit", back=NOW.date())]
     db_session.add_all(rows)
+    # The three are the oldest: accounts made in one transaction all carry the same now(), and the batch is the 20 oldest.
     for number in range(22):  # past the batch of 20: the rest wait for the next run
         company = await make_account(db_session, name=f"Extra {number}", domain=f"extra{number}.com")
         await returning.came_back(db_session, company, returning.SNOOZE, NOW + timedelta(minutes=number + 1))
