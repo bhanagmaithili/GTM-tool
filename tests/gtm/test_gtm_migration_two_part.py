@@ -243,7 +243,7 @@ async def test_the_estimate_shows_both_parts_side_by_side_while_rakesh_chooses(d
         {"id": uuid.uuid4(), "at": NOW, "usage": json.dumps({"moltsets_tokens_left": 11})},
     )
     warned = await service.estimate_with(db_session, admin, [people["bhavya"]])
-    assert warned.moltsets_tokens_left == 11 and "11 are left" in warned.tokens_warning and "10-token guard" in warned.tokens_warning
+    assert warned.moltsets_tokens_left == 11 and "11 are left" in warned.tokens_warning and "Below 10 left" in warned.tokens_warning
 
 
 def test_a_fill_or_new_could_cost_a_search_and_an_enrichment_only_what_is_missing():
