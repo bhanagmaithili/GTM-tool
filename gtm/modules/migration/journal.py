@@ -92,6 +92,11 @@ async def delete_row(session: AsyncSession, batch: MigrationBatchRecord, table: 
     _note(session, batch, table, DELETE, pk, row, now)
 
 
+async def _writable(session: AsyncSession, table: str, row: dict[str, Any]) -> str:
+    generated = set((await session.scalars(text("SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = :t AND is_generated = 'ALWAYS'"), {"t": table})).all())
+    return ", ".join(_name(column) for column in row if column not in generated)
+
+
 async def undo(session: AsyncSession, batch_id: uuid.UUID, by: uuid.UUID | None, now: datetime) -> int:
     """Back out a batch, newest change first. A batch that's gone already says so rather than doing it twice."""
     batch = await session.get(MigrationBatchRecord, batch_id, with_for_update=True, populate_existing=True)
@@ -108,6 +113,7 @@ async def undo(session: AsyncSession, batch_id: uuid.UUID, by: uuid.UUID | None,
             columns = ", ".join(_name(column) for column in change.before)
             await session.execute(text(f"UPDATE {table} SET ({columns}) = (SELECT {columns} FROM jsonb_populate_record(NULL::{table}, CAST(:row AS jsonb))) WHERE {_where(table, change.pk)}"), {"row": _dumps(change.before), "pk": pk})
         else:
-            await session.execute(text(f"INSERT INTO {table} SELECT * FROM jsonb_populate_record(NULL::{table}, CAST(:row AS jsonb)) ON CONFLICT DO NOTHING"), {"row": _dumps(change.before)})
+            columns = await _writable(session, table, change.before)  # a generated column (contacts.enrichment_source) can't be inserted: the database fills it
+            await session.execute(text(f"INSERT INTO {table} ({columns}) SELECT {columns} FROM jsonb_populate_record(NULL::{table}, CAST(:row AS jsonb)) ON CONFLICT DO NOTHING"), {"row": _dumps(change.before)})
     batch.status, batch.undone_at, batch.undone_by_id = "undone", now, by
     return len(changes)

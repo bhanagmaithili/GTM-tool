@@ -227,8 +227,7 @@ def _mapped(people: ColumnElement, account: ColumnElement | None, contact_id: An
     whose = [c for c in (
         (person.c.id == contact_id) if contact_id is not None else None, (person.c.company_id == account) if account is not None else None, on_the_deal,
     ) if c is not None]  # fmt: skip
-    # One lookup per way of being "theirs", not one OR over them: an OR across the account and the stakeholder list can't use an index, so
-    # the database read every contact once per meeting or email (Data, 12 Nov: about a million buffer hits a query). The same rows.
+    # One lookup per way of being "theirs": an OR across the account and the stakeholder list can't use an index (Data, 12 Nov: ~1M buffer hits a query). Same rows.
     by_person = or_(*(exists(select(person.c.id).where(way, func.coalesce(person.c.email, "") != "", people.op("~")(_whole(_escaped(person.c.email)))).correlate_except(person)) for way in whose))
     if account is None:
         return by_person
