@@ -1,0 +1,35 @@
+{
+  "id": "rep-drive-copies-shared",
+  "title": "Big Drive files go as a copy shared with the people on the email",
+  "personas": [
+    "ae",
+    "sdr",
+    "partner",
+    "admin"
+  ],
+  "feature": "review_send",
+  "spec_sections": [
+    "12 Nov"
+  ],
+  "release": "v4.85-drivecopy",
+  "version": "v4.85-drivecopy",
+  "duration_min": 1,
+  "sandbox": "review_send_v1",
+  "routes": [
+    "/review-send"
+  ],
+  "summary": "A Drive file too big to attach goes as a copy shared view only with the people on the email, so they can open it without asking you for access.",
+  "learned": [
+    "That a big Drive file is copied into a Beacon CRM shared copies folder in your Drive",
+    "That only the people on the email can open it, and nobody gets a Google notice"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/review-send",
+      "target": "cycle-edit",
+      "text": "A Drive file that is too big to attach (over 25 MB together) is copied into a folder called Beacon CRM shared copies in your Drive, and the email links to that copy. It is shared view only with exactly the people on the email, with no Google notice and no link anyone can open. If Google won't share with one of them, the original link stays and the nudge shows a note.",
+      "action": "next"
+    }
+  ]
+}

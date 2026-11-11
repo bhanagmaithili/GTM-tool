@@ -188,3 +188,36 @@ async def test_when_google_will_not_share_the_copy_with_someone_the_original_lin
 
     draft = (await db_session.scalars(select(DealDraftRecord.flags).order_by(DealDraftRecord.created_at.desc()).limit(1))).first()
     assert any("would not share a copy with dana@acme.example" in flag for flag in draft)
+
+
+async def test_google_refusing_to_share_with_an_address_is_reported_per_address_and_other_failures_are_not_swallowed():
+    import httpx
+    import pytest as _pytest
+
+    from gtm.integrations.google_workspace import GoogleError, GoogleWorkspace
+
+    class Tokens:
+        async def access_token(self, user_id):
+            return "t"
+
+    calls = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        calls.append((request.method, request.url.path, request.url.params.get("sendNotificationEmail"), request.content))
+        if request.method == "PATCH":
+            return httpx.Response(200, json={})
+        if b"outlook.example" in request.content:
+            return httpx.Response(400, json={"error": {"message": "invalidSharingRequest"}})
+        if b"boom.example" in request.content:
+            return httpx.Response(500, json={})
+        return httpx.Response(200, json={"id": "perm"})
+
+    google = GoogleWorkspace(Tokens(), transport=httpx.MockTransport(answer))
+    import uuid
+
+    refused = await google.share_view_only(uuid.uuid4(), "f1", ["dana@acme.example", "bob@outlook.example"])
+    assert refused == ["bob@outlook.example"]
+    shares = [call for call in calls if call[0] == "POST"]
+    assert all(call[2] == "false" and b'"role": "reader"' in call[3] and b'"type": "user"' in call[3] for call in shares)  # view only, by address, no notice
+    with _pytest.raises(GoogleError):
+        await google.share_view_only(uuid.uuid4(), "f1", ["x@boom.example"])
