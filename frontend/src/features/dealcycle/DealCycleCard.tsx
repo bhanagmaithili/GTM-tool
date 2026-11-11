@@ -5,11 +5,12 @@ import { Link } from "react-router-dom";
 import {
   acknowledgeDealDraft, approveDealDocument, approveDealDocumentPricing, approveDealDraft, approveDealDraftLater, approveDealDraftPricing, cancelDealDraftSendLater, editDealDraft, getDealDraftSendSlots, regenerateDealDocument, regenerateDealDraft, reopenDealDraft,
 } from "@/shared/api/generated/deal-cycle/deal-cycle"; // prettier-ignore
-import type { CycleCard } from "@/shared/api/generated/model";
+import type { CycleAttachment, CycleCard } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
 import { RepNotAFitDialog } from "@/features/accounts/RepNotAFitDialog";
 import { MessageCheckBox } from "@/features/reach/MessageCheckBox";
 import { ClearedByEmail } from "./EmailProof";
+import { EditAttachments } from "./EditAttachments";
 import { SetAsideDialog, type SetAside } from "./SetAsideDialog";
 import { useToneGate } from "@/features/reach/useToneGate";
 import { goesOut } from "@/features/outreach/goesOut";
@@ -49,6 +50,13 @@ function Warnings({ card }: { card: CycleCard }) {
   );
 }
 
+const attachmentKey = (item: CycleAttachment) => item.document_id ?? item.url;
+/** Whether the list is what the card already has, so Save sends attachments only when the rep changed them. */
+function sameFiles(now: CycleAttachment[], before: CycleAttachment[] | undefined) {
+  const was = before ?? [];
+  return now.length === was.length && now.every((item, index) => attachmentKey(item) === attachmentKey(was[index]));
+}
+
 function Attachments({ card }: { card: CycleCard }) {
   if (!card.attachments?.length) return null;
   return (
@@ -73,6 +81,7 @@ export function DealCycleCard({ card, tour, onChanged, onNext }: { card: CycleCa
   const [editing, setEditing] = useState(false);
   const [subject, setSubject] = useState(card.subject ?? "");
   const [body, setBody] = useState(card.body ?? "");
+  const [files, setFiles] = useState<CycleAttachment[]>(card.attachments ?? []);
   const [busy, setBusy] = useState(false);
   const [notFit, setNotFit] = useState(false);
   const [aside, setAside] = useState<SetAside | null>(null);
@@ -199,7 +208,7 @@ export function DealCycleCard({ card, tour, onChanged, onNext }: { card: CycleCa
           }}
         />
       ) : null}
-      <Attachments card={card} />
+      {editing && !isDoc ? <EditAttachments dealId={card.deal_id} value={files} onChange={setFiles} disabled={busy} /> : <Attachments card={card} />}
       <Warnings card={card} />
       {card.can_approve_pricing ? (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line px-3 py-2 text-xs text-fg">
@@ -213,10 +222,10 @@ export function DealCycleCard({ card, tour, onChanged, onNext }: { card: CycleCa
         <footer className="flex flex-wrap items-center justify-end gap-2" data-tour="cycle-actions">
           {editing ? (
             <>
-              <Button size="sm" variant="ghost" disabled={busy} onClick={() => setEditing(false)}>
+              <Button size="sm" variant="ghost" disabled={busy} onClick={() => { setFiles(card.attachments ?? []); setEditing(false); }}>
                 Cancel
               </Button>
-              <Button size="sm" variant="primary" disabled={busy} onClick={() => void act(() => editDealDraft(card.id, { subject, body }), "Saved")}>
+              <Button size="sm" variant="primary" disabled={busy} onClick={() => void act(() => editDealDraft(card.id, { subject, body, ...(sameFiles(files, card.attachments) ? {} : { attachments: files.map((item) => ({ ...item })) }) }), "Saved")}>
                 Save
               </Button>
             </>
@@ -238,7 +247,7 @@ export function DealCycleCard({ card, tour, onChanged, onNext }: { card: CycleCa
                 Regenerate
               </Button>
               {isDoc ? null : (
-                <Button size="sm" disabled={busy} data-tour="cycle-edit" onClick={() => setEditing(true)}>
+                <Button size="sm" disabled={busy} data-tour="cycle-edit" onClick={() => { setFiles(card.attachments ?? []); setEditing(true); }}>
                   Edit
                 </Button>
               )}

@@ -10229,6 +10229,18 @@
       },
       "CycleAttachment": {
         "properties": {
+          "document_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set for a file from the deal's files.",
+            "title": "Document Id"
+          },
           "name": {
             "title": "Name",
             "type": "string"

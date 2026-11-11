@@ -177,7 +177,7 @@ def linked_html(text: str) -> str:
     return "<div>" + "\n".join(blocks) + "</div>"
 
 
-def build_raw(*, from_email: str, from_name: str | None, to: str, subject: str, body: str, in_reply_to: str | None = None, references: str | None = None, cc: str | None = None) -> str:
+def build_raw(*, from_email: str, from_name: str | None, to: str, subject: str, body: str, in_reply_to: str | None = None, references: str | None = None, cc: str | None = None, files: list[tuple[str, str, bytes]] | None = None) -> str:
     """As a person writes: no pixel, no rewritten links. Plain text alone, unless the body has formatting: then an HTML part too, so what the rep saw in the box is what arrives."""
     message = EmailMessage()
     message["To"] = to
@@ -191,6 +191,9 @@ def build_raw(*, from_email: str, from_name: str | None, to: str, subject: str, 
     message.set_content(plain_links(body))
     if has_formatting(body):
         message.add_alternative(linked_html(body), subtype="html")
+    for filename, content_type, data in files or []:  # (name, MIME type, bytes): real attachments
+        maintype, _, subtype = (content_type or "application/octet-stream").partition("/")
+        message.add_attachment(data, maintype=maintype or "application", subtype=subtype or "octet-stream", filename=filename)
     return base64.urlsafe_b64encode(message.as_bytes()).decode().rstrip("=")
 
 

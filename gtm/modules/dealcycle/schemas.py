@@ -16,6 +16,7 @@ class CycleAttachment(BaseModel):
     name: str
     url: str
     reason: str | None = None
+    document_id: str | None = Field(default=None, description="Set for a file from the deal's files.")
 
 
 class EmailProof(BaseModel):

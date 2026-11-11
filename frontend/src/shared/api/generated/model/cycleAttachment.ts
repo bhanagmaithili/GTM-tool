@@ -4,9 +4,12 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { CycleAttachmentDocumentId } from './cycleAttachmentDocumentId';
 import type { CycleAttachmentReason } from './cycleAttachmentReason';
 
 export interface CycleAttachment {
+  /** Set for a file from the deal's files. */
+  document_id?: CycleAttachmentDocumentId;
   name: string;
   reason?: CycleAttachmentReason;
   url: string;

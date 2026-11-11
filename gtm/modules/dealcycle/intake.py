@@ -10,7 +10,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.dealcycle import commitments, contract, copies, guards, reading, replies, store, tell
+from gtm.modules.dealcycle import commitments, contract, copies, files as deal_files, guards, reading, replies, store, tell
 from gtm.modules.outreach import own_mailbox, writing_store
 from gtm.modules.dealcycle.models import DealDocumentRecord, DealDraftRecord, DealStateRecord, MeetingStateRecord
 from gtm.modules.dealcycle.payload import _activities as a
@@ -152,6 +152,11 @@ async def save_draft(session: AsyncSession, run: StudioRunRecord | None, deal: D
         session.add(row)
     row.run_id, row.prompt_version, row.channel, row.why, row.sender_id = run.id if run is not None else None, version, channel, _text(item.get("why")) or why_of(key), sender
     row.to_emails, row.cc_emails, row.subject, row.body, row.generated_body = to, cc, subject, body, body
+    # What the rep took off stays off, and the files they added stay on, whatever the agent proposes this time.
+    taken_off = set(row.removed_attachments or [])
+    held = [one for one in row.attachments or [] if deal_files.is_file(one)]
+    on_already = {name for h in held for name in deal_files.keys(h)}
+    attachments = [one for one in attachments if not deal_files.keys(one) & (taken_off | on_already)] + held
     row.attachments, row.ae_checklist, row.flags = attachments, _list_of_text(item.get("ae_checklist")), flags
     row.invite = item.get("invite") if isinstance(item.get("invite"), dict) else row.invite
     row.pricing_required, row.status, row.edited, row.error, row.drafting_run_id, row.updated_at = pricing, NEEDS_PRICING if pricing else DRAFT, False, None, None, now

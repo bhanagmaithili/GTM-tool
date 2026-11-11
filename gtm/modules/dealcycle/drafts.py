@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.gmail import Gmail, GmailError, build_raw, plain_links, with_signature
 from gtm.integrations.google_workspace import GoogleError, TokenSource, Workspace
-from gtm.modules.dealcycle import acknowledge, copies, guards, intake, ladder, reading, repoint, scheduled_hold, singles, store, tell
+from gtm.modules.dealcycle import acknowledge, copies, files as deal_files, guards, intake, ladder, reading, repoint, scheduled_hold, singles, store, tell
 from gtm.modules.dealcycle.models import DealDocumentRecord, DealDraftRecord
 from gtm.modules.dealcycle.vocabulary import APPROVED, DOC_APPROVED, DOC_PENDING, DOC_READY, DOC_SKIPPED, DRAFT, EMAIL, FAILED, INVITE, ITEM_DRAFT, NEEDS_PRICING, OPEN_DRAFTS, SENDING, SENT, SENT_GMAIL, SKIPPED
 from gtm.modules.deals.models import DealRecord
@@ -93,8 +93,15 @@ async def edit(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, body: C
         row.cc_emails = await copies.without_sender(session, row.sender_id, body.cc)
     if body.attachments is not None:
         made_here = frozenset(url for url in (await session.scalars(select(_doc.url).where(_doc.deal_id == deal.id, _doc.url.is_not(None)))).all())
-        row.attachments, flags = await guards.clean_attachments(session, body.attachments, made_here=made_here)
-        row.flags = list(dict.fromkeys([*(row.flags or []), *flags]))
+        wanted = [item for item in body.attachments if isinstance(item, dict)]
+        links, flags = await guards.clean_attachments(session, [item for item in wanted if not deal_files.is_file(item)], made_here=made_here)
+        held, file_flags = await deal_files.keep(session, deal.id, [item for item in wanted if deal_files.is_file(item)])
+        before = {one for item in row.attachments or [] for one in deal_files.keys(item)}
+        row.attachments = [*links, *held]  # this list is exactly what goes
+        now_on = {one for item in row.attachments for one in deal_files.keys(item)}
+        # What the rep took off stays off: a later run or a regenerate doesn't put it back, and putting it on again lifts that.
+        row.removed_attachments = sorted(({*(row.removed_attachments or []), *(before - now_on)}) - now_on)
+        row.flags = list(dict.fromkeys([*(row.flags or []), *flags, *file_flags]))
     pricing = guards.mentions_pricing(row.subject, row.body, *[item["name"] for item in row.attachments or []])
     row.pricing_required = pricing or row.pricing_required
     if row.pricing_required:
@@ -188,6 +195,10 @@ async def approve(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, now:
         raise Unprocessable("It needs someone to go to, and some words.")
     if row.channel == EMAIL:
         await _reads_right(session, row)
+        try:
+            await deal_files.to_attach(session, row.deal_id, row.attachments)
+        except GoogleError as error:
+            raise Unprocessable(str(error)) from error
     row.status, row.approved_by_id, row.approved_at, row.error, row.updated_at, row.send_after = APPROVED, actor.user_id, now, None, now, later
     await ladder.resolve(session, ITEM_DRAFT, str(row.id), now)
     await session.commit()
@@ -261,7 +272,7 @@ async def approve_document(session: AsyncSession, actor: Actor, document_id: uui
     row.status, row.approved_by_id, row.approved_at, row.updated_at = DOC_APPROVED, actor.user_id, now, now
     await ladder.resolve(session, ITEM_DRAFT, str(row.id), now)
     follow_up = await session.scalar(select(_d).where(_d.deal_id == deal.id, _d.prompt_key == "deal.mom", _d.status.in_(OPEN_DRAFTS)).order_by(_d.created_at.desc()).limit(1))
-    if follow_up is not None and row.url and not any(item.get("url") == row.url for item in follow_up.attachments or []):
+    if follow_up is not None and row.url and row.url not in (follow_up.removed_attachments or []) and not any(item.get("url") == row.url for item in follow_up.attachments or []):
         follow_up.attachments = [*(follow_up.attachments or []), {"name": row.title, "url": row.url, "reason": "A document you approved for this deal."}]
     await session.commit()
     return row
@@ -296,9 +307,9 @@ async def regenerate_document(session: AsyncSession, actor: Actor, document_id: 
     return row
 
 
-def _with_attachments(row: DealDraftRecord) -> str:
-    # What the body already links to isn't listed again.
-    links = [f"- [{item.get('name')}]({item.get('url')})" for item in row.attachments or [] if item.get("url") and item["url"] not in (row.body or "")]
+def _with_attachments(row: DealDraftRecord, attached: set[str] = frozenset()) -> str:
+    # What the body already links to isn't listed again, and a file that goes as a real attachment isn't a link.
+    links = [f"- [{item.get('name')}]({item.get('url')})" for item in row.attachments or [] if item.get("url") and item["url"] not in (row.body or "") and str(item.get("document_id") or "") not in attached]
     return f"{row.body or ''}\n\n" + "\n".join(links) if links else (row.body or "")
 
 
@@ -334,7 +345,8 @@ async def _send_email(session: AsyncSession, row: DealDraftRecord, gmail: Gmail,
     if not row.edited:
         row.body = checked.text
     row.cc_emails = await copies.without_sender(session, row.sender_id, row.cc_emails)
-    raw = build_raw(from_email=sender, from_name=name, to=", ".join(row.to_emails), cc=", ".join(row.cc_emails or []) or None, subject=row.subject or "", body=with_signature(_with_attachments(row), (await own_mailbox.main_signatures(session, [row.sender_id])).get(row.sender_id)), in_reply_to=row.in_reply_to)
+    files, attached = await deal_files.to_attach(session, row.deal_id, row.attachments)  # a plain refusal here, before anything is sent
+    raw = build_raw(from_email=sender, from_name=name, to=", ".join(row.to_emails), cc=", ".join(row.cc_emails or []) or None, subject=row.subject or "", body=with_signature(_with_attachments(row, attached), (await own_mailbox.main_signatures(session, [row.sender_id])).get(row.sender_id)), in_reply_to=row.in_reply_to, files=files)
     token = await tokens.access_token(row.sender_id)
     sent = await gmail.send(token, raw, row.thread_id)
     row.gmail_thread_id, row.gmail_message_id = sent.get("threadId"), await gmail.rfc_message_id(token, sent["id"])

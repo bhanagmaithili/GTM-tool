@@ -5,7 +5,7 @@ import uuid
 from datetime import date, datetime
 from typing import Any
 
-from sqlalchemy import Boolean, Date, DateTime, Integer, String, Text, func
+from sqlalchemy import Boolean, Date, DateTime, Integer, String, Text, func, text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -83,6 +83,7 @@ class DealDraftRecord(Base):
     generated_body: Mapped[str | None] = mapped_column(Text)
     edited: Mapped[bool] = mapped_column(Boolean, default=False)
     attachments: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list)
+    removed_attachments: Mapped[list[str] | None] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))  # what the rep took off: a later run doesn't put it back
     ae_checklist: Mapped[list[str]] = mapped_column(JSONB, default=list)
     flags: Mapped[list[str]] = mapped_column(JSONB, default=list)
     thread_id: Mapped[str | None] = mapped_column(Text)

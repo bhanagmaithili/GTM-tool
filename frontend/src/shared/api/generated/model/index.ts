@@ -619,6 +619,7 @@ export * from './creditedDealOn';
 export * from './creditedDealPartner';
 export * from './currencyTotal';
 export * from './cycleAttachment';
+export * from './cycleAttachmentDocumentId';
 export * from './cycleAttachmentReason';
 export * from './cycleCard';
 export * from './cycleCardAccount';

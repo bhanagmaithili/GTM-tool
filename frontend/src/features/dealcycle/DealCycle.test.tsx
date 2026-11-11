@@ -15,6 +15,7 @@ const api = vi.hoisted(() => ({
 })); // prettier-ignore
 
 vi.mock("@/shared/api/generated/prospects/prospects", () => ({ useGetTheirTimes: () => ({ data: [{ email: "ana@initech.example", prospect_id: "p1", name: "Ana Lee", timezone: "America/New_York" }] }) }));
+vi.mock("@/shared/api/generated/deals/deals", () => ({ useListDealDocuments: () => ({ data: [{ id: "d9", filename: "Pilot plan.pdf", drive_link: null, opens_from_gmail: false, sources: [] }], isLoading: false }) }));
 vi.mock("@/shared/api/generated/linkedin-send/linkedin-send", () => ({ useGetMyLinkedinSend: () => ({ data: undefined }) }));
 vi.mock("@tanstack/react-query", async (load) => ({ ...(await load<object>()), useQueryClient: () => ({ invalidateQueries: vi.fn() }) }));
 vi.mock("@/shared/api/legacy", () => ({ uploadStageNoteAudio: api.upload }));
@@ -120,6 +121,18 @@ describe("a card on the Deal cycle tab", () => {
     fireEvent.change(screen.getByLabelText("Message"), { target: { value: "New words" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(api.edit).toHaveBeenCalledWith("c1", { subject: "Today", body: "New words" }));
+  });
+
+  it("lets the rep take an attachment off and add one from the deal's files, and Save sends the list as shown", async () => {
+    api.edit.mockClear();
+    show(<DealCycleCard card={card()} onChanged={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove Deck" }));
+    expect(screen.getByText("Nothing attached.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "From the deal's files" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Pilot plan.pdf" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(api.edit).toHaveBeenCalledWith("c1", { subject: "Today", body: "Thanks Dana.", attachments: [{ name: "Pilot plan.pdf", url: "", reason: "Added by you", document_id: "d9" }] }));
   });
 
   it("can't be sent while pricing is waiting, and an approver can clear it", async () => {
