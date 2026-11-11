@@ -90,12 +90,13 @@ async def run_drafts(session: AsyncSession, state: MigrationSettingsRecord, now:
         return
     job.status, job.started_at, job.stop_reason, job.updated_at = RUNNING, job.started_at or now, None, now
     conf = await engine.settings(session)
-    started = await _started_today(session, conf, now)
     enrolled = skipped = 0
     reasons: dict[str, int] = {}
     left = 0
     touched = await _recently_touched(session, [person.id for people in found.values() for person in people], now)
     for rep, people in found.items():
+        await capacity.lock_rep(session, rep)  # the minute's release may be starting people for them too: wait for it, then count what it started
+        started = await _started_today(session, conf, now)
         room = max(0, state.drafts_per_rep_per_day - started.get(str(rep), 0))
         checks = await rules.checks(session, actor_id=rep, is_admin=False, prospect_ids=[person.id for person in people], emails=False, settings=conf, reviewed=True, automatic=True)
         verdicts = {check.prospect_id: check for check in checks}
