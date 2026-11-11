@@ -310,7 +310,6 @@ class InboxView(BaseModel):
 
 class InboxesOverview(BaseModel):
     connect_blocked: str | None = Field(description="Why this person can't connect one now.")
-    max_inboxes: int
     default_cap: int = Field(description="The cap in Settings → Outreach, for an inbox without its own.")
     domains: list[str]
     warmed_domains: list[str] = Field(default_factory=list, description="Already warmed (49.8): a new inbox on one sends from day one.")

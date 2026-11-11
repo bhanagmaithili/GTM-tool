@@ -244,10 +244,15 @@ async def test_connecting_says_when_it_cant(db_session, gmail, monkeypatch):
     await make_inbox(db_session, rep, "one@trybeacon.co")
     url, _ = await inboxes.start_connect(db_session, rep, gmail, moment())
     await make_inbox(db_session, rep, "two@trybeacon.co")
-    with pytest.raises(Conflict, match="limit"):
-        await inboxes.start_connect(db_session, rep, gmail, moment())
-    # Asked before the second arrived, and still only two.
-    assert "outreach_inbox=limit" in await inboxes.finish_connect(db_session, gmail, "code", url.rpartition("=")[2], None, None, moment())
+    # No limit on how many (Rakesh, 12 Nov: the listed domains are the guard): a third on a listed domain connects.
+    gmail.address = "three@trybeacon.co"
+    assert "outreach_inbox=connected" in await inboxes.finish_connect(db_session, gmail, "code", url.rpartition("=")[2], None, None, moment())
+    assert len(await inboxes_of(db_session, rep)) == 3
+    # One on a domain that isn't listed is still refused.
+    other, _ = await inboxes.start_connect(db_session, rep, gmail, moment())
+    gmail.address = "four@elsewhere.example"
+    assert "outreach_inbox=domain" in await inboxes.finish_connect(db_session, gmail, "code", other.rpartition("=")[2], None, None, moment())
+    assert len(await inboxes_of(db_session, rep)) == 3
 
 
 async def test_a_consent_link_is_tied_to_the_browser_where_it_can_be(db_session, gmail, monkeypatch):

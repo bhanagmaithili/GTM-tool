@@ -19,7 +19,7 @@ from gtm.modules.outreach.inboxes import already_warmed, blocked_reason, overvie
 from gtm.modules.outreach.models import OutreachInboxRecord
 from gtm.modules.outreach.schemas import InboxesOverview
 from gtm.modules.outreach.settings import PROTECTED_DOMAIN
-from gtm.modules.outreach.vocabulary import INBOX_ACTIVE, INBOX_DISCONNECTED, INBOX_FOUND, INBOX_PAUSED, INBOX_WARMING, NOT_IN_USE
+from gtm.modules.outreach.vocabulary import INBOX_ACTIVE, INBOX_DISCONNECTED, INBOX_FOUND, INBOX_PAUSED, INBOX_WARMING
 from gtm.modules.sequences import engine
 from gtm.modules.sequences.vocabulary import outreach_settings
 from gtm.modules.sourcing.names import root_domain
@@ -59,10 +59,6 @@ def _why_not(address: str, verified: bool, primary: bool, main: str, listed: set
     return None
 
 
-async def _mine(session: AsyncSession, user_id: uuid.UUID) -> int:
-    return await session.scalar(select(func.count()).select_from(_i).where(_i.user_id == user_id, _i.status.not_in(NOT_IN_USE))) or 0
-
-
 async def _read(session: AsyncSession, actor: Actor, gmail: Gmail, now: datetime) -> tuple[AliasOptions, dict[str, dict[str, Any]], main_mailbox.MainMailbox | None]:
     conf = await engine.settings(session)
     outreach = outreach_settings(conf)
@@ -73,7 +69,7 @@ async def _read(session: AsyncSession, actor: Actor, gmail: Gmail, now: datetime
         return AliasOptions(state="no_mailbox", main_email=main.email if main else None, note=main_mailbox.RECONNECT_FIRST), {}, main
     if not main.can_send_as:
         return AliasOptions(state="needs_consent", main_email=main.email, note=main_mailbox.NEEDS_CONSENT), {}, main
-    if reason := blocked_reason(actor, outreach, await _mine(session, actor.user_id)):
+    if reason := blocked_reason(actor, outreach):
         return AliasOptions(state="blocked", main_email=main.email, note=reason), {}, main
     try:
         token = await main_mailbox.access_token(session, gmail, actor.user_id, now)
