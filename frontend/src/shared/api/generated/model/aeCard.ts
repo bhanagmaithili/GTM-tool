@@ -6,11 +6,13 @@
  */
 import type { Measure } from './measure';
 import type { AeCardGate } from './aeCardGate';
+import type { HeldMeeting } from './heldMeeting';
 import type { AeCardNextGate } from './aeCardNextGate';
+import type { AeCardPeriod } from './aeCardPeriod';
 import type { AeCardQuarterAttainment } from './aeCardQuarterAttainment';
+import type { AeDeal } from './aeDeal';
 import type { AeCardRamp } from './aeCardRamp';
 import type { FirstMeeting } from './firstMeeting';
-import type { AeDeal } from './aeDeal';
 import type { AeCardYearAttainment } from './aeCardYearAttainment';
 
 export interface AeCard {
@@ -18,18 +20,30 @@ export interface AeCard {
   /** The highest attainment line reached this year. */
   gate: AeCardGate;
   gate_met: boolean;
+  /** Held client meetings in the period, newest first, so an ROI review can be marked. */
+  held: HeldMeeting[];
   month_label: string;
   next_gate: AeCardNextGate;
+  next_quarter_label: string;
+  next_quarter_quota: number;
+  open_pipeline: number;
+  period: AeCardPeriod;
   pipeline: Measure[];
+  /** The coverage multiple times next quarter's quota. */
+  pipeline_needed: number;
   quarter_attainment: AeCardQuarterAttainment;
   quarter_booked: number;
   quarter_label: string;
   quarter_quota: number;
+  /** Deals won in the quarter that count toward quota, newest first. */
+  quarter_won: AeDeal[];
   /** Where a new AE is in ramp, if they are. */
   ramp: AeCardRamp;
   /** First meetings waiting on this AE's call. */
   waiting: FirstMeeting[];
   won: AeDeal[];
+  /** Deals won in the quarter that carry no amount, so they count as nothing. */
+  won_without_amount: number;
   year_attainment: AeCardYearAttainment;
   year_booked: number;
   year_label: string;

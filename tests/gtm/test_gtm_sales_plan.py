@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 from sqlalchemy.pool import NullPool
 
 from gtm.modules.plan import activity
-from gtm.modules.plan.calendar import add_business_days, fiscal_year_of, quarter_of
+from gtm.modules.plan.calendar import add_business_days, fiscal_year_of
 from tests.gtm.factories import bearer, insert_row, make_account, make_deal, make_user, token_for
 
 ALL_CHECKS = {"vp_attended": True, "economic_buyer": True, "pain": True, "timeline": True, "roi": True}
@@ -132,10 +132,8 @@ async def test_an_ae_is_measured_on_first_year_acv_won_and_ramp_and_founder_deal
 
     card = (await api.get(f"/api/v2/plan/people/{ae}", headers=bearer(admin))).json()["ae"]
     assert card["year_booked"] == 300000 + 127000  # the GBP deal counts at its first-year ACV; the founder-closed one doesn't count
-    _, quarter = quarter_of(today, 1)
-    index = quarter_of(today, 1)[0]
-    assert card["quarter_quota"] == [280000, 350000, 350000, 420000][index]
-    assert card["year_quota"] == 1400000 and card["year_label"] == fiscal_year_of(today, 1).label
+    assert card["quarter_quota"] == 250000  # the owner's quota for Oct to Dec 2026, from the quotas table
+    assert card["year_label"] == fiscal_year_of(today, 4).label
     assert next(m for m in card["pipeline"] if m["key"] == "open_qualified")["value"] == 500000
     ramping = (await api.get(f"/api/v2/plan/people/{new_ae}", headers=bearer(admin))).json()["ae"]
     assert ramping["quarter_quota"] == 0 and ramping["ramp"].startswith("Month 1 of ramp")
@@ -180,7 +178,7 @@ async def test_zippy_reads_your_own_plan_and_only_managers_read_someone_elses(ap
     assert mine["measured_as"] == "sdr" and mine["sdr"]["quota"] == 15 and mine["plan"]["points_per_motion"] == {"M1": 2, "M2": 1, "M4": 1}
     assert "error" in await get_plan(context(sdr, "sdr"), PlanParams(person="Sandeep"))
     theirs = await get_plan(context(ae, "admin"), PlanParams(person="sandeep"))
-    assert theirs["person"] == "Sandeep Sinha" and theirs["ae"]["year"]["quota_usd"] == 1400000
+    assert theirs["person"] == "Sandeep Sinha" and theirs["ae"]["year"]["quota_usd"] == 280000 + 350000 + 250000 + 280000
 
 
 async def test_an_ae_sets_first_year_acv_only_on_an_open_deal_and_never_above_its_value(api, db_session):
@@ -277,3 +275,81 @@ async def test_research_queued_to_the_worker_counts_for_whoever_asked_even_when_
             await cleanup.execute(text("DELETE FROM users WHERE id = :id"), {"id": sdr})
             await cleanup.commit()
         await engine.dispose()
+
+
+async def test_quotas_come_from_the_table_a_persons_row_beats_ramp_and_the_role_row_and_only_managers_edit_it(api, db_session):
+    admin = token_for(await make_user(db_session, role="admin"), "admin")
+    ae = await make_user(db_session, role="ae", name="Old hand")
+    new_ae = await make_user(db_session, role="ae", name="Newcomer")
+    await _on_plan(api, admin, (ae, "ae", "2025-01-01"), (new_ae, "ae", "2026-10-01"))
+    start, on = "2026-10-01", "?on=2026-11-12"  # the quarter the owner's $250K applies to
+    ae_token = token_for(ae, "ae")
+
+    def card(who):
+        return api.get(f"/api/v2/plan/people/{who}{on}", headers=bearer(admin))
+
+    assert (await api.put("/api/v2/plan/quotas", json={"kind": "ae_closure", "period_start": start, "amount": 1}, headers=bearer(ae_token))).status_code == 403
+    assert (await api.put("/api/v2/plan/quotas", json={"kind": "ae_closure", "period_start": "2026-11-05", "amount": 1}, headers=bearer(admin))).status_code == 422
+    seeded = (await card(ae)).json()["ae"]
+    assert seeded["quarter_quota"] == 250000 and seeded["period"] == "quarter"  # the seeded Oct to Dec 2026 row
+    assert seeded["next_quarter_quota"] == 280000 and seeded["pipeline_needed"] == 840000  # Jan to Mar 2027, three times over
+
+    assert (await api.put("/api/v2/plan/quotas", json={"kind": "ae_closure", "period_start": start, "amount": 300000}, headers=bearer(admin))).status_code == 200
+    assert (await card(ae)).json()["ae"]["quarter_quota"] == 300000
+    assert (await card(new_ae)).json()["ae"]["quarter_quota"] == 0  # ramp beats the role's row
+    await api.put("/api/v2/plan/quotas", json={"kind": "ae_closure", "period_start": start, "user_id": str(new_ae), "amount": 90000}, headers=bearer(admin))
+    assert (await card(new_ae)).json()["ae"]["quarter_quota"] == 90000  # their own row beats ramp
+    await api.put("/api/v2/plan/quotas", json={"kind": "ae_closure", "period_start": start, "amount": None}, headers=bearer(admin))
+    assert (await card(ae)).json()["ae"]["quarter_quota"] == 350000  # cleared: the plan's default list for the third quarter of an April year
+
+
+async def test_a_sdr_can_be_shown_by_the_month_or_the_quarter_and_start_dates_are_asked_for_when_missing(api, db_session):
+    admin = token_for(await make_user(db_session, role="admin"), "admin")
+    sdr = await make_user(db_session, role="sdr", name="Month")
+    undated = await make_user(db_session, role="sdr", name="Undated")
+    await _on_plan(api, admin, (sdr, "sdr", "2025-01-01"), (undated, "sdr", None))
+    month = (await api.get(f"/api/v2/plan/people/{sdr}", headers=bearer(admin))).json()
+    quarter = (await api.get(f"/api/v2/plan/people/{sdr}?period=quarter", headers=bearer(admin))).json()
+    targets = {m["key"]: m["target"] for m in month["sdr"]["activity"]}
+    assert month["sdr"]["period"] == "month" and quarter["sdr"]["period"] == "quarter"
+    assert {m["key"]: m["target"] for m in quarter["sdr"]["activity"]} == {key: target * 3 for key, target in targets.items()}
+    assert month["start_date_needed"] is False
+    assert (await api.get(f"/api/v2/plan/people/{undated}", headers=bearer(admin))).json()["start_date_needed"] is True
+    await api.put("/api/v2/plan/quotas", json={"kind": "sdr_points", "period_start": date.today().replace(day=1).isoformat(), "user_id": str(sdr), "amount": 12}, headers=bearer(admin))
+    assert (await api.get(f"/api/v2/plan/people/{sdr}", headers=bearer(admin))).json()["sdr"]["quota"] == 12
+
+
+async def test_an_ae_marks_an_roi_review_and_the_target_is_measured_only_once_one_is_recorded_and_the_motion_is_suggested(api, db_session):
+    admin = token_for(await make_user(db_session, role="admin"), "admin")
+    ae = await make_user(db_session, role="ae", name="Reviewer")
+    other = token_for(await make_user(db_session, role="ae"), "ae")
+    await _on_plan(api, admin, (ae, "ae", "2025-01-01"))
+    account = await make_account(db_session, name="Roi Co", domain="roico.example", assigned_to_id=ae)
+    await db_session.execute(text("UPDATE companies SET icp_motion = 'M2' WHERE id = :i"), {"i": account})
+    deal = await make_deal(db_session, account, assigned_to_id=ae)
+    first, later = await _meeting(db_session, account, deal), await _meeting(db_session, account, deal, title="Review of the numbers")
+    await db_session.commit()
+    mine = bearer(token_for(ae, "ae"))
+
+    roi = lambda who: next(m for m in who["ae"]["activity"] if m["key"] == "roi_reviews")  # noqa: E731
+    before = (await api.get(f"/api/v2/plan/people/{ae}", headers=bearer(admin))).json()
+    assert roi(before)["tracked"] is False  # nobody has recorded one, so "0 of 3" would be a guess
+    assert (await api.get(f"/api/v2/plan/meetings/{first}", headers=mine)).json()["suggested_motion"] == "M2"
+
+    url = f"/api/v2/plan/meetings/{later}/roi-review"
+    assert (await api.put(url, json={"roi_review": True}, headers=bearer(other))).status_code == 403
+    assert (await api.put(url, json={"roi_review": True}, headers=mine)).status_code == 200
+    after = (await api.get(f"/api/v2/plan/people/{ae}", headers=bearer(admin))).json()
+    assert roi(after)["tracked"] is True and roi(after)["value"] == 1
+    assert any(m["id"] == later and m["roi_review"] for m in after["ae"]["held"])
+    assert (await api.put(url, json={"roi_review": False}, headers=mine)).status_code == 200
+    assert roi((await api.get(f"/api/v2/plan/people/{ae}", headers=bearer(admin))).json())["value"] == 0
+
+
+async def test_accounts_scored_is_not_recorded_yet_until_the_crm_records_someone_scoring_and_stays_out_of_the_gate(api, db_session):
+    admin = token_for(await make_user(db_session, role="admin"), "admin")
+    sdr = await make_user(db_session, role="sdr", name="Scorer")
+    await _on_plan(api, admin, (sdr, "sdr", "2025-01-01"))
+    card = (await api.get(f"/api/v2/plan/people/{sdr}", headers=bearer(admin))).json()["sdr"]
+    scored = next(m for m in card["activity"] if m["key"] == "accounts_scored")
+    assert scored["tracked"] is False  # nothing writes it today: not shown as 0 of 200

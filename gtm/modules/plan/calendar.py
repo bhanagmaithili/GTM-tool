@@ -38,11 +38,11 @@ def months_of(span: Span) -> list[Span]:
 
 
 def fiscal_year_of(day: date, start_month: int) -> Span:
-    """The fiscal year holding ``day``, named for the calendar year it ends in (FY27 ends in 2027)."""
+    """The fiscal year holding ``day``, named for the calendar year it starts in (FY27 starts in April 2027 when the year starts in April)."""
     year = day.year if day.month >= start_month else day.year - 1
     start = date(year, start_month, 1)
     end = _month_start(year, start_month + 12) - timedelta(days=1)
-    return Span(start, end, f"FY{end.year % 100:02d}")
+    return Span(start, end, f"FY{start.year % 100:02d}")
 
 
 def quarters_of(year: Span) -> list[Span]:

@@ -1,0 +1,123 @@
+{
+  "me": {
+    "role": "ae",
+    "is_admin": false,
+    "capabilities": []
+  },
+  "reads": {
+    "/api/v2/plan/me": {
+      "plan_role": "ae",
+      "start_date_needed": false,
+      "sdr": null,
+      "ae": {
+        "period": "quarter",
+        "quarter_label": "Q3 FY26",
+        "year_label": "FY26",
+        "month_label": "November 2026",
+        "quarter_booked": 120000,
+        "quarter_quota": 250000,
+        "quarter_attainment": 48,
+        "year_booked": 120000,
+        "year_quota": 1160000,
+        "year_attainment": 10.3,
+        "gate": null,
+        "next_gate": 40,
+        "activity": [
+          {
+            "key": "qualified_first_meetings",
+            "label": "Qualified first meetings held",
+            "value": 27,
+            "target": 48,
+            "percent": 56.2,
+            "unit": "count",
+            "tracked": true
+          },
+          {
+            "key": "self_sourced",
+            "label": "\u2026of them sourced by you (no SDR, not a marketing lead)",
+            "value": 6,
+            "target": 12,
+            "percent": 50.0,
+            "unit": "count",
+            "tracked": true
+          },
+          {
+            "key": "updated_in_time",
+            "label": "Deal updated within 24 hours of a meeting",
+            "value": 78,
+            "target": 100,
+            "percent": 78.0,
+            "unit": "percent",
+            "tracked": true
+          },
+          {
+            "key": "roi_reviews",
+            "label": "ROI reviews delivered",
+            "value": 3,
+            "target": 9,
+            "percent": 33.3,
+            "unit": "count",
+            "tracked": true
+          }
+        ],
+        "pipeline": [
+          {
+            "key": "coverage",
+            "label": "Qualified pipeline vs Q4 FY26's quota",
+            "value": 2.2,
+            "target": 3,
+            "percent": 73.3,
+            "unit": "ratio",
+            "tracked": true
+          },
+          {
+            "key": "new_qualified",
+            "label": "New qualified pipeline this quarter",
+            "value": 450000,
+            "target": 1200000,
+            "percent": 37.5,
+            "unit": "usd",
+            "tracked": true
+          },
+          {
+            "key": "open_qualified",
+            "label": "Open qualified pipeline",
+            "value": 610000,
+            "target": null,
+            "percent": null,
+            "unit": "usd",
+            "tracked": true
+          }
+        ],
+        "gate_met": false,
+        "ramp": null,
+        "won": [],
+        "quarter_won": [
+          {
+            "id": "00000000-0000-0000-0000-0000000000a1",
+            "name": "Beeline - Beacon",
+            "account": "Beeline",
+            "acv_usd": 80000,
+            "won_on": "2026-10-03",
+            "founder_role": null
+          },
+          {
+            "id": "00000000-0000-0000-0000-0000000000a2",
+            "name": "Hubspoke - Beacon",
+            "account": "Hubspoke",
+            "acv_usd": 40000,
+            "won_on": "2026-10-21",
+            "founder_role": null
+          }
+        ],
+        "won_without_amount": 0,
+        "next_quarter_label": "Q4 FY26",
+        "next_quarter_quota": 280000,
+        "pipeline_needed": 840000,
+        "open_pipeline": 610000,
+        "held": [],
+        "waiting": []
+      }
+    }
+  }
+}

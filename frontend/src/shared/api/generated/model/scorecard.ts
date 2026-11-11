@@ -14,4 +14,6 @@ export interface Scorecard {
   person: PersonRef;
   plan_role: ScorecardPlanRole;
   sdr: ScorecardSdr;
+  /** On the plan with no start date: ramp can't be told until one is set. */
+  start_date_needed: boolean;
 }

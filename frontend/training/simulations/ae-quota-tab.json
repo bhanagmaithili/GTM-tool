@@ -1,0 +1,44 @@
+{
+  "id": "ae-quota-tab",
+  "title": "Your quota: closures, pipeline and activity",
+  "personas": [
+    "ae"
+  ],
+  "feature": "sales_plan",
+  "spec_sections": [
+    "12 Nov"
+  ],
+  "release": "v4.84-quota",
+  "version": "v4.84-quota",
+  "duration_min": 2,
+  "sandbox": "quota_ae_v1",
+  "routes": [
+    "/sales-analytics/quota"
+  ],
+  "summary": "Closures, next quarter's pipeline and activity in one place.",
+  "learned": [
+    "Where closures and pipeline cover are",
+    "How to count an ROI review and mark a first meeting"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sales-analytics/quota",
+      "target": "quota-closures",
+      "text": "Sales analytics opens on your quota: first-year ACV won this quarter against your quota. A deal with no amount counts as nothing, so add the first-year ACV.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "quota-pipeline",
+      "text": "Pipeline for next quarter: qualified pipeline now against 3 times next quarter's quota, plus the new qualified pipeline created this quarter.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "target": "quota-activity",
+      "text": "Activity targets for the quarter or the month (switch at the top): qualified first meetings, how many you sourced yourself, follow-up within 24 hours and ROI reviews. Mark a held meeting as an ROI review below to count it. First meetings waiting on your call are listed above; open one to mark it qualified and confirm the account's motion.",
+      "action": "next"
+    }
+  ]
+}

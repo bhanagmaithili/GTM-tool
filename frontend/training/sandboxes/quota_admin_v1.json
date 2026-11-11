@@ -1,0 +1,411 @@
+{
+  "me": {
+    "role": "admin",
+    "is_admin": true,
+    "capabilities": [
+      "view_team_scorecards",
+      "manage_plan"
+    ]
+  },
+  "reads": {
+    "/api/v2/plan/team": {
+      "showing": "month",
+      "month_label": "November 2026",
+      "quarter_label": "Q3 FY26",
+      "waiting": [],
+      "cards": [
+        {
+          "person": {
+            "id": "00000000-0000-0000-0000-0000000000b0",
+            "name": "Dyuthith"
+          },
+          "plan_role": "sdr",
+          "start_date_needed": false,
+          "sdr": {
+            "period": "month",
+            "month_label": "November 2026",
+            "points": 9,
+            "pending_points": 3,
+            "quota": 15,
+            "attainment": 60,
+            "band": null,
+            "expected_by_now": 8,
+            "quarter_label": "Q3 FY26",
+            "quarter_points": 24,
+            "quarter_quota": 45,
+            "quarter_attainment": 53.3,
+            "activity": [
+              {
+                "key": "accounts_scored",
+                "label": "Accounts researched and scored",
+                "value": 150,
+                "target": 200,
+                "percent": 75.0,
+                "unit": "count",
+                "tracked": true
+              },
+              {
+                "key": "touches",
+                "label": "Touches (email, calls, LinkedIn, WhatsApp)",
+                "value": 1010,
+                "target": 1200,
+                "percent": 84.2,
+                "unit": "count",
+                "tracked": true
+              },
+              {
+                "key": "dials",
+                "label": "Call dials",
+                "value": 470,
+                "target": 800,
+                "percent": 58.8,
+                "unit": "count",
+                "tracked": true
+              },
+              {
+                "key": "qualified_meetings",
+                "label": "Qualified meetings held",
+                "value": 6,
+                "target": 10,
+                "percent": 60.0,
+                "unit": "count",
+                "tracked": true
+              }
+            ],
+            "gate_met": false,
+            "ramp": false,
+            "meetings": []
+          },
+          "ae": null
+        },
+        {
+          "person": {
+            "id": "00000000-0000-0000-0000-0000000000b1",
+            "name": "Jacob"
+          },
+          "plan_role": "sdr",
+          "start_date_needed": true,
+          "sdr": {
+            "period": "month",
+            "month_label": "November 2026",
+            "points": 17,
+            "pending_points": 3,
+            "quota": 15,
+            "attainment": 113,
+            "band": null,
+            "expected_by_now": 8,
+            "quarter_label": "Q3 FY26",
+            "quarter_points": 24,
+            "quarter_quota": 45,
+            "quarter_attainment": 53.3,
+            "activity": [
+              {
+                "key": "accounts_scored",
+                "label": "Accounts researched and scored",
+                "value": 150,
+                "target": 200,
+                "percent": 75.0,
+                "unit": "count",
+                "tracked": true
+              },
+              {
+                "key": "touches",
+                "label": "Touches (email, calls, LinkedIn, WhatsApp)",
+                "value": 1010,
+                "target": 1200,
+                "percent": 84.2,
+                "unit": "count",
+                "tracked": true
+              },
+              {
+                "key": "dials",
+                "label": "Call dials",
+                "value": 470,
+                "target": 800,
+                "percent": 58.8,
+                "unit": "count",
+                "tracked": true
+              },
+              {
+                "key": "qualified_meetings",
+                "label": "Qualified meetings held",
+                "value": 6,
+                "target": 10,
+                "percent": 60.0,
+                "unit": "count",
+                "tracked": true
+              }
+            ],
+            "gate_met": true,
+            "ramp": false,
+            "meetings": []
+          },
+          "ae": null
+        },
+        {
+          "person": {
+            "id": "00000000-0000-0000-0000-0000000000b2",
+            "name": "Bhavya"
+          },
+          "plan_role": "ae",
+          "start_date_needed": false,
+          "sdr": null,
+          "ae": {
+            "period": "quarter",
+            "quarter_label": "Q3 FY26",
+            "year_label": "FY26",
+            "month_label": "November 2026",
+            "quarter_booked": 120000,
+            "quarter_quota": 250000,
+            "quarter_attainment": 48,
+            "year_booked": 120000,
+            "year_quota": 1160000,
+            "year_attainment": 10.3,
+            "gate": null,
+            "next_gate": 40,
+            "activity": [
+              {
+                "key": "qualified_first_meetings",
+                "label": "Qualified first meetings held",
+                "value": 27,
+                "target": 48,
+                "percent": 56.2,
+                "unit": "count",
+                "tracked": true
+              },
+              {
+                "key": "self_sourced",
+                "label": "\u2026of them sourced by you (no SDR, not a marketing lead)",
+                "value": 6,
+                "target": 12,
+                "percent": 50.0,
+                "unit": "count",
+                "tracked": true
+              },
+              {
+                "key": "updated_in_time",
+                "label": "Deal updated within 24 hours of a meeting",
+                "value": 78,
+                "target": 100,
+                "percent": 78.0,
+                "unit": "percent",
+                "tracked": true
+              },
+              {
+                "key": "roi_reviews",
+                "label": "ROI reviews delivered",
+                "value": 3,
+                "target": 9,
+                "percent": 33.3,
+                "unit": "count",
+                "tracked": true
+              }
+            ],
+            "pipeline": [
+              {
+                "key": "coverage",
+                "label": "Qualified pipeline vs Q4 FY26's quota",
+                "value": 2.2,
+                "target": 3,
+                "percent": 73.3,
+                "unit": "ratio",
+                "tracked": true
+              },
+              {
+                "key": "new_qualified",
+                "label": "New qualified pipeline this quarter",
+                "value": 450000,
+                "target": 1200000,
+                "percent": 37.5,
+                "unit": "usd",
+                "tracked": true
+              },
+              {
+                "key": "open_qualified",
+                "label": "Open qualified pipeline",
+                "value": 610000,
+                "target": null,
+                "percent": null,
+                "unit": "usd",
+                "tracked": true
+              }
+            ],
+            "gate_met": false,
+            "ramp": null,
+            "won": [],
+            "quarter_won": [
+              {
+                "id": "00000000-0000-0000-0000-0000000000a1",
+                "name": "Beeline - Beacon",
+                "account": "Beeline",
+                "acv_usd": 80000,
+                "won_on": "2026-10-03",
+                "founder_role": null
+              },
+              {
+                "id": "00000000-0000-0000-0000-0000000000a2",
+                "name": "Hubspoke - Beacon",
+                "account": "Hubspoke",
+                "acv_usd": 40000,
+                "won_on": "2026-10-21",
+                "founder_role": null
+              }
+            ],
+            "won_without_amount": 0,
+            "next_quarter_label": "Q4 FY26",
+            "next_quarter_quota": 280000,
+            "pipeline_needed": 840000,
+            "open_pipeline": 610000,
+            "held": [],
+            "waiting": []
+          }
+        },
+        {
+          "person": {
+            "id": "00000000-0000-0000-0000-0000000000b3",
+            "name": "Pravalika"
+          },
+          "plan_role": "ae",
+          "start_date_needed": false,
+          "sdr": null,
+          "ae": {
+            "period": "quarter",
+            "quarter_label": "Q3 FY26",
+            "year_label": "FY26",
+            "month_label": "November 2026",
+            "quarter_booked": 260000,
+            "quarter_quota": 250000,
+            "quarter_attainment": 104,
+            "year_booked": 120000,
+            "year_quota": 1160000,
+            "year_attainment": 10.3,
+            "gate": null,
+            "next_gate": 40,
+            "activity": [
+              {
+                "key": "qualified_first_meetings",
+                "label": "Qualified first meetings held",
+                "value": 27,
+                "target": 48,
+                "percent": 56.2,
+                "unit": "count",
+                "tracked": true
+              },
+              {
+                "key": "self_sourced",
+                "label": "\u2026of them sourced by you (no SDR, not a marketing lead)",
+                "value": 6,
+                "target": 12,
+                "percent": 50.0,
+                "unit": "count",
+                "tracked": true
+              },
+              {
+                "key": "updated_in_time",
+                "label": "Deal updated within 24 hours of a meeting",
+                "value": 78,
+                "target": 100,
+                "percent": 78.0,
+                "unit": "percent",
+                "tracked": true
+              },
+              {
+                "key": "roi_reviews",
+                "label": "ROI reviews delivered",
+                "value": 3,
+                "target": 9,
+                "percent": 33.3,
+                "unit": "count",
+                "tracked": true
+              }
+            ],
+            "pipeline": [
+              {
+                "key": "coverage",
+                "label": "Qualified pipeline vs Q4 FY26's quota",
+                "value": 2.2,
+                "target": 3,
+                "percent": 73.3,
+                "unit": "ratio",
+                "tracked": true
+              },
+              {
+                "key": "new_qualified",
+                "label": "New qualified pipeline this quarter",
+                "value": 450000,
+                "target": 1200000,
+                "percent": 37.5,
+                "unit": "usd",
+                "tracked": true
+              },
+              {
+                "key": "open_qualified",
+                "label": "Open qualified pipeline",
+                "value": 610000,
+                "target": null,
+                "percent": null,
+                "unit": "usd",
+                "tracked": true
+              }
+            ],
+            "gate_met": true,
+            "ramp": null,
+            "won": [],
+            "quarter_won": [
+              {
+                "id": "00000000-0000-0000-0000-0000000000a1",
+                "name": "Beeline - Beacon",
+                "account": "Beeline",
+                "acv_usd": 80000,
+                "won_on": "2026-10-03",
+                "founder_role": null
+              },
+              {
+                "id": "00000000-0000-0000-0000-0000000000a2",
+                "name": "Hubspoke - Beacon",
+                "account": "Hubspoke",
+                "acv_usd": 40000,
+                "won_on": "2026-10-21",
+                "founder_role": null
+              }
+            ],
+            "won_without_amount": 0,
+            "next_quarter_label": "Q4 FY26",
+            "next_quarter_quota": 280000,
+            "pipeline_needed": 840000,
+            "open_pipeline": 610000,
+            "held": [],
+            "waiting": []
+          }
+        }
+      ]
+    },
+    "/api/v2/plan/me": {
+      "plan_role": null,
+      "start_date_needed": false,
+      "sdr": null,
+      "ae": null
+    },
+    "/api/v2/plan/settings": {
+      "quotas": [
+        {
+          "id": "00000000-0000-0000-0000-0000000000c1",
+          "kind": "ae_closure",
+          "period_start": "2026-10-01",
+          "amount": 250000,
+          "note": "Owner, 12 Nov 2026",
+          "person": null
+        },
+        {
+          "id": "00000000-0000-0000-0000-0000000000c2",
+          "kind": "ae_closure",
+          "period_start": "2027-01-01",
+          "amount": 280000,
+          "note": "Owner, 12 Nov 2026",
+          "person": null
+        }
+      ],
+      "can_edit": true
+    }
+  }
+}

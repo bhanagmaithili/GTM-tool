@@ -4,7 +4,7 @@ import { Meter } from "./Meter";
 import { percentText, show } from "./planFormat";
 
 /** Each number against its target, with how far along it is; one the CRM can't measure yet says so. */
-export function MeasureList({ measures, line }: { measures: Measure[]; line: number }) {
+export function MeasureList({ measures, line, notes }: { measures: Measure[]; line: number; notes?: Record<string, string> }) {
   return (
     <ul className="flex flex-col divide-y divide-line-subtle">
       {measures.map((m) => (
@@ -18,12 +18,13 @@ export function MeasureList({ measures, line }: { measures: Measure[]; line: num
                 {m.percent !== null && m.percent !== undefined ? ` · ${percentText(m.percent)}` : ""}
               </span>
             ) : (
-              <Tooltip content="Nothing to measure yet this month.">
-                <span className="shrink-0 text-xs text-fg-subtle">Not measured yet</span>
+              <Tooltip content="The CRM isn't recording this yet, so it isn't counted and isn't held against you.">
+                <span className="shrink-0 text-xs text-fg-subtle">Not recorded yet</span>
               </Tooltip>
             )}
           </div>
           {m.tracked && m.target ? <Meter percent={m.percent} marks={[line]} line={line} /> : null}
+          {notes?.[m.key] ? <p className="text-xs text-fg-subtle">{notes[m.key]}</p> : null}
         </li>
       ))}
     </ul>

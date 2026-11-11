@@ -10,8 +10,9 @@ from datetime import date
 
 from fastapi import APIRouter, Query
 
-from gtm.modules.plan import attainment, credit, partner_plan, qualify, rules, service
-from gtm.modules.plan.schemas import Attainment, DealCredit, FirstMeeting, FirstMeetingDetail, PlanPersonUpdate, PlanUpdate, PlanView, QualificationIn, Scorecard, TeamPlan
+from gtm.modules.plan import attainment, credit, partner_plan, qualify, quotas, roi, rules, service
+from gtm.modules.plan.schemas import (Attainment, DealCredit, FirstMeeting, FirstMeetingDetail, Period, PlanPersonUpdate, PlanQuotaIn, PlanUpdate, PlanView,
+                                      QualificationIn, RoiReviewIn, Scorecard, TeamPlan)  # fmt: skip
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Forbidden
@@ -25,7 +26,7 @@ async def _view(session: DbSession, can_edit: bool) -> PlanView:
     version, settings = await rules.in_force(session, ctx.today)
     history = await rules.versions(session)
     current = next((v for v in history if version and v.id == version.id), None)
-    return PlanView(settings=settings, version=current, versions=history, people=await rules.people(session), can_edit=can_edit)
+    return PlanView(settings=settings, quotas=await quotas.listing(session), version=current, versions=history, people=await rules.people(session), can_edit=can_edit)
 
 
 @router.get("/partners", response_model=partner_plan.PartnerPlan)
@@ -47,6 +48,14 @@ async def update_plan(body: PlanUpdate, session: DbSession, actor: CurrentActor)
     return await _view(session, True)
 
 
+@router.put("/quotas", response_model=PlanView)
+async def update_quota(body: PlanQuotaIn, session: DbSession, actor: CurrentActor) -> PlanView:
+    """Set or clear one quota: an AE's for a quarter or an SDR's for a month, for the whole role or one person (their own row wins and covers ramp)."""
+    rules.require_edit(actor)
+    await quotas.save(session, actor, body)
+    return await _view(session, True)
+
+
 @router.put("/people", response_model=PlanView)
 async def update_people(body: list[PlanPersonUpdate], session: DbSession, actor: CurrentActor) -> PlanView:
     await rules.save_people(session, actor, body)
@@ -54,22 +63,23 @@ async def update_people(body: list[PlanPersonUpdate], session: DbSession, actor:
 
 
 @router.get("/me", response_model=Scorecard)
-async def my_scorecard(session: DbSession, actor: CurrentActor, on: date | None = Query(None, description="A day in the month to show.")) -> Scorecard:
-    return await service.for_person(session, actor.user_id, on)
+async def my_scorecard(session: DbSession, actor: CurrentActor, on: date | None = Query(None, description="A day in the period to show."),
+                       period: Period | None = Query(None, description="Month or quarter; an AE opens on the quarter, an SDR on the month.")) -> Scorecard:  # fmt: skip
+    return await service.for_person(session, actor.user_id, on, period or await service.default_period(session, actor.user_id))
 
 
 @router.get("/people/{user_id}", response_model=Scorecard)
-async def person_scorecard(user_id: uuid.UUID, session: DbSession, actor: CurrentActor, on: date | None = Query(None)) -> Scorecard:
+async def person_scorecard(user_id: uuid.UUID, session: DbSession, actor: CurrentActor, on: date | None = Query(None), period: Period | None = Query(None)) -> Scorecard:
     if user_id != actor.user_id and not actor.can("view_team_scorecards"):
         raise Forbidden("Only admins and the Head of Sales see other people's scorecards.")
-    return await service.for_person(session, user_id, on)
+    return await service.for_person(session, user_id, on, period or await service.default_period(session, user_id))
 
 
 @router.get("/team", response_model=TeamPlan)
-async def team_plan(session: DbSession, actor: CurrentActor, on: date | None = Query(None)) -> TeamPlan:
+async def team_plan(session: DbSession, actor: CurrentActor, on: date | None = Query(None), period: Period = Query("month")) -> TeamPlan:
     if not actor.can("view_team_scorecards"):
         raise Forbidden("Only admins and the Head of Sales see the team plan.")
-    return await service.team(session, on)
+    return await service.team(session, on, period)
 
 
 @router.get("/attainment", response_model=Attainment)
@@ -95,6 +105,12 @@ async def first_meeting(meeting_id: uuid.UUID, session: DbSession, actor: Curren
 async def mark_first_meeting(meeting_id: uuid.UUID, body: QualificationIn, session: DbSession, actor: CurrentActor) -> FirstMeeting:
     ctx, since = await service.context(session)
     return await qualify.decide(session, actor, ctx, meeting_id, body, since)
+
+
+@router.put("/meetings/{meeting_id}/roi-review", response_model=RoiReviewIn)
+async def mark_roi_review(meeting_id: uuid.UUID, body: RoiReviewIn, session: DbSession, actor: CurrentActor) -> RoiReviewIn:
+    """Mark a held client meeting as an ROI review (or take it back): the meeting's AE, admins and the Head of Sales."""
+    return await roi.mark(session, actor, meeting_id, body.roi_review)
 
 
 @router.put("/deals/{deal_id}/credit", response_model=DealCredit)

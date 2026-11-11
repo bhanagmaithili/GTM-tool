@@ -7,8 +7,10 @@
 import type { Measure } from './measure';
 import type { SdrCardBand } from './sdrCardBand';
 import type { FirstMeeting } from './firstMeeting';
+import type { SdrCardPeriod } from './sdrCardPeriod';
 
 export interface SdrCard {
+  /** For the period asked for: the month, or the quarter at three months of targets. */
   activity: Measure[];
   attainment: number;
   /** The highest attainment line reached this month. */
@@ -20,6 +22,7 @@ export interface SdrCard {
   month_label: string;
   /** Meetings waiting on the AE's call, at the account's motion. */
   pending_points: number;
+  period: SdrCardPeriod;
   points: number;
   quarter_attainment: number;
   quarter_label: string;

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import uuid
 from collections import defaultdict
+from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from typing import Any
 
@@ -18,10 +19,11 @@ from sqlalchemy import Boolean, Date, DateTime, Numeric, String, Text, column, f
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.plan.calendar import Span, fiscal_year_of, month_of, months_in, next_quarter, quarter_of, quarters_of
+from gtm.modules.plan.calendar import Span, fiscal_year_of, month_of, months_in, months_of, next_quarter, quarter_of, quarters_of
 from gtm.modules.meetings.work import hidden_ids
 from gtm.modules.plan.first_meetings import Context, in_month, local_day
-from gtm.modules.plan.schemas import AeCard, AeDeal, FirstMeeting, PlanSettings
+from gtm.modules.plan.quotas import AE_CLOSURE, Quotas
+from gtm.modules.plan.schemas import AeCard, AeDeal, FirstMeeting, HeldMeeting, PlanSettings
 from gtm.modules.plan.sdr import gate, measure
 from gtm.platform import workspace
 
@@ -35,8 +37,11 @@ _history = table("deal_stage_history", column("deal_id", UUID), column("to_stage
 _meetings = table(
     "meetings", column("id", UUID), column("scheduled_at", DateTime), column("status", String), column("meeting_type", String),
     column("is_internal", Boolean), column("deal_id", UUID), column("company_id", UUID), column("owner_user_id", UUID),
-    column("raw_notes", Text), column("next_steps", Text), column("updated_at", DateTime),
+    column("raw_notes", Text), column("next_steps", Text), column("updated_at", DateTime), column("title", String),
 )  # fmt: skip
+
+
+ROI_REVIEW = "roi_review"
 
 
 def usd(settings: PlanSettings, row: Any) -> float:
@@ -44,15 +49,18 @@ def usd(settings: PlanSettings, row: Any) -> float:
     return float(amount or 0) * settings.fx_to_usd.get((row.currency_code or "USD").upper(), 1.0)
 
 
-def quarter_quota(settings: PlanSettings, starts_on: date | None, index: int, quarter: Span) -> float:
+def quarter_quota(settings: PlanSettings, starts_on: date | None, index: int, quarter: Span, quotas: Quotas | None = None, user_id: uuid.UUID | None = None) -> float:
+    """The quota for a quarter: the person's own row, the ramp, the role's row for the quarter, then the plan's default list."""
+    if quotas and (own := quotas.person(AE_CLOSURE, quarter.start, user_id)) is not None:
+        return own
     ramp = settings.ae.ramp
     tenure = months_in(starts_on, quarter.start)
-    if tenure is None:
-        return settings.ae.quarter_quotas[index]
-    if tenure <= ramp.no_quota_months:
+    if tenure is not None and tenure <= ramp.no_quota_months:
         return 0.0
-    if tenure <= ramp.no_quota_months + 3:
+    if tenure is not None and tenure <= ramp.no_quota_months + 3:
         return ramp.ramp_quarter_quota
+    if quotas and (role := quotas.role(AE_CLOSURE, quarter.start)) is not None:
+        return role
     return settings.ae.quarter_quotas[index]
 
 
@@ -119,14 +127,30 @@ async def open_qualified(session: AsyncSession, settings: PlanSettings) -> dict[
     return out
 
 
-async def follow_ups(session: AsyncSession, settings: PlanSettings, start: datetime, end: datetime) -> dict[uuid.UUID, tuple[int, int, int]]:
-    """By AE: (held client meetings, updated within the follow-up hours, ROI reviews held), meetings in [start, end) naive UTC."""
+@dataclass
+class Held:
+    """An AE's held client meetings in a period: how many, how many had their deal updated in time, how many were ROI reviews."""
+
+    held: int = 0
+    updated: int = 0
+    roi: int = 0
+    meetings: list[HeldMeeting] = field(default_factory=list)
+
+
+async def roi_ever_recorded(session: AsyncSession) -> bool:
+    """Whether anyone has ever marked a meeting as an ROI review: until then the target can't be measured."""
+    return bool(await session.scalar(select(_meetings.c.id).where(_meetings.c.meeting_type == ROI_REVIEW).limit(1)))
+
+
+async def follow_ups(session: AsyncSession, settings: PlanSettings, start: datetime, end: datetime) -> dict[uuid.UUID, Held]:
+    """By AE: their held client meetings in [start, end) naive UTC, and how those went."""
     m, d, c, h = _meetings, _deals, _companies, _history
     rows = (await session.execute(
-        select(m.c.id, m.c.scheduled_at, m.c.meeting_type, m.c.deal_id, m.c.raw_notes, m.c.next_steps, m.c.updated_at, d.c.next_step_updated_at,
-               func.coalesce(d.c.assigned_to_id, c.c.assigned_to_id, m.c.owner_user_id).label("ae"))
+        select(m.c.id, m.c.scheduled_at, m.c.meeting_type, m.c.deal_id, m.c.raw_notes, m.c.next_steps, m.c.updated_at, d.c.next_step_updated_at, m.c.title,
+               c.c.name.label("account_name"), func.coalesce(d.c.assigned_to_id, c.c.assigned_to_id, m.c.owner_user_id).label("ae"))
         .select_from(m.outerjoin(d, d.c.id == m.c.deal_id).outerjoin(c, c.c.id == m.c.company_id))
         .where(m.c.status == "completed", func.coalesce(m.c.is_internal, False).is_(False), m.c.id.not_in(hidden_ids()), m.c.scheduled_at >= start, m.c.scheduled_at < end)
+        .order_by(m.c.scheduled_at.desc())
     )).all()  # fmt: skip
     window = timedelta(hours=settings.ae.follow_up_hours)
     moves: dict[uuid.UUID, list[datetime]] = defaultdict(list)
@@ -134,67 +158,75 @@ async def follow_ups(session: AsyncSession, settings: PlanSettings, start: datet
     if deal_ids:
         for deal_id, at in await session.execute(select(h.c.deal_id, h.c.changed_at).where(h.c.deal_id.in_(deal_ids), h.c.changed_at >= start)):
             moves[deal_id].append(at)
-    out: dict[uuid.UUID, list[int]] = defaultdict(lambda: [0, 0, 0])
+    out: dict[uuid.UUID, Held] = defaultdict(Held)
     for r in rows:
         if r.ae is None:
             continue
         stats = out[r.ae]
-        stats[0] += 1
-        stats[2] += r.meeting_type == "roi_review"
+        stats.held += 1
+        stats.roi += r.meeting_type == ROI_REVIEW
         lo, hi = r.scheduled_at, r.scheduled_at + window
         if r.deal_id:
             done = bool(r.next_step_updated_at and lo <= r.next_step_updated_at <= hi) or any(lo <= at <= hi for at in moves[r.deal_id])
         else:
             done = bool((r.raw_notes or r.next_steps) and r.updated_at and r.updated_at <= hi)
-        stats[1] += done
-    return {ae: (a, b, c_) for ae, (a, b, c_) in out.items()}
+        stats.updated += done
+        if len(stats.meetings) < 30:
+            stats.meetings.append(HeldMeeting(id=r.id, title=r.title or "Meeting", at=r.scheduled_at, account=r.account_name, roi_review=r.meeting_type == ROI_REVIEW))
+    return dict(out)
 
 
 def card(ctx: Context, user_id: uuid.UUID, starts_on: date | None, day: date, meetings: list[FirstMeeting], won: list[AeDeal],
-         open_pipeline: float, new_pipeline: float, meetings_held: tuple[int, int, int]) -> AeCard:  # fmt: skip
+         open_pipeline: float, new_pipeline: float, held: Held, period: str = "quarter", roi_recorded: bool = True) -> AeCard:  # fmt: skip
+    """The AE's quarter (default) or month. Activity targets are monthly numbers, so a quarter holds three months of them."""
     rules = ctx.settings
     year = fiscal_year_of(day, rules.fiscal_year_start_month)
     index, quarter = quarter_of(day, rules.fiscal_year_start_month)
     next_index, upcoming = next_quarter(day, rules.fiscal_year_start_month)
     month = month_of(day)
+    span, scale = (quarter, len(months_of(quarter))) if period == "quarter" else (month, 1)
     credited = [w for w in won if w.founder_role != "closed"]
-    quarter_booked = sum(w.acv_usd for w in credited if w.won_on and quarter.contains(w.won_on))
+    in_quarter = [w for w in credited if w.won_on and quarter.contains(w.won_on)]
+    quarter_booked = sum(w.acv_usd for w in in_quarter)
     year_booked = sum(w.acv_usd for w in credited)
-    q_quota = quarter_quota(rules, starts_on, index, quarter)
-    year_quota = sum(quarter_quota(rules, starts_on, i, q) for i, q in enumerate(quarters_of(year)))
+    q_quota = quarter_quota(rules, starts_on, index, quarter, ctx.quotas, user_id)
+    year_quota = sum(quarter_quota(rules, starts_on, i, q, ctx.quotas, user_id) for i, q in enumerate(quarters_of(year)))
     year_attainment = round(100 * year_booked / year_quota, 1) if year_quota else None
 
     mine = [f for f in meetings if f.ae and f.ae.id == user_id]
-    this_month = [f for f in mine if in_month(f, month.start, month.end, ctx.tz)]
-    qualified = [f for f in this_month if f.status in ("qualified", "converted")]
-    decided = [f for f in this_month if f.qualification is not None]
+    in_span = [f for f in mine if in_month(f, span.start, span.end, ctx.tz)]
+    qualified = [f for f in in_span if f.status in ("qualified", "converted")]
+    decided = [f for f in in_span if f.qualification is not None]
     on_time = sum(1 for f in decided if f.qualification and local_day(f.qualification.decided_at, ctx.tz) <= f.due)
-    held, updated, roi = meetings_held
     targets = rules.ae.activity
     activity = [
-        measure("qualified_first_meetings", "Qualified first meetings held", len(qualified), targets.qualified_first_meetings),
-        measure("self_sourced", "…of them sourced yourself", sum(1 for f in qualified if f.sdr is None), targets.self_sourced_meetings),
+        measure("qualified_first_meetings", "Qualified first meetings held", len(qualified), targets.qualified_first_meetings * scale),
+        measure("self_sourced", "…of them sourced by you (no SDR, not a marketing lead)", sum(1 for f in qualified if f.sdr is None and not f.inbound), targets.self_sourced_meetings * scale),
         measure("marked_on_time", f"Marked qualified or not within {rules.qualify_within_days} business days", round(100 * on_time / len(decided), 1) if decided else 0,
                 100 if decided else None, unit="percent", tracked=bool(decided)),
-        measure("updated_in_time", f"Deal updated within {rules.ae.follow_up_hours} hours of a meeting", round(100 * updated / held, 1) if held else 0,
-                100 if held else None, unit="percent", tracked=bool(held)),
-        measure("roi_reviews", "ROI reviews held", roi, targets.roi_reviews),
+        measure("updated_in_time", f"Deal updated within {rules.ae.follow_up_hours} hours of a meeting", round(100 * held.updated / held.held, 1) if held.held else 0,
+                100 if held.held else None, unit="percent", tracked=bool(held.held)),
+        measure("roi_reviews", "ROI reviews delivered", held.roi, targets.roi_reviews * scale, tracked=roi_recorded),
     ]  # fmt: skip
-    next_quota = quarter_quota(rules, starts_on, next_index, upcoming)
+    next_quota = quarter_quota(rules, starts_on, next_index, upcoming, ctx.quotas, user_id)
+    needed = round(next_quota * rules.ae.pipeline.coverage, 2)
     coverage = round(open_pipeline / next_quota, 2) if next_quota else None
+    new_target = rules.ae.pipeline.new_qualified_monthly * scale
     pipe = [
         measure("coverage", f"Qualified pipeline vs {upcoming.label}'s quota", coverage or 0, rules.ae.pipeline.coverage if next_quota else None, unit="ratio",
                 tracked=bool(next_quota)),
-        measure("new_qualified", "New qualified pipeline this month", round(new_pipeline, 2), rules.ae.pipeline.new_qualified_monthly, unit="usd"),
+        measure("new_qualified", f"New qualified pipeline this {period}", round(new_pipeline, 2), new_target, unit="usd"),
         measure("open_qualified", "Open qualified pipeline", round(open_pipeline, 2), None, unit="usd"),
     ]  # fmt: skip
     pipeline_met = all(m.percent is not None and m.percent >= 100 for m in pipe[:2] if m.tracked)
     gates = rules.ae.gates
     return AeCard(
-        quarter_label=quarter.label, year_label=year.label, month_label=month.label, quarter_booked=round(quarter_booked, 2), quarter_quota=q_quota,
-        quarter_attainment=round(100 * quarter_booked / q_quota, 1) if q_quota else None, year_booked=round(year_booked, 2), year_quota=year_quota,
-        year_attainment=year_attainment, gate=max((g for g in gates if (year_attainment or 0) >= g), default=None),
+        period="month" if period == "month" else "quarter", quarter_label=quarter.label, year_label=year.label, month_label=month.label,
+        quarter_booked=round(quarter_booked, 2), quarter_quota=q_quota, quarter_attainment=round(100 * quarter_booked / q_quota, 1) if q_quota else None,
+        year_booked=round(year_booked, 2), year_quota=year_quota, year_attainment=year_attainment, gate=max((g for g in gates if (year_attainment or 0) >= g), default=None),
         next_gate=min((g for g in gates if (year_attainment or 0) < g), default=None), activity=activity, pipeline=pipe,
         gate_met=gate(activity, rules.ae.activity_gate, rules.gate_rule) and pipeline_met, ramp=ramp_label(rules, starts_on, day),
-        won=sorted(won, key=lambda w: w.won_on or date.min, reverse=True), waiting=[f for f in mine if f.status == "waiting"],
+        won=sorted(won, key=lambda w: w.won_on or date.min, reverse=True), quarter_won=sorted(in_quarter, key=lambda w: w.won_on or date.min, reverse=True), won_without_amount=sum(1 for w in in_quarter if not w.acv_usd),
+        next_quarter_label=upcoming.label, next_quarter_quota=next_quota, pipeline_needed=needed, open_pipeline=round(open_pipeline, 2), held=held.meetings,
+        waiting=[f for f in mine if f.status == "waiting"],
     )  # fmt: skip
