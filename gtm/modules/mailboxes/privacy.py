@@ -157,7 +157,10 @@ def _from_unsynced(who: ColumnElement) -> ColumnElement:
     """Whether ``who`` (a user id as text) is on the not-synced list. Read in the query, so it holds wherever the rule is used
     and for what was synced before the person was put on the list."""
     listed = UnsyncedMailboxesRecord.__table__
-    return exists(select(literal(1)).select_from(listed).where(listed.c.id == 1, listed.c.user_ids.contains(func.jsonb_build_array(who)))).correlate_except(listed)
+    # The list is one row for everyone, so it's read once per query (an InitPlan), not looked up again for each email or meeting
+    # (37,000 times on the pipeline board, Data 12 Nov). No row, or no match, is "not on the list" as before.
+    everyone = func.coalesce(select(listed.c.user_ids).where(listed.c.id == 1).correlate(None).scalar_subquery(), literal_column("'[]'::jsonb"))
+    return everyone.op("@>", is_comparison=True)(func.jsonb_build_array(who))
 
 
 def unsynced_email(a: Any) -> ColumnElement:
