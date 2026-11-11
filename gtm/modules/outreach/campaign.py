@@ -3,8 +3,9 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime, timedelta
+from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
@@ -154,36 +155,59 @@ async def decide_finished(session: AsyncSession, actor: Actor, task_id: uuid.UUI
     await session.commit()
 
 
+PAGE = 200
+SCANNED_PER_REP = 2000  # held rows at the front of a rep's line are stepped over, but a minute's work stays bounded
+
+
 async def release_queued(session: AsyncSession, now: datetime) -> int:
-    """People waiting start in the order they were added, as each rep's day has room. Follow-ups already took theirs."""
-    rows = (await session.scalars(
-        select(_e).join(SequenceRecord, SequenceRecord.id == _e.sequence_id).where(_e.status == "queued", SequenceRecord.status == "active", (_e.start_after.is_(None)) | (_e.start_after <= now)).order_by(_e.enrolled_at, _e.id).limit(200).with_for_update(of=_e, skip_locked=True)
-    )).all()  # fmt: skip
-    if not rows:
+    """People waiting start in the order they were added, as each rep's day has room. Follow-ups already took theirs.
+    Each rep's line is worked on its own: one rep's full day, held people or thousands waiting never crowd another rep's out of the minute's turn."""
+    waiting = (select(_e).join(SequenceRecord, SequenceRecord.id == _e.sequence_id)
+               .where(_e.status == "queued", SequenceRecord.status == "active", (_e.start_after.is_(None)) | (_e.start_after <= now)))  # fmt: skip
+    senders = (await session.execute(select(_e.sender_id, func.min(_e.enrolled_at)).join(SequenceRecord, SequenceRecord.id == _e.sequence_id)
+                                     .where(_e.status == "queued", SequenceRecord.status == "active", (_e.start_after.is_(None)) | (_e.start_after <= now), _e.sender_id.is_not(None))
+                                     .group_by(_e.sender_id).order_by(func.min(_e.enrolled_at)))).all()  # fmt: skip
+    if not senders:
         await session.commit()
         return 0
     conf = await engine.settings(session)
-    # A Not a fit account or a rejected person waits, and its slot goes to the next: starting it would only make held steps.
-    # It's never ended for the rep, and it starts as usual once that's undone (fit_hold).
-    held = await fit_hold.notes_for(session, [enrollment.id for enrollment in rows])
-    # An account a rep has put on hold keeps their queued people waiting too (outreach/holds.py).
-    company_of = dict((await session.execute(select(_p.id, _p.company_id).where(_p.id.in_({enrollment.contact_id for enrollment in rows})))).tuples().all())
-    on_hold = await account_holds.active(session, set(company_of.values()), now.date())
     released = 0
-    full: set[uuid.UUID | None] = set()
-    for enrollment in rows:
-        if enrollment.sender_id in full or enrollment.id in held or account_holds.on(on_hold, company_of.get(enrollment.contact_id)) is not None:
+    for sender_id, _oldest in senders:
+        if await capacity.room_today(session, sender_id, conf, now) <= 0:
             continue
-        if enrollment.sender_id is None or await capacity.room_today(session, enrollment.sender_id, conf, now) <= 0:
-            full.add(enrollment.sender_id)
-            continue
-        if (reason := await rules.stop_now(session, enrollment, conf)) is not None:
-            enrollment.status = "active"
-            await engine.end(session, enrollment, reason, now=now)
-            continue
-        enrollment.status, enrollment.enrolled_at, enrollment.start_after = "active", now, None
-        await session.flush()
-        await engine.schedule_next(session, enrollment, after=0, base=now, conf=conf)
-        released += 1
+        released += await _release_for(session, waiting, sender_id, conf, now)
+        await session.commit()
     await session.commit()
+    return released
+
+
+async def _release_for(session: AsyncSession, waiting: Any, sender_id: uuid.UUID, conf: dict[str, Any], now: datetime) -> int:
+    """One rep's line, oldest first, until their day is full. A Not a fit account, a rejected person or an account on hold waits, and its slot goes to the next:
+    starting it would only make held steps. It's never ended for the rep, and it starts as usual once that's undone (fit_hold, outreach/holds.py)."""
+    released, scanned, after = 0, 0, None
+    while scanned < SCANNED_PER_REP:
+        query = waiting.where(_e.sender_id == sender_id)
+        if after is not None:
+            query = query.where(tuple_(_e.enrolled_at, _e.id) > after)
+        rows = (await session.scalars(query.order_by(_e.enrolled_at, _e.id).limit(PAGE).with_for_update(of=_e, skip_locked=True))).all()
+        if not rows:
+            break
+        scanned += len(rows)
+        after = (rows[-1].enrolled_at, rows[-1].id)
+        held = await fit_hold.notes_for(session, [enrollment.id for enrollment in rows])
+        company_of = dict((await session.execute(select(_p.id, _p.company_id).where(_p.id.in_({enrollment.contact_id for enrollment in rows})))).tuples().all())
+        on_hold = await account_holds.active(session, set(company_of.values()), now.date())
+        for enrollment in rows:
+            if enrollment.id in held or account_holds.on(on_hold, company_of.get(enrollment.contact_id)) is not None:
+                continue
+            if await capacity.room_today(session, sender_id, conf, now) <= 0:
+                return released
+            if (reason := await rules.stop_now(session, enrollment, conf)) is not None:
+                enrollment.status = "active"
+                await engine.end(session, enrollment, reason, now=now)
+                continue
+            enrollment.status, enrollment.enrolled_at, enrollment.start_after = "active", now, None
+            await session.flush()
+            await engine.schedule_next(session, enrollment, after=0, base=now, conf=conf)
+            released += 1
     return released

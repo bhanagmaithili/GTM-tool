@@ -7,7 +7,7 @@ from datetime import datetime, time, timedelta
 from typing import Any
 
 import pytest
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 
 from gtm.modules.context import service as context_service
 from gtm.modules.linkedin_send import settings as linkedin_settings
@@ -287,6 +287,27 @@ async def test_one_open_enrollment_at_a_time(db_session):
     await enrolled(db_session, rep, first, contact)
     result = await enroll.enroll(db_session, rep, second, EnrollIn(prospect_ids=[contact]))
     assert result.enrolled == 0 and "Already in" in result.skipped[0].reason
+
+
+async def test_each_reps_line_is_worked_on_its_own_and_in_pages(db_session, monkeypatch):
+    """One rep's full day or long line never crowds another's out of the minute: both reps' waiting people start once tomorrow has room, a page at a time."""
+    monkeypatch.setattr(campaign, "PAGE", 1)
+    reps = []
+    for _ in range(2):
+        rep = await rep_actor(db_session, inboxes=1)
+        await _store(db_session, rep, {"outreach": {"inboxes_per_rep": 1, "inbox_cap": 2}})
+        sequence = await sequence_with(db_session, rep, [email_step()])
+        company = await company_for(db_session, rep)
+        people = [await person(db_session, rep, company, name) for name in ("One", "Two", "Three", "Four")]
+        result = await enroll.enroll(db_session, rep, sequence, EnrollIn(prospect_ids=people))
+        assert result.enrolled == 2 and result.queued == 2
+        reps.append(rep)
+    assert await campaign.release_queued(db_session, now()) == 0  # both days are full
+    tomorrow = now() + timedelta(days=1)
+    await db_session.execute(text("UPDATE sequence_step_runs SET due_at = :due"), {"due": tomorrow + timedelta(days=5)})  # their first emails are well out of tomorrow
+    assert await campaign.release_queued(db_session, tomorrow) == 4  # two from each line, not four from the first
+    for rep in reps:
+        assert await db_session.scalar(select(func.count()).select_from(EnrollmentRecord).where(EnrollmentRecord.sender_id == rep.user_id, EnrollmentRecord.status == "queued")) == 0
 
 
 async def test_new_people_wait_for_room_and_follow_ups_go_first(db_session):
