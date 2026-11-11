@@ -63,6 +63,7 @@ export function ProviderSpendCard() {
       : view.phone_tokens_source === "admin"
         ? `Set by ${view.phone_tokens_set_by ?? "an admin"} on ${when}, until Studio reports again`
         : `Reported by Studio on ${when}`;
+  const fillOn = edits.apollo_fill_on ?? view.apollo_fill_on;
   const totals = Object.entries(spend.data?.totals ?? {});
   return (
     <SettingsCard
@@ -89,10 +90,16 @@ export function ProviderSpendCard() {
       </dl>
       <div className="flex items-center justify-between gap-4 border-t border-line-subtle px-4 py-3">
         <div className="min-w-0 text-sm">
-          <p className="text-fg">Apollo fills what finished Studio runs leave blank</p>
-          <p className="text-xs text-fg-muted">Off, nothing is sent to Apollo after a run and anything waiting is dropped. A rep's own Re-enrich click still asks Apollo.</p>
+          <p className="text-fg">
+            Apollo fills what finished Studio runs leave blank:{" "}
+            <strong data-testid="apollo-fill-state" className={fillOn ? "text-success" : "text-fg-muted"}>
+              {fillOn ? "ON" : "OFF"}
+            </strong>
+            {edits.apollo_fill_on !== undefined ? " (not saved yet)" : ""}
+          </p>
+          <p className="text-xs text-fg-muted">When it is on, Apollo fills what a finished Studio run left blank. Turn it off and nothing is sent to Apollo after a run, and anything waiting is dropped. A rep's own Re-enrich click still asks Apollo.</p>
         </div>
-        <Switch label="Apollo fills after Studio runs" checked={edits.apollo_fill_on ?? view.apollo_fill_on} onChange={(on) => setEdits((current) => ({ ...current, apollo_fill_on: on }))} />
+        <Switch label="Apollo fills after Studio runs" checked={fillOn} onChange={(on) => setEdits((current) => ({ ...current, apollo_fill_on: on }))} />
       </div>
       <div className="grid grid-cols-1 gap-3 border-t border-line-subtle px-4 py-3 md:grid-cols-3">
         {FIELDS.map((item) => (

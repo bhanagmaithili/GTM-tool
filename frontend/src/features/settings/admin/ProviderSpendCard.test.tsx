@@ -36,6 +36,26 @@ describe("Contact data providers card", () => {
     expect(screen.getByRole("switch", { name: "Apollo fills after Studio runs" }).getAttribute("aria-checked")).toBe("true");
   });
 
+  it("says in words whether the fill is on or off, and its help text does not start by saying Off", () => {
+    api.data = view({ apollo_fill_on: true });
+    const { unmount } = render(<ProviderSpendCard />);
+    expect(screen.getByTestId("apollo-fill-state").textContent).toBe("ON");
+    expect(screen.getByText(/Turn it off and nothing is sent to Apollo/)).toBeTruthy();
+    expect(screen.queryByText(/^Off, nothing is sent/)).toBeNull();
+    unmount();
+    api.data = view({ apollo_fill_on: false });
+    render(<ProviderSpendCard />);
+    expect(screen.getByTestId("apollo-fill-state").textContent).toBe("OFF");
+  });
+
+  it("marks an unsaved change", () => {
+    api.data = view({ apollo_fill_on: true });
+    render(<ProviderSpendCard />);
+    fireEvent.click(screen.getByRole("switch", { name: "Apollo fills after Studio runs" }));
+    expect(screen.getByTestId("apollo-fill-state").textContent).toBe("OFF");
+    expect(screen.getByText(/not saved yet/)).toBeTruthy();
+  });
+
   it("keeps its data fresh: no stale time, a refresh every 30 seconds and when the window is focused", () => {
     api.data = view();
     render(<ProviderSpendCard />);
