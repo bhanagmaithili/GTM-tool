@@ -210,3 +210,20 @@ async def test_the_reopen_tool_lists_resolved_cards_by_time_or_id_and_nothing_el
     assert [item[1].id for item in await reopen_resolved_cards.find(db_session, NOW + timedelta(hours=1), {row.id})] == [row.id]
     assert len(await reopen_resolved_cards.find(db_session, NOW + timedelta(days=2), None)) == 0
     assert len(await reopen_resolved_cards.find(db_session, NOW, None)) == 2
+
+
+async def test_auto_notices_filed_as_activity_never_count_as_the_rep_working(db_session):
+    """11 Nov 2026: a Gmail emoji reaction ("X reacted via Gmail") cleared Altera's draft as if Pravalika had emailed."""
+    ae, _, _, deal = await scene(db_session)
+    row = await _card(db_session, deal, ae.user_id)
+    for hours, content, subject in (
+        (1, "Ada Rep reacted via Gmail", "Re: Beacon overview"),
+        (2, "Ada has accepted this invitation.", "Accepted: Beacon demo"),
+        (3, "I am away until Monday.", "Automatic reply: Beacon overview"),
+    ):
+        await add_activity(db_session, deal_id=deal.id, type="email", source="personal_email_sync", email_from="ada@beacon.li", email_to="dana@buyer.example", email_subject=subject, content=content, created_by_id=ae.user_id, created_at=NOW + timedelta(hours=hours))
+    await add_activity(db_session, deal_id=deal.id, type="note", source="personal_email_sync", content="Ada Rep reacted via Gmail", created_by_id=ae.user_id, created_at=NOW + timedelta(hours=4))
+    assert await rep_acted.run(db_session, NOW + timedelta(days=1)) == 0
+    assert await _state(db_session, row) == DRAFT
+    await _sent(db_session, deal, ae, NOW + timedelta(hours=6))  # a real email still clears it
+    assert await rep_acted.run(db_session, NOW + timedelta(days=1)) == 1

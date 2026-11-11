@@ -42,7 +42,16 @@ BEFORE = timedelta(hours=24)  # an email to the card's own recipient up to this 
 OTHER = "other_person_acted"  # someone outside the deal's team acted: shown in the sweep list for a person to judge, never clears by itself
 # Of an edit on the deal, only these count as the rep working it (a completed task or any other edit does not).
 _WORKED_FIELD = re.compile(r"next step|close date|closing date|expected close|amount|\bstage\b", re.IGNORECASE)
+# Mail the rep's inbox filed that is a notice, not the rep writing to someone: a Gmail emoji reaction ("X reacted via Gmail"), calendar replies, out of office, bounces, recorder notices.
+_NOTICE_TEXT = re.compile(r"\breacted (?:to your message )?via gmail\b|\bhas (?:accepted|declined|tentatively accepted) this invitation\b|\bautomatic reply\b|\bdelivery status notification\b", re.IGNORECASE)
+_NOTICE_SUBJECT = ("accepted:", "declined:", "tentatively accepted:", "canceled:", "cancelled:", "invitation:", "updated invitation:", "automatic reply:", "out of office", "undeliverable:", "delivery status notification", "failure notice", "reacted via gmail", "meeting notes", "notes:", "we couldn't record your meeting", "we could not record your meeting", "unable to record", "your action items from")
 _a = emails.activities
+
+
+def _notice(row: Any) -> bool:
+    """An auto-notification filed as activity (a reaction, an invite reply, an out of office), never the rep doing the work."""
+    subject = re.sub(r"^(re|fw|fwd):\s*", "", (getattr(row, "email_subject", None) or "").strip().lower())
+    return any(marker in subject for marker in _NOTICE_SUBJECT) or bool(_NOTICE_TEXT.search((row.content or "")[:300]))
 
 
 @dataclass
@@ -116,7 +125,7 @@ def _decide(deal: DealRecord, card: Any, facts: dict[str, Any], is_draft: bool, 
         kind = (row.type or "").lower()
         who = _first(facts["names"].get(row.created_by_id), "Someone")
         if kind == "email":
-            if email_side(row) != "rep":
+            if email_side(row) != "rep" or _notice(row):
                 continue
             if row.created_at > made:
                 sentence = _emailed(facts, card, row, mine)  # to someone on the card, or a contact of the deal
@@ -128,7 +137,7 @@ def _decide(deal: DealRecord, card: Any, facts: dict[str, Any], is_draft: bool, 
             if sentence:
                 consider("email", row.created_at, row.id, sentence)
         elif row.created_at > made and kind in ("call", "note", "meeting"):
-            if (row.source or "") == "system":
+            if (row.source or "") == "system" or _notice(row):
                 continue
             word = {"call": "logged a call", "note": "added a note", "meeting": "logged a meeting"}[kind]
             if row.created_by_id in facts["team"]:
