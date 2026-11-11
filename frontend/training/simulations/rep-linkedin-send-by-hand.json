@@ -20,8 +20,8 @@
   "learned": [
     "Open link on a LinkedIn card",
     "Mark sent, and Watchtower's check",
-    "After 48 hours with no check, it counts as sent",
-    "When Watchtower plans to send, and the after-hours flag"
+    "After a week with no check (48 hours without Watchtower), it counts as sent",
+    "Which steps are yours to send, and when Watchtower isn't seen"
   ],
   "steps": [
     {
@@ -39,18 +39,18 @@
     },
     {
       "id": "s3",
-      "text": "Once it's gone, press Mark sent. Watchtower checks LinkedIn. If it doesn't answer within 48 hours, it counts as sent on your word and the campaign moves on. Only if Watchtower can't find it does the card come back to you.",
+      "text": "Once it's gone, press Mark sent. Watchtower checks LinkedIn. If it doesn't answer within a week (48 hours if Watchtower isn't running for you), it counts as sent on your word and the campaign moves on. Only if Watchtower can't find it does the card come back to you.",
       "action": "next"
     },
     {
       "id": "s4",
       "target": "review-watchtower",
-      "text": "Cards waiting for Watchtower say when it plans to send each one, with the day. \"After their hours\" means that time is outside the person's working day. Open link and Mark sent are on these cards too.",
+      "text": "Steps under To send on LinkedIn are yours to send: Open link, send it on LinkedIn, then press Mark sent. If your Watchtower hasn't been seen in 3 days the card says so: open Chrome with Watchtower so it can check.",
       "action": "next"
     },
     {
       "id": "s5",
-      "text": "Regenerate now works on a card waiting for Watchtower: it comes back to you to approve again. On a connection request, Clear in the message box empties the note so it goes without one.",
+      "text": "Regenerate works on a step under To send on LinkedIn: it comes back to you to approve again. On a connection request, Clear in the message box empties the note so it goes without one.",
       "action": "next"
     }
   ]
