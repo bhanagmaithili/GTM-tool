@@ -485,6 +485,82 @@ async def test_follow_ups_get_the_room_before_new_people(db_session, gmail):
     assert waiting is not None and waiting.capacity_wait
 
 
+async def _heard_once(db_session, gmail, rep, name: str):
+    """Someone who has had the first email, so what's next for them is a follow-up."""
+    _, person_id, _ = await scene(db_session, [new_step(), reply_step()], rep=rep, first=name)
+    await approved(db_session, rep, person_id, moment())
+    await tick(db_session, gmail, moment())
+    for inbox in await inboxes_of(db_session, rep):
+        inbox.next_send_at = None  # the gap between two emails from one inbox doesn't matter here
+    return person_id
+
+
+async def test_a_follow_up_due_takes_the_place_of_a_new_persons_first_email_placed_earlier(db_session, gmail):
+    """Rakesh, 12 Nov: the day's room goes to what's already due, then to the extras. Before, a first email approved and placed earlier held its place and the follow-up waited."""
+    rep = await rep_actor(db_session, inboxes=0)
+    inbox = await make_inbox(db_session, rep, "ada@trybeacon.co")
+    old = await _heard_once(db_session, gmail, rep, "Old")
+    _, new, _ = await scene(db_session, first="Sam", rep=rep)
+    first_email = await approved(db_session, rep, new, moment())
+    await fresh(db_session, inbox)
+    inbox.sent_today, inbox.daily_cap, inbox.counted_on, inbox.next_send_at = 29, 30, moment().date(), None
+    await sender.plan(db_session, moment(hour=8))
+    await db_session.flush()
+    assert (await fresh(db_session, first_email)).status == "scheduled"  # the new person's email took the one place left
+    followup = await approved(db_session, rep, old, moment(hour=9), subject=None)  # a follow-up comes due after
+    await sender.plan(db_session, moment(hour=9))
+    await db_session.flush()
+    await fresh(db_session, followup), await fresh(db_session, first_email)
+    assert followup.status == "scheduled" and followup.outreach_inbox_id == inbox.id
+    assert first_email.status == "approved" and first_email.capacity_wait and first_email.send_note == placing.FULL
+
+
+async def test_a_follow_up_not_due_until_tomorrow_leaves_todays_first_email_where_it_is(db_session, gmail):
+    rep = await rep_actor(db_session, inboxes=0)
+    inbox = await make_inbox(db_session, rep, "ada@trybeacon.co")
+    old = await _heard_once(db_session, gmail, rep, "Old")
+    _, new, _ = await scene(db_session, first="Sam", rep=rep)
+    first_email = await approved(db_session, rep, new, moment())
+    await fresh(db_session, inbox)
+    inbox.sent_today, inbox.daily_cap, inbox.counted_on, inbox.next_send_at = 29, 30, moment().date(), None
+    await sender.plan(db_session, moment(hour=8))
+    await db_session.flush()
+    placed_for = (await fresh(db_session, first_email)).scheduled_for
+    assert first_email.status == "scheduled"
+    followup = await approved(db_session, rep, old, moment(hour=9), subject=None)
+    await db_session.execute(text("UPDATE sequence_step_runs SET due_at = :due WHERE id = (SELECT run_id FROM outreach_draft WHERE id = :d)"), {"due": moment(days=1, hour=10), "d": followup.id})
+    await sender.plan(db_session, moment(hour=9))
+    await db_session.flush()
+    await fresh(db_session, followup), await fresh(db_session, first_email)
+    assert first_email.status == "scheduled" and first_email.scheduled_for == placed_for  # nobody's place is taken for nothing
+    assert followup.status == "approved" and followup.capacity_wait and followup.scheduled_for.date() == moment(days=1).date()  # as before: waits for tomorrow, when it's due
+
+
+async def test_the_oldest_follow_up_due_goes_first_and_a_new_first_email_still_goes_when_none_is_due(db_session, gmail):
+    rep = await rep_actor(db_session, inboxes=0)
+    inbox = await make_inbox(db_session, rep, "ada@trybeacon.co")
+    older, newer = await _heard_once(db_session, gmail, rep, "Older"), await _heard_once(db_session, gmail, rep, "Newer")
+    for person_id, hours in ((older, 6), (newer, 2)):  # when each follow-up is due
+        await db_session.execute(text("UPDATE sequence_step_runs SET due_at = :due WHERE status = 'waiting' AND enrollment_id IN (SELECT id FROM enrollments WHERE contact_id = :c)"), {"due": moment() - timedelta(hours=hours), "c": person_id})
+    _, new, _ = await scene(db_session, first="Sam", rep=rep)
+    first_email = await approved(db_session, rep, new, moment())
+    a = await approved(db_session, rep, older, moment(), subject=None)
+    b = await approved(db_session, rep, newer, moment(), subject=None)
+    await db_session.execute(text("UPDATE sequence_step_runs SET due_at = :due WHERE id = (SELECT run_id FROM outreach_draft WHERE id = :d)"), {"due": moment() - timedelta(hours=6), "d": a.id})
+    await db_session.execute(text("UPDATE sequence_step_runs SET due_at = :due WHERE id = (SELECT run_id FROM outreach_draft WHERE id = :d)"), {"due": moment() - timedelta(hours=2), "d": b.id})
+    await fresh(db_session, inbox)
+    inbox.sent_today, inbox.daily_cap, inbox.counted_on, inbox.next_send_at = 28, 30, moment().date(), None  # two places left
+    await sender.plan(db_session, moment(hour=8))
+    await db_session.flush()
+    await fresh(db_session, a), await fresh(db_session, b), await fresh(db_session, first_email)
+    assert a.status == "scheduled" and b.status == "scheduled" and first_email.status == "approved" and first_email.capacity_wait  # the two due go before the extra
+    assert a.scheduled_for <= b.scheduled_for  # and the oldest due first
+    inbox.sent_today = 20  # with room for all, the new person's first email goes too
+    await sender.plan(db_session, moment(hour=9))
+    await db_session.flush()
+    assert (await fresh(db_session, first_email)).status == "scheduled"
+
+
 async def test_a_campaign_email_with_formatting_keeps_it_with_a_clean_plain_part_too(db_session, gmail):
     rep, contact, enrollment = await scene(db_session, [new_step(), reply_step()])
     await approved(db_session, rep, contact, moment(), body="**Worth** a look: [our video](https://x.example/v)")
