@@ -121,13 +121,13 @@ async def test_unverified_and_beacon_li_aliases_cannot_be_chosen(db_session, gma
         await aliases.add(db_session, rep, gmail, "nobody@beaconli.com", moment())
 
 
-async def test_mailboxes_and_aliases_count_together_toward_the_limit(db_session, gmail):
+async def test_there_is_no_limit_on_how_many_inboxes_and_aliases_a_rep_has(db_session, gmail):
     rep = await alias_rep(db_session, gmail, mailboxes=1)
     assert (await alias_of(db_session, rep)).kind == "alias"
     found = await aliases.options(db_session, rep, gmail, moment())
-    assert found.state == "blocked" and "2 is the limit" in found.note
-    with pytest.raises(Conflict):
-        await aliases.add(db_session, rep, gmail, "ada@beaconli.co", moment())
+    assert found.state == "ready"  # a mailbox and an alias, and a second alias still goes in
+    await aliases.add(db_session, rep, gmail, "ada@beaconli.co", moment())
+    assert (await alias_of(db_session, rep, "ada@beaconli.co")).kind == "alias"
 
 
 async def test_no_main_mailbox_or_an_older_consent_says_why_and_never_fails_silently(db_session, gmail):

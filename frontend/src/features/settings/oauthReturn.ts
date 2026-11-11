@@ -13,7 +13,6 @@ const INBOX_PROBLEMS: Record<string, string> = {
   protected: "A beacon.li mailbox can't be an outreach inbox. Sign in with one on an outreach domain.",
   domain: "That inbox isn't on one of the outreach domains in Settings → Outreach.",
   taken: "That inbox is already connected by someone else.",
-  limit: "You've already connected as many inboxes as you can.",
 };
 
 /** Google sends people back to /settings with how a connection went; say so, and open the section it belongs to. */

@@ -27,7 +27,7 @@ const inbox = (fields: Partial<InboxView> = {}): InboxView => ({
   id: "i1", email: "ada@trybeacon.co", owner: { id: "me", name: "Ada" }, status: "active", warmup_started_at: "2026-08-01T00:00:00Z", can_send_from: "2026-08-22T00:00:00Z", warmup_waived: false, daily_cap: null, cap_today: 25, sent_today: 4, sent_today_manual: 1, sent_7d: 40, bounces_7d: 1,
   paused_reason: null, last_error: null, signature: "Ada Rep\nBeacon", last_synced_at: "2026-10-30T12:00:00Z", can_change: true, ...fields,
 }); // prettier-ignore
-const overview = (fields: Partial<InboxesOverview> = {}): InboxesOverview => ({ connect_blocked: null, max_inboxes: 2, default_cap: 30, domains: ["trybeacon.co"], is_admin: false, inboxes: [inbox()], ...fields });
+const overview = (fields: Partial<InboxesOverview> = {}): InboxesOverview => ({ connect_blocked: null, default_cap: 30, domains: ["trybeacon.co"], is_admin: false, inboxes: [inbox()], ...fields });
 const page = () => render(<InboxesSection canEdit me={{ id: "me" } as MeRead} />);
 
 describe("Settings: My outreach inboxes", () => {

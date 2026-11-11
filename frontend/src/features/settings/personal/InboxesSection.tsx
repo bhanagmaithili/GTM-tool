@@ -145,7 +145,7 @@ export function InboxesSection({ me }: SectionProps) {
   const [connecting, setConnecting] = useState(false);
   if (query.isLoading) return <Skeleton className="h-64" />;
   if (query.error || !query.data) return <ErrorState title="Outreach inboxes didn't load" />;
-  const { inboxes, connect_blocked: blocked, max_inboxes: most, default_cap: defaultCap, domains, is_admin: isAdmin, warmed_domains: warmed = [] } = query.data;
+  const { inboxes, connect_blocked: blocked, default_cap: defaultCap, domains, is_admin: isAdmin, warmed_domains: warmed = [] } = query.data;
   const connect = async () => {
     setConnecting(true);
     try {
@@ -168,7 +168,7 @@ export function InboxesSection({ me }: SectionProps) {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <p className="min-w-0 flex-1 basis-72 text-sm text-fg-muted">
-          Campaign email goes from up to {most} inboxes of your own{domains.length ? `, on ${domains.join(" or ")}` : ""}: a separate Google login, or an alias of your beacon.li mailbox. {warmUpLine(warmed)} Your main mailbox stays connected as it is.
+          Campaign email goes from inboxes of your own{domains.length ? `, on ${domains.join(" or ")}` : ""}: a separate Google login, or an alias of your beacon.li mailbox. {warmUpLine(warmed)} Your main mailbox stays connected as it is.
         </p>
         <div className="flex flex-wrap gap-2">
           <AliasPicker blocked={blocked} onAdded={(next) => queryClient.setQueryData(getGetOutreachInboxesQueryKey(), next)} />

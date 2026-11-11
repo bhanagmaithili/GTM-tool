@@ -1,0 +1,31 @@
+{
+  "id": "admin-no-inbox-limit",
+  "title": "No limit on outreach inboxes (admins)",
+  "personas": [
+    "admin"
+  ],
+  "feature": "settings",
+  "spec_sections": [
+    "12 Nov"
+  ],
+  "release": "v4.86-no-limit",
+  "version": "v4.86-no-limit",
+  "duration_min": 1,
+  "sandbox": "alias_send_v1",
+  "routes": [
+    "/settings/inboxes"
+  ],
+  "summary": "Reps can connect as many outreach inboxes as they need; the outreach domain list is the guard.",
+  "learned": [
+    "That there is no per-rep inbox limit",
+    "What still guards connecting: listed domains, beacon.li, verified aliases"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings/inboxes",
+      "text": "You can now connect as many outreach inboxes as you need, a separate Google login or an alias of your beacon.li mailbox. The only rule is the domain: an inbox has to be on an outreach domain an admin has listed. Each inbox keeps its own daily cap and warm-up. The domain list in Settings > Outreach is the guard: unlisted domains are refused, beacon.li stays protected and an alias must be verified in Gmail.",
+      "action": "next"
+    }
+  ]
+}

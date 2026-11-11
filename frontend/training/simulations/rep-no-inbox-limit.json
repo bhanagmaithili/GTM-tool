@@ -1,0 +1,33 @@
+{
+  "id": "rep-no-inbox-limit",
+  "title": "No limit on outreach inboxes",
+  "personas": [
+    "ae",
+    "sdr",
+    "partner"
+  ],
+  "feature": "settings",
+  "spec_sections": [
+    "12 Nov"
+  ],
+  "release": "v4.86-no-limit",
+  "version": "v4.86-no-limit",
+  "duration_min": 1,
+  "sandbox": "alias_send_v1",
+  "routes": [
+    "/settings/inboxes"
+  ],
+  "summary": "Connect as many outreach inboxes as you need, as long as they are on a listed domain.",
+  "learned": [
+    "That there is no limit on how many inboxes you connect",
+    "That the listed outreach domains are still the rule"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings/inboxes",
+      "text": "You can now connect as many outreach inboxes as you need, a separate Google login or an alias of your beacon.li mailbox. The only rule is the domain: an inbox has to be on an outreach domain an admin has listed. Each inbox keeps its own daily cap and warm-up.",
+      "action": "next"
+    }
+  ]
+}

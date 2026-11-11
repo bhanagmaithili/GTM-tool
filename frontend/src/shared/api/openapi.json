@@ -22861,10 +22861,6 @@
             "title": "Is Admin",
             "type": "boolean"
           },
-          "max_inboxes": {
-            "title": "Max Inboxes",
-            "type": "integer"
-          },
           "warmed_domains": {
             "description": "Already warmed (49.8): a new inbox on one sends from day one.",
             "items": {
@@ -22876,7 +22872,6 @@
         },
         "required": [
           "connect_blocked",
-          "max_inboxes",
           "default_cap",
           "domains",
           "is_admin",

@@ -106,7 +106,6 @@ DEFAULT_OUTREACH: dict = {
     "window_start": "08:00",
     "window_end": "17:30",
     "days": [0, 1, 2, 3, 4],
-    "inboxes_per_rep": 2,
     # Outreach per main mailbox per day across its send-as aliases (spec 49.4), and whether Partnerships may use aliases.
     "alias_mailbox_cap": 40,
     "aliases_in_partnerships": False,
