@@ -27,13 +27,15 @@ async def main(apply: bool, csv_path: str | None) -> None:
         now = utc_now_naive()
         found = await rep_acted.find(session, now)
         names = dict((await session.execute(select(DealRecord.id, DealRecord.name).where(DealRecord.id.in_({hit.deal_id for hit in found})))).tuples().all()) if found else {}
-        print(f"{len(found)} open cards would clear: " + ", ".join(f"{count} by {rule}" for rule, count in sorted(Counter(hit.rule for hit in found).items())))
+        clears = [hit for hit in found if not hit.flag_only]
+        print(f"{len(clears)} open cards would clear: " + ", ".join(f"{count} by {rule}" for rule, count in sorted(Counter(hit.rule for hit in clears).items())))
+        print(f"{len(found) - len(clears)} more have only someone outside the deal's team acting: listed, not cleared.")
         if csv_path:
             with open(csv_path, "w", newline="") as handle:
                 out = csv.writer(handle)
-                out.writerow(["card_id", "card_type", "card", "deal", "rule", "activity_id", "when", "shown_as"])
+                out.writerow(["card_id", "card_type", "card", "deal", "rule", "activity_id", "when", "shown_as", "would_clear"])
                 for hit in found:
-                    out.writerow([hit.card_id, hit.card_type, hit.label, names.get(hit.deal_id, hit.deal_id), hit.rule, hit.activity_id or "", hit.at.isoformat(), hit.sentence])
+                    out.writerow([hit.card_id, hit.card_type, hit.label, names.get(hit.deal_id, hit.deal_id), hit.rule, hit.activity_id or "", hit.at.isoformat(), hit.sentence, "no: someone to judge" if hit.flag_only else "yes"])
             print(f"Written to {csv_path}")
         if apply:
             print(f"Cleared {await rep_acted.apply(session, found, now)} cards.")

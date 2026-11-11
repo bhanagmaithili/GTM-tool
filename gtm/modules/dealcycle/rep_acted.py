@@ -3,10 +3,11 @@
 Applies to every open email/invite draft and every ready document on the Deal cycle tab, for every rep, by one rule. After the card was made, any of these
 on its deal settles it:
 
-- an email from our side whose people include someone on the card's To list or a contact of the deal (mail only between teammates does not count). An email
-  sent up to 24 hours BEFORE the card was made counts too when it is on the card's own thread (a late agent run);
-- a call or a note logged by someone on the deal's team (AE, SDR, the card's sender), or a meeting held on it;
-- a stage move made by one of them;
+- an email from our side to someone on the card's To list or a contact of the deal (mail only between teammates does not count). An email to the card's own
+  recipient up to 7 days BEFORE the card was made counts too, unless they wrote back in between (then the draft is a reply and stays);
+- a call or a note logged by someone on the deal's team (AE, SDR, the card's sender), or a meeting that team owns, held on it. Someone outside the team acting
+  never clears a card: it is listed in the sweep as "other_person_acted" for a person to judge. A completed task alone does not clear either;
+- a stage move, or a change to the next step, a date or the amount, made by one of them;
 - the deal itself having moved into a closed, on-hold, backlog or not-a-fit stage since the card was made.
 
 The card then has status ``resolved`` with the sentence that says why ("Ada emailed Dana on 6 Nov"), the activity, and the time. Its reminder is closed and its
@@ -15,6 +16,7 @@ Nothing here reopens a card.
 """
 from __future__ import annotations
 
+import re
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -35,7 +37,10 @@ from gtm.platform.identity import UserRecord
 
 RESOLVED = "resolved"
 REASON = "rep_acted"  # the reminder's resolved_reason
-LATE_RUN = timedelta(hours=24)
+BEFORE = timedelta(days=7)  # an email to the card's own recipient up to this long before the card was made already did its job
+OTHER = "other_person_acted"  # someone outside the deal's team acted: shown in the sweep list for a person to judge, never clears by itself
+# Of an edit on the deal, only these count as the rep working it (a completed task or any other edit does not).
+_WORKED_FIELD = re.compile(r"next step|close date|closing date|expected close|amount|\bstage\b", re.IGNORECASE)
 _a = emails.activities
 
 
@@ -49,6 +54,7 @@ class Found:
     activity_id: uuid.UUID | None
     sentence: str
     label: str
+    flag_only: bool = False
 
 
 def _day(value: datetime) -> str:
@@ -64,8 +70,8 @@ async def _facts(session: AsyncSession, deal: DealRecord, since: datetime, team_
     team = {item for item in (deal.assigned_to_id, deal.sdr_id, *team_extra) if item}
     contact_ids = set((await session.scalars(select(DealContactRecord.contact_id).where(DealContactRecord.deal_id == deal.id))).all())
     contacts = (await session.execute(select(ProspectRecord.id, ProspectRecord.email, ProspectRecord.first_name).where(ProspectRecord.id.in_(contact_ids)))).all() if contact_ids else []
-    rows = (await session.execute(select(_a).where(_a.c.deal_id == deal.id, _a.c.created_at > since - LATE_RUN, _a.c.type.in_(("email", "call", "note", "meeting"))).order_by(_a.c.created_at))).all()
-    held = (await session.execute(select(meetings.c.id, meetings.c.ends_at, meetings.c.title).where(meetings.c.deal_id == deal.id, meetings.c.status == "completed", meetings.c.is_internal.is_not(True), meetings.c.ends_at > since).order_by(meetings.c.ends_at))).all()
+    rows = (await session.execute(select(_a).where(_a.c.deal_id == deal.id, _a.c.created_at > since - BEFORE, _a.c.type.in_(("email", "call", "note", "meeting", "field_change"))).order_by(_a.c.created_at))).all()
+    held = (await session.execute(select(meetings.c.id, meetings.c.ends_at, meetings.c.title, meetings.c.owner_user_id).where(meetings.c.deal_id == deal.id, meetings.c.status == "completed", meetings.c.is_internal.is_not(True), meetings.c.ends_at > since).order_by(meetings.c.ends_at))).all()
     moves = (await session.scalars(select(StageHistoryRecord).where(StageHistoryRecord.deal_id == deal.id, StageHistoryRecord.changed_at > since, StageHistoryRecord.changed_by_id.in_(team)).order_by(StageHistoryRecord.changed_at))).all() if team else []
     ids = {row.created_by_id for row in rows if row.created_by_id} | {move.changed_by_id for move in moves if move.changed_by_id} | team
     names = dict((await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_(ids)))).tuples().all()) if ids else {}
@@ -84,40 +90,65 @@ def _emailed(facts: dict[str, Any], card: Any, row: Any, mine: set[str]) -> str 
 
 
 def _decide(deal: DealRecord, card: Any, facts: dict[str, Any], is_draft: bool, closed_label: Any) -> Found | None:
-    """The earliest thing on the deal since the card was made that settles it, or None."""
+    """The earliest thing on the deal since the card was made that settles it, or None. Failing that, the first thing someone outside the team did, flagged."""
     reopened = card.resolved_at is not None  # the rep reopened it: only what happens after that can clear it again
     made = max(card.created_at, card.resolved_at) if reopened else card.created_at
     best: Found | None = None
+    other: Found | None = None
+
+    def build(rule: str, at: datetime, activity_id: uuid.UUID | None, sentence: str, flag_only: bool = False) -> Found:
+        return Found("draft" if is_draft else "document", card.id, deal.id, rule, at, activity_id, sentence, (card.subject if is_draft else card.title) or card.prompt_key, flag_only)
 
     def consider(rule: str, at: datetime, activity_id: uuid.UUID | None, sentence: str) -> None:
         nonlocal best
         if best is None or at < best.at:
-            best = Found("draft" if is_draft else "document", card.id, deal.id, rule, at, activity_id, sentence, (card.subject if is_draft else card.title) or card.prompt_key)
+            best = build(rule, at, activity_id, sentence)
+
+    def noted(at: datetime, activity_id: uuid.UUID | None, sentence: str) -> None:
+        nonlocal other
+        if other is None or at < other.at:
+            other = build(OTHER, at, activity_id, sentence, True)
 
     mine = {address.lower() for address in (card.to_emails or [])} if is_draft else set()
-    thread = getattr(card, "thread_id", None)
-    for row in facts["rows"]:
+    rows = facts["rows"]
+    for row in rows:
         kind = (row.type or "").lower()
+        who = _first(facts["names"].get(row.created_by_id), "Someone")
         if kind == "email":
             if email_side(row) != "rep":
                 continue
-            on_thread = bool(thread) and isinstance(row.metadata, dict) and row.metadata.get("gmail_thread_id") == thread
-            if row.created_at <= made and not (on_thread and not reopened and made - row.created_at <= LATE_RUN):
-                continue
-            sentence = _emailed(facts, card, row, mine)
+            if row.created_at > made:
+                sentence = _emailed(facts, card, row, mine)  # to someone on the card, or a contact of the deal
+            elif not reopened and made - row.created_at <= BEFORE and not any(item.created_at > row.created_at and item.created_at < made and (item.type or "").lower() == "email" and email_side(item) == "client" for item in rows):
+                # Sent to the card's own recipient shortly before it was made, and they have not written back since: the draft is the same job, already done.
+                sentence = _emailed(facts, card, row, mine) if {address for address in addresses(row.email_to) if not is_ours(address)} & mine else None
+            else:
+                sentence = None
             if sentence:
                 consider("email", row.created_at, row.id, sentence)
-        elif row.created_at > made and row.created_by_id in facts["team"] and (row.source or "") != "system":
-            who = _first(facts["names"].get(row.created_by_id), "Someone")
+        elif row.created_at > made and kind in ("call", "note", "meeting"):
+            if (row.source or "") == "system":
+                continue
             word = {"call": "logged a call", "note": "added a note", "meeting": "logged a meeting"}[kind]
-            consider(kind, row.created_at, row.id, f"{who} {word} on {_day(row.created_at)}")
+            if row.created_by_id in facts["team"]:
+                consider(kind, row.created_at, row.id, f"{who} {word} on {_day(row.created_at)}")
+            elif row.created_by_id:
+                noted(row.created_at, row.id, f"{who} (not on the deal's team) {word} on {_day(row.created_at)}")
+        elif row.created_at > made and kind == "field_change" and row.created_by_id in facts["team"] and _WORKED_FIELD.search(row.content or ""):
+            consider("field", row.created_at, row.id, f"{who} updated the deal on {_day(row.created_at)}")
     for meeting in facts["held"]:
-        consider("meeting", meeting.ends_at, meeting.id, f"A meeting was held on {_day(meeting.ends_at)}")
+        if meeting.ends_at <= made:
+            continue
+        if meeting.owner_user_id in facts["team"]:
+            consider("meeting", meeting.ends_at, meeting.id, f"A meeting was held on {_day(meeting.ends_at)}")
+        else:
+            noted(meeting.ends_at, meeting.id, f"A meeting not owned by the deal's team was held on {_day(meeting.ends_at)}")
     for move in facts["moves"]:
-        consider("stage", move.changed_at, move.id, f"{_first(facts['names'].get(move.changed_by_id), 'Someone')} moved the deal to {closed_label(move.to_stage)} on {_day(move.changed_at)}")
+        if move.changed_at > made:
+            consider("stage", move.changed_at, move.id, f"{_first(facts['names'].get(move.changed_by_id), 'Someone')} moved the deal to {closed_label(move.to_stage)} on {_day(move.changed_at)}")
     if deal.stage in CLOSED and deal.stage_entered_at and deal.stage_entered_at > made:
         consider("closed", deal.stage_entered_at, None, f"The deal moved to {closed_label(deal.stage)} on {_day(deal.stage_entered_at)}")
-    return best
+    return best or other
 
 
 async def find(session: AsyncSession, now: datetime, *, deal_id: uuid.UUID | None = None) -> list[Found]:
@@ -153,6 +184,8 @@ async def apply(session: AsyncSession, found: list[Found], now: datetime) -> int
     done = 0
     for hit in found:
         model = DealDraftRecord if hit.card_type == "draft" else DealDocumentRecord
+        if hit.flag_only:
+            continue
         row = await session.get(model, hit.card_id)
         if row is None or row.status not in ((*OPEN_DRAFTS,) if hit.card_type == "draft" else (DOC_READY,)):
             continue

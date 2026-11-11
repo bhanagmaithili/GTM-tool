@@ -52,22 +52,39 @@ async def test_mail_between_teammates_or_before_the_card_does_not_clear_it(db_se
     ae, _, _, deal = await scene(db_session)
     row = await _card(db_session, deal, ae.user_id)
     await _sent(db_session, deal, ae, NOW + timedelta(hours=2), to="sam@beacon.li")  # internal only
-    await _sent(db_session, deal, ae, NOW - timedelta(hours=2))  # before the card, and not on its thread
+    await _sent(db_session, deal, ae, NOW - timedelta(days=8))  # to the card's recipient, but more than a week before
+    await _sent(db_session, deal, ae, NOW - timedelta(hours=2), to="other@buyer.example")  # before the card, to someone else
     await _sent(db_session, deal, ae, NOW + timedelta(hours=3), to="someone@else.example")  # nobody on the card or the deal
     assert await rep_acted.run(db_session, NOW + timedelta(days=1)) == 0
     assert await _state(db_session, row) == DRAFT
 
 
-async def test_an_email_up_to_a_day_before_on_the_cards_own_thread_counts(db_session):
+async def test_an_email_to_the_cards_recipient_up_to_a_week_before_counts_unless_they_wrote_back(db_session):
     ae, _, _, deal = await scene(db_session)
-    row = await _card(db_session, deal, ae.user_id, thread="t-1")
-    await _sent(db_session, deal, ae, NOW - timedelta(hours=3), thread="t-1")
+    row = await _card(db_session, deal, ae.user_id)
+    await _sent(db_session, deal, ae, NOW - timedelta(days=3))
     assert await rep_acted.run(db_session, NOW + timedelta(hours=1)) == 1
     assert await _state(db_session, row) == "resolved"
-    late = await _card(db_session, deal, ae.user_id, thread="t-2")
-    await _sent(db_session, deal, ae, NOW - timedelta(hours=30), thread="t-2")
-    assert await rep_acted.run(db_session, NOW + timedelta(hours=1)) == 0
-    assert await _state(db_session, late) == DRAFT
+    ae2, _, _, deal2 = await scene(db_session)
+    replied = await _card(db_session, deal2, ae2.user_id)
+    await _sent(db_session, deal2, ae2, NOW - timedelta(days=3))
+    await add_activity(db_session, deal_id=deal2.id, type="email", source="gmail", email_from="dana@buyer.example", email_to="ada@beacon.li", created_at=NOW - timedelta(days=1))
+    assert await rep_acted.run(db_session, NOW + timedelta(hours=1)) == 0  # they wrote back, so the draft is a reply
+    assert await _state(db_session, replied) == DRAFT
+
+
+async def test_a_note_by_someone_outside_the_team_is_listed_but_never_clears_and_field_edits_count_only_for_the_stage_next_step_dates_amount(db_session):
+    ae, _, _, deal = await scene(db_session)
+    row = await _card(db_session, deal, ae.user_id)
+    outsider = await make_user(db_session, role="admin", name="Rae Boss", email="rae@beacon.li")
+    await add_activity(db_session, deal_id=deal.id, type="note", source="manual", created_by_id=outsider, created_at=NOW + timedelta(hours=1))
+    await add_activity(db_session, deal_id=deal.id, type="field_change", source="system", created_by_id=ae.user_id, created_at=NOW + timedelta(hours=2), content="Description updated")
+    found = await rep_acted.find(db_session, NOW + timedelta(days=1))
+    assert [(hit.rule, hit.flag_only) for hit in found] == [("other_person_acted", True)]
+    assert await rep_acted.run(db_session, NOW + timedelta(days=1)) == 0
+    assert await _state(db_session, row) == DRAFT
+    await add_activity(db_session, deal_id=deal.id, type="field_change", source="system", created_by_id=ae.user_id, created_at=NOW + timedelta(hours=3), content="Next step updated: send the pack")
+    assert await rep_acted.run(db_session, NOW + timedelta(days=1)) == 1
 
 
 async def test_a_call_or_note_by_the_team_clears_it_but_not_by_a_stranger_or_the_system(db_session):
