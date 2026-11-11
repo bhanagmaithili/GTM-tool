@@ -328,6 +328,45 @@ async def test_new_starts_are_not_cut_by_follow_ups_sent_or_starts_finished(db_s
     assert await capacity.room_today(db_session, rep.user_id, conf, noon) >= 1
 
 
+async def test_waiting_for_room_only_means_room_and_the_rest_say_why(db_session):
+    rep = await rep_actor(db_session, inboxes=1)
+    await _store(db_session, rep, {"outreach": {"inboxes_per_rep": 1, "inbox_cap": 2}})
+    sequence = await sequence_with(db_session, rep, [email_step()])
+    company = await company_for(db_session, rep)
+    people = [await person(db_session, rep, company, name) for name in ("One", "Two", "Three", "Four", "Five")]
+    result = await enroll.enroll(db_session, rep, sequence, EnrollIn(prospect_ids=people))
+    assert result.enrolled == 2 and result.queued == 3
+
+    shown = await page.build(db_session, rep, None, None, now())
+    assert shown.waiting_for_room == 3 and shown.waiting_held == []
+    note = shown.waiting_summary.note
+    assert "3 people waiting for room" in note and "Your inboxes send 2 a day" in note
+    assert shown.waiting_summary.per_day == 2 and shown.waiting_summary.link == "/settings/inboxes"
+
+    queued = list((await db_session.scalars(select(EnrollmentRecord).where(EnrollmentRecord.status == "queued").order_by(EnrollmentRecord.id))).all())
+    queued[0].start_after = now() + timedelta(days=3)  # one is waiting for a date, not for room
+    await db_session.flush()
+    shown = await page.build(db_session, rep, None, None, now())
+    assert shown.waiting_for_room == 2 and [one.note for one in shown.waiting_held] == [f"Starts on {now() + timedelta(days=3):%d %b}."]
+
+    await db_session.execute(text("UPDATE sequences SET status = 'paused'"))  # and with the campaign not live, nobody is waiting for room
+    shown = await page.build(db_session, rep, None, None, now())
+    assert shown.waiting_for_room == 0 and shown.waiting_summary is None
+    assert len(shown.waiting_held) == 3 and all("isn't live" in one.note for one in shown.waiting_held if "Starts on" not in one.note) and any("isn't live" in one.note for one in shown.waiting_held)
+
+
+async def test_the_summary_says_why_when_no_inbox_can_send(db_session):
+    from gtm.modules.outreach import waiting
+
+    rep = await rep_actor(db_session, inboxes=0)
+    await make_inbox(db_session, rep, "ada@trybeacon.co", status="warming", started=now() - timedelta(days=5))
+    conf = await engine.settings(db_session)
+    summary = await waiting.summarise(db_session, rep.user_id, conf, now(), 40)
+    assert summary.new_a_day == 0 and summary.days_to_clear is None
+    assert "None of your inboxes can send today (ada@trybeacon.co is warming up until" in summary.note
+    assert await waiting.summarise(db_session, rep.user_id, conf, now(), 0) is None
+
+
 async def test_new_people_wait_for_room_and_follow_ups_go_first(db_session):
     rep = await rep_actor(db_session, inboxes=1)
     await _store(db_session, rep, {"outreach": {"inboxes_per_rep": 1, "inbox_cap": 2}})

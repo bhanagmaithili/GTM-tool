@@ -44369,7 +44369,7 @@
             "type": "boolean"
           },
           "waiting_for_room": {
-            "description": "People waiting for room in this rep's day.",
+            "description": "People waiting only for room in this rep's day. Anyone held for another reason is in waiting_held, with it.",
             "title": "Waiting For Room",
             "type": "integer"
           },
@@ -44382,12 +44382,23 @@
             "type": "array"
           },
           "waiting_held": {
-            "description": "Waiting campaigns that won't start until Not a fit is undone or the person restored. They're never ended for the rep.",
+            "description": "Campaigns that haven't started for a reason other than room, each with it. They're never ended for the rep.",
             "items": {
               "$ref": "#/components/schemas/WaitingHeld"
             },
             "title": "Waiting Held",
             "type": "array"
+          },
+          "waiting_summary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WaitingSummary"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the room comes to and about how long the line takes to clear."
           },
           "watchtower_on": {
             "default": false,
@@ -55717,7 +55728,7 @@
         "type": "object"
       },
       "WaitingHeld": {
-        "description": "A campaign waiting for room that won't start: the account is Not a fit, or the person was rejected.",
+        "description": "A campaign that hasn't started, and why it isn't just room: Not a fit, a rejected person, an account on hold, a campaign not live, or a start date.",
         "properties": {
           "account": {
             "anyOf": [
@@ -55759,6 +55770,62 @@
           "note"
         ],
         "title": "WaitingHeld",
+        "type": "object"
+      },
+      "WaitingSummary": {
+        "description": "What a rep's room comes to, said once above the people waiting for it.",
+        "properties": {
+          "days_to_clear": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "About how many days until the last waiting person starts at this pace. Empty when nobody can start.",
+            "title": "Days To Clear"
+          },
+          "follow_ups": {
+            "description": "Of that, the follow-ups already due today.",
+            "title": "Follow Ups",
+            "type": "integer"
+          },
+          "link": {
+            "description": "Where the limits are changed.",
+            "title": "Link",
+            "type": "string"
+          },
+          "link_label": {
+            "title": "Link Label",
+            "type": "string"
+          },
+          "new_a_day": {
+            "description": "New people that leaves room to start in a day.",
+            "title": "New A Day",
+            "type": "integer"
+          },
+          "note": {
+            "description": "The whole sentence, in the rep's words: how many wait, what the inboxes send, and about how long at this pace.",
+            "title": "Note",
+            "type": "string"
+          },
+          "per_day": {
+            "description": "What the rep's inboxes can send today.",
+            "title": "Per Day",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "note",
+          "per_day",
+          "follow_ups",
+          "new_a_day",
+          "link",
+          "link_label"
+        ],
+        "title": "WaitingSummary",
         "type": "object"
       },
       "WarmIntro": {
