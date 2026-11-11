@@ -1,0 +1,23 @@
+{
+  "id": "admin-missing-data-notice",
+  "title": "Missing data on a campaign: the notice and Re-enrich",
+  "personas": ["admin"],
+  "feature": "sequences",
+  "spec_sections": ["12 Nov"],
+  "release": "v4.82-missnote",
+  "version": "v4.82-missnote",
+  "duration_min": 1,
+  "sandbox": "review_send_v1",
+  "routes": ["/sequences"],
+  "summary": "Admins are told when people join a campaign with a phone, LinkedIn or email missing, and Re-enrich never looks up the same person twice.",
+  "learned": ["That an email and a My Day item tell admins what is missing on a campaign", "That Re-enrich skips people already being looked up or tried lately, and how to Try again anyway"],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sequences",
+      "target": "missing-data",
+      "text": "When people are added to a campaign and some have no phone, LinkedIn or email, every admin gets one email and one item on My Day for that campaign, with the counts. It opens the campaign's People tab filtered to them. Re-enrich skips anyone already being looked up, looked up in the last 24 hours, or tried in the last 14 days with nothing found, and says who and when. Try again anyway asks again for the ones tried.",
+      "action": "next"
+    }
+  ]
+}

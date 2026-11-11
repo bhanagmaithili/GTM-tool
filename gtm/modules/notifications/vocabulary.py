@@ -27,6 +27,7 @@ DEAL_ESCALATION = "deal.escalation"
 DEAL_DAY_REVIEW = "deal.day_review"
 DEAL_ALERTS = "deal.alerts"
 LIBRARY_LINKS = "library.links"
+CAMPAIGN_MISSING = "campaign.missing_data"
 FEEDBACK_RECEIVED = "feedback.received"
 FEEDBACK_NEEDS_YOU = "feedback.needs_you"
 FEEDBACK_LIVE = "feedback.live"
@@ -78,6 +79,7 @@ EVENTS: dict[str, EventInfo] = {
     DEAL_DAY_REVIEW: EventInfo("Day review", "Each morning: deals that aren't Engaged, escalations, overdue commitments, pending decisions and old drafts.", ("count", "body", "url"), scheduled="daily", sample={"count": "3", "body": "Acme Payroll: gone quiet.", "url": "https://example.com"}),
     DEAL_ALERTS: EventInfo("Deal alerts", "Each morning in the AE briefing space: clients waiting on us, stalled deals (Tuesday and Friday), new events told once, and on Mondays the Reprospect and MQL clean-up. Switch the rule off to stop it; with Dry run on it only writes what it would post to the send log.", ("post", "url"), scheduled="daily", sample={"post": "Deals needing you, Tue Nov 10: 1 waiting on you, 2 stalled, 1 new events\n\nCLIENT WAITING ON YOU (1)\n- @Sam Rep Acme: They asked: send the security review. Reply to them. https://example.com", "url": "https://example.com"}),
     LIBRARY_LINKS: EventInfo("Sales Library links to fix", "Each morning, when a library link is broken or restricted.", ("count", "links", "url"), scheduled="daily", sample={"count": "1", "links": "ROI Survey (M1)", "url": "https://example.com"}),
+    CAMPAIGN_MISSING: EventInfo("A campaign's people are missing data", "People were added to a campaign and some have no phone, LinkedIn address or email. It goes to each admin, once a day per campaign, and never when nothing is missing.", ("campaign", "counts", "phone", "linkedin", "email", "url"), sample={"campaign": "Q4 Outbound", "counts": "4 missing a phone, 2 missing LinkedIn", "phone": "4", "linkedin": "2", "email": "0", "url": "https://example.com"}),
     FEEDBACK_RECEIVED: EventInfo("Feedback from the team", "Someone used Give feedback. Whoever this rule names also gets the bell and the Feedback page.", ("person", "page", "words", "url"), sample={"person": "Ada Rep", "page": "/deals", "words": "The stage filter forgets what I picked.", "url": "https://example.com"}),
     FEEDBACK_NEEDS_YOU: EventInfo("Feedback needs an approver", "Feedback is waiting for approval, or work on it has stopped to ask something. It goes to the approvers named in Settings → Feedback.", ("title", "why", "words", "solution", "url"), sample={"title": "The stage filter forgets", "why": "Sarthak marked this Fix on priority, and it needs your approval.", "words": "The stage filter forgets what I picked.", "solution": "Keep the filter in the address.", "url": "https://example.com"}),
     FEEDBACK_LIVE: EventInfo("Feedback went live", "A deploy carrying the work was checked. It goes to everyone who raised it.", ("title", "words", "what_changed", "where", "url"), sample={"title": "The stage filter forgets", "words": "The stage filter forgets what I picked.", "what_changed": "The filter now stays when you come back from a deal.", "where": "Pipeline", "url": "https://example.com"}),

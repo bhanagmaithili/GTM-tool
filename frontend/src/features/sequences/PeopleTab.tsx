@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
 import { MoreHorizontal, Pause, Play, UserMinus } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 
 import type { PersonRow, SequenceDetail } from "@/shared/api/generated/model";
 import {
@@ -77,7 +77,9 @@ export function PeopleTab({ detail, onEnroll }: { detail: SequenceDetail; onEnro
   const [ae, setAe] = useState<string[]>([]);
   const [sdr, setSdr] = useState<string[]>([]);
   const [rep, setRep] = useState<string[]>([]);
-  const [missing, setMissing] = useState<Missing>(null);
+  // The My Day notice and the admin email open this tab with ?missing=phone or linkedin already on.
+  const [urlParams] = useSearchParams();
+  const [missing, setMissing] = useState<Missing>(() => (urlParams.get("missing") === "phone" ? "phone" : urlParams.get("missing") === "linkedin" ? "linkedin" : null));
   const team = useListTeamMembers({ query: { staleTime: 5 * 60_000 } }).data ?? [];
   // The Head of Sales can be an account's AE too; anyone can be the rep sending.
   const options = (roles: string[] | null) => team.filter((member) => !roles || roles.includes(member.role)).map((member) => ({ value: member.id, label: member.name }));

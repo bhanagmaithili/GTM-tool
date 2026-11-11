@@ -25,4 +25,5 @@ export interface ReEnrichStatus {
   started_at?: ReEnrichStatusStartedAt;
   started_by?: ReEnrichStatusStartedBy;
   stopped?: ReEnrichStatusStopped;
+  tried_not_found?: number;
 }

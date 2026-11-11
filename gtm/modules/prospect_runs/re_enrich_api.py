@@ -23,13 +23,13 @@ async def get_missing_data(sequence_id: uuid.UUID, session: DbSession, actor: Cu
 @router.post("/{sequence_id}/re-enrich/plan", response_model=ReEnrichPlan)
 async def plan_re_enrich(sequence_id: uuid.UUID, body: ReEnrichBody, session: DbSession, actor: CurrentActor) -> ReEnrichPlan:
     """The confirm step: who would be looked up, the most Apollo could cost, and who is left out and why. Asks nothing."""
-    return await re_enrich.plan(session, actor, sequence_id, body.fields, utc_now_naive())
+    return await re_enrich.plan(session, actor, sequence_id, body.fields, utc_now_naive(), body.try_again)
 
 
 @router.post("/{sequence_id}/re-enrich", response_model=ReEnrichStarted, status_code=status.HTTP_202_ACCEPTED)
 async def start_re_enrich(sequence_id: uuid.UUID, body: ReEnrichBody, session: DbSession, actor: CurrentActor, background: BackgroundTasks) -> ReEnrichStarted:
     """Look the missing ones up again, in the background: MoltSets first, then Apollo for what is still blank. Admins only."""
-    return await re_enrich.start(session, actor, sequence_id, body.fields, utc_now_naive(), background)
+    return await re_enrich.start(session, actor, sequence_id, body.fields, utc_now_naive(), background, body.try_again)
 
 
 @router.get("/{sequence_id}/re-enrich", response_model=ReEnrichStatus)

@@ -12,7 +12,7 @@ import {
 } from "@/shared/api/generated/re-enrich/re-enrich";
 import { getListSequencePeopleQueryKey } from "@/shared/api/generated/sequences/sequences";
 import { isApiError } from "@/shared/api/http";
-import { formatNumber } from "@/shared/lib/format";
+import { formatDateTime, formatNumber } from "@/shared/lib/format";
 import { Button, Popover, PopoverContent, PopoverTrigger, toast } from "@/shared/ui";
 
 export type Missing = "phone" | "linkedin" | null;
@@ -23,6 +23,7 @@ const plural = (n: number, one: string, many: string) => `${formatNumber(n)} ${n
 export function MissingData({ sequenceId, picked, onPick }: { sequenceId: string; picked: Missing; onPick: (value: Missing) => void }) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
+  const [again, setAgain] = useState(false);
   const counts = useGetMissingData(sequenceId);
   const progress = useGetReEnrich(sequenceId, { query: { refetchInterval: (query) => (query.state.data?.running ? 15_000 : false) } });
   const plan = usePlanReEnrich();
@@ -59,7 +60,7 @@ export function MissingData({ sequenceId, picked, onPick }: { sequenceId: string
           open={open}
           onOpenChange={(next) => {
             setOpen(next);
-            if (next) plan.mutate({ sequenceId, data: { fields: picked ? [picked] : ["phone", "linkedin"] } });
+            if (next) plan.mutate({ sequenceId, data: { fields: picked ? [picked] : ["phone", "linkedin"], try_again: again } });
           }}
         >
           <PopoverTrigger asChild>
@@ -85,13 +86,34 @@ export function MissingData({ sequenceId, picked, onPick }: { sequenceId: string
                     </li>
                   ) : null}
                 </ul>
+                {asked.last_by ? <p className="text-xs text-fg-muted">Last started by {asked.last_by}{asked.last_at ? ` on ${formatDateTime(asked.last_at)}` : ""}.</p> : null}
+                {asked.skipped?.length ? (
+                  <ul className="flex flex-col gap-0.5 text-xs text-fg-muted">
+                    {asked.skipped.map((line) => (
+                      <li key={line} className="break-words">{line}</li>
+                    ))}
+                  </ul>
+                ) : null}
+                {asked.recent || asked.not_found ? (
+                  <label className="flex items-center gap-2 text-xs text-fg">
+                    <input
+                      type="checkbox"
+                      checked={again}
+                      onChange={(event) => {
+                        setAgain(event.target.checked);
+                        plan.mutate({ sequenceId, data: { fields: picked ? [picked] : ["phone", "linkedin"], try_again: event.target.checked } });
+                      }}
+                    />
+                    Try again anyway (asks the providers again, and spends credits)
+                  </label>
+                ) : null}
                 {!asked.apollo_on ? <p className="text-xs text-danger">Apollo is switched off in Settings, so this can't run yet.</p> : null}
                 {!asked.studio_ready ? <p className="text-xs text-danger">The prospecting workflow isn't ready right now.</p> : null}
                 <Button
                   size="sm"
                   variant="primary"
                   disabled={!asked.asked || !asked.apollo_on || !asked.studio_ready || start.isPending}
-                  onClick={() => start.mutate({ sequenceId, data: { fields: picked ? [picked] : ["phone", "linkedin"] } }, { onSettled: refresh })}
+                  onClick={() => start.mutate({ sequenceId, data: { fields: picked ? [picked] : ["phone", "linkedin"], try_again: again } }, { onSettled: refresh })}
                 >
                   Look up {asked.asked}
                 </Button>
@@ -102,7 +124,7 @@ export function MissingData({ sequenceId, picked, onPick }: { sequenceId: string
       ) : null}
       {state?.job_id ? (
         <span className="text-xs text-fg-muted" role="status">
-          {state.running ? `Re-enrich running (${state.batches_done} of ${state.batches} batches)` : state.stopped ?? "Re-enrich finished"}: found {state.phone_found} phones and {state.linkedin_found} LinkedIn addresses; {state.phone_missing} phones and {state.linkedin_missing} LinkedIn still missing.
+          {state.running ? `Re-enrich running (${state.batches_done} of ${state.batches} batches)` : state.stopped ?? "Re-enrich finished"}: found {state.phone_found} phones and {state.linkedin_found} LinkedIn addresses; {state.phone_missing} phones and {state.linkedin_missing} LinkedIn still missing{state.tried_not_found ? ` (${state.tried_not_found} tried, not found)` : ""}. Started by {state.started_by}.
         </span>
       ) : null}
     </div>

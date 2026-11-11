@@ -15,7 +15,7 @@ EntityType = Literal["contact", "deal", "company"]
 class TaskRecord(BaseModel):
     """What the task is about: a prospect, a deal or an account."""
 
-    type: EntityType
+    type: Literal["contact", "deal", "company", "sequence"]  # a campaign, for the missing-data notice
     id: uuid.UUID
     name: str
     subtitle: str | None = Field(description="A prospect's title and account; a deal's account; an account's domain.")

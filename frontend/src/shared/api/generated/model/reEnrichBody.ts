@@ -9,4 +9,6 @@ import type { ReEnrichBodyFieldsItem } from './reEnrichBodyFieldsItem';
 export interface ReEnrichBody {
   /** @minItems 1 */
   fields?: ReEnrichBodyFieldsItem[];
+  /** Try again anyway: look up people already tried or looked up lately. Never someone being looked up right now. */
+  try_again?: boolean;
 }

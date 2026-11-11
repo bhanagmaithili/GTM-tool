@@ -2525,6 +2525,8 @@ export * from './ratePct';
 export * from './reEnrichBody';
 export * from './reEnrichBodyFieldsItem';
 export * from './reEnrichPlan';
+export * from './reEnrichPlanLastAt';
+export * from './reEnrichPlanLastBy';
 export * from './reEnrichPlanNotAskedWhy';
 export * from './reEnrichPlanNote';
 export * from './reEnrichStarted';

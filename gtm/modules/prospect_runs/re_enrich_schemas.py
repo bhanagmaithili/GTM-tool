@@ -17,6 +17,7 @@ class MissingData(BaseModel):
 
 class ReEnrichBody(BaseModel):
     fields: list[Field_] = Field(default_factory=lambda: ["phone", "linkedin"], min_length=1)
+    try_again: bool = Field(False, description="Try again anyway: look up people already tried or looked up lately. Never someone being looked up right now.")
 
 
 class ReEnrichPlan(BaseModel):
@@ -34,6 +35,12 @@ class ReEnrichPlan(BaseModel):
     apollo_on: bool
     studio_ready: bool
     note: str | None = None
+    running: int = Field(0, description="Left out: someone is looking them up right now.")
+    recent: int = Field(0, description="Left out: looked up in the last 24 hours.")
+    not_found: int = Field(0, description="Left out: tried within 14 days and the providers had nothing.")
+    skipped: list[str] = Field(default_factory=list, description="A few left-out people, each with why, in words.")
+    last_by: str | None = None
+    last_at: str | None = None
 
 
 class ReEnrichStarted(BaseModel):
@@ -57,3 +64,4 @@ class ReEnrichStatus(BaseModel):
     phone_missing: int = 0
     linkedin_missing: int = 0
     stopped: str | None = None
+    tried_not_found: int = 0

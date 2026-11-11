@@ -114,5 +114,9 @@ async def enroll(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, bo
         await engine.schedule_next(session, enrollment, after=0, base=base, conf=conf)
         enrolled += 1
     await session.commit()
+    if enrolled or queued:  # people with no phone, LinkedIn or email: tell the admins, once a day for this campaign
+        from gtm.modules.prospect_runs import missing_notice
+
+        await missing_notice.after_enroll(session, sequence.id, engine.now_utc())
     return EnrollResult(enrolled=enrolled, queued=queued, skipped=skipped)
 

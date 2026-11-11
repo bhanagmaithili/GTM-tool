@@ -55,7 +55,7 @@ DONE = ("completed", "dismissed")
 PRIORITY_RANK = case((tasks.c.priority == "high", 0), (tasks.c.priority == "medium", 1), else_=2)
 # What the agents and the migration leave for a person, which no other page lists: a commitment made on a deal, someone
 # to follow up personally, an agency account to revisit, a new number to find. A campaign's own decisions stay on Review & send.
-FOR_A_PERSON = ("deal_commitment", "follow_up_personally", "revisit_agency_account", "linkedin_not_sent", REVIEW_STATUS_ACTION, NEW_NUMBER_ACTION, PARTNER_SIGNAL_ACTION)
+FOR_A_PERSON = ("missing_data", "deal_commitment", "follow_up_personally", "revisit_agency_account", "linkedin_not_sent", REVIEW_STATUS_ACTION, NEW_NUMBER_ACTION, PARTNER_SIGNAL_ACTION)
 POST_SALE_KEY = "deal_closed_won"
 
 
@@ -119,7 +119,7 @@ def _name(first: str | None, last: str | None) -> str:
 
 async def _records(session: AsyncSession, rows: list[Any]) -> tuple[dict, dict]:
     """Every task's record, and the prospect itself for prospect tasks."""
-    ids: dict[str, set[uuid.UUID]] = {"contact": set(), "deal": set(), "company": set()}
+    ids: dict[str, set[uuid.UUID]] = {"contact": set(), "deal": set(), "company": set(), "sequence": set()}
     for row in rows:
         if row.entity_type in ids:
             ids[row.entity_type].add(row.entity_id)
@@ -132,6 +132,8 @@ async def _records(session: AsyncSession, rows: list[Any]) -> tuple[dict, dict]:
     for row in (await session.execute(select(_companies).where(_companies.c.id.in_(list(account_ids))))).all() if account_ids else []:
         account_names[row.id] = row.name
         records[("company", row.id)] = TaskRecord(type="company", id=row.id, name=row.name, subtitle=row.domain)
+    for row in (await session.execute(select(_sequences).where(_sequences.c.id.in_(list(ids["sequence"]))))).all() if ids["sequence"] else []:
+        records[("sequence", row.id)] = TaskRecord(type="sequence", id=row.id, name=row.name, subtitle="Campaign")
     for row in contact_rows:
         name = _name(row.first_name, row.last_name)
         subtitle = " · ".join(part for part in (row.title, account_names.get(row.company_id)) if part) or None

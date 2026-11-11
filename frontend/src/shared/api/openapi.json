@@ -40837,6 +40837,12 @@
             "minItems": 1,
             "title": "Fields",
             "type": "array"
+          },
+          "try_again": {
+            "default": false,
+            "description": "Try again anyway: look up people already tried or looked up lately. Never someone being looked up right now.",
+            "title": "Try Again",
+            "type": "boolean"
           }
         },
         "title": "ReEnrichBody",
@@ -40866,6 +40872,28 @@
             "title": "Emails",
             "type": "integer"
           },
+          "last_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last At"
+          },
+          "last_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last By"
+          },
           "linkedins": {
             "title": "Linkedins",
             "type": "integer"
@@ -40880,6 +40908,12 @@
             },
             "title": "Not Asked Why",
             "type": "object"
+          },
+          "not_found": {
+            "default": 0,
+            "description": "Left out: tried within 14 days and the providers had nothing.",
+            "title": "Not Found",
+            "type": "integer"
           },
           "note": {
             "anyOf": [
@@ -40900,6 +40934,26 @@
           "phones": {
             "title": "Phones",
             "type": "integer"
+          },
+          "recent": {
+            "default": 0,
+            "description": "Left out: looked up in the last 24 hours.",
+            "title": "Recent",
+            "type": "integer"
+          },
+          "running": {
+            "default": 0,
+            "description": "Left out: someone is looking them up right now.",
+            "title": "Running",
+            "type": "integer"
+          },
+          "skipped": {
+            "description": "A few left-out people, each with why, in words.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Skipped",
+            "type": "array"
           },
           "studio_ready": {
             "title": "Studio Ready",
@@ -41030,6 +41084,11 @@
               }
             ],
             "title": "Stopped"
+          },
+          "tried_not_found": {
+            "default": 0,
+            "title": "Tried Not Found",
+            "type": "integer"
           }
         },
         "title": "ReEnrichStatus",
@@ -53204,7 +53263,8 @@
             "enum": [
               "contact",
               "deal",
-              "company"
+              "company",
+              "sequence"
             ],
             "title": "Type",
             "type": "string"

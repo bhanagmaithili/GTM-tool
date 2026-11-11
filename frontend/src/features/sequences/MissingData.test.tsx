@@ -10,7 +10,7 @@ vi.mock("@/shared/api/generated/re-enrich/re-enrich", async (load) => ({
   ...(await load<object>()),
   useGetMissingData: api.counts,
   useGetReEnrich: api.status,
-  usePlanReEnrich: () => ({ mutate: api.plan, data: { asked: 3, not_asked: 1, not_asked_why: { "phone needed by the step, but below Director: not asked": 1 }, phones: 1, linkedins: 2, emails: 0, apollo_credits_worst_case: 5, apollo_on: true, studio_ready: true, note: null }, isPending: false }),
+  usePlanReEnrich: () => ({ mutate: api.plan, data: { asked: 3, not_asked: 1, not_asked_why: { "phone needed by the step, but below Director: not asked": 1 }, phones: 1, linkedins: 2, emails: 0, apollo_credits_worst_case: 5, apollo_on: true, studio_ready: true, note: null, recent: 1, not_found: 0, running: 0, skipped: ["Dana Lee: looked up by Bo Admin on 11 Nov 10:00 UTC"], last_by: "Bo Admin", last_at: "2026-11-11T10:00:00" }, isPending: false }),
   useStartReEnrich: () => ({ mutate: api.start, isPending: false }),
 }));
 
@@ -47,7 +47,19 @@ describe("people missing a phone or LinkedIn on a campaign", () => {
     expect(screen.getByText(/up to 5 credits/)).toBeTruthy();
     expect(api.start).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Look up 3" }));
-    expect(api.start).toHaveBeenCalledWith({ sequenceId: "s1", data: { fields: ["phone", "linkedin"] } }, expect.anything());
+    expect(api.start).toHaveBeenCalledWith({ sequenceId: "s1", data: { fields: ["phone", "linkedin"], try_again: false } }, expect.anything());
+  });
+
+  it("says who is left out and who started the last one, and Try again anyway asks the plan again with it on", () => {
+    api.counts.mockReturnValue({ data: { people: 10, phone: 4, linkedin: 2, can_re_enrich: true } });
+    show();
+    fireEvent.click(screen.getByRole("button", { name: /Re-enrich/ }));
+    expect(screen.getByText(/Dana Lee: looked up by Bo Admin/)).toBeTruthy();
+    expect(screen.getByText(/Last started by Bo Admin/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("checkbox", { name: /Try again anyway/ }));
+    expect(api.plan).toHaveBeenLastCalledWith({ sequenceId: "s1", data: { fields: ["phone", "linkedin"], try_again: true } });
+    fireEvent.click(screen.getByRole("button", { name: "Look up 3" }));
+    expect(api.start).toHaveBeenCalledWith({ sequenceId: "s1", data: { fields: ["phone", "linkedin"], try_again: true } }, expect.anything());
   });
 
   it("reports what a finished job found and what is still missing", () => {

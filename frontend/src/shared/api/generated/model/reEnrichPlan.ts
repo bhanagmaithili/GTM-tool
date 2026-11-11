@@ -4,6 +4,8 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { ReEnrichPlanLastAt } from './reEnrichPlanLastAt';
+import type { ReEnrichPlanLastBy } from './reEnrichPlanLastBy';
 import type { ReEnrichPlanNotAskedWhy } from './reEnrichPlanNotAskedWhy';
 import type { ReEnrichPlanNote } from './reEnrichPlanNote';
 
@@ -17,12 +19,22 @@ export interface ReEnrichPlan {
   asked: number;
   batches: number;
   emails: number;
+  last_at?: ReEnrichPlanLastAt;
+  last_by?: ReEnrichPlanLastBy;
   linkedins: number;
   not_asked: number;
   not_asked_why?: ReEnrichPlanNotAskedWhy;
+  /** Left out: tried within 14 days and the providers had nothing. */
+  not_found?: number;
   note?: ReEnrichPlanNote;
   /** Missing what was picked. */
   people: number;
   phones: number;
+  /** Left out: looked up in the last 24 hours. */
+  recent?: number;
+  /** Left out: someone is looking them up right now. */
+  running?: number;
+  /** A few left-out people, each with why, in words. */
+  skipped?: string[];
   studio_ready: boolean;
 }

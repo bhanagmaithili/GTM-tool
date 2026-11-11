@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts import gone
 from gtm.modules.enrichment import providers
-from gtm.modules.prospect_runs import queueing
+from gtm.modules.prospect_runs import queueing, re_enrich_claims as claims
 from gtm.modules.prospect_runs.re_enrich_schemas import MissingData, ReEnrichPlan, ReEnrichStarted, ReEnrichStatus
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences.models import EnrollmentRecord, SequenceRecord
@@ -85,27 +85,43 @@ async def _planned(session: AsyncSession, sequence_id: uuid.UUID, fields: list[s
     return await tool.plan(session, [Entry(contact_id=one, needs=list(needs)) for one in ids], now, phone_budget=await tool.phone_budget(session, now))
 
 
-async def plan(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, fields: list[str], now: datetime) -> ReEnrichPlan:
+async def _split(session: AsyncSession, rows: list[Any], fields: list[str], try_again: bool, now: datetime) -> tuple[list[Any], dict[uuid.UUID, claims.Standing]]:
+    """Of the people the enricher would ask, those left out because someone is on them, they were looked up lately, or the providers already said no. Nothing is charged for those."""
+    asked = [row for row in rows if row.verdict == "asked"]
+    held = await claims.standing(session, [row.entry.contact_id for row in asked], fields, now)
+    left_out = {one: why for one, why in held.items() if why.kind == claims.RUNNING or not try_again}
+    return [row for row in asked if row.entry.contact_id not in left_out], left_out
+
+
+async def plan(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, fields: list[str], now: datetime, try_again: bool = False) -> ReEnrichPlan:
     _admin(actor)
     await _sequence(session, sequence_id)
     rows = await _planned(session, sequence_id, fields, now)
-    asked = [row for row in rows if row.verdict == "asked"]
+    asked, left_out = await _split(session, rows, fields, try_again, now)
+    names = {row.entry.contact_id: row.name for row in rows}
+    latest = await claims.last(session, sequence_id)
     why: dict[str, int] = {}
     for row in rows:
         if row.verdict != "asked":
             why[row.verdict.replace("not asked: ", "")] = why.get(row.verdict.replace("not asked: ", ""), 0) + 1
+    for kind, words in ((claims.RUNNING, "being looked up now by someone"), ("recent", "looked up in the last 24 hours"), ("not_found", "tried lately, nothing found (Try again anyway to ask again)")):
+        n = sum(1 for one in left_out.values() if one.kind == kind)
+        if n:
+            why[words] = n
     settings = await providers.load_settings(session)
     slot = await queueing.usable_slot(session)
     below = sum(1 for row in rows if "phone" in fields and row.note.startswith("phone needed by the step, but below Director"))
     return ReEnrichPlan(
         people=len(rows), asked=len(asked), not_asked=len(rows) - len(asked), not_asked_why=why,
+        running=sum(1 for one in left_out.values() if one.kind == claims.RUNNING), recent=sum(1 for one in left_out.values() if one.kind == "recent"), not_found=sum(1 for one in left_out.values() if one.kind == "not_found"),
+        skipped=[f"{names.get(one, 'Someone')}: {why_.words()}" for one, why_ in list(left_out.items())[:8]], last_by=latest.claimed_by_name if latest else None, last_at=latest.claimed_at.isoformat() if latest else None,
         phones=sum(1 for row in asked if "phone" in row.wanted), linkedins=sum(1 for row in asked if "linkedin_url" in row.wanted), emails=sum(1 for row in asked if "email" in row.wanted),
         apollo_credits_worst_case=sum(row.credits for row in asked), batches=-(-len(asked) // BATCH), apollo_on=settings.apollo_fill_on, studio_ready=slot is not None,
         note=f"Phones are only asked for Director and above: {below} below Director are left out of the phone lookup." if below else None,
     )  # fmt: skip
 
 
-async def start(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, fields: list[str], now: datetime, background: Any) -> ReEnrichStarted:
+async def start(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, fields: list[str], now: datetime, background: Any, try_again: bool = False) -> ReEnrichStarted:
     _admin(actor)
     await _sequence(session, sequence_id)
     settings = await providers.load_settings(session)
@@ -113,12 +129,19 @@ async def start(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, fie
         raise Unprocessable("Apollo is switched off (Settings, Contact data providers), so a re-enrich can't fill from it. Turn it on first.")
     if await queueing.usable_slot(session) is None:
         raise Unprocessable("The prospecting workflow isn't ready right now, so nothing can be looked up.")
-    if (await status(session, actor, sequence_id, now)).running:
-        raise Unprocessable("A re-enrich is already running on this campaign.")
-    rows = [row for row in await _planned(session, sequence_id, fields, now) if row.verdict == "asked"]
+    rows, _left = await _split(session, await _planned(session, sequence_id, fields, now), fields, try_again, now)
     if not rows:
-        raise Unprocessable("Nobody here can be looked up for that right now.")
+        raise Unprocessable("Nobody here can be looked up for that right now: they are already being looked up, were looked up lately, or were tried with nothing found. Try again anyway asks again for the ones tried.")
     job = uuid.uuid4().hex
+    # The claim is per person: only those this press wins are asked, so two admins at once never ask the same person twice.
+    from gtm.modules.prospect_runs import missing_notice
+
+    won = set(await claims.claim(session, [row.entry.contact_id for row in rows], job_id=job, sequence_id=sequence_id, by_id=actor.user_id, by_name=actor.name, fields=fields, forced=try_again, now=now))
+    await missing_notice.resolve(session, sequence_id, now)  # an admin is on it: the notices for this campaign close
+    await session.commit()
+    rows = [row for row in rows if row.entry.contact_id in won]
+    if not rows:
+        raise Unprocessable("Someone else just started looking them up, so there is nothing left for you to ask.")
     batches = -(-len(rows) // BATCH)
     present = await counts(session, actor, sequence_id)
     tag = {"sequence_id": str(sequence_id), "job_id": job, "job_batches": batches, "job_people": len(rows), "job_started_at": now.isoformat(), "job_by": actor.name, "job_fields": list(fields), "job_phone_missing": present.phone, "job_linkedin_missing": present.linkedin}
@@ -137,13 +160,26 @@ async def _run(entries: list[Any], tag: dict[str, Any], by: str, worst: int) -> 
         log.warning("campaign re-enrich %s did not run: %s", tag["job_id"], stop)
     except Exception:
         log.exception("campaign re-enrich %s failed", tag["job_id"])
+    finally:  # however it ended, the people it claimed are released and what was found is remembered
+        from gtm.platform.db import get_session_factory
+        from gtm.platform.types import utc_now_naive
+
+        async with get_session_factory()() as session:
+            await claims.finish(session, tag["job_id"], utc_now_naive())
+            from gtm.modules.prospect_runs import missing_notice
+
+            if not any((await missing_notice.missing(session, uuid.UUID(tag["sequence_id"]))).values()):
+                await missing_notice.resolve(session, uuid.UUID(tag["sequence_id"]), utc_now_naive())
+                await session.commit()
 
 
 async def status(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, now: datetime) -> ReEnrichStatus:
     await _sequence(session, sequence_id)
     runs = (await session.scalars(select(StudioRunRecord).where(StudioRunRecord.request["sequence_id"].astext == str(sequence_id)).order_by(StudioRunRecord.queued_at.desc()).limit(200))).all()
+    missing = await _missing_ids(session, sequence_id, ["phone", "linkedin"])
+    tried = sum(1 for one in (await claims.standing(session, missing, ["phone", "linkedin"], now)).values() if one.kind == "not_found")
     if not runs:
-        return ReEnrichStatus()
+        return ReEnrichStatus(tried_not_found=tried)
     latest = runs[0].request.get("job_id")
     mine = [run for run in runs if run.request.get("job_id") == latest]
     first = mine[-1].request
@@ -158,5 +194,5 @@ async def status(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, no
         job_id=latest, running=running, started_at=first["job_started_at"], started_by=first.get("job_by"), asked=int(first.get("job_people") or 0), batches=batches, batches_done=done,
         phone_found=max(0, int(first.get("job_phone_missing") or 0) - now_counts.phone) if "phone" in (first.get("job_fields") or []) else 0,
         linkedin_found=max(0, int(first.get("job_linkedin_missing") or 0) - now_counts.linkedin) if "linkedin" in (first.get("job_fields") or []) else 0,
-        phone_missing=now_counts.phone, linkedin_missing=now_counts.linkedin, stopped=stopped,
+        phone_missing=now_counts.phone, linkedin_missing=now_counts.linkedin, stopped=stopped, tried_not_found=tried,
     )  # fmt: skip
