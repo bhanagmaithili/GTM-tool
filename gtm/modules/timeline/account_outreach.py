@@ -29,9 +29,9 @@ async def for_accounts(session: AsyncSession, account_ids: list[uuid.UUID], now:
     if not account_ids:
         return {}
     cutoff = late_before(now)
-    rollup = account_rollup(cutoff).subquery()
+    rollup = account_rollup(cutoff, account_ids).subquery()
     rows = {row.company_id: row for row in await session.execute(select(rollup).where(rollup.c.company_id.in_(account_ids)))}
-    late = late_runs(cutoff).subquery()
+    late = late_runs(cutoff, account_ids).subquery()
     kinds: dict[uuid.UUID, dict[str, int]] = defaultdict(lambda: defaultdict(int))
     oldest: dict[uuid.UUID, datetime] = {}
     for company_id, kind, due_at in await session.execute(select(late.c.company_id, late.c.kind, late.c.due_at).where(late.c.company_id.in_(list(rows)))):

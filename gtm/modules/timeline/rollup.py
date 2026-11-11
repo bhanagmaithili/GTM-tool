@@ -1,9 +1,11 @@
 """How campaigns are going across many accounts, in SQL, for the list's filter, sort and counts (spec 37). It reads a run as pace.py does: everyone's open campaign, else their latest."""
 from __future__ import annotations
 
+import uuid
+from collections.abc import Sequence
 from datetime import datetime
 
-from sqlalchemy import Select, String, and_, case, column, distinct, func, not_, or_, select, table
+from sqlalchemy import Select, String, and_, case, column, distinct, func, not_, or_, select, table, true
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.sql.selectable import Subquery
 
@@ -28,12 +30,17 @@ _to_do = or_(_r.status.in_(OPEN_RUN), and_(_manual, _tasks.c.status.not_in(TASK_
 _where_it_stands = case((_done, "done"), (_to_do, "to_do"), (_r.outcome == WAITING_ACCEPT, "waiting_on_them"), else_="set_aside")
 
 
-def _latest() -> Subquery:
+def _only_in(company_ids: Sequence[uuid.UUID] | None):
+    """Enrollments of people on these accounts, so a page of 50 doesn't make the database work out every campaign there is. None: all of them."""
+    return _e.contact_id.in_(select(_p.id).where(_p.company_id.in_(company_ids))) if company_ids is not None else true()
+
+
+def _latest(company_ids: Sequence[uuid.UUID] | None = None) -> Subquery:
     running = _e.status.in_(OPEN_ENROLLMENT)
-    return select(_e.id, _e.contact_id, _e.version_id, _e.status).distinct(_e.contact_id).order_by(_e.contact_id, running.desc(), _e.enrolled_at.desc()).subquery("latest_campaign")
+    return select(_e.id, _e.contact_id, _e.version_id, _e.status).where(_only_in(company_ids)).distinct(_e.contact_id).order_by(_e.contact_id, running.desc(), _e.enrolled_at.desc()).subquery("latest_campaign")
 
 
-def _runs_by_campaign(cutoff: datetime) -> Subquery:
+def _runs_by_campaign(cutoff: datetime, company_ids: Sequence[uuid.UUID] | None = None) -> Subquery:
     run = distinct(_r.id)
     return (
         select(
@@ -42,13 +49,16 @@ def _runs_by_campaign(cutoff: datetime) -> Subquery:
             func.count(run).filter(_where_it_stands == "set_aside").label("set_aside"),
             func.count(run).filter(_where_it_stands == "to_do", _r.due_at < cutoff).label("late"),
         )
-        .select_from(_r).outerjoin(_tasks, _on_its_task).group_by(_r.enrollment_id).subquery("campaign_runs")
+        .select_from(_r).outerjoin(_tasks, _on_its_task)
+        .where(_r.enrollment_id.in_(select(_e.id).where(_only_in(company_ids))) if company_ids is not None else true())
+        .group_by(_r.enrollment_id).subquery("campaign_runs")
     )  # fmt: skip
 
 
-def account_rollup(cutoff: datetime) -> Select:
-    """One row per account with anyone in a campaign: company_id, total, done, late, status. What's ended only counts what happened, as the rest never will."""
-    latest, runs = _latest(), _runs_by_campaign(cutoff)
+def account_rollup(cutoff: datetime, company_ids: Sequence[uuid.UUID] | None = None) -> Select:
+    """One row per account with anyone in a campaign: company_id, total, done, late, status. What's ended only counts what happened, as the rest never will.
+    Given company_ids, only those accounts are worked out (the same rows, far less to read)."""
+    latest, runs = _latest(company_ids), _runs_by_campaign(cutoff, company_ids)
     steps = select(_s.version_id.label("version_id"), func.count().label("steps")).group_by(_s.version_id).subquery("version_steps")
     running = and_(latest.c.status.in_(OPEN_ENROLLMENT), not_(_stopped))
     done = func.coalesce(runs.c.done, 0)
@@ -66,9 +76,9 @@ def account_rollup(cutoff: datetime) -> Select:
     return select(grouped.c.company_id, grouped.c.total, grouped.c.done, grouped.c.late, status.label("status"))
 
 
-def late_runs(cutoff: datetime) -> Select:
+def late_runs(cutoff: datetime, company_ids: Sequence[uuid.UUID] | None = None) -> Select:
     """Each step that's late: contact_id, company_id, kind, due_at. A run has one row, however many tasks it has."""
-    latest = _latest()
+    latest = _latest(company_ids)
     return (
         select(latest.c.contact_id, _p.company_id, _r.kind, _r.due_at).distinct(_r.id)
         .select_from(latest.join(_r, _r.enrollment_id == latest.c.id).join(_p, _p.id == latest.c.contact_id).join(_a, _a.id == _p.company_id).outerjoin(_tasks, _on_its_task))
