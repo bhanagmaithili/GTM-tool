@@ -1,7 +1,7 @@
 """Quotas as a table, April fiscal year, start dates for the people who were here before the plan, and What's new for the Quota tab (12 Nov).
 
-Revision ID: 403
-Revises: 402
+Revision ID: 406
+Revises: 405
 Create Date: 2026-11-12
 
 Number and parent from Deploy's file.
@@ -20,8 +20,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "403"
-down_revision = "402"
+revision = "406"
+down_revision = "405"
 branch_labels = None
 depends_on = None
 
