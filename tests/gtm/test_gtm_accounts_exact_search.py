@@ -38,3 +38,22 @@ async def test_a_pasted_list_flags_the_name_no_account_has_even_with_repeats_and
     response = await api.get("/api/v2/accounts/search-terms", params={"q": typed, "mine": "true"}, headers=token)
     assert response.status_code == 200, response.text
     assert {row["term"]: row["accounts"] for row in response.json()} == {"zellis": 0, "TREELIFE": 0, "Aavenir Inc": 1, "alkami": 1, "OnShift LLC": 1, "Zelis": 1}
+
+
+async def test_the_summary_counts_the_same_accounts_and_people_under_a_filter(api, db_session):
+    from tests.gtm.factories import make_prospect
+
+    rep = await make_user(db_session, role="sdr", name="Summary Rep")
+    token = bearer(token_for(rep, "sdr"))
+    hot = await make_account(db_session, name="Hot Sum", domain="hotsum.com", icp_tier="hot", assigned_to_id=rep)
+    warm = await make_account(db_session, name="Warm Sum", domain="warmsum.com", icp_tier="warm", assigned_to_id=rep)
+    for account, n in ((hot, 2), (warm, 3)):
+        for i in range(n):
+            await make_prospect(db_session, account, email=f"p{i}@{account}.example")
+    await db_session.commit()
+
+    everyone = (await api.get("/api/v2/accounts/summary", headers=token)).json()
+    assert everyone["total"] == 2 and everyone["hot"] == 1 and everyone["warm"] == 1 and everyone["prospects"] == 5
+    assert everyone["outreach_none"] == 2 and everyone["outreach_late"] == 0
+    narrowed = (await api.get("/api/v2/accounts/summary", params={"q": "Hot Sum, Nonesuch", "exact": "true"}, headers=token)).json()
+    assert narrowed["total"] == 1 and narrowed["hot"] == 1 and narrowed["prospects"] == 2 and narrowed["outreach_none"] == 1
