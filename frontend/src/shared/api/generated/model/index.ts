@@ -1730,6 +1730,7 @@ export * from './listMarketingDealsParams';
 export * from './listMeetingsHidden';
 export * from './listMeetingsInternal';
 export * from './listMeetingsParams';
+export * from './listMeetingsPart';
 export * from './listMeetingsScope';
 export * from './listMeetingsView';
 export * from './listNotificationSendsParams';

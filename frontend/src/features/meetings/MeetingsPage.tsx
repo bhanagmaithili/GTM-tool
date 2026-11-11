@@ -32,7 +32,9 @@ export function MeetingsPage() {
   const { data: me } = useMe();
   const list = useMeetingListState();
   const { state, update } = list;
-  const meetings = useListMeetings(list.query, { query: { placeholderData: keepPreviousData, refetchInterval: 60_000 } });
+  // The rows come first; the three chips, the next-meeting card and the 24-hour notices are a second, parallel call (they take longer to work out).
+  const meetings = useListMeetings({ ...list.query, part: "list" }, { query: { placeholderData: keepPreviousData, refetchInterval: 60_000 } });
+  const extras = useListMeetings({ ...list.query, limit: undefined, offset: undefined, part: "summary" }, { query: { placeholderData: keepPreviousData, refetchInterval: 60_000 } });
   const { data: options } = useGetMeetingOptions({ query: { staleTime: FIVE_MINUTES } });
   const { data: dealOptions } = useGetDealOptions({ query: { staleTime: FIVE_MINUTES } });
   const { data: team } = useListTeamMembers({ query: { staleTime: FIVE_MINUTES } });
@@ -40,6 +42,7 @@ export function MeetingsPage() {
   const canAct = Boolean(me && !me.view_only);
   const stageLabel = (stage: string | null) => (stage ? (dealOptions?.stages.find((s) => s.id === stage)?.label ?? humanize(stage)) : null);
   const d = meetings.data;
+  const x = extras.data;
   // Below one page the pagination hides, so a page past the end would be stuck empty.
   usePageInRange(meetings.isPlaceholderData ? undefined : d?.total, state.page, PAGE_SIZE, (page) => update({ page }));
   const groups = groupByDay(d?.items ?? [], now);
@@ -66,35 +69,35 @@ export function MeetingsPage() {
       <Tabs value={state.view} onValueChange={(view) => update({ view: view as View })}>
         <TabsList className="px-4 md:px-6">
           <TabsTrigger value="upcoming">
-            Upcoming <span className="text-fg-subtle tabular-nums">{d?.counts.upcoming ?? ""}</span>
+            Upcoming <span className="text-fg-subtle tabular-nums">{x?.counts.upcoming ?? ""}</span>
           </TabsTrigger>
           <TabsTrigger value="needs_outcome">
-            Needs outcome {d?.counts.needs_outcome ? <span className="rounded-full bg-danger-soft px-1.5 text-xs text-danger tabular-nums">{d.counts.needs_outcome}</span> : null}
+            Needs outcome {x?.counts.needs_outcome ? <span className="rounded-full bg-danger-soft px-1.5 text-xs text-danger tabular-nums">{x.counts.needs_outcome}</span> : null}
           </TabsTrigger>
           <TabsTrigger value="past">
-            Past <span className="text-fg-subtle tabular-nums">{d?.counts.past ?? ""}</span>
+            Past <span className="text-fg-subtle tabular-nums">{x?.counts.past ?? ""}</span>
           </TabsTrigger>
         </TabsList>
       </Tabs>
       <MeetingsToolbar state={state} update={update} reset={list.reset} hasFilters={list.hasFilters} options={options} team={team} />
       <div className="flex flex-col gap-4 px-4 py-4 md:px-6">
-        {state.view === "upcoming" && d?.next && state.page === 0 && !list.hasFilters ? <NextUpCard meeting={d.next} now={now} /> : null}
-        {d?.review_soon && state.prep !== "review" ? (
+        {state.view === "upcoming" && x?.next && state.page === 0 && !list.hasFilters ? <NextUpCard meeting={x.next} now={now} /> : null}
+        {x?.review_soon && state.prep !== "review" ? (
           <div className="flex flex-wrap items-center gap-2 rounded-lg border border-warning/40 bg-warning-soft px-3 py-2 text-sm">
             <CircleAlert aria-hidden className="size-4 shrink-0 text-warning" />
             <span className="flex-1 text-fg">
-              {d.review_soon} client {d.review_soon === 1 ? "meeting" : "meetings"} in the next 24 hours {d.review_soon === 1 ? "has" : "have"} no account or deal, so the brief and the credit have nowhere to go.
+              {x.review_soon} client {x.review_soon === 1 ? "meeting" : "meetings"} in the next 24 hours {x.review_soon === 1 ? "has" : "have"} no account or deal, so the brief and the credit have nowhere to go.
             </span>
             <Button size="sm" onClick={() => update({ view: "upcoming", prep: "review" })}>
               Review
             </Button>
           </div>
         ) : null}
-        {d?.needs_account_soon && state.hidden !== "needs_account" ? (
+        {x?.needs_account_soon && state.hidden !== "needs_account" ? (
           <div className="flex flex-wrap items-center gap-2 rounded-lg border border-warning/40 bg-warning-soft px-3 py-2 text-sm">
             <CircleAlert aria-hidden className="size-4 shrink-0 text-warning" />
             <span className="flex-1 text-fg">
-              {d.needs_account_soon} {d.needs_account_soon === 1 ? "meeting" : "meetings"} in the next 24 hours {d.needs_account_soon === 1 ? "has" : "have"} no account. Link what's a real sales meeting, so it gets a brief and counts.
+              {x.needs_account_soon} {x.needs_account_soon === 1 ? "meeting" : "meetings"} in the next 24 hours {x.needs_account_soon === 1 ? "has" : "have"} no account. Link what's a real sales meeting, so it gets a brief and counts.
             </span>
             <Button size="sm" onClick={() => update({ view: "upcoming", hidden: "needs_account" })}>
               Review
