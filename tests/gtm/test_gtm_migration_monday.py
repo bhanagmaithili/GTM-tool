@@ -351,7 +351,7 @@ async def test_who_gets_a_draft_and_who_doesnt(db_session):
     rep, ok, company = await _eligible(db_session, people=1)
     extras = {
         "dnc": {"do_not_contact": True}, "bounced": {"email_status": "bounced"}, "elsewhere": {"email_status": "elsewhere"}, "grade_c": {"email_grade": "C"}, "junior": {"title": "Consultant"}, "not_ready": {"prospect_status": "pending_review"}, "no_email": {"email": None},
-        "cooling": {"cooldown_until": (NOW + timedelta(days=9)).date()}, "warm": {"history_outcome": "replied_positive", "last_touched_at": NOW - timedelta(days=10)},
+        "cooling": {"cooldown_until": (datetime.utcnow() + timedelta(days=9)).date()}, "warm": {"history_outcome": "replied_positive", "last_touched_at": NOW - timedelta(days=10)},
     }  # fmt: skip
     others = {}
     for name, fields in extras.items():
