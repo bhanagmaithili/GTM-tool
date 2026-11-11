@@ -482,3 +482,20 @@ async def test_apollos_match_is_used_only_if_it_is_this_person(db_session):
     # The right person at a sister company: the identity is strong, so the email is written (flagged other-domain; see test_gtm_enrichment_identity).
     same = FakeApollo(PersonFacts(first_name="Rachelle", last_name="Johnston", email="rachelle@siemens-healthineers.com", linkedin_url="https://www.linkedin.com/in/rachelle", provider_id="ap-y"))
     assert sorted(await providers.apollo_fill(db_session, contact, {"email", "linkedin_url"}, NOW + timedelta(days=40), source=same)) == ["email", "linkedin_url"]
+
+
+async def test_the_settings_view_shows_the_apollo_fill_as_saved_and_a_save_that_leaves_it_out_keeps_it(db_session):
+    from gtm.modules.enrichment import api as enrichment_api
+    from gtm.platform.auth import Actor
+
+    admin = Actor(user_id=await make_user(db_session, role="admin"), email="a@beacon.li", name="A", role="admin")
+    await providers.save_settings(db_session, providers.DEFAULT_ORDER, 10, 1000, [], None, NOW, apollo_fill_on=True)
+    await providers.note_moltsets_error(db_session, "MoltSets: out of phone tokens", NOW)  # rewrites the same row's blocked map
+    await db_session.commit()
+    shown = await enrichment_api.get_enrichment_settings(db_session, admin)
+    assert shown.apollo_fill_on is True
+    change = enrichment_api.EnrichmentSettingsChange(order=shown.order, phone_token_floor=10, records_per_hour=1000, alert_emails=["john@beacon.li"])  # the fill left out
+    saved = await enrichment_api.put_enrichment_settings(change, db_session, admin)
+    assert saved.apollo_fill_on is True and saved.alert_emails == ["john@beacon.li"]
+    off = await enrichment_api.put_enrichment_settings(enrichment_api.EnrichmentSettingsChange(order=shown.order, phone_token_floor=10, records_per_hour=1000, apollo_fill_on=False), db_session, admin)
+    assert off.apollo_fill_on is False

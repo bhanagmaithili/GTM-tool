@@ -21,7 +21,8 @@ const ORDERS: { value: string; label: string }[] = [
 /** Which provider fills each contact field, what each has spent, and who hears when one fails (admins). MoltSets is the Studio agents. */
 export function ProviderSpendCard() {
   const queryClient = useQueryClient();
-  const settings = useGetEnrichmentSettings();
+  // A page left open must not show, or save, what was true when it loaded: someone else may have turned the Apollo fill on since.
+  const settings = useGetEnrichmentSettings({ query: { staleTime: 0, refetchInterval: 30_000, refetchOnWindowFocus: true } });
   const spend = useGetProviderSpend({ days: 30 });
   const [edits, setEdits] = useState<{ phone_token_floor?: string; records_per_hour?: string; alert_emails?: string; tokens_stale_hours?: string; phone_tokens_now?: string; apollo_fill_on?: boolean; order?: Record<string, string> }>({});
   const [busy, setBusy] = useState(false);
@@ -39,7 +40,8 @@ export function ProviderSpendCard() {
         phone_token_floor: Number(edits.phone_token_floor ?? view.phone_token_floor),
         records_per_hour: Number(edits.records_per_hour ?? view.records_per_hour),
         alert_emails: emails.split(/[,\s]+/).filter(Boolean),
-        apollo_fill_on: edits.apollo_fill_on ?? view.apollo_fill_on,
+        // Only when this person moved the switch: left out, the server keeps whatever it is now, so saving the alert emails can't flip it back.
+        apollo_fill_on: edits.apollo_fill_on,
         tokens_stale_hours: Number(edits.tokens_stale_hours ?? view.tokens_stale_hours),
         phone_tokens_now: edits.phone_tokens_now === undefined || edits.phone_tokens_now === "" ? null : Number(edits.phone_tokens_now),
       });

@@ -1,0 +1,66 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { EnrichmentSettings } from "@/shared/api/generated/model";
+import { ProviderSpendCard } from "./ProviderSpendCard";
+
+const api = vi.hoisted(() => ({ data: null as unknown, put: vi.fn(), options: [] as unknown[] }));
+
+vi.mock("@tanstack/react-query", async (load) => ({ ...(await load<object>()), useQueryClient: () => ({ setQueryData: vi.fn(), fetchQuery: vi.fn() }) }));
+vi.mock("@/shared/api/generated/enrichment/enrichment", () => ({
+  useGetEnrichmentSettings: (options: unknown) => {
+    api.options.push(options);
+    return { data: api.data, isLoading: false };
+  },
+  useGetProviderSpend: () => ({ data: { days: 30, rows: [], totals: {} }, isLoading: false }),
+  putEnrichmentSettings: api.put,
+  getEnrichmentSettings: vi.fn(),
+  getGetEnrichmentSettingsQueryKey: () => ["enrichment-settings"],
+}));
+
+const view = (fields: Partial<EnrichmentSettings> = {}): EnrichmentSettings => ({
+  order: { phone: ["moltsets", "apollo"], email: ["moltsets", "apollo"], linkedin_url: ["moltsets", "apollo"] }, phone_token_floor: 10, records_per_hour: 1000, alert_emails: [],
+  phone_tokens_left: 92, phone_tokens_last: 92, phone_tokens_at: null, phone_tokens_source: "studio", phone_tokens_set_by: null, phone_tokens_stale: false, tokens_stale_hours: 24,
+  apollo_fill_on: true, records_last_hour: 0, serving: { phone: true, email: true, linkedin_url: true }, ...fields,
+});
+
+describe("Contact data providers card", () => {
+  beforeEach(() => {
+    api.put.mockReset();
+    api.options.length = 0;
+  });
+
+  it("shows the Apollo fill as the server says it is", () => {
+    api.data = view({ apollo_fill_on: true });
+    render(<ProviderSpendCard />);
+    expect(screen.getByRole("switch", { name: "Apollo fills after Studio runs" }).getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("keeps its data fresh: no stale time, a refresh every 30 seconds and when the window is focused", () => {
+    api.data = view();
+    render(<ProviderSpendCard />);
+    expect(api.options[0]).toEqual({ query: { staleTime: 0, refetchInterval: 30_000, refetchOnWindowFocus: true } });
+  });
+
+  it("saving something else never sends the Apollo switch, so it can't turn it back off", async () => {
+    api.data = view({ apollo_fill_on: false });
+    api.put.mockResolvedValue(view());
+    render(<ProviderSpendCard />);
+    fireEvent.change(screen.getByLabelText(/Also tell, when a provider fails/), { target: { value: "john@beacon.li" } });
+    fireEvent.click(screen.getByRole("button", { name: /Save/ }));
+    await waitFor(() => expect(api.put).toHaveBeenCalled());
+    const sent = api.put.mock.calls[0][0] as Record<string, unknown>;
+    expect(sent.alert_emails).toEqual(["john@beacon.li"]);
+    expect("apollo_fill_on" in sent && sent.apollo_fill_on !== undefined).toBe(false);
+  });
+
+  it("sends the Apollo switch when this person moved it", async () => {
+    api.data = view({ apollo_fill_on: false });
+    api.put.mockResolvedValue(view({ apollo_fill_on: true }));
+    render(<ProviderSpendCard />);
+    fireEvent.click(screen.getByRole("switch", { name: "Apollo fills after Studio runs" }));
+    fireEvent.click(screen.getByRole("button", { name: /Save/ }));
+    await waitFor(() => expect(api.put).toHaveBeenCalled());
+    expect((api.put.mock.calls[0][0] as Record<string, unknown>).apollo_fill_on).toBe(true);
+  });
+});
