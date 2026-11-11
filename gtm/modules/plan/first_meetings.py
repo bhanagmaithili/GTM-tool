@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import uuid
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -23,6 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.meetings.work import hidden_ids
 from gtm.modules.plan.calendar import add_business_days, add_months
 from gtm.modules.plan.models import QualificationRecord
+from gtm.modules.plan.quotas import Quotas
 from gtm.modules.plan.schemas import FirstMeeting, PlanRecord, PlanSettings, QualificationRead
 from gtm.modules.mailboxes import privacy
 from gtm.platform.identity import UserRecord
@@ -39,7 +40,7 @@ DEALS = workspace.table(
     column("sdr_id", UUID), column("is_marketing_lead", Boolean), column("deleted_at", DateTime),
 )  # fmt: skip
 COMPANIES = table(
-    "companies", column("id", UUID), column("name", String), column("assigned_to_id", UUID), column("sdr_id", UUID), column("motion", String),
+    "companies", column("id", UUID), column("name", String), column("assigned_to_id", UUID), column("sdr_id", UUID), column("motion", String), column("icp_motion", String),
     column("deleted_at", DateTime),
 )  # fmt: skip
 STAGE_HISTORY = table("deal_stage_history", column("deal_id", UUID), column("to_stage", String), column("changed_at", DateTime))
@@ -54,6 +55,7 @@ class Context:
     settings: PlanSettings
     tz: ZoneInfo
     today: date
+    quotas: Quotas = field(default_factory=Quotas)
 
 
 def local_day(moment: datetime, tz: ZoneInfo) -> date:

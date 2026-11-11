@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.analytics.window import analytics_settings, midnight, zone
 from gtm.modules.plan import activity as activity_counts
-from gtm.modules.plan import ae, rules, sdr
+from gtm.modules.plan import ae, quotas, rules, sdr
 from gtm.modules.plan.calendar import fiscal_year_of, month_of, quarter_of
 from gtm.modules.plan.first_meetings import Context
 from gtm.modules.plan.first_meetings import load as load_first_meetings
@@ -28,16 +28,19 @@ async def context(session: AsyncSession, day: date | None = None) -> tuple[Conte
     floor = await rules.first_effective(session) or fiscal_year_of(on, settings.fiscal_year_start_month).start
     # A year back covers the re-earn window for meetings early in the plan.
     since = midnight(min(floor, fiscal_year_of(on, settings.fiscal_year_start_month).start) - timedelta(days=365), tz)
-    return Context(settings=settings, tz=tz, today=today), since
+    return Context(settings=settings, tz=tz, today=today, quotas=await quotas.load(session)), since
 
 
-async def scorecards(session: AsyncSession, people: list[PlanPersonRecord], day: date | None = None) -> tuple[list[Scorecard], list[FirstMeeting], Context]:
+async def scorecards(session: AsyncSession, people: list[PlanPersonRecord], day: date | None = None,
+                     period: str = "month") -> tuple[list[Scorecard], list[FirstMeeting], Context]:  # fmt: skip
     ctx, since = await context(session, day)
     on = day or ctx.today
     floor = await rules.first_effective(session)
     meetings = [m for m in await load_first_meetings(session, ctx, since) if floor is None or m.at.date() >= floor]
     month = month_of(on)
-    month_lo, month_hi = midnight(month.start, ctx.tz), midnight(month.end + timedelta(days=1), ctx.tz)
+    _, quarter = quarter_of(on, ctx.settings.fiscal_year_start_month)
+    span = quarter if period == "quarter" else month
+    month_lo, month_hi = midnight(span.start, ctx.tz), midnight(span.end + timedelta(days=1), ctx.tz)
     users = {u.id: u for u in (await session.scalars(select(UserRecord).where(UserRecord.id.in_([p.user_id for p in people])))).all()}
     cards: list[Scorecard] = []
     sdrs = [p for p in people if p.plan_role == "sdr"]
@@ -48,17 +51,19 @@ async def scorecards(session: AsyncSession, people: list[PlanPersonRecord], day:
         won = await ae.won_deals(session, ctx.settings, year)
         open_by, new_by = await ae.pipeline(session, ctx.settings, month_lo, month_hi)
         held = await ae.follow_ups(session, ctx.settings, month_lo, month_hi)
+        roi_recorded = await ae.roi_ever_recorded(session)
     for person in people:
         user = users.get(person.user_id)
         if user is None:
             continue
         ref = PersonRef(id=user.id, name=user.name or user.email)
         if person.plan_role == "sdr" and counts is not None:
-            cards.append(Scorecard(person=ref, plan_role="sdr", sdr=sdr.card(ctx, user.id, person.starts_on, on, meetings, counts), ae=None))
+            cards.append(Scorecard(person=ref, plan_role="sdr", start_date_needed=person.starts_on is None, ae=None,
+                                   sdr=sdr.card(ctx, user.id, person.starts_on, on, meetings, counts, period)))  # fmt: skip
         elif person.plan_role == "ae":
-            cards.append(Scorecard(person=ref, plan_role="ae", sdr=None, ae=ae.card(
+            cards.append(Scorecard(person=ref, plan_role="ae", sdr=None, start_date_needed=person.starts_on is None, ae=ae.card(
                 ctx, user.id, person.starts_on, on, meetings, won.get(user.id, []), open_by.get(user.id, 0.0), new_by.get(user.id, 0.0),
-                held.get(user.id, (0, 0, 0)))))  # fmt: skip
+                held.get(user.id, ae.Held()), "quarter" if period == "quarter" else "month", roi_recorded)))  # fmt: skip
     return cards, meetings, ctx
 
 
@@ -73,21 +78,27 @@ async def waiting_on(session: AsyncSession, user_id: uuid.UUID) -> list[FirstMee
             if m.status == "waiting" and m.ae is not None and m.ae.id == user_id and (floor is None or m.at.date() >= floor)]  # fmt: skip
 
 
-async def for_person(session: AsyncSession, user_id: uuid.UUID, day: date | None = None) -> Scorecard:
+async def for_person(session: AsyncSession, user_id: uuid.UUID, day: date | None = None, period: str | None = None) -> Scorecard:
     person = await session.get(PlanPersonRecord, user_id)
     if person is None or not person.active:
         user = await session.get(UserRecord, user_id)
         name = (user.name or user.email) if user else "Teammate"
         return Scorecard(person=PersonRef(id=user_id, name=name), plan_role=None, sdr=None, ae=None)
-    cards, _, _ = await scorecards(session, [person], day)
+    cards, _, _ = await scorecards(session, [person], day, period or "month")
     return cards[0] if cards else Scorecard(person=PersonRef(id=user_id, name="Teammate"), plan_role=None, sdr=None, ae=None)
 
 
-async def team(session: AsyncSession, day: date | None = None) -> TeamPlan:
+async def team(session: AsyncSession, day: date | None = None, period: str = "month") -> TeamPlan:
     people = list((await rules.measured(session)).values())
-    cards, meetings, ctx = await scorecards(session, people, day)
+    cards, meetings, ctx = await scorecards(session, people, day, period)
     on = day or ctx.today
     order = {"sdr": 0, "ae": 1}
     cards.sort(key=lambda c: (order.get(c.plan_role or "", 2), c.person.name.lower()))
     _, quarter = quarter_of(on, ctx.settings.fiscal_year_start_month)
-    return TeamPlan(month_label=month_of(on).label, quarter_label=quarter.label, cards=cards, waiting=[m for m in meetings if m.status == "waiting"])
+    return TeamPlan(period="quarter" if period == "quarter" else "month", month_label=month_of(on).label, quarter_label=quarter.label, cards=cards, waiting=[m for m in meetings if m.status == "waiting"])
+
+
+async def default_period(session: AsyncSession, user_id: uuid.UUID) -> str:
+    """What a scorecard opens on: an AE's quarter, an SDR's month."""
+    person = await session.get(PlanPersonRecord, user_id)
+    return "quarter" if person is not None and person.active and person.plan_role == "ae" else "month"
