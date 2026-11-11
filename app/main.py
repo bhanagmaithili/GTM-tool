@@ -1,5 +1,6 @@
 import logging
 import os
+import time
 import uuid
 from contextlib import asynccontextmanager
 
@@ -161,6 +162,23 @@ async def request_id_middleware(request: Request, call_next):
     return response
 
 
+# ── How long each request took ────────────────────────────────────────────────
+# One line per request: method, route template (never the real path or query string, so no ids or search text), status and milliseconds.
+@app.middleware("http")
+async def request_timing_middleware(request: Request, call_next):
+    started = time.perf_counter()
+    status = 500
+    try:
+        response = await call_next(request)
+        status = response.status_code
+        return response
+    finally:
+        route = request.scope.get("route")
+        template = getattr(route, "path", None)  # as the route declares it, e.g. /accounts/{account_id}; the /api/v2 prefix is added outside it
+        if template and template != "/metrics":
+            logger.info("request %s %s %s %.0fms", request.method, template, status, (time.perf_counter() - started) * 1000)
+
+
 # ── Who's asking, for the AI usage log ────────────────────────────────────────
 # Claude calls made while serving a signed-in request are credited to that
 # person in Settings → AI usage (app/clients/ai_audit.py). Only the token's
@@ -214,7 +232,8 @@ if settings.ENABLE_METRICS:
     try:
         from prometheus_fastapi_instrumentator import Instrumentator
 
-        Instrumentator().instrument(app).expose(app, endpoint="/metrics")
+        # Per-route latency in buckets fine enough to time a page from the metrics (the default 0.1/0.5/1 can't tell 2 s from 6 s).
+        Instrumentator().instrument(app, latency_lowr_buckets=(0.25, 0.5, 1, 2, 5, 10)).expose(app, endpoint="/metrics")
         logger.info("Prometheus metrics exposed at /metrics")
     except ImportError:
         logger.warning(
