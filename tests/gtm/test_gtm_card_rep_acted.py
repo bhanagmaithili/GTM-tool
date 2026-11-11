@@ -1,14 +1,17 @@
 """A Deal cycle card clears itself once the rep has acted on its deal (Rakesh, 11 Nov 2026): one rule for every rep, SQL only, never reopening."""
 from __future__ import annotations
 
+import json
 import uuid
 from datetime import timedelta
+
+from sqlalchemy import text
 
 from gtm.modules.dealcycle import drafts, rep_acted, store, views
 from gtm.modules.dealcycle.models import DealDraftRecord, ReminderRecord
 from gtm.modules.dealcycle.vocabulary import DRAFT, ITEM_DRAFT
 from tests.gtm.factories import add_activity, make_user
-from tests.gtm.test_gtm_deal_cycle import NOW, scene
+from tests.gtm.test_gtm_deal_cycle import NOW, meeting, scene
 
 
 async def _card(session, deal, sender, *, to=("dana@buyer.example",), thread=None, status=DRAFT) -> DealDraftRecord:
@@ -227,3 +230,42 @@ async def test_auto_notices_filed_as_activity_never_count_as_the_rep_working(db_
     assert await _state(db_session, row) == DRAFT
     await _sent(db_session, deal, ae, NOW + timedelta(hours=6))  # a real email still clears it
     assert await rep_acted.run(db_session, NOW + timedelta(days=1)) == 1
+
+
+async def _nudge(session, deal, sender, meeting_id, key):
+    row = await _card(session, deal, sender)
+    row.prompt_key, row.meeting_id = key, meeting_id
+    await session.commit()
+    return row
+
+
+async def test_an_accepted_invite_clears_the_day_before_not_accepted_nudge_but_not_other_cards(db_session):
+    """12 Nov 2026 (Rakesh): a prospect accepting the invite settles the nudge that asks them to; follow-ups, declines and reactions never do."""
+    ae, _, _, deal = await scene(db_session)
+    meeting_id = await meeting(db_session, deal, attendees=[{"email": "dana@acme.example", "name": "Dana Lee", "response": "needsAction"}])
+    ask = await _nudge(db_session, deal, ae.user_id, meeting_id, "deal.followup_not_accepted")
+    other = await _nudge(db_session, deal, ae.user_id, meeting_id, "deal.followup_accepted")
+    assert await rep_acted.run(db_session, NOW + timedelta(days=1)) == 0
+    later = NOW + timedelta(hours=6)
+    await db_session.execute(text("UPDATE meetings SET updated_at = :at, attendees = CAST(:a AS jsonb) WHERE id = :id"), {"at": later, "id": meeting_id, "a": json.dumps([{"email": "dana@acme.example", "name": "Dana Lee", "response": "declined"}])})
+    await db_session.commit()
+    assert await rep_acted.run(db_session, NOW + timedelta(days=1)) == 0  # declined
+    await db_session.execute(text("UPDATE meetings SET attendees = CAST(:a AS jsonb) WHERE id = :id"), {"id": meeting_id, "a": json.dumps([{"email": "dana@acme.example", "name": "Dana Lee", "response": "accepted"}])})
+    await db_session.commit()
+    assert await rep_acted.run(db_session, NOW + timedelta(days=1)) == 1
+    await db_session.refresh(ask)
+    assert ask.resolved_reason == f"Invite accepted by Dana on {later.day} {later:%b}"
+    assert await _state(db_session, other) == DRAFT
+
+
+async def test_an_accepted_notice_email_clears_the_nudge_only_from_the_prospect_after_the_card(db_session):
+    ae, _, _, deal = await scene(db_session)
+    meeting_id = await meeting(db_session, deal)
+    ask = await _nudge(db_session, deal, ae.user_id, meeting_id, "deal.followup_not_accepted")
+    await add_activity(db_session, deal_id=deal.id, type="email", source="personal_email_sync", email_from="ada@beacon.li", email_to="dana@acme.example", email_subject="Accepted: Intro", created_by_id=ae.user_id, created_at=NOW + timedelta(hours=1))  # ours
+    await add_activity(db_session, deal_id=deal.id, type="email", source="personal_email_sync", email_from="dana@acme.example", email_to="ada@beacon.li", email_subject="Declined: Intro", created_by_id=ae.user_id, created_at=NOW + timedelta(hours=2))
+    assert await rep_acted.run(db_session, NOW + timedelta(days=1)) == 0
+    await add_activity(db_session, deal_id=deal.id, type="email", source="personal_email_sync", email_from="dana@acme.example", email_to="ada@beacon.li", email_subject="Accepted: Intro", created_by_id=ae.user_id, created_at=NOW + timedelta(hours=3))
+    assert await rep_acted.run(db_session, NOW + timedelta(days=1)) == 1
+    await db_session.refresh(ask)
+    assert ask.resolved_reason.startswith("Invite accepted by ")

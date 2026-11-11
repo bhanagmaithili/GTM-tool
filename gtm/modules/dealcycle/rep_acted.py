@@ -45,6 +45,7 @@ _WORKED_FIELD = re.compile(r"next step|close date|closing date|expected close|am
 # Mail the rep's inbox filed that is a notice, not the rep writing to someone: a Gmail emoji reaction ("X reacted via Gmail"), calendar replies, out of office, bounces, recorder notices.
 _NOTICE_TEXT = re.compile(r"\breacted (?:to your message )?via gmail\b|\bhas (?:accepted|declined|tentatively accepted) this invitation\b|\bautomatic reply\b|\bdelivery status notification\b", re.IGNORECASE)
 _NOTICE_SUBJECT = ("accepted:", "declined:", "tentatively accepted:", "canceled:", "cancelled:", "invitation:", "updated invitation:", "automatic reply:", "out of office", "undeliverable:", "delivery status notification", "failure notice", "reacted via gmail", "meeting notes", "notes:", "we couldn't record your meeting", "we could not record your meeting", "unable to record", "your action items from")
+NOT_ACCEPTED_KEY = "deal.followup_not_accepted"  # the day-before nudge that exists to get the invite accepted; the other follow-up (accepted) and every document do not clear on an acceptance
 _a = emails.activities
 
 
@@ -83,9 +84,10 @@ async def _facts(session: AsyncSession, deal: DealRecord, since: datetime, team_
     rows = (await session.execute(select(_a).where(_a.c.deal_id == deal.id, _a.c.created_at > since - BEFORE, _a.c.type.in_(("email", "call", "note", "meeting", "field_change"))).order_by(_a.c.created_at))).all()
     held = (await session.execute(select(meetings.c.id, meetings.c.ends_at, meetings.c.title, meetings.c.owner_user_id).where(meetings.c.deal_id == deal.id, meetings.c.status == "completed", meetings.c.is_internal.is_not(True), meetings.c.ends_at > since).order_by(meetings.c.ends_at))).all()
     moves = (await session.scalars(select(StageHistoryRecord).where(StageHistoryRecord.deal_id == deal.id, StageHistoryRecord.changed_at > since, StageHistoryRecord.changed_by_id.in_(team)).order_by(StageHistoryRecord.changed_at))).all() if team else []
+    invites = {row.id: row for row in (await session.execute(select(meetings.c.id, meetings.c.attendees, meetings.c.status, meetings.c.updated_at).where(meetings.c.deal_id == deal.id))).all()}
     ids = {row.created_by_id for row in rows if row.created_by_id} | {move.changed_by_id for move in moves if move.changed_by_id} | team
     names = dict((await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_(ids)))).tuples().all()) if ids else {}
-    return {"team": team, "contacts": contacts, "by_email": {(row.email or "").lower(): row.first_name for row in contacts if row.email}, "rows": rows, "held": held, "moves": moves, "names": names}
+    return {"team": team, "contacts": contacts, "by_email": {(row.email or "").lower(): row.first_name for row in contacts if row.email}, "rows": rows, "held": held, "moves": moves, "names": names, "invites": invites}
 
 
 def _emailed(facts: dict[str, Any], card: Any, row: Any, mine: set[str]) -> str | None:
@@ -120,10 +122,20 @@ def _decide(deal: DealRecord, card: Any, facts: dict[str, Any], is_draft: bool, 
             other = build(OTHER, at, activity_id, sentence, True)
 
     mine = {address.lower() for address in (card.to_emails or [])} if is_draft else set()
+    nudge = is_draft and card.prompt_key == NOT_ACCEPTED_KEY and card.meeting_id is not None  # asks them to accept the invite
+    invite = facts["invites"].get(card.meeting_id) if nudge else None
+    if invite is not None and (invite.status or "") != "cancelled" and invite.updated_at is not None and invite.updated_at > made:
+        for person in invite.attendees if isinstance(invite.attendees, list) else []:
+            if isinstance(person, dict) and person.get("response") == "accepted" and person.get("email") and not is_ours(str(person["email"])):
+                consider("invite", invite.updated_at, None, f"Invite accepted by {_first(person.get('name'), 'the prospect')} on {_day(invite.updated_at)}")
+                break
     rows = facts["rows"]
     for row in rows:
         kind = (row.type or "").lower()
         who = _first(facts["names"].get(row.created_by_id), "Someone")
+        if kind == "email" and nudge and (row.email_subject or "").strip().lower().startswith("accepted:") and row.created_at > made and not is_ours(row.email_from or "") and (row.email_from or "").strip():
+            consider("invite", row.created_at, row.id, f"Invite accepted by {facts['by_email'].get(next(iter(addresses(row.email_from)), ''), None) or 'the prospect'} on {_day(row.created_at)}")
+            continue
         if kind == "email":
             if email_side(row) != "rep" or _notice(row):
                 continue
