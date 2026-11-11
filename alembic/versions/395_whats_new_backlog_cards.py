@@ -1,6 +1,6 @@
 """What's new: the Account Backlog cards open and close, and the page scrolls (11 Nov).
 
-Revision ID: 393
+Revision ID: 395
 Revises: 390
 Create Date: 2026-11-11
 
@@ -13,7 +13,7 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "393"
+revision = "395"
 down_revision = "390"
 branch_labels = None
 depends_on = None
