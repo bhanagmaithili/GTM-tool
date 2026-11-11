@@ -16,7 +16,7 @@ from gtm.integrations.google_workspace import GoogleError
 from gtm.integrations.mermaid_cli import MermaidError
 from gtm.modules.accounts.models import AccountRecord
 from gtm.integrations.gmail import build_raw, plain_links
-from gtm.modules.dealcycle import tell, calendar, contract, documents, drafts, guards, intake, meetings, mermaid, momentum, payload, replies, store, views, zones
+from gtm.modules.dealcycle import tell, calendar, contract, documents, drafts, files, guards, intake, meetings, mermaid, momentum, payload, replies, store, views, zones
 from gtm.modules.dealcycle.models import CommitmentRecord, DealDocumentRecord, DealStateRecord, MeetingStateRecord
 from gtm.modules.dealcycle.vocabulary import BOOKED, DRAFT, ENDED, INVITE, LOST, NEEDS_PRICING, REPLY, SINGLE_SLOT, WATCH
 from gtm.modules.notifications import delivery
@@ -753,7 +753,7 @@ def test_an_email_never_shows_markdown_links_or_lists_a_link_twice():
     sent = email.message_from_bytes(base64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4)), policy=email.policy.default)
     assert sent.get_body(preferencelist=("plain",)).get_content().strip() == "See video (https://x.example/v)"
     row = SimpleNamespace(body="See [video](https://x.example/v)", attachments=[{"name": "video", "url": "https://x.example/v"}, {"name": "deck", "url": "https://x.example/d"}])
-    assert drafts._with_attachments(row) == "See [video](https://x.example/v)\n\n- [deck](https://x.example/d)"
+    assert files.with_links(row) == "See [video](https://x.example/v)\n\n- [deck](https://x.example/d)"
 
 
 def _sent(raw):
