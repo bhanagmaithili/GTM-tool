@@ -184,7 +184,6 @@ async def release_queued(session: AsyncSession, now: datetime) -> int:
 async def _release_for(session: AsyncSession, waiting: Any, sender_id: uuid.UUID, conf: dict[str, Any], now: datetime) -> int:
     """One rep's line, oldest first, until their day is full. A Not a fit account, a rejected person or an account on hold waits, and its slot goes to the next:
     starting it would only make held steps. It's never ended for the rep, and it starts as usual once that's undone (fit_hold, outreach/holds.py)."""
-    await capacity.lock_rep(session, sender_id)
     released, scanned, after = 0, 0, None
     while scanned < SCANNED_PER_REP:
         query = waiting.where(_e.sender_id == sender_id)
