@@ -144,7 +144,7 @@ async def build(session: AsyncSession, actor: Actor, rep_id: uuid.UUID | None, t
     needs_someone = or_(_d.status.in_(OPEN_DRAFT), and_(_d.status == "failed", _d.bounced_at.is_(None), RunRecord.status == "attention"))
     # An answer to a reply waits here whatever's become of the campaign.
     # Nothing for someone on a deleted or merged account shows (accounts.gone): it's held, and isn't anyone's work.
-    live = _e.contact_id.not_in(gone.people())
+    live = gone.not_gone(_e.contact_id)
     rows = (await session.execute(_select().where(_e.sender_id == rep, workspace.mine(_e.workspace), live, or_(_e.status == "active", _d.channel.in_(REPLY_CHANNELS)), SequenceRecord.reviewed.is_(True), needs_someone).order_by(func.coalesce(RunRecord.due_at, _d.created_at)))).all()
     sent = (await session.execute(_select().where(_e.sender_id == rep, workspace.mine(_e.workspace), live, SequenceRecord.reviewed.is_(True), or_(_d.status == "sent", _d.bounced_at.is_not(None)), _d.sent_at >= start).order_by(_d.sent_at.desc()))).all()
     totals = await _totals(session, [*rows, *sent])

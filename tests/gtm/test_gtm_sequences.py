@@ -603,3 +603,15 @@ async def test_an_admin_sending_as_the_sdr_isnt_stopped_by_that_sdrs_own_recent_
     assert refused["enrolled"] == 0
     enrolled = (await api.post(f"/api/v2/sequences/{sequence_id}/enroll", json={"prospect_ids": [str(prospect)]}, headers=admin)).json()
     assert enrolled["enrolled"] == 1
+
+
+async def test_people_on_a_merged_or_deleted_account_stay_out_of_the_people_tab_and_its_counts(api, db_session):
+    rep_id = await make_user(db_session, role="sdr", name="Gone Rep")
+    rep = bearer(token_for(rep_id, "sdr"))
+    sequence_id = await live(api, rep, [CALL, EMAIL])
+    here = await make_prospect(db_session, await make_account(db_session, name="Still Here"), first_name="Hana", sdr_id=rep_id)
+    winner = await make_account(db_session, name="Winner")
+    merged = await make_prospect(db_session, await make_account(db_session, name="Merged Away", merged_into_id=winner), first_name="Mo", sdr_id=rep_id)
+    await api.post(f"/api/v2/sequences/{sequence_id}/enroll", json={"prospect_ids": [str(here), str(merged)]}, headers=rep)
+    people = (await api.get(f"/api/v2/sequences/{sequence_id}/people", headers=rep)).json()
+    assert [row["prospect"]["id"] for row in people["items"]] == [str(here)] and people["counts"]["active"] == 1

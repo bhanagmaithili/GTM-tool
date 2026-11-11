@@ -29,7 +29,7 @@ async def for_rep(session: AsyncSession, rep: uuid.UUID, now: datetime) -> list[
     """The rep's running campaigns at accounts that must not be sent to, one view per account, the most people first."""
     rows = (await session.execute(
         select(_e.id, _e.contact_id, ProspectRecord.company_id).join(ProspectRecord, ProspectRecord.id == _e.contact_id).join(SequenceRecord, SequenceRecord.id == _e.sequence_id)
-        .where(_e.sender_id == rep, _e.status == "active", workspace.mine(_e.workspace), SequenceRecord.reviewed.is_(True), ProspectRecord.company_id.is_not(None), _e.contact_id.not_in(gone.people()))
+        .where(_e.sender_id == rep, _e.status == "active", workspace.mine(_e.workspace), SequenceRecord.reviewed.is_(True), ProspectRecord.company_id.is_not(None), gone.not_gone(_e.contact_id))
     )).all()  # fmt: skip
     if not rows:
         return []

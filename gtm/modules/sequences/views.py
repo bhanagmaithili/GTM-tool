@@ -175,7 +175,7 @@ def whose(actor: Actor, *, mine: bool = False, ae: list[uuid.UUID] | None = None
 async def people(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, status: str | None, q: str | None, who: list[Any] | None = None, missing: str | None = None) -> PeoplePage:
     sequence = await get(session, actor, sequence_id)
     base = select(EnrollmentRecord, ProspectRecord, AccountRecord).join(ProspectRecord, ProspectRecord.id == EnrollmentRecord.contact_id) \
-        .outerjoin(AccountRecord, AccountRecord.id == ProspectRecord.company_id).where(EnrollmentRecord.sequence_id == sequence.id, EnrollmentRecord.contact_id.not_in(gone.people()), *(who or ()))  # fmt: skip
+        .outerjoin(AccountRecord, AccountRecord.id == ProspectRecord.company_id).where(EnrollmentRecord.sequence_id == sequence.id, gone.not_gone(EnrollmentRecord.contact_id), *(who or ()))  # fmt: skip
     if status:
         base = base.where(EnrollmentRecord.status == status)
     if missing in ("phone", "linkedin"):  # the People tab's "missing a phone / LinkedIn" strip: the same blank rule as its counts
@@ -210,7 +210,7 @@ async def people(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, st
 
 
 async def _tally(session: AsyncSession, sequence_id: uuid.UUID, who: list[Any] | None = None) -> dict[str, int]:
-    query = select(EnrollmentRecord.status, func.count()).where(EnrollmentRecord.sequence_id == sequence_id, EnrollmentRecord.contact_id.not_in(gone.people()))
+    query = select(EnrollmentRecord.status, func.count()).where(EnrollmentRecord.sequence_id == sequence_id, gone.not_gone(EnrollmentRecord.contact_id))
     if who:
         query = query.join(ProspectRecord, ProspectRecord.id == EnrollmentRecord.contact_id).where(*who)
     return dict((await session.execute(query.group_by(EnrollmentRecord.status))).all())

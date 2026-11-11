@@ -46,7 +46,7 @@ def lacking(which: str):
 
 
 def _in_play(sequence_id: uuid.UUID):
-    return and_(EnrollmentRecord.sequence_id == sequence_id, EnrollmentRecord.status.in_(OPEN_ENROLLMENT), EnrollmentRecord.contact_id.not_in(gone.people()), _p.do_not_contact.is_not(True), _p.prospect_status != "rejected")
+    return and_(EnrollmentRecord.sequence_id == sequence_id, EnrollmentRecord.status.in_(OPEN_ENROLLMENT), gone.not_gone(EnrollmentRecord.contact_id), _p.do_not_contact.is_not(True), _p.prospect_status != "rejected")
 
 
 async def _sequence(session: AsyncSession, sequence_id: uuid.UUID) -> None:
