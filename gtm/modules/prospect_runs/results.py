@@ -49,6 +49,8 @@ class Tally:
 
 # Studio says why it came back with no address; "unknown" would lose that.
 NO_EMAIL_REASONS = frozenset({"not_found", "cut_off", "unsupported_linkedin", "lookup_skip"})
+# email_status is 12 characters wide: a reason longer than that is stored under its short name (11 Nov: "unsupported_linkedin" lost a whole Seyfor result to a failed INSERT).
+STORED_AS = {"unsupported_linkedin": "bad_li_link"}
 
 
 def _text(value: Any) -> str | None:
@@ -222,7 +224,7 @@ async def _write_person(session: AsyncSession, fields: _Fields, item: dict[str, 
                 contact.email_status = "valid" if grade in SENDABLE_GRADES else "unknown"
                 contact.email_verified = grade in SENDABLE_GRADES
     elif not contact.email and _text(item.get("email_status")) in NO_EMAIL_REASONS:
-        contact.email_status = _text(item.get("email_status"))
+        contact.email_status = STORED_AS.get(_text(item.get("email_status")) or "", _text(item.get("email_status")))
     phone = _text(item.get("phone"))
     if phone and fields.take("phone", phone):
         contact.phone_type, contact.phone_source = _one_of(item.get("phone_type"), PHONE_TYPES), _text(item.get("phone_source"))

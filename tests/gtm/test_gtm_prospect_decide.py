@@ -74,3 +74,14 @@ async def test_why_there_is_no_email_is_kept_and_a_found_one_replaces_it(db_sess
     assert contact.email_status == "not_found"
     await results._write_person(db_session, fields, {"email": "ana@hooli.example", "email_grade": "A"})
     assert contact.email == "ana@hooli.example" and contact.email_status == "valid"
+
+
+async def test_every_reason_for_no_email_fits_the_12_character_column_and_is_still_read_back(db_session):
+    account = await make_account(db_session, name="Seyfor", domain="seyfor.example")
+    prospect = await make_prospect(db_session, account, email=None)
+    contact = await db_session.get(ProspectRecord, prospect)
+    fields = results._Fields(contact, uuid.uuid4(), datetime(2026, 11, 1))
+    for reason in sorted(results.NO_EMAIL_REASONS):
+        await results._write_person(db_session, fields, {"email_status": reason})
+        await db_session.flush()  # the INSERT/UPDATE that failed with value too long for varchar(12)
+        assert len(contact.email_status) <= 12 and contact.email_status == results.STORED_AS.get(reason, reason)
