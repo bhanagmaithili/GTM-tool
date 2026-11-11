@@ -6,6 +6,9 @@ import { Button, Dialog, Field, Input, Textarea, toast } from "@/shared/ui";
 
 export type SetAside = "ignore" | "snooze";
 
+/** The quick reasons to ignore a nudge; "Other" needs words. Ignored nudges are listed for the rep and for admins, so the reason is read. */
+export const IGNORE_REASONS = ["Already handled outside the CRM", "Not relevant", "Deal is dead", "Wrong owner", "Other"] as const;
+
 const pad = (value: number) => String(value).padStart(2, "0");
 
 /** Tomorrow's date as the date box wants it, in the rep's own day. */
@@ -22,16 +25,18 @@ function morningOf(day: string): string {
 
 /** Ignore (a reason, required: the card leaves for good) or Snooze (a day, and a remark if they want one: it comes back then). */
 export function SetAsideDialog({ cardId, isDoc, kind, onClose, onDone }: { cardId: string; isDoc: boolean; kind: SetAside; onClose: () => void; onDone: () => void }) {
+  const [choice, setChoice] = useState<string>("");
   const [reason, setReason] = useState("");
   const [until, setUntil] = useState("");
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
   const ignoring = kind === "ignore";
-  const ready = ignoring ? Boolean(reason.trim()) : Boolean(until);
+  const ready = ignoring ? Boolean(choice) && (choice !== "Other" || Boolean(reason.trim())) : Boolean(until);
+  const said = choice === "Other" ? reason.trim() : [choice, reason.trim()].filter(Boolean).join(": ");
   const save = async () => {
     setSaving(true);
     try {
-      if (ignoring) await (isDoc ? ignoreDealDocument : ignoreDealDraft)(cardId, { reason: reason.trim() });
+      if (ignoring) await (isDoc ? ignoreDealDocument : ignoreDealDraft)(cardId, { reason: said });
       else await (isDoc ? snoozeDealDocument : snoozeDealDraft)(cardId, { until: morningOf(until), note: note.trim() || null });
       toast.success(ignoring ? "Ignored" : "Snoozed. It comes back on that day.");
       onDone();
@@ -59,9 +64,21 @@ export function SetAsideDialog({ cardId, isDoc, kind, onClose, onDone }: { cardI
       }
     >
       {ignoring ? (
-        <Field label="Why are you ignoring it?">
-          <Textarea rows={3} value={reason} onChange={(event) => setReason(event.target.value)} />
-        </Field>
+        <div className="flex flex-col gap-3">
+          <Field label="Why are you ignoring it?">
+            <div role="radiogroup" aria-label="Why are you ignoring it?" className="flex flex-col gap-1.5">
+              {IGNORE_REASONS.map((option) => (
+                <label key={option} className="flex items-center gap-2 text-sm text-fg">
+                  <input type="radio" name="ignore-reason" checked={choice === option} onChange={() => setChoice(option)} />
+                  {option}
+                </label>
+              ))}
+            </div>
+          </Field>
+          <Field label={choice === "Other" ? "Say why" : "Anything to add (optional)"}>
+            <Textarea rows={2} value={reason} onChange={(event) => setReason(event.target.value)} />
+          </Field>
+        </div>
       ) : (
         <div className="flex flex-col gap-3">
           <Field label="Bring it back on">

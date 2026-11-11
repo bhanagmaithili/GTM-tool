@@ -2,11 +2,11 @@
 from __future__ import annotations
 
 import uuid
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Query, Response
 
-from gtm.modules.dealcycle import acknowledge, commitments, dayreview, drafts, notes, set_aside, stages, store, views
+from gtm.modules.dealcycle import acknowledge, commitments, dayreview, drafts, ignored, notes, set_aside, stages, store, views
 from gtm.modules.dealcycle.schemas import (
     CommitmentChange, CycleCount, CyclePage, CycleSettings, CycleSettingsChange, DayReview, DealCycleView, LossReview, MyDealCycle, OwnerChoice, PastedNotes, QualifiedDecision,
 )  # fmt: skip
@@ -27,6 +27,17 @@ _NO_CONTENT: dict[str, Any] = {"status_code": 204, "response_class": Response}
 @router.get("/review", response_model=CyclePage)
 async def get_deal_cycle_review(session: DbSession, actor: CurrentActor, rep: uuid.UUID | None = Query(default=None)) -> CyclePage:
     return await views.page(session, actor, rep_id=rep, now=utc_now_naive())
+
+
+@router.get("/ignored", response_model=ignored.IgnoredNudgesPage)
+async def get_ignored_nudges(session: DbSession, actor: CurrentActor, person: uuid.UUID | None = Query(default=None)) -> ignored.IgnoredNudgesPage:
+    """The nudges ignored, with who, when and why. A rep sees their own, an admin everyone's (and the per-person counts)."""
+    return await ignored.listing(session, actor, person, utc_now_naive())
+
+
+@router.post("/ignored/{kind}/{card_id}/restore", **_NO_CONTENT)
+async def restore_ignored_nudge(kind: Literal["draft", "document"], card_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> None:
+    await ignored.restore(session, actor, kind, card_id, utc_now_naive())
 
 
 @router.get("/review/count", response_model=CycleCount)

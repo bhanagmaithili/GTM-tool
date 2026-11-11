@@ -5,6 +5,7 @@ import { getGetDealCycleCountQueryKey, getGetDealCycleReviewQueryKey, useGetDeal
 import { formatNumber } from "@/shared/lib/format";
 import { Button, EmptyState, ErrorState, Skeleton } from "@/shared/ui";
 import { DealCycleCard } from "./DealCycleCard";
+import { IgnoredNudges } from "./IgnoredNudges";
 
 /** Everything the deal assistant has written that needs a rep: messages, invites and documents (spec 33.7). */
 export function DealCycleTab({ repId, onOpenProspecting }: { repId?: string; onOpenProspecting?: () => void }) {
@@ -54,6 +55,7 @@ export function DealCycleTab({ repId, onOpenProspecting }: { repId?: string; onO
           </div>
         </details>
       ) : null}
+      <IgnoredNudges />
     </div>
   );
 }

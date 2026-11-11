@@ -1,0 +1,34 @@
+{
+  "id": "rep-ignored-nudges",
+  "title": "Ignored nudges: reasons, the list and Restore",
+  "personas": [
+    "ae",
+    "sdr",
+    "partner"
+  ],
+  "feature": "review_send",
+  "spec_sections": [
+    "12 Nov"
+  ],
+  "release": "v4.83-ignored",
+  "version": "v4.83-ignored",
+  "duration_min": 1,
+  "sandbox": "review_send_v1",
+  "routes": [
+    "/review-send"
+  ],
+  "summary": "Ignoring a nudge asks why from a short list, and ignored nudges are listed at the end with a Restore.",
+  "learned": [
+    "That Ignore asks for a reason from a short list",
+    "Where ignored nudges are listed and how to restore one"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/review-send",
+      "target": "ignored-nudges",
+      "text": "When you press Ignore on a nudge, pick why from the short list (add words if you like; Other needs words). Ignored nudges are listed at the end of the tab under Ignored nudges, closed until you open it. Each shows the deal, who ignored it, when and why, with Restore to put it back. You see only your own.",
+      "action": "next"
+    }
+  ]
+}

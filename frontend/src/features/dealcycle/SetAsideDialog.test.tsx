@@ -40,11 +40,20 @@ describe("Ignore and Snooze on a Deal cycle card", () => {
     const changed = show(card());
     fireEvent.click(screen.getByRole("button", { name: "Ignore" }));
     expect(screen.getAllByRole("button", { name: "Ignore" }).some((button) => (button as HTMLButtonElement).disabled)).toBe(true);
-    fireEvent.change(screen.getByLabelText("Why are you ignoring it?"), { target: { value: "  Deal is dead " } });
+    fireEvent.click(screen.getByRole("radio", { name: "Deal is dead" }));
     const enabled = screen.getAllByRole("button", { name: "Ignore" }).find((button) => !(button as HTMLButtonElement).disabled)!;
     fireEvent.click(enabled);
     await waitFor(() => expect(api.ignoreDraft).toHaveBeenCalledWith("c1", { reason: "Deal is dead" }));
     await waitFor(() => expect(changed).toHaveBeenCalled());
+  });
+
+  it("Other needs words, and a chosen reason can carry a remark", async () => {
+    show(card());
+    fireEvent.click(screen.getByRole("button", { name: "Ignore" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Other" }));
+    fireEvent.change(screen.getByLabelText("Say why"), { target: { value: " They went with a competitor " } });
+    fireEvent.click(screen.getAllByRole("button", { name: "Ignore" }).find((button) => !(button as HTMLButtonElement).disabled)!);
+    await waitFor(() => expect(api.ignoreDraft).toHaveBeenCalledWith("c1", { reason: "They went with a competitor" }));
   });
 
   it("Snooze needs a day, takes remarks if wanted, and sends the morning of that day", async () => {

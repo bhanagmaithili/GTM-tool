@@ -21627,6 +21627,115 @@
         "title": "IgnoredCounts",
         "type": "object"
       },
+      "IgnoredNudge": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "can_restore": {
+            "title": "Can Restore",
+            "type": "boolean"
+          },
+          "deal": {
+            "title": "Deal",
+            "type": "string"
+          },
+          "deal_id": {
+            "format": "uuid",
+            "title": "Deal Id",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "who": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Who"
+          },
+          "who_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Who Id"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "deal_id",
+          "deal",
+          "title",
+          "who_id",
+          "who",
+          "at",
+          "reason",
+          "can_restore"
+        ],
+        "title": "IgnoredNudge",
+        "type": "object"
+      },
+      "IgnoredNudgesPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/IgnoredNudge"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "people": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "People",
+            "type": "array"
+          },
+          "signals": {
+            "items": {
+              "$ref": "#/components/schemas/NudgeIgnoreSignal"
+            },
+            "title": "Signals",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "signals",
+          "people"
+        ],
+        "title": "IgnoredNudgesPage",
+        "type": "object"
+      },
       "IgnoredPage": {
         "properties": {
           "counts": {
@@ -31440,6 +31549,41 @@
           "events"
         ],
         "title": "NotificationsOverview",
+        "type": "object"
+      },
+      "NudgeIgnoreSignal": {
+        "description": "One person's ignores against the nudges made for them. Shown to admins.",
+        "properties": {
+          "last_30": {
+            "title": "Last 30",
+            "type": "integer"
+          },
+          "last_7": {
+            "title": "Last 7",
+            "type": "integer"
+          },
+          "made_30": {
+            "title": "Made 30",
+            "type": "integer"
+          },
+          "person": {
+            "title": "Person",
+            "type": "string"
+          },
+          "person_id": {
+            "format": "uuid",
+            "title": "Person Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_id",
+          "person",
+          "last_7",
+          "last_30",
+          "made_30"
+        ],
+        "title": "NudgeIgnoreSignal",
         "type": "object"
       },
       "Nudged": {
@@ -64233,6 +64377,106 @@
           }
         },
         "summary": "Snooze Deal Draft",
+        "tags": [
+          "deal-cycle"
+        ]
+      }
+    },
+    "/api/v2/deal-cycle/ignored": {
+      "get": {
+        "description": "The nudges ignored, with who, when and why. A rep sees their own, an admin everyone's (and the per-person counts).",
+        "operationId": "get_ignored_nudges",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "person",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Person"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IgnoredNudgesPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Ignored Nudges",
+        "tags": [
+          "deal-cycle"
+        ]
+      }
+    },
+    "/api/v2/deal-cycle/ignored/{kind}/{card_id}/restore": {
+      "post": {
+        "operationId": "restore_ignored_nudge",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "draft",
+                "document"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "card_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Card Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Restore Ignored Nudge",
         "tags": [
           "deal-cycle"
         ]

@@ -1,0 +1,32 @@
+{
+  "id": "admin-ignored-nudges",
+  "title": "Ignored nudges: reasons, the list and Restore",
+  "personas": [
+    "admin"
+  ],
+  "feature": "review_send",
+  "spec_sections": [
+    "12 Nov"
+  ],
+  "release": "v4.83-ignored",
+  "version": "v4.83-ignored",
+  "duration_min": 1,
+  "sandbox": "review_send_v1",
+  "routes": [
+    "/review-send"
+  ],
+  "summary": "Ignoring a nudge asks why from a short list, and ignored nudges are listed at the end with a Restore.",
+  "learned": [
+    "That Ignore asks for a reason from a short list",
+    "Where ignored nudges are listed and how to restore one"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/review-send",
+      "target": "ignored-nudges",
+      "text": "At the end of the tab, Ignored nudges lists everyone's ignores with who, when and why, and Restore. Filter by person, and read each person's count under the heading: ignored of nudges made for them in 30 days, and how many in the last 7. It is information only; nothing acts on it.",
+      "action": "next"
+    }
+  ]
+}

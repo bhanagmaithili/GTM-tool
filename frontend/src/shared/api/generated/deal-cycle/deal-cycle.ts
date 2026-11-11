@@ -36,8 +36,10 @@ import type {
   DealCycleView,
   GetDealCycleReviewParams,
   GetDealDraftSendSlotsParams,
+  GetIgnoredNudgesParams,
   HTTPValidationError,
   IgnoreBody,
+  IgnoredNudgesPage,
   LossReview,
   MyDealCycle,
   OwnerChoice,
@@ -2084,6 +2086,186 @@ export const useSnoozeDealDraft = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getSnoozeDealDraftMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * The nudges ignored, with who, when and why. A rep sees their own, an admin everyone's (and the per-person counts).
+ * @summary Get Ignored Nudges
+ */
+export const getGetIgnoredNudgesUrl = (params?: GetIgnoredNudgesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/deal-cycle/ignored?${stringifiedParams}` : `/api/v2/deal-cycle/ignored`
+}
+
+export const getIgnoredNudges = async (params?: GetIgnoredNudgesParams, options?: RequestInit): Promise<IgnoredNudgesPage> => {
+  
+  return apiFetch<IgnoredNudgesPage>(getGetIgnoredNudgesUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetIgnoredNudgesQueryKey = (params?: GetIgnoredNudgesParams,) => {
+    return [
+    `/api/v2/deal-cycle/ignored`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getGetIgnoredNudgesQueryOptions = <TData = Awaited<ReturnType<typeof getIgnoredNudges>>, TError = HTTPValidationError>(params?: GetIgnoredNudgesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getIgnoredNudges>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetIgnoredNudgesQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getIgnoredNudges>>> = ({ signal }) => getIgnoredNudges(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getIgnoredNudges>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetIgnoredNudgesQueryResult = NonNullable<Awaited<ReturnType<typeof getIgnoredNudges>>>
+export type GetIgnoredNudgesQueryError = HTTPValidationError
+
+
+export function useGetIgnoredNudges<TData = Awaited<ReturnType<typeof getIgnoredNudges>>, TError = HTTPValidationError>(
+ params: undefined |  GetIgnoredNudgesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getIgnoredNudges>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getIgnoredNudges>>,
+          TError,
+          Awaited<ReturnType<typeof getIgnoredNudges>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetIgnoredNudges<TData = Awaited<ReturnType<typeof getIgnoredNudges>>, TError = HTTPValidationError>(
+ params?: GetIgnoredNudgesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getIgnoredNudges>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getIgnoredNudges>>,
+          TError,
+          Awaited<ReturnType<typeof getIgnoredNudges>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetIgnoredNudges<TData = Awaited<ReturnType<typeof getIgnoredNudges>>, TError = HTTPValidationError>(
+ params?: GetIgnoredNudgesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getIgnoredNudges>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Ignored Nudges
+ */
+
+export function useGetIgnoredNudges<TData = Awaited<ReturnType<typeof getIgnoredNudges>>, TError = HTTPValidationError>(
+ params?: GetIgnoredNudgesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getIgnoredNudges>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetIgnoredNudgesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * @summary Restore Ignored Nudge
+ */
+export const getRestoreIgnoredNudgeUrl = (kind: 'draft' | 'document',
+    cardId: string,) => {
+
+
+  
+
+  return `/api/v2/deal-cycle/ignored/${kind}/${cardId}/restore`
+}
+
+export const restoreIgnoredNudge = async (kind: 'draft' | 'document',
+    cardId: string, options?: RequestInit): Promise<void> => {
+  
+  return apiFetch<void>(getRestoreIgnoredNudgeUrl(kind,cardId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getRestoreIgnoredNudgeMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof restoreIgnoredNudge>>, TError,{kind: 'draft' | 'document';cardId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof restoreIgnoredNudge>>, TError,{kind: 'draft' | 'document';cardId: string}, TContext> => {
+
+const mutationKey = ['restoreIgnoredNudge'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof restoreIgnoredNudge>>, {kind: 'draft' | 'document';cardId: string}> = (props) => {
+          const {kind,cardId} = props ?? {};
+
+          return  restoreIgnoredNudge(kind,cardId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RestoreIgnoredNudgeMutationResult = NonNullable<Awaited<ReturnType<typeof restoreIgnoredNudge>>>
+    
+    export type RestoreIgnoredNudgeMutationError = HTTPValidationError
+
+    /**
+ * @summary Restore Ignored Nudge
+ */
+export const useRestoreIgnoredNudge = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof restoreIgnoredNudge>>, TError,{kind: 'draft' | 'document';cardId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof restoreIgnoredNudge>>,
+        TError,
+        {kind: 'draft' | 'document';cardId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getRestoreIgnoredNudgeMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

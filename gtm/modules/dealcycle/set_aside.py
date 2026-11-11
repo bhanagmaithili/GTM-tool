@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import or_
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.dealcycle import drafts, ladder
+from gtm.modules.dealcycle import drafts, ignored, ladder
 from gtm.modules.dealcycle.models import DealDocumentRecord, DealDraftRecord
 from gtm.modules.dealcycle.vocabulary import DOC_READY, ITEM_DRAFT, OPEN_DRAFTS
 from gtm.platform.auth import Actor
@@ -53,6 +53,7 @@ async def ignore_draft(session: AsyncSession, actor: Actor, draft_id: uuid.UUID,
     reason = _reason(body)
     row = await drafts.skip(session, actor, draft_id, now)
     row.ignore_reason, row.ignored_by_id, row.ignored_at, row.snoozed_until, row.snooze_note = reason, actor.user_id, now, None, None
+    await ignored.audit(session, row.deal_id, ignored.IGNORED, actor, f"{actor.name} ignored “{row.subject or row.prompt_key}”: {reason}", now, row.id)
     await session.commit()
 
 
@@ -60,6 +61,7 @@ async def ignore_document(session: AsyncSession, actor: Actor, document_id: uuid
     reason = _reason(body)
     row = await drafts.skip_document(session, actor, document_id, now)
     row.ignore_reason, row.ignored_by_id, row.ignored_at, row.snoozed_until, row.snooze_note = reason, actor.user_id, now, None, None
+    await ignored.audit(session, row.deal_id, ignored.IGNORED, actor, f"{actor.name} ignored “{row.title or row.prompt_key}”: {reason}", now, row.id)
     await session.commit()
 
 

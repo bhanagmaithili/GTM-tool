@@ -11,6 +11,7 @@ const api = vi.hoisted(() => ({
   docApprove: vi.fn(() => Promise.resolve()), docSkip: vi.fn(() => Promise.resolve()), notes: vi.fn(() => Promise.resolve()), noShow: vi.fn(() => Promise.resolve()), refresh: vi.fn(() => Promise.resolve()), decide: vi.fn(() => Promise.resolve()), update: vi.fn(() => Promise.resolve()), commitment: vi.fn(() => Promise.resolve()), loss: vi.fn(() => Promise.resolve()), ask: vi.fn(() => Promise.resolve()), upload: vi.fn(() => Promise.resolve({ audio_id: "a1" })), ack: vi.fn(() => Promise.resolve()),
 })); // prettier-ignore
 
+vi.mock("./IgnoredNudges", () => ({ IgnoredNudges: () => null }));
 vi.mock("@/shared/api/generated/prospects/prospects", () => ({ useGetTheirTimes: () => ({ data: [{ email: "ana@initech.example", prospect_id: "p1", name: "Ana Lee", timezone: "America/New_York" }] }) }));
 vi.mock("@/shared/api/generated/linkedin-send/linkedin-send", () => ({ useGetMyLinkedinSend: () => ({ data: undefined }) }));
 vi.mock("@tanstack/react-query", async (load) => ({ ...(await load<object>()), useQueryClient: () => ({ invalidateQueries: vi.fn() }) }));
