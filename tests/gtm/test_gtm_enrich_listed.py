@@ -280,3 +280,18 @@ async def test_apollo_only_asks_studio_for_nothing_and_leaves_apollo_every_field
     assert vp.no_studio_phone is True and vp.credits == 6  # a phone goes to Apollo alone: it is all Apollo's, at its usual 5 credits (+1 email)
     lines = tool.summary(list(only.values()), 25, await providers.load_settings(db_session))
     assert any("0 go to MoltSets first" in line for line in lines)
+
+
+async def test_apollo_already_asked_within_30_days_is_counted_and_not_asked_again_and_apollo_only_says_studio_is_not_asked(db_session):
+    found = await people(db_session)
+    providers.record(db_session, "apollo", "email", found["vp_phone"], "found", NOW - timedelta(days=3))
+    providers.record(db_session, "apollo", "linkedin_url", found["vp_phone"], "none", NOW - timedelta(days=3))
+    providers.record(db_session, "apollo", "phone", found["vp_phone"], "none", NOW - timedelta(days=3))
+    await db_session.commit()
+    rows = await tool.plan(db_session, [tool.Entry(found["vp_phone"]), tool.Entry(found["junior_linkedin"])], NOW, apollo_only=True)
+    vp, other = rows
+    assert vp.recent == ["email", "linkedin_url", "phone"] and vp.apollo == [] and vp.credits == 0 and vp.verdict == "not asked: Apollo answered within 30 days"
+    assert other.verdict == "asked" and other.recent == []
+    lines = tool.summary(rows, 25, await providers.load_settings(db_session))
+    assert any("within 30 days (not asked again): 1 people, 3 fields; 1 of them have nothing left to ask" in line for line in lines)
+    assert "nothing: --apollo-only" in (await tool.availability_lines(db_session, NOW, True))[2] and "nothing: --apollo-only" not in (await tool.availability_lines(db_session, NOW))[2]

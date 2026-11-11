@@ -194,7 +194,7 @@ def _restrict(facts: commands.PersonFacts, fields: set[str]) -> commands.PersonF
     return dataclasses.replace(commands.PersonFacts(), **keep)
 
 
-async def _asked_recently(session: AsyncSession, contact_id: uuid.UUID, field: str, now: datetime) -> bool:
+async def asked_recently(session: AsyncSession, contact_id: uuid.UUID, field: str, now: datetime) -> bool:
     if field == "phone" and await session.scalar(select(PhoneRevealRecord.id).where(PhoneRevealRecord.contact_id == contact_id, PhoneRevealRecord.requested_at >= now - RECHECK).limit(1)) is not None:
         return True
     found = await session.scalar(
@@ -232,7 +232,7 @@ async def apollo_fill(session: AsyncSession, contact_id: uuid.UUID, fields: set[
 
     ``rest`` also lets Apollo refresh the person's title, seniority and zone (a rep's own re-enrich click). Returns the fields that changed; never raises for a provider error.
     """
-    asked = {field for field in fields if force or not await _asked_recently(session, contact_id, field, now)}
+    asked = {field for field in fields if force or not await asked_recently(session, contact_id, field, now)}
     if not asked and not rest:
         return []
     key = get_settings().apollo_api_key

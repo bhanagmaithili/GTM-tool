@@ -48,6 +48,7 @@ from gtm.modules.sourcing.models import StudioRunRecord
 from gtm.modules.sourcing.vocabulary import ACTIVE_RUN_STATES
 from gtm.platform.db import get_engine, get_session_factory
 from gtm.tools.enrich_list_files import NEEDS, Entry, read_list  # noqa: F401  (the tests and callers use them from here)
+from gtm.tools.enrich_list_summary import _counts, chunks, summary  # noqa: F401  (the tests and callers use them from here)
 from gtm.platform.identity import UserRecord
 from gtm.platform.types import utc_now_naive
 
@@ -75,6 +76,7 @@ class Row:
     note: str = ""
     phone_listed: bool = False
     no_studio_phone: bool = False
+    recent: list[str] = field(default_factory=list)  # fields Apollo answered within 30 days
 
 
 # --- the plan ---------------------------------------------------------------------------------------------------------------
@@ -125,11 +127,12 @@ async def plan(session: Any, entries: list[Entry], now: datetime, *, phone_for_l
                 row.studio.remove("phone")
             else:
                 phones_to_studio += 1
-        row.apollo = [field_ for field_ in row.wanted if providers.apollo_may_fill(settings.order, field_)]
+        row.recent = [field_ for field_ in row.wanted if await providers.asked_recently(session, entry.contact_id, field_, now)]  # Apollo answered it within RECHECK: it isn't asked again
+        row.apollo = [field_ for field_ in row.wanted if providers.apollo_may_fill(settings.order, field_) and field_ not in row.recent]
         row.no_studio_phone = "phone" in row.wanted and "phone" not in row.studio  # for whatever reason: tokens at the floor, the budget used up, the order: Apollo has it alone
         row.records = len(row.studio)
         row.credits = sum(providers.CREDITS[field_] for field_ in row.apollo)
-        row.verdict = "asked"
+        row.verdict = "asked" if row.apollo or row.studio else "not asked: Apollo answered within 30 days"
         out.append(row)
     return out
 
@@ -141,7 +144,7 @@ async def phone_budget(session: Any, now: datetime) -> int | None:
     return None if tokens.value is None else max(0, tokens.value - floor)
 
 
-async def availability_lines(session: Any, now: datetime) -> list[str]:
+async def availability_lines(session: Any, now: datetime, apollo_only: bool = False) -> list[str]:
     """Exactly what decides whether Studio is asked, as the card shows it, so the plan and the card can be compared line by line."""
     settings = await providers.load_settings(session)
     tokens = await providers.phone_tokens(session, now)
@@ -151,44 +154,8 @@ async def availability_lines(session: Any, now: datetime) -> list[str]:
     return [
         f"MoltSets phone tokens: {tokens.value if tokens.value is not None else 'unknown'} (last count {tokens.last}, {tokens.source or 'none'}, at {tokens.at} UTC, {'too old to go by' if tokens.stale else 'current'}); floor {settings.phone_token_floor}; trusted for {settings.tokens_stale_hours} h.",
         f"MoltSets records in the last hour: {used} of {settings.records_per_hour}. Switched off after an error: {blocked or 'nothing'}. Provider order: {settings.order}.",
-        f"Studio is asked for: {', '.join(name for name in providers.FIELDS if serve[name]) or 'nothing'} (the card's \"serving\"). Phone budget for MoltSets: {await phone_budget(session, now)}. Apollo switch: {'ON' if settings.apollo_fill_on else 'OFF'}.",
+        f"Studio is asked for: {'nothing: --apollo-only' if apollo_only else ', '.join(name for name in providers.FIELDS if serve[name]) or 'nothing'} (the card's \"serving\"). Phone budget for MoltSets: {await phone_budget(session, now)}. Apollo switch: {'ON' if settings.apollo_fill_on else 'OFF'}.",
     ]
-
-
-def chunks(rows: list[Row], size: int) -> list[list[Row]]:
-    """The people to ask, grouped by account and cut into batches of about ``size``."""
-    asked = sorted((row for row in rows if row.verdict == "asked"), key=lambda row: (str(row.company_id), row.name))
-    return [asked[start : start + size] for start in range(0, len(asked), size)]
-
-
-def summary(rows: list[Row], size: int, settings: Any) -> list[str]:
-    asked = [row for row in rows if row.verdict == "asked"]
-    batches_ = chunks(rows, size)
-    records = sum(row.records for row in asked)
-    return [
-        f"{len(rows)} people in the list; {len(asked)} would be asked, {len(rows) - len(asked)} not.",
-        f"Studio (MoltSets): up to {records} records in {len(batches_)} batches of {size}; the hourly limit is {settings.records_per_hour}, so about {max(1, round(records / max(1, settings.records_per_hour) * 60))} minutes of limit.",
-        f"Apollo: worst case {sum(row.credits for row in asked)} credits (1 an email, 5 a phone, LinkedIn 0), only for what Studio leaves blank and only after the identity check.",
-        "By field asked: " + ", ".join(f"{name} {sum(1 for row in asked if name in row.wanted)}" for name in ("phone", "linkedin_url", "email")),
-        _below_line(rows),
-        f"Phones: {sum(1 for row in asked if 'phone' in row.studio)} go to MoltSets first and {sum(1 for row in asked if 'phone' in row.wanted and 'phone' not in row.studio)} to Apollo alone (MoltSets tokens above the floor, or not served right now); Apollo covers whatever MoltSets leaves blank, so its worst case is for every phone.",
-        f"Phone below Director, listed by Rakesh (--phone-for-listed): {sum(1 for row in asked if row.phone_listed)} people, worst case {sum(providers.CREDITS['phone'] for row in asked if row.phone_listed)} Apollo credits (included above).",
-        "Not asked: " + (", ".join(f"{count} {why}" for why, count in _counts(row.verdict for row in rows if row.verdict != "asked").items()) or "nobody"),
-    ]
-
-
-def _below_line(rows: list[Row]) -> str:
-    left = sum(1 for row in rows if row.note.startswith("phone needed by the step"))
-    if not left:
-        return "Phone steps below Director: none are left out."
-    return f"Phone steps below Director and above, NOT asked: {left} people. They stay without a phone and their call step is untouched until Rakesh decides (a rep's Re-enrich click does ask); --phone-for-listed asks for them."
-
-
-def _counts(values: Any) -> dict[str, int]:
-    found: dict[str, int] = {}
-    for value in values:
-        found[value] = found.get(value, 0) + 1
-    return found
 
 
 def write_plan(rows: list[Row], path: str) -> None:
@@ -264,7 +231,7 @@ async def apply(path: str, *, size: int, ceiling: int, started_by: str, journal:
             raise SystemExit("The prospecting slot isn't ready (switched off or no webhook).")
         rows = await plan(session, entries, utc_now_naive(), phone_for_listed=phone_for_listed, phone_budget=await phone_budget(session, utc_now_naive()), apollo_only=apollo_only)
         todo = chunks(rows, size)
-        _journal(journal, {"event": "availability", "lines": await availability_lines(session, utc_now_naive())})
+        _journal(journal, {"event": "availability", "lines": await availability_lines(session, utc_now_naive(), apollo_only)})
         _journal(journal, {"event": "start", "list": path, "people": len(entries), "batches": len(todo), "ceiling": ceiling, "by": started_by, "phone_for_listed": phone_for_listed, "apollo_only": apollo_only})
         started = utc_now_naive()
         everyone = [row.entry.contact_id for row in rows]
@@ -360,7 +327,7 @@ async def show(path: str, size: int, plan_csv: str | None, phone_for_listed: boo
         rows = await plan(session, entries, now, phone_for_listed=phone_for_listed, phone_budget=await phone_budget(session, now), apollo_only=apollo_only)
         settings = await providers.load_settings(session)
         switch = settings.apollo_fill_on
-        header = await availability_lines(session, now)
+        header = await availability_lines(session, now, apollo_only)
     print("\n".join(header))
     print("\n".join(summary(rows, size, settings)))
     print(f"Apollo switch: {'ON' if switch else 'OFF (turn it on before --apply)'}")
