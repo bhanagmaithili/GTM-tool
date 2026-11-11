@@ -4,6 +4,7 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { EnrichmentSettingsChangeApolloDailyAlert } from './enrichmentSettingsChangeApolloDailyAlert';
 import type { EnrichmentSettingsChangeApolloFillOn } from './enrichmentSettingsChangeApolloFillOn';
 import type { ProviderOrder } from './providerOrder';
 import type { EnrichmentSettingsChangePhoneTokensNow } from './enrichmentSettingsChangePhoneTokensNow';
@@ -11,6 +12,8 @@ import type { EnrichmentSettingsChangeTokensStaleHours } from './enrichmentSetti
 
 export interface EnrichmentSettingsChange {
   alert_emails?: string[];
+  /** The Apollo daily alert level. Left out, it stays as it is. */
+  apollo_daily_alert?: EnrichmentSettingsChangeApolloDailyAlert;
   /** Turn Apollo's fill after Studio runs on or off. Left out, it stays as it is. */
   apollo_fill_on?: EnrichmentSettingsChangeApolloFillOn;
   order: ProviderOrder;

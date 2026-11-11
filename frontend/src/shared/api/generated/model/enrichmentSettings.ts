@@ -15,6 +15,10 @@ import type { EnrichmentSettingsServing } from './enrichmentSettingsServing';
 export interface EnrichmentSettings {
   /** Told, besides the sales reviewers, when a provider fails or MoltSets can't serve a field. */
   alert_emails: string[];
+  /** Apollo credits used in the last 24 hours (an estimate: 1 an email, 5 a phone). */
+  apollo_credits_24h: number;
+  /** The CRM emails the alert people once a day when the last 24 hours of Apollo credits pass this number. It never blocks anything. */
+  apollo_daily_alert: number;
   /** Apollo fills what a finished Studio run left blank. Off until an admin turns it on. */
   apollo_fill_on: boolean;
   order: ProviderOrder;

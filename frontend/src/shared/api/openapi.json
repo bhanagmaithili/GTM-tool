@@ -16435,6 +16435,16 @@
             "title": "Alert Emails",
             "type": "array"
           },
+          "apollo_credits_24h": {
+            "description": "Apollo credits used in the last 24 hours (an estimate: 1 an email, 5 a phone).",
+            "title": "Apollo Credits 24H",
+            "type": "integer"
+          },
+          "apollo_daily_alert": {
+            "description": "The CRM emails the alert people once a day when the last 24 hours of Apollo credits pass this number. It never blocks anything.",
+            "title": "Apollo Daily Alert",
+            "type": "integer"
+          },
           "apollo_fill_on": {
             "description": "Apollo fills what a finished Studio run left blank. Off until an admin turns it on.",
             "title": "Apollo Fill On",
@@ -16548,6 +16558,8 @@
           "phone_tokens_stale",
           "tokens_stale_hours",
           "apollo_fill_on",
+          "apollo_daily_alert",
+          "apollo_credits_24h",
           "records_last_hour",
           "serving"
         ],
@@ -16562,6 +16574,19 @@
             },
             "title": "Alert Emails",
             "type": "array"
+          },
+          "apollo_daily_alert": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The Apollo daily alert level. Left out, it stays as it is.",
+            "title": "Apollo Daily Alert"
           },
           "apollo_fill_on": {
             "anyOf": [

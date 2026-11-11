@@ -24,7 +24,7 @@ export function ProviderSpendCard() {
   // A page left open must not show, or save, what was true when it loaded: someone else may have turned the Apollo fill on since.
   const settings = useGetEnrichmentSettings({ query: { staleTime: 0, refetchInterval: 30_000, refetchOnWindowFocus: true } });
   const spend = useGetProviderSpend({ days: 30 });
-  const [edits, setEdits] = useState<{ phone_token_floor?: string; records_per_hour?: string; alert_emails?: string; tokens_stale_hours?: string; phone_tokens_now?: string; apollo_fill_on?: boolean; order?: Record<string, string> }>({});
+  const [edits, setEdits] = useState<{ phone_token_floor?: string; records_per_hour?: string; alert_emails?: string; tokens_stale_hours?: string; phone_tokens_now?: string; apollo_fill_on?: boolean; apollo_daily_alert?: string; order?: Record<string, string> }>({});
   const [busy, setBusy] = useState(false);
   if (settings.isLoading) return <Skeleton className="h-48" />;
   const view = settings.data;
@@ -42,6 +42,7 @@ export function ProviderSpendCard() {
         alert_emails: emails.split(/[,\s]+/).filter(Boolean),
         // Only when this person moved the switch: left out, the server keeps whatever it is now, so saving the alert emails can't flip it back.
         apollo_fill_on: edits.apollo_fill_on,
+        apollo_daily_alert: edits.apollo_daily_alert === undefined || edits.apollo_daily_alert === "" ? undefined : Number(edits.apollo_daily_alert),
         tokens_stale_hours: Number(edits.tokens_stale_hours ?? view.tokens_stale_hours),
         phone_tokens_now: edits.phone_tokens_now === undefined || edits.phone_tokens_now === "" ? null : Number(edits.phone_tokens_now),
       });
@@ -118,6 +119,9 @@ export function ProviderSpendCard() {
         </Field>
         <Field label={`MoltSets records an hour for email and LinkedIn (${formatNumber(view.records_last_hour)} used in the last hour)`}>
           <Input type="number" inputMode="numeric" min={1} value={edits.records_per_hour ?? String(view.records_per_hour)} onChange={(event) => setEdits((current) => ({ ...current, records_per_hour: event.target.value }))} />
+        </Field>
+        <Field label={`Apollo daily alert level, in credits (${formatNumber(view.apollo_credits_24h)} used in the last 24 hours)`} hint="Emails Rakesh and John once a day when the last 24 h of Apollo credits pass this number; never blocks.">
+          <Input type="number" inputMode="numeric" min={1} aria-label="Apollo daily alert level" value={edits.apollo_daily_alert ?? String(view.apollo_daily_alert)} onChange={(event) => setEdits((current) => ({ ...current, apollo_daily_alert: event.target.value }))} />
         </Field>
         <Field label="Phone tokens MoltSets shows now (stands until Studio reports a newer count)">
           <Input type="number" inputMode="numeric" min={0} placeholder="Leave blank to keep the current count" value={edits.phone_tokens_now ?? ""} onChange={(event) => setEdits((current) => ({ ...current, phone_tokens_now: event.target.value }))} />

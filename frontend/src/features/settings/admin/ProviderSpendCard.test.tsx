@@ -21,7 +21,7 @@ vi.mock("@/shared/api/generated/enrichment/enrichment", () => ({
 const view = (fields: Partial<EnrichmentSettings> = {}): EnrichmentSettings => ({
   order: { phone: ["moltsets", "apollo"], email: ["moltsets", "apollo"], linkedin_url: ["moltsets", "apollo"] }, phone_token_floor: 10, records_per_hour: 1000, alert_emails: [],
   phone_tokens_left: 92, phone_tokens_last: 92, phone_tokens_at: null, phone_tokens_source: "studio", phone_tokens_set_by: null, phone_tokens_stale: false, tokens_stale_hours: 24,
-  apollo_fill_on: true, records_last_hour: 0, serving: { phone: true, email: true, linkedin_url: true }, ...fields,
+  apollo_fill_on: true, apollo_daily_alert: 600, apollo_credits_24h: 0, records_last_hour: 0, serving: { phone: true, email: true, linkedin_url: true }, ...fields,
 });
 
 describe("Contact data providers card", () => {
@@ -82,5 +82,23 @@ describe("Contact data providers card", () => {
     fireEvent.click(screen.getByRole("button", { name: /Save/ }));
     await waitFor(() => expect(api.put).toHaveBeenCalled());
     expect((api.put.mock.calls[0][0] as Record<string, unknown>).apollo_fill_on).toBe(true);
+  });
+
+  it("shows the Apollo daily alert level and what was used in the last 24 hours, and sends the level only when it was changed", async () => {
+    api.data = view({ apollo_daily_alert: 600, apollo_credits_24h: 472 });
+    api.put.mockResolvedValue(view());
+    render(<ProviderSpendCard />);
+    expect(screen.getByText(/472 used in the last 24 hours/)).toBeTruthy();
+    expect(screen.getByText(/Emails Rakesh and John once a day.*never blocks/)).toBeTruthy();
+    const level = screen.getByLabelText("Apollo daily alert level") as HTMLInputElement;
+    expect(level.value).toBe("600");
+    fireEvent.change(screen.getByLabelText(/Also tell, when a provider fails/), { target: { value: "a@beacon.li" } });
+    fireEvent.click(screen.getByRole("button", { name: /Save/ }));
+    await waitFor(() => expect(api.put).toHaveBeenCalledTimes(1));
+    expect((api.put.mock.calls[0][0] as Record<string, unknown>).apollo_daily_alert).toBeUndefined();
+    fireEvent.change(level, { target: { value: "900" } });
+    fireEvent.click(screen.getByRole("button", { name: /Save/ }));
+    await waitFor(() => expect(api.put).toHaveBeenCalledTimes(2));
+    expect((api.put.mock.calls[1][0] as Record<string, unknown>).apollo_daily_alert).toBe(900);
   });
 });

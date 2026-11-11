@@ -18,7 +18,7 @@ from gtm.modules.notifications.models import NotificationSendRecord
 from gtm.modules.prospect_runs.vocabulary import SLOT, TARGET_COUNT
 from gtm.modules.sourcing.models import StudioRunRecord
 
-ALERT_KEY = "apollo_daily_alert"
+ALERT_KEY = providers.ALERT_KEY
 DEFAULT_DAILY_ALERT = 600
 FALLBACK_TYPICAL = 15
 WORST_PER_ACCOUNT = TARGET_COUNT * (providers.CREDITS["email"] + providers.CREDITS["phone"])
@@ -45,10 +45,14 @@ async def daily_alert_level(session: AsyncSession) -> int:
     return value if isinstance(value, int) and not isinstance(value, bool) and value > 0 else DEFAULT_DAILY_ALERT
 
 
+async def credits_last_24_hours(session: AsyncSession, now: datetime) -> int:
+    return int(await session.scalar(select(func.coalesce(func.sum(ProviderCallRecord.credits), 0)).where(ProviderCallRecord.provider == "apollo", ProviderCallRecord.at >= now - timedelta(hours=24))) or 0)
+
+
 async def check(session: AsyncSession, now: datetime) -> int:
     """Tell the alert people once a day when the last 24 hours of Apollo spend passed the alert level. Returns 1 if it told."""
     level = await daily_alert_level(session)
-    spent = int(await session.scalar(select(func.coalesce(func.sum(ProviderCallRecord.credits), 0)).where(ProviderCallRecord.provider == "apollo", ProviderCallRecord.at >= now - timedelta(hours=24))) or 0)
+    spent = await credits_last_24_hours(session, now)
     if spent < level:
         return 0
     key = f"provider:spend:{now.date()}:apollo"

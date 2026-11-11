@@ -61,3 +61,17 @@ async def test_a_days_spend_past_the_alert_level_is_told_once_and_below_it_nobod
     row = await db_session.get(EnrichmentSettingsRecord, 1)
     row.blocked = {**(row.blocked or {}), spend.ALERT_KEY: 5000}
     assert await spend.daily_alert_level(db_session) == 5000
+
+
+async def test_the_settings_api_shows_the_alert_level_and_the_last_24_hours_and_keeps_the_level_when_a_save_leaves_it_out(db_session):
+    from gtm.modules.enrichment import api
+
+    spent(db_session, 5)
+    await db_session.commit()
+    view = await api._view(db_session)
+    assert (view.apollo_daily_alert, view.apollo_credits_24h) == (600, 5)
+    await providers.save_settings(db_session, providers.DEFAULT_ORDER, 10, 1000, [], None, NOW, apollo_daily_alert=900)
+    await providers.save_settings(db_session, providers.DEFAULT_ORDER, 10, 1000, ["x@beacon.li"], None, NOW)  # a save that leaves it out
+    assert (await api._view(db_session)).apollo_daily_alert == 900
+    with pytest.raises(Exception, match="at least 1"):
+        await providers.save_settings(db_session, providers.DEFAULT_ORDER, 10, 1000, [], None, NOW, apollo_daily_alert=0)

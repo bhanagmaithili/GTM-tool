@@ -36,6 +36,7 @@ RECHECK = timedelta(days=30)
 # How long Studio isn't asked for a field after MoltSets said it couldn't serve it.
 # Whether Apollo fills what a Studio run left blank (kept in the settings row's ``blocked`` map; off until an admin turns it on, 10 Nov).
 FILL_KEY = "apollo_fill_on"
+ALERT_KEY = "apollo_daily_alert"
 BLOCK_PHONE, BLOCK_LOOKUP = timedelta(hours=6), timedelta(hours=1)
 _LIMIT_WORDS = ("token", "credit", "quota", "rate limit", "rate-limit", "too many requests", "429", "limit reached", "out of")
 
@@ -82,7 +83,7 @@ async def load_order(session: AsyncSession) -> dict[str, list[str]]:
     return (await load_settings(session)).order
 
 
-async def save_settings(session: AsyncSession, order: dict[str, list[str]], phone_token_floor: int, records_per_hour: int, alert_emails: list[str], by: uuid.UUID | None, now: datetime, *, tokens_stale_hours: int | None = None, tokens_now: int | None = None, apollo_fill_on: bool | None = None) -> Settings:
+async def save_settings(session: AsyncSession, order: dict[str, list[str]], phone_token_floor: int, records_per_hour: int, alert_emails: list[str], by: uuid.UUID | None, now: datetime, *, tokens_stale_hours: int | None = None, tokens_now: int | None = None, apollo_fill_on: bool | None = None, apollo_daily_alert: int | None = None) -> Settings:
     clean: dict[str, list[str]] = {}
     for field in FIELDS:
         names = order.get(field)
@@ -99,6 +100,10 @@ async def save_settings(session: AsyncSession, order: dict[str, list[str]], phon
     row.updated_at, row.updated_by_id = now, by
     if apollo_fill_on is not None:
         row.blocked = {**(row.blocked or {}), FILL_KEY: bool(apollo_fill_on)}
+    if apollo_daily_alert is not None:
+        if apollo_daily_alert < 1:
+            raise Unprocessable("The Apollo daily alert level needs at least 1 credit.")
+        row.blocked = {**(row.blocked or {}), ALERT_KEY: int(apollo_daily_alert)}
     if tokens_stale_hours is not None:
         if tokens_stale_hours < 1:
             raise Unprocessable("A phone-token count can't be trusted for less than an hour.")
