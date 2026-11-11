@@ -4,6 +4,8 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { CallBriefAccountAngle } from './callBriefAccountAngle';
+import type { CallBriefAccountSummary } from './callBriefAccountSummary';
 import type { CallBriefBuyingRole } from './callBriefBuyingRole';
 import type { BriefCampaign } from './briefCampaign';
 import type { CallBriefEmployees } from './callBriefEmployees';
@@ -24,6 +26,10 @@ import type { CallBriefWhyThisPerson } from './callBriefWhyThisPerson';
  * What to know before dialling, assembled from the CRM alone so it's instant.
  */
 export interface CallBrief {
+  /** The angle written on the account (Beacon angle, else its thesis). Nothing is generated. */
+  account_angle?: CallBriefAccountAngle;
+  /** What the account does, from its description (else its outbound summary). Nothing is generated. */
+  account_summary?: CallBriefAccountSummary;
   buying_role: CallBriefBuyingRole;
   campaign: BriefCampaign;
   employees: CallBriefEmployees;

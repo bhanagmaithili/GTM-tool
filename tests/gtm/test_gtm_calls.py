@@ -119,3 +119,25 @@ async def test_the_brief_falls_back_to_the_personas_points_and_shows_what_they_g
 
     own_brief = (await api.get(f"/api/v2/calls/brief/{own}", headers=bearer(token))).json()
     assert own_brief["talking_points"] == ["Ask about the Q3 rollout"] and own_brief["talking_points_generic"] is False
+
+
+async def test_the_brief_carries_what_the_account_does_and_its_angle_from_the_account_only(api, db_session):
+    rep = await make_user(db_session, role="sdr")
+    token = bearer(token_for(rep, "sdr"))
+    full = await make_account(db_session, name="Prep Co", industry="Supply chain software", description="  Software for shippers.  ", beacon_angle="Implementation backlog", account_thesis="ignored when an angle exists")
+    fallback = await make_account(db_session, name="Fallback Co", outbound_summary="Makes billing tools.", account_thesis="Slow onboarding")
+    bare = await make_account(db_session, name="Bare Co")
+    on_full = await make_prospect(db_session, full)
+    on_fallback = await make_prospect(db_session, fallback)
+    on_bare = await make_prospect(db_session, bare)
+    await db_session.commit()
+
+    async def brief(prospect):
+        return (await api.get(f"/api/v2/calls/brief/{prospect}", headers=token)).json()
+
+    one = await brief(on_full)
+    assert one["industry"] == "Supply chain software" and one["account_summary"] == "Software for shippers." and one["account_angle"] == "Implementation backlog"
+    two = await brief(on_fallback)
+    assert two["account_summary"] == "Makes billing tools." and two["account_angle"] == "Slow onboarding"  # the outbound summary and the thesis stand in
+    three = await brief(on_bare)
+    assert three["account_summary"] is None and three["account_angle"] is None

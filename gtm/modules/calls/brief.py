@@ -27,7 +27,10 @@ _contacts = table(
     column("outreach_lane", String),
     column("talking_points", JSONB),
 )  # fmt: skip
-_companies = table("companies", column("id", UUID), column("name", String), column("industry", String), column("employee_count", Integer))
+_companies = table(
+    "companies", column("id", UUID), column("name", String), column("industry", String), column("employee_count", Integer),
+    column("description", Text), column("outbound_summary", Text), column("beacon_angle", Text), column("account_thesis", Text),
+)  # fmt: skip
 _activities = table(
     "activities",
     column("id", UUID), column("contact_id", UUID), column("type", String), column("source", String), column("content", Text),
@@ -139,6 +142,15 @@ def _own_points(raw: Any) -> list[str]:
     return [str(point).strip() for point in raw if str(point).strip()] if isinstance(raw, list) else []
 
 
+def _first(account: Any, *fields: str) -> str | None:
+    """The first of these account fields with something in it."""
+    for field in fields:
+        text = (getattr(account, field, None) or "").strip()
+        if text:
+            return text
+    return None
+
+
 async def build(session: AsyncSession, prospect_id: uuid.UUID) -> CallBrief:
     prospect = (await session.execute(select(_contacts).where(_contacts.c.id == prospect_id))).first()
     if prospect is None:
@@ -169,6 +181,9 @@ async def build(session: AsyncSession, prospect_id: uuid.UUID) -> CallBrief:
     return CallBrief(
         industry=account.industry if account else None,
         employees=account.employee_count if account else None,
+        # Read from the account as it stands, nothing generated: what they do, then the angle someone already wrote down (10 Nov 2026).
+        account_summary=_shorten(_first(account, "description", "outbound_summary"), 600) if account else None,
+        account_angle=_shorten(_first(account, "beacon_angle", "account_thesis"), 600) if account else None,
         outreach_lane=prospect.outreach_lane,
         last_email=await _last_email(session, prospect_id),
         signals=[*_new_signals(context), *await _signals_for(session, prospect.company_id)][:MAX_SIGNALS],

@@ -432,6 +432,8 @@ export * from './calibrationUpload';
 export * from './calibrationUploadPayload';
 export * from './calibrationUploadPayloadAnyOf';
 export * from './callBrief';
+export * from './callBriefAccountAngle';
+export * from './callBriefAccountSummary';
 export * from './callBriefBuyingRole';
 export * from './callBriefEmployees';
 export * from './callBriefEvidenceUrl';

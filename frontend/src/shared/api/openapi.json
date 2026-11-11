@@ -7137,6 +7137,30 @@
       "CallBrief": {
         "description": "What to know before dialling, assembled from the CRM alone so it's instant.",
         "properties": {
+          "account_angle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The angle written on the account (Beacon angle, else its thesis). Nothing is generated.",
+            "title": "Account Angle"
+          },
+          "account_summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the account does, from its description (else its outbound summary). Nothing is generated.",
+            "title": "Account Summary"
+          },
           "buying_role": {
             "anyOf": [
               {

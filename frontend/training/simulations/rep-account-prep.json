@@ -1,0 +1,37 @@
+{
+  "id": "rep-account-prep",
+  "title": "About the account in the call brief",
+  "personas": [
+    "ae",
+    "sdr"
+  ],
+  "feature": "calls",
+  "spec_sections": [
+    "10 Nov"
+  ],
+  "release": "v4.78-acct-prep",
+  "version": "v4.78-acct-prep",
+  "duration_min": 1,
+  "sandbox": "linkedin_verify_v1",
+  "routes": [
+    "/prospects"
+  ],
+  "summary": "The call brief opens with the account's industry, what it does and a potential angle, to prepare the call.",
+  "learned": [
+    "Where the account summary is",
+    "What shows when it is empty"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/prospects",
+      "text": "Open a prospect and start a call. The brief on the side now opens with About the account: its industry and size, what it does, and the potential angle written on the account.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "It only shows what is already on the account, so nothing is generated and no credits are used. If a part is missing it is left out, and with nothing at all it says so and links to the account, where you can add it.",
+      "action": "next"
+    }
+  ]
+}

@@ -118,6 +118,8 @@ class CallBrief(BaseModel):
     industry: str | None
     employees: int | None
     outreach_lane: str | None
+    account_summary: str | None = Field(default=None, description="What the account does, from its description (else its outbound summary). Nothing is generated.")
+    account_angle: str | None = Field(default=None, description="The angle written on the account (Beacon angle, else its thesis). Nothing is generated.")
     last_email: BriefEmail | None
     signals: list[BriefSignal]
     talking_points: list[str]
