@@ -18,7 +18,7 @@ down_revision = "397"
 branch_labels = None
 depends_on = None
 
-VERSION = "v4.80-missingdata"
+VERSION = "v4.80-missing"
 _SEEN = "On a campaign's People tab, next to the email check, you now see how many of its people are missing a phone number and how many are missing a LinkedIn address. Press either count to list just those people."
 _ADMIN = _SEEN + " Admins also get a Re-enrich button: it shows how many people it would look up and the most Apollo could cost, then looks them up in the background (MoltSets first, Apollo for what is still blank) and shows how many it found and how many are still missing."
 _NOTES = {"ae": _SEEN, "sdr": _SEEN, "partner": _SEEN, "admin": _ADMIN}
