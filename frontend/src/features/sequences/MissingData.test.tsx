@@ -56,6 +56,7 @@ describe("people missing a phone or LinkedIn on a campaign", () => {
     fireEvent.click(screen.getByRole("button", { name: /Re-enrich/ }));
     expect(screen.getByText(/Dana Lee: looked up by Bo Admin/)).toBeTruthy();
     expect(screen.getByText(/Last started by Bo Admin/)).toBeTruthy();
+    expect(screen.getByText("Charges nothing for people left out.")).toBeTruthy();
     fireEvent.click(screen.getByRole("checkbox", { name: /Try again anyway/ }));
     expect(api.plan).toHaveBeenLastCalledWith({ sequenceId: "s1", data: { fields: ["phone", "linkedin"], try_again: true } });
     fireEvent.click(screen.getByRole("button", { name: "Look up 3" }));

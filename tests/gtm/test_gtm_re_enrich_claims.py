@@ -92,6 +92,20 @@ async def test_a_claim_that_never_finishes_expires_so_nobody_stays_locked(db_ses
     assert again == [contact]
 
 
+async def test_a_stale_claim_whose_studio_run_is_still_running_is_not_released(db_session):
+    from gtm.modules.sourcing.models import StudioRunRecord
+
+    contact = uuid.uuid4()
+    await claims.claim(db_session, [contact], job_id="live-job", sequence_id=None, by_id=uuid.uuid4(), by_name="Ann", fields=["phone"], forced=False, now=now())
+    run = StudioRunRecord(id=uuid.uuid4(), job_slot="prospecting", status="running", is_test=False, queued_at=now(), counts={}, skipped=[], request={"job_id": "live-job"})
+    db_session.add(run)
+    await db_session.commit()
+    assert (await claims.standing(db_session, [contact], ["phone"], now() + timedelta(hours=9)))[contact].kind == "running"
+    run.status = "succeeded"
+    await db_session.commit()
+    assert contact not in await claims.standing(db_session, [contact], ["phone"], now() + timedelta(hours=9))
+
+
 async def test_two_admins_pressing_at_the_same_moment_never_claim_the_same_person(gtm_database_url):
     engine = create_async_engine(gtm_database_url, poolclass=NullPool)
     people = [uuid.uuid4() for _ in range(40)]

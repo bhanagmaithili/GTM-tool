@@ -10,12 +10,14 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select, text, update
+from sqlalchemy import select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.prospect_runs.re_enrich_models import ReEnrichClaimRecord as Claim
 from gtm.modules.prospects.models import ProspectRecord
+from gtm.modules.sourcing.models import StudioRunRecord
+from gtm.modules.sourcing.vocabulary import ACTIVE_RUN_STATES
 
 RECENT = timedelta(hours=24)
 NOT_FOUND_FOR = timedelta(days=14)
@@ -38,7 +40,15 @@ class Standing:
 
 
 async def expire_stale(session: AsyncSession, now: datetime) -> None:
-    await session.execute(update(Claim).where(Claim.status == RUNNING, Claim.claimed_at < now - STALE).values(status=EXPIRED, finished_at=now))
+    """Release claims older than 6 hours, unless their Studio run is still going: that one is still being looked up."""
+    old = (await session.scalars(select(Claim).where(Claim.status == RUNNING, Claim.claimed_at < now - STALE))).all()
+    if not old:
+        return
+    active = {str((run.request or {}).get("job_id")) for run in (await session.scalars(select(StudioRunRecord).where(StudioRunRecord.request["job_id"].astext.in_({row.job_id for row in old}), StudioRunRecord.status.in_(ACTIVE_RUN_STATES)))).all()}
+    for row in old:
+        if row.job_id not in active:
+            row.status, row.finished_at = EXPIRED, now
+    await session.flush()
 
 
 def _missing_now(person: Any, fields: list[str]) -> list[str]:

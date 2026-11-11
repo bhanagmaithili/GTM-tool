@@ -87,6 +87,7 @@ export function MissingData({ sequenceId, picked, onPick }: { sequenceId: string
                   ) : null}
                 </ul>
                 {asked.last_by ? <p className="text-xs text-fg-muted">Last started by {asked.last_by}{asked.last_at ? ` on ${formatDateTime(asked.last_at)}` : ""}.</p> : null}
+                <p className="text-xs text-fg-muted">Charges nothing for people left out.</p>
                 {asked.skipped?.length ? (
                   <ul className="flex flex-col gap-0.5 text-xs text-fg-muted">
                     {asked.skipped.map((line) => (
