@@ -1,0 +1,33 @@
+{
+  "id": "rep-waiting-for-room",
+  "title": "What Waiting for room means",
+  "personas": [
+    "ae",
+    "sdr",
+    "partner"
+  ],
+  "feature": "review_send",
+  "spec_sections": [
+    "12 Nov"
+  ],
+  "release": "v4.85-waiting",
+  "version": "v4.85-waiting",
+  "duration_min": 1,
+  "sandbox": "review_send_v1",
+  "routes": [
+    "/review-send"
+  ],
+  "summary": "A line says what your room comes to and how long the line takes; anyone waiting for another reason is listed with it.",
+  "learned": [
+    "That Waiting for room only means room",
+    "Where to see why someone hasn't started"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/review-send",
+      "text": "Waiting for room now only means room. Under your list, one line says how many people are waiting, what your inboxes send a day, how much of that follow-ups already take, and about how many days the line takes to clear, with a link to the inbox settings. People who aren't waiting for room are listed separately with their own reason: Not a fit, an account on hold, a campaign that isn't live, or a start date.",
+      "action": "next"
+    }
+  ]
+}
