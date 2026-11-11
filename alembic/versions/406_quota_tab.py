@@ -10,7 +10,7 @@ Number and parent from Deploy's file.
   Seeded with the owner's AE quotas: $250K Oct to Dec 2026, $280K Jan to Mar 2027, then the comp plan's 280/350/350/420 from April 2027.
 - The plan's fiscal year starts in April (quarters stay the same three-month blocks; only the year's name and the yearly figures move).
 - A generic rule, not a hand edit: anyone on the plan with no start date whose account was made before the plan began (1 Oct 2026)
-  is treated as started a year ago, so they are past ramp. Anyone newer keeps an empty date, which the page shows as "start date needed".
+  is treated as started a year ago, so they are past ramp. Anyone newer keeps an empty date, which the page shows as "start date needed", except Will Schreiner, whose start date the owner gave as 23 Oct 2026.
 """
 import json
 import uuid
@@ -31,7 +31,7 @@ QUOTAS = [("2026-10-01", 250000, "Owner, 12 Nov 2026"), ("2027-01-01", 280000, "
 VERSION = "v4.84-quota"
 _SDR = "Sales analytics now opens on a Quota tab: your points against the month's quota, your activity against the plan's targets and the 80% gate, and the meetings waiting on an AE's call. Switch between month and quarter at the top. Your start date now sets your ramp month: if it says Start date needed, ask the Head of Sales."
 _AE = "Sales analytics now opens on a Quota tab: first-year ACV won this quarter against your quota, the pipeline you need for next quarter (3x its quota), this month's or quarter's activity targets, and the first meetings waiting on your call. When you mark a first meeting qualified, the account's motion is pre-selected from the ICP check and you confirm it; mark a held client meeting as an ROI review to count it."
-_ADMIN = "Sales analytics opens on a Quota tab: the whole team's points, closures against quota, pipeline cover and activity in one table, and each person's page as they see it. Quotas are now a table in Settings > Sales plan: set an AE's quarter or an SDR's month for everyone in the role or for one person (a person's own row wins and covers their ramp). The fiscal year now starts in April, and people who joined before the plan began were given a start date a year back; anyone newer shows Start date needed until you set it."
+_ADMIN = "Sales analytics opens on a Quota tab: the whole team's points, closures against quota, pipeline cover and activity in one table, and each person's page as they see it. Quotas are now a table in Settings > Sales plan: set an AE's quarter or an SDR's month for everyone in the role or for one person (a person's own row wins and covers their ramp). The fiscal year now starts in April, and people who joined before the plan began were given a start date a year back, Will's is 23 Oct 2026, and anyone else new shows Start date needed until you set it."
 _NOTES = {"sdr": _SDR, "ae": _AE, "admin": _ADMIN}
 _SIMULATIONS = {"sdr-quota-tab": ["sdr"], "ae-quota-tab": ["ae"], "admin-quota-tab": ["admin"]}
 
@@ -58,6 +58,8 @@ def upgrade() -> None:
     bind.execute(sa.text(
         "UPDATE sales_plan_people p SET starts_on = (CURRENT_DATE - INTERVAL '1 year')::date FROM users u "
         "WHERE u.id = p.user_id AND p.starts_on IS NULL AND u.created_at < TIMESTAMP '2026-10-01'"))
+    # The owner gave one newer person's start date (12 Nov 2026): Will Schreiner started on 23 Oct 2026, so he is in his ramp month. Anyone else who is new keeps an empty date.
+    bind.execute(sa.text("UPDATE sales_plan_people p SET starts_on = DATE '2026-10-23' FROM users u WHERE u.id = p.user_id AND p.starts_on IS NULL AND u.name = 'Will Schreiner'"))
     bind.execute(
         sa.text(
             "INSERT INTO release (id, version, released_at, title, notes_by_persona, simulation_ids, simulation_personas, required) "
