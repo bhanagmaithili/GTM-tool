@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import pytest
-from sqlalchemy import text
+from sqlalchemy import select, text
 
 from gtm.modules.dealcycle import drafts, files, intake
 from gtm.modules.dealcycle.drafts import CycleDraftEdit
@@ -145,7 +145,7 @@ async def test_a_drive_file_that_cannot_be_fetched_stays_a_link_and_one_over_wha
     google.blobs = {"b1": DriveBlob("Big.pdf", "application/pdf", b"x" * (25 * MB + 1))}  # h1 isn't readable by the rep
     message = await _send_with(db_session, monkeypatch, sdr, ae, deal, [hidden, big], google)
     body = message.get_body().get_content()
-    assert list(message.iter_attachments()) == [] and "https://drive.google.com/file/d/h1/view" in body and "https://drive.google.com/file/d/b1/view" in body
+    assert list(message.iter_attachments()) == [] and "https://drive.google.com/file/d/h1/view" in body and "/d/b1/" not in body and "/d/up-0/" in body  # the big one goes as a shared copy
 
 
 async def test_a_google_link_on_a_draft_that_is_not_a_deal_file_is_attached_at_the_send_too_and_a_folder_or_video_never_is(db_session):
@@ -159,3 +159,32 @@ async def test_a_google_link_on_a_draft_that_is_not_a_deal_file_is_attached_at_t
     assert [name for name, _, _ in attach] == ["Deck.pdf"] and covered == {items[0]["url"]} and google.fetched == ["d1"]
     attach, covered = await files.to_attach(db_session, deal.id, items)  # at Approve nothing is fetched
     assert attach == [] and covered == set()
+
+
+async def test_a_drive_file_too_big_to_attach_goes_as_a_copy_shared_view_only_with_exactly_the_people_on_the_email(db_session, monkeypatch):
+    from gtm.integrations.google_workspace import DriveBlob
+
+    ae, sdr, _, deal = await scene(db_session)
+    huge = await _file(db_session, deal, "Huge", source="drive", drive_file_id="g1", drive_web_view_link="https://drive.google.com/file/d/g1/view")
+    google = FakeWorkspace()
+    google.blobs = {"g1": DriveBlob("Huge.mp4", "video/mp4", b"x" * (26 * MB))}
+    message = await _send_with(db_session, monkeypatch, sdr, ae, deal, [huge], google)
+    body = message.get_body().get_content()
+    assert list(message.iter_attachments()) == [] and "https://drive.google.com/file/d/up-0/view" in body and "/d/g1/" not in body
+    assert google.uploaded[0]["parent"] == "copies-folder" and list(google.shares) == ["up-0"] and google.shares["up-0"][0] == "dana@acme.example" and all(email.endswith(("@acme.example", "@beacon.li")) for email in google.shares["up-0"])  # the To and Cc of that email, nobody else
+
+
+async def test_when_google_will_not_share_the_copy_with_someone_the_original_link_stays_and_the_draft_says_so(db_session, monkeypatch):
+    from gtm.integrations.google_workspace import DriveBlob
+
+    ae, sdr, _, deal = await scene(db_session)
+    huge = await _file(db_session, deal, "Huge", source="drive", drive_file_id="g1", drive_web_view_link="https://drive.google.com/file/d/g1/view")
+    google = FakeWorkspace()
+    google.no_google = {"dana@acme.example"}
+    google.blobs = {"g1": DriveBlob("Huge.mp4", "video/mp4", b"x" * (26 * MB))}
+    message = await _send_with(db_session, monkeypatch, sdr, ae, deal, [huge], google)
+    assert "https://drive.google.com/file/d/g1/view" in message.get_body().get_content()
+    from gtm.modules.dealcycle.models import DealDraftRecord
+
+    draft = (await db_session.scalars(select(DealDraftRecord.flags).order_by(DealDraftRecord.created_at.desc()).limit(1))).first()
+    assert any("would not share a copy with dana@acme.example" in flag for flag in draft)

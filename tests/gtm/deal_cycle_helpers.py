@@ -40,6 +40,9 @@ class FakeWorkspace:
         self.replaced: dict[str, str] = {}
         self.blobs: dict[str, Any] = {}
         self.fetched: list[str] = []
+        self.uploaded: list[dict[str, Any]] = []
+        self.shares: dict[str, list[str]] = {}
+        self.no_google: set[str] = set()
 
     def _maybe_fail(self, name: str) -> None:
         if self.fail == name:
@@ -61,6 +64,18 @@ class FakeWorkspace:
         self.fetched.append(file_id)
         blob = self.blobs.get(file_id)
         return blob if blob is not None and len(blob.data) <= max_bytes else None
+
+    async def copies_folder(self, user_id):
+        return "copies-folder"
+
+    async def upload_copy(self, user_id, name, mime, data, parent_id):
+        new = f"up-{len(self.uploaded)}"
+        self.uploaded.append({"id": new, "name": name, "size": len(data), "parent": parent_id})
+        return new, f"https://drive.google.com/file/d/{new}/view"
+
+    async def share_view_only(self, user_id, file_id, emails):
+        self.shares[file_id] = [email for email in emails if email not in self.no_google]
+        return [email for email in emails if email in self.no_google]
 
     async def create_folder(self, user_id, name, parent_id):
         self.folders.append(name)

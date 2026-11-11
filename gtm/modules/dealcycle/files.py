@@ -14,7 +14,7 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.google_workspace import Workspace, file_id_of
-from gtm.modules.dealcycle import guards
+from gtm.modules.dealcycle import guards, shared_copies
 from gtm.modules.dealcycle.models import DealDocumentRecord
 from gtm.modules.deals.documents import MAX_BYTES
 
@@ -84,6 +84,7 @@ def _drive_id(item: dict[str, Any]) -> str | None:
 
 async def to_attach(
     session: AsyncSession, deal_id: uuid.UUID, attachments: list[dict[str, Any]] | None, google: Workspace | None = None, user_id: uuid.UUID | None = None,
+    left: list[tuple[str, dict[str, Any]]] | None = None,
 ) -> tuple[list[tuple[str, str, bytes]], set[str]]:
     """The files that go as real attachments, and what they cover (document ids and links), or a plain refusal before anything is sent. Re-read now, so a file taken off the deal since is never sent.
 
@@ -119,6 +120,8 @@ async def to_attach(
             continue
         blob = await google.fetch_for_attach(user_id, file_id, MAX_BYTES - total)
         if blob is None:
+            if left is not None:
+                left.append((file_id, item))  # still a link: the caller may make a shared copy of it
             continue
         done.add(file_id)
         total += len(blob.data)
@@ -140,7 +143,8 @@ async def set_list(session: AsyncSession, row: Any, deal_id: uuid.UUID, raw: lis
     row.flags = list(dict.fromkeys([*(row.flags or []), *flags, *file_flags]))
 
 
-def with_links(row: Any, attached: set[str] = frozenset()) -> str:
-    # What the body already links to isn't listed again, and a file that goes as a real attachment isn't a link.
-    links = [f"- [{item.get('name')}]({item.get('url')})" for item in row.attachments or [] if item.get("url") and item["url"] not in (row.body or "") and str(item.get("document_id") or "") not in attached and item["url"] not in attached]
-    return f"{row.body or ''}\n\n" + "\n".join(links) if links else (row.body or "")
+def with_links(row: Any, attached: set[str] = frozenset(), swap: dict[str, str] | None = None) -> str:
+    # What the body already links to isn't listed again, and a file that goes as a real attachment isn't a link. ``swap`` puts a shared copy's link where the original's was.
+    links = [f"- [{item.get('name')}]({(swap or {}).get(item['url'], item['url'])})" for item in row.attachments or [] if item.get("url") and item["url"] not in (row.body or "") and str(item.get("document_id") or "") not in attached and item["url"] not in attached]
+    text = f"{row.body or ''}\n\n" + "\n".join(links) if links else (row.body or "")
+    return text if not swap else shared_copies.swapped(text, swap)

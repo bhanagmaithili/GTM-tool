@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.gmail import Gmail, GmailError, build_raw, plain_links, with_signature
 from gtm.integrations.google_workspace import GoogleError, TokenSource, Workspace
-from gtm.modules.dealcycle import acknowledge, copies, files as deal_files, guards, intake, ladder, reading, repoint, scheduled_hold, singles, store, tell
+from gtm.modules.dealcycle import acknowledge, copies, files as deal_files, guards, intake, ladder, reading, repoint, scheduled_hold, shared_copies, singles, store, tell
 from gtm.modules.dealcycle.models import DealDocumentRecord, DealDraftRecord
 from gtm.modules.dealcycle.vocabulary import APPROVED, DOC_APPROVED, DOC_PENDING, DOC_READY, DOC_SKIPPED, DRAFT, EMAIL, FAILED, INVITE, ITEM_DRAFT, NEEDS_PRICING, OPEN_DRAFTS, SENDING, SENT, SENT_GMAIL, SKIPPED
 from gtm.modules.deals.models import DealRecord
@@ -330,8 +330,11 @@ async def _send_email(session: AsyncSession, row: DealDraftRecord, gmail: Gmail,
     if not row.edited:
         row.body = checked.text
     row.cc_emails = await copies.without_sender(session, row.sender_id, row.cc_emails)
-    files, attached = await deal_files.to_attach(session, row.deal_id, row.attachments, google, row.sender_id)  # a plain refusal here, before anything is sent
-    raw = build_raw(from_email=sender, from_name=name, to=", ".join(row.to_emails), cc=", ".join(row.cc_emails or []) or None, subject=row.subject or "", body=with_signature(deal_files.with_links(row, attached), (await own_mailbox.main_signatures(session, [row.sender_id])).get(row.sender_id)), in_reply_to=row.in_reply_to, files=files)
+    left: list[tuple[str, dict[str, Any]]] = []
+    files, attached = await deal_files.to_attach(session, row.deal_id, row.attachments, google, row.sender_id, left)  # a plain refusal here, before anything is sent
+    swap, notes = await shared_copies.make(google, row.sender_id, left, [*row.to_emails, *(row.cc_emails or [])])
+    row.flags = list(dict.fromkeys([*(row.flags or []), *notes]))
+    raw = build_raw(from_email=sender, from_name=name, to=", ".join(row.to_emails), cc=", ".join(row.cc_emails or []) or None, subject=row.subject or "", body=with_signature(deal_files.with_links(row, attached, swap), (await own_mailbox.main_signatures(session, [row.sender_id])).get(row.sender_id)), in_reply_to=row.in_reply_to, files=files)
     token = await tokens.access_token(row.sender_id)
     sent = await gmail.send(token, raw, row.thread_id)
     row.gmail_thread_id, row.gmail_message_id = sent.get("threadId"), await gmail.rfc_message_id(token, sent["id"])
