@@ -89,3 +89,22 @@ def test_the_real_conference_file_passes_every_check():
         pytest.skip("the file is only on the VM")
     rows = seed.read_rows(path)
     assert len(rows) == 46 and not [row for row in rows if row.problems]
+
+
+async def test_the_partner_side_is_parked_and_enable_switches_the_rest_on_except_the_ids_kept_off(db_session, tmp_path):
+    from gtm.modules.sourcing.source_models import SourcingSourceRecord as Source
+
+    db_session.add(Source(source_id="had", channel="conference", motion="M1", name="Had", url_or_query="https://events.example.com/had", params={"verified": "verified 200 10 Nov"}, enabled=False, next_page=3))
+    await db_session.commit()
+    path = write(tmp_path / "f.csv", good("a_row"), good("partner_row", motion="M3"), good("kept_off"), good("had", name="Had", url_or_query="https://events.example.com/had", params='{"verified": "verified 200 10 Nov"}', date=""))
+    rows = seed.read_rows(path)
+    seed.park(rows, {"M3"})
+    seed.mark_enabled(rows, {"kept_off"})
+    await seed.decide(db_session, rows)
+    assert [(row.source_id, row.action, row.enable) for row in rows] == [("a_row", "new", True), ("partner_row", "parked", False), ("kept_off", "new", False), ("had", "changed", True)]
+    await seed.apply(db_session, rows)
+    await db_session.commit()
+    got = {row.source_id: row for row in (await db_session.scalars(select(Source))).all()}
+    assert "partner_row" not in got and got["a_row"].enabled is True and got["kept_off"].enabled is False
+    assert got["had"].enabled is True and got["had"].next_page == 3  # switched on, state kept
+    assert "1 parked" in seed.report(rows, offline=False, applied=True)[0]

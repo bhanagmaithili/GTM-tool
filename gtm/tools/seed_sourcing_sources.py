@@ -6,6 +6,7 @@ shows what would be created, what would change, and what is refused and why. Not
     python -m gtm.tools.seed_sourcing_sources FILE.csv --offline          # checks the file only, no database (the default report below, without create/update)
     python -m gtm.tools.seed_sourcing_sources FILE.csv                    # the dry run against the database: new, changed, unchanged, refused
     python -m gtm.tools.seed_sourcing_sources FILE.csv --apply            # does it; every new row is added DISABLED
+    python -m gtm.tools.seed_sourcing_sources FILE.csv --skip-motions M3 --enable --keep-off ID1,ID2 --apply   # leaves the partner side out, switches the rest on except the ids named
 
 The CSV: source_id, channel, motion, name, url_or_query are required; geo, date, params (JSON) and status are read when there. A row needs a status (the note that
 says it was checked, such as "verified 200 10 Nov"), kept on the row as params.verified. The date goes in params.date. A motion written "M1/M2" is one row for the first
@@ -47,7 +48,8 @@ class Row:
     params: dict[str, Any] = field(default_factory=dict)
     problems: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
-    action: str = ""  # new, changed, unchanged, refused
+    action: str = ""  # new, changed, unchanged, refused, parked
+    enable: bool = False
 
 
 def read_rows(path: str) -> list[Row]:
@@ -99,15 +101,35 @@ def _read(line: int, raw: dict[str, str]) -> Row:
     return row
 
 
+def park(rows: list[Row], motions: set[str]) -> None:
+    """Rows for a motion that is set aside for now (the partner side, M3) are left out: not checked against the database, not written."""
+    for row in rows:
+        if not row.problems and row.motion in motions:
+            row.action = "parked"
+
+
+def mark_enabled(rows: list[Row], keep_off: set[str]) -> None:
+    """The rows that are switched on by this run: every row that is going in, except the ones named to stay off."""
+    for row in rows:
+        row.enable = not row.problems and row.action != "parked" and row.source_id not in keep_off
+        if row.source_id in keep_off:
+            row.notes.append("stays off")
+
+
 async def decide(session: Any, rows: list[Row]) -> None:
     """New, changed or unchanged for each row that passed its checks."""
     for row in rows:
+        if row.action == "parked":
+            continue
         if row.problems:
             row.action = "refused"
             continue
         found = await session.scalar(select(SourcingSourceRecord).where(SourcingSourceRecord.source_id == row.source_id))
         if found is None:
             row.action = "new"
+        elif row.enable and not found.enabled:
+            row.action = "changed"
+            row.notes.append("switched on")
         elif (found.channel, found.motion, found.name, found.url_or_query, found.geo, found.params or {}) == (row.channel, row.motion, row.name, row.url_or_query, row.geo, row.params):
             row.action = "unchanged"
         else:
@@ -119,11 +141,13 @@ async def decide(session: Any, rows: list[Row]) -> None:
 async def apply(session: Any, rows: list[Row]) -> None:
     for row in rows:
         if row.action == "new":
-            session.add(SourcingSourceRecord(source_id=row.source_id, channel=row.channel, motion=row.motion, name=row.name[:200], url_or_query=row.url_or_query, geo=row.geo, params=row.params, enabled=False))
+            session.add(SourcingSourceRecord(source_id=row.source_id, channel=row.channel, motion=row.motion, name=row.name[:200], url_or_query=row.url_or_query, geo=row.geo, params=row.params, enabled=row.enable))
         elif row.action == "changed":
             found = await session.scalar(select(SourcingSourceRecord).where(SourcingSourceRecord.source_id == row.source_id))
             restart = found.url_or_query != row.url_or_query
             found.channel, found.motion, found.name, found.url_or_query, found.geo, found.params, found.updated_at = row.channel, row.motion, row.name[:200], row.url_or_query, row.geo, row.params, utc_now_naive()
+            if row.enable:
+                found.enabled = True
             if restart:
                 found.next_page, found.empty_streak, found.exhausted, found.exhausted_until, found.error_streak = 1, 0, False, None, 0
                 found.last_mined_at, found.last_new_count, found.last_seen_count, found.last_status, found.last_error, found.last_run_id = None, 0, 0, None, None, None
@@ -142,8 +166,11 @@ def report(rows: list[Row], offline: bool, applied: bool) -> list[str]:
     return lines
 
 
-async def run(path: str, *, apply_it: bool, offline: bool) -> list[str]:
+async def run(path: str, *, apply_it: bool, offline: bool, skip_motions: set[str] | None = None, enable: bool = False, keep_off: set[str] | None = None) -> list[str]:
     rows = read_rows(path)
+    park(rows, skip_motions or set())
+    if enable:
+        mark_enabled(rows, keep_off or set())
     if not offline:
         async with get_session_factory()() as session:
             await decide(session, rows)
@@ -160,10 +187,13 @@ def main() -> None:
     parser.add_argument("csv")
     parser.add_argument("--apply", action="store_true")
     parser.add_argument("--offline", action="store_true", help="only check the file; no database")
+    parser.add_argument("--skip-motions", default="", help="comma-separated motions left out (the partner side: M3)")
+    parser.add_argument("--enable", action="store_true", help="switch the rows on as they go in (new rows are otherwise added off)")
+    parser.add_argument("--keep-off", default="", help="comma-separated source_ids that stay off with --enable")
     args = parser.parse_args()
     if args.apply and args.offline:
         raise SystemExit("--apply needs the database.")
-    lines = asyncio.run(run(args.csv, apply_it=args.apply, offline=args.offline))
+    lines = asyncio.run(run(args.csv, apply_it=args.apply, offline=args.offline, skip_motions={m.strip() for m in args.skip_motions.split(',') if m.strip()}, enable=args.enable, keep_off={m.strip() for m in args.keep_off.split(',') if m.strip()}))
     print("\n".join(lines))
     if not args.offline:
         asyncio.run(get_engine().dispose())
