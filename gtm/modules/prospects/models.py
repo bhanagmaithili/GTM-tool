@@ -4,7 +4,7 @@ import uuid
 from datetime import date, datetime
 from typing import Any
 
-from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, Computed, Date, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -64,6 +64,8 @@ class ProspectRecord(Base):
     lead_origin: Mapped[str | None] = mapped_column(String)
     marketing_channel: Mapped[str | None] = mapped_column(String)
     enrichment_data: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    # Where the row came from, kept beside the big enrichment blob so the list's "noise" rule needn't read the blob for every prospect (402).
+    enrichment_source: Mapped[str | None] = mapped_column(Text, Computed("enrichment_data ->> 'source'", persisted=True))
     enriched_at: Mapped[datetime | None] = mapped_column(DateTime)
 
     # Prospecting (spec 20.5).

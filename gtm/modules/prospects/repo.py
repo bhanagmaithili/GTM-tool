@@ -166,8 +166,10 @@ def _with_empty(values: tuple[str, ...], col, empty_token: str, empty_values: tu
 
 def _hygiene():
     """Automated noise stays out of the list unless a person added the prospect on purpose."""
-    data = P.enrichment_data
-    manual = or_(*[data.contains({"source": source}) for source in MANUAL_SOURCES])
+    # The source is stored beside the blob (a generated column, 402) so this doesn't read every prospect's enrichment_data; same answer as
+    # enrichment_data @> {"source": x} (a source that is a string and equal to x).
+    source = P.enrichment_source
+    manual = source.in_(MANUAL_SOURCES)
     email = func.lower(func.coalesce(P.email, ""))
     role_mailbox = and_(P.email.is_not(None), or_(*[email.like(pattern) for pattern in ROLE_EMAIL_PATTERNS]))
     placeholder_name = and_(
@@ -176,7 +178,7 @@ def _hygiene():
         or_(P.linkedin_url.is_(None), P.linkedin_url == ""),
     )
     # NULL-safe on purpose: a prospect with no enrichment_data must pass.
-    not_noise_source = or_(data.is_(None), and_(*[~data.contains({"source": source}) for source in NOISE_SOURCES]))
+    not_noise_source = or_(source.is_(None), source.not_in(NOISE_SOURCES))
     real = and_(~email.like("zippy+%@beacon.li"), ~role_mailbox, ~placeholder_name, not_noise_source)
     return or_(manual, real)
 
