@@ -1,7 +1,7 @@
 """Engage cards: the person's LinkedIn page, found by a web search, and What's new (10 Nov).
 
-Revision ID: 391
-Revises: 389
+Revision ID: 392
+Revises: 391
 Create Date: 2026-11-10
 
 Number and parent from Deploy's file (main's head is 389).
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "391"
-down_revision = "389"
+revision = "392"
+down_revision = "391"
 branch_labels = None
 depends_on = None
 
