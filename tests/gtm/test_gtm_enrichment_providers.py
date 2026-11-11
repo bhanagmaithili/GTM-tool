@@ -342,7 +342,7 @@ async def test_with_phone_tokens_at_the_floor_a_click_asks_apollo_for_the_phone_
     clicked = await make_prospect(db_session, company, email="has@acme.example", linkedin_url="https://www.linkedin.com/in/has", phone=None, prospect_status="ready", do_not_contact=False)
     source = FakeApollo()
     await db_session.commit()
-    await report(db_session, tokens=3)
+    await report(db_session, tokens=3, ended=datetime.utcnow())  # the code under test reads the real clock, so a fixed date goes stale (it did at 18:00 UTC on 11 Nov 2026)
 
     await people.run_prospect_enrichment(Sessions(db_session), await seed_run(db_session, clicked), source)
     await db_session.commit()
