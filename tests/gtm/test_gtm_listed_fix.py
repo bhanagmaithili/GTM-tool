@@ -251,3 +251,45 @@ async def test_the_same_profile_written_another_way_is_never_rewritten_by_apollo
     # A different profile is still handled as before: it never replaces a value somebody chose, and is kept beside it.
     assert fields.take("linkedin_url", "https://www.linkedin.com/in/someone-else") is False
     assert row.linkedin_url == "http://linkedin.com/in/stephen-knipe" and "linkedin_url" in fields.conflicts
+
+
+@pytest.mark.parametrize(
+    ("usage", "expected"),
+    [
+        ({"moltsets_tokens_left": -1, "phone_tokens_left": 92, "moltsets_calls": 3}, 92),  # the Contact Fixer: -1 is "unknown", the phone count is 92
+        ({"moltsets_tokens_left": 92, "phone_tokens_left": -1}, None),  # the reverse: the phone count says unknown, and the other key is not a stand-in
+        ({"moltsets_tokens_left": 92, "phone_tokens_left": 92}, 92),  # the batch's own run
+        ({"moltsets_tokens_left": 0, "phone_tokens_left": 0, "moltsets_calls": 4}, 0),  # a real 0 after real calls
+        ({"moltsets_tokens_left": -1, "phone_tokens_left": -1}, None),
+        ({"exa_searches": 0, "moltsets_records": 0}, None),  # neither key
+        ({"moltsets_tokens_left": 41}, 41),  # an older workflow that only has the one key
+        ({"moltsets_tokens_left": -1}, None),
+        ({"phone_tokens_left": None, "moltsets_tokens_left": 92}, None),  # the phone key is there with nothing in it: says nothing
+        ({"phone_tokens_left": "92"}, 92),
+        ({"phone_tokens_left": "many"}, None),
+    ],
+)
+def test_the_phone_token_count_is_read_from_phone_tokens_left_and_minus_one_is_never_a_count(usage, expected):
+    assert guards.count_in(usage) == expected
+
+
+async def test_the_newest_run_with_a_real_phone_count_is_the_one_the_crm_goes_by(db_session):
+    async def run(usage: dict[str, Any], minutes: int, **counts: Any) -> None:
+        when = NOW + timedelta(minutes=minutes)
+        db_session.add(StudioRunRecord(id=uuid.uuid4(), job_slot="prospecting.fix", workflow_id="wf", status="succeeded", section="sales", is_test=False, queued_at=when, started_at=when, ended_at=when, counts=counts, skipped=[], usage=usage))
+        await db_session.commit()
+
+    assert await guards.reported_tokens(db_session) == (None, None)
+    await run({"moltsets_tokens_left": 92, "phone_tokens_left": 92, "moltsets_calls": 6}, 0)  # the batch
+    await run({"moltsets_tokens_left": -1, "phone_tokens_left": 92, "moltsets_calls": 3}, 5)  # a Fixer run after it: -1 and 92
+    assert (await guards.reported_tokens(db_session))[0] == 92
+    await run({"moltsets_tokens_left": -1, "phone_tokens_left": -1}, 6)  # nothing known: the run before it still stands
+    await run({"exa_searches": 0}, 7)  # a run that never asked MoltSets reports neither
+    assert (await guards.reported_tokens(db_session))[0] == 92
+    await run({"moltsets_tokens_left": 92, "phone_tokens_left": -1}, 8)  # the reverse is not a count either
+    assert (await guards.reported_tokens(db_session))[0] == 92
+    await run({"moltsets_tokens_left": 0, "phone_tokens_left": 0, "moltsets_calls": 5}, 9)  # a real 0 after real calls is the count
+    assert (await guards.reported_tokens(db_session))[0] == 0
+    # Per account, the lowest real figure of the newest run that has any.
+    await run({}, 10, account_usage={"a": {"phone_tokens_left": 40, "moltsets_tokens_left": -1}, "b": {"phone_tokens_left": -1}, "c": {"moltsets_tokens_left": 30}})
+    assert (await guards.reported_tokens(db_session))[0] == 30

@@ -19,13 +19,13 @@ DEFAULT_BUDGETS: dict[str, int] = {
     "fullenrich_per_day": 5_000, "fullenrich_per_account_stop": 300,
 }  # fmt: skip
 _RECENT_USAGE = text("SELECT usage FROM studio_run_log WHERE usage IS NOT NULL AND coalesce(ended_at, started_at, queued_at) >= :since")
-# The newest run that said how many are left, in its total or for any of its accounts.
+# The newest runs that said how many phone tokens are left, in their total or for any of their accounts.
 _LATEST_TOKENS = text(
     """
     SELECT usage, counts->'account_usage' AS accounts, coalesce(ended_at, started_at, queued_at) AS at FROM studio_run_log
-    WHERE (usage->>:key IS NOT NULL AND NOT (usage->>:key = '0' AND coalesce(nullif(usage->>'moltsets_calls', ''), '1') = '0'))
-       OR jsonb_path_exists(counts, '$.account_usage.* ? (@.moltsets_tokens_left != null)')
-    ORDER BY coalesce(ended_at, started_at, queued_at) DESC LIMIT 1
+    WHERE jsonb_exists(usage, 'phone_tokens_left') OR jsonb_exists(usage, 'moltsets_tokens_left')
+       OR jsonb_path_exists(counts, '$.account_usage.* ? (@.moltsets_tokens_left != null || @.phone_tokens_left != null)')
+    ORDER BY coalesce(ended_at, started_at, queued_at) DESC LIMIT 40
     """
 )
 
@@ -60,15 +60,35 @@ async def records_since(session: AsyncSession, since: datetime) -> int:
     return await _used_since(session, since, RECORDS)
 
 
+def count_in(source: Any) -> int | None:
+    """The phone tokens one usage block says are left, or None when it says nothing it can be trusted for.
+
+    ``phone_tokens_left`` is the count. A block that has it is read from it alone: -1 is Studio's "unknown" (the Contact Fixer sends it while ``moltsets_tokens_left`` is -1 too),
+    never a count, and a missing or non-numeric value says nothing. Only a block with no ``phone_tokens_left`` at all (an older workflow) is read from ``moltsets_tokens_left``,
+    on the same terms.
+    """
+    if not isinstance(source, dict):
+        return None
+    value = source["phone_tokens_left"] if "phone_tokens_left" in source else source.get(TOKENS_LEFT)
+    try:
+        found = int(float(value))
+    except (TypeError, ValueError):
+        return None
+    return found if found >= 0 else None
+
+
 async def reported_tokens(session: AsyncSession) -> tuple[int | None, datetime | None]:
-    """The lowest count in the last run that reported one, as each account looked it up in turn, and when that run ended. It arrives when the run ends, so what's already in Studio finishes (spec 31.10)."""
-    row = (await session.execute(_LATEST_TOKENS, {"key": TOKENS_LEFT})).first()
-    if row is None:
-        return None, None
-    accounts = row.accounts if isinstance(row.accounts, dict) else {}
-    # Studio can send the key with nothing in it. That says nothing, and isn't none left.
-    found = [source[TOKENS_LEFT] for source in (row.usage, *accounts.values()) if isinstance(source, dict) and source.get(TOKENS_LEFT) is not None]
-    return (min(number(value) for value in found) if found else None), row.at
+    """The lowest count in the newest run that reported one, as each account looked it up in turn, and when that run ended. It arrives when the run ends, so what's already in Studio finishes (spec 31.10)."""
+    for row in (await session.execute(_LATEST_TOKENS)).all():
+        accounts = row.accounts if isinstance(row.accounts, dict) else {}
+        usage = row.usage if isinstance(row.usage, dict) else {}
+        found = [count for count in (count_in(source) for source in (usage, *accounts.values())) if count is not None]
+        # A 0 from a run that made no MoltSets call is only its starting value.
+        if found == [0] and str(usage.get("moltsets_calls", "1")) == "0":
+            continue
+        if found:
+            return min(found), row.at
+    return None, None
 
 
 async def tokens_left(session: AsyncSession) -> int | None:
