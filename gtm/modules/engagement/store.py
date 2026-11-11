@@ -52,10 +52,13 @@ D = workspace.table("deals", column("id", UUID), column("company_id", UUID), col
 
 # Light columns for classifying: a call's content is read for its disposition, an email's body only for its first words, and of the
 # metadata (which can hold whole transcripts) only the keys the rules read.
-_META = text("""jsonb_build_object('event_type', activities.metadata->'event_type', 'email_status', activities.metadata->'email_status',
-    'direction', activities.metadata->'direction', 'data_direction', activities.metadata->'data'->'direction',
-    'call_disposition', activities.metadata->'call_disposition', 'meeting_id', activities.metadata->'meeting_id',
-    'needs_answer', activities.metadata->'needs_answer') AS metadata""")
+# One read of the metadata for all seven keys: the database unpacks a large stored (TOASTed) value again for every ``->`` on it, so asking seven
+# times meant reading each row's transcript-sized blob seven times (Data, 12 Nov: 358,000 buffer hits for 28,000 rows). ``|| '{}'`` unpacks it once;
+# OFFSET 0 keeps that from being folded back into the seven uses. The same keys and values as before.
+_META = text("""(SELECT jsonb_build_object('event_type', x->'event_type', 'email_status', x->'email_status',
+    'direction', x->'direction', 'data_direction', x->'data'->'direction',
+    'call_disposition', x->'call_disposition', 'meeting_id', x->'meeting_id',
+    'needs_answer', x->'needs_answer') FROM (SELECT activities.metadata || '{}'::jsonb AS x OFFSET 0) unpacked) AS metadata""")
 _LIGHT = (A.c.id, A.c.deal_id, A.c.contact_id, A.c.type, A.c.source, A.c.medium, A.c.created_at, A.c.created_by_id, A.c.email_from,
           A.c.email_to, A.c.email_cc, A.c.email_bcc, A.c.call_id, A.c.call_outcome, A.c.call_duration, A.c.email_subject, _META,
           # A call's content is read for its disposition; of an email only the first words of a recent one, to tell a thank-you from a question.
