@@ -37,6 +37,13 @@ async def daily_capacity(session: AsyncSession, rep_id: uuid.UUID, conf: dict[st
 
 
 async def room_today(session: AsyncSession, rep_id: uuid.UUID, conf: dict[str, Any], now: datetime) -> int:
+    per_day, followups, started, limit = await day_numbers(session, rep_id, conf, now)
+    room = per_day - followups - started
+    return min(room, limit - started) if isinstance(limit, int) else room
+
+
+async def day_numbers(session: AsyncSession, rep_id: uuid.UUID, conf: dict[str, Any], now: datetime) -> tuple[int, int, int, Any]:
+    """What room_today is made of: what the inboxes can send today, follow-ups due, people started today, and the new-people limit if one is set."""
     tz = timing.zone(conf.get("workspace_timezone"))
     start = timing.day_start(now, tz)
     end = start + timedelta(days=1)
@@ -47,8 +54,4 @@ async def room_today(session: AsyncSession, rep_id: uuid.UUID, conf: dict[str, A
     started = await session.scalar(
         select(func.count()).select_from(_e).join(SequenceRecord, SequenceRecord.id == _e.sequence_id).where(_e.sender_id == rep_id, _e.status == "active", SequenceRecord.reviewed.is_(True), _e.enrolled_at >= start)
     ) or 0  # fmt: skip
-    room = await daily_capacity(session, rep_id, conf, now) - followups - started
-    limit = outreach_settings(conf).get("new_per_day")
-    if isinstance(limit, int):
-        room = min(room, limit - started)
-    return room
+    return await daily_capacity(session, rep_id, conf, now), followups, started, outreach_settings(conf).get("new_per_day")

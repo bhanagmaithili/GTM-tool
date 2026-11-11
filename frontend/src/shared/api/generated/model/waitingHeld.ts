@@ -8,7 +8,7 @@ import type { WaitingHeldAccount } from './waitingHeldAccount';
 import type { WaitingHeldName } from './waitingHeldName';
 
 /**
- * A campaign waiting for room that won't start: the account is Not a fit, or the person was rejected.
+ * A campaign that hasn't started, and why it isn't just room: Not a fit, a rejected person, an account on hold, a campaign not live, or a start date.
  */
 export interface WaitingHeld {
   account: WaitingHeldAccount;

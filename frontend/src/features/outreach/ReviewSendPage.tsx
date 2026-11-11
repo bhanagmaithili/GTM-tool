@@ -27,7 +27,7 @@ import { clockLine, reviewPollInterval } from "./linkedinProgress";
 import { SendBackAll } from "./SendBackAll";
 import { leftIn, nextAfter, workOrder } from "./reviewOrder";
 import { useJustConfirmed } from "./useJustConfirmed";
-import { WaitingHeldList } from "./WaitingHeldList";
+import { WaitingHeldList, WaitingSummaryLine } from "./WaitingHeldList";
 
 const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -227,7 +227,7 @@ export default function ReviewSendPage() {
             <Anchor id="review-decisions"><ReplyDecisions decisions={data.reply_decisions} onChanged={refresh} /></Anchor>
             <Anchor id="review-starts"><CampaignStarts starts={data.starts} waiting={data.starts_waiting} onChanged={refresh} /></Anchor>
             <Anchor id="review-fit"><FitAccounts accounts={data.fit_accounts ?? []} onChanged={refresh} /></Anchor>
-            {data.waiting_for_room ? <p className="text-xs text-fg-muted">{formatNumber(data.waiting_for_room)} waiting for room in your day. They start on their own as your inboxes free up.</p> : null}
+            <WaitingSummaryLine summary={data.waiting_summary} waiting={data.waiting_for_room} />
             <WaitingHeldList held={data.waiting_held} />
             {through && done.size ? (
               <p role="status" className="rounded-md border border-line bg-surface-overlay px-3 py-2 text-sm text-fg">

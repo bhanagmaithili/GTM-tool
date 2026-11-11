@@ -14,6 +14,7 @@ import type { PersonRef } from './personRef';
 import type { ReplyDecision } from './replyDecision';
 import type { CampaignStart } from './campaignStart';
 import type { WaitingHeld } from './waitingHeld';
+import type { ReviewPageWaitingSummary } from './reviewPageWaitingSummary';
 
 export interface ReviewPage {
   approved: DraftCard[];
@@ -40,12 +41,14 @@ export interface ReviewPage {
   upcoming: DraftCard[];
   /** Mark sent on LinkedIn waits for Watchtower to find it (the LinkedIn sending switch). */
   verify_mark_sent?: boolean;
-  /** People waiting for room in this rep's day. */
+  /** People waiting only for room in this rep's day. Anyone held for another reason is in waiting_held, with it. */
   waiting_for_room: number;
   /** Approved LinkedIn steps Watchtower hasn't sent yet. */
   waiting_for_watchtower?: DraftCard[];
-  /** Waiting campaigns that won't start until Not a fit is undone or the person restored. They're never ended for the rep. */
+  /** Campaigns that haven't started for a reason other than room, each with it. They're never ended for the rep. */
   waiting_held?: WaitingHeld[];
+  /** What the room comes to and about how long the line takes to clear. */
+  waiting_summary?: ReviewPageWaitingSummary;
   /** Watchtower sends this rep's LinkedIn steps once they're approved. */
   watchtower_on?: boolean;
 }
