@@ -1,6 +1,6 @@
 """Is what Apollo returned this person? (Rakesh, 10 Nov.) Pure rules, no database.
 
-Identity: the surname must match (case, accents, hyphen and space, suffixes like Jr ignored), and the first name must match, be a short form or nickname of ours (Bob and Robert), or be
+Identity: the surname must match (case, accents, hyphen and space, suffixes like Jr ignored; a surname that is only an initial matches one that starts with it, weakly), and the first name must match, be a short form or nickname of ours (Bob and Robert), or be
 only an initial that matches. Anything else is a mismatch and nothing from that match is used. A match on an initial only, or with no surname on our side, is weak.
 
 An email's domain is not a block when the identity is strong (sister and parent companies are common): it is written and flagged other-domain for review. When the identity is weak, the
@@ -80,15 +80,20 @@ def assess(our_first: Any, our_last: Any, their_first: Any, their_last: Any) -> 
     first, last = first_word(their_first), last_tokens(their_last)
     if not first and not last:
         return WEAK
+    initial = False
     if last and mine_last and not _last_matches(mine_last, last):
-        return MISMATCH
+        # A surname that is only an initial ("Stephanie L.") matches a surname that starts with it, but only weakly.
+        if (len(mine_last) == 1 and len(mine_last[0]) == 1 and last[0][:1] == mine_last[0]) or (len(last) == 1 and len(last[0]) == 1 and mine_last[0][:1] == last[0]):
+            initial = True
+        else:
+            return MISMATCH
     level = STRONG
     if first and mine_first:
         found = _first_matches(mine_first, first)
         if found is None:
             return MISMATCH
         level = found
-    if not last or not mine_last:
+    if not last or not mine_last or initial:
         level = WEAK
     return level
 

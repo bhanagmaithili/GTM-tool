@@ -18,12 +18,12 @@ async def trigger_company_enrichment(company_id: UUID, current_user: CurrentUser
 @router.post("/apollo-phone/{token}")
 async def apollo_phone_webhook(token: str, session: DBSession, body: dict[str, Any] = Body(default_factory=dict)) -> dict[str, Any]:
     """Where Apollo posts the mobile numbers it was asked to look up. No one signs in: the address carries a secret, checked in constant time. A repeat or a late one is harmless."""
-    from gtm.modules.enrichment import providers
+    from gtm.modules.enrichment import phone_reveals, providers
     from gtm.platform.types import utc_now_naive
 
     if not providers.webhook_ok(token):
         raise HTTPException(status_code=401, detail="Not recognised.")
-    handled = await providers.receive_phone(session, body, utc_now_naive())
+    handled = await phone_reveals.receive_phone(session, body, utc_now_naive())
     await session.commit()
     return {"ok": True, "handled": handled}
 

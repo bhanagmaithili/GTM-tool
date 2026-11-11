@@ -23,7 +23,8 @@ _RECENT_USAGE = text("SELECT usage FROM studio_run_log WHERE usage IS NOT NULL A
 _LATEST_TOKENS = text(
     """
     SELECT usage, counts->'account_usage' AS accounts, coalesce(ended_at, started_at, queued_at) AS at FROM studio_run_log
-    WHERE usage->>:key IS NOT NULL OR jsonb_path_exists(counts, '$.account_usage.* ? (@.moltsets_tokens_left != null)')
+    WHERE (usage->>:key IS NOT NULL AND NOT (usage->>:key = '0' AND coalesce(nullif(usage->>'moltsets_calls', ''), '1') = '0'))
+       OR jsonb_path_exists(counts, '$.account_usage.* ? (@.moltsets_tokens_left != null)')
     ORDER BY coalesce(ended_at, started_at, queued_at) DESC LIMIT 1
     """
 )

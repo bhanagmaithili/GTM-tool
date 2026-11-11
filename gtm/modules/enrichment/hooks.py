@@ -32,6 +32,12 @@ async def _people_for(session: AsyncSession, run: StudioRunRecord) -> list[Prosp
     if request.get("mode") == "fix_contact" and request.get("contact_id"):
         found = await session.get(ProspectRecord, uuid.UUID(str(request["contact_id"])))
         return [found] if found is not None else []
+    listed = [uuid.UUID(str(item)) for item in (request.get("wanted") or {})]
+    if listed:
+        # A run made from a list: its people are the list, whatever Studio was or wasn't asked for (a phone-only person may have nothing for Studio to look up).
+        people = (await session.scalars(select(ProspectRecord).where(ProspectRecord.id.in_(listed), ProspectRecord.do_not_contact.is_(False), ProspectRecord.prospect_status != "rejected"))).all()
+        today = (run.ended_at or run.queued_at).date()
+        return [person for person in people if not payload.is_suppressed(person, today)]
     companies = [str(item["company_id"]) for item in request.get("accounts", []) if item.get("company_id")] or ([str(request["company_id"])] if request.get("company_id") else [])
     if not companies:
         return []

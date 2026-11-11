@@ -9,7 +9,7 @@ import httpx
 import pytest
 from sqlalchemy import select
 
-from gtm.modules.enrichment import hooks, providers
+from gtm.modules.enrichment import hooks, phone_reveals, providers
 from gtm.modules.enrichment.models import PhoneRevealRecord, ProviderCallRecord
 from gtm.modules.prospecting import people
 from gtm.modules.prospecting.models import EnrichmentRun
@@ -136,11 +136,11 @@ async def test_a_number_that_never_comes_expires_and_one_that_comes_late_is_stil
     _, contact = await waiting_person(db_session)
     await providers.apollo_fill(db_session, contact, {"phone"}, NOW, source=PhonelessApollo())
     await db_session.commit()
-    assert await providers.expire_stale(db_session, NOW + timedelta(hours=1)) == 0
-    assert await providers.expire_stale(db_session, NOW + timedelta(hours=3)) == 1
+    assert await phone_reveals.expire_stale(db_session, NOW + timedelta(hours=1)) == 0
+    assert await phone_reveals.expire_stale(db_session, NOW + timedelta(hours=3)) == 1
     await db_session.commit()
     assert await spend(db_session) == [("phone", "none", 0)]
-    assert await providers.expire_stale(db_session, NOW + timedelta(hours=4)) == 0
+    assert await phone_reveals.expire_stale(db_session, NOW + timedelta(hours=4)) == 0
 
     late = await v1_api.post(url(), json=numbers(("+15125550111", "mobile")))
     assert late.json()["handled"] == 1

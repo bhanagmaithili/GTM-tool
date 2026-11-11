@@ -114,7 +114,7 @@ async def get_provider_spend(session: DbSession, actor: CurrentActor, days: int 
     rows = (await session.execute(
         select(
             day.label("day"), _c.provider, _c.field, func.count().label("calls"),
-            func.sum(case((_c.outcome == "found", 1), else_=0)).label("found"), func.sum(case((_c.outcome.in_(("none", "mismatch")), 1), else_=0)).label("none"),
+            func.sum(case((_c.outcome == "found", 1), else_=0)).label("found"), func.sum(case((_c.outcome.in_(("none", "mismatch", "kept")), 1), else_=0)).label("none"),
             func.sum(case((_c.outcome.in_(("error", "out_of_credits")), 1), else_=0)).label("errors"), func.coalesce(func.sum(_c.credits), 0).label("credits"),
         ).where(_c.at >= since).group_by(day, _c.provider, _c.field).order_by(day.desc(), _c.provider, _c.field)
     )).all()  # fmt: skip

@@ -121,10 +121,10 @@ async def plan(session: Any, entries: list[Entry], now: datetime, *, phone_for_l
             # MoltSets can serve only as many phones as it has tokens above the floor: the first ones go to it, the rest to Apollo alone.
             if phones_to_studio >= phone_budget:
                 row.studio.remove("phone")
-                row.no_studio_phone = True
             else:
                 phones_to_studio += 1
         row.apollo = [field_ for field_ in row.wanted if providers.apollo_may_fill(settings.order, field_)]
+        row.no_studio_phone = "phone" in row.wanted and "phone" not in row.studio  # for whatever reason: tokens at the floor, the budget used up, the order: Apollo has it alone
         row.records = len(row.studio)
         row.credits = sum(providers.CREDITS[field_] for field_ in row.apollo)
         row.verdict = "asked"
@@ -214,6 +214,8 @@ async def _spent(session: Any, ids: list[uuid.UUID], since: datetime) -> int:
 
 async def _after(session: Any, run_id: uuid.UUID, ids: list[uuid.UUID], since: datetime) -> dict[str, Any]:
     run = await session.get(StudioRunRecord, run_id, populate_existing=True)
+    if run is None:  # a batch with nothing for Studio: only Apollo's calls count
+        run = StudioRunRecord(id=run_id, status="succeeded", counts={}, usage={})
     calls = (await session.scalars(select(ProviderCallRecord).where(ProviderCallRecord.contact_id.in_(ids), ProviderCallRecord.at >= since))).all()
     counts = run.counts or {}
     return {
@@ -234,6 +236,16 @@ def stop_reason(done: dict[str, Any], accounts_in_batch: int) -> str | None:
     if calls >= 5 and done["mismatches"] / calls > 0.40:
         return f"{done['mismatches']} of {calls} Apollo lookups came back as a different person"
     return None
+
+
+async def _ask_apollo_directly(rows: list[Row], user_id: uuid.UUID, number: int, journal: str | None) -> None:
+    """Apollo for the people nothing could be asked of MoltSets for: the same fill, the same identity check and spend rows, one person at a time."""
+    for row in rows:
+        async with get_session_factory()() as session:
+            changed = await providers.apollo_fill(session, row.entry.contact_id, set(row.apollo), utc_now_naive(), by=user_id, reason="MoltSets can't serve it right now; listed by Rakesh", rest=False)
+            await session.commit()
+        _journal(journal, {"event": "apollo direct", "batch": number, "contact": str(row.entry.contact_id), "asked": sorted(row.apollo), "written": sorted(changed)})
+        await asyncio.sleep(0.5)
 
 
 async def apply(path: str, *, size: int, ceiling: int, started_by: str, journal: str | None, phone_for_listed: bool = False) -> int:
@@ -287,36 +299,49 @@ async def apply(path: str, *, size: int, ceiling: int, started_by: str, journal:
                 person = await session.get(ProspectRecord, row.entry.contact_id)
                 prior[str(row.entry.contact_id)] = {name: getattr(person, name) for name in PRIOR_FIELDS} | {"wanted": row.wanted}
         _journal(journal, {"event": "prior", "batch": number, "contacts": prior})  # what the undo tool puts back
-        ids = [row.entry.contact_id for row in batch]
+        # People with something MoltSets can be asked for go in a Studio run. People with nothing for it (a phone-only person while its tokens are at the floor) can't be: Apollo is asked for them directly.
+        via, direct = [row for row in batch if row.studio], [row for row in batch if not row.studio]
+        ids = [row.entry.contact_id for row in via]
         worst = sum(row.credits for row in batch)
-        async with get_session_factory()() as session:
-            now = utc_now_naive()
-            accounts = sorted({row.company_id for row in batch if row.company_id}, key=str)
-            run = batches.queue(
-                session, slot, [(company_id, batches.ENRICH) for company_id in accounts], now, job=JOB, started_by=user.id, only_contacts=[str(i) for i in ids],
-                limits={"exa_per_account": budgets["exa_per_account"], "moltsets_records_per_account": budgets["moltsets_records_per_account_stop"]}, wanted={str(row.entry.contact_id): row.wanted for row in batch},
-                phone_listed=[str(row.entry.contact_id) for row in batch if row.phone_listed], no_studio_phone=[str(row.entry.contact_id) for row in batch if row.no_studio_phone],
-            )  # fmt: skip
-            run_id = run.id
-            await session.commit()
-        _journal(journal, {"event": "queued", "batch": number, "run": str(run_id), "people": len(ids), "accounts": len(accounts), "worst_case_credits": worst, "phones_to_studio": sum(1 for row in batch if "phone" in row.studio), "phones_to_apollo_alone": sum(1 for row in batch if row.no_studio_phone)})
-        deadline = utc_now_naive() + RUN_WAIT
-        while True:
-            await asyncio.sleep(POLL)
+        run_id = None
+        accounts: list[Any] = []
+        if via:
             async with get_session_factory()() as session:
-                status = (await session.get(StudioRunRecord, run_id, populate_existing=True)).status
-            if status not in ACTIVE_RUN_STATES:
-                break
-            if utc_now_naive() > deadline:
-                _journal(journal, {"event": "stopped", "batch": number, "why": "the Studio run did not end in 45 minutes"})
-                return 1
-        deadline = utc_now_naive() + FILL_WAIT
-        while True:  # Apollo's fill: a few people a minute
+                now = utc_now_naive()
+                accounts = sorted({row.company_id for row in via if row.company_id}, key=str)
+                run = batches.queue(
+                    session, slot, [(company_id, batches.ENRICH) for company_id in accounts], now, job=JOB, started_by=user.id, only_contacts=[str(i) for i in ids],
+                    limits={"exa_per_account": budgets["exa_per_account"], "moltsets_records_per_account": budgets["moltsets_records_per_account_stop"]}, wanted={str(row.entry.contact_id): row.wanted for row in via},
+                    phone_listed=[str(row.entry.contact_id) for row in via if row.phone_listed], no_studio_phone=[str(row.entry.contact_id) for row in via if row.no_studio_phone],
+                )  # fmt: skip
+                run_id = run.id
+                await session.commit()
+        _journal(journal, {"event": "queued", "batch": number, "run": str(run_id) if run_id else None, "people": len(batch), "to_studio": len(via), "apollo_direct": len(direct), "accounts": len(accounts), "worst_case_credits": worst, "phones_to_studio": sum(1 for row in batch if "phone" in row.studio), "phones_to_apollo_alone": sum(1 for row in batch if row.no_studio_phone)})
+        if run_id is not None:
+            deadline = utc_now_naive() + RUN_WAIT
+            while True:
+                await asyncio.sleep(POLL)
+                async with get_session_factory()() as session:
+                    status = (await session.get(StudioRunRecord, run_id, populate_existing=True)).status
+                if status not in ACTIVE_RUN_STATES:
+                    break
+                if utc_now_naive() > deadline:
+                    _journal(journal, {"event": "stopped", "batch": number, "why": "the Studio run did not end in 45 minutes"})
+                    return 1
+            deadline = utc_now_naive() + FILL_WAIT
+            while True:  # Apollo's fill after the run: a few people a minute
+                async with get_session_factory()() as session:
+                    done = await _after(session, run_id, ids, started)
+                if done["fallback"] in (None, "done", "none_needed", "cancelled", "off") or utc_now_naive() > deadline:
+                    break
+                await asyncio.sleep(POLL)
+        else:
+            done = {"run": None, "status": "succeeded", "error": None, "accounts_failed": {}, "usage": {}, "fallback": None, "apollo_calls": 0, "apollo_credits": 0, "outcomes": {}, "errors": 0, "mismatches": 0}
+        if direct:
+            await _ask_apollo_directly(direct, user.id, number, journal)
             async with get_session_factory()() as session:
-                done = await _after(session, run_id, ids, started)
-            if done["fallback"] in (None, "done", "none_needed", "cancelled", "off") or utc_now_naive() > deadline:
-                break
-            await asyncio.sleep(POLL)
+                every = await _after(session, run_id or uuid.uuid4(), [row.entry.contact_id for row in batch], started)
+            done = {**done, "apollo_calls": every["apollo_calls"], "apollo_credits": every["apollo_credits"], "outcomes": every["outcomes"], "errors": every["errors"], "mismatches": every["mismatches"]}
         _journal(journal, {"event": "batch done", "batch": number, **done})
         why = stop_reason(done, len(accounts))
         if why:

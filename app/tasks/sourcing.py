@@ -202,10 +202,10 @@ async def _reopen_sources(session) -> int:
 
 async def _expire_phone_waits(session) -> int:
     """A phone number Apollo was asked for and never sent: the person is "not found", and a late number is still taken (gtm/modules/enrichment)."""
-    from gtm.modules.enrichment import providers
+    from gtm.modules.enrichment import phone_reveals
     from gtm.platform.types import utc_now_naive
 
-    count = await providers.expire_stale(session, utc_now_naive())
+    count = await phone_reveals.expire_stale(session, utc_now_naive())
     await session.commit()
     return count
 

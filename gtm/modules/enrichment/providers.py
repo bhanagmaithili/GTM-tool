@@ -13,7 +13,7 @@ import uuid
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import or_, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.enrichment import identity
@@ -200,7 +200,7 @@ async def _asked_recently(session: AsyncSession, contact_id: uuid.UUID, field: s
     found = await session.scalar(
         select(ProviderCallRecord.id).where(
             ProviderCallRecord.contact_id == contact_id, ProviderCallRecord.provider == "apollo", ProviderCallRecord.field == field,
-            ProviderCallRecord.outcome.in_(("found", "none", "mismatch")), ProviderCallRecord.at >= now - RECHECK,
+            ProviderCallRecord.outcome.in_(("found", "none", "mismatch", "kept")), ProviderCallRecord.at >= now - RECHECK,
         ).limit(1)
     )  # fmt: skip
     return found is not None
@@ -284,6 +284,16 @@ async def apollo_fill(session: AsyncSession, contact_id: uuid.UUID, fields: set[
             if kind == "unusual":
                 flags.append("unusual-address")
     notes = "; ".join(item for item in (reason, *flags) if item) or None
+    if "email" in keep and facts.email and contact.email and contact.email_status == "bounced":
+        if facts.email.strip().lower() == contact.email.strip().lower():
+            keep.discard("email")
+            record(session, name, "email", contact_id, "none", now, run_id=run_id, reason="The same address as the one that bounced", by=by)
+        else:
+            # The old address bounced: Apollo's replaces it, and the old one is kept in the contact's data.
+            data = dict(contact.enrichment_data or {})
+            contact.enrichment_data = {**data, "previous_emails": [*(data.get("previous_emails") or []), contact.email]}
+            contact.email, contact.email_status, contact.email_verified = None, "unknown", False
+            await session.flush()
     waiting = False
     if "phone" in keep and not facts.phone and facts.provider_id and name == "apollo":
         # Now it is this person: ask Apollo to look up their mobile. It arrives by webhook (receive_phone), so nothing is spent or recorded for it until then.
@@ -300,7 +310,9 @@ async def apollo_fill(session: AsyncSession, contact_id: uuid.UUID, fields: set[
     changed = await commands.apply_enrichment(session, contact_id, _restrict(facts, allowed), source=name, raw={"provider_id": facts.provider_id} if facts.provider_id else {})
     for field in sorted(keep - ({"phone"} if waiting else set())):
         got = bool(getattr(facts, field))
-        record(session, name, field, contact_id, "found" if got else "none", now, run_id=run_id, credits=CREDITS[field] if got else 0, reason=(notes if field == "email" else reason), by=by)
+        # Apollo had a value but it wasn't written (the person already has one of their own, or the address belongs to another contact): still a credit spent, and said so.
+        outcome, why = ("found", notes if field == "email" else reason) if got and field in changed else (("kept", await _why_kept(session, contact, field, getattr(facts, field))) if got else ("none", reason))
+        record(session, name, field, contact_id, outcome, now, run_id=run_id, credits=CREDITS[field] if got else 0, reason=why, by=by)
     if flags and "email" in changed:
         # For a person to review: where this email's flags are kept on the contact.
         mine = await session.get(ProspectRecord, contact_id)
@@ -320,69 +332,7 @@ def _email_at_account(email: str, account: Any) -> bool:
     return not own or root_domain(email.rsplit("@", 1)[-1]) in own
 
 
-def _best_number(numbers: Any) -> tuple[str | None, str | None]:
-    """The number to keep from what Apollo sent: a mobile first, else the first one with a number."""
-    found = [item for item in (numbers if isinstance(numbers, list) else []) if isinstance(item, dict) and (item.get("sanitized_number") or item.get("raw_number"))]
-    found.sort(key=lambda item: 0 if "mobile" in str(item.get("type_cd") or item.get("type") or "").lower() else 1)
-    if not found:
-        return None, None
-    best = found[0]
-    kind = str(best.get("type_cd") or best.get("type") or "").lower()
-    return str(best.get("sanitized_number") or best.get("raw_number")), "mobile" if "mobile" in kind else "direct" if "direct" in kind else "hq" if "hq" in kind else None
-
-
-async def _close_run(session: AsyncSession, reveal: PhoneRevealRecord, changed: list[str], now: datetime) -> None:
-    """The re-enrich that was waiting on this number is done: found, or not found."""
-    from gtm.modules.prospecting.models import EnrichmentRun
-
-    run = await session.get(EnrichmentRun, reveal.enrichment_run_id) if reveal.enrichment_run_id else None
-    if run is not None and run.status == "running":
-        from datetime import timezone
-
-        run.status, run.fields_updated, run.finished_at = "succeeded", sorted({*(run.fields_updated or []), *changed}), datetime.now(timezone.utc)
-
-
-async def _resolve(session: AsyncSession, reveal: PhoneRevealRecord, number: str | None, kind: str | None, now: datetime, *, why: str | None = None) -> list[str]:
-    changed: list[str] = []
-    if number:
-        changed = await commands.apply_enrichment(session, reveal.contact_id, commands.PersonFacts(phone=number, provider_id=reveal.apollo_person_id), source="apollo", raw={"provider_id": reveal.apollo_person_id})
-        if "phone" in changed:
-            contact = await session.get(ProspectRecord, reveal.contact_id)
-            if contact is not None:
-                contact.phone_source, contact.phone_type = "apollo", kind
-    reveal.status, reveal.resolved_at = ("received" if number else ("expired" if why else "none")), now
-    record(session, "apollo", "phone", reveal.contact_id, "found" if number else "none", now, run_id=reveal.run_id, credits=CREDITS["phone"] if number else 0, reason=why, by=reveal.triggered_by_id)
-    await _close_run(session, reveal, changed, now)
-    return changed
-
-
-async def receive_phone(session: AsyncSession, body: dict[str, Any], now: datetime) -> int:
-    """What Apollo posts when it has looked up mobile numbers. Each person's pending request takes the number once; a repeat, an unknown person or a late one after the wait ran out does no harm."""
-    people = body.get("people") if isinstance(body.get("people"), list) else [body["person"]] if isinstance(body.get("person"), dict) else []
-    handled = 0
-    for person in people:
-        if not isinstance(person, dict) or not person.get("id"):
-            continue
-        reveal = await session.scalar(
-            select(PhoneRevealRecord).where(PhoneRevealRecord.apollo_person_id == str(person["id"]), or_(PhoneRevealRecord.status == "pending", (PhoneRevealRecord.status == "expired") & PhoneRevealRecord.resolved_at.is_not(None)))
-            .order_by(PhoneRevealRecord.requested_at.desc()).limit(1).with_for_update()
-        )  # fmt: skip
-        if reveal is None:
-            continue
-        number, kind = _best_number(person.get("phone_numbers"))
-        if reveal.status == "expired" and not number:
-            continue
-        await _resolve(session, reveal, number, kind, now)
-        handled += 1
-    return handled
-
-
-EXPIRE_AFTER = timedelta(hours=2)
-
-
-async def expire_stale(session: AsyncSession, now: datetime) -> int:
-    """A request Apollo never answered: the person is not found, and the re-enrich stops saying it is looking. A number that comes after all is still taken."""
-    stale = (await session.scalars(select(PhoneRevealRecord).where(PhoneRevealRecord.status == "pending", PhoneRevealRecord.requested_at < now - EXPIRE_AFTER).with_for_update(skip_locked=True).limit(50))).all()
-    for reveal in stale:
-        await _resolve(session, reveal, None, None, now, why="Apollo sent no number in time")
-    return len(stale)
+async def _why_kept(session: AsyncSession, contact: Any, field: str, value: str | None) -> str:
+    if field == "email" and value and await commands.email_taken(session, value, except_id=contact.id):
+        return "Not written: that address is on another contact"
+    return f"Not written: they already have a {field.replace('_url', '').replace('_', ' ')} of their own"
