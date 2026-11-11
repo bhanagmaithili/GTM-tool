@@ -208,7 +208,7 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
         "fx": fx,
         "proof_points": await library.proof_for_run(session),
         "beacon_team": await _team(session, deal, raw_rows),
-        "rep_style": await rep_learning.for_senders(session, [owner, sdr]),
+        "rep_style": await rep_learning.for_senders(session, [owner.id if owner else None, sdr.id if sdr else None]),
         "prospect_timezone": await zones.prospect_zone(session, deal, meeting_rows[0]["attendees"] if meeting_rows else None),
         **{name: request[name] for name in ("instruction", "prompt_key", "slots", "mode", "to", "cc", "watch_reasons") if request.get(name)},
     }  # fmt: skip

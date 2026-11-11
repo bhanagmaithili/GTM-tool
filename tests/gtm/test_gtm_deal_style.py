@@ -1,17 +1,18 @@
 """F3-c: an edit to a deal-cycle email is kept for the rep's own writing style when it's approved, goes with its draft, and never turns an approve into an error."""
 from __future__ import annotations
 
+import json
 import uuid
 from datetime import timedelta
 
 from sqlalchemy import select, text
 
 from gtm.modules.dealcycle import api as deal_api
-from gtm.modules.dealcycle import drafts, intake
+from gtm.modules.dealcycle import drafts, intake, payload
 from gtm.modules.dealcycle.vocabulary import APPROVED
 from gtm.modules.outreach import rep_learning
 from gtm.modules.outreach.models import RepStyleNoteRecord
-from tests.gtm.test_gtm_deal_cycle import NOW, allow, connected, scene
+from tests.gtm.test_gtm_deal_cycle import NOW, allow, connected, fake_run, scene
 
 _n = RepStyleNoteRecord
 GENERATED = "Hi Dana,\n\nI wanted to share a quick thought about your rollout plans. Saw the team moved onto Salesforce in March. We cut implementation time on that migration.\n\nBest,\nSam"
@@ -84,3 +85,13 @@ async def test_an_error_keeping_a_deal_edit_never_fails_the_approve(db_session, 
 
 def _actor(user):
     return user
+
+
+async def test_the_deal_runs_payload_carries_each_reps_ok_d_rules(db_session, monkeypatch):
+    """The payload passed user rows where ids were wanted, so every run logged an error and went out with no rep styles (Deploy, 11 Nov 2026)."""
+    ae, sdr, deal, row = await saved(db_session, monkeypatch)
+    db_session.add(_n(id=uuid.uuid4(), user_id=ae.user_id, message_type="deal_email", kind="rule", rule_key="em_dash", text="You take out em dashes.", evidence=3, status="active", created_at=NOW, updated_at=NOW))
+    await db_session.flush()
+    data = json.loads((await payload.build(db_session, await fake_run(db_session, deal), NOW))["data"])
+    assert data["rep_style"][str(ae.user_id)]["rep_rules"] == ["You take out em dashes."]
+    assert str(sdr.user_id) in data["rep_style"]
