@@ -58,25 +58,58 @@ async def test_mail_between_teammates_or_before_the_card_does_not_clear_it(db_se
     ae, _, _, deal = await scene(db_session)
     row = await _card(db_session, deal, ae.user_id)
     await _sent(db_session, deal, ae, NOW + timedelta(hours=2), to="sam@beacon.li")  # internal only
-    await _sent(db_session, deal, ae, NOW - timedelta(days=8))  # to the card's recipient, but more than a week before
+    await _sent(db_session, deal, ae, NOW - timedelta(days=8))  # to the card's recipient, but long before
     await _sent(db_session, deal, ae, NOW - timedelta(hours=2), to="other@buyer.example")  # before the card, to someone else
     await _sent(db_session, deal, ae, NOW + timedelta(hours=3), to="someone@else.example")  # nobody on the card or the deal
     assert await rep_acted.run(db_session, NOW + timedelta(days=1)) == 0
     assert await _state(db_session, row) == DRAFT
 
 
-async def test_an_email_to_the_cards_recipient_up_to_a_week_before_counts_unless_they_wrote_back(db_session):
+async def test_an_email_to_the_cards_recipient_in_the_day_before_counts_unless_they_wrote_back(db_session):
     ae, _, _, deal = await scene(db_session)
     row = await _card(db_session, deal, ae.user_id)
-    await _sent(db_session, deal, ae, NOW - timedelta(days=3))
+    await _sent(db_session, deal, ae, NOW - timedelta(hours=3))
     assert await rep_acted.run(db_session, NOW + timedelta(hours=1)) == 1
     assert await _state(db_session, row) == "resolved"
     ae2, _, _, deal2 = await scene(db_session)
     replied = await _card(db_session, deal2, ae2.user_id)
-    await _sent(db_session, deal2, ae2, NOW - timedelta(days=3))
-    await add_activity(db_session, deal_id=deal2.id, type="email", source="gmail", email_from="dana@buyer.example", email_to="ada@beacon.li", created_at=NOW - timedelta(days=1))
+    await _sent(db_session, deal2, ae2, NOW - timedelta(hours=5))
+    await add_activity(db_session, deal_id=deal2.id, type="email", source="gmail", email_from="dana@buyer.example", email_to="ada@beacon.li", created_at=NOW - timedelta(hours=2))
     assert await rep_acted.run(db_session, NOW + timedelta(hours=1)) == 0  # they wrote back, so the draft is a reply
     assert await _state(db_session, replied) == DRAFT
+
+
+async def test_an_email_days_before_the_card_leaves_a_fresh_nudge_open(db_session):
+    ae, _, _, deal = await scene(db_session)
+    row = await _card(db_session, deal, ae.user_id)
+    await _sent(db_session, deal, ae, NOW - timedelta(days=4, hours=14))  # the ABBYY case: 4.6 days before
+    await _sent(db_session, deal, ae, NOW - timedelta(hours=25))
+    assert await rep_acted.run(db_session, NOW + timedelta(hours=1)) == 0
+    assert await _state(db_session, row) == DRAFT
+
+
+async def test_reopen_puts_a_cleared_card_and_its_reminder_back_and_it_does_not_clear_again_on_old_activity(db_session):
+    ae, _, _, deal = await scene(db_session)
+    row = await _card(db_session, deal, ae.user_id)
+    reminder = ReminderRecord(deal_id=deal.id, item_type=ITEM_DRAFT, item_id=str(row.id), label="Draft waiting", pre_meeting=False, clock_from=NOW, steps_sent=[], created_at=NOW)
+    db_session.add(reminder)
+    await db_session.commit()
+    await _sent(db_session, deal, ae, NOW + timedelta(hours=5))
+    cleared_at = NOW + timedelta(days=1)
+    assert await rep_acted.run(db_session, cleared_at) == 1
+    await db_session.refresh(reminder)
+    assert reminder.resolved_at is not None
+    later = cleared_at + timedelta(days=1)
+    assert await rep_acted.reopen(db_session, "draft", row.id, later) is True
+    await db_session.commit()
+    await db_session.refresh(row)
+    await db_session.refresh(reminder)
+    assert (row.status, row.resolved_reason, row.resolved_at) == (DRAFT, None, cleared_at)
+    assert (reminder.resolved_at, reminder.resolved_reason, reminder.clock_from) == (None, None, later)
+    assert await rep_acted.reopen(db_session, "draft", row.id, later) is False  # already open
+    assert await rep_acted.run(db_session, later + timedelta(hours=1)) == 0  # the old email does not clear it again
+    await _sent(db_session, deal, ae, later + timedelta(hours=2))
+    assert await rep_acted.run(db_session, later + timedelta(days=1)) == 1
 
 
 async def test_a_note_by_someone_outside_the_team_is_listed_but_never_clears_and_field_edits_count_only_for_the_stage_next_step_dates_amount(db_session):
@@ -164,3 +197,16 @@ async def test_the_live_pass_does_nothing_while_the_setting_is_off_but_the_dry_r
     assert [hit.rule for hit in await rep_acted.find(db_session, NOW + timedelta(days=1))] == ["email"]  # the sweep's list does not need the switch
     await _on(db_session)
     assert await rep_acted.run(db_session, NOW + timedelta(days=1)) == 1
+
+
+async def test_the_reopen_tool_lists_resolved_cards_by_time_or_id_and_nothing_else(db_session):
+    from gtm.tools import reopen_resolved_cards
+
+    ae, _, _, deal = await scene(db_session)
+    row = await _card(db_session, deal, ae.user_id)
+    await _card(db_session, deal, ae.user_id)  # still open: never listed
+    await _sent(db_session, deal, ae, NOW + timedelta(hours=5))
+    assert await rep_acted.run(db_session, NOW + timedelta(days=1)) == 2
+    assert [item[1].id for item in await reopen_resolved_cards.find(db_session, NOW + timedelta(hours=1), {row.id})] == [row.id]
+    assert len(await reopen_resolved_cards.find(db_session, NOW + timedelta(days=2), None)) == 0
+    assert len(await reopen_resolved_cards.find(db_session, NOW, None)) == 2

@@ -4,7 +4,8 @@ Applies to every open email/invite draft and every ready document on the Deal cy
 on its deal settles it:
 
 - an email from our side to someone on the card's To list or a contact of the deal (mail only between teammates does not count). An email to the card's own
-  recipient up to 7 days BEFORE the card was made counts too, unless they wrote back in between (then the draft is a reply and stays);
+  recipient in the 24 hours BEFORE the card was made counts too (a late agent run), unless they wrote back in between (then the draft is a reply and stays).
+  An older one does not: a card made days after it is a fresh nudge;
 - a call or a note logged by someone on the deal's team (AE, SDR, the card's sender), or a meeting that team owns, held on it. Someone outside the team acting
   never clears a card: it is listed in the sweep as "other_person_acted" for a person to judge. A completed task alone does not clear either;
 - a stage move, or a change to the next step, a date or the amount, made by one of them;
@@ -37,7 +38,7 @@ from gtm.platform.identity import UserRecord
 
 RESOLVED = "resolved"
 REASON = "rep_acted"  # the reminder's resolved_reason
-BEFORE = timedelta(days=7)  # an email to the card's own recipient up to this long before the card was made already did its job
+BEFORE = timedelta(hours=24)  # an email to the card's own recipient up to this long before the card was made already did its job (a late agent run); older is a fresh nudge
 OTHER = "other_person_acted"  # someone outside the deal's team acted: shown in the sweep list for a person to judge, never clears by itself
 # Of an edit on the deal, only these count as the rep working it (a completed task or any other edit does not).
 _WORKED_FIELD = re.compile(r"next step|close date|closing date|expected close|amount|\bstage\b", re.IGNORECASE)
@@ -120,7 +121,7 @@ def _decide(deal: DealRecord, card: Any, facts: dict[str, Any], is_draft: bool, 
             if row.created_at > made:
                 sentence = _emailed(facts, card, row, mine)  # to someone on the card, or a contact of the deal
             elif not reopened and made - row.created_at <= BEFORE and not any(item.created_at > row.created_at and item.created_at < made and (item.type or "").lower() == "email" and email_side(item) == "client" for item in rows):
-                # Sent to the card's own recipient shortly before it was made, and they have not written back since: the draft is the same job, already done.
+                # Sent to the card's own recipient in the day before it was made, and they have not written back since: the draft is the same job, already done.
                 sentence = _emailed(facts, card, row, mine) if {address for address in addresses(row.email_to) if not is_ours(address)} & mine else None
             else:
                 sentence = None
@@ -211,3 +212,22 @@ async def run(session: AsyncSession, now: datetime, *, deal_id: uuid.UUID | None
     done = await apply(session, await find(session, now, deal_id=deal_id), now)
     await session.commit()
     return done
+
+
+async def reopen(session: AsyncSession, card_type: str, card_id: uuid.UUID, now: datetime) -> bool:
+    """Put one resolved card back (the reopen tool; a rep's own Reopen is drafts.reopen). The card waits again, its reminder comes back with a fresh clock, and
+    ``resolved_at`` stays as the marker: only what happens after it can clear the card again. The caller commits."""
+    row = await session.get(DealDraftRecord if card_type == "draft" else DealDocumentRecord, card_id)
+    if row is None or row.status != RESOLVED:
+        return False
+    if card_type == "draft":
+        row.status = "needs_pricing" if row.pricing_required and row.pricing_approved_at is None else "draft"
+    else:
+        row.status = DOC_READY
+    row.resolved_reason, row.resolved_activity_id, row.updated_at = None, None, now
+    reminder = await session.scalar(select(ReminderRecord).where(ReminderRecord.item_type == ITEM_DRAFT, ReminderRecord.item_id == str(row.id), ReminderRecord.resolved_reason == REASON).order_by(ReminderRecord.resolved_at.desc()).limit(1))
+    still_open = await session.scalar(select(ReminderRecord.id).where(ReminderRecord.item_type == ITEM_DRAFT, ReminderRecord.item_id == str(row.id), ReminderRecord.resolved_at.is_(None)))
+    if reminder is not None and still_open is None:
+        reminder.resolved_at = reminder.resolved_by_activity_id = reminder.resolved_reason = None
+        reminder.clock_from, reminder.steps_sent = now, []
+    return True
