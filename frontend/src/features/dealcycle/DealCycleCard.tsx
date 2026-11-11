@@ -21,8 +21,8 @@ import { Badge, Button, Field, Input, MessageEditor, MessageText, Tag, toast } f
 
 const ICON = { email: Mail, invite: CalendarPlus, doc: FileText, roi_model: Sheet };
 const KIND = { email: "Email", invite: "Invite", doc: "Document", roi_model: "ROI model" };
-const FINISHED = new Set(["approved", "sending", "sent", "sent_gmail", "skipped"]);
-const STATUS: Record<string, string> = { approved: "Goes within a minute", sending: "Sending", sent: "Sent", sent_gmail: "Sent from Gmail", failed: "Didn't go", pending: "Being made" };
+const FINISHED = new Set(["approved", "sending", "sent", "sent_gmail", "resolved", "skipped"]);
+const STATUS: Record<string, string> = { approved: "Goes within a minute", sending: "Sending", sent: "Sent", sent_gmail: "Sent from Gmail", resolved: "Cleared", failed: "Didn't go", pending: "Being made" };
 
 function Warnings({ card }: { card: CycleCard }) {
   if (!card.ae_checklist?.length && !card.flags?.length) return null;
@@ -142,6 +142,14 @@ export function DealCycleCard({ card, tour, onChanged, onNext }: { card: CycleCa
         </p>
       ) : null}
       {card.error ? <p className="break-words rounded-md bg-tag-red-bg px-3 py-2 text-xs text-tag-red-fg">{card.error}</p> : null}
+      {card.resolved_note ? (
+        <p className="flex flex-wrap items-center gap-2 break-words text-xs text-fg-muted" data-tour="cycle-cleared">
+          <span>Cleared: {card.resolved_note}.</span>
+          <button type="button" className="text-accent hover:underline" disabled={busy} onClick={() => void act(() => reopenDealDraft(card.id), "Reopened. It's waiting again.")}>
+            Reopen
+          </button>
+        </p>
+      ) : null}
       {card.cleared_by ? <ClearedByEmail dealId={card.deal_id} proof={card.cleared_by} busy={busy} onReopen={() => void act(() => reopenDealDraft(card.id), "Reopened. It's waiting again.")} /> : null}
       {isDoc ? (
         <p className="flex flex-wrap items-center gap-2">

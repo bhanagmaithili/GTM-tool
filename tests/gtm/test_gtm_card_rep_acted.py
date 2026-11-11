@@ -1,0 +1,130 @@
+"""A Deal cycle card clears itself once the rep has acted on its deal (Rakesh, 11 Nov 2026): one rule for every rep, SQL only, never reopening."""
+from __future__ import annotations
+
+import uuid
+from datetime import timedelta
+
+from gtm.modules.dealcycle import drafts, rep_acted, views
+from gtm.modules.dealcycle.models import DealDraftRecord, ReminderRecord
+from gtm.modules.dealcycle.vocabulary import DRAFT, ITEM_DRAFT
+from tests.gtm.factories import add_activity, make_user
+from tests.gtm.test_gtm_deal_cycle import NOW, scene
+
+
+async def _card(session, deal, sender, *, to=("dana@buyer.example",), thread=None, status=DRAFT) -> DealDraftRecord:
+    row = DealDraftRecord(
+        id=uuid.uuid4(), deal_id=deal.id, prompt_key="deal.mom", channel="email", sender_id=sender, to_emails=list(to), cc_emails=[], subject="Thanks", body="Hi Dana,\n\nThanks.\n\nBest,\nAda", thread_id=thread,
+        status=status, attachments=[], ae_checklist=[], flags=[], created_at=NOW, updated_at=NOW,
+    )  # fmt: skip
+    session.add(row)
+    await session.commit()
+    return row
+
+
+async def _sent(session, deal, ae, when, *, to="dana@buyer.example", thread=None):
+    return await add_activity(session, deal_id=deal.id, type="email", source="gmail", email_from="ada@beacon.li", email_to=to, created_by_id=ae.user_id, created_at=when, **({"metadata": {"gmail_thread_id": thread}} if thread else {}))
+
+
+async def _state(session, row) -> str:
+    await session.refresh(row)
+    return row.status
+
+
+async def test_a_later_email_to_someone_on_the_card_clears_it_with_the_sentence(db_session):
+    ae, _, _, deal = await scene(db_session)
+    row = await _card(db_session, deal, ae.user_id)
+    reminder = ReminderRecord(deal_id=deal.id, item_type=ITEM_DRAFT, item_id=str(row.id), label="Draft waiting", pre_meeting=False, clock_from=NOW, steps_sent=[], created_at=NOW)
+    db_session.add(reminder)
+    await db_session.commit()
+    activity = await _sent(db_session, deal, ae, NOW + timedelta(hours=5))
+    assert await rep_acted.run(db_session, NOW + timedelta(days=1)) == 1
+    await db_session.refresh(row)
+    await db_session.refresh(reminder)
+    assert (row.status, row.resolved_activity_id) == ("resolved", activity)
+    assert row.resolved_reason.startswith("Ada emailed ") and row.resolved_reason.endswith(f"on {(NOW + timedelta(hours=5)).day} {(NOW + timedelta(hours=5)):%b}")
+    assert reminder.resolved_at is not None and reminder.resolved_reason == "rep_acted"
+    assert row.id not in {card.id for card in (await views.page(db_session, ae, rep_id=None, now=NOW + timedelta(days=1))).cards}
+    page = await views.page(db_session, ae, rep_id=None, now=NOW + timedelta(days=1))
+    assert [(card.status, card.resolved_note) for card in page.sent] == [("resolved", row.resolved_reason)]
+
+
+async def test_mail_between_teammates_or_before_the_card_does_not_clear_it(db_session):
+    ae, _, _, deal = await scene(db_session)
+    row = await _card(db_session, deal, ae.user_id)
+    await _sent(db_session, deal, ae, NOW + timedelta(hours=2), to="sam@beacon.li")  # internal only
+    await _sent(db_session, deal, ae, NOW - timedelta(hours=2))  # before the card, and not on its thread
+    await _sent(db_session, deal, ae, NOW + timedelta(hours=3), to="someone@else.example")  # nobody on the card or the deal
+    assert await rep_acted.run(db_session, NOW + timedelta(days=1)) == 0
+    assert await _state(db_session, row) == DRAFT
+
+
+async def test_an_email_up_to_a_day_before_on_the_cards_own_thread_counts(db_session):
+    ae, _, _, deal = await scene(db_session)
+    row = await _card(db_session, deal, ae.user_id, thread="t-1")
+    await _sent(db_session, deal, ae, NOW - timedelta(hours=3), thread="t-1")
+    assert await rep_acted.run(db_session, NOW + timedelta(hours=1)) == 1
+    assert await _state(db_session, row) == "resolved"
+    late = await _card(db_session, deal, ae.user_id, thread="t-2")
+    await _sent(db_session, deal, ae, NOW - timedelta(hours=30), thread="t-2")
+    assert await rep_acted.run(db_session, NOW + timedelta(hours=1)) == 0
+    assert await _state(db_session, late) == DRAFT
+
+
+async def test_a_call_or_note_by_the_team_clears_it_but_not_by_a_stranger_or_the_system(db_session):
+    ae, sdr, _, deal = await scene(db_session)
+    row = await _card(db_session, deal, ae.user_id)
+    await add_activity(db_session, deal_id=deal.id, type="note", source="system", created_by_id=ae.user_id, created_at=NOW + timedelta(hours=1), content="Merged")
+    await add_activity(db_session, deal_id=deal.id, type="call", source="manual", created_by_id=(await make_user(db_session, role="ae", name="Zed Other", email="zed@beacon.li")), created_at=NOW + timedelta(hours=1))
+    assert await rep_acted.run(db_session, NOW + timedelta(days=1)) == 0
+    await add_activity(db_session, deal_id=deal.id, type="call", source="manual", created_by_id=sdr.user_id, created_at=NOW + timedelta(hours=2))
+    assert await rep_acted.run(db_session, NOW + timedelta(days=1)) == 1
+    await db_session.refresh(row)
+    assert row.resolved_reason.startswith("Sam logged a call on ")
+
+
+async def test_a_deal_that_closed_after_the_card_clears_it_but_one_closed_before_does_not(db_session):
+    ae, _, _, deal = await scene(db_session)
+    row = await _card(db_session, deal, ae.user_id)
+    deal.stage, deal.stage_entered_at = "closed_lost", NOW - timedelta(days=2)
+    await db_session.commit()
+    assert await rep_acted.run(db_session, NOW + timedelta(days=1)) == 0
+    deal.stage_entered_at = NOW + timedelta(hours=4)
+    await db_session.commit()
+    assert await rep_acted.run(db_session, NOW + timedelta(days=1)) == 1
+    await db_session.refresh(row)
+    assert row.resolved_reason.startswith("The deal moved to ")
+
+
+async def test_a_stage_move_by_the_rep_clears_it_and_one_by_the_system_does_not(db_session):
+    from gtm.modules.deals.models import StageHistoryRecord
+
+    ae, _, _, deal = await scene(db_session)
+    row = await _card(db_session, deal, ae.user_id)
+    db_session.add(StageHistoryRecord(id=uuid.uuid4(), deal_id=deal.id, from_stage="demo_scheduled", to_stage="demo_done", changed_by_id=None, changed_at=NOW + timedelta(hours=1)))
+    await db_session.commit()
+    assert await rep_acted.run(db_session, NOW + timedelta(days=1)) == 0
+    db_session.add(StageHistoryRecord(id=uuid.uuid4(), deal_id=deal.id, from_stage="demo_scheduled", to_stage="demo_done", changed_by_id=ae.user_id, changed_at=NOW + timedelta(hours=2)))
+    await db_session.commit()
+    assert await rep_acted.run(db_session, NOW + timedelta(days=1)) == 1
+    assert await _state(db_session, row) == "resolved"
+
+
+async def test_snoozed_and_ignored_cards_are_left_and_reopen_sticks_until_something_new_happens(db_session):
+    ae, _, _, deal = await scene(db_session)
+    snoozed = await _card(db_session, deal, ae.user_id)
+    snoozed.snoozed_until = NOW + timedelta(days=5)
+    ignored = await _card(db_session, deal, ae.user_id, status="skipped")
+    await db_session.commit()
+    await _sent(db_session, deal, ae, NOW + timedelta(hours=1))
+    assert await rep_acted.run(db_session, NOW + timedelta(days=1)) == 0
+    assert (await _state(db_session, snoozed), await _state(db_session, ignored)) == (DRAFT, "skipped")
+    snoozed.snoozed_until = None
+    await db_session.commit()
+    assert await rep_acted.run(db_session, NOW + timedelta(days=1)) == 1
+    again = NOW + timedelta(days=2)
+    await drafts.reopen(db_session, ae, snoozed.id, again)
+    await db_session.refresh(snoozed)
+    assert (snoozed.status, snoozed.resolved_reason) == (DRAFT, None)
+    assert await rep_acted.run(db_session, again + timedelta(hours=1)) == 0  # the same old email does not clear it again
+    await _sent(db_session, deal, ae, again + timedelta(hours=2))
+    assert await rep_acted.run(db_session, again + timedelta(days=1)) == 1

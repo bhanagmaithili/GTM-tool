@@ -61,6 +61,17 @@ describe("a draft an email from the rep's mailbox did", () => {
   });
 });
 
+describe("a card that cleared itself on the rep's activity", () => {
+  it("says why and reopens in one click", async () => {
+    const onChanged = vi.fn();
+    show(<DealCycleCard card={card({ status: "resolved", resolved_note: "Ada emailed Dana on 6 Nov" })} onChanged={onChanged} />);
+    expect(screen.getByText("Cleared")).toBeInTheDocument();
+    expect(screen.getByText(/Cleared: Ada emailed Dana on 6 Nov/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /reopen/i }));
+    await waitFor(() => expect(api.reopen).toHaveBeenCalledWith("c1"));
+  });
+});
+
 describe("a card on the Deal cycle tab", () => {
   it("shows the deal, why it exists, the draft, attachments with reasons, and what to check", () => {
     show(<DealCycleCard card={card()} onChanged={vi.fn()} />);

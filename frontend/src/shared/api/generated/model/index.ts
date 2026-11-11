@@ -627,6 +627,7 @@ export * from './cycleCardAcknowledgedAt';
 export * from './cycleCardAcknowledgedBy';
 export * from './cycleCardBody';
 export * from './cycleCardClearedBy';
+export * from './cycleCardResolvedNote';
 export * from './cycleCardCopiedNote';
 export * from './cycleCardError';
 export * from './cycleCardInvite';

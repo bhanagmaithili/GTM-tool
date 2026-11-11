@@ -1,0 +1,23 @@
+{
+  "id": "rep-card-cleared-by-activity",
+  "title": "Cards clear when you act on the deal",
+  "personas": ["ae", "sdr", "partner", "admin"],
+  "feature": "review_send",
+  "spec_sections": ["11 Nov"],
+  "release": "v4.79-actedon",
+  "version": "v4.79-actedon",
+  "duration_min": 1,
+  "sandbox": "review_send_v1",
+  "routes": ["/review-send"],
+  "summary": "A card goes away by itself once you have acted on its deal, and says why.",
+  "learned": ["That a card clears when you email, call, note, meet or move the deal", "How to reopen one that cleared by mistake"],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/review-send",
+      "target": "review-tabs",
+      "text": "A card here now goes away by itself once you have acted on that deal after it was made: you emailed the person, logged a call or a note, a meeting was held, you moved the stage, or the deal was closed or put on hold. It moves to Sent with a line saying why. If it cleared by mistake, press Reopen and it comes back, and stays until something new happens on the deal. Ignored and snoozed cards are left as they are.",
+      "action": "next"
+    }
+  ]
+}

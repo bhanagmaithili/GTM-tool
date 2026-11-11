@@ -108,7 +108,7 @@ async def page(session: AsyncSession, actor: Actor, *, rep_id: uuid.UUID | None,
     drafts = (await session.execute(query)).all()
     failed = (await session.execute(select(_d, DealRecord).join(DealRecord, DealRecord.id == _d.deal_id).where(DealRecord.deleted_at.is_(None), _d.status.in_(("approved", "sending", "failed")), who).order_by(_d.updated_at.desc()).limit(30))).all()
     docs = (await session.execute(select(_doc, DealRecord).join(DealRecord, DealRecord.id == _doc.deal_id).where(DealRecord.deleted_at.is_(None), _doc.status.in_(DOC_OPEN), set_aside.awake(_doc, now), who).order_by(_doc.created_at.desc()).limit(50))).all()
-    sent = (await session.execute(select(_d, DealRecord).join(DealRecord, DealRecord.id == _d.deal_id).where(DealRecord.deleted_at.is_(None), _d.status.in_((SENT, SENT_GMAIL)), who).order_by(func.coalesce(_d.sent_at, _d.updated_at).desc()).limit(SHOW_SENT))).all()
+    sent = (await session.execute(select(_d, DealRecord).join(DealRecord, DealRecord.id == _d.deal_id).where(DealRecord.deleted_at.is_(None), _d.status.in_((SENT, SENT_GMAIL, "resolved")), who).order_by(func.coalesce(_d.sent_at, _d.resolved_at, _d.updated_at).desc()).limit(SHOW_SENT))).all()
     proof = await emails.proofs(session, {row.cleared_by_activity_id for row, _ in sent if row.cleared_by_activity_id}, actor.user_id)
     # The SDR's drafts are theirs to send: once the AE has seen one, or it's on its way, it leaves the AE's queue (spec 52).
     drafts = [(row, deal) for row, deal in drafts if not (row.acknowledged_at and deal.assigned_to_id == person and acknowledge.sdr_sends(row, deal))]
@@ -141,7 +141,7 @@ async def page(session: AsyncSession, actor: Actor, *, rep_id: uuid.UUID | None,
             can_act=not only_reads and (actor.is_admin or actor.user_id in (deal.assigned_to_id, deal.sdr_id, who)), created_at=row.created_at,
             acknowledge_only=only_reads, copied_note=f"{sdr_first} sends this; you're copied" if only_reads else None,
             acknowledged_by=names.get(row.acknowledged_by_id) if row.acknowledged_by_id else None, acknowledged_at=row.acknowledged_at,
-            cleared_by=_proof(proof.get(row.cleared_by_activity_id)) if row.cleared_by_activity_id else None,
+            cleared_by=_proof(proof.get(row.cleared_by_activity_id)) if row.cleared_by_activity_id else None, resolved_note=row.resolved_reason if row.status == "resolved" else None,
         )  # fmt: skip
 
     def doc_card(row: DealDocumentRecord, deal: DealRecord) -> CycleCard:

@@ -10492,6 +10492,18 @@
             ],
             "title": "Prompt Version"
           },
+          "resolved_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Status resolved: why it cleared itself, e.g. \"Ada emailed Dana on 6 Nov\". Reopen puts it back.",
+            "title": "Resolved Note"
+          },
           "rewriting": {
             "default": false,
             "title": "Rewriting",

@@ -109,6 +109,10 @@ class DealDraftRecord(Base):
     ignored_at: Mapped[datetime | None] = mapped_column(DateTime)
     snoozed_until: Mapped[datetime | None] = mapped_column(DateTime)
     snooze_note: Mapped[str | None] = mapped_column(Text)
+    # Cleared by the rep's own activity on the deal (status resolved, 11 Nov 2026): the sentence that says why, the activity, and when.
+    resolved_reason: Mapped[str | None] = mapped_column(Text)
+    resolved_activity_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime)
     gmail_message_id: Mapped[str | None] = mapped_column(Text)
     gmail_thread_id: Mapped[str | None] = mapped_column(Text)
     replied_at: Mapped[datetime | None] = mapped_column(DateTime)
@@ -157,6 +161,10 @@ class DealDocumentRecord(Base):
     ignored_at: Mapped[datetime | None] = mapped_column(DateTime)
     snoozed_until: Mapped[datetime | None] = mapped_column(DateTime)
     snooze_note: Mapped[str | None] = mapped_column(Text)
+    # Cleared by the rep's own activity on the deal (status resolved, 11 Nov 2026): the sentence that says why, the activity, and when.
+    resolved_reason: Mapped[str | None] = mapped_column(Text)
+    resolved_activity_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 

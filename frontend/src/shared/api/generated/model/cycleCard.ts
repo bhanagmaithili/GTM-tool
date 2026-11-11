@@ -17,6 +17,7 @@ import type { CycleCardInvite } from './cycleCardInvite';
 import type { CycleCardMessageCheck } from './cycleCardMessageCheck';
 import type { CycleCardPricingWaitingOn } from './cycleCardPricingWaitingOn';
 import type { CycleCardPromptVersion } from './cycleCardPromptVersion';
+import type { CycleCardResolvedNote } from './cycleCardResolvedNote';
 import type { CycleCardSendAfter } from './cycleCardSendAfter';
 import type { CycleCardSender } from './cycleCardSender';
 import type { CycleCardSendingFrom } from './cycleCardSendingFrom';
@@ -63,6 +64,8 @@ export interface CycleCard {
   prompt_key: string;
   prompt_title: string;
   prompt_version: CycleCardPromptVersion;
+  /** Status resolved: why it cleared itself, e.g. "Ada emailed Dana on 6 Nov". Reopen puts it back. */
+  resolved_note?: CycleCardResolvedNote;
   rewriting?: boolean;
   /** Approved with Send later: it goes at this time or after. */
   send_after?: CycleCardSendAfter;

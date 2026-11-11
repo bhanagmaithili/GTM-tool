@@ -69,6 +69,7 @@ class CycleCard(BaseModel):
     acknowledged_by: str | None = Field(None, description="Who acknowledged it (the deal's AE), shown on the SDR's card.")
     acknowledged_at: UtcDatetime | None = None
     cleared_by: EmailProof | None = Field(None, description="Status sent_gmail: the email from the rep's own mailbox that did it. Reopen puts it back.")
+    resolved_note: str | None = Field(None, description="Status resolved: why it cleared itself, e.g. \"Ada emailed Dana on 6 Nov\". Reopen puts it back.")
     created_at: UtcDatetime
 
 

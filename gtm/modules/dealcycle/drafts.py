@@ -219,10 +219,10 @@ async def skip(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, now: da
 async def reopen(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, now: datetime) -> DealDraftRecord:
     """An email from the rep's mailbox took it as done (dealcycle.emails), and it wasn't: it's waiting again, with a fresh clock."""
     row, _ = await _draft(session, actor, draft_id)
-    if row.status != SENT_GMAIL:
-        raise Conflict("Only a draft an email took as done can be reopened.")
+    if row.status not in (SENT_GMAIL, "resolved"):
+        raise Conflict("Only a draft that something took as done can be reopened.")
     row.status = NEEDS_PRICING if row.pricing_required and row.pricing_approved_at is None else DRAFT
-    row.cleared_by_activity_id, row.updated_at = None, now
+    row.cleared_by_activity_id, row.resolved_reason, row.resolved_activity_id, row.updated_at = None, None, None, now  # resolved_at stays: only what happens after a reopen can clear it again (rep_acted)
     await session.commit()
     return row
 

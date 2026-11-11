@@ -41,7 +41,7 @@ from app.services.reply_alerts import people_on, reply_key, tell_about_reply
 from app.services.zippy_tagging import BEACON_SENDING_DOMAINS
 from gtm.modules.meetings import notetaker
 from gtm.platform import account_check
-from gtm.modules.dealcycle import emails as dealcycle_emails
+from gtm.modules.dealcycle import emails as dealcycle_emails, rep_acted as dealcycle_rep_acted
 from gtm.modules.deals import documents as deal_documents
 from gtm.modules.deals.stakeholders import add_stakeholder
 from gtm.platform.domains import is_test_prospect
@@ -810,6 +810,9 @@ async def process_personal_emails(
             async with session.begin_nested():
                 await session.flush()
                 stats["deal_cycle_cleared"] += len(await dealcycle_emails.on_email(session, activity.id, datetime.utcnow()))
+                if activity.deal_id:  # Anything else on the deal that this email settles (rep_acted: the rep's other cards there).
+                    now = datetime.utcnow()
+                    stats["deal_cycle_cleared"] += await dealcycle_rep_acted.apply(session, await dealcycle_rep_acted.find(session, now, deal_id=activity.deal_id), now)
         except Exception:
             logger.warning("deal cycle: clearing what %s completed failed", activity.email_message_id, exc_info=True)
 
