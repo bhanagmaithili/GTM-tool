@@ -1,7 +1,8 @@
 import { Users } from "lucide-react";
 
 import type { BacklogRow, ThinAccount } from "@/shared/api/generated/model";
-import { Badge, Button, Card, Tag } from "@/shared/ui";
+import { Badge, Button, Tag } from "@/shared/ui";
+import { CollapsibleCard } from "./CollapsibleCard";
 
 /** How many people an account has, in a line of the backlog. */
 export function ContactsCell({ row, tour }: { row: BacklogRow; tour?: string }) {
@@ -21,10 +22,7 @@ export function ContactsCell({ row, tour }: { row: BacklogRow; tour?: string }) 
 export function ThinAccountsCard({ items, onOpen }: { items: ThinAccount[]; onOpen: (id: string) => void }) {
   if (!items.length) return null;
   return (
-    <Card className="mx-4 mt-3 md:mx-6">
-      <h2 className="flex items-center gap-2 border-b border-line-subtle px-4 py-2.5 text-sm font-medium text-fg">
-        <Users aria-hidden className="size-4 text-fg-muted" /> Thin accounts <Tag className="tabular-nums">{items.length}</Tag>
-      </h2>
+    <CollapsibleCard title="Thin accounts" icon={<Users aria-hidden className="size-4 text-fg-muted" />} count={items.length} storageKey="backlog-card-thin">
       <ul className="max-h-56 divide-y divide-line-subtle overflow-y-auto">
         {items.map((item) => (
           <li key={item.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2">
@@ -42,6 +40,6 @@ export function ThinAccountsCard({ items, onOpen }: { items: ThinAccount[]; onOp
           </li>
         ))}
       </ul>
-    </Card>
+    </CollapsibleCard>
   );
 }

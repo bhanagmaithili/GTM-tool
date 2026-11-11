@@ -1,0 +1,23 @@
+{
+  "id": "admin-backlog-cards",
+  "title": "Backlog cards open and close",
+  "personas": ["admin"],
+  "feature": "account_backlog",
+  "spec_sections": ["11 Nov"],
+  "release": "v4.77-cards",
+  "version": "v4.77-cards",
+  "duration_min": 1,
+  "sandbox": "backlog_v1",
+  "routes": ["/sales-sourcing"],
+  "summary": "Needs an owner on priority and Thin accounts open and close, and the Account Backlog page scrolls.",
+  "learned": ["That the two cards above the list can be closed", "That the page scrolls down to the unassigned list"],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sales-sourcing?tab=backlog",
+      "target": "backlog-scroll",
+      "text": "Needs an owner on priority and Thin accounts are cards you open and close from their headings, with the count kept on the heading. A card with more than five rows starts closed, and the page remembers what you choose. The whole tab scrolls, so the unassigned list below is always within reach.",
+      "action": "next"
+    }
+  ]
+}

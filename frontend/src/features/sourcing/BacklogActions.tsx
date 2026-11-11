@@ -9,7 +9,8 @@ import { useListTeamMembers } from "@/shared/api/generated/team/team";
 import { isApiError } from "@/shared/api/http";
 import { updateDeal } from "@/shared/api/legacy";
 import { formatNumber } from "@/shared/lib/format";
-import { Button, Card, Dialog, Field, Input, PersonPicker, Popover, PopoverContent, PopoverTrigger, Tag, Textarea, toast } from "@/shared/ui";
+import { Button, Dialog, Field, Input, PersonPicker, Popover, PopoverContent, PopoverTrigger, Textarea, toast } from "@/shared/ui";
+import { CollapsibleCard } from "./CollapsibleCard";
 import { reportError, reportResult, useRefreshSourcing } from "./useRefreshSourcing";
 
 const FIVE_MINUTES = 5 * 60_000;
@@ -216,10 +217,7 @@ export function ActionItemsCard({ items }: { items: ActionItem[] }) {
   const [aside, setAside] = useState<{ item: ActionItem; kind: "snooze" | "dismiss" } | null>(null);
   if (!items.length) return null;
   return (
-    <Card className="mx-4 mt-3 border-tag-red-fg/30 md:mx-6">
-      <h2 className="flex items-center gap-2 border-b border-line-subtle px-4 py-2.5 text-sm font-medium text-fg">
-        <Flame aria-hidden className="size-4 text-danger" /> Needs an owner on priority <Tag className="tabular-nums">{items.length}</Tag>
-      </h2>
+    <CollapsibleCard title="Needs an owner on priority" icon={<Flame aria-hidden className="size-4 text-danger" />} count={items.length} storageKey="backlog-card-priority" className="border-tag-red-fg/30">
       <ul className="divide-y divide-line-subtle">
         {items.map((item) => (
           <li key={item.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5">
@@ -261,6 +259,6 @@ export function ActionItemsCard({ items }: { items: ActionItem[] }) {
         ))}
       </ul>
       <SetAsideDialog ids={aside ? [aside.item.id] : []} alertId={aside?.item.alert_id} kind={aside?.kind ?? null} onClose={() => setAside(null)} onDone={() => undefined} />
-    </Card>
+    </CollapsibleCard>
   );
 }

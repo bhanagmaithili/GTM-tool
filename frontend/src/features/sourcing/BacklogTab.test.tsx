@@ -147,4 +147,49 @@ describe("Account Backlog", () => {
     expect(screen.getByText(/40 unassigned, below the floor of 200/)).toBeTruthy();
     expect(screen.getByText(/Time to assign the backlog/).textContent).toContain("Q4 ends");
   });
+
+  describe("the cards above the table (Annie, 5 Nov 2026)", () => {
+    const hot = (count: number) => Array.from({ length: count }, (_, at) => ({ id: `h${at}`, company_name: `Hot ${at}`, domain: `hot${at}.com`, motion: "M1", trigger: "New VP", why_now: null, evidence_url: null, suggested_ae: null }));
+    const thin = (count: number) => Array.from({ length: count }, (_, at) => ({ id: `t${at}`, company_name: `Thin ${at}`, domain: `thin${at}.com`, ready: 1, pending: 0, missing: ["a champion"] }));
+    beforeEach(() => window.localStorage.clear());
+
+    it("a short list starts open, and a long one starts closed with its count showing", () => {
+      state.overview = overview({ action_items: hot(2) as never, thin_accounts: thin(9) as never });
+      show();
+      expect(screen.getByRole("button", { name: /Needs an owner on priority/ })).toHaveAttribute("aria-expanded", "true");
+      expect(screen.getByText("Hot 1")).toBeTruthy();
+      const closed = screen.getByRole("button", { name: /Thin accounts/ });
+      expect(closed).toHaveAttribute("aria-expanded", "false");
+      expect(closed.textContent).toContain("9");
+      expect(screen.queryByText("Thin 0")).toBeNull();
+    });
+
+    it("opens and closes on a click, and remembers what the person chose", () => {
+      state.overview = overview({ thin_accounts: thin(9) as never });
+      const first = render(
+        <MemoryRouter>
+          <TooltipProvider>
+            <BacklogTab section="sales" />
+          </TooltipProvider>
+        </MemoryRouter>,
+      );
+      fireEvent.click(screen.getByRole("button", { name: /Thin accounts/ }));
+      expect(screen.getByText("Thin 0")).toBeTruthy();
+      first.unmount();
+      show();
+      expect(screen.getByRole("button", { name: /Thin accounts/ })).toHaveAttribute("aria-expanded", "true");
+      fireEvent.click(screen.getByRole("button", { name: /Thin accounts/ }));
+      expect(screen.queryByText("Thin 0")).toBeNull();
+    });
+
+    it("the whole tab scrolls, and the table keeps room of its own below the cards", () => {
+      state.overview = overview({ action_items: hot(2) as never });
+      state.page = { items: [account()], total: 1, limit: 50, offset: 0 };
+      show();
+      const scroller = document.querySelector('[data-tour="backlog-scroll"]') as HTMLElement;
+      expect(scroller.className).toContain("overflow-y-auto");
+      expect(scroller.contains(screen.getByText("Acme"))).toBe(true);
+      expect((screen.getByText("Acme").closest("table")!.parentElement as HTMLElement).className).toContain("min-h-");
+    });
+  });
 });

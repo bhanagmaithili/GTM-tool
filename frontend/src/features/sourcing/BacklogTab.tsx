@@ -119,8 +119,9 @@ export function BacklogTab({ section }: { section: ListSourcingBacklogSection })
   if (overview.isLoading) return <Skeleton className="m-6 h-64" />;
   if (overview.error || !overview.data) return <ErrorState title="The backlog didn't load" />;
   const data = overview.data;
+  // The whole tab scrolls, so the cards above the table can be as tall as they like and the table is still reachable (Annie, 5 Nov 2026).
   return (
-    <>
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto" data-tour="backlog-scroll">
       <ActionItemsCard items={data.action_items} />
       <ThinAccountsCard items={data.thin_accounts ?? []} onOpen={setOpen} />
       {data.window.open ? (
@@ -155,7 +156,7 @@ export function BacklogTab({ section }: { section: ListSourcingBacklogSection })
           <option value="company">Company</option>
         </Select>
       </Toolbar>
-      <div className="min-h-0 flex-1 overflow-auto">
+      <div className="max-h-[75vh] min-h-[28rem] shrink-0 overflow-auto">
         <DataTable<BacklogRow>
           columns={columns}
           rows={list.data?.items}
@@ -193,6 +194,6 @@ export function BacklogTab({ section }: { section: ListSourcingBacklogSection })
       <SetAsideDialog ids={aside?.ids ?? []} name={aside?.name} kind={aside?.kind ?? null} onClose={() => setAside(null)} onDone={() => setSelected((before) => new Set([...before].filter((id) => !aside?.ids.includes(id))))} />
       {notAFit ? <NotAFitDialog open accountIds={(list.data?.items ?? []).filter((row) => selected.has(row.id) && row.company_id).map((row) => row.company_id as string)} count={ids.length} onClose={() => setNotAFit(false)} onDone={clear} /> : null}
       <AccountPanel accountId={open} onClose={() => setOpen(null)} />
-    </>
+    </div>
   );
 }
