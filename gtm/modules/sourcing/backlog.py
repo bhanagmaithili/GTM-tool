@@ -284,9 +284,6 @@ async def assign_sdr(session: AsyncSession, allowed: set[str], ids: list[uuid.UU
         if row.section == "partner":
             # Partnerships' own SDR: kept on the row until its AE is picked, and on the partner row at once if it has one.
             partner_row = await session.scalar(select(W).where(W.company_id == row.company_id, W.workspace == workspace.PARTNER).with_for_update()) if row.company_id else None
-            if row.assigned_ae_id == sdr_id:
-                outcome.skipped.append({"company": row.company_name, "reason": "The SDR can't also be the AE"})
-                continue
             row.assigned_sdr_id, row.sdr_synced_at, row.updated_at = sdr_id, now, now
             if partner_row is not None:
                 partner_row.sdr_id, partner_row.updated_at = sdr_id, now

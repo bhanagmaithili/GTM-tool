@@ -135,7 +135,7 @@ async def test_partner_owners_come_from_the_team_and_its_live_partner_deals_foll
     partner = {**headers, workspace.HEADER: "partner"}
     url = f"/api/v2/partner-accounts/{company}"
     assert (await api.patch(url, json={"ae_id": str(sales_rep)}, headers=partner)).status_code == 422
-    assert (await api.patch(url, json={"ae_id": str(shahruk), "sdr_id": str(shahruk)}, headers=partner)).status_code == 422
+    assert (await api.patch(url, json={"ae_id": str(shahruk), "sdr_id": str(shahruk)}, headers=partner)).status_code == 200  # one person may be both (12 Nov)
     assert (await api.patch(url, json={"tier": "Z"}, headers=partner)).status_code == 422
     saved = await api.patch(url, json={"ae_id": str(shahruk), "sdr_id": str(anand), "tier": "A", "partner_types": ["GSI", "ISV"]}, headers=partner)
     assert saved.status_code == 200 and saved.json()["ae"]["id"] == str(shahruk) and saved.json()["partner_types"] == ["GSI", "ISV"]
