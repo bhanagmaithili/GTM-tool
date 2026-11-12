@@ -10,7 +10,8 @@ from fastapi.responses import JSONResponse
 
 from app.core.dependencies import DBSession, DirectUser
 from app.core.exceptions import UnauthorizedError
-from gtm.modules.linkedin_send import diag, events, health, intake_log, queue, tokens, verify, views, watching
+from gtm.modules.linkedin_send import diag, events, health, intake_log, loop, queue, tokens, verify, views, watching
+from gtm.modules.linkedin_send.loop_schemas import ExpectationAck, ExpectationSeen, ExpectationState, OpenExpectations
 from gtm.modules.linkedin_send.read_schemas import ConnectionsBody, ConnectionsResult, MonitorBody, MonitorResult, ObservedBody, ObservedResult, SweepBody, SweepResult
 from gtm.modules.linkedin_send.schemas import DiagBody, DiagResult, SendAck, SendConfig, SendEvents, SendEventsResult, SendHealth, SendQueue, SendToken
 from gtm.modules.linkedin_history import runs as history
@@ -21,6 +22,7 @@ from gtm.modules.linkedin_watch.schemas import EngageAck, EngageAcked, EngageChe
 from gtm.modules.watchtower.matching import when
 from gtm.platform.identity import UserRecord
 from gtm.platform import access_log
+from gtm.platform.errors import NotFound
 from gtm.platform.types import utc_now_naive
 
 router = APIRouter(tags=["linkedin-send"])
@@ -183,3 +185,28 @@ async def linkedin_history_batch(body: HistoryBatch, request: Request, session: 
         return await history.take_in(session, rep_id, body, x_beacon_client, utc_now_naive())
     except history.Refused as refused:
         return _refused(refused)
+
+
+# The closed loop with the CRM page (12 Nov 2026). Refusals carry a plain code Watchtower acts on.
+@router.get("/linkedin/expectations/open", response_model=OpenExpectations)
+async def linkedin_expectations_open(session: DBSession, rep_id: RepId) -> OpenExpectations:
+    """This rep's live expectations, so a restarted Watchtower can rebuild its queue."""
+    return await loop.open_for(session, rep_id, utc_now_naive())
+
+
+@router.post("/linkedin/expectations/{expectation_id}/observed", response_model=ExpectationAck, responses={code: {"model": HistoryError} for code in (404, 409, 410)})
+async def linkedin_expectation_observed(expectation_id: uuid.UUID, body: ExpectationSeen, session: DBSession, rep_id: RepId):
+    """Watchtower saw this expected step happen: that step is confirmed, dated when it was seen. Idempotent: a second call answers already."""
+    try:
+        return await loop.observed(session, rep_id, expectation_id, body, utc_now_naive())
+    except loop.Refused as refused:
+        return JSONResponse(status_code=refused.status, content={"code": refused.code, "detail": refused.detail})
+
+
+@router.post("/linkedin/expectations/{expectation_id}/closed", response_model=ExpectationState, responses={404: {"model": HistoryError}})
+async def linkedin_expectation_closed(expectation_id: uuid.UUID, session: DBSession, rep_id: RepId):
+    """Watchtower dropped the item from its queue."""
+    try:
+        return await loop.closed(session, rep_id, expectation_id, utc_now_naive())
+    except NotFound:
+        return JSONResponse(status_code=404, content={"code": "unknown_expectation", "detail": "That isn't one of this rep's expectations."})

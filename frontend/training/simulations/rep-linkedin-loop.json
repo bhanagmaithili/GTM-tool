@@ -1,0 +1,35 @@
+{
+  "id": "rep-linkedin-loop",
+  "title": "Three ticks on a LinkedIn step: CRM to Watchtower, seen, confirmed",
+  "personas": [
+    "ae",
+    "sdr",
+    "partner",
+    "admin"
+  ],
+  "feature": "review_send",
+  "spec_sections": [
+    "12 Nov"
+  ],
+  "release": "v4.94-loop",
+  "version": "v4.94-loop",
+  "duration_min": 1,
+  "sandbox": "review_send_v1",
+  "routes": [
+    "/review-send"
+  ],
+  "summary": "The card shows three ticks for a LinkedIn step you opened or marked sent: Watchtower received it, Watchtower saw it, the CRM confirmed it.",
+  "learned": [
+    "What the three ticks mean",
+    "That nothing changes until Watchtower 0.4.9 or later is installed"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/review-send",
+      "target": "cycle-edit",
+      "text": "Watchtower can now tell the CRM page it is running, and the page can tell Watchtower which LinkedIn step you are about to do. When you press Open link, Approve and open link or Mark sent, the card shows a short line with three ticks. CRM to Watchtower: Watchtower in your browser received the step. Watchtower saw it: Watchtower saw you send it on LinkedIn. CRM confirmed: the CRM confirmed that exact step. The first tick that is not done is shown in the warning colour with the plain reason, for example Watchtower did not answer, Watchtower has not seen it yet, or expired: not seen in 24 h (72 h for a message). Nothing changes for you until Watchtower 0.4.9 or later is installed: the page only expects when Watchtower reports 0.4.9 or later, and everything else works exactly as before, including Mark sent.",
+      "action": "next"
+    }
+  ]
+}

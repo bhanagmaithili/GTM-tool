@@ -19,6 +19,7 @@ import type { DraftCardInboxEmail } from './draftCardInboxEmail';
 import type { DraftCardLinkedinClickedAt } from './draftCardLinkedinClickedAt';
 import type { DraftCardLinkedinConfirmedAt } from './draftCardLinkedinConfirmedAt';
 import type { DraftCardLinkedinState } from './draftCardLinkedinState';
+import type { DraftCardLoop } from './draftCardLoop';
 import type { DraftCardMeetingNote } from './draftCardMeetingNote';
 import type { DraftCardMessageCheck } from './draftCardMessageCheck';
 import type { DraftCardNextAttemptAt } from './draftCardNextAttemptAt';
@@ -74,6 +75,8 @@ export interface DraftCard {
   linkedin_running?: boolean;
   /** A LinkedIn step: waiting_for_linkedin once the rep has opened it (Open link), confirmed when Watchtower saw it sent. None otherwise. */
   linkedin_state?: DraftCardLinkedinState;
+  /** A LinkedIn step the page told Watchtower to expect: each hop's time (CRM to Watchtower, Watchtower saw it, CRM confirmed). None when the step has no expectation. */
+  loop?: DraftCardLoop;
   /** Someone else at the account has a meeting booked, or just missed one: a note only, nothing pauses. */
   meeting_note?: DraftCardMeetingNote;
   /** How the words read, while they can still change. */

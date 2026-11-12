@@ -26,7 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
 from gtm.modules.dealcycle import tell
-from gtm.modules.linkedin_send import confirmations, diag, queue, settings as send_settings, versions
+from gtm.modules.linkedin_send import confirmations, diag, loop_mark, queue, settings as send_settings, versions
 from gtm.modules.linkedin_send.models import LinkedInConfirmationRecord, LinkedInSendRepRecord
 from gtm.modules.outreach import delivery, linkedin_touch
 from gtm.modules.outreach.models import OutreachDraftRecord
@@ -204,6 +204,7 @@ async def confirm(session: AsyncSession, check: VerifyCheckRecord, draft: Outrea
     await linkedin_touch.record_sent(session, draft, rep_id, seen, via="watchtower", content=check.note or CONFIRMED_TEXT, extra={"marked": VERIFIED_VIA})
     delivery.mark(draft, delivery.DONE_BY_HAND, None, None, now)
     draft.linkedin_confirmed_at = now
+    await loop_mark.confirmed(session, draft.id, now)
     if record:  # not when it is settled from a confirmation that is already on file
         confirmations.add(session, rep_id, draft.contact_id, "connect" if draft.channel == "linkedin_connect" else "message", source, now)
 

@@ -17,6 +17,7 @@ import type { DeliveryItemLinkedinConfirmedAt } from './deliveryItemLinkedinConf
 import type { DeliveryItemLinkedinState } from './deliveryItemLinkedinState';
 import type { DeliveryItemLinkedinThreadUrl } from './deliveryItemLinkedinThreadUrl';
 import type { DeliveryItemLinkedinUrl } from './deliveryItemLinkedinUrl';
+import type { DeliveryItemLoop } from './deliveryItemLoop';
 import type { DeliveryItemNextAttemptAt } from './deliveryItemNextAttemptAt';
 import type { DeliveryItemReason } from './deliveryItemReason';
 import type { DeliveryItemReasonCode } from './deliveryItemReasonCode';
@@ -55,6 +56,8 @@ export interface DeliveryItem {
   /** A message step: the LinkedIn conversation with them, from the rep's Watchtower monitor. */
   linkedin_thread_url?: DeliveryItemLinkedinThreadUrl;
   linkedin_url?: DeliveryItemLinkedinUrl;
+  /** A LinkedIn step the page told Watchtower to expect: each hop's time (CRM to Watchtower, Watchtower saw it, CRM confirmed). None when the step has no expectation. */
+  loop?: DeliveryItemLoop;
   name: string;
   next_attempt_at?: DeliveryItemNextAttemptAt;
   /** Why, in words for a rep. Never a raw code. */

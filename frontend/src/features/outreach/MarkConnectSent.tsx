@@ -4,6 +4,7 @@ import { useState } from "react";
 import { markOutreachConnectSent } from "@/shared/api/generated/outreach/outreach";
 import { isApiError } from "@/shared/api/http";
 import { Button, toast } from "@/shared/ui";
+import { expectInWatchtower } from "./loop/expectInWatchtower";
 
 /** Interim Mark sent on a connection request (3 Nov 2026): Watchtower checks LinkedIn before the step counts as done. */
 export function MarkConnectSent({ draftId, disabled, onDone }: { draftId: string; disabled?: boolean; onDone: () => void }) {
@@ -14,6 +15,7 @@ export function MarkConnectSent({ draftId, disabled, onDone }: { draftId: string
     try {
       await markOutreachConnectSent(draftId);
       toast.success("Watchtower will check LinkedIn");
+      void expectInWatchtower({ id: draftId });
       setAsking(false);
       onDone();
     } catch (error) {

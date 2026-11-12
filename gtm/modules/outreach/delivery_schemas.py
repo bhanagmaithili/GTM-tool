@@ -6,6 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from gtm.modules.linkedin_send.loop_schemas import LoopState
 from gtm.modules.linkedin_send.tags import WatchtowerTag
 from gtm.modules.outreach.hold_schemas import FitAccountView
 from gtm.platform.schemas import PersonRef
@@ -37,6 +38,7 @@ class DeliveryItem(BaseModel):
     timezone: str | None = None
     linkedin_state: Literal["waiting_for_linkedin", "confirmed"] | None = Field(None, description="A LinkedIn step: waiting_for_linkedin once the rep has opened it, confirmed when Watchtower saw it sent.")
     watchtower_tag: WatchtowerTag | None = Field(None, description="A LinkedIn step: the honest tag. confirmed (with the time), waiting, rep_word (done on the rep's word) or rep_marked. None for other channels and for a LinkedIn step not yet opened.")
+    loop: LoopState | None = Field(None, description="A LinkedIn step the page told Watchtower to expect: each hop's time (CRM to Watchtower, Watchtower saw it, CRM confirmed). None when the step has no expectation.")
     linkedin_clicked_at: UtcDatetime | None = None
     linkedin_confirmed_at: UtcDatetime | None = None
     linkedin_running: bool = Field(False, description="The rep's Watchtower is 0.3.9 or later and heard from in the last 3 days, so it confirms the step itself.")
@@ -119,6 +121,7 @@ class StepDelivery(BaseModel):
     next_attempt_at: UtcDatetime | None = None
     linkedin_state: Literal["waiting_for_linkedin", "confirmed"] | None = Field(None, description="A LinkedIn step: waiting_for_linkedin once the rep has opened it, confirmed when Watchtower saw it sent.")
     watchtower_tag: WatchtowerTag | None = Field(None, description="A LinkedIn step: the honest tag. confirmed (with the time), waiting, rep_word (done on the rep's word) or rep_marked. None for other channels and for a LinkedIn step not yet opened.")
+    loop: LoopState | None = Field(None, description="A LinkedIn step the page told Watchtower to expect: each hop's time (CRM to Watchtower, Watchtower saw it, CRM confirmed). None when the step has no expectation.")
     linkedin_clicked_at: UtcDatetime | None = None
     linkedin_confirmed_at: UtcDatetime | None = None
     linkedin_running: bool = Field(False, description="The sender's Watchtower is 0.3.9 or later and heard from in the last 3 days, so it confirms the step itself.")
