@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse
 
 from app.core.dependencies import DBSession, DirectUser
 from app.core.exceptions import UnauthorizedError
-from gtm.modules.linkedin_send import diag, events, health, queue, tokens, verify, views, watching
+from gtm.modules.linkedin_send import diag, events, health, intake_log, queue, tokens, verify, views, watching
 from gtm.modules.linkedin_send.read_schemas import ConnectionsBody, ConnectionsResult, MonitorBody, MonitorResult, ObservedBody, ObservedResult, SweepBody, SweepResult
 from gtm.modules.linkedin_send.schemas import DiagBody, DiagResult, SendAck, SendConfig, SendEvents, SendEventsResult, SendHealth, SendQueue, SendToken
 from gtm.modules.linkedin_history import runs as history
@@ -116,6 +116,7 @@ async def linkedin_health(body: SendHealth, session: DBSession, rep_id: RepId) -
     """LinkedIn showed a warning: this rep stops for 24 hours."""
     now = utc_now_naive()
     await health.report(session, rep_id, body.type, body.detail, when(body.at, now), now, version=body.version)
+    await intake_log.record(session, rep_id, body.version, "health", [intake_log.Row({"type": body.type, "detail": diag.short(body.detail)}, intake_log.IGNORED, "recorded", None, "warning")])
     await session.commit()
 
 

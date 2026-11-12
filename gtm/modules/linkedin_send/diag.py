@@ -13,7 +13,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.linkedin_send import settings as send_settings
+from gtm.modules.linkedin_send import intake_log, settings as send_settings
 from gtm.modules.linkedin_send.models import LinkedInWatchtowerDiagRecord
 from gtm.modules.linkedin_send.schemas import DiagBody, DiagEvent, DiagLine, DiagResult
 from gtm.modules.linkedin_send.versions import number_of
@@ -56,6 +56,7 @@ async def take_in(session: AsyncSession, rep_id: uuid.UUID, body: DiagBody, when
     for event in taken:
         session.add(_d(id=uuid.uuid4(), rep_user_id=rep_id, version=version, created_at=now, **clean(event, when_of(event.at, now))))
     await session.execute(delete(_d).where(_d.rep_user_id == rep_id, _d.created_at < now - KEEP))
+    await intake_log.record(session, rep_id, version or rep.last_client, "diag", [intake_log.Row({key: value for key, value in clean(event, now).items() if key != "at" and value is not None}, intake_log.IGNORED, "recorded", None, "event") for event in taken])
     await session.commit()
     return DiagResult(received=len(body.events), kept=len(taken), refused=len(body.events) - len(taken))
 

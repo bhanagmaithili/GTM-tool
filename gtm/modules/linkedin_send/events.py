@@ -9,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.linkedin_send import intake_log
 from gtm.modules.linkedin_send.models import LinkedInSendEventRecord
 from gtm.modules.linkedin_send.vocabulary import ACCEPTED, REPLY, WITHDRAWN
 from gtm.modules.outreach import linkedin_touch, replies
@@ -62,16 +63,21 @@ async def take_in(session: AsyncSession, rep_id: uuid.UUID, events: list[Any], n
     keys = {person_key(event.linkedin_url) for event in events}
     contacts = await contacts_by_person(session, {key for key in keys if key})
     tally = {"taken": 0, "duplicates": 0, "unmatched": 0}
+    logged: list[intake_log.Row] = []
     for event in events:
         at = when(event.at, now)
         hit = contacts.get(person_key(event.linkedin_url) or "")
+        payload = {"type": event.type, "address": intake_log.text(event.linkedin_url), "at": intake_log.text(event.at)}  # never the text of a reply
         if not await _is_new(session, rep_id, event.external_id, event.type, hit.id if hit else None, event.linkedin_url, at):
             tally["duplicates"] += 1
+            logged.append(intake_log.Row(payload, intake_log.DUPLICATE, "external_id_seen", hit.id if hit else None, event.type))
             continue
         contact = await session.get(ProspectRecord, hit.id) if hit else None
         if contact is None:
             tally["unmatched"] += 1
+            logged.append(intake_log.Row(payload, intake_log.DROPPED, "no_such_address", None, event.type))
             continue
+        logged.append(intake_log.Row(payload, intake_log.MATCHED, "address", contact.id, event.type))
         if event.type == ACCEPTED:
             await _accepted(session, contact, rep_id, at, now)
         elif event.type == REPLY:
@@ -79,5 +85,6 @@ async def take_in(session: AsyncSession, rep_id: uuid.UUID, events: list[Any], n
         elif event.type == WITHDRAWN:
             await linkedin_touch.set_link(session, contact.id, rep_id, "none", at)
         tally["taken"] += 1
+    await intake_log.record(session, rep_id, None, "events", logged)
     await session.commit()
     return tally

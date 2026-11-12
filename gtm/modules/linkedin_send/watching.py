@@ -17,8 +17,9 @@ from datetime import datetime, time, timedelta
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.linkedin_send import backfill, confirmations, seen as reads, conversation as conversation_messages, events, labels, queue, settings as send_settings, suggestions, verify
+from gtm.modules.linkedin_send import intake_log, backfill, confirmations, seen as reads, conversation as conversation_messages, events, labels, queue, settings as send_settings, suggestions, verify
 from gtm.modules.linkedin_send.matcher import Matcher
+from gtm.modules.linkedin_send.intake_log import Row, text, thread_shape, verdict_of
 from gtm.modules.linkedin_send.models import LinkedInSendRepRecord
 from gtm.modules.linkedin_send.read_schemas import WaitingNow, ConnectionRow, ConnectionsBody, ConnectionsResult, MonitorBody, MonitorResult, ObservedBody, ObservedResult, SweepBody, SweepResult
 from gtm.modules.outreach import delivery, fit_hold, linkedin_touch
@@ -50,6 +51,10 @@ async def heard(session: AsyncSession, rep_id: uuid.UUID, now: datetime) -> Link
     return rep
 
 
+def client_of(rep: LinkedInSendRepRecord) -> str | None:
+    return rep.watchtower_version or rep.last_client
+
+
 async def confirm_step(session: AsyncSession, rep_id: uuid.UUID, contact_id: uuid.UUID, kind: str, source: str, seen: datetime, now: datetime) -> bool:
     """The rep's earliest open connect or message step with this person is done, as if they'd pressed Mark sent and Watchtower had found it."""
     draft = await session.scalar(
@@ -77,12 +82,19 @@ async def confirm_draft(session: AsyncSession, draft: OutreachDraftRecord, rep_i
 
 
 async def observed(session: AsyncSession, rep_id: uuid.UUID, body: ObservedBody, now: datetime) -> ObservedResult:
-    await heard(session, rep_id, now)
+    rep = await heard(session, rep_id, now)
     matcher = Matcher(session, rep_id)
     await matcher.prime([event.linkedin_url for event in body.events if event.kind == "connect_pending"])
     result = ObservedResult(received=len(body.events))
+    logged: list[Row] = []
+    seen_in_post: set[uuid.UUID] = set()
     for event in body.events:
         found = await matcher.find(event.linkedin_url, event.person_name, event.headline, seen=reads.INVITE, seen_on=when(event.observed_at, now).date()) if event.kind == "connect_pending" else None
+        payload = {"name": text(event.person_name), "address": text(event.linkedin_url), "headline": text(event.headline), "kind": text(event.kind), "observed_at": text(event.observed_at)}
+        if event.kind != "connect_pending":
+            logged.append(Row(payload, intake_log.IGNORED, f"kind_{(event.kind or 'none')[:30]}", None, "invite"))
+        else:
+            logged.append(Row(payload, *verdict_of(found, matcher.reason, seen_in_post), found, "invite"))
         if found is None:
             result.ignored += 1
             continue
@@ -90,6 +102,7 @@ async def observed(session: AsyncSession, rep_id: uuid.UUID, body: ObservedBody,
         if await confirm_step(session, rep_id, found, "connect", "observed", when(event.observed_at, now), now):
             result.confirmed += 1
     result.waiting_now = await waiting_now(session, rep_id)
+    await intake_log.record(session, rep_id, client_of(rep), "observed", logged)
     await session.commit()
     return result
 
@@ -106,8 +119,11 @@ async def sweep(session: AsyncSession, rep_id: uuid.UUID, body: SweepBody, now: 
     matcher = Matcher(session, rep_id)
     await matcher.prime([invite.linkedin_url for invite in body.invites])
     result = SweepResult(received=len(body.invites))
+    logged: list[Row] = []
+    seen_in_post: set[uuid.UUID] = set()
     for invite in body.invites:
         found = await matcher.find(invite.linkedin_url, invite.person_name, invite.headline, seen=reads.INVITE, seen_on=(read_at - timedelta(days=invite.sent_days_ago)).date() if invite.sent_days_ago is not None else read_at.date())
+        logged.append(Row({"name": text(invite.person_name), "address": text(invite.linkedin_url), "headline": text(invite.headline), "label": text(invite.connected_label), "sent_days_ago": invite.sent_days_ago}, *verdict_of(found, matcher.reason, seen_in_post), found, "invite"))
         if found is None:
             result.ignored += 1
             result.dropped += 1
@@ -123,6 +139,7 @@ async def sweep(session: AsyncSession, rep_id: uuid.UUID, body: SweepBody, now: 
             result.ignored += 1
     rep.sweep_matched, rep.sweep_dropped = result.matched, result.dropped
     result.waiting_now = await waiting_now(session, rep_id)
+    await intake_log.record(session, rep_id, client_of(rep), "sweep_sent", logged)
     await session.commit()
     return result
 
@@ -135,8 +152,12 @@ async def connections(session: AsyncSession, rep_id: uuid.UUID, body: Connection
     matcher = Matcher(session, rep_id)
     await matcher.prime([row.linkedin_url for row in body.connections])
     result = ConnectionsResult(received=len(body.connections))
+    logged: list[Row] = []
+    seen_in_post: set[uuid.UUID] = set()
     for row in body.connections:
         found = await matcher.find(row.linkedin_url, row.person_name, row.headline, seen=reads.CONNECTED, seen_on=labels.day_of(row.connected_label, read_at) or read_at.date())
+        label_day = labels.day_of(row.connected_label, read_at)
+        logged.append(Row({"name": text(row.person_name), "address": text(row.linkedin_url), "headline": text(row.headline), "label": text(row.connected_label), "label_days": (read_at.date() - label_day).days if label_day else None, "sent_days_ago": None}, *verdict_of(found, matcher.reason, seen_in_post), found, "connected"))
         if found is None:
             result.dropped += 1
             continue
@@ -151,6 +172,7 @@ async def connections(session: AsyncSession, rep_id: uuid.UUID, body: Connection
             await events._accepted(session, contact, rep_id, at, now)
     rep.connections_last_at, rep.connections_received, rep.connections_matched, rep.connections_dropped = read_at, result.received, result.matched, result.dropped
     result.waiting_now = await waiting_now(session, rep_id)
+    await intake_log.record(session, rep_id, client_of(rep), "connections", logged)
     await session.commit()
     return result
 
@@ -162,6 +184,8 @@ async def monitor(session: AsyncSession, rep_id: uuid.UUID, body: MonitorBody, n
     matcher = Matcher(session, rep_id)
     await matcher.prime([conversation.person_url for conversation in body.conversations], [conversation.person_url_kind for conversation in body.conversations])
     result = MonitorResult(received=len(body.conversations))
+    logged: list[Row] = []
+    seen_in_post: set[uuid.UUID] = set()
     for conversation in body.conversations:
         found = await matcher.find(conversation.person_url, conversation.person_name, conversation.headline, conversation.person_url_kind, seen="message", seen_on=when(conversation.observed_at, now).date())
         by_name = None
@@ -174,6 +198,13 @@ async def monitor(session: AsyncSession, rep_id: uuid.UUID, body: MonitorBody, n
             if by_name is not None and any((text or "").strip() for text in conversation.new_sent) and when(conversation.observed_at, now) >= by_name[1]:
                 found = by_name[0]
                 name_matched = True
+        # Metadata only: never a message's text, preview or label.
+        directions = [(message.direction or "").lower() for message in conversation.messages]
+        payload = {"name": text(conversation.person_name), "address": text(conversation.person_url), "headline": text(conversation.headline), "person_url_kind": text(conversation.person_url_kind), "observed_at": text(conversation.observed_at),
+                   "messages": len(conversation.messages), "inbound": sum(1 for d in directions if d in ("in", "inbound", "received", "them")), "outbound": sum(1 for d in directions if d in ("out", "outbound", "sent", "me")),
+                   "new_sent": bool(any((t or "").strip() for t in conversation.new_sent)), "thread": thread_shape(conversation.thread_url)}  # fmt: skip
+        verdict, detail = verdict_of(found, "step_name" if name_matched else matcher.reason, seen_in_post)
+        logged.append(Row(payload, verdict, detail, found, "conversation"))
         if found is None:
             result.dropped += 1  # Not a prospect: nothing of it is written, kept or logged.
             rep.monitor_dropped = (rep.monitor_dropped or 0) + 1
@@ -190,5 +221,6 @@ async def monitor(session: AsyncSession, rep_id: uuid.UUID, body: MonitorBody, n
         # What the rep sent and what they replied, once each however often it is read; a reply is handled like any other (conversation.py).
         await conversation_messages.take(session, rep, found, conversation, when(conversation.observed_at, now), now)
     result.waiting_now = await waiting_now(session, rep_id)
+    await intake_log.record(session, rep_id, client_of(rep), "monitor", logged)
     await session.commit()
     return result

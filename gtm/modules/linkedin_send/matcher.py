@@ -72,6 +72,7 @@ class Matcher:
         self._outside: dict[str, list[Person]] = {}
         self._dismissed: set[tuple[uuid.UUID, str]] | None = None
         self.by_name = 0
+        self.reason = ""  # why the last find() answered as it did: for the intake log only, never read by matching
 
     async def prime(self, urls: list[str | None], kinds: list[str | None] | None = None) -> None:
         kinds = kinds or [None] * len(urls)
@@ -131,6 +132,8 @@ class Matcher:
         """The rep confirms these in one click. Nothing without an address to learn, and nothing for a pair they've said no to."""
         if not key or seen not in suggestions.KINDS:
             return
+        if people:
+            self.reason = "suggested"
         if self._dismissed is None:
             self._dismissed = await suggestions.dismissed_pairs(self.session, self.rep_id)
         for person in people:
@@ -141,36 +144,44 @@ class Matcher:
     async def find(self, url: str | None, name: str | None, headline: str | None, kind: str | None = None, *, seen: str | None = None, seen_on: date | None = None) -> uuid.UUID | None:
         """The prospect this row is, or None. ``seen`` (invite, connected or message) and its day let a row that is not certain become a suggestion for the rep."""
         now = utc_now_naive()
+        self.reason = ""
         address, key = public_address(url, kind), person_key(url)
         hits = self._by_address.get(person_key(address) or "", []) if address else []
         if len(hits) == 1:
+            self.reason = "address"
             return hits[0]
         if key and key not in self._asked:
             self._asked.add(key)
             self._learned |= await suggestions.learned_for(self.session, self.rep_id, {key})
         if key and key in self._learned:
+            self.reason = "learned"
             return self._learned[key]
         own = await self._own_people()
         if key and len(hits) == 0:
             # The same address as one of the rep's own people, whose account is gone or who has none (the live-company lookup above cannot see them): the same address is certain.
             same = [person for people in own.values() for person in people if person.linkedin_url and person_key(person.linkedin_url) == key]
             if len(same) == 1:
+                self.reason = "address"
                 return same[0].id
         if len(hits) > 1:  # two prospects have this address: never guessed
             mine = {person.id for people in own.values() for person in people}
             await self._suggest([hit for hit in hits if hit in mine], key, seen, seen_on, now)
+            self.reason = "two_prospects_one_address"
             return None
         tokens = names.name_tokens(name)
         if len(tokens) < 2:
+            self.reason = "no_usable_name"
             return None
         if self._dismissed is None:
             self._dismissed = await suggestions.dismissed_pairs(self.session, self.rep_id)
         fits = [person for person in own.get(tokens[-1], []) if names.same_person_name(name, person.name, allow_nicknames=True) and (person.id, key or "") not in self._dismissed]
         sure = [person for person in fits if names.company_corroborated(person.company, headline)]
         if len(sure) == 1:
+            self.reason = "name"
             return await self._matched(sure[0], address, key, kind, now)
         if len(sure) > 1:
             await self._suggest(sure[:MAX_SUGGESTED + 2], key, seen, seen_on, now)
+            self.reason = "suggested"
             return None
         if headline and not fits:  # nobody of the rep's own: someone else in the CRM at the company the headline names
             outside = [person for person in await self._outside_people(tokens[-1]) if names.same_person_name(name, person.name, allow_nicknames=True) and names.company_corroborated(person.company, headline)]
@@ -179,6 +190,9 @@ class Matcher:
         exact = [person for person in fits if names.same_person_name(name, person.name)]
         if 0 < len(exact) <= MAX_SUGGESTED:  # the name fits, nothing confirms the company: for the rep to say
             await self._suggest(exact, key, seen, seen_on, now)
+        if self.reason != "suggested":
+            asked_no = any(names.same_person_name(name, person.name, allow_nicknames=True) and (person.id, key or "") in self._dismissed for person in own.get(tokens[-1], []))
+            self.reason = "dismissed" if asked_no else ("member_id_no_match" if address is None else "no_such_address")
         return None
 
     async def _matched(self, person: Person, address: str | None, key: str | None, kind: str | None, now: datetime) -> uuid.UUID:
