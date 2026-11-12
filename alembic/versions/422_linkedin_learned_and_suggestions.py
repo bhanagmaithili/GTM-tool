@@ -1,6 +1,6 @@
 """LinkedIn matching: addresses learned from reads, and name matches for a rep to confirm (12 Nov 2026).
 
-Revision ID: 421
+Revision ID: 422
 Revises: 420
 Create Date: 2026-11-12
 
@@ -10,7 +10,7 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects.postgresql import UUID
 
-revision = "421"
+revision = "422"
 down_revision = "420"
 branch_labels = None
 depends_on = None

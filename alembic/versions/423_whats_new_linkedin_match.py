@@ -1,7 +1,7 @@
 """What's new: Is this them? suggestions, the acceptance wait, 30 days not accepted (12 Nov); and the 420 note says what really happens.
 
-Revision ID: 422
-Revises: 421
+Revision ID: 423
+Revises: 422
 Create Date: 2026-11-12
 
 What's new rows only: one inserted, and the text of 420's row (v4.88-lireads) corrected (it said an earlier invitation "says so and you decide": the step is now marked from it).
@@ -14,8 +14,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "422"
-down_revision = "421"
+revision = "423"
+down_revision = "422"
 branch_labels = None
 depends_on = None
 
