@@ -99,14 +99,14 @@ export function TeamQuota({ team, settings, search, canEdit }: { team: TeamPlan;
           <CardBody className="flex flex-col gap-1 text-sm text-fg">
             {waiting.length ? (
               <p>
-                <FigureLink to={meetingsLink("waiting_all", "", "month")} count={waiting.length}>
+                <FigureLink to={meetingsLink("waiting_all", "", team.showing === "quarter" ? "quarter" : "month")} count={waiting.length}>
                   {waiting.length} first meeting{waiting.length === 1 ? "" : "s"}
                 </FigureLink>{" "}
                 waiting on an AE&apos;s call{oldest ? `, the oldest from ${new Date(oldest.at).toLocaleDateString()}` : ""}.
                 {noSdr.length ? (
                   <>
                     {" "}
-                    <FigureLink to={meetingsLink("waiting_no_sdr", "", "month")} count={noSdr.length}>
+                    <FigureLink to={meetingsLink("waiting_no_sdr", "", team.showing === "quarter" ? "quarter" : "month")} count={noSdr.length}>
                       {noSdr.length} of them
                     </FigureLink>{" "}
                     have no SDR, so they earn nobody points.

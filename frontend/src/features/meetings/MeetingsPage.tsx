@@ -89,7 +89,7 @@ export function MeetingsPage() {
       </Tabs>
       <MeetingsToolbar state={state} update={update} reset={list.reset} hasFilters={list.hasFilters} options={options} team={team} />
       <div className="flex flex-col gap-4 px-4 py-4 md:px-6">
-        {state.plan ? <PlanFilterChip filter={state.plan} labels={MEETING_LISTS} who={team?.find((member) => member.id === state.plan?.user)?.name} total={d?.total} points={d?.plan_points} onClear={() => update({ plan: null })} /> : null}
+        {state.plan ? <PlanFilterChip filter={state.plan} labels={MEETING_LISTS} who={team?.find((member) => member.id === state.plan?.user)?.name} total={d?.total} points={d?.plan_points} of={d?.plan_total} hidden={d?.plan_private} onClear={() => update({ plan: null })} /> : null}
         {state.view === "upcoming" && x?.next && state.page === 0 && !list.hasFilters ? <NextUpCard meeting={x.next} now={now} zone={zone} from={location.search} /> : null}
         {x?.review_soon && state.prep !== "review" ? (
           <div className="flex flex-wrap items-center gap-2 rounded-lg border border-warning/40 bg-warning-soft px-3 py-2 text-sm">

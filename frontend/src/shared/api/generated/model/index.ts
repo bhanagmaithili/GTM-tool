@@ -1889,6 +1889,8 @@ export * from './meetingListItemTopSeniority';
 export * from './meetingListItemType';
 export * from './meetingListNext';
 export * from './meetingListPlanPoints';
+export * from './meetingListPlanPrivate';
+export * from './meetingListPlanTotal';
 export * from './meetingMeetingType';
 export * from './meetingNote';
 export * from './meetingNoteKind';
