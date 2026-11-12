@@ -483,7 +483,7 @@ async def test_unsent_after_three_working_days_goes_back_to_the_rep(db_session):
     # Tuesday to Friday is three working days.
     assert await queue.sweep(db_session, WORKING + timedelta(days=3)) == 1
     fresh = await db_session.get(OutreachDraftRecord, draft.id, populate_existing=True)
-    assert fresh.status == "draft" and fresh.send_note.startswith("Not sent yet")
+    assert fresh.status == "draft" and fresh.send_note.startswith("Not marked sent in 3 working days")
     assert (await _item(db_session, draft.id)).status == "cancelled"
     await actions.approve(db_session, rep, draft.id, WORKING + timedelta(days=3))
     assert (await _item(db_session, draft.id)).status == "approved"

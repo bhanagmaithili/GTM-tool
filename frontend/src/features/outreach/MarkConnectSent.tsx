@@ -31,7 +31,7 @@ export function MarkConnectSent({ draftId, disabled, onDone }: { draftId: string
   }
   return (
     <div role="dialog" aria-label="Mark sent" className="flex w-full flex-wrap items-center justify-between gap-2 rounded-md border border-line px-3 py-2 text-xs text-fg">
-      <span className="min-w-0 flex-1 basis-56">Watchtower will check LinkedIn. If your invitation is already there, the step is marked done. If it isn&apos;t, Watchtower sends this note now.</span>
+      <span className="min-w-0 flex-1 basis-56">Watchtower will check LinkedIn for your invitation. If it is there, the step is marked done.</span>
       <span className="flex gap-2">
         <Button size="sm" variant="ghost" disabled={busy} onClick={() => setAsking(false)}>
           Cancel
