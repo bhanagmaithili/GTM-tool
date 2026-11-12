@@ -36,15 +36,6 @@
             "quarter_attainment": 53.3,
             "activity": [
               {
-                "key": "accounts_scored",
-                "label": "Accounts researched and scored",
-                "value": 150,
-                "target": 200,
-                "percent": 75.0,
-                "unit": "count",
-                "tracked": true
-              },
-              {
                 "key": "touches",
                 "label": "Touches (email, calls, LinkedIn, WhatsApp)",
                 "value": 1010,
@@ -99,15 +90,6 @@
             "quarter_quota": 45,
             "quarter_attainment": 53.3,
             "activity": [
-              {
-                "key": "accounts_scored",
-                "label": "Accounts researched and scored",
-                "value": 150,
-                "target": 200,
-                "percent": 75.0,
-                "unit": "count",
-                "tracked": true
-              },
               {
                 "key": "touches",
                 "label": "Touches (email, calls, LinkedIn, WhatsApp)",

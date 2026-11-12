@@ -7,11 +7,6 @@
 
 export interface PlanSdrActivity {
   /**
-   * Accounts researched and scored a month.
-   * @minimum 0
-   */
-  accounts_scored?: number;
-  /**
    * Call dials a month.
    * @minimum 0
    */

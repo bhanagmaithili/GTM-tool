@@ -9,7 +9,7 @@ export const SDR: Required<Omit<PlanSdrRules, "activity">> & { activity: Require
   bands: [20, 70, 100],
   quarter_bands: [100, 200],
   activity_gate: 80,
-  activity: { accounts_scored: 200, touches: 1200, dials: 800, qualified_meetings: 10 },
+  activity: { touches: 1200, dials: 800, qualified_meetings: 10 },
 };
 
 export const AE = {

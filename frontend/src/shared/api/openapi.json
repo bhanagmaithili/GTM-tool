@@ -36498,13 +36498,6 @@
       },
       "PlanSdrActivity": {
         "properties": {
-          "accounts_scored": {
-            "default": 200,
-            "description": "Accounts researched and scored a month.",
-            "minimum": 0.0,
-            "title": "Accounts Scored",
-            "type": "integer"
-          },
           "dials": {
             "default": 800,
             "description": "Call dials a month.",
@@ -36535,7 +36528,6 @@
           "activity": {
             "$ref": "#/components/schemas/PlanSdrActivity",
             "default": {
-              "accounts_scored": 200,
               "dials": 800,
               "qualified_meetings": 10,
               "touches": 1200
@@ -36733,7 +36725,6 @@
             "$ref": "#/components/schemas/PlanSdrRules",
             "default": {
               "activity": {
-                "accounts_scored": 200,
                 "dials": 800,
                 "qualified_meetings": 10,
                 "touches": 1200

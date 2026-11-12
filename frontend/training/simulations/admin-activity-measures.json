@@ -1,0 +1,31 @@
+{
+  "id": "admin-activity-measures",
+  "title": "SDR activity: touches, dials and meetings (admins)",
+  "personas": [
+    "admin"
+  ],
+  "feature": "sales_plan",
+  "spec_sections": [
+    "12 Nov"
+  ],
+  "release": "v4.87-sdr-acts",
+  "version": "v4.87-sdr-acts",
+  "duration_min": 1,
+  "sandbox": "quota_admin_v1",
+  "routes": [
+    "/sales-analytics/quota"
+  ],
+  "summary": "Accounts researched is gone from the SDR plan; the gate is judged on touches, dials and qualified meetings.",
+  "learned": [
+    "Where the field went",
+    "That saved plans still load"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sales-analytics/quota",
+      "text": "Accounts researched and scored is no longer an SDR target: the field is gone from Settings > Sales plan > SDR plan, from this tab and from the plan cards. The 80% gate is judged on touches, dials and qualified meetings. Plans already saved with the old number still load and ignore it. Points and quotas are unchanged.",
+      "action": "next"
+    }
+  ]
+}
