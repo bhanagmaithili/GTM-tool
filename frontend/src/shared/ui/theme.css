@@ -210,22 +210,13 @@
   --ui-border-subtle: #1b2c24;
 }
 
-/* The setting a search just opened: a green ring that fades. */
-@keyframes setting-found {
-  0%,
-  60% {
-    box-shadow:
-      0 0 0 3px var(--ui-ring),
-      0 0 0 9px var(--ui-ring-soft);
-  }
-  100% {
-    box-shadow: 0 0 0 0 transparent;
-  }
-}
-
+/* The setting a search just opened: a green ring that stays until the person acts (useFindSetting takes it off). */
 [data-setting].setting-found {
-  animation: setting-found 2.6s ease-out 1;
+  box-shadow:
+    0 0 0 3px var(--ui-ring),
+    0 0 0 9px var(--ui-ring-soft);
   border-radius: 0.5rem;
+  transition: box-shadow var(--ui-duration-slow) var(--ui-ease-out);
 }
 
 @theme inline {

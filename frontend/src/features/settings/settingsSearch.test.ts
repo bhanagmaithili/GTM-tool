@@ -142,4 +142,33 @@ describe("searching settings", () => {
     const data = [{ section: adminOnly.key as string, kind: "row" as const, title: "Secret thing", anchor: "secret-thing" }];
     expect(searchSettings(rep, "secret thing", 40, data)).toEqual([]);
   });
+
+  it("matches whole words from their start, so '/not a fit' does not pull in settings that only contain the letters", () => {
+    const hits = searchSettings(everything, "not a fit", 40, [], true);
+    // "Long tail accounts" is there only because its own help text says "closed lost over a year ago, not a fit": it comes last.
+    const tail = hits.findIndex((hit) => /long tail/i.test(hit.title));
+    if (tail >= 0) expect(hits[tail].help).toMatch(/not a fit/i);
+    if (tail >= 0) expect(tail).toBe(hits.length - 1);
+    for (const hit of searchSettings(everything, "not a fit", 40, [], true)) {
+      const text = `${hit.title} ${hit.card ?? ""} ${hit.help ?? ""} ${hit.section.label} ${hit.section.keywords}`.toLowerCase();
+      expect(text).toMatch(/\bnot/);
+      expect(text).toMatch(/\bfit/);
+    }
+    // the middle of a word does not count; the start does
+    expect(searchSettings(everything, "ignature").some((hit) => hit.section.key === "inboxes")).toBe(false);
+    expect(searchSettings(everything, "signat").some((hit) => hit.section.key === "inboxes")).toBe(true);
+  });
+
+  it("hides the admin-only part of a section everyone can open (Agent Studio) from people who are not admins", () => {
+    const names = (admin: boolean) => searchSettings(everything, "webhook agent studio", 80, [], admin).map((hit) => hit.title);
+    expect(names(false).some((title) => /agent studio/i.test(title))).toBe(false);
+    expect(searchSettings(everything, "runAgent api key", 40, [], false)).toEqual([]);
+    expect(searchSettings(everything, "runAgent api key", 40, [], true).length).toBeGreaterThan(0);
+  });
+
+  it("points '/alias' at the alias button, not the top of the page", () => {
+    const hit = searchSettings(everything, "alias").find((item) => item.title === "Send outreach from an alias");
+    expect(hit?.anchor).toBe("send-outreach-from-an-alias");
+    expect(hit && settingsUrl(hit)).toBe("/settings/inboxes?find=send-outreach-from-an-alias");
+  });
 });

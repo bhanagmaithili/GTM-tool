@@ -103,7 +103,7 @@ export function SettingsPage() {
   const [query, setQuery] = useState("");
   const [params] = useSearchParams();
   const handled = useRef(false);
-  useFindSetting(raw);
+  useFindSetting();
   const open = useMemo(() => (me ? SECTIONS.filter((section) => canOpenSection(section, me.is_admin && !me.view_only, me.capabilities)) : []), [me]);
   const dataSettings = useDataSettings(open, query.trim().length > 0);
 
@@ -129,7 +129,7 @@ export function SettingsPage() {
   const current = visible.find((section) => section.key === raw);
   if (!current) return <Navigate to="/settings/email" replace />;
   const found = searchSections(visible, query);
-  const settingHits = query.trim() ? searchSettings(visible, query, 40, dataSettings).filter((hit) => hit.kind !== "section") : [];
+  const settingHits = query.trim() ? searchSettings(visible, query, 40, dataSettings, isAdmin).filter((hit) => hit.kind !== "section") : [];
   const Section = PAGES[current.key];
 
   return (

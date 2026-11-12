@@ -42,13 +42,13 @@ describe("the settings that live in data", () => {
       expect(hit, `${title} for "${query}"`).toBeDefined();
       return settingsUrl(hit!);
     };
-    expect(find("not a fit", "Not a fit")).toBe("/settings/fields?field=prospect.status");
-    expect(find("prospect status", "Prospect status")).toBe("/settings/fields?field=prospect.status");
+    expect(find("not a fit", "Not a fit")).toBe("/settings/fields?field=prospect.status&find=not-a-fit&in=prospect-status");
+    expect(find("prospect status", "Prospect status")).toBe("/settings/fields?field=prospect.status&find=prospect-status");
     expect(find("stage limit", "Deals over their stage limit")).toBe("/settings/alerts?find=deals-over-their-stage-limit");
     expect(find("stage limit days", "Days")).toBe("/settings/alerts?find=days&in=deals-over-their-stage-limit");
-    expect(find("discovery", "Discovery")).toBe("/settings/pipeline?find=deal-stages");
+    expect(find("discovery", "Discovery")).toBe("/settings/pipeline?find=discovery&in=deal-stages");
     expect(find("reply drafting", "Reply drafting")).toBe("/settings/prompts?find=reply-drafting");
-    expect(find("first touch", "First touch")).toBe("/settings/prompts");
+    expect(find("first touch", "First touch")).toBe("/settings/prompts?find=first-touch");
   });
 
   it("leaves out the data of a section the person cannot open", () => {
