@@ -1,7 +1,7 @@
 """Two deal stages before Demo scheduled: Discovery scheduled and Discovery done (Rakesh, 12 Nov 2026).
 
-Revision ID: 439
-Revises: 438
+Revision ID: 441
+Revises: 440
 Create Date: 2026-11-12
 
 The stage list is data (``workspace_settings.deal_stage_settings``, edited in Settings > Pipeline), so the two stages are added to the
@@ -26,8 +26,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "439"
-down_revision = "438"
+revision = "441"
+down_revision = "440"
 branch_labels = None
 depends_on = None
 

@@ -114,7 +114,7 @@ async def test_notes_on_a_discovery_meeting_move_the_deal_to_discovery_done_not_
 
 
 def test_the_migration_adds_the_two_stages_once_before_demo_scheduled_and_copies_demo_dones_rule():
-    path = pathlib.Path(__file__).resolve().parents[2] / "alembic" / "versions" / "439_discovery_stages.py"
+    path = pathlib.Path(__file__).resolve().parents[2] / "alembic" / "versions" / "441_discovery_stages.py"
     spec = importlib.util.spec_from_file_location("discovery_stages_migration", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
