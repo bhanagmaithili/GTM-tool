@@ -21,6 +21,8 @@ SETTLE_PREFIX = "Marked done on the rep's word"
 SETTLED_WHY = "Settled on the rep's word (12 Nov)"
 EXPIRED_WHY = "Not checked by Watchtower within 48 hours"
 WORD_WHY = "Done on the rep's word; Watchtower did not confirm it"
+ALREADY_CODE = "already_connected"  # the delivery reason code a connect step carries when the person was already connected: nothing was sent from the CRM
+ALREADY_WHY = "Already connected on LinkedIn: no invitation was sent from the CRM"
 _EXPIRED_MARK = "not checked by Watchtower within 48 hours"
 
 
@@ -51,7 +53,7 @@ async def for_drafts(session: AsyncSession, drafts: Iterable[Any]) -> dict[uuid.
         if draft.channel not in LINKEDIN_CHANNELS:
             continue
         if draft.linkedin_confirmed_at:
-            tags[draft.id] = WatchtowerTag(state=CONFIRMED, at=draft.linkedin_confirmed_at)
+            tags[draft.id] = WatchtowerTag(state=CONFIRMED, at=draft.linkedin_confirmed_at, why=ALREADY_WHY if draft.reason_code == ALREADY_CODE else None)
         elif draft.status == "sent":
             need.append(draft)
         elif draft.status not in _OVER and (draft.linkedin_clicked_at or draft.status == "checking"):

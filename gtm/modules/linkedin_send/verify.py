@@ -198,10 +198,10 @@ async def checks_for(session: AsyncSession, rep_id: uuid.UUID, client: str | Non
     ])  # type: ignore[arg-type]  # fmt: skip
 
 
-async def confirm(session: AsyncSession, check: VerifyCheckRecord, draft: OutreachDraftRecord, rep_id: uuid.UUID, seen: datetime, now: datetime, source: str, *, record: bool = True) -> None:
+async def confirm(session: AsyncSession, check: VerifyCheckRecord, draft: OutreachDraftRecord, rep_id: uuid.UUID, seen: datetime, now: datetime, source: str, *, record: bool = True, counted_as: uuid.UUID | None = None, count: bool = True) -> None:
     """Watchtower saw it: the touch is logged on the day it was seen, and the campaign moves on. Never the drafted words, which may not be what went."""
     check.status, check.seen_at, check.resolved_at = "confirmed", seen, now
-    await linkedin_touch.record_sent(session, draft, rep_id, seen, via="watchtower", content=check.note or CONFIRMED_TEXT, extra={"marked": VERIFIED_VIA})
+    await linkedin_touch.record_sent(session, draft, rep_id, seen, via="watchtower", content=check.note or CONFIRMED_TEXT, extra={"marked": VERIFIED_VIA}, counted_as=counted_as, count=count)
     delivery.mark(draft, delivery.DONE_BY_HAND, None, None, now)
     draft.linkedin_confirmed_at = now
     await loop_mark.confirmed(session, draft.id, now)

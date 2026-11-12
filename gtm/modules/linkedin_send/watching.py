@@ -21,8 +21,8 @@ from gtm.modules.linkedin_send import intake_log, loop_mark, backfill, confirmat
 from gtm.modules.linkedin_send.matcher import Matcher
 from gtm.modules.linkedin_send.intake_log import Row, text, thread_shape, verdict_of
 from gtm.modules.linkedin_send.models import LinkedInSendRepRecord
-from gtm.modules.linkedin_send.read_schemas import WaitingNow, ConnectionRow, ConnectionsBody, ConnectionsResult, MonitorBody, MonitorResult, ObservedBody, ObservedResult, SweepBody, SweepResult
-from gtm.modules.outreach import delivery, fit_hold, linkedin_touch
+from gtm.modules.linkedin_send.read_schemas import MonitorConversation, WaitingNow, ConnectionRow, ConnectionsBody, ConnectionsResult, MonitorBody, MonitorResult, ObservedBody, ObservedResult, SweepBody, SweepResult
+from gtm.modules.outreach import delivery, fit_hold, linkedin_rules, linkedin_touch
 from gtm.modules.outreach.models import OutreachDraftRecord
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences.models import EnrollmentRecord
@@ -55,13 +55,28 @@ def client_of(rep: LinkedInSendRepRecord) -> str | None:
     return rep.watchtower_version or rep.last_client
 
 
-async def confirm_step(session: AsyncSession, rep_id: uuid.UUID, contact_id: uuid.UUID, kind: str, source: str, seen: datetime, now: datetime) -> bool:
-    """The rep's earliest open connect or message step with this person is done, as if they'd pressed Mark sent and Watchtower had found it."""
-    draft = await session.scalar(
+async def _open_step(session: AsyncSession, rep_id: uuid.UUID, contact_id: uuid.UUID, kind: str) -> OutreachDraftRecord | None:
+    return await session.scalar(
         select(_d).join(EnrollmentRecord, EnrollmentRecord.id == _d.enrollment_id)
         .where(_d.contact_id == contact_id, _d.channel.in_(CHANNELS[kind]), _d.status.in_(OPEN_STATES), EnrollmentRecord.sender_id == rep_id)
         .order_by(_d.step_index.asc().nulls_last(), _d.created_at).limit(1).with_for_update(of=_d)
     )  # fmt: skip
+
+
+async def sent_since_step(session: AsyncSession, rep_id: uuid.UUID, contact_id: uuid.UUID, conversation: MonitorConversation, now: datetime) -> datetime | None:
+    """When a message the rep sent, read from the thread itself, was sent on or after the day their earliest open message step was made (12:00 that day, never in the future).
+    A message with no readable day, or from before the step was made, is not it."""
+    step = await _open_step(session, rep_id, contact_id, "message")
+    if step is None or step.created_at is None:
+        return None
+    days = [labels.day_of(message.sent_label, when(conversation.observed_at, now)) for message in conversation.messages if (message.direction or "").lower() == "sent" and (message.text or "").strip()]
+    good = sorted(day for day in days if day is not None and step.created_at.date() <= day <= now.date())
+    return min(datetime.combine(good[0], time(12)), now) if good else None
+
+
+async def confirm_step(session: AsyncSession, rep_id: uuid.UUID, contact_id: uuid.UUID, kind: str, source: str, seen: datetime, now: datetime) -> bool:
+    """The rep's earliest open connect or message step with this person is done, as if they'd pressed Mark sent and Watchtower had found it."""
+    draft = await _open_step(session, rep_id, contact_id, kind)
     if draft is None or await fit_hold.note_of(session, draft.enrollment_id):
         return False  # Nothing open, or held for Not a fit or a rejection: nothing goes to them.
     return await confirm_draft(session, draft, rep_id, contact_id, kind, source, seen, now)
@@ -71,7 +86,7 @@ async def confirm_draft(session: AsyncSession, draft: OutreachDraftRecord, rep_i
     """This step is done from what Watchtower saw: through its Mark-sent check when it has one, else as if the rep had pressed Mark sent and it had found it."""
     check = await session.scalar(select(verify.VerifyCheckRecord).where(verify.VerifyCheckRecord.draft_id == draft.id, verify.VerifyCheckRecord.status == verify.CHECKING).limit(1))
     if check is not None:
-        await verify.confirm(session, check, draft, rep_id, seen, now, source)
+        await verify.confirm(session, check, draft, rep_id, seen, now, source, counted_as=counted_as, count=count)
         return True
     await queue.cancel_for_draft(session, draft.id, now)
     await linkedin_touch.record_sent(session, draft, rep_id, seen, via="watchtower", content=SEEN_PENDING if kind == "connect" else verify.SEEN_TEXT, extra={"marked": source}, counted_as=counted_as, count=count)
@@ -178,6 +193,15 @@ async def connections(session: AsyncSession, rep_id: uuid.UUID, body: Connection
     return result
 
 
+async def _connected_by_thread(session: AsyncSession, contact: ProspectRecord, rep_id: uuid.UUID, at: datetime, now: datetime) -> None:
+    """A conversation means they are connected: as the Connections read does, once (only until the rep's link is connected), and never against a person's decision. No connect is counted."""
+    link = await session.scalar(select(linkedin_touch._l.status).where(linkedin_touch._l.contact_id == contact.id, linkedin_touch._l.user_id == rep_id))
+    if link in linkedin_rules.CONNECTED_OR_LATER or not await conversation_messages._may_act(session, contact):
+        return
+    await linkedin_touch.set_link(session, contact.id, rep_id, "connected", min(at, now))  # the link and the waiting message only: contact.linkedin_status is left to the Connections read and accepted events
+    await events._next_message_due(session, contact, rep_id, now)
+
+
 async def monitor(session: AsyncSession, rep_id: uuid.UUID, body: MonitorBody, now: datetime) -> MonitorResult:
     rep = await heard(session, rep_id, now)
     rep.monitor_last_at = now
@@ -219,6 +243,10 @@ async def monitor(session: AsyncSession, rep_id: uuid.UUID, body: MonitorBody, n
             contact.linkedin_thread_url, contact.linkedin_thread_rep_id = conversation.thread_url.strip(), rep_id
         if any((text or "").strip() for text in conversation.new_sent) and await confirm_step(session, rep_id, found, "message", "monitor", when(conversation.observed_at, now), now):
             result.cleared += 1
+        elif not name_matched and (sent_on := await sent_since_step(session, rep_id, found, conversation, now)) is not None and await confirm_step(session, rep_id, found, "message", "monitor", sent_on, now):
+            result.cleared += 1  # an older message in the thread, sent since the step was made: the step's own touch is logged first, so the backfilled one below adds none
+        if contact is not None and not name_matched and (conversation.messages or conversation.new_sent):
+            await _connected_by_thread(session, contact, rep_id, when(conversation.observed_at, now), now)
         # What the rep sent and what they replied, once each however often it is read; a reply is handled like any other (conversation.py).
         await conversation_messages.take(session, rep, found, conversation, when(conversation.observed_at, now), now)
     result.waiting_now = await waiting_now(session, rep_id)
