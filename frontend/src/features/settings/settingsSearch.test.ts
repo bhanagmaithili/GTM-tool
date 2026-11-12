@@ -9,6 +9,7 @@ import { SECTIONS } from "./sections";
 import { canOpenSection } from "./settingsAccess";
 import { SETTINGS_INDEX } from "./settingsIndex.generated";
 import { searchSettings, settingsUrl } from "./settingsSearch";
+import { STATIC_SETTINGS } from "./staticSettings";
 
 const script = (...args: string[]) =>
   execFileSync(process.execPath, ["scripts/settings-index.mjs", ...args], {
@@ -58,7 +59,7 @@ describe("the settings index", () => {
       );
       expect(fromScript).toEqual(names.map(slug));
       for (const entry of SETTINGS_INDEX)
-        expect(entry.anchor).toBe(slug(entry.title));
+        expect(entry.anchor).toBe(entry.inside ? undefined : slug(entry.title));
     },
     SLOW,
   );
@@ -110,5 +111,35 @@ describe("searching settings", () => {
       (hit) => hit.kind === "section",
     );
     expect(section && settingsUrl(section)).toMatch(/^\/settings\/[a-z-]+$/);
+  });
+
+  it("finds a setting inside a dialog by its name and opens its section", () => {
+    const hit = searchSettings(everything, "work email").find((item) => item.title === "Work email");
+    expect(hit?.section.key).toBe("team");
+    expect(hit && settingsUrl(hit)).toBe("/settings/team");
+  });
+
+  it("finds the settings that live in data when they are given, and tells two with one name apart by their card", () => {
+    const data = [
+      { section: "alerts", kind: "row" as const, title: "Days", card: "Deals over their stage limit", cardAnchor: "deals-over-their-stage-limit", anchor: "days" },
+      { section: "fields", kind: "row" as const, title: "Not a fit", card: "Status", url: "/settings/fields?field=prospect.status" },
+    ];
+    const alert = searchSettings(everything, "days stage limit", 40, data).find((hit) => hit.anchor === "days");
+    expect(alert && settingsUrl(alert)).toBe("/settings/alerts?find=days&in=deals-over-their-stage-limit");
+    const option = searchSettings(everything, "not a fit", 40, data).find((hit) => hit.url);
+    expect(option && settingsUrl(option)).toBe("/settings/fields?field=prospect.status");
+  });
+
+  it("finds each stage setting and role from the lists the pages are drawn from", () => {
+    expect(STATIC_SETTINGS.length).toBeGreaterThan(8);
+    expect(searchSettings(everything, "win odds", 40, STATIC_SETTINGS).some((hit) => hit.section.key === "pipeline" && hit.title === "Win odds")).toBe(true);
+    expect(searchSettings(everything, "head of sales", 40, STATIC_SETTINGS).some((hit) => hit.section.key === "team")).toBe(true);
+  });
+
+  it("does not show data settings of a section the person cannot open", () => {
+    const rep = SECTIONS.filter((section) => canOpenSection(section, false, []));
+    const adminOnly = SECTIONS.find((section) => !canOpenSection(section, false, []))!;
+    const data = [{ section: adminOnly.key as string, kind: "row" as const, title: "Secret thing", anchor: "secret-thing" }];
+    expect(searchSettings(rep, "secret thing", 40, data)).toEqual([]);
   });
 });

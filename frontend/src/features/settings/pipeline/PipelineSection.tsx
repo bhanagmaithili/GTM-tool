@@ -15,15 +15,9 @@ import { EngagementCard } from "./EngagementCard";
 import { SopCheck } from "./SopCheck";
 import { missingSopStages, withSopStages } from "./sopStages";
 import { StageRow, type StageDraft } from "./StageRow";
+import { USES } from "./uses";
 
 const drafts = (data: PipelineRead | undefined): StageDraft[] | undefined => data?.stages.map((stage) => ({ ...stage, key: stage.id }));
-
-const USES = [
-  { title: "Open or closed", text: "Open stages are the live pipeline and the forecast; a closed stage ends the deal." },
-  { title: "Funnel step", text: "Groups the pipeline summary on the Deals page into TOFU, MOFU and BOFU." },
-  { title: "Stage limit", text: "A deal sitting longer shows as Over stage limit, and is flagged in the Monday brief and the risk list." },
-  { title: "Win odds", text: "Weights each deal's value in the forecast." },
-];
 
 /**
  * The deal stages and everything keyed by them, edited together and saved in one go. The partnerships team edits the

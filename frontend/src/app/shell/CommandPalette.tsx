@@ -12,7 +12,7 @@ import {
   User,
   type LucideIcon,
 } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { globalSearch } from "@/shared/api/legacy";
@@ -34,6 +34,7 @@ import {
 import { SECTIONS } from "@/features/settings/sections";
 import { canOpenSection } from "@/features/settings/settingsAccess";
 import { searchSettings, settingsUrl } from "@/features/settings/settingsSearch";
+import { useDataSettings } from "@/features/settings/useDataSettings";
 import { useZippy } from "@/features/zippy/context";
 import { MORE_PAGES, createActionsFor, navFor, preferRebuilt } from "./nav";
 
@@ -80,14 +81,13 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
   };
 
   const q = query.trim();
-  // "/alias": only settings, found by section, sub-section and setting name. Nothing is asked of the server.
+  // "/alias": only settings, found by section, sub-section and setting name. No records are searched; the settings that live in
+  // data (fields, alert rules, stages, prompts) come from the calls the Settings pages make.
   const slash = q.startsWith("/");
   const settingsQuery = q.slice(1).trim();
-  const settingHits = (() => {
-    if (!slash || !me) return [];
-    const open = SECTIONS.filter((section) => canOpenSection(section, me.is_admin && !me.view_only, me.capabilities));
-    return searchSettings(open, settingsQuery, 30);
-  })();
+  const openSections = useMemo(() => (me ? SECTIONS.filter((section) => canOpenSection(section, me.is_admin && !me.view_only, me.capabilities)) : []), [me]);
+  const dataSettings = useDataSettings(openSections, slash);
+  const settingHits = slash && me ? searchSettings(openSections, settingsQuery, 30, dataSettings) : [];
   const visible = navFor((capability) => Boolean(me && (me.is_admin || me.capabilities.includes(capability))), workspace);
   const pages = slash ? [] : [...visible.flatMap((group) => group.items), ...MORE_PAGES].filter((item) => matches(item.label, q));
   const creates = slash ? [] : createActionsFor(Boolean(me?.is_admin)).filter((action) => matches(`New ${action.label}`, q));

@@ -14,10 +14,13 @@ export function useFindSetting(section: string) {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const find = params.get("find");
+  const inside = params.get("in");
 
   useEffect(() => {
     if (!find) return;
-    const selector = `[data-setting="${CSS.escape(find)}"]`;
+    const own = `[data-setting="${CSS.escape(find)}"]`;
+    // Two settings can share a name; the card they sit in tells them apart.
+    const selector = inside ? `[data-setting="${CSS.escape(inside)}"] ${own}` : own;
     let done = false;
     const settle = () => navigate(`/settings/${section}`, { replace: true });
     const show = (element: Element) => {
@@ -57,5 +60,5 @@ export function useFindSetting(section: string) {
       observer.disconnect();
       window.clearTimeout(giveUp);
     };
-  }, [find, section, navigate]);
+  }, [find, inside, section, navigate]);
 }

@@ -6,18 +6,8 @@ import { useListSettingFields } from "@/shared/api/generated/settings/settings";
 import { cn } from "@/shared/lib/cn";
 import { Card, EmptyState, ErrorState, SearchInput, Skeleton, Tag } from "@/shared/ui";
 import type { SectionProps } from "../sectionProps";
+import { ENTITIES } from "./entities";
 import { FieldEditor } from "./FieldEditor";
-
-const ENTITIES: { key: string; label: string }[] = [
-  { key: "prospect", label: "Prospects" },
-  { key: "account", label: "Accounts" },
-  { key: "deal", label: "Deals" },
-  { key: "meeting", label: "Meetings" },
-  { key: "call", label: "Calls" },
-  { key: "touch", label: "Email and WhatsApp touches" },
-  { key: "knowledge", label: "Team knowledge" },
-  { key: "partner", label: "Partnerships" },
-];
 
 const keyOf = (field: FieldRead) => `${field.entity}.${field.field}`;
 
