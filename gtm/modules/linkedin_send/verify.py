@@ -252,6 +252,19 @@ async def acknowledge(session: AsyncSession, rep_id: uuid.UUID, body: VerifyAck,
     return taken
 
 
+async def settle_by_word(
+    session: AsyncSession, draft: OutreachDraftRecord, rep_id: uuid.UUID, at: datetime, now: datetime, words: str, *,
+    check: VerifyCheckRecord | None = None, counted_as: uuid.UUID | None = None, count: bool = True,
+) -> None:
+    """One step done on the rep's word: its Mark sent check closed (unchecked), its queue row cancelled, the touch logged on ``at`` with ``words``, and the campaign moves on.
+    ``counted_as`` / ``count`` are as in linkedin_touch.record_sent: a connect already on file for them is not logged twice."""
+    if check is not None:
+        check.status, check.resolved_at = UNCHECKED, now
+    await queue.cancel_for_draft(session, draft.id, now)
+    await linkedin_touch.record_sent(session, draft, rep_id, at, content=words, extra={"marked": UNCHECKED}, counted_as=counted_as, count=count)
+    delivery.mark(draft, delivery.DONE_BY_HAND, None, None, now)
+
+
 async def expire(session: AsyncSession, now: datetime) -> int:
     """No answer within 48 clock hours of Mark sent: done on the rep's word, said so honestly, and the campaign moves on. A rep whose Watchtower
     is running (0.3.9, heard from in 3 days) waits for it a week instead (Rakesh, 5 Nov)."""
@@ -269,10 +282,8 @@ async def expire(session: AsyncSession, now: datetime) -> int:
         # A rep whose Watchtower is running gets it confirmed from their screen: only a week of silence settles it on their word.
         if rep is not None and versions.running_read_only(rep.watchtower_seen_at, rep.watchtower_version or rep.last_client, now) and check.created_at > now - SAFETY_NET:
             continue
-        check.status, check.resolved_at = UNCHECKED, now
         words = f"Marked sent by {rep_name or 'the rep'}; not checked by Watchtower within 48 hours" + (f". {check.note}" if check.note else "")
-        await linkedin_touch.record_sent(session, draft, check.rep_user_id, check.created_at, content=words, extra={"marked": UNCHECKED})
-        delivery.mark(draft, delivery.DONE_BY_HAND, None, None, now)
+        await settle_by_word(session, draft, check.rep_user_id, check.created_at, now, words, check=check)
         done += 1
     await session.flush()
     return done

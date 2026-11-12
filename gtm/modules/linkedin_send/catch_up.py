@@ -13,9 +13,9 @@ from pydantic import BaseModel, Field
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.linkedin_send import queue, versions, verify
+from gtm.modules.linkedin_send import versions, verify
 from gtm.modules.linkedin_send.models import LinkedInSendRepRecord
-from gtm.modules.outreach import delivery, fit_hold, linkedin_touch
+from gtm.modules.outreach import fit_hold
 from gtm.modules.outreach.models import OutreachDraftRecord
 from gtm.modules.outreach.vocabulary import LINKEDIN_CHANNELS
 from gtm.modules.prospects.models import ProspectRecord
@@ -120,11 +120,7 @@ async def mark_sent(session: AsyncSession, rep_id: uuid.UUID, step_id: uuid.UUID
     if await fit_hold.note_of(session, draft.enrollment_id):
         raise Unprocessable("This one is held, so nothing goes to them.")
     check = await session.scalar(select(verify.VerifyCheckRecord).where(verify.VerifyCheckRecord.draft_id == draft.id, verify.VerifyCheckRecord.status == verify.CHECKING).limit(1))
-    if check is not None:
-        check.status, check.resolved_at = verify.UNCHECKED, now
-    await queue.cancel_for_draft(session, draft.id, now)
-    await linkedin_touch.record_sent(session, draft, rep_id, now, content=BY_WORD.format(name=name), extra={"marked": verify.UNCHECKED})
-    delivery.mark(draft, delivery.DONE_BY_HAND, None, None, now)
+    await verify.settle_by_word(session, draft, rep_id, now, now, BY_WORD.format(name=name), check=check)
     await session.commit()
 
 
