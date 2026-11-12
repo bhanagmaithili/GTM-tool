@@ -388,6 +388,7 @@ class MailboxHealth(BaseModel):
 
 class SendingView(BaseModel):
     settings: SendingSettings
+    bounce_min_sends: int = Field(description="Sends in the week before a mailbox can be paused for bounces. Set in Settings > Outreach.")
     paused_senders: list[uuid.UUID]
     mailboxes: list[MailboxHealth]
     can_edit: bool

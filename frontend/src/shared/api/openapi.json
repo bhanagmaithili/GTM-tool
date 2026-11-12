@@ -33073,6 +33073,19 @@
             ],
             "title": "Aliases In Partnerships"
           },
+          "bounce_min_sends": {
+            "anyOf": [
+              {
+                "maximum": 200.0,
+                "minimum": 10.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bounce Min Sends"
+          },
           "bounce_pause_rate": {
             "anyOf": [
               {
@@ -33271,6 +33284,14 @@
             "description": "Partnerships can use send-as aliases too. Off until Rakesh says.",
             "title": "Aliases In Partnerships",
             "type": "boolean"
+          },
+          "bounce_min_sends": {
+            "default": 50,
+            "description": "Sends in the last 7 days before the bounce rate can pause an inbox. Fewer than this and it is never paused for bounces.",
+            "maximum": 200.0,
+            "minimum": 10.0,
+            "title": "Bounce Min Sends",
+            "type": "integer"
           },
           "bounce_pause_rate": {
             "exclusiveMinimum": 0.0,
@@ -48970,6 +48991,11 @@
       },
       "SendingView": {
         "properties": {
+          "bounce_min_sends": {
+            "description": "Sends in the week before a mailbox can be paused for bounces. Set in Settings > Outreach.",
+            "title": "Bounce Min Sends",
+            "type": "integer"
+          },
           "can_edit": {
             "title": "Can Edit",
             "type": "boolean"
@@ -48995,6 +49021,7 @@
         },
         "required": [
           "settings",
+          "bounce_min_sends",
           "paused_senders",
           "mailboxes",
           "can_edit"

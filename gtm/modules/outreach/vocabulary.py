@@ -35,7 +35,8 @@ WARMUP_DAYS = 21
 SEND_GAP_MINUTES = (3, 8)
 # Inbox health, over the last week (spec 22.4). The rate itself is in Settings → Outreach.
 HEALTH_WINDOW_DAYS = 7
-HEALTH_MIN_SENDS = 20
+# How many sends an inbox needs in the window before its bounce rate can pause it, unless Settings > Outreach says otherwise (Rakesh, 12 Nov: 50, was 20).
+HEALTH_MIN_SENDS = 50
 MAX_SEND_ATTEMPTS = 3
 # A worker took it this long ago and never said what happened, so it may or may not have gone.
 CLAIM_STALE_MINUTES = 15

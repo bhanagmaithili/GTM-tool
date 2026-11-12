@@ -937,12 +937,16 @@ async def test_over_two_percent_pauses_it_and_only_an_admin_resumes(db_session, 
         await db_session.flush()
 
     conf = outreach_settings({})
-    await add(19, bounced=1)
+    assert conf["bounce_min_sends"] == 50  # Rakesh, 12 Nov: 50, was 20
+    await add(49, bounced=2)
     await inbox_health.refresh(db_session, inbox, conf, when)
-    assert inbox.status == "active" and inbox.sent_7d == 19  # Too few sends to mean anything.
+    assert inbox.status == "active" and inbox.sent_7d == 49  # Too few sends to mean anything.
     await add(1)
+    # The number is Settings > Outreach's: one an admin set wins over the default.
+    await inbox_health.refresh(db_session, inbox, {**conf, "bounce_min_sends": 60}, when)
+    assert inbox.status == "active" and inbox.sent_7d == 50
     await inbox_health.refresh(db_session, inbox, conf, when)
-    assert inbox.status == "paused" and "1 bounces in 20" in inbox.paused_reason
+    assert inbox.status == "paused" and "2 bounces in 50" in inbox.paused_reason
     with pytest.raises(Forbidden):
         await inboxes.resume(db_session, rep, inbox.id, when)
     # Disconnecting and connecting again doesn't get round it.

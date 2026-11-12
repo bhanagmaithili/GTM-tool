@@ -1,0 +1,32 @@
+{
+  "id": "admin-bounce-pause-min-sends",
+  "title": "Sends before an inbox can pause (admins)",
+  "personas": [
+    "admin"
+  ],
+  "feature": "settings",
+  "spec_sections": [
+    "12 Nov"
+  ],
+  "release": "v5.02-pause-min",
+  "version": "v5.02-pause-min",
+  "duration_min": 1,
+  "sandbox": "alias_send_v1",
+  "routes": [
+    "/settings/outreach"
+  ],
+  "summary": "The number of sends an inbox needs before bounces can pause it is now a setting, and it starts at 50.",
+  "learned": [
+    "Where the setting is",
+    "What it does together with the bounce rate",
+    "That it was 20 and is now 50"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings/outreach",
+      "text": "Settings, Outreach has a new field next to Pause an inbox at: Sends before an inbox can pause. An outreach inbox is paused for bounces only when two things are true over the last 7 days: it has sent at least this many emails, and its bounces are over the rate in Pause an inbox at. With fewer sends, one bounce would look like a high rate, so nothing is paused. The number was fixed at 20. It now starts at 50, so an inbox that has sent 20 to 49 emails in the week is no longer paused for bounces. You can set it from 10 to 200. The mailbox pause in Settings, Sequences uses the same number and says it. Inboxes that are already paused stay paused until someone resumes them.",
+      "action": "next"
+    }
+  ]
+}

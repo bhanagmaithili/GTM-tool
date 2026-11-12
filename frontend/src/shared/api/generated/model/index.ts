@@ -2104,6 +2104,7 @@ export * from './outcomes';
 export * from './outreachSettingsChange';
 export * from './outreachSettingsChangeAliasMailboxCap';
 export * from './outreachSettingsChangeAliasesInPartnerships';
+export * from './outreachSettingsChangeBounceMinSends';
 export * from './outreachSettingsChangeBouncePauseRate';
 export * from './outreachSettingsChangeDefaultSequenceId';
 export * from './outreachSettingsChangeDomains';

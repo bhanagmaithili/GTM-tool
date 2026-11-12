@@ -102,7 +102,10 @@ export function OutreachSection({ canEdit }: SectionProps) {
         <SettingRow label="Ramp, week 2">
           <NumberField label="Ramp, week 2" value={draft.ramp_week_2} min={1} max={200} disabled={!editable} onChange={(ramp_week_2) => patch({ ramp_week_2 })} />
         </SettingRow>
-        <SettingRow label="Pause an inbox at" description="Bounces over 7 days, with at least 20 sends.">
+        <SettingRow label="Sends before an inbox can pause" description="An inbox is never paused for bounces until it has sent this many in the last 7 days. With fewer, one bounce would look like a high rate.">
+          <NumberField label="Sends before an inbox can pause" value={draft.bounce_min_sends ?? 50} min={10} max={200} disabled={!editable} onChange={(bounce_min_sends) => patch({ bounce_min_sends })} />
+        </SettingRow>
+        <SettingRow label="Pause an inbox at" description={`Bounces over 7 days, with at least ${draft.bounce_min_sends ?? 50} sends.`}>
           <NumberField label="Pause an inbox at" value={Math.round(draft.bounce_pause_rate * 1000) / 10} min={0.5} max={20} unit="%" disabled={!editable} onChange={(percent) => patch({ bounce_pause_rate: percent / 100 })} />
         </SettingRow>
       </SettingsCard>

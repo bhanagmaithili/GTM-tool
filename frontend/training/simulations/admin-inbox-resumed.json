@@ -1,0 +1,32 @@
+{
+  "id": "admin-inbox-resumed",
+  "title": "Resuming an inbox tells its owner (admins)",
+  "personas": [
+    "admin"
+  ],
+  "feature": "inboxes",
+  "spec_sections": [
+    "12 Nov"
+  ],
+  "release": "v5.03-resumed",
+  "version": "v5.03-resumed",
+  "duration_min": 1,
+  "sandbox": "alias_send_v1",
+  "routes": [
+    "/settings/inboxes"
+  ],
+  "summary": "You are told when your paused inbox or your LinkedIn sending is resumed, and who resumed it.",
+  "learned": [
+    "That a resume is announced to the inbox's owner",
+    "That it names who resumed it",
+    "Where it arrives"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings/inboxes",
+      "text": "When you press Resume on a paused outreach inbox in Settings, Inboxes, its owner is told at once, with your name: a bell, and a message sent the way that inbox's pause alert is sent. End pause for a rep's LinkedIn sending in Settings, Agents and Workflows does the same. Settings, Notifications has two new rules, Outreach inbox resumed and LinkedIn sending resumed. Each starts as a copy of its pause alert: the same people, email on or off, and chat space. Change or switch them off there; the owner's bell is always sent.",
+      "action": "next"
+    }
+  ]
+}
