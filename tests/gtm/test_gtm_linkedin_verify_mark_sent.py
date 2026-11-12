@@ -335,3 +335,20 @@ async def test_a_check_whose_draft_is_gone_is_closed_at_once_and_one_already_con
     assert await _logged(db_session, dead.contact_id) == [] and (await _fresh(db_session, dead.id)).status == "discarded"  # closing a dead check marks nothing as sent
     assert (await db_session.execute(text("SELECT count(*) FROM linkedin_confirmation WHERE contact_id = :c"), {"c": seen.contact_id})).scalar() == 1  # not counted twice
     assert await verify.reconcile(db_session, WORKING + timedelta(hours=2)) == 0
+
+
+async def test_every_poll_refreshes_the_stored_version_not_only_the_last_client(db_session):
+    from gtm.modules.linkedin_send import queue
+
+    rep = await rep_actor(db_session)
+    who = await send_settings.rep_of(db_session, rep.user_id)
+    who.watchtower_version = "0.4.3"  # what an old diag report left behind
+    await db_session.flush()
+    await views.config_for(db_session, rep.user_id, None, "watchtower/0.4.6", WORKING)
+    assert (who.last_client, who.watchtower_version) == ("watchtower/0.4.6", "0.4.6")
+    who.watchtower_version = "0.4.3"
+    await queue.next_items(db_session, rep.user_id, 5, WORKING, client="watchtower/0.4.6")
+    assert who.watchtower_version == "0.4.6"
+    who.watchtower_version = "0.4.3"
+    await verify.checks_for(db_session, rep.user_id, "watchtower/0.4.6", WORKING)
+    assert who.watchtower_version == "0.4.6"

@@ -175,6 +175,7 @@ async def checks_for(session: AsyncSession, rep_id: uuid.UUID, client: str | Non
     now = now or utc_now_naive()
     rep = await send_settings.rep_of(session, rep_id)
     rep.watchtower_seen_at = now  # any call from their Watchtower counts as heard from
+    send_settings.note_client(rep, client)
     quiet = versions.reads_only(client)
     every, per_poll = (READ_ONLY_SERVE_EVERY, READ_ONLY_PER_POLL) if quiet else (SERVE_EVERY, PER_POLL)
     if not versions.may_send(client, MIN_VERSION) or (rep.paused_until and rep.paused_until > now):

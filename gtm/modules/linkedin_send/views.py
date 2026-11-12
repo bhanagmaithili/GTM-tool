@@ -35,8 +35,7 @@ async def config_for(session: AsyncSession, rep_id: uuid.UUID, tz_name: str | No
     rep = await send_settings.rep_of(session, rep_id)
     if tz_name:
         rep.timezone = tz_name[:64]
-    if client:
-        rep.last_client = client[:100]
+    send_settings.note_client(rep, client)
     rep.any_hours = (hours or "").strip().lower() == "any"
     rep.last_poll_at, rep.updated_at = now, now
     await session.commit()

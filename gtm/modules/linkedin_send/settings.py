@@ -81,6 +81,14 @@ async def rep_of(session: AsyncSession, user_id: uuid.UUID) -> LinkedInSendRepRe
     return await session.get(LinkedInSendRepRecord, user_id, populate_existing=True)  # type: ignore[return-value]
 
 
+def note_client(rep: LinkedInSendRepRecord, client: str | None) -> None:
+    """Every poll says what it is (X-Beacon-Client: watchtower/0.4.6): the last client and the version are both refreshed, so the card and any 'too old' check never read a stale number."""
+    if client:
+        rep.last_client = client[:100]
+        if number := versions.number_of(client):
+            rep.watchtower_version = number[:16]
+
+
 def is_on(limits: dict[str, Any], rep: LinkedInSendRepRecord | None) -> bool:
     return bool(limits["enabled"]) and rep is not None and rep.enabled and rep.mode != OFF
 
