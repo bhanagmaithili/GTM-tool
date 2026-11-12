@@ -54098,6 +54098,12 @@
             "title": "Name",
             "type": "string"
           },
+          "partner": {
+            "default": false,
+            "description": "Works in Partnerships (the partner_workspace capability). Admins hold every capability, so they are not marked. Pickers list these people first in the partner backlog.",
+            "title": "Partner",
+            "type": "boolean"
+          },
           "role": {
             "title": "Role",
             "type": "string"

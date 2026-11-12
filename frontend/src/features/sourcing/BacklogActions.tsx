@@ -25,7 +25,7 @@ function plural(count: number): string {
   return count === 1 ? "1 account" : `${formatNumber(count)} accounts`;
 }
 
-export function AssignButton({ ids, dealId, label, variant, onDone }: { ids: string[]; dealId?: string; label: string; variant?: "primary"; onDone: () => void }) {
+export function AssignButton({ ids, dealId, label, variant, partnerFirst, onDone }: { ids: string[]; dealId?: string; label: string; variant?: "primary"; partnerFirst?: boolean; onDone: () => void }) {
   const { data: team } = useListTeamMembers({ query: { staleTime: FIVE_MINUTES } });
   const refresh = useRefreshSourcing();
   const [open, setOpen] = useState(false);
@@ -64,7 +64,7 @@ export function AssignButton({ ids, dealId, label, variant, onDone }: { ids: str
           </Button>
         </PopoverTrigger>
         <PopoverContent side="top" className="w-60">
-          <PersonPicker people={team} preferRole="ae" allowUnassigned={false} onPick={(aeId) => void assign(aeId)} />
+          <PersonPicker people={team} preferRole="ae" partnerFirst={partnerFirst} allowUnassigned={false} onPick={(aeId) => void assign(aeId)} />
         </PopoverContent>
       </Popover>
     </>
@@ -135,11 +135,11 @@ function WaitingDialog({ message, onClose, onAnyway }: { message: string | null;
 export type SetAside = "snooze" | "dismiss";
 
 /** Assign, Snooze and Dismiss right on the row, as Account Research has its decisions. The checkboxes still do the same in bulk. */
-export function BacklogRowActions({ id, suggestedSdr, tour, onSetAside, onDone }: { id: string; suggestedSdr?: PersonRef | null; tour?: string; onSetAside: (kind: SetAside) => void; onDone: () => void }) {
+export function BacklogRowActions({ id, suggestedSdr, tour, partnerFirst, onSetAside, onDone }: { id: string; suggestedSdr?: PersonRef | null; tour?: string; partnerFirst?: boolean; onSetAside: (kind: SetAside) => void; onDone: () => void }) {
   // The picker opens in a portal, but its clicks still bubble through React to the row.
   return (
     <span className="flex items-center gap-1" data-row-action onClick={(event) => event.stopPropagation()}>
-      <AssignButton ids={[id]} label="Assign to AE" onDone={onDone} />
+      <AssignButton ids={[id]} label="Assign to AE" partnerFirst={partnerFirst} onDone={onDone} />
       <AssignSdrButton ids={[id]} suggested={suggestedSdr} tour={tour} onDone={onDone} />
       <Button size="sm" variant="ghost" onClick={() => onSetAside("snooze")}>
         Snooze

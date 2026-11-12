@@ -9,6 +9,7 @@ export interface Pickable {
   id: string;
   name: string;
   role?: string;
+  partner?: boolean;
 }
 
 interface Props {
@@ -18,15 +19,18 @@ interface Props {
   allowUnassigned?: boolean;
   /** List people with this role first, e.g. SDRs when filling an SDR slot. */
   preferRole?: string;
+  /** List the people who work in Partnerships first (the partner backlog), before role order. */
+  partnerFirst?: boolean;
 }
 
 /** A searchable list of teammates, for popovers that assign an owner. */
-export function PersonPicker({ people, currentId, onPick, allowUnassigned = true, preferRole }: Props) {
+export function PersonPicker({ people, currentId, onPick, allowUnassigned = true, preferRole, partnerFirst }: Props) {
   const [query, setQuery] = useState("");
   const needle = query.trim().toLowerCase();
   // An AE can also be an SDR, but an SDR can only be an SDR (spec 45.5), so an AE slot never lists SDRs.
   const matches = (people ?? []).filter((person) => canOwn(person) && !(preferRole === "ae" && person.role === "sdr") && (!needle || person.name.toLowerCase().includes(needle)));
-  const ordered = preferRole ? [...matches].sort((a, b) => Number(b.role === preferRole) - Number(a.role === preferRole)) : matches;
+  // Sorting is stable: within each group the order stays as the list gave it.
+  const ordered = [...matches].sort((a, b) => (partnerFirst ? Number(Boolean(b.partner)) - Number(Boolean(a.partner)) : 0) || (preferRole ? Number(b.role === preferRole) - Number(a.role === preferRole) : 0));
   const row =
     "flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-sm text-fg hover:bg-surface-overlay active:bg-line focus-visible:bg-surface-overlay focus-visible:outline-none";
   return (

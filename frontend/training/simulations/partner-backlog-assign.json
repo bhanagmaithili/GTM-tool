@@ -1,0 +1,31 @@
+{
+  "id": "partner-backlog-assign",
+  "title": "Assigning a partner account",
+  "personas": [
+    "partner"
+  ],
+  "feature": "account_backlog",
+  "spec_sections": [
+    "12 Nov"
+  ],
+  "release": "v4.89-p-assign",
+  "version": "v4.89-p-assign",
+  "duration_min": 1,
+  "sandbox": "partner_sourcing_v1",
+  "routes": [
+    "/partner-sourcing?tab=backlog"
+  ],
+  "summary": "Assign to AE lists Partnerships first.",
+  "learned": [
+    "Who is listed first",
+    "What a sales AE pick does"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/partner-sourcing?tab=backlog",
+      "text": "In the partner backlog, Assign to AE now lists the Partnerships team first. Picking someone from Partnerships keeps the account in Partnerships. Picking a sales AE moves the account out of Partnerships into the sales backlog.",
+      "action": "next"
+    }
+  ]
+}

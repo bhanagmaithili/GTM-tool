@@ -63,8 +63,6 @@ async def test_assigning_a_partner_row_gives_it_a_partner_owner_and_its_research
     company = await make_account(db_session, name="Northwind", domain="northwind.com", assigned_to_id=sales_ae)
     research = {"partner_types": ["GSI"], "platforms": [{"platform": "SAP", "partner_tier": "Gold"}, {"platform": "Workday"}], "practice": {"name": "SAP practice", "consultants": 120}}
     row = await _row(db_session, "northwind.com", company_id=company, research=research, tier="A")
-    with pytest.raises(Exception, match="partnerships team"):
-        await backlog.assign(db_session, actor, {"partner"}, [row.id], sales_ae, NOW)
     await backlog.assign(db_session, actor, {"partner"}, [row.id], shahruk, NOW)
     owned = (await db_session.execute(text("SELECT ae_id, partner_types, platforms, practice, tier, motion FROM company_workspace WHERE company_id = :id AND workspace = 'partner'"), {"id": company})).one()
     assert (owned.ae_id, owned.partner_types, owned.platforms, owned.tier, owned.motion) == (shahruk, ["GSI"], ["SAP", "Workday"], "A", "M3") and owned.practice["consultants"] == 120
@@ -73,6 +71,38 @@ async def test_assigning_a_partner_row_gives_it_a_partner_owner_and_its_research
     assert (await db_session.execute(text("SELECT assigned_to_id FROM companies WHERE id = :id"), {"id": company})).scalar_one() == sales_ae
     # partner.prospecting is off, so nothing went to find its people.
     assert not (await db_session.scalars(select(StudioRunRecord).where(StudioRunRecord.job_slot == "partner.prospecting"))).all()
+
+
+async def test_a_sales_ae_takes_a_partner_row_into_the_sales_backlog_and_a_partner_ae_keeps_it(db_session, monkeypatch):
+    monkeypatch.setattr(queueing, "automatic_allowed", lambda: False)
+    admin = await make_user(db_session, role="admin", name="Annie")
+    actor = Actor(user_id=admin, email="annie@beacon.li", name="Annie", role="admin")
+    sales_ae = await make_user(db_session, role="ae", name="Sandeep")
+    company = await make_account(db_session, name="Northwind", domain="northwind.com")
+    row = await _row(db_session, "northwind.com", company_id=company)
+    # A reviewer of partner sourcing only: the row can't be taken into Sales.
+    held = await backlog.assign(db_session, actor, {"partner"}, [row.id], sales_ae, NOW)
+    await db_session.refresh(row)
+    assert held.changed == 0 and row.section == "partner" and row.assigned_ae_id is None
+    moved = await backlog.assign(db_session, actor, {"partner", "sales"}, [row.id], sales_ae, NOW)
+    await db_session.refresh(row)
+    assert moved.changed == 1 and (row.section, row.assigned_ae_id) == ("sales", sales_ae)
+    # Sales rules from here: it stays in Unassigned for an SDR, and the sales sync owns writing the AE.
+    assert row.status in ("approved", "backlog") and row.assign_synced_at is None and row in await backlog.pending_assignments(db_session)
+    assert (await db_session.execute(text("SELECT count(*) FROM company_workspace WHERE company_id = :id AND workspace = 'partner'"), {"id": company})).scalar_one() == 0
+
+
+async def test_a_partner_row_whose_domain_is_already_in_the_sales_backlog_is_left_where_it_is(db_session, monkeypatch):
+    monkeypatch.setattr(queueing, "automatic_allowed", lambda: False)
+    admin = await make_user(db_session, role="admin", name="Annie")
+    actor = Actor(user_id=admin, email="annie@beacon.li", name="Annie", role="admin")
+    sales_ae = await make_user(db_session, role="ae", name="Sandeep")
+    company = await make_account(db_session, name="Northwind", domain="northwind.com")
+    await _row(db_session, "northwind.com", section="sales", company_id=company)
+    row = await _row(db_session, "northwind.com", company_id=company)
+    outcome = await backlog.assign(db_session, actor, {"partner", "sales"}, [row.id], sales_ae, NOW)
+    await db_session.refresh(row)
+    assert outcome.changed == 0 and outcome.skipped[0]["reason"] == "Already in the sales backlog" and row.section == "partner" and row.assigned_ae_id is None
 
 
 async def test_a_partner_account_finds_its_people_with_partner_prospecting_once_it_is_on(db_session, monkeypatch):

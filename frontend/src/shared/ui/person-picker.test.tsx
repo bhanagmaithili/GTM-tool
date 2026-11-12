@@ -32,6 +32,12 @@ describe("PersonPicker", () => {
     expect(screen.getByText("Bhavya Mukkera")).toBeInTheDocument();
   });
 
+  it("lists the people who work in Partnerships first when asked, then the rest by role", () => {
+    const team = [{ id: "1", name: "Bhavya", role: "ae" }, { id: "2", name: "Shahrukh", role: "ae", partner: true }, { id: "3", name: "Anandraj", role: "ae", partner: true }, { id: "4", name: "Annie", role: "admin" }];
+    render(<PersonPicker people={team} preferRole="ae" partnerFirst onPick={vi.fn()} />);
+    expect(screen.getAllByText(/^(Shahrukh|Anandraj|Bhavya|Annie)$/).map((node) => node.textContent)).toEqual(["Shahrukh", "Anandraj", "Bhavya", "Annie"]);
+  });
+
   it("keeps a demo list given without roles", () => {
     render(<PersonPicker people={[{ id: "1", name: "Ada" }]} onPick={vi.fn()} />);
     expect(screen.getByText("Ada")).toBeInTheDocument();
