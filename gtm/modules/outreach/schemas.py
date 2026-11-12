@@ -383,6 +383,7 @@ class OutreachSettings(BaseModel):
     ramp_week_1: int = Field(ge=1, le=200)
     ramp_week_2: int = Field(ge=1, le=200)
     bounce_pause_rate: float = Field(gt=0, le=1)
+    bounce_min_sends: int = Field(50, ge=10, le=200, description="Sends in the last 7 days before the bounce rate can pause an inbox. Fewer than this and it is never paused for bounces.")
     new_per_day: int | None = Field(None, ge=0, le=500, description="The most new people a rep starts in a day. Empty: whatever their inboxes can carry.")
     send_now_outside_hours: bool = Field(True, description="Reps can send now outside the person's hours (spec 43.3).")
     email_checks_per_day: int = Field(40, ge=0, le=500, description="How many emails a rep can check in a day. Each one is a MoltSets lookup.")

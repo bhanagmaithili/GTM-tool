@@ -71,6 +71,18 @@ describe("Settings: Outreach", () => {
     await waitFor(() => expect(api.save.mock.calls[0][0].bounce_pause_rate).toBeCloseTo(0.03));
   });
 
+  it("has the sends an inbox needs before bounces can pause it, starting at 50, and says it beside the rate", async () => {
+    render(<OutreachSection canEdit me={{} as MeRead} />);
+    const field = screen.getByLabelText("Sends before an inbox can pause") as HTMLInputElement;
+    expect(field.value).toBe("50");
+    expect(screen.getByText("Bounces over 7 days, with at least 50 sends.")).toBeTruthy();
+    fireEvent.change(field, { target: { value: "80" } });
+    fireEvent.blur(field);
+    expect(screen.getByText("Bounces over 7 days, with at least 80 sends.")).toBeTruthy();
+    fireEvent.click(screen.getAllByRole("button", { name: /Save/ })[0]);
+    await waitFor(() => expect(api.save.mock.calls[0][0]).toEqual({ bounce_min_sends: 80 }));
+  });
+
   it("reads only for someone who can't change it", () => {
     api.data = view({ can_edit: false });
     render(<OutreachSection canEdit={false} me={{} as MeRead} />);

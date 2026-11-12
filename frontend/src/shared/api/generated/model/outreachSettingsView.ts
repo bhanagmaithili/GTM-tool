@@ -19,6 +19,12 @@ export interface OutreachSettingsView {
   /** Partnerships can use send-as aliases too. Off until Rakesh says. */
   aliases_in_partnerships?: boolean;
   /**
+   * Sends in the last 7 days before the bounce rate can pause an inbox. Fewer than this and it is never paused for bounces.
+   * @minimum 10
+   * @maximum 200
+   */
+  bounce_min_sends?: number;
+  /**
    * @maximum 1
    */
   bounce_pause_rate: number;

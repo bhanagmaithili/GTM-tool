@@ -113,6 +113,8 @@ DEFAULT_OUTREACH: dict = {
     "ramp_week_1": 15,
     "ramp_week_2": 25,
     "bounce_pause_rate": 0.02,
+    # Sends in the week before the bounce rate can pause an inbox (outreach.vocabulary.HEALTH_MIN_SENDS).
+    "bounce_min_sends": 50,
     "new_per_day": None,
     "email_checks_per_day": 40,
     "send_now_outside_hours": True,

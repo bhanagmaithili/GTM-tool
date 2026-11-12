@@ -12,7 +12,7 @@ import pytest
 from sqlalchemy import select, text
 
 from gtm.integrations.gmail import MailMessage
-from gtm.modules.outreach import inbox_health, inbox_limits
+from gtm.modules.outreach import inbox_limits
 from gtm.modules.outreach import actions, alias_find, alias_send, alias_sync, aliases, capacity, from_choice, inbox_sync, inboxes, main_mailbox, page
 from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord
 from gtm.modules.prospects.models import ProspectRecord
@@ -277,9 +277,9 @@ async def test_a_manual_send_from_the_alias_counts_for_that_identity(db_session,
     assert (await alias_of(db_session, rep)).sent_today_manual == 1
 
 
-async def test_a_bounce_is_the_alias_s_and_its_pause_never_touches_the_main_mailbox_or_other_identities(db_session, gmail, monkeypatch):
-    monkeypatch.setattr(inbox_health, "HEALTH_MIN_SENDS", 1)  # One send is enough to judge, here.
+async def test_a_bounce_is_the_alias_s_and_its_pause_never_touches_the_main_mailbox_or_other_identities(db_session, gmail):
     rep, contact, _, draft, alias = await sent_from_alias(db_session, gmail)
+    await outreach_domains(db_session, rep, bounce_min_sends=1)  # One send is enough to judge, here.
     other = await make_inbox(db_session, rep, "ada.box@beaconli.co")
     bounce = MailMessage(id="b1", thread_id=draft.gmail_thread_id, labels=["INBOX"], headers={"from": "Mail Delivery Subsystem <mailer-daemon@googlemail.com>", "subject": "Delivery Status Notification (Failure)"}, text="From: ada@beaconli.com\nAddress not found")
     assert await alias_sync.from_main_mailbox(db_session, rep.user_id, bounce, moment(hour=15))

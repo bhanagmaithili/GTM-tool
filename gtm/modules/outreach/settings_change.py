@@ -20,6 +20,7 @@ class OutreachSettingsChange(BaseModel):
     ramp_week_1: int | None = Field(None, ge=1, le=200)
     ramp_week_2: int | None = Field(None, ge=1, le=200)
     bounce_pause_rate: float | None = Field(None, gt=0, le=1)
+    bounce_min_sends: int | None = Field(None, ge=10, le=200)
     new_per_day: int | None = Field(None, ge=0, le=500)
     send_now_outside_hours: bool | None = None
     email_checks_per_day: int | None = Field(None, ge=0, le=500)

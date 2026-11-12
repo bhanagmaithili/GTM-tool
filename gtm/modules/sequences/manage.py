@@ -9,6 +9,7 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.sequences import engine, sending
+from gtm.modules.sequences.vocabulary import outreach_settings
 from gtm.modules.sequences.models import SequenceRecord, SettingsRecord, StepRecord
 from gtm.modules.sequences.schemas import MailboxHealth, SendingSettings, SendingView, SequenceDetail, SequencePatch
 from gtm.modules.sequences.service import FIELDS, NEW_ARE_REVIEWED, _new_version, detail, get
@@ -76,7 +77,7 @@ async def sending_view(session: AsyncSession, actor: Actor) -> SendingView:
                                bounced_7d=health.get(p.id, {}).get("bounced", 0), bounce_rate=round(health.get(p.id, {}).get("rate", 0.0), 4),
                                paused=str(p.id) in paused) for p in people]  # fmt: skip
     keys = SendingSettings.model_fields
-    return SendingView(settings=SendingSettings(**{k: conf[k] for k in keys if k in conf}), paused_senders=[uuid.UUID(s) for s in paused],
+    return SendingView(settings=SendingSettings(**{k: conf[k] for k in keys if k in conf}), bounce_min_sends=int(outreach_settings(conf)["bounce_min_sends"]), paused_senders=[uuid.UUID(s) for s in paused],
                        mailboxes=mailboxes, can_edit=actor.can("manage_sequences") and not actor.impersonated_by)  # fmt: skip
 
 

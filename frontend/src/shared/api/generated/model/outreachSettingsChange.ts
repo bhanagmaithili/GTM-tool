@@ -6,6 +6,7 @@
  */
 import type { OutreachSettingsChangeAliasMailboxCap } from './outreachSettingsChangeAliasMailboxCap';
 import type { OutreachSettingsChangeAliasesInPartnerships } from './outreachSettingsChangeAliasesInPartnerships';
+import type { OutreachSettingsChangeBounceMinSends } from './outreachSettingsChangeBounceMinSends';
 import type { OutreachSettingsChangeBouncePauseRate } from './outreachSettingsChangeBouncePauseRate';
 import type { OutreachSettingsChangeDefaultSequenceId } from './outreachSettingsChangeDefaultSequenceId';
 import type { OutreachSettingsChangeDomains } from './outreachSettingsChangeDomains';
@@ -28,6 +29,7 @@ pinned to today's default. Each has OutreachSettings' own limits.
 export interface OutreachSettingsChange {
   alias_mailbox_cap?: OutreachSettingsChangeAliasMailboxCap;
   aliases_in_partnerships?: OutreachSettingsChangeAliasesInPartnerships;
+  bounce_min_sends?: OutreachSettingsChangeBounceMinSends;
   bounce_pause_rate?: OutreachSettingsChangeBouncePauseRate;
   default_sequence_id?: OutreachSettingsChangeDefaultSequenceId;
   domains?: OutreachSettingsChangeDomains;

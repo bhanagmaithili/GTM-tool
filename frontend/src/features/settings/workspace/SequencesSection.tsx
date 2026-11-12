@@ -48,7 +48,7 @@ function Mailboxes({ view }: { view: SendingView }) {
   return (
     <SettingsCard
       title="Mailboxes"
-      description={`Sends and bounces over the last 7 days. A mailbox whose bounces pass ${Math.round(view.settings.bounce_pause_rate * 1000) / 10}% (after 20 sends) stops sending on its own until someone resumes it.`}
+      description={`Sends and bounces over the last 7 days. A mailbox whose bounces pass ${Math.round(view.settings.bounce_pause_rate * 1000) / 10}% (after ${view.bounce_min_sends} sends) stops sending on its own until someone resumes it.`}
     >
       {view.mailboxes.length ? (
         view.mailboxes.map((box) => (

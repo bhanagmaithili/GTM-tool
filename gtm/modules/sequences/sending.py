@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.outreach import fit_hold, message_check
 from gtm.modules.sequences import engine, rules, timing
+from gtm.modules.sequences.vocabulary import outreach_settings
 from gtm.modules.sequences.merge import label, render
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, SequenceRecord, SettingsRecord, StepRecord
 
@@ -222,10 +223,12 @@ async def mailbox_health(session: AsyncSession, conf: dict) -> list[dict]:
 
 
 async def pause_bouncing_mailboxes(session: AsyncSession) -> list[uuid.UUID]:
-    """Stop automatic sends from a mailbox whose bounces pass the line (20 sends or more in a week). Returns who was paused."""
+    """Stop automatic sends from a mailbox whose bounces pass the line, once it has sent enough in the week for a rate to mean something
+    (Settings > Outreach, "Sends before an inbox can pause": the same number outreach inboxes use). Returns who was paused."""
     conf = await engine.settings(session)
     line = float(conf.get("bounce_pause_rate") or 0.03)
-    paused = [h["sender_id"] for h in await mailbox_health(session, conf) if not h["paused"] and h["sent"] >= 20 and h["rate"] > line]
+    enough = int(outreach_settings(conf)["bounce_min_sends"])
+    paused = [h["sender_id"] for h in await mailbox_health(session, conf) if not h["paused"] and h["sent"] >= enough and h["rate"] > line]
     if paused:
         row = await session.get(SettingsRecord, 1)
         if row is None:

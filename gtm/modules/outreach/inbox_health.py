@@ -32,5 +32,7 @@ async def refresh(session: AsyncSession, inbox: OutreachInboxRecord, outreach: d
     bounced = await session.scalar(select(func.count()).select_from(_d).where(_d.outreach_inbox_id == inbox.id, _d.bounced_at >= since)) or 0
     inbox.sent_7d, inbox.bounces_7d = sent, bounced
     line = float(outreach["bounce_pause_rate"])
-    if inbox.status == INBOX_ACTIVE and sent >= HEALTH_MIN_SENDS and bounced / sent > line:
+    # Too few sends say nothing about an inbox: one bounce in a handful isn't a rate. How many is Settings > Outreach's to say.
+    enough = int(outreach.get("bounce_min_sends") or HEALTH_MIN_SENDS)
+    if inbox.status == INBOX_ACTIVE and sent >= enough and bounced / sent > line:
         await pause(session, inbox, f"{bounced} bounces in {sent} sends this week, over the {line:.0%} line.", now)

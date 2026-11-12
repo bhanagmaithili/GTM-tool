@@ -5,7 +5,7 @@ export type Field = keyof OutreachSettingsChange;
 export const CARD_FIELDS = {
   campaigns: ["default_sequence_id", "ps_line", "late_stages"],
   sending: ["window_start", "window_end", "new_per_day", "send_now_outside_hours", "email_checks_per_day"],
-  inboxes: ["domains", "inbox_cap", "alias_mailbox_cap", "ramp_week_1", "ramp_week_2", "bounce_pause_rate"],
+  inboxes: ["domains", "inbox_cap", "alias_mailbox_cap", "ramp_week_1", "ramp_week_2", "bounce_pause_rate", "bounce_min_sends"],
 } satisfies Record<string, Field[]>;
 
 /** Only what was edited among ``fields``: a save never writes, or pins to today's default, a value nobody touched (a cap, the ramp). */

@@ -8,6 +8,8 @@ import type { MailboxHealth } from './mailboxHealth';
 import type { SendingSettings } from './sendingSettings';
 
 export interface SendingView {
+  /** Sends in the week before a mailbox can be paused for bounces. Set in Settings > Outreach. */
+  bounce_min_sends: number;
   can_edit: boolean;
   mailboxes: MailboxHealth[];
   paused_senders: string[];
