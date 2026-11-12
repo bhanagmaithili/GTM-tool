@@ -44,12 +44,12 @@ describe("the quota view", () => {
         gateLine={80}
         card={{
           period: "quarter", quarter_label: "Q3 FY26", year_label: "FY26", month_label: "November 2026", quarter_booked: 0, quarter_quota: 250000, quarter_attainment: 0, year_booked: 0, year_quota: 1160000, year_attainment: 0, gate: null, next_gate: 40,
-          activity: [measure("roi_reviews", 0, 9, false)], pipeline: [], gate_met: false, ramp: null, won: [], quarter_won: [], won_without_amount: 2, next_quarter_label: "Q4 FY26", next_quarter_quota: 280000, pipeline_needed: 840000, open_pipeline: 610000, held: [], waiting: [],
+          activity: [measure("roi_reviews", 0, 9, false)], pipeline: [], gate_met: false, ramp: null, won: [], quarter_won: [], won_without_amount: 2, next_quarter_label: "Q4 FY26", next_quarter_quota: 280000, pipeline_needed: 840000, open_pipeline: 610000, still_to_close: 250000, pipeline_buckets: [], held: [], waiting: [],
         }}
       />,
     );
     expect(screen.getByText(/won this quarter have no amount/)).toBeInTheDocument();
-    expect(screen.getByText("Pipeline for Q4 FY26")).toBeInTheDocument();
+    expect(screen.getByText("Qualified pipeline by close date")).toBeInTheDocument();
     expect(screen.getByText("Not recorded yet")).toBeInTheDocument();
   });
 
@@ -78,14 +78,16 @@ describe("the quota view", () => {
         card={{
           period: "quarter", quarter_label: "Q3 FY26", year_label: "FY26", month_label: "November 2026", quarter_booked: 90000, quarter_quota: 250000, quarter_attainment: 36, year_booked: 0, year_quota: 1160000, year_attainment: 0, gate: null, next_gate: 40,
           activity: [measure("qualified_first_meetings", 2, 48), measure("roi_reviews", 0, 9)], pipeline: [{ ...measure("new_qualified", 60000, 1200000), unit: "usd" as const }], gate_met: false, ramp: null, won: [], quarter_won: [], won_without_amount: 1,
-          next_quarter_label: "Q4 FY26", next_quarter_quota: 280000, pipeline_needed: 840000, open_pipeline: 260000, held: [], waiting: [],
+          next_quarter_label: "Q4 FY26", next_quarter_quota: 280000, pipeline_needed: 840000, open_pipeline: 260000, still_to_close: 160000, pipeline_buckets: [{ key: "this" as const, label: "Closing Q3 FY26", amount: 100000, deals: 2 }, { key: "next" as const, label: "Closing Q4 FY26", amount: 260000, deals: 3 }, { key: "unscheduled" as const, label: "No close date", amount: 0, deals: 0 }], held: [], waiting: [],
         }}
       />,
     );
     const href = (name: RegExp) => screen.getByRole("link", { name }).getAttribute("href");
     expect(href(/\$90,000/)).toBe("/deals?mine=0&view=table&plan=won&plan_user=a1&plan_period=quarter");
     expect(href(/1 deal/)).toBe("/deals?mine=0&view=table&plan=won_no_amount&plan_user=a1&plan_period=quarter");
-    expect(href(/\$260,000/)).toBe("/deals?mine=0&view=table&plan=open_qualified&plan_user=a1&plan_period=quarter");
+    expect(href(/\$100,000 · 2 deals/)).toBe("/deals?mine=0&view=table&plan=pipeline_this&plan_user=a1&plan_period=quarter");
+    expect(href(/\$260,000 · 3 deals/)).toBe("/deals?mine=0&view=table&plan=pipeline_next&plan_user=a1&plan_period=quarter");
+    expect(screen.getByText(/against \$160,000 still to close/)).toBeInTheDocument();
     expect(href(/\$60,000/)).toBe("/deals?mine=0&view=table&plan=new_qualified&plan_user=a1&plan_period=quarter");
     expect(href(/^2$/)).toBe("/meetings?view=past&scope=team&plan=qualified&plan_user=a1&plan_period=quarter");
   });

@@ -9,8 +9,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.analytics.window import analytics_settings, midnight, zone
 from gtm.modules.plan import activity as activity_counts
-from gtm.modules.plan import ae, quotas, rules, sdr
-from gtm.modules.plan.calendar import Span, fiscal_year_of, month_of, quarter_of
+from gtm.modules.plan import ae, lists, quotas, rules, sdr
+from gtm.modules.plan.calendar import Span, fiscal_year_of, month_of, next_quarter, quarter_of
 from gtm.modules.plan.first_meetings import Context
 from gtm.modules.plan.first_meetings import load as load_first_meetings
 from gtm.modules.plan.models import PlanPersonRecord
@@ -63,7 +63,12 @@ async def scorecards(session: AsyncSession, people: list[PlanPersonRecord], day:
     if aes:
         year = fiscal_year_of(on, ctx.settings.fiscal_year_start_month)
         won = await ae.won_deals(session, ctx.settings, year)
-        open_by, new_by = await ae.pipeline(session, ctx.settings, month_lo, month_hi)
+        open_rows, new_rows = await ae.pipeline_rows(session, ctx.settings, month_lo, month_hi)
+        new_by: dict[uuid.UUID, float] = {}
+        for owner, _, amount in new_rows:
+            new_by[owner] = new_by.get(owner, 0.0) + amount
+        this_quarter, upcoming = quarter_of(on, ctx.settings.fiscal_year_start_month)[1], next_quarter(on, ctx.settings.fiscal_year_start_month)[1]
+        buckets = lists.pipeline_by_bucket(open_rows, this_quarter, upcoming)
         held = await ae.follow_ups(session, ctx.settings, month_lo, month_hi)
         roi_recorded = await ae.roi_ever_recorded(session)
     for person in people:
@@ -76,7 +81,7 @@ async def scorecards(session: AsyncSession, people: list[PlanPersonRecord], day:
                                    sdr=sdr.card(ctx, user.id, person.starts_on, on, meetings, counts, period)))  # fmt: skip
         elif person.plan_role == "ae":
             cards.append(Scorecard(person=ref, plan_role="ae", sdr=None, start_date_needed=person.starts_on is None, ae=ae.card(
-                ctx, user.id, person.starts_on, on, meetings, won.get(user.id, []), open_by.get(user.id, 0.0), new_by.get(user.id, 0.0),
+                ctx, user.id, person.starts_on, on, meetings, won.get(user.id, []), buckets.get(user.id, {}), new_by.get(user.id, 0.0),
                 held.get(user.id, ae.Held()), "quarter" if period == "quarter" else "month", roi_recorded)))  # fmt: skip
     return cards, meetings, ctx
 

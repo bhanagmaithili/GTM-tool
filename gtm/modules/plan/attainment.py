@@ -57,7 +57,8 @@ async def report(session: AsyncSession, offset: int = 0, only: set[uuid.UUID] | 
         quota = ae.quarter_quota(settings, person.starts_on, index, quarter, ctx.quotas, person.user_id)
         closed = [w for w in won.get(user.id, []) if w.founder_role != "closed" and w.won_on and quarter.contains(w.won_on)]
         booked = round(sum(w.acv_usd for w in closed), 2)
-        deals = open_deals.get(user.id, [])
+        # A quarter's pipeline is the open qualified deals whose close date falls in it (a deal with no close date is in none).
+        deals = [d for d in open_deals.get(user.id, []) if d["close_date"] is not None and quarter.contains(d["close_date"])]
         pipeline = round(sum(d["acv_usd"] for d in deals), 2)
         goal = round(quota * multiple, 2)
         rows.append(AttainmentRow(

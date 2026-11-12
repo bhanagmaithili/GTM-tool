@@ -54,7 +54,7 @@ function Row({ card, settings, search, period }: { card: Scorecard; settings: Pl
       </div>
       <span className="text-fg-muted tabular-nums">
         {ae ? (
-          <FigureLink to={dealsLink("open_qualified", card.person.id, "quarter")} count={ae.open_pipeline}>
+          <FigureLink to={dealsLink("pipeline_next", card.person.id, "quarter")} count={ae.open_pipeline}>
             Next quarter cover {percentText(pipeline)}
           </FigureLink>
         ) : null}

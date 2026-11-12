@@ -4,7 +4,7 @@ For each link the card's number, the Meetings or Deals page it opens and the ids
 """
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 
 from sqlalchemy import text
 
@@ -111,8 +111,14 @@ async def test_the_deals_behind_every_ae_figure_are_the_deals_the_figure_counts(
     bare = await deal("Won with nothing", stage="closed_won", close_date=today)
     await deal("CEO closed", stage="closed_won", value=50000, close_date=today, founder_role="closed")
     await deal("Someone else's win", owner=other_ae, stage="closed_won", value=10000, close_date=today)
-    open_qualified = await deal("Open qualified", stage="poc_wip", value=200000)
-    entered = await deal("Entered this month", stage="qualified_lead", value=60000)
+    from gtm.modules.plan.calendar import next_quarter, quarter_of
+
+    this_q, next_q = quarter_of(today, 4)[1], next_quarter(today, 4)[1]
+    open_qualified = await deal("Open qualified", stage="poc_wip", value=200000, close_date=this_q.end)
+    entered = await deal("Entered this month", stage="qualified_lead", value=60000, close_date=next_q.start)
+    later = await deal("Closes later", stage="poc_wip", value=70000, close_date=next_q.end + timedelta(days=40))
+    undated = await deal("No close date", stage="poc_wip", value=80000)
+    passed = await deal("Date passed", stage="poc_wip", value=90000, close_date=this_q.start - timedelta(days=10))
     await insert_row(db_session, "deal_stage_history", deal_id=entered, to_stage="qualified_lead", changed_at=_earlier_this_month())
     await db_session.commit()
 
@@ -125,8 +131,13 @@ async def test_the_deals_behind_every_ae_figure_are_the_deals_the_figure_counts(
         assert await deals("won", period) == {d["id"] for d in card["quarter_won"]} == {won, bare}
         assert round(sum(d["acv_usd"] for d in card["quarter_won"])) == card["quarter_booked"] == 90000
         assert await deals("won_no_amount", period) == {bare} and card["won_without_amount"] == 1
-        assert await deals("open_qualified", period) == {open_qualified, entered}
-        assert card["open_pipeline"] == 260000
+        assert await deals("open_qualified", period) == {open_qualified, entered, later, undated, passed}  # every open qualified deal, whatever its date
+        # By close date: this quarter, next quarter, later, no close date, already passed: each list is its figure, and only the two quarters count.
+        buckets = {b["key"]: b for b in card["pipeline_buckets"]}
+        for key, expected in (("this", {open_qualified}), ("next", {entered}), ("later", {later}), ("unscheduled", {undated}), ("past", {passed})):
+            assert await deals(f"pipeline_{key}", period) == expected and buckets[key]["deals"] == len(expected), key
+        assert (buckets["this"]["amount"], buckets["next"]["amount"], buckets["later"]["amount"], buckets["unscheduled"]["amount"], buckets["past"]["amount"]) == (200000, 60000, 70000, 80000, 90000)
+        assert card["open_pipeline"] == 60000 and card["still_to_close"] == card["quarter_quota"] - 90000
         assert await deals("new_qualified", period) == {entered}
         assert next(m for m in card["pipeline"] if m["key"] == "new_qualified")["value"] == 60000
 
@@ -209,7 +220,7 @@ async def test_a_partnerships_deal_changes_no_sales_quota_figure_and_is_in_no_qu
         assert card["quarter_booked"] == 40000 and {d["id"] for d in card["quarter_won"]} == {sales_win}
         assert card["open_pipeline"] == 0
         assert next(m for m in card["pipeline"] if m["key"] == "new_qualified")["value"] == 0
-        for kind in ("won", "open_qualified", "new_qualified"):
+        for kind in ("won", "open_qualified", "new_qualified", "pipeline_this", "pipeline_next", "pipeline_unscheduled"):
             listed = await _page(api, "/api/v2/deals", admin, plan=kind, plan_user=str(ae), plan_period=period)
             found = {c["id"] for column in listed.get("columns", []) for c in column["deals"]} if "columns" in listed else {c["id"] for c in listed["items"]}
             assert not found & {partner_win, partner_open, partner_new}, kind

@@ -35,14 +35,15 @@ async def test_the_head_of_sales_reads_the_quarter_against_quota_and_a_rep_reads
     assert (await api.put("/api/v2/plan/people", json=body, headers=bearer(admin))).status_code == 200
     account = await make_account(db_session, name="Civic", domain="civic.example", assigned_to_id=ae)
     await make_deal(db_session, account, name="Civic - won", stage="closed_won", assigned_to_id=ae, value=500000, currency_code="USD", close_date=date.today())
-    await make_deal(db_session, account, name="Civic - expansion", stage="poc_wip", assigned_to_id=ae, value=630000, currency_code="USD")
+    await make_deal(db_session, account, name="Civic - expansion", stage="poc_wip", assigned_to_id=ae, value=630000, currency_code="USD", close_date=date.today())
+    await make_deal(db_session, account, name="Civic - undated", stage="poc_wip", assigned_to_id=ae, value=111000, currency_code="USD")  # no close date: in no quarter
     await make_deal(db_session, account, name="Civic - early", stage="demo_done", assigned_to_id=ae, value=999000, currency_code="USD")
 
     report = (await api.get("/api/v2/plan/attainment", headers=bearer(head))).json()
     row = next(r for r in report["rows"] if r["person"]["name"] == "Bhavya")
     quota = row["quota"]
     assert row["closed"] == 500000 and row["attainment"] == round(100 * 500000 / quota, 1)
-    # Qualified pipeline only (Demo Done isn't a qualified stage), against three times the quota.
+    # Qualified pipeline only (Demo Done isn't a qualified stage) that closes this quarter (no close date: in none), against three times the quota.
     assert row["pipeline"] == 630000 and row["pipeline_goal"] == quota * 3 and row["coverage"] == round(100 * 630000 / (quota * 3), 1)
     assert [d["name"] for d in row["open"]] == ["Civic - expansion"] and [d["name"] for d in row["won"]] == ["Civic - won"]
     assert {r["person"]["name"] for r in report["rows"]} >= {"Bhavya", "Sandeep"}

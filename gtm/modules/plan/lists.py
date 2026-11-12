@@ -18,7 +18,11 @@ AE_MEETINGS = ("qualified", "self_sourced", "marked", "waiting")
 TEAM_MEETINGS = ("waiting_all", "waiting_no_sdr")
 HELD_MEETINGS = ("held", "roi_review")
 MEETING_KINDS = (*SDR_MEETINGS, *AE_MEETINGS, *TEAM_MEETINGS, *HELD_MEETINGS)
-DEAL_KINDS = ("won", "won_no_amount", "open_qualified", "new_qualified")
+# Qualified pipeline is counted by close date: this quarter, next quarter, later (beyond next quarter), unscheduled (no close date) and
+# past (a close date before this quarter, still open: it needs a new date). Unscheduled, later and past count in neither quarter.
+PIPELINE_BUCKETS = ("this", "next", "later", "unscheduled", "past")
+PIPELINE_KINDS = tuple(f"pipeline_{bucket}" for bucket in PIPELINE_BUCKETS)
+DEAL_KINDS = ("won", "won_no_amount", "open_qualified", "new_qualified", *PIPELINE_KINDS)
 
 
 def _span(meetings: list[FirstMeeting], span: Span, ctx: Context) -> list[FirstMeeting]:
@@ -79,3 +83,22 @@ def won_without_amount(won: list[AeDeal], quarter: Span) -> list[AeDeal]:
 
 def day_in(span: Span, day: date | None) -> bool:
     return day is not None and span.contains(day)
+
+
+def pipeline_bucket(close: date | None, this: Span, upcoming: Span) -> str:
+    """Which quarter an open qualified deal's close date puts it in."""
+    if close is None:
+        return "unscheduled"
+    if close < this.start:
+        return "past"
+    if close <= this.end:
+        return "this"
+    return "next" if close <= upcoming.end else "later"
+
+
+def pipeline_by_bucket(open_rows: list[tuple[uuid.UUID, uuid.UUID, float, date | None]], this: Span, upcoming: Span) -> dict[uuid.UUID, dict[str, list[tuple[uuid.UUID, float]]]]:
+    """Each AE's open qualified deals as (deal, USD) per bucket."""
+    out: dict[uuid.UUID, dict[str, list[tuple[uuid.UUID, float]]]] = {}
+    for owner, deal, amount, close in open_rows:
+        out.setdefault(owner, {}).setdefault(pipeline_bucket(close, this, upcoming), []).append((deal, amount))
+    return out

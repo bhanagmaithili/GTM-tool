@@ -9,6 +9,7 @@ import type { AeCardGate } from './aeCardGate';
 import type { HeldMeeting } from './heldMeeting';
 import type { AeCardNextGate } from './aeCardNextGate';
 import type { AeCardPeriod } from './aeCardPeriod';
+import type { PipelineBucket } from './pipelineBucket';
 import type { AeCardQuarterAttainment } from './aeCardQuarterAttainment';
 import type { AeDeal } from './aeDeal';
 import type { AeCardRamp } from './aeCardRamp';
@@ -26,9 +27,12 @@ export interface AeCard {
   next_gate: AeCardNextGate;
   next_quarter_label: string;
   next_quarter_quota: number;
+  /** Qualified pipeline whose close date is next quarter. */
   open_pipeline: number;
   period: AeCardPeriod;
   pipeline: Measure[];
+  /** Open qualified pipeline by close date: this quarter, next quarter, later, no close date, already past. */
+  pipeline_buckets: PipelineBucket[];
   /** The coverage multiple times next quarter's quota. */
   pipeline_needed: number;
   quarter_attainment: AeCardQuarterAttainment;
@@ -39,6 +43,8 @@ export interface AeCard {
   quarter_won: AeDeal[];
   /** Where a new AE is in ramp, if they are. */
   ramp: AeCardRamp;
+  /** This quarter's quota less what has closed so far. */
+  still_to_close: number;
   /** First meetings waiting on this AE's call. */
   waiting: FirstMeeting[];
   won: AeDeal[];
