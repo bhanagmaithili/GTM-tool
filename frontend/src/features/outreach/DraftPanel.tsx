@@ -7,7 +7,7 @@ import {
   approveOutreachDraft, approveOutreachDraftLater, editOutreachDraft, getSendSlots, markOutreachDraftSent, openOutreachDraft, readOutreachDraftTone, regenerateOutreachDraft, unapproveOutreachDraft,
 } from "@/shared/api/generated/outreach/outreach"; // prettier-ignore
 import { isApiError } from "@/shared/api/http";
-import { Button, Field, Input, Kbd, MessageEditor, Textarea, toast } from "@/shared/ui";
+import { Button, Field, Input, Kbd, MessageEditor, Textarea, Tooltip, toast } from "@/shared/ui";
 import { MessageCheckBox } from "@/features/reach/MessageCheckBox";
 import { CONNECT_LIMIT, messageRows } from "@/features/reach/reach";
 import { SendingFrom, SignedWith } from "@/features/reach/SendingFrom";
@@ -227,9 +227,14 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
             ) : null}
             {editable ? (
               <>
-                <Button size="sm" variant="primary" data-tour="draft-approve" disabled={busy || !approvable} onClick={() => void approve()}>
-                  {gate.anyway(body) ? "Approve anyway" : sendYourself ? "Approve and open link" : watchtowerOn && isLinkedIn(card.channel) ? "Approve: Watchtower sends it from your LinkedIn" : "Approve & next"} <Kbd>A</Kbd>
-                </Button>
+                {(() => {
+                  const approveButton = (
+                    <Button size="sm" variant="primary" data-tour="draft-approve" disabled={busy || !approvable} onClick={() => void approve()}>
+                      {gate.anyway(body) ? "Approve anyway" : sendYourself ? "Approve and open link" : watchtowerOn && isLinkedIn(card.channel) ? "Approve: Watchtower sends it from your LinkedIn" : "Approve & next"} <Kbd>A</Kbd>
+                    </Button>
+                  );
+                  return sendYourself && !gate.anyway(body) ? <Tooltip content="Approves this step, copies the message and opens their LinkedIn. The card says Waiting for Watchtower to confirm until Watchtower confirms it was sent.">{approveButton}</Tooltip> : approveButton;
+                })()}
                 {card.channel === "email" || card.channel === "reply_email" ? (
                   <>
                     <Button size="sm" data-tour="draft-send-now" disabled={busy || !approvable} onClick={() => sendNow.send(nowStep, true)}>
@@ -239,7 +244,7 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall, watchtow
                   </>
                 ) : null}
                 <Regenerate busy={busy} onGo={(instruction) => void act(() => regenerateOutreachDraft(card.id, { instruction: instruction || null }), "It couldn't be rewritten")} />
-                {isLinkedIn(card.channel) ? <OpenLink card={card} words={body} before={save} onOpened={onChanged} /> : null}
+                {isLinkedIn(card.channel) && !sendYourself ? <OpenLink card={card} words={body} before={save} onOpened={onChanged} /> : null}  {/* Approve and open link already does it */}
               </>
             ) : null}
             {(card.status === "approved" || card.status === "scheduled") && (card.delivery_state === "queued" || card.delivery_state === "retrying") && !isLinkedIn(card.channel) && card.send_via !== "personal" ? (
