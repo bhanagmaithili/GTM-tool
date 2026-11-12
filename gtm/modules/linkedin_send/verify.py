@@ -178,7 +178,7 @@ async def checks_for(session: AsyncSession, rep_id: uuid.UUID, client: str | Non
     send_settings.note_client(rep, client)
     quiet = versions.reads_only(client)
     every, per_poll = (READ_ONLY_SERVE_EVERY, READ_ONLY_PER_POLL) if quiet else (SERVE_EVERY, PER_POLL)
-    if not versions.may_send(client, MIN_VERSION) or (rep.paused_until and rep.paused_until > now):
+    if not versions.may_send(client, MIN_VERSION) or send_settings.active_pause(rep, now):
         await session.commit()
         return VerifyChecks(items=[])
     _c = VerifyCheckRecord

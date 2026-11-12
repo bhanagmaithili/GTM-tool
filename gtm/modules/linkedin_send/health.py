@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.linkedin_send import settings as send_settings
 from gtm.modules.linkedin_send.models import LinkedInSendHealthRecord, LinkedInSendItemRecord
+from gtm.modules.linkedin_send import versions
 from gtm.modules.linkedin_send.versions import number_of
 from gtm.modules.linkedin_send.vocabulary import APPROVED, PAUSE_FOR, PICKED
 from gtm.modules.notifications import events as notification_events
@@ -35,11 +36,18 @@ async def report(session: AsyncSession, rep_id: uuid.UUID, kind: str, detail: st
     session.add(_h(id=uuid.uuid4(), rep_user_id=rep_id, type=kind, detail=words, at=at))
     # What Watchtower said, beside the plain reason, so Annie sees why on the overview.
     reason = _REASONS.get(kind, "LinkedIn showed a warning.") + (f" Watchtower: {' '.join(words.split())[:160]}." if words else "")
-    rep.paused_until, rep.pause_reason, rep.failures_in_row, rep.updated_at = now + PAUSE_FOR, reason, 0, now
-    # What it held goes back on the queue, for when the pause ends.
-    await session.execute(update(_q).where(_q.rep_user_id == rep_id, _q.status == PICKED).values(status=APPROVED, picked_at=None, updated_at=now))
-    person = await session.get(UserRecord, rep_id)
-    await notification_events.linkedin_paused(session, rep_id, person.name if person else "A rep", reason, rep.paused_until, now)
+    if versions.reads_only(rep.watchtower_version or rep.last_client):
+        # A Watchtower that only reads sends nothing, so there is nothing to pause: the warning is kept and Annie hears of it, and its checks keep being served.
+        reason += " Not paused: this Watchtower only reads."
+        rep.updated_at = now
+        person = await session.get(UserRecord, rep_id)
+        await notification_events.linkedin_paused(session, rep_id, person.name if person else "A rep", reason, now, now)
+    else:
+        rep.paused_until, rep.pause_reason, rep.failures_in_row, rep.updated_at = now + PAUSE_FOR, reason, 0, now
+        # What it held goes back on the queue, for when the pause ends.
+        await session.execute(update(_q).where(_q.rep_user_id == rep_id, _q.status == PICKED).values(status=APPROVED, picked_at=None, updated_at=now))
+        person = await session.get(UserRecord, rep_id)
+        await notification_events.linkedin_paused(session, rep_id, person.name if person else "A rep", reason, rep.paused_until, now)
     await session.flush()
 
 
