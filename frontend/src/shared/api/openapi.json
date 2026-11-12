@@ -32474,6 +32474,142 @@
         "title": "OlderWaiting",
         "type": "object"
       },
+      "OneOffFrom": {
+        "description": "One of the rep's outreach identities a one-off email can go from.",
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "inbox_id": {
+            "format": "uuid",
+            "title": "Inbox Id",
+            "type": "string"
+          },
+          "kind": {
+            "description": "mailbox: its own Google login. alias: a send-as alias.",
+            "title": "Kind",
+            "type": "string"
+          },
+          "left_today": {
+            "title": "Left Today",
+            "type": "integer"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it can't be chosen now, shown beside it.",
+            "title": "Reason"
+          },
+          "signature": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signature"
+          },
+          "usable": {
+            "title": "Usable",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "inbox_id",
+          "email",
+          "kind",
+          "left_today",
+          "usable"
+        ],
+        "title": "OneOffFrom",
+        "type": "object"
+      },
+      "OneOffOptions": {
+        "properties": {
+          "choices": {
+            "items": {
+              "$ref": "#/components/schemas/OneOffFrom"
+            },
+            "title": "Choices",
+            "type": "array"
+          },
+          "own_only": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why there's no choice for this person: it goes from the rep's own mailbox.",
+            "title": "Own Only"
+          }
+        },
+        "title": "OneOffOptions",
+        "type": "object"
+      },
+      "OneOffSend": {
+        "properties": {
+          "body": {
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Body",
+            "type": "string"
+          },
+          "contact_id": {
+            "format": "uuid",
+            "title": "Contact Id",
+            "type": "string"
+          },
+          "inbox_id": {
+            "format": "uuid",
+            "title": "Inbox Id",
+            "type": "string"
+          },
+          "subject": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "inbox_id",
+          "contact_id",
+          "subject",
+          "body"
+        ],
+        "title": "OneOffSend",
+        "type": "object"
+      },
+      "OneOffSent": {
+        "properties": {
+          "from_email": {
+            "title": "From Email",
+            "type": "string"
+          },
+          "left_today": {
+            "title": "Left Today",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "from_email",
+          "left_today"
+        ],
+        "title": "OneOffSent",
+        "type": "object"
+      },
       "OpenStep": {
         "properties": {
           "approved_at": {
@@ -77569,6 +77705,90 @@
           }
         },
         "summary": "Connect Outreach Inbox",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/inboxes/one-off": {
+      "get": {
+        "description": "The outreach inboxes and aliases of yours an email written on this person's page can go from, besides your own mailbox.",
+        "operationId": "get_one_off_from",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "contact_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Contact Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OneOffOptions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get One Off From",
+        "tags": [
+          "outreach"
+        ]
+      },
+      "post": {
+        "description": "Send one email to one person now from an outreach inbox or alias of yours. It counts against that inbox's day.",
+        "operationId": "send_one_off",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OneOffSend"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OneOffSent"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send One Off",
         "tags": [
           "outreach"
         ]

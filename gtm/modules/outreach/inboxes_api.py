@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import RedirectResponse
 
 from gtm.integrations.gmail import Gmail, gmail_client
-from gtm.modules.outreach import aliases, inboxes
+from gtm.modules.outreach import aliases, inboxes, one_off
 from gtm.modules.outreach.alias_schemas import AliasAdd, AliasOptions
 from gtm.modules.outreach.inboxes import CONNECT_COOKIE, STATE_TTL
 from gtm.modules.outreach.schemas import ConnectLink, InboxChange, InboxesOverview, InboxSignature, TestMailSent
@@ -38,6 +38,18 @@ async def connect_outreach_inbox(response: Response, session: DbSession, actor: 
     if nonce:
         response.set_cookie(CONNECT_COOKIE, nonce, max_age=int(STATE_TTL.total_seconds()), httponly=True, samesite="lax", secure=inboxes.cookie_secure(), path=inboxes.callback_path())
     return ConnectLink(url=url)
+
+
+@router.get("/one-off", response_model=one_off.OneOffOptions)
+async def get_one_off_from(contact_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> one_off.OneOffOptions:
+    """The outreach inboxes and aliases of yours an email written on this person's page can go from, besides your own mailbox."""
+    return await one_off.options(session, actor, contact_id, utc_now_naive())
+
+
+@router.post("/one-off", response_model=one_off.OneOffSent)
+async def send_one_off(body: one_off.OneOffSend, session: DbSession, actor: CurrentActor, gmail: GoogleMail) -> one_off.OneOffSent:
+    """Send one email to one person now from an outreach inbox or alias of yours. It counts against that inbox's day."""
+    return await one_off.send(session, actor, gmail, body, utc_now_naive())
 
 
 @router.get("/callback", include_in_schema=False)

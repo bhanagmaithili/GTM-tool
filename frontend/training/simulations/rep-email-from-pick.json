@@ -1,0 +1,34 @@
+{
+  "id": "rep-email-from-pick",
+  "title": "Choose the From on a prospect email",
+  "personas": [
+    "ae",
+    "sdr",
+    "partner"
+  ],
+  "feature": "prospects",
+  "spec_sections": [
+    "12 Nov"
+  ],
+  "release": "v4.99-from-pick",
+  "version": "v4.99-from-pick",
+  "duration_min": 1,
+  "sandbox": "alias_send_v1",
+  "routes": [
+    "/prospects"
+  ],
+  "summary": "Choose which of your addresses an email written on a prospect goes from.",
+  "learned": [
+    "That your own email stays the default",
+    "That an outreach inbox or alias can be picked, and it counts on that inbox's day",
+    "When there is no choice: live deals, deal emails and replies"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/prospects",
+      "text": "When you write an email on a prospect, the top right of the box now has a Sending from drop-down. Your own email is chosen, as before. You can pick one of your outreach inboxes or aliases instead: each shows how many it has left today, and one with nothing left is greyed. An email sent from an outreach inbox counts on that inbox's day, like one you send from it by hand. It goes to the person's own address only, with no CC, and lands on their timeline; their reply comes back to that inbox and reaches the CRM. There is no choice for someone on a live deal, for an email on a deal, or for a reply in a conversation: those stay on the mailbox they belong to, and the box says why. An inbox that is warming up, paused or disconnected is not offered.",
+      "action": "next"
+    }
+  ]
+}

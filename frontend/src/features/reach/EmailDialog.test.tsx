@@ -12,6 +12,8 @@ const state = vi.hoisted(() => ({
   gmail: { connected: true, has_send_scope: true, email_address: "rep@beacon.li" } as Record<string, unknown>,
   me: { id: "u1" } as Record<string, unknown>,
   sendEmail: vi.fn(),
+  oneOff: { choices: [] } as Record<string, unknown>,
+  sendOneOff: vi.fn(),
   saveEmailLog: vi.fn(),
   createActivity: vi.fn(),
   refresh: vi.fn(),
@@ -30,7 +32,7 @@ vi.mock("@/shared/api/legacyCalls", () => ({ saveEmailLog: state.saveEmailLog, c
 vi.mock("@/shared/session/me", () => ({ useMe: () => ({ data: state.me }) }));
 vi.mock("@/features/calls/useRefreshTouches", () => ({ useRefreshTouches: () => state.refresh }));
 vi.mock("@/features/prospects/EmailCheckBox", () => ({ EmailCheckBox: () => <p>Email may be wrong</p> }));
-vi.mock("@/shared/api/generated/outreach/outreach", () => ({ checkMessage: state.check, readMessageTone: state.tone }));
+vi.mock("@/shared/api/generated/outreach/outreach", () => ({ checkMessage: state.check, readMessageTone: state.tone, getOneOffFrom: async () => state.oneOff, sendOneOff: state.sendOneOff }));
 
 const close = vi.fn();
 
@@ -57,6 +59,8 @@ describe("EmailDialog", () => {
     state.reach = { email: { live: true, reason: null }, call: { live: true }, linkedin: { live: true }, note: null };
     state.gmail = { connected: true, has_send_scope: true, email_address: "rep@beacon.li" };
     state.me = { id: "u1" };
+    state.oneOff = { choices: [] };
+    state.sendOneOff.mockResolvedValue({ from_email: "ada@beaconli.com", left_today: 11 });
     state.sendEmail.mockResolvedValue({ status: "sent" });
     state.check.mockResolvedValue({ stops: [], flags: [], fixes: [], fixed_text: null });
     state.tone.mockResolvedValue({ ran: true, flags: [], note: null });
@@ -264,5 +268,61 @@ describe("EmailDialog", () => {
     fireEvent.click(screen.getByRole("link", { name: /Open in Gmail/ }));
     expect(await screen.findByRole("dialog", { name: /Update Watchtower/ })).toBeInTheDocument();
     state.watchtower = undefined;
+  });
+  describe("choosing the From", () => {
+    const two = {
+      choices: [
+        { inbox_id: "i1", email: "ada@beaconli.com", kind: "alias", left_today: 12, usable: true, reason: null, signature: "Ada\nBeacon" },
+        { inbox_id: "i2", email: "ada@trybeacon.co", kind: "mailbox", left_today: 0, usable: false, reason: "Today's limit on this inbox is used up." },
+      ],
+    };
+
+    it("defaults to the rep's own mailbox and sends as before", async () => {
+      state.oneOff = two;
+      show();
+      const pick = (await screen.findAllByLabelText("Sending from"))[0] as HTMLSelectElement;
+      expect(pick.value).toBe("");
+      expect(screen.getAllByRole("option", { name: "rep@beacon.li (your own email)" }).length).toBeGreaterThan(0);
+      expect((screen.getAllByRole("option", { name: "ada@trybeacon.co (today's limit used up)" })[0] as HTMLOptionElement).disabled).toBe(true);
+      write();
+      fireEvent.click(screen.getByRole("button", { name: "Send" }));
+      await waitFor(() => expect(state.sendEmail).toHaveBeenCalled());
+      expect(state.sendOneOff).not.toHaveBeenCalled();
+    });
+
+    it("sends from the outreach inbox the rep picks, with what it has left", async () => {
+      state.oneOff = two;
+      show();
+      fireEvent.change((await screen.findAllByLabelText("Sending from"))[0], { target: { value: "i1" } });
+      expect(screen.getAllByText("Outreach inbox").length).toBeGreaterThan(0);
+      write();
+      fireEvent.click(screen.getByRole("button", { name: "Send" }));
+      await waitFor(() => expect(state.sendOneOff).toHaveBeenCalledWith({ inbox_id: "i1", contact_id: "p1", subject: "Hello", body: "Hi Ana" }));
+      expect(state.sendEmail).not.toHaveBeenCalled();
+    });
+
+    it("keeps an outreach inbox to their own address with no CC", async () => {
+      state.oneOff = two;
+      show();
+      fireEvent.change((await screen.findAllByLabelText("Sending from"))[0], { target: { value: "i1" } });
+      write();
+      fireEvent.change(screen.getByLabelText("CC"), { target: { value: "boss@initech.example" } });
+      expect(screen.getByText(/goes to their own address only, with no CC/)).toBeTruthy();
+      expect((screen.getByRole("button", { name: "Send" }) as HTMLButtonElement).disabled).toBe(true);
+    });
+
+    it("shows no choice and says why for someone on a live deal", async () => {
+      state.oneOff = { own_only: "They're on a live deal, so this goes from your own mailbox.", choices: [] };
+      show();
+      expect((await screen.findAllByText("They're on a live deal, so this goes from your own mailbox.")).length).toBeGreaterThan(0);
+      expect(screen.queryByLabelText("Sending from")).toBeNull();
+    });
+
+    it("offers no choice on a deal's email or a reply in a thread", async () => {
+      state.oneOff = two;
+      show({ prospectId: "p1", name: "Ana Lee", dealId: "d1" });
+      await screen.findAllByText("rep@beacon.li");
+      expect(screen.queryByLabelText("Sending from")).toBeNull();
+    });
   });
 });
