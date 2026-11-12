@@ -1,7 +1,7 @@
 """Watchtower intake log and its archive (12 Nov 2026).
 
 Revision ID: 426
-Revises: 423
+Revises: 425
 Create Date: 2026-11-12
 
 New tables only, empty on creation. Number from CRM Agent; the parent is this base's head and Build re-parents it when it lands.
@@ -11,7 +11,7 @@ from alembic import op
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 
 revision = "426"
-down_revision = "423"
+down_revision = "425"
 branch_labels = None
 depends_on = None
 
