@@ -72414,6 +72414,23 @@
               "title": "Offset",
               "type": "integer"
             }
+          },
+          {
+            "description": "list: just the rows and the total for this view, so the page can show them first. summary: just the three counts, the next meeting and the in-24-hours counts. all: both.",
+            "in": "query",
+            "name": "part",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "description": "list: just the rows and the total for this view, so the page can show them first. summary: just the three counts, the next meeting and the in-24-hours counts. all: both.",
+              "enum": [
+                "all",
+                "list",
+                "summary"
+              ],
+              "title": "Part",
+              "type": "string"
+            }
           }
         ],
         "responses": {

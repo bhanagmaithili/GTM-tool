@@ -54,6 +54,12 @@ async def test_meetings_split_into_upcoming_needing_an_outcome_and_past(api, db_
     assert str(theirs) in {m["id"] for m in (await _list(api, me, scope="team"))["items"]}
     assert str(theirs) not in {m["id"] for m in upcoming["items"]}
     assert [m["id"] for m in (await _list(api, me, internal="only"))["items"]] == [str(internal)]
+    # The page can ask for the rows and the extras separately: together they are what one plain request returns.
+    rows, extras = await _list(api, me, part="list"), await _list(api, me, part="summary")
+    assert rows["items"] == upcoming["items"] and rows["total"] == upcoming["total"] == 2
+    assert rows["counts"] == {"upcoming": 0, "needs_outcome": 0, "past": 0} and rows["next"] is None and rows["review_soon"] == 0
+    assert extras["items"] == [] and extras["counts"] == upcoming["counts"] and extras["next"]["id"] == str(live)
+    assert extras["review_soon"] == upcoming["review_soon"] and extras["needs_account_soon"] == upcoming["needs_account_soon"]
     item = upcoming["items"][1]
     assert item["rep"]["id"] == str(me) and item["account"]["name"] == "Split Co" and item["deal"]["stage"] == "demo_done"
 

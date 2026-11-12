@@ -8,6 +8,7 @@ import type { ListMeetingsView } from './listMeetingsView';
 import type { ListMeetingsScope } from './listMeetingsScope';
 import type { ListMeetingsInternal } from './listMeetingsInternal';
 import type { ListMeetingsHidden } from './listMeetingsHidden';
+import type { ListMeetingsPart } from './listMeetingsPart';
 
 export type ListMeetingsParams = {
 view?: ListMeetingsView;
@@ -47,4 +48,8 @@ limit?: number;
  * @minimum 0
  */
 offset?: number;
+/**
+ * list: just the rows and the total for this view, so the page can show them first. summary: just the three counts, the next meeting and the in-24-hours counts. all: both.
+ */
+part?: ListMeetingsPart;
 };

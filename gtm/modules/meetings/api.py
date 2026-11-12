@@ -65,6 +65,10 @@ async def list_meetings(
     ),
     limit: int = Query(25, ge=1, le=100),
     offset: int = Query(0, ge=0),
+    part: Literal["all", "list", "summary"] = Query(
+        "all",
+        description="list: just the rows and the total for this view, so the page can show them first. summary: just the three counts, the next meeting and the in-24-hours counts. all: both.",
+    ),
 ) -> MeetingList:
     """Upcoming soonest first; the rest newest first. Mine is what's on my calendar or my deals and accounts."""
     now = utc_now_naive()
@@ -109,27 +113,38 @@ async def list_meetings(
     if source:
         filters.append(func.coalesce(m.c.external_source, "manual").in_(source))
 
-    counted = (
-        await session.execute(
-            repo.base_query()
-            .with_only_columns(*(func.count().filter(in_view(v)) for v in ("upcoming", "needs_outcome", "past")))
-            .where(*filters)
+    counts = MeetingCounts(upcoming=0, needs_outcome=0, past=0)
+    rows: list[Any] = []
+    if part == "list":
+        # Only this view's count, which the pager needs: the three chips and the notices come in a second request.
+        total = (await session.execute(repo.base_query().with_only_columns(func.count()).where(*filters, in_view(view)))).scalar_one()
+    else:
+        counted = (
+            await session.execute(
+                repo.base_query()
+                .with_only_columns(*(func.count().filter(in_view(v)) for v in ("upcoming", "needs_outcome", "past")))
+                .where(*filters)
+            )
+        ).one()
+        counts = MeetingCounts(upcoming=counted[0], needs_outcome=counted[1], past=counted[2])
+        total = getattr(counts, view)
+    if part != "summary":
+        order = m.c.scheduled_at.asc().nulls_last() if view == "upcoming" else m.c.scheduled_at.desc().nulls_last()
+        rows = (await session.execute(repo.base_query().where(*filters, in_view(view)).order_by(order, m.c.id).limit(limit).offset(offset))).all()
+    next_row = None
+    review_soon = needs_account_soon = 0
+    if part != "list":
+        upcoming = repo.base_query().where(*scoped, in_front, repo.view_filter("upcoming", now), m.c.scheduled_at.is_not(None))
+        next_row = (await session.execute(upcoming.order_by(m.c.scheduled_at).limit(1))).first()
+        review_soon = await session.scalar(
+            repo.base_query().with_only_columns(func.count()).where(*scoped, is_work, repo.is_open(), m.c.scheduled_at >= now, m.c.scheduled_at < now + SOON, repo.needs_review())
         )
-    ).one()
-    counts = MeetingCounts(upcoming=counted[0], needs_outcome=counted[1], past=counted[2])
-    order = m.c.scheduled_at.asc().nulls_last() if view == "upcoming" else m.c.scheduled_at.desc().nulls_last()
-    rows = (await session.execute(repo.base_query().where(*filters, in_view(view)).order_by(order, m.c.id).limit(limit).offset(offset))).all()
-    upcoming = repo.base_query().where(*scoped, in_front, repo.view_filter("upcoming", now), m.c.scheduled_at.is_not(None))
-    next_row = (await session.execute(upcoming.order_by(m.c.scheduled_at).limit(1))).first()
-    review_soon = await session.scalar(
-        repo.base_query().with_only_columns(func.count()).where(*scoped, is_work, repo.is_open(), m.c.scheduled_at >= now, m.c.scheduled_at < now + SOON, repo.needs_review())
-    )
-    needs_account_soon = await session.scalar(
-        repo.base_query().with_only_columns(func.count()).where(*scoped, m.c.id.in_(work.needs_account_ids()), repo.is_open(), m.c.scheduled_at >= now, m.c.scheduled_at < now + SOON)
-    )
+        needs_account_soon = await session.scalar(
+            repo.base_query().with_only_columns(func.count()).where(*scoped, m.c.id.in_(work.needs_account_ids()), repo.is_open(), m.c.scheduled_at >= now, m.c.scheduled_at < now + SOON)
+        )
     items = await repo.to_items(session, [*rows, *([next_row] if next_row else [])])
     return MeetingList(
-        items=items[: len(rows)], total=getattr(counts, view), counts=counts,
+        items=items[: len(rows)], total=total, counts=counts,
         next=items[len(rows)] if next_row else None, review_soon=review_soon or 0, needs_account_soon=needs_account_soon or 0,
     )  # fmt: skip
 

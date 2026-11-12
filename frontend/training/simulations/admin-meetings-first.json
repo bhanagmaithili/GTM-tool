@@ -1,0 +1,36 @@
+{
+  "id": "admin-meetings-first",
+  "title": "Meetings load the list first",
+  "personas": [
+    "admin"
+  ],
+  "feature": "meetings",
+  "spec_sections": [
+    "12 Nov"
+  ],
+  "release": "v4.84-meetings",
+  "version": "v4.84-meetings",
+  "duration_min": 1,
+  "sandbox": "linkedin_verify_v1",
+  "routes": [
+    "/meetings"
+  ],
+  "summary": "The Meetings page shows your meetings first; the counts, next-meeting card and 24-hour notices fill in a moment later.",
+  "learned": [
+    "Where the counts are",
+    "That the list comes first"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/meetings",
+      "text": "Your meetings appear first. The Upcoming, Needs outcome and Past counts on the tabs fill in a moment later, so you can start on the list right away.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "The next-meeting card and the notices about meetings in the next 24 hours with no account or deal also arrive after the list. Nothing else on the page changed.",
+      "action": "next"
+    }
+  ]
+}
