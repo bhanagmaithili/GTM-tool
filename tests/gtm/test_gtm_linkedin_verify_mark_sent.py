@@ -332,5 +332,6 @@ async def test_a_check_whose_draft_is_gone_is_closed_at_once_and_one_already_con
     assert await verify.reconcile(db_session, WORKING + timedelta(hours=2)) == 2
     assert (await _check(db_session, dead.id)).status == "gone" and (await _check(db_session, seen.id)).status == "confirmed" and (await _check(db_session, waiting.id)).status == verify.CHECKING
     assert (await _fresh(db_session, seen.id)).status == "sent"
+    assert await _logged(db_session, dead.contact_id) == [] and (await _fresh(db_session, dead.id)).status == "discarded"  # closing a dead check marks nothing as sent
     assert (await db_session.execute(text("SELECT count(*) FROM linkedin_confirmation WHERE contact_id = :c"), {"c": seen.contact_id})).scalar() == 1  # not counted twice
     assert await verify.reconcile(db_session, WORKING + timedelta(hours=2)) == 0
