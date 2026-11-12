@@ -78,6 +78,14 @@ export function ProspectHeader({ prospect: p, options, canEdit, canCall, canAskF
                 </span>
               </>
             ) : null}
+            {linkedin ? (
+              <>
+                <span aria-hidden>·</span>
+                <a href={linkedin} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-medium text-accent hover:underline">
+                  <Linkedin className="size-3.5" aria-hidden /> LinkedIn profile
+                </a>
+              </>
+            ) : null}
           </p>
           <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
             {canEdit ? (

@@ -1,0 +1,34 @@
+{
+  "id": "rep-name-link",
+  "title": "Every name in Review & send is a link to the person",
+  "personas": [
+    "ae",
+    "sdr",
+    "partner"
+  ],
+  "feature": "review_send",
+  "spec_sections": [
+    "13 Nov"
+  ],
+  "release": "v4.97-namelink",
+  "version": "v4.97-namelink",
+  "duration_min": 1,
+  "sandbox": "review_send_v1",
+  "routes": [
+    "/review-send"
+  ],
+  "summary": "Click a person's name on any Review & send card to open their page.",
+  "learned": [
+    "That the name opens the person's page",
+    "That clicking elsewhere on the row still opens the row"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/review-send",
+      "target": "cycle-edit",
+      "text": "In Review & send, every person's name is now a link to their page, on every card and row: Needs you, Due today, Overdue, Approved, Watchtower, Sent today, campaign starts and finished campaigns. Click the name to read more about them, check their LinkedIn or decide; use ctrl or cmd click to open it in a new tab. Clicking anywhere else on the row opens it as before, and clicking the name does not also open the row.",
+      "action": "next"
+    }
+  ]
+}

@@ -7,6 +7,7 @@ import { decideFinishedCampaign, dismissOutreachCampaign, startOutreachCampaign 
 import { isApiError } from "@/shared/api/http";
 import { formatNumber } from "@/shared/lib/format";
 import { Button, Card, Select, Tag, Tooltip, toast } from "@/shared/ui";
+import { PersonLink } from "./PersonLink";
 import { roleLabel } from "./roleLabel";
 
 function Start({ start, onChanged }: { start: CampaignStart; onChanged: () => void }) {
@@ -56,7 +57,7 @@ function Start({ start, onChanged }: { start: CampaignStart; onChanged: () => vo
                     {person.name}
                   </Link>
                 ) : (
-                  <span className="break-words">{person.name}</span>
+                  <PersonLink id={person.id} name={person.name} className="break-words" />
                 )}
                 {person.title ? <span className="text-xs text-fg-muted">{person.title}</span> : null}
                 {roleLabel(person.buying_role) ? <Tag>{roleLabel(person.buying_role)}</Tag> : null}
@@ -130,7 +131,7 @@ export function FinishedCampaigns({ finished, onChanged }: { finished: FinishedC
         {finished.map((item) => (
           <li key={item.task_id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5">
             <p className="min-w-0 flex-1 basis-56 text-sm break-words text-fg">
-              {item.contact_name} {item.company_name ? <span className="text-fg-muted">{item.company_name}</span> : null}
+              <PersonLink id={item.contact_id} name={item.contact_name} /> {item.company_name ? <span className="text-fg-muted">{item.company_name}</span> : null}
             </p>
             <Tooltip content="They come back to this campaign in 90 days.">
               <Button size="sm" onClick={() => void decide(item, "nurture")}>
