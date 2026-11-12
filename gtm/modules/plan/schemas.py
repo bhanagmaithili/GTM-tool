@@ -120,8 +120,31 @@ class PlanPerson(BaseModel):
     active: bool
 
 
+QuotaKind = Literal["ae_closure", "sdr_points"]
+
+
+class PlanQuota(BaseModel):
+    """One quota row: an AE's closure quota for a quarter, or an SDR's points for a month; for the whole role or one person."""
+
+    id: uuid.UUID
+    kind: QuotaKind
+    period_start: date
+    amount: float
+    note: str | None
+    person: PersonRef | None = Field(description="Empty: it applies to everyone in the role.")
+
+
+class PlanQuotaIn(BaseModel):
+    kind: QuotaKind
+    period_start: date = Field(description="The first day of the quarter (AE) or month (SDR).")
+    user_id: uuid.UUID | None = Field(None, description="Empty: everyone in the role. A person's own row wins, and covers their ramp.")
+    amount: float | None = Field(None, ge=0, description="Empty clears the row.")
+    note: str | None = Field(None, max_length=500)
+
+
 class PlanView(BaseModel):
     settings: PlanSettings
+    quotas: list[PlanQuota]
     version: PlanVersion | None
     versions: list[PlanVersion]
     people: list[PlanPerson]
@@ -184,6 +207,10 @@ class FirstMeeting(BaseModel):
     qualification: QualificationRead | None
 
 
+class RoiReviewIn(BaseModel):
+    roi_review: bool
+
+
 class FirstMeetingDetail(BaseModel):
     """The qualification panel on a meeting: whether it's a first meeting, and the AE's call on it."""
 
@@ -191,6 +218,7 @@ class FirstMeetingDetail(BaseModel):
     motions: list[PlanMotion]
     can_decide: bool
     vp_attended_hint: bool | None = Field(description="Whether someone at VP level or above was on the invite, when known.")
+    suggested_motion: str | None = Field(None, description="The account's motion from the ICP check, to pre-select; the AE confirms.")
 
 
 class Measure(BaseModel):
@@ -205,7 +233,11 @@ class Measure(BaseModel):
     tracked: bool = Field(True, description="False when the CRM can't measure it yet.")
 
 
+Period = Literal["month", "quarter"]
+
+
 class SdrCard(BaseModel):
+    period: Period
     month_label: str
     points: int
     pending_points: int = Field(description="Meetings waiting on the AE's call, at the account's motion.")
@@ -217,7 +249,7 @@ class SdrCard(BaseModel):
     quarter_points: int
     quarter_quota: int
     quarter_attainment: float
-    activity: list[Measure]
+    activity: list[Measure] = Field(description="For the period asked for: the month, or the quarter at three months of targets.")
     gate_met: bool
     ramp: bool
     meetings: list[FirstMeeting]
@@ -232,7 +264,18 @@ class AeDeal(BaseModel):
     founder_role: str | None
 
 
+class HeldMeeting(BaseModel):
+    """A held client meeting of an AE's, so an ROI review can be marked."""
+
+    id: uuid.UUID
+    title: str
+    at: UtcDatetime
+    account: str | None
+    roi_review: bool
+
+
 class AeCard(BaseModel):
+    period: Period
     quarter_label: str
     year_label: str
     month_label: str
@@ -249,17 +292,26 @@ class AeCard(BaseModel):
     gate_met: bool
     ramp: str | None = Field(description="Where a new AE is in ramp, if they are.")
     won: list[AeDeal]
+    quarter_won: list[AeDeal] = Field(description="Deals won in the quarter that count toward quota, newest first.")
+    won_without_amount: int = Field(description="Deals won in the quarter that carry no amount, so they count as nothing.")
+    next_quarter_label: str
+    next_quarter_quota: float
+    pipeline_needed: float = Field(description="The coverage multiple times next quarter's quota.")
+    open_pipeline: float
+    held: list[HeldMeeting] = Field(description="Held client meetings in the period, newest first, so an ROI review can be marked.")
     waiting: list[FirstMeeting] = Field(description="First meetings waiting on this AE's call.")
 
 
 class Scorecard(BaseModel):
     person: PersonRef
+    start_date_needed: bool = Field(description="On the plan with no start date: ramp can't be told until one is set.")
     plan_role: PlanRole | None
     sdr: SdrCard | None
     ae: AeCard | None
 
 
 class TeamPlan(BaseModel):
+    showing: Period
     month_label: str
     quarter_label: str
     cards: list[Scorecard]

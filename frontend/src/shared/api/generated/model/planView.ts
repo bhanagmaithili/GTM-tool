@@ -5,6 +5,7 @@
  * OpenAPI spec version: 2
  */
 import type { PlanPerson } from './planPerson';
+import type { PlanQuota } from './planQuota';
 import type { PlanSettings } from './planSettings';
 import type { PlanViewVersion } from './planViewVersion';
 import type { PlanVersion } from './planVersion';
@@ -12,6 +13,7 @@ import type { PlanVersion } from './planVersion';
 export interface PlanView {
   can_edit: boolean;
   people: PlanPerson[];
+  quotas: PlanQuota[];
   settings: PlanSettings;
   version: PlanViewVersion;
   versions: PlanVersion[];

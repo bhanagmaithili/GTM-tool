@@ -1,0 +1,33 @@
+{
+  "id": "rep-due-before-new",
+  "title": "Due emails go before first emails",
+  "personas": [
+    "ae",
+    "sdr",
+    "partner"
+  ],
+  "feature": "review_send",
+  "spec_sections": [
+    "12 Nov"
+  ],
+  "release": "v4.84-due-first",
+  "version": "v4.84-due-first",
+  "duration_min": 1,
+  "sandbox": "review_send_v1",
+  "routes": [
+    "/review-send"
+  ],
+  "summary": "When an inbox is full for the day, emails already due go before first emails to new people.",
+  "learned": [
+    "That due follow-ups go first when an inbox's day is full",
+    "Why a first email can move to tomorrow"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/review-send",
+      "text": "When an inbox's day is full, the emails that are already due, like follow-ups, now go out before first emails to new people. A first email that was lined up for today can move to tomorrow and show Today's limit on this inbox is used up. You can still send it by hand.",
+      "action": "next"
+    }
+  ]
+}

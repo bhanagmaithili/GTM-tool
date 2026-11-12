@@ -54,7 +54,7 @@ async def report(session: AsyncSession, offset: int = 0, only: set[uuid.UUID] | 
         user = users.get(person.user_id)
         if user is None:
             continue
-        quota = ae.quarter_quota(settings, person.starts_on, index, quarter)
+        quota = ae.quarter_quota(settings, person.starts_on, index, quarter, ctx.quotas, person.user_id)
         closed = [w for w in won.get(user.id, []) if w.founder_role != "closed" and w.won_on and quarter.contains(w.won_on)]
         booked = round(sum(w.acv_usd for w in closed), 2)
         deals = open_deals.get(user.id, [])

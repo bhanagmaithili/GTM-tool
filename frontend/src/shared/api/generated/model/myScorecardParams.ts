@@ -7,7 +7,11 @@
 
 export type MyScorecardParams = {
 /**
- * A day in the month to show.
+ * A day in the period to show.
  */
 on?: string | null;
+/**
+ * Month or quarter; an AE opens on the quarter, an SDR on the month.
+ */
+period?: 'month' | 'quarter' | null;
 };

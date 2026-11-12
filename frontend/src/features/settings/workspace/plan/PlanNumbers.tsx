@@ -79,7 +79,7 @@ export function PlanRules({ plan, set, disabled }: Props) {
   const stages = (options?.stages ?? []).filter((stage) => stage.group !== "closed").map((stage) => ({ value: stage.id, label: stage.label, color: stage.color as TagColor }));
   return (
     <SettingsCard title="Calendar and rules" icon={<CalendarRange aria-hidden className="size-4 text-fg-muted" />}>
-      <SettingRow label="Fiscal year starts in" description="FY27 is the year that ends in 2027.">
+      <SettingRow label="Fiscal year starts in" description="FY27 is the year that starts in 2027 (April 2027 to March 2028 for an April start).">
         <Select aria-label="Fiscal year starts in" value={plan.fiscal_year_start_month} disabled={disabled} onChange={(e) => set({ ...plan, fiscal_year_start_month: Number(e.target.value) })} className="h-8 w-40">
           {MONTHS.map((m, i) => (
             <option key={m} value={i + 1}>

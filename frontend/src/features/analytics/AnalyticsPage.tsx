@@ -14,10 +14,12 @@ import { FunnelView } from "./journey/FunnelView";
 import { MyNumbers } from "./journey/MyNumbers";
 import { ProspectingView } from "./journey/ProspectingView";
 import { SourcingView } from "./journey/SourcingView";
+import { QuotaView } from "./quota/QuotaView";
 import { ScopeBar } from "./ScopeBar";
 import { scopeLabel, useAnalyticsScope } from "./useAnalyticsScope";
 
 const TABS = [
+  { key: "quota", label: "Quota" },
   { key: "overview", label: "Funnel" },
   { key: "sourcing", label: "Sourcing" },
   { key: "accounts", label: "Accounts" },
@@ -46,8 +48,8 @@ export function AnalyticsPage() {
   const repOnly = Boolean(me && REP_ROLES.has(me.role) && !me.capabilities?.includes("view_team_scorecards"));
   // Reviewers start at what's waiting on them; everyone else at the whole funnel.
   const reviewer = me?.role === "admin" && (me.capabilities?.includes("review_sales_sourcing") || me.capabilities?.includes("review_partner_sourcing"));
-  const raw = picked ?? (reviewer ? "sourcing" : "overview");
-  const tab: TabKey = TABS.some((t) => t.key === raw) ? (raw as TabKey) : "overview";
+  const raw = picked ?? (reviewer ? "sourcing" : "quota");
+  const tab: TabKey = TABS.some((t) => t.key === raw) ? (raw as TabKey) : "quota";
 
   if (MOVED[raw]) return <Navigate to={MOVED[raw]} replace />;
   if (RENAMED[raw]) {
@@ -79,7 +81,7 @@ export function AnalyticsPage() {
         description={scopeLabel(scope)}
         actions={<HowWeCount />}
       />
-      <ScopeBar scope={scope} update={update} periodOnly={repOnly} refreshing={refreshing} onRefresh={() => void refresh()} />
+      {!repOnly && tab === "quota" ? null : <ScopeBar scope={scope} update={update} periodOnly={repOnly} refreshing={refreshing} onRefresh={() => void refresh()} />}
       {repOnly ? null : (
         <nav aria-label="Analytics views" className="flex gap-1 overflow-x-auto border-b border-line px-4 md:px-6">
           {TABS.map((t) => (
@@ -101,6 +103,7 @@ export function AnalyticsPage() {
         </nav>
       )}
       <div className="flex flex-col gap-5 px-4 py-5 md:px-6">
+        {repOnly || tab === "quota" ? <QuotaView /> : null}
         {repOnly ? <MyNumbers scope={scope} /> : null}
         {!repOnly && me && tab === "overview" ? <FunnelView scope={scope} /> : null}
         {!repOnly && me && tab === "sourcing" ? <SourcingView scope={scope} /> : null}

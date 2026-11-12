@@ -27,6 +27,7 @@ vi.mock("./journey/AccountsView", () => ({ AccountsView: h.view("accounts") }));
 vi.mock("./journey/ProspectingView", () => ({ ProspectingView: h.view("prospecting") }));
 vi.mock("./journey/ActivityView", () => ({ ActivityView: h.view("activity") }));
 vi.mock("./journey/DealsView", () => ({ DealsView: h.view("deals") }));
+vi.mock("./quota/QuotaView", () => ({ QuotaView: () => <div>quota view</div> }));
 vi.mock("./journey/MyNumbers", () => ({ MyNumbers: h.view("my numbers") }));
 
 let search = "";
@@ -67,7 +68,7 @@ describe("AnalyticsPage", () => {
   });
 
   it("applies a custom range only once both dates are in, and keeps it in the URL", async () => {
-    renderAt("/sales-analytics");
+    renderAt("/sales-analytics/overview");
     await screen.findByText("funnel view");
     expect(h.scope).toMatchObject({ windowDays: 7, from: "", to: "" });
 
@@ -83,7 +84,7 @@ describe("AnalyticsPage", () => {
   });
 
   it("rejects a range that ends before it starts", async () => {
-    renderAt("/sales-analytics");
+    renderAt("/sales-analytics/overview");
     await userEvent.click(screen.getByRole("button", { name: /Custom/ }));
     fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-10-15" } });
     fireEvent.change(screen.getByLabelText("To"), { target: { value: "2026-10-01" } });
@@ -92,10 +93,10 @@ describe("AnalyticsPage", () => {
     expect(screen.getByRole("button", { name: "Apply" })).toBeDisabled();
   });
 
-  it("opens a manager on the whole funnel, with a tab for each stage", async () => {
+  it("opens a manager on the quota view, with a tab for each stage", async () => {
     renderAt("/sales-analytics");
-    expect(await screen.findByText("funnel view")).toBeInTheDocument();
-    for (const name of ["Funnel", "Sourcing", "Accounts", "Prospecting", "Activity", "Deals"]) expect(screen.getByRole("link", { name })).toBeInTheDocument();
+    expect(await screen.findByText("quota view")).toBeInTheDocument();
+    for (const name of ["Quota", "Funnel", "Sourcing", "Accounts", "Prospecting", "Activity", "Deals"]) expect(screen.getByRole("link", { name })).toBeInTheDocument();
   });
 
   it("opens a reviewer on what's waiting on them, and they can still reach the funnel", async () => {
@@ -110,6 +111,7 @@ describe("AnalyticsPage", () => {
     h.me = { id: "me", role: "sdr", flags: [], capabilities: [] };
     renderAt("/sales-analytics/accounts");
     expect(await screen.findByText("my numbers view")).toBeInTheDocument();
+    expect(screen.getByText("quota view")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "My numbers" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Funnel" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Reps/ })).not.toBeInTheDocument();
@@ -118,6 +120,8 @@ describe("AnalyticsPage", () => {
   it("gives a rep the team's view when they've been given everyone's scorecards", async () => {
     h.me = { id: "me", role: "ae", flags: [], capabilities: ["view_team_scorecards"] };
     renderAt("/sales-analytics");
+    expect(await screen.findByText("quota view")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("link", { name: "Funnel" }));
     expect(await screen.findByText("funnel view")).toBeInTheDocument();
   });
 

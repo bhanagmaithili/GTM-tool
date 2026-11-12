@@ -34,9 +34,11 @@ import type {
   PartnerPlan,
   PersonScorecardParams,
   PlanPersonUpdate,
+  PlanQuotaIn,
   PlanUpdate,
   PlanView,
   QualificationIn,
+  RoiReviewIn,
   Scorecard,
   TeamPlan,
   TeamPlanParams
@@ -510,6 +512,79 @@ export const useMarkFirstMeeting = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * Mark a held client meeting as an ROI review (or take it back): the meeting's AE, admins and the Head of Sales.
+ * @summary Mark Roi Review
+ */
+export const getMarkRoiReviewUrl = (meetingId: string,) => {
+
+
+  
+
+  return `/api/v2/plan/meetings/${meetingId}/roi-review`
+}
+
+export const markRoiReview = async (meetingId: string,
+    roiReviewIn: RoiReviewIn, options?: RequestInit): Promise<RoiReviewIn> => {
+  
+  return apiFetch<RoiReviewIn>(getMarkRoiReviewUrl(meetingId),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      roiReviewIn,)
+  }
+);}
+
+
+
+
+export const getMarkRoiReviewMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markRoiReview>>, TError,{meetingId: string;data: RoiReviewIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof markRoiReview>>, TError,{meetingId: string;data: RoiReviewIn}, TContext> => {
+
+const mutationKey = ['markRoiReview'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markRoiReview>>, {meetingId: string;data: RoiReviewIn}> = (props) => {
+          const {meetingId,data} = props ?? {};
+
+          return  markRoiReview(meetingId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MarkRoiReviewMutationResult = NonNullable<Awaited<ReturnType<typeof markRoiReview>>>
+    export type MarkRoiReviewMutationBody = RoiReviewIn
+    export type MarkRoiReviewMutationError = HTTPValidationError
+
+    /**
+ * @summary Mark Roi Review
+ */
+export const useMarkRoiReview = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markRoiReview>>, TError,{meetingId: string;data: RoiReviewIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof markRoiReview>>,
+        TError,
+        {meetingId: string;data: RoiReviewIn},
+        TContext
+      > => {
+
+      const mutationOptions = getMarkRoiReviewMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * The Partnerships team target and how far the team is (spec 46.9). For anyone working in Partnerships.
  * @summary Get Partner Plan
  */
@@ -797,6 +872,78 @@ export function usePersonScorecard<TData = Awaited<ReturnType<typeof personScore
 
 
 /**
+ * Set or clear one quota: an AE's for a quarter or an SDR's for a month, for the whole role or one person (their own row wins and covers ramp).
+ * @summary Update Quota
+ */
+export const getUpdateQuotaUrl = () => {
+
+
+  
+
+  return `/api/v2/plan/quotas`
+}
+
+export const updateQuota = async (planQuotaIn: PlanQuotaIn, options?: RequestInit): Promise<PlanView> => {
+  
+  return apiFetch<PlanView>(getUpdateQuotaUrl(),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      planQuotaIn,)
+  }
+);}
+
+
+
+
+export const getUpdateQuotaMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateQuota>>, TError,{data: PlanQuotaIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateQuota>>, TError,{data: PlanQuotaIn}, TContext> => {
+
+const mutationKey = ['updateQuota'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateQuota>>, {data: PlanQuotaIn}> = (props) => {
+          const {data} = props ?? {};
+
+          return  updateQuota(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateQuotaMutationResult = NonNullable<Awaited<ReturnType<typeof updateQuota>>>
+    export type UpdateQuotaMutationBody = PlanQuotaIn
+    export type UpdateQuotaMutationError = HTTPValidationError
+
+    /**
+ * @summary Update Quota
+ */
+export const useUpdateQuota = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateQuota>>, TError,{data: PlanQuotaIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateQuota>>,
+        TError,
+        {data: PlanQuotaIn},
+        TContext
+      > => {
+
+      const mutationOptions = getUpdateQuotaMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary Get Plan
  */
 export const getGetPlanUrl = () => {

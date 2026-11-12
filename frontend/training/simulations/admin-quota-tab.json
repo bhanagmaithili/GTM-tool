@@ -1,0 +1,39 @@
+{
+  "id": "admin-quota-tab",
+  "title": "The team's quota and editing quotas",
+  "personas": [
+    "admin"
+  ],
+  "feature": "sales_plan",
+  "spec_sections": [
+    "12 Nov"
+  ],
+  "release": "v4.84-quota",
+  "version": "v4.84-quota",
+  "duration_min": 2,
+  "sandbox": "quota_admin_v1",
+  "routes": [
+    "/sales-analytics/quota"
+  ],
+  "summary": "The team view, and editing quotas and start dates.",
+  "learned": [
+    "Reading the team table",
+    "Editing quotas by period and start dates"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sales-analytics/quota",
+      "target": "quota-team",
+      "text": "The Quota tab shows everyone on the plan: points, closures against quota, next-quarter pipeline cover and the activity gate. Needs attention lists meetings waiting on an AE's call and anyone with no start date. Click a name to see their page as they see it.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/settings/plan",
+      "target": "plan-quotas",
+      "text": "Quotas by period are a table: set an AE's quarter or an SDR's month for everyone in the role or for one person. A person's own row wins and covers their ramp. Set start dates under Who the plan covers.",
+      "action": "next"
+    }
+  ]
+}

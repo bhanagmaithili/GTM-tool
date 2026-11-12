@@ -172,11 +172,11 @@ async def overview(session: AsyncSession, section: str, today: date) -> BacklogO
     unassigned = sum(counted.get(status, 0) for status in UNASSIGNED_STATUSES)
     floor = sourcing_settings.windows_of(await sourcing_settings.load(session))["backlog_floor"]
     _, plan = await plan_rules.in_force(session, today)
-    index, quarter = quarter_of(today, plan.fiscal_year_start_month)
+    _, quarter = quarter_of(today, plan.fiscal_year_start_month)  # the window is the three-month block; it keeps its calendar-quarter name whatever month the fiscal year starts in
     opens_on = quarter.end - timedelta(days=_WINDOW_DAYS)
     return BacklogOverview(
         section=section, unassigned=unassigned, snoozed=counted.get("snoozed", 0), assigned=counted.get("assigned", 0), dismissed=counted.get("dismissed", 0), floor=floor, below_floor=unassigned < floor,
-        window=AssignmentWindow(open=opens_on <= today <= quarter.end, quarter=f"Q{index + 1}", opens_on=opens_on, closes_on=quarter.end), action_items=await action_items(session, section, today), thin_accounts=await thin_accounts(session, section),
+        window=AssignmentWindow(open=opens_on <= today <= quarter.end, quarter=f"Q{(quarter.start.month - 1) // 3 + 1}", opens_on=opens_on, closes_on=quarter.end), action_items=await action_items(session, section, today), thin_accounts=await thin_accounts(session, section),
     )  # fmt: skip
 
 

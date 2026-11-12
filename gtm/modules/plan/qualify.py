@@ -68,7 +68,11 @@ async def _vp_hint(session: AsyncSession, meeting_id: uuid.UUID) -> bool | None:
 async def detail(session: AsyncSession, actor: Actor, ctx: Context, meeting_id: uuid.UUID, since: datetime) -> FirstMeetingDetail:
     row = await _meeting(session, meeting_id)
     first = await _first(session, ctx, meeting_id, row.company_id or row.deal_account, since)
-    return FirstMeetingDetail(first_meeting=first, motions=ctx.settings.motions, can_decide=bool(first) and can_decide(actor, row),
+    suggested = None
+    if first and not first.motion:
+        icp = await session.scalar(select(COMPANIES.c.icp_motion).where(COMPANIES.c.id == first.account.id))
+        suggested = icp if ctx.settings.points_for(icp) is not None else None
+    return FirstMeetingDetail(first_meeting=first, motions=ctx.settings.motions, can_decide=bool(first) and can_decide(actor, row), suggested_motion=suggested,
                               vp_attended_hint=await _vp_hint(session, meeting_id) if first else None)  # fmt: skip
 
 

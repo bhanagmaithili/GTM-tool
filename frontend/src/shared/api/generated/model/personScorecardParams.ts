@@ -7,4 +7,5 @@
 
 export type PersonScorecardParams = {
 on?: string | null;
+period?: 'month' | 'quarter' | null;
 };
