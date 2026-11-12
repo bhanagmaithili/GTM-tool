@@ -1,10 +1,11 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { Link, useLocation } from "react-router-dom";
 
 import type { TemplateView } from "@/shared/api/generated/model";
 import { getGetMyTemplatesQueryKey, saveMyTemplate, useGetMyTemplates } from "@/shared/api/generated/sales-library/sales-library";
 import { isApiError } from "@/shared/api/http";
-import { Badge, Button, ErrorState, Skeleton, Switch, Textarea, toast } from "@/shared/ui";
+import { Badge, Button, ErrorState, SearchInput, Skeleton, Switch, Textarea, toast } from "@/shared/ui";
 
 const MAX = 4000;
 
@@ -64,22 +65,54 @@ function Row({ row, readOnly }: { row: TemplateView; readOnly: boolean }) {
   );
 }
 
-/** Sales Library > My templates (Rakesh, 12 Nov): each rep's own wording per kind of deal-cycle email and campaign reply, Default or Personalized. */
+const has = (row: TemplateView, words: string[]) => {
+  const all = `${row.title} ${row.purpose} ${row.group} ${row.text}`.toLowerCase();
+  return words.every((word) => all.includes(word));
+};
+
+/** Sales Library > My templates (Rakesh, 12 Nov): each rep's own wording per kind of deal-cycle email, document and reply, Default or Personalized.
+ * Listed by the stage of a deal, with a search over the kind, what it's for and the rep's own words. Campaign steps aren't here: those are the rep's own campaign, in Sequences. */
 export function MyTemplates({ readOnly }: { readOnly: boolean }) {
   const query = useGetMyTemplates();
+  const [search, setSearch] = useState("");
+  const partner = useLocation().pathname.startsWith("/partners");
   if (query.isLoading) return <Skeleton className="m-4 h-40" />;
   if (query.error || !query.data) return <ErrorState title="Your templates didn't load" />;
+  const words = search.toLowerCase().split(/\s+/).filter(Boolean);
+  const shown = query.data.templates.filter((row) => has(row, words));
+  const groups = [...new Set(shown.map((row) => row.group))];
   return (
     <div data-tour="my-templates-list">
-      <p className="px-4 pt-3 text-sm text-fg-muted">
-        Your own wording for the emails you send on a deal and for replies in your campaigns. Switch Personalized on for a kind and its drafts follow your wording; off, they follow the team's default. To change one email only, edit it on its card. For
-        campaign steps, make your own campaign in Sequences (New sequence, or Duplicate a shared one).
-      </p>
-      <ul className="divide-y divide-line-subtle">
-        {query.data.templates.map((row) => (
-          <Row key={`${row.kind}:${row.text}:${row.personalized}`} row={row} readOnly={readOnly} />
-        ))}
-      </ul>
+      <div className="flex flex-col gap-2 px-4 pt-3">
+        <p className="text-sm text-fg-muted">
+          Your own wording for what you send through a deal's life: the emails around the first meeting, the follow-up and minutes after a meeting, the documents you send, and your replies. Switch Personalized on for a kind and its drafts follow your
+          wording; off, they follow the team's default. To change one email only, edit it on its card.
+        </p>
+        <p className="text-sm text-fg" data-tour="my-templates-sequences">
+          Campaign step templates:{" "}
+          <Link to={partner ? "/partners/sequences" : "/sequences"} className="font-medium text-accent hover:underline">
+            Sequences &gt; your campaign
+          </Link>
+          . Make your own with New sequence, or Duplicate a shared one, and write each step there.
+        </p>
+        <SearchInput aria-label="Search my templates" placeholder="Search by kind, what it's for, or your own words" value={search} onChange={setSearch} className="max-w-md" />
+      </div>
+      {shown.length ? (
+        groups.map((group) => (
+          <section key={group} aria-label={group}>
+            <h3 className="px-4 pt-4 pb-1 text-xs font-semibold tracking-wide text-fg-muted uppercase">{group}</h3>
+            <ul className="divide-y divide-line-subtle">
+              {shown
+                .filter((row) => row.group === group)
+                .map((row) => (
+                  <Row key={`${row.kind}:${row.text}:${row.personalized}`} row={row} readOnly={readOnly} />
+                ))}
+            </ul>
+          </section>
+        ))
+      ) : (
+        <p className="px-4 py-6 text-sm text-fg-muted">Nothing matches "{search}".</p>
+      )}
     </div>
   );
 }

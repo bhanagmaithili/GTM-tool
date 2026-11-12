@@ -8,6 +8,8 @@
 export interface TemplateView {
   /** The team's default for this kind, from Settings > Prompts. Read-only here. */
   default_text: string;
+  /** The stage of a deal it's listed under. */
+  group: string;
   kind: string;
   /** On: the writer follows this rep's wording. Off: the default. */
   personalized: boolean;
