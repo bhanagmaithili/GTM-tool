@@ -174,6 +174,7 @@ describe("Approve and open link", () => {
     const done = vi.fn();
     const changed = show(card(), vi.fn(), false, done);
     expect(screen.queryByRole("button", { name: /Watchtower sends it/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Open link/ })).toBeNull(); // Approve and open link already does it: no second button
     fireEvent.click(screen.getByRole("button", { name: /Approve and open link/ }));
     await waitFor(() => expect(api.approve).toHaveBeenCalledWith("d1"));
     await waitFor(() => expect(window.open).toHaveBeenCalledWith("https://www.linkedin.com/in/dana", "_blank"));
@@ -185,6 +186,7 @@ describe("Approve and open link", () => {
 
   it("when Watchtower sends for the rep (or the CRM does not say) the button is as before (12 Nov 2026)", async () => {
     show(card(), vi.fn(), true);
+    expect(screen.getByRole("button", { name: /^Open link/ })).toBeTruthy(); // still there when Watchtower sends
     expect(screen.getByRole("button", { name: /Approve: Watchtower sends it from your LinkedIn/ })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Approve and open link/ })).toBeNull();
     cleanup();
