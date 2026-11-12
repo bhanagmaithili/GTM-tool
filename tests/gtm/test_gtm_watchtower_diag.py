@@ -78,3 +78,14 @@ async def test_health_stores_the_version_and_the_overview_shows_events_to_editor
     [shown] = [p for p in editor if p.user.id == rep]
     assert (shown.version, [line.kind for line in shown.diag], shown.pause_reason.startswith("LinkedIn asked for a CAPTCHA")) == ("0.3.8", ["verify", "start"], True)
     assert [p.diag for p in viewer if p.user.id == rep] == [[]]
+
+
+async def test_a_batch_of_100_events_is_accepted_and_logged_and_a_longer_one_is_trimmed_never_refused(db_session):
+    rep = await make_user(db_session, role="ae", name="Dana")
+    done = await routes.linkedin_diag(DiagBody(events=[event() for _ in range(100)]), db_session, rep)  # what shipped Watchtowers send: it used to be a 422 that blocked every later batch
+    assert (done.received, done.kept, done.refused) == (100, 100, 0)
+    assert await db_session.scalar(select(func.count()).select_from(_d)) == 100
+    long = DiagBody(events=[event() for _ in range(250)])
+    assert len(long.events) == 200  # trimmed to 200 a call, not a validation error
+    again = await routes.linkedin_diag(long, db_session, rep)
+    assert (again.kept, again.refused) == (100, 100)  # the hour's 200 still holds
