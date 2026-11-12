@@ -160,3 +160,55 @@ async def test_the_dry_run_writes_the_csv_and_changes_nothing_then_apply_settles
     await tool.main(True, None)
     assert len(await _activities(db_session, draft.contact_id)) == 1
     assert "0 steps would be settled" in capsys.readouterr().out
+
+
+async def test_clicked_only_keeps_the_steps_with_an_open_link_click_and_leaves_the_rest_as_they_are(db_session, tmp_path, monkeypatch):
+    rep = await rep_actor(db_session)
+    approved_only = await _approved(db_session, rep, "Quinn")  # old Approve only: no click
+    marked_no_click = await _marked(db_session, rep, "Chloe")  # Mark sent with no click
+    clicked = await _campaign_step(db_session, rep, "Cleo")  # Open link only
+    clicked.linkedin_clicked_at = CLICKED
+    clicked_marked = await _marked(db_session, rep, "Cora")  # clicked, then Mark sent
+    clicked_marked.linkedin_clicked_at = CLICKED
+    await db_session.flush()
+    everything = await settle_on_word.find(db_session)
+    only = {plan.draft_id: plan for plan in await settle_on_word.find(db_session, clicked_only=True)}
+    assert len(everything) == 4 and set(only) == {clicked.id, clicked_marked.id}
+    assert all(plan.has_click for plan in only.values())
+    assert (only[clicked.id].at, only[clicked.id].source) == (CLICKED, "clicked") and (only[clicked_marked.id].at, only[clicked_marked.id].source) == (WORKING, "mark_sent")  # Mark sent wins, never the approval
+    assert await settle_on_word.apply(db_session, list(only.values()), NOW) == 2
+    assert (await _fresh(db_session, approved_only.id)).status == "approved" and (await _fresh(db_session, marked_no_click.id)).status == verify.CHECKING  # untouched
+    assert await _activities(db_session, approved_only.contact_id) == [] and await _activities(db_session, marked_no_click.contact_id) == []
+    assert await settle_on_word.find(db_session, clicked_only=True) == []
+    assert len(await settle_on_word.find(db_session)) == 2  # the two without a click are still waiting
+
+
+async def test_the_tool_flag_and_the_csv_column_show_the_click(db_session, tmp_path, monkeypatch):
+    rep = await rep_actor(db_session)
+    await _approved(db_session, rep, "Quinn")
+    clicked = await _campaign_step(db_session, rep, "Cleo")
+    clicked.linkedin_clicked_at = CLICKED
+    await db_session.flush()
+
+    class _Factory:
+        def __call__(self):
+            @asynccontextmanager
+            async def one():
+                yield db_session
+
+            return one()
+
+    async def _dispose():
+        return None
+
+    monkeypatch.setattr(tool, "get_session_factory", lambda: _Factory())
+    monkeypatch.setattr(tool, "get_engine", lambda: type("E", (), {"dispose": staticmethod(_dispose)})())
+    both, only = tmp_path / "both.csv", tmp_path / "only.csv"
+    await tool.main(False, str(both))
+    await tool.main(False, str(only), True)
+    rows = list(csv.DictReader(open(both)))
+    assert sorted(row["has_open_link_click"] for row in rows) == ["no", "yes"]
+    [row] = list(csv.DictReader(open(only)))
+    assert row["has_open_link_click"] == "yes" and row["source_of_date"] == "clicked"
+    await tool.main(True, None, True)  # --apply with --clicked-only settles just that one
+    assert (await _fresh(db_session, clicked.id)).status == "sent" and len(await settle_on_word.find(db_session)) == 1

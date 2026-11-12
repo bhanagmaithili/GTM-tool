@@ -47,6 +47,7 @@ class Plan:
     at: datetime
     source: Source
     note: str | None
+    has_click: bool = False  # the draft has an Open link click
     counts: bool = True  # False: a connect for this person is already on file, or an earlier step here logs it
     counted_as: uuid.UUID | None = None
 
@@ -67,8 +68,9 @@ def _when(draft: OutreachDraftRecord, check: verify.VerifyCheckRecord | None) ->
     return draft.updated_at or draft.created_at, "updated"
 
 
-async def find(session: AsyncSession, rep_id: uuid.UUID | None = None) -> list[Plan]:
-    """Read-only: the steps that would be settled, earliest first, for one rep or all of them."""
+async def find(session: AsyncSession, rep_id: uuid.UUID | None = None, *, clicked_only: bool = False) -> list[Plan]:
+    """Read-only: the steps that would be settled, earliest first, for one rep or all of them. ``clicked_only``: only the steps with an Open link click (Mark sent pressed or not), dated
+    by Mark sent if there is one, else the click, never the approval; steps with no click are left exactly as they are."""
     query = (
         select(_d, EnrollmentRecord.sender_id, ProspectRecord.first_name, ProspectRecord.last_name, AccountRecord.name, UserRecord.name)
         .join(EnrollmentRecord, EnrollmentRecord.id == _d.enrollment_id).join(ProspectRecord, ProspectRecord.id == _d.contact_id).outerjoin(AccountRecord, AccountRecord.id == ProspectRecord.company_id).outerjoin(UserRecord, UserRecord.id == EnrollmentRecord.sender_id)
@@ -78,6 +80,8 @@ async def find(session: AsyncSession, rep_id: uuid.UUID | None = None) -> list[P
     )  # fmt: skip
     if rep_id is not None:
         query = query.where(EnrollmentRecord.sender_id == rep_id)
+    if clicked_only:
+        query = query.where(_d.linkedin_clicked_at.is_not(None))
     rows = (await session.execute(query)).all()
     held = await fit_hold.notes_for(session, {row[0].enrollment_id for row in rows})
     plans: list[Plan] = []
@@ -87,7 +91,7 @@ async def find(session: AsyncSession, rep_id: uuid.UUID | None = None) -> list[P
         check = await session.scalar(select(verify.VerifyCheckRecord).where(verify.VerifyCheckRecord.draft_id == draft.id, verify.VerifyCheckRecord.status == verify.CHECKING).order_by(verify.VerifyCheckRecord.created_at).limit(1))
         at, source = _when(draft, check)
         state: State = "checking" if draft.status == verify.CHECKING else "clicked" if draft.linkedin_clicked_at is not None else "queued"
-        plans.append(Plan(draft.id, sender, rep_name or "", draft.contact_id, f"{first or ''} {last or ''}".strip() or "Someone", company or "", "connect" if draft.channel == "linkedin_connect" else "message", state, at, source, check.note if check else None))
+        plans.append(Plan(draft.id, sender, rep_name or "", draft.contact_id, f"{first or ''} {last or ''}".strip() or "Someone", company or "", "connect" if draft.channel == "linkedin_connect" else "message", state, at, source, check.note if check else None, draft.linkedin_clicked_at is not None))
     plans.sort(key=lambda plan: (plan.at, plan.draft_id.int))  # the earliest step for a person logs the connect, the others are done from it
     logging_for: dict[tuple[uuid.UUID, uuid.UUID], bool] = {}
     for plan in plans:
