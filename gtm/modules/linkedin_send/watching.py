@@ -17,7 +17,7 @@ from datetime import datetime, time, timedelta
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.linkedin_send import backfill, confirmations, seen as reads, conversation as conversation_messages, events, labels, queue, settings as send_settings, verify
+from gtm.modules.linkedin_send import backfill, confirmations, seen as reads, conversation as conversation_messages, events, labels, queue, settings as send_settings, suggestions, verify
 from gtm.modules.linkedin_send.matcher import Matcher
 from gtm.modules.linkedin_send.models import LinkedInSendRepRecord
 from gtm.modules.linkedin_send.read_schemas import WaitingNow, ConnectionRow, ConnectionsBody, ConnectionsResult, MonitorBody, MonitorResult, ObservedBody, ObservedResult, SweepBody, SweepResult
@@ -25,7 +25,7 @@ from gtm.modules.outreach import delivery, fit_hold, linkedin_touch
 from gtm.modules.outreach.models import OutreachDraftRecord
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences.models import EnrollmentRecord
-from gtm.modules.watchtower.matching import when
+from gtm.modules.watchtower.matching import person_key, when
 
 _d = OutreachDraftRecord
 OPEN_STATES = ("checking", "draft", "held", "approved")
@@ -165,21 +165,25 @@ async def monitor(session: AsyncSession, rep_id: uuid.UUID, body: MonitorBody, n
     for conversation in body.conversations:
         found = await matcher.find(conversation.person_url, conversation.person_name, conversation.headline, conversation.person_url_kind, seen="message", seen_on=when(conversation.observed_at, now).date())
         by_name = None
-        if found is None and reads.public_not_available(conversation.person_url, conversation.person_url_kind):
+        name_matched = False
+        row_key = person_key(conversation.person_url)
+        if found is None and reads.public_not_available(conversation.person_url, conversation.person_url_kind) and not (row_key and await suggestions.open_or_dismissed(session, rep_id, row_key)):
             # A member-id conversation: the one person with an open message step for this rep who has this exact name, and only if the rep has sent something since the step was made.
+            # Never when a suggestion for this row is open or was answered No: the rep's answer decides (and a name alone never settles a connect).
             by_name = await matcher.message_step_by_name(conversation.person_name)
             if by_name is not None and any((text or "").strip() for text in conversation.new_sent) and when(conversation.observed_at, now) >= by_name[1]:
                 found = by_name[0]
+                name_matched = True
         if found is None:
             result.dropped += 1  # Not a prospect: nothing of it is written, kept or logged.
             rep.monitor_dropped = (rep.monitor_dropped or 0) + 1
             continue
         result.matched += 1
         rep.monitor_matched = (rep.monitor_matched or 0) + 1
-        if conversation.messages or conversation.new_sent:
+        if (conversation.messages or conversation.new_sent) and not name_matched:  # a match by name alone confirms the message step only: it does not say they are connected
             await reads.note(session, rep_id, found, reads.CONNECTED, when(conversation.observed_at, now).date(), "monitor", now)  # a conversation means they are connected
         contact = await session.get(ProspectRecord, found)
-        if contact is not None and by_name is None and conversation.thread_url and _THREAD.match(conversation.thread_url.strip()):
+        if contact is not None and not name_matched and conversation.thread_url and _THREAD.match(conversation.thread_url.strip()):
             contact.linkedin_thread_url, contact.linkedin_thread_rep_id = conversation.thread_url.strip(), rep_id
         if any((text or "").strip() for text in conversation.new_sent) and await confirm_step(session, rep_id, found, "message", "monitor", when(conversation.observed_at, now), now):
             result.cleared += 1

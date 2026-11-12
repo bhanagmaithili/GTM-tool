@@ -53,6 +53,11 @@ async def dismissed_pairs(session: AsyncSession, rep_id: uuid.UUID) -> set[tuple
     return {(contact_id, key) for contact_id, key in (await session.execute(select(_S.contact_id, _S.address_key).where(_S.rep_user_id == rep_id, _S.status == "no"))).all()}
 
 
+async def open_or_dismissed(session: AsyncSession, rep_id: uuid.UUID, key: str) -> bool:
+    """A suggestion for this address is open or was answered No: the rep's answer decides, so nothing else may match the row by name."""
+    return await session.scalar(select(_S.id).where(_S.rep_user_id == rep_id, _S.address_key == key[:500], _S.status.in_(("pending", "no"))).limit(1)) is not None
+
+
 async def suggest(session: AsyncSession, rep_id: uuid.UUID, contact_id: uuid.UUID, key: str, kind: str, seen_on: date | None, now: datetime) -> None:
     """One pending suggestion per rep, prospect and address. A pair already answered stays answered."""
     stmt = insert(_S).values(id=uuid.uuid4(), rep_user_id=rep_id, contact_id=contact_id, address_key=key[:500], kind=kind, seen_on=seen_on, first_seen_at=now, status="pending")
