@@ -117,7 +117,7 @@ async def discard_outreach_draft(draft_id: uuid.UUID, session: DbSession, actor:
 
 @router.post("/drafts/{draft_id}/linkedin-opened", response_model=DraftCard)
 async def outreach_draft_linkedin_opened(draft_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> DraftCard:
-    """The rep pressed Open link on a LinkedIn step: it's waiting for LinkedIn until Watchtower confirms it. Repeating it changes nothing."""
+    """The rep pressed Open link on a LinkedIn step: the card says it is waiting for Watchtower to confirm it. Repeating it changes nothing."""
     return await actions.linkedin_opened(session, actor, draft_id, utc_now_naive())
 
 

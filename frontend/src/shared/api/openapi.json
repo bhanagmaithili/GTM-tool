@@ -76035,7 +76035,7 @@
     },
     "/api/v2/outreach/drafts/{draft_id}/linkedin-opened": {
       "post": {
-        "description": "The rep pressed Open link on a LinkedIn step: it's waiting for LinkedIn until Watchtower confirms it. Repeating it changes nothing.",
+        "description": "The rep pressed Open link on a LinkedIn step: the card says it is waiting for Watchtower to confirm it. Repeating it changes nothing.",
         "operationId": "outreach_draft_linkedin_opened",
         "parameters": [
           {

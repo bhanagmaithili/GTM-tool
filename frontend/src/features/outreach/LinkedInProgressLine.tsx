@@ -8,7 +8,7 @@ interface Props {
   now: Date;
 }
 
-/** "Waiting for LinkedIn" from the click, "Confirmed" the moment Watchtower sees it sent; nothing for a step that hasn't been opened. */
+/** "Waiting for Watchtower to confirm" from the click, "Confirmed" the moment Watchtower sees it sent; nothing for a step that hasn't been opened. */
 export function LinkedInProgressLine({ item, now }: Props) {
   const { linkedin_state: state, linkedin_clicked_at: clicked, linkedin_confirmed_at: confirmed, linkedin_running: running } = progressOf(item);
   if (state === "confirmed") {
@@ -22,7 +22,7 @@ export function LinkedInProgressLine({ item, now }: Props) {
   return (
     <div role="status" className="flex flex-col gap-0.5 text-sm">
       <p className="flex items-center gap-1.5 font-medium text-fg">
-        <Loader2 aria-hidden className="size-4 animate-spin text-fg-muted" /> Waiting for LinkedIn{clicked ? ` · opened ${clockTime(clicked, now)}` : ""}
+        <Loader2 aria-hidden className="size-4 animate-spin text-fg-muted" /> Waiting for Watchtower to confirm{clicked ? ` · opened ${clockTime(clicked, now)}` : ""}
       </p>
       {/* Watchtower isn't running, so nothing will report it: Mark sent is the way. Running, and a few minutes on: it probably isn't sent yet. */}
       {running === false ? <p className="text-xs text-fg-muted">Watchtower isn&apos;t running: press Mark sent.</p> : null}

@@ -4,7 +4,7 @@ import { outreachDraftLinkedinOpened } from "@/shared/api/generated/outreach/out
 import { toast } from "@/shared/ui";
 
 /**
- * Opens their LinkedIn in a new tab and copies the words, then tells the CRM it was opened (the card says Waiting for LinkedIn). Shared by Open link and by Approve and send
+ * Opens their LinkedIn in a new tab and copies the words, then tells the CRM it was opened (the card says Waiting for Watchtower to confirm). Shared by Open link and by Approve and send
  * yourself, which approves first and then does this: it only works close to the click (the browser allows a new tab and the clipboard for a few seconds after it).
  */
 export async function openTheirLinkedIn(card: DraftCard, words: string, onOpened?: () => void): Promise<boolean> {

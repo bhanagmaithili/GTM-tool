@@ -8,6 +8,7 @@ import { useNow } from "@/shared/lib/useNow";
 import { theirClock } from "@/shared/lib/zones";
 import { Badge, Tag, Tooltip } from "@/shared/ui";
 import { DraftPanel } from "./DraftPanel";
+import { isWaitingForLinkedIn } from "./linkedinProgress";
 import { isHeld } from "./held";
 import { clockTime, goesOut, plannedWhen } from "./goesOut";
 
@@ -92,6 +93,8 @@ export function DraftRow({ card, open, focused = false, selected, readOnly, onTo
                 </span>
               </Tooltip>
             ) : null}
+            {/* Opened on LinkedIn and not yet confirmed: it stays in its list, saying so, until Watchtower records it. */}
+            {isWaitingForLinkedIn(card) ? <Badge tone="info">Waiting for Watchtower to confirm</Badge> : null}
             <span>{whenText(card, now)}</span>
             {card.watchtower === "Waiting" && card.watchtower_planned_at && theirClock(card.contact.timezone, new Date(card.watchtower_planned_at), false)?.afterHours ? (
               <Tooltip content={`That's ${theirClock(card.contact.timezone, new Date(card.watchtower_planned_at), false)?.time} for them, ${theirClock(card.contact.timezone)?.region}.`}>

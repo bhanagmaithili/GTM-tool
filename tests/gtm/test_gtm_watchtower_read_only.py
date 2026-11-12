@@ -196,6 +196,33 @@ async def test_a_click_makes_the_step_waiting_for_linkedin_at_once_and_a_report_
     assert (done.linkedin_state, done.status, done.linkedin_confirmed_at.replace(tzinfo=None)) == ("confirmed", "sent", WORKING + timedelta(seconds=3))
 
 
+async def test_an_approved_step_opened_by_hand_stays_on_the_approved_list_until_it_is_confirmed(db_session):
+    """Approve and open link: no queue item, so the step is approved and clicked. It stays in Approved, saying it waits for Watchtower, and leaves for Sent today once confirmed."""
+    rep = await rep_actor(db_session)
+    draft = await _campaign_step(db_session, rep)
+    contact = await _contact(db_session, draft)
+    draft.status, draft.approved_by, draft.approved_at = "approved", rep.user_id, WORKING
+    await db_session.flush()
+    await actions.linkedin_opened(db_session, rep, draft.id, WORKING)
+
+    # Days later and still unconfirmed: still on the approved list (nothing returns a step that has no queue item), with the waiting state.
+    later = WORKING + timedelta(days=5)
+    before = await page.build(db_session, rep, None, None, later)
+    shown = {card.id: card for card in before.approved}
+    assert draft.id in shown and draft.id not in _on_the_page_except_approved(before)
+    assert (shown[draft.id].status, shown[draft.id].linkedin_state, shown[draft.id].watchtower) == ("approved", "waiting_for_linkedin", None)
+
+    await watching.observed(db_session, rep.user_id, ObservedBody(events=[ObservedEvent(kind="connect_pending", linkedin_url=contact.linkedin_url)]), later)
+    after = await page.build(db_session, rep, None, None, later)
+    assert draft.id not in _on_the_page(after)
+    assert draft.id in {card.id for card in after.sent_today}
+
+
+def _on_the_page_except_approved(review) -> set:
+    groups = (review.replies, review.due_today, review.overdue, review.upcoming, review.waiting_for_watchtower, review.needs_you)
+    return {card.id for group in groups for card in group}
+
+
 async def test_only_an_open_linkedin_step_can_be_opened(db_session):
     from gtm.platform.errors import Unprocessable
 
