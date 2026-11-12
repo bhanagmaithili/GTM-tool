@@ -20,6 +20,8 @@ interface Props {
   /** Grey the value: too few cases to lean on. */
   muted?: boolean;
   onOpen?: () => void;
+  /** The tile holds links of its own in `detail`: only the value opens the list, so no link sits inside another. */
+  splitLinks?: boolean;
   /** The page listing exactly what this number counts. */
   to?: string;
   className?: string;
@@ -40,7 +42,32 @@ export function DeltaBadge({ delta, previous }: { delta: Delta; previous?: strin
 }
 
 /** One number that matters: what it is, how it moved against the previous period, and the records behind it. */
-export function StatTile({ label, value, hint, delta, previous, detail, tone = "default", muted, onOpen, to, className }: Props) {
+export function StatTile({ label, value, hint, delta, previous, detail, tone = "default", muted, onOpen, splitLinks, to, className }: Props) {
+  if (splitLinks) {
+    const figure = <span className={cn("mt-1 block text-2xl font-semibold tracking-tight", muted ? "text-fg-muted" : "text-fg")}>{value}</span>;
+    const opened = to ? (
+      <Link to={to} className="block rounded-sm hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+        {figure}
+      </Link>
+    ) : onOpen ? (
+      <button type="button" onClick={onOpen} className="block rounded-sm text-left hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+        {figure}
+      </button>
+    ) : (
+      figure
+    );
+    const split = (
+      <div className={cn("group rounded-lg border bg-surface px-3.5 py-3 text-left", TONES[tone], className)}>
+        <span className="flex items-center justify-between gap-2">
+          <span className="truncate text-xs text-fg-muted">{label}</span>
+          {delta ? <DeltaBadge delta={delta} previous={previous} /> : null}
+        </span>
+        {opened}
+        {detail ? <span className="mt-1 block text-xs text-fg-muted">{detail}</span> : null}
+      </div>
+    );
+    return hint ? <Tooltip content={hint}>{split}</Tooltip> : split;
+  }
   const body = (
     <>
       <span className="flex items-center justify-between gap-2">

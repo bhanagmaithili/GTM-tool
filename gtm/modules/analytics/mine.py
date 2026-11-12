@@ -31,7 +31,10 @@ async def mine(session: AsyncSession, facts: list[DealFact], window: Window, sta
     activity = activity_row(member, reach, items, window, meetings, overdue, drafts)
     live = await drill.live_accounts(session)
     # The people tiles count the people the Prospects page can list: those at accounts that still exist.
-    activity.reached, activity.responded = len(drill.people_ids(reach, me, "reached", live)), len(drill.people_ids(reach, me, "responded", live))
+    reached, responded = drill.people_ids(reach, me, "reached", live), drill.people_ids(reach, me, "responded", live)
+    activity.reached, activity.responded = len(reached), len(responded)
+    # The lines under Responded are lists of the same people, so they are counted from the same set.
+    activity.positive, activity.negative = len(drill.outcome_of(reach, responded, "people_positive")), len(drill.outcome_of(reach, responded, "people_negative"))
 
     credit = [(me, role)]
     counted = await funnel_view._account_counts(session, window, [me], set())

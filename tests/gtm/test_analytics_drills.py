@@ -108,3 +108,48 @@ async def test_a_figure_that_is_nobody_elses_to_open_is_refused_without_the_scor
     assert (await api.get("/api/v2/analytics/mine/activity-rows", params={"kind": "calls", "user_id": str(w["ae_id"])}, headers=bearer(w["sdr"]))).status_code == 403
     # A measure belongs to one kind of page.
     assert (await api.get(PAGES["deals"], params={"drill": "reached"}, headers=bearer(w["admin"]))).status_code == 422
+
+
+async def test_the_lines_under_the_tiles_open_exactly_what_they_count(api, db_session):
+    """Connected calls, positive and negative replies: the number under a tile is the length of the list behind it."""
+    w = await _world(db_session)
+    await db_session.execute(text("UPDATE contacts SET history_outcome = 'replied_positive' WHERE email LIKE 'p0.%'"))
+    await db_session.execute(text("UPDATE contacts SET history_outcome = 'opted_out' WHERE email LIKE 'q.%'"))
+    await db_session.commit()
+    body = await _get(api, "/api/v2/analytics/mine", w["sdr"])
+    activity = body["activity"]
+    assert activity["connected"] == 2 and (activity["positive"], activity["negative"]) == (1, 1)
+    connected = await _get(api, "/api/v2/analytics/mine/activity-rows", w["sdr"], kind="calls", connected=True)
+    assert connected["all_total"] == connected["total"] == len(connected["items"]) == activity["connected"]
+    assert {item["outcome"] for item in connected["items"]} == {"connected"}
+    for key, count in (("people_positive", activity["positive"]), ("people_negative", activity["negative"])):
+        assert len(await _listed(api, "people", w["sdr"], key)) == count, key
+
+
+async def test_an_activity_list_can_be_searched_by_person_or_company_filtered_by_channel_and_paged(api, db_session):
+    from gtm.modules.plan.activity_rows import QuotaActivityRows, _Raw, page
+
+    when = utc_now_naive()
+    raws = [_Raw(at=when - timedelta(minutes=n), channel="email" if n % 2 else "call", kind="send", person=f"Person {n}") for n in range(450)]
+    raws.append(_Raw(at=when, channel="whatsapp", kind="touch", person="Wanda Other"))
+    everything = await page(db_session, raws)
+    assert isinstance(everything, QuotaActivityRows) and everything.all_total == everything.total == 451 and len(everything.items) == 200 and (everything.offset, everything.limit) == (0, 200)
+    second = await page(db_session, raws, offset=200)
+    assert len(second.items) == 200 and second.items[0].at < everything.items[-1].at and (await page(db_session, raws, offset=400)).items.__len__() == 51
+    found = await page(db_session, raws, q="  person 4 ")
+    assert found.total == 61 and found.all_total == 451 and all("Person 4" in (item.person or "") for item in found.items)
+    emails = await page(db_session, raws, channel="email")
+    assert emails.total == 225 and {item.channel for item in emails.items} == {"email"}
+    assert (await page(db_session, raws, channel="other")).total == 1 and (await page(db_session, raws, channel="linkedin")).total == 0
+    assert (await page(db_session, raws, q="wanda", channel="other")).items[0].person == "Wanda Other"
+
+
+async def test_the_activity_endpoints_take_a_search_a_channel_and_a_page(api, db_session):
+    w = await _world(db_session)
+    everything = await _get(api, "/api/v2/analytics/mine/activity-rows", w["sdr"], kind="calls")
+    assert everything["all_total"] == everything["total"] >= 3
+    one = await _get(api, "/api/v2/analytics/mine/activity-rows", w["sdr"], kind="calls", limit=1, offset=1)
+    assert len(one["items"]) == 1 and one["total"] == everything["total"] and one["offset"] == 1
+    firm = await _get(api, "/api/v2/analytics/mine/activity-rows", w["sdr"], kind="calls", q="first co")
+    assert 0 < firm["total"] < everything["total"] and firm["all_total"] == everything["all_total"] and {i["account"] for i in firm["items"]} == {"First Co"}
+    assert (await _get(api, "/api/v2/analytics/mine/activity-rows", w["sdr"], kind="calls", channel="email"))["total"] == 0

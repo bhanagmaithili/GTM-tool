@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.analytics import drill
 from gtm.modules.analytics.vocabulary import load_stages
 from gtm.modules.analytics.window import Window, analytics_settings, resolve, zone
-from gtm.modules.plan.activity_rows import CAP, QuotaActivityLine, QuotaActivityRows, _line, _names, _Raw
+from gtm.modules.plan.activity_rows import CAP, QuotaActivityRows, _line, _Raw, page
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Forbidden, Unprocessable
 
@@ -39,18 +39,12 @@ async def drilled_ids(session: AsyncSession, actor: Actor, key: str, kind: drill
     return frozenset(await drill.ids_for(session, key, window, await load_stages(session), me=who, role=person.role))
 
 
-async def activity_rows(session: AsyncSession, actor: Actor, kind: drill.ActivityKind, user_id: uuid.UUID | None, window: Window) -> QuotaActivityRows:
+async def activity_rows(session: AsyncSession, actor: Actor, kind: drill.ActivityKind, user_id: uuid.UUID | None, window: Window, *, connected: bool = False, q: str | None = None,
+                        channel: str | None = None, offset: int = 0, limit: int = CAP) -> QuotaActivityRows:  # fmt: skip
     who = allowed(actor, user_id)
-    found = await drill.events(session, kind, window, await load_stages(session), me=who)
+    found = await drill.events(session, kind, window, await load_stages(session), me=who, connected=connected)
     raws = [_Raw(at=e.at, channel=e.channel, kind="call" if e.channel == "call" else "send", contact_id=e.contact_id, deal_id=e.deal_id, person=_line(e.person, 80), subject=_line(e.subject), outcome=e.outcome) for e in found]
-    contacts, deals, companies = await _names(session, raws[:CAP])
-    items = []
-    for row in raws[:CAP]:
-        contact, deal = contacts.get(row.contact_id), deals.get(row.deal_id)
-        name = " ".join(p for p in (contact.first_name, contact.last_name) if p) if contact else ""
-        company = (contact.company_id if contact else None) or (deal.company_id if deal else None)
-        items.append(QuotaActivityLine(at=row.at, channel=row.channel, kind=row.kind, person=name or row.person, account=companies.get(company) or (deal.name if deal else None), subject=row.subject, outcome=row.outcome))
-    return QuotaActivityRows(total=len(raws), items=items)
+    return await page(session, raws, q=q, channel=channel, offset=offset, limit=limit)
 
 
 async def optional_ids(session: AsyncSession, actor: Actor, kind: drill.Kind, key: str | None, user_id: uuid.UUID | None, days: int, from_date: date | None, to_date: date | None) -> frozenset[uuid.UUID] | None:

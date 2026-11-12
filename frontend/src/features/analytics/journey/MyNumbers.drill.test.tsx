@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -12,7 +12,7 @@ const h = vi.hoisted(() => ({ mine: null as unknown }));
 
 vi.mock("@/shared/api/generated/analytics/analytics", () => ({
   useGetAnalyticsMine: () => ({ data: h.mine }),
-  useGetAnalyticsMineActivity: () => ({ data: { total: 1, items: [{ at: "2026-11-10T10:00:00", channel: "call", kind: "call", person: "Pat Lee", account: "First Co", outcome: "connected" }] } }),
+  useGetAnalyticsMineActivity: () => ({ data: { total: 1, all_total: 1, offset: 0, limit: 200, items: [{ at: "2026-11-10T10:00:00", channel: "call", kind: "call", person: "Pat Lee", account: "First Co", outcome: "connected" }] } }),
 }));
 
 const scope: AnalyticsScope = { windowDays: 7, from: "", to: "", reps: [], geo: [] };
@@ -56,7 +56,8 @@ describe("every count on My numbers opens what it counts", () => {
   it("opens the calls behind the Calls tile, and keeps the emails tile plain at zero", async () => {
     show();
     expect(screen.getByText("Emails").closest("button")).toBeNull();
-    await userEvent.click(screen.getByText("Calls"));
+    const tile = screen.getByText("Calls").closest("div") as HTMLElement;
+    await userEvent.click(within(tile).getAllByRole("button")[0]); // the figure opens the list; the "connected" line under it opens just the connected ones
     expect(await screen.findByText("Calls · Last 7 days: 1")).toBeInTheDocument();
     expect(screen.getByText("Pat Lee · First Co")).toBeInTheDocument();
   });

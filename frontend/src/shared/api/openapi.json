@@ -41933,6 +41933,11 @@
       },
       "QuotaActivityRows": {
         "properties": {
+          "all_total": {
+            "description": "How many rows the figure counts before any search or channel filter: the figure's own number.",
+            "title": "All Total",
+            "type": "integer"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/QuotaActivityLine"
@@ -41940,13 +41945,25 @@
             "title": "Items",
             "type": "array"
           },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
           "total": {
+            "description": "How many rows match the search and channel: the 'N' in 'showing 200 of N'.",
             "title": "Total",
             "type": "integer"
           }
         },
         "required": [
           "total",
+          "all_total",
+          "offset",
+          "limit",
           "items"
         ],
         "title": "QuotaActivityRows",
@@ -63101,6 +63118,80 @@
             }
           },
           {
+            "in": "query",
+            "name": "connected",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Connected",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Search a person's name or company.",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Search a person's name or company.",
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "channel",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "email",
+                    "linkedin",
+                    "call",
+                    "other"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Channel"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
             "description": "The last N days, today included, in the workspace's time zone.",
             "in": "query",
             "name": "window_days",
@@ -81465,7 +81556,7 @@
     },
     "/api/v2/plan/people/{user_id}/activity-rows": {
       "get": {
-        "description": "What one figure on a person's Quota card counts, newest first (the first 200; ``total`` is the true count). Same access as their scorecard.",
+        "description": "What one figure on a person's Quota card counts, newest first (a page of 200 at most; ``all_total`` is the figure's own number, ``total`` what matches the search and channel). Same access as their scorecard.",
         "operationId": "activity_rows",
         "parameters": [
           {
@@ -81524,6 +81615,70 @@
               ],
               "description": "A day in the period.",
               "title": "On"
+            }
+          },
+          {
+            "description": "Search a person's name or company.",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Search a person's name or company.",
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "channel",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "email",
+                    "linkedin",
+                    "call",
+                    "other"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Channel"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
             }
           }
         ],

@@ -29,6 +29,8 @@ export const DRILLS: Record<string, { page: DrillPage; label: string; noun: stri
   new_meetings: { page: "deals", label: "New meetings", noun: "deal" },
   people_reached: { page: "prospects", label: "People reached", noun: "person" },
   people_responded: { page: "prospects", label: "People who responded", noun: "person" },
+  people_positive: { page: "prospects", label: "People who replied positively", noun: "person" },
+  people_negative: { page: "prospects", label: "People who replied no or opted out", noun: "person" },
 };
 
 export function readDrillFilter(params: URLSearchParams): DrillFilter | null {

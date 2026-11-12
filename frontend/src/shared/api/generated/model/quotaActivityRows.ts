@@ -7,6 +7,11 @@
 import type { QuotaActivityLine } from './quotaActivityLine';
 
 export interface QuotaActivityRows {
+  /** How many rows the figure counts before any search or channel filter: the figure's own number. */
+  all_total: number;
   items: QuotaActivityLine[];
+  limit: number;
+  offset: number;
+  /** How many rows match the search and channel: the 'N' in 'showing 200 of N'. */
   total: number;
 }

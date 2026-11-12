@@ -15,7 +15,7 @@ from datetime import date, datetime
 from typing import Literal
 
 from fastapi import APIRouter, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import String, column, select, table
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -30,6 +30,7 @@ from gtm.platform.errors import Forbidden
 
 CAP = 200
 Kind = Literal["dials", "touches", "emails", "linkedin"]
+Channel = Literal["email", "linkedin", "call", "other"]
 
 router = APIRouter(tags=["plan"])
 
@@ -49,7 +50,10 @@ class QuotaActivityLine(BaseModel):
 
 
 class QuotaActivityRows(BaseModel):
-    total: int
+    total: int = Field(description="How many rows match the search and channel: the 'N' in 'showing 200 of N'.")
+    all_total: int = Field(description="How many rows the figure counts before any search or channel filter: the figure's own number.")
+    offset: int
+    limit: int
     items: list[QuotaActivityLine]
 
 
@@ -99,25 +103,40 @@ async def _names(session: AsyncSession, rows: list[_Raw]) -> tuple[dict, dict, d
     return contacts, deals, companies
 
 
-async def listing(session: AsyncSession, user_id: uuid.UUID, kind: Kind, period: str, on: date | None) -> QuotaActivityRows:
-    ctx, _since = await service.context(session, on)
-    start, end = service.bounds(ctx, on or ctx.today, period)
-    rows = await raw_rows(session, user_id, kind, start, end)
+def _channel_class(channel: str) -> str:
+    return channel if channel in ("email", "linkedin", "call") else "other"
+
+
+async def page(session: AsyncSession, rows: list[_Raw], *, q: str | None = None, channel: str | None = None, offset: int = 0, limit: int = CAP) -> QuotaActivityRows:
+    """One page of a figure's rows: filtered by a search on the person's name or company and by channel, newest first.
+    ``all_total`` is the figure's own number, ``total`` what matches, so a page can say "showing 200 of 800"."""
     contacts, deals, companies = await _names(session, rows)
-    items = []
-    for row in rows[:CAP]:
+    lines = []
+    for row in rows:
         contact, deal = contacts.get(row.contact_id), deals.get(row.deal_id)
         name = " ".join(p for p in (contact.first_name, contact.last_name) if p) if contact else ""
         company = (contact.company_id if contact else None) or (deal.company_id if deal else None)
         account = companies.get(company) or (deal.name if deal else None)
-        items.append(QuotaActivityLine(at=row.at, channel=row.channel, kind=row.kind, person=name or row.person, account=account, subject=row.subject, outcome=row.outcome))
-    return QuotaActivityRows(total=len(rows), items=items)
+        lines.append(QuotaActivityLine(at=row.at, channel=row.channel, kind=row.kind, person=name or row.person, account=account, subject=row.subject, outcome=row.outcome))
+    needle = (q or "").strip().lower()
+    if needle:
+        lines = [line for line in lines if needle in f"{line.person or ''} {line.account or ''}".lower()]
+    if channel:
+        lines = [line for line in lines if _channel_class(line.channel) == channel]
+    return QuotaActivityRows(total=len(lines), all_total=len(rows), offset=offset, limit=limit, items=lines[offset : offset + limit])
+
+
+async def listing(session: AsyncSession, user_id: uuid.UUID, kind: Kind, period: str, on: date | None, *, q: str | None = None, channel: str | None = None, offset: int = 0, limit: int = CAP) -> QuotaActivityRows:
+    ctx, _since = await service.context(session, on)
+    start, end = service.bounds(ctx, on or ctx.today, period)
+    return await page(session, await raw_rows(session, user_id, kind, start, end), q=q, channel=channel, offset=offset, limit=limit)
 
 
 @router.get("/people/{user_id}/activity-rows", response_model=QuotaActivityRows)
 async def activity_rows(user_id: uuid.UUID, session: DbSession, actor: CurrentActor, kind: Kind = Query(...), period: Literal["month", "quarter"] = Query("month"),
-                        on: date | None = Query(None, description="A day in the period.")) -> QuotaActivityRows:  # fmt: skip
-    """What one figure on a person's Quota card counts, newest first (the first 200; ``total`` is the true count). Same access as their scorecard."""
+                        on: date | None = Query(None, description="A day in the period."), q: str | None = Query(None, max_length=100, description="Search a person's name or company."),
+                        channel: Channel | None = None, offset: int = Query(0, ge=0), limit: int = Query(CAP, ge=1, le=CAP)) -> QuotaActivityRows:  # fmt: skip
+    """What one figure on a person's Quota card counts, newest first (a page of 200 at most; ``all_total`` is the figure's own number, ``total`` what matches the search and channel). Same access as their scorecard."""
     if user_id != actor.user_id and not actor.can("view_team_scorecards"):
         raise Forbidden("Only admins and the Head of Sales see other people's scorecards.")
-    return await listing(session, user_id, kind, period, on)
+    return await listing(session, user_id, kind, period, on, q=q, channel=channel, offset=offset, limit=limit)
