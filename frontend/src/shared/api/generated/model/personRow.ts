@@ -13,6 +13,7 @@ import type { PersonRowReplyTone } from './personRowReplyTone';
 import type { PersonRowSender } from './personRowSender';
 import type { PersonRowStopLabel } from './personRowStopLabel';
 import type { PersonRowTitle } from './personRowTitle';
+import type { PersonRowWaitingNote } from './personRowWaitingNote';
 
 export interface PersonRow {
   account: PersonRowAccount;
@@ -30,4 +31,6 @@ export interface PersonRow {
   stop_label: PersonRowStopLabel;
   title: PersonRowTitle;
   total: number;
+  /** For someone who hasn't started: why, when it isn't room (Not a fit, an account on hold, a campaign that isn't live, a start date). Empty when room is all they wait for, or they've started. */
+  waiting_note?: PersonRowWaitingNote;
 }

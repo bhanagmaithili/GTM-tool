@@ -275,6 +275,7 @@ class PersonRow(BaseModel):
     account: str | None
     status: str
     status_label: str
+    waiting_note: str | None = Field(None, description="For someone who hasn't started: why, when it isn't room (Not a fit, an account on hold, a campaign that isn't live, a start date). Empty when room is all they wait for, or they've started.")
     step: int
     total: int
     next_label: str | None

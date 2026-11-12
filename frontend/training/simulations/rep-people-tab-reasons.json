@@ -1,0 +1,38 @@
+{
+  "id": "rep-people-tab-reasons",
+  "title": "Why someone in a campaign hasn't started",
+  "personas": [
+    "ae",
+    "sdr",
+    "partner"
+  ],
+  "feature": "sequences",
+  "spec_sections": [
+    "12 Nov"
+  ],
+  "release": "v4.86-people-why",
+  "version": "v4.86-people-why",
+  "duration_min": 1,
+  "sandbox": "linkedin_verify_v1",
+  "routes": [
+    "/sequences"
+  ],
+  "summary": "On the People tab, Waiting for room only means room; anyone held back by something else reads Not started with the reason.",
+  "learned": [
+    "That Waiting for room only means room",
+    "Where to see why someone hasn't started"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sequences",
+      "text": "Open a campaign and its People tab. Waiting for room now only means room: that person starts as soon as your inboxes have room for them.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "Someone who hasn't started for another reason reads Not started, with the reason under it: their account is marked Not a fit, the account is on hold, the campaign isn't live, or they start on a date. The row's menu still has Take out of the sequence.",
+      "action": "next"
+    }
+  ]
+}

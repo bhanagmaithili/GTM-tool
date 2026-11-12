@@ -2225,6 +2225,7 @@ export * from './personRowReplyTone';
 export * from './personRowSender';
 export * from './personRowStopLabel';
 export * from './personRowTitle';
+export * from './personRowWaitingNote';
 export * from './personScorecardParams';
 export * from './personTouches';
 export * from './personTouchesCurrent';

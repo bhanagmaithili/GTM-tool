@@ -36,12 +36,12 @@ async def inbox_trouble(session: AsyncSession, rep: uuid.UUID, conf: dict[str, A
     return "; ".join(parts) or "none of them has room today"
 
 
-def one_reason(*, fit_note: str | None, hold: Any, sequence_live: bool, sequence_name: str | None, start_after: datetime | None, account: str | None, now: datetime) -> str | None:
-    """The reason this person isn't just waiting for room, or None when room is all it's waiting for."""
+def one_reason(*, fit_note: str | None, hold: Any, sequence_live: bool, sequence_name: str | None, start_after: datetime | None, account: str | None, now: datetime, viewer: uuid.UUID | None = None) -> str | None:
+    """The reason this person isn't just waiting for room, or None when room is all it's waiting for. `viewer`: who reads it, where that may not be the rep who placed a hold."""
     if fit_note is not None:
         return fit_hold.reason(fit_note)
     if hold is not None:
-        return account_holds.words(hold, account)
+        return account_holds.words(hold, account, rep=viewer)
     if not sequence_live:
         return f"The campaign{f' {sequence_name}' if sequence_name else ''} isn't live, so nobody starts in it until it's set live."
     if start_after is not None and start_after > now:
@@ -70,15 +70,24 @@ async def summarise(session: AsyncSession, rep: uuid.UUID, conf: dict[str, Any],
     return WaitingSummary(note=note, per_day=per_day, follow_ups=followups, new_a_day=new_a_day, days_to_clear=days, link=SETTING_LINK, link_label="Change an inbox's cap or warm-up date")
 
 
+async def reasons(session: AsyncSession, now: datetime, queued: list[Any], viewer: uuid.UUID | None = None) -> dict[uuid.UUID, str]:
+    """Why each of these queued people isn't just waiting for room, by enrollment; those waiting for room only aren't in it. Two queries for the lot.
+    `queued` rows: enrollment id, account name, company id, sequence status and name, start_after."""
+    if not queued:
+        return {}
+    notes = await fit_hold.notes_for(session, [row[0] for row in queued])
+    holds = await account_holds.active(session, {row[2] for row in queued}, now.date())
+    found = {}
+    for enrollment_id, account, company_id, status, sequence_name, start_after in queued:
+        why = one_reason(fit_note=notes.get(enrollment_id), hold=account_holds.on(holds, company_id), sequence_live=status == "active", sequence_name=sequence_name, start_after=start_after, account=account, now=now, viewer=viewer)
+        if why is not None:
+            found[enrollment_id] = why
+    return found
+
+
 async def split(session: AsyncSession, rep: uuid.UUID, conf: dict[str, Any], now: datetime, queued: list[Any]) -> tuple[int, list[WaitingHeld], WaitingSummary | None]:
     """(people waiting for room only, those waiting for something else with the reason, the rep's summary). `queued` rows: enrollment id, person, account name, company id, sequence status and name, start_after."""
-    notes = await fit_hold.notes_for(session, [row[0] for row in queued])
-    holds = await account_holds.active(session, {row[3] for row in queued}, now.date())
-    held, room = [], 0
-    for enrollment_id, person, account, company_id, status, sequence_name, start_after in queued:
-        why = one_reason(fit_note=notes.get(enrollment_id), hold=account_holds.on(holds, company_id), sequence_live=status == "active", sequence_name=sequence_name, start_after=start_after, account=account, now=now)
-        if why is None:
-            room += 1
-        else:
-            held.append(WaitingHeld(contact_id=person.id, name=person.name, account=account, note=why))
+    why = await reasons(session, now, [(row[0], *row[2:]) for row in queued])
+    held = [WaitingHeld(contact_id=person.id, name=person.name, account=account, note=why[enrollment_id]) for enrollment_id, person, account, *_rest in queued if enrollment_id in why]
+    room = len(queued) - len(held)
     return room, held, await summarise(session, rep, conf, now, room)

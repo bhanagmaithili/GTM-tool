@@ -35538,6 +35538,18 @@
           "total": {
             "title": "Total",
             "type": "integer"
+          },
+          "waiting_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For someone who hasn't started: why, when it isn't room (Not a fit, an account on hold, a campaign that isn't live, a start date). Empty when room is all they wait for, or they've started.",
+            "title": "Waiting Note"
           }
         },
         "required": [
