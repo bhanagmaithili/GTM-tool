@@ -1,7 +1,7 @@
 """What's new: the lines under My numbers tiles open their lists, and activity lists can be searched, filtered and paged (12 Nov).
 
-Revision ID: 444
-Revises: 443
+Revision ID: 453
+Revises: 452
 Create Date: 2026-11-12
 
 No schema change: a What's new row only. Number and parent from Build (the next free one on the train).
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "444"
-down_revision = "443"
+revision = "453"
+down_revision = "452"
 branch_labels = None
 depends_on = None
 
