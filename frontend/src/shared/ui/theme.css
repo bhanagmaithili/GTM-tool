@@ -21,16 +21,16 @@
   --ui-series-4: #eda100;
   --ui-series-5: #e87ba4;
   --ui-series-6: #008300;
-  --ui-surface-raised: #fafaf9;
-  --ui-surface-overlay: #f3f3f1;
+  --ui-surface-raised: #f7faf8;
+  --ui-surface-overlay: #edf3f0;
   /* Menus, popovers, dialogs and toasts: white here, a step lighter than the page in dark mode. */
   --ui-surface-floating: #ffffff;
   /* A row or list item under the pointer: visible, but quieter than a selection. */
-  --ui-surface-hover: #f6f6f4;
-  --ui-sidebar: #f7f7f5;
-  --ui-selected: #eef3ff;
-  --ui-border: #e7e6e3;
-  --ui-border-subtle: #efeeeb;
+  --ui-surface-hover: #f1f7f4;
+  --ui-sidebar: #eaf3ef;
+  --ui-selected: #dcefe7;
+  --ui-border: #dce7e1;
+  --ui-border-subtle: #e6efea;
   --ui-fg: #1b1b18;
   --ui-fg-muted: #66655f;
   /* The quietest text still reads at 4.5:1 (WCAG AA) on the page, the sidebar and menus. */
@@ -38,10 +38,13 @@
   --ui-ink: #1b1b18;
   --ui-ink-hover: #3a3934;
   --ui-ink-fg: #ffffff;
-  --ui-accent: #2f5fe0;
-  --ui-accent-hover: #2550c4;
-  --ui-accent-soft: #edf2fe;
+  /* Beacon green, from beacon.li (#00694c): primary actions, links, focus and selection. 7:1 on white. */
+  --ui-accent: #00694c;
+  --ui-accent-hover: #00553e;
+  --ui-accent-soft: #d9eee5;
   --ui-accent-fg: #ffffff;
+  /* The darker bottom edge of a green button: it sits on the page and presses down. */
+  --ui-accent-edge: #004d37;
   --ui-success: #1d7f4e;
   --ui-success-soft: #e8f5ee;
   --ui-warning: #a85b0a;
@@ -51,9 +54,12 @@
   --ui-danger-hover: #b02c2c;
   --ui-info: #2f5fe0;
   --ui-info-soft: #edf2fe;
+  /* Secondary: the beacon.li orange (#f37a1f), for counts and highlights next to the green. */
+  --ui-secondary: #f37a1f;
+  --ui-secondary-fg: #231000;
   /* The focus ring: at least 3:1 against the page (WCAG 1.4.11). The soft halo sits under a focused field's accent border. */
-  --ui-ring: rgb(47 95 224 / 0.75);
-  --ui-ring-soft: rgb(47 95 224 / 0.16);
+  --ui-ring: rgb(0 105 76 / 0.75);
+  --ui-ring-soft: rgb(0 105 76 / 0.16);
   /* The light sweep across a skeleton. */
   --ui-shimmer: rgb(255 255 255 / 0.65);
   /* Elevation, lowest to highest: resting card, hovered card, menus and popovers, dialogs and sheets. */
@@ -71,8 +77,8 @@
 
   --ui-tag-gray-bg: #f0efec;
   --ui-tag-gray-fg: #55544e;
-  --ui-tag-blue-bg: #e8effd;
-  --ui-tag-blue-fg: #2a55c9;
+  --ui-tag-blue-bg: #d9eee5;
+  --ui-tag-blue-fg: #00553e;
   --ui-tag-green-bg: #e5f4ea;
   --ui-tag-green-fg: #1f7a47;
   --ui-tag-amber-bg: #fbf1dc;
@@ -120,20 +126,21 @@
   --ui-surface-overlay: #232321;
   --ui-surface-floating: #1c1c1b;
   --ui-surface-hover: #1b1b1a;
-  --ui-sidebar: #0f0f0e;
-  --ui-selected: #1a2240;
-  --ui-border: #2c2c29;
-  --ui-border-subtle: #232321;
+  --ui-sidebar: #0c1713;
+  --ui-selected: #123227;
+  --ui-border: #25332d;
+  --ui-border-subtle: #1d2a24;
   --ui-fg: #ededea;
   --ui-fg-muted: #a3a29b;
   --ui-fg-subtle: #87867f;
   --ui-ink: #ededea;
   --ui-ink-hover: #ffffff;
   --ui-ink-fg: #131312;
-  --ui-accent: #6d93f2;
-  --ui-accent-hover: #84a5f5;
-  --ui-accent-soft: #1a2440;
-  --ui-accent-fg: #0b1020;
+  --ui-accent: #0ac590;
+  --ui-accent-hover: #3bd6a9;
+  --ui-accent-soft: #0f2a22;
+  --ui-accent-fg: #04140e;
+  --ui-accent-edge: #078a66;
   --ui-success: #4cc387;
   --ui-success-soft: #12291d;
   --ui-warning: #e7a743;
@@ -143,8 +150,8 @@
   --ui-danger-hover: #f38a85;
   --ui-info: #6d93f2;
   --ui-info-soft: #1a2440;
-  --ui-ring: rgb(109 147 242 / 0.75);
-  --ui-ring-soft: rgb(109 147 242 / 0.24);
+  --ui-ring: rgb(10 197 144 / 0.75);
+  --ui-ring-soft: rgb(10 197 144 / 0.24);
   --ui-shimmer: rgb(255 255 255 / 0.05);
   /* Black shadows barely read on a dark page, so each level is deeper and carries a faint top edge. */
   --ui-shadow-card: 0 1px 2px 0 rgb(0 0 0 / 0.4);
@@ -159,8 +166,8 @@
 
   --ui-tag-gray-bg: #2a2a27;
   --ui-tag-gray-fg: #c9c8c2;
-  --ui-tag-blue-bg: #1b2747;
-  --ui-tag-blue-fg: #9bb6f7;
+  --ui-tag-blue-bg: #0f2a22;
+  --ui-tag-blue-fg: #5fe0b8;
   --ui-tag-green-bg: #142c20;
   --ui-tag-green-fg: #7fd3a5;
   --ui-tag-amber-bg: #33270f;
@@ -177,7 +184,35 @@
   --ui-tag-orange-fg: #f4ad7c;
 }
 
+/* The sidebar: a calm light green-grey, with green only on the page you are on. Own palette for everything inside it. */
+.theme-sidebar {
+  --ui-sidebar: #f4f7f5;
+  --ui-fg: #13251d;
+  --ui-fg-muted: #3d5a4d;
+  --ui-fg-subtle: #6a8479;
+  --ui-surface: #ffffff;
+  --ui-surface-overlay: #e6efea;
+  --ui-surface-hover: #ebf2ee;
+  --ui-border: #dde7e2;
+  --ui-border-subtle: #e6eeea;
+  border-right: 1px solid var(--ui-border);
+}
+
+:root[data-theme="dark"] .theme-sidebar {
+  --ui-sidebar: #0e1914;
+  --ui-fg: #e8f3ed;
+  --ui-fg-muted: #b3cbc0;
+  --ui-fg-subtle: #86a498;
+  --ui-surface: #15241d;
+  --ui-surface-overlay: #1b2e25;
+  --ui-surface-hover: #172920;
+  --ui-border: #22362d;
+  --ui-border-subtle: #1b2c24;
+}
+
 @theme inline {
+  --color-secondary: var(--ui-secondary);
+  --color-secondary-fg: var(--ui-secondary-fg);
   --font-ui: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 
   /* A compact scale: 13px body text, like the CRMs reps compare us with. */
@@ -211,6 +246,7 @@
   --color-accent-hover: var(--ui-accent-hover);
   --color-accent-soft: var(--ui-accent-soft);
   --color-accent-fg: var(--ui-accent-fg);
+  --color-accent-edge: var(--ui-accent-edge);
   --color-success: var(--ui-success);
   --color-success-soft: var(--ui-success-soft);
   --color-warning: var(--ui-warning);

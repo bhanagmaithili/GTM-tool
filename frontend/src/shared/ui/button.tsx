@@ -5,6 +5,10 @@ import { forwardRef, type ButtonHTMLAttributes } from "react";
 import { cn } from "@/shared/lib/cn";
 import { Spinner } from "./feedback";
 
+// Green, with a darker bottom edge that flattens when pressed.
+const GREEN =
+  "bg-accent font-semibold text-accent-fg shadow-[0_2px_0_var(--ui-accent-edge),inset_0_1px_0_rgb(255_255_255/0.18)] hover:bg-accent-hover active:translate-y-px active:shadow-[0_1px_0_var(--ui-accent-edge)]";
+
 // Pressing scales the button in a touch (motion-press); the focus ring stands 2px off it, so it shows on ink and blue too.
 const buttonVariants = cva(
   "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md font-medium whitespace-nowrap select-none motion-press " +
@@ -13,10 +17,10 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        // Ink: the one main action on a surface.
-        primary: "bg-ink text-ink-fg shadow-card hover:bg-ink-hover",
-        // Blue: a create or AI action that should stand out from the ink one.
-        accent: "bg-accent text-accent-fg shadow-card hover:bg-accent-hover",
+        // Green: the one main action on a surface.
+        primary: GREEN,
+        // Green too; kept for create and AI actions.
+        accent: GREEN,
         secondary: "border border-line bg-surface text-fg shadow-card hover:bg-surface-overlay",
         ghost: "text-fg-muted hover:bg-surface-overlay hover:text-fg",
         danger: "bg-danger text-ink-fg shadow-card hover:bg-danger-hover",
